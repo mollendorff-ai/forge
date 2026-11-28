@@ -6,7 +6,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
 #
 # It downloads the archive for this system from the latest release (or the
-# one in FORGE_VERSION, such as v10.0.0-rc.25), checks it against the
+# one whose tag is in FORGE_VERSION), checks it against the
 # release's checksums.txt, and puts the `forge` binary in ~/.local/bin (or
 # FORGE_INSTALL_DIR). With --examples it also puts that release's examples
 # in ./forge-examples (or the folder after --examples), the bagel shop among
@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do
             fi
             ;;
         --version)
-            [ $# -gt 1 ] || fail "--version needs a tag, such as v10.0.0-rc.25"
+            [ $# -gt 1 ] || fail "--version needs a release's tag, from https://github.com/$repo/releases"
             version="$2"
             shift
             ;;
@@ -57,10 +57,11 @@ done
 # Something to download with
 if command -v curl >/dev/null 2>&1; then
     fetch() { curl -fsSL --retry 3 -o "$2" "$1"; }
-    resolve() { curl -fsSLI --retry 3 -o /dev/null -w '%{url_effective}' "$1"; }
+    # Where a URL redirects to, without following it
+    resolve() { curl -fsS --retry 3 -o /dev/null -w '%{redirect_url}' "$1"; }
 elif command -v wget >/dev/null 2>&1; then
     fetch() { wget -q -O "$2" "$1"; }
-    resolve() { wget -q -S --spider "$1" 2>&1 | sed -n 's/^ *[Ll]ocation: //p' | tail -n 1; }
+    resolve() { wget -q -S --max-redirect=0 -O /dev/null "$1" 2>&1 | sed -n 's/^ *[Ll]ocation: //p' | head -n 1; }
 else
     fail "needs curl or wget"
 fi
@@ -92,24 +93,34 @@ case "$os" in
 esac
 archive="forge-$target.tar.gz"
 
-# The release: the tag "latest" leads to, read from the redirect (no API call,
-# so no token or rate limit is involved)
+tmp="$(mktemp -d 2>/dev/null || mktemp -d -t forge)"
+trap 'rm -rf "$tmp"' EXIT INT TERM
+
+# The latest release's tag, read from where "latest" redirects to (no token
+# or rate limit is involved); where a network refuses that page, from the
+# redirect of the latest release's checksums.txt, then from GitHub's API
+latest_tag() {
+    tag="$(resolve "https://github.com/$repo/releases/latest")" || tag=""
+    tag="${tag##*/}"
+    case "$tag" in v*) printf '%s' "$tag" && return 0 ;; esac
+    tag="$(resolve "https://github.com/$repo/releases/latest/download/checksums.txt")" || tag=""
+    tag="${tag%/checksums.txt}"
+    tag="${tag##*/}"
+    case "$tag" in v*) printf '%s' "$tag" && return 0 ;; esac
+    fetch "https://api.github.com/repos/$repo/releases/latest" "$1" 2>/dev/null || return 0
+    tr ',{' '\n\n' <"$1" | sed -n 's/^ *"tag_name": *"\(v[^"]*\)".*/\1/p' | head -n 1
+}
 if [ -z "$version" ]; then
-    latest="$(resolve "https://github.com/$repo/releases/latest")" || latest=""
-    version="${latest##*/}"
-    case "$version" in
-        v*) ;;
-        *) fail "could not find the latest release; set FORGE_VERSION, such as v10.0.0-rc.25" ;;
-    esac
+    version="$(latest_tag "$tmp/latest.json")"
+    [ -n "$version" ] ||
+        fail "could not find the latest release; set FORGE_VERSION to its tag, from https://github.com/$repo/releases"
 fi
+
 base="https://github.com/$repo/releases/download/$version"
 
 if [ -n "$examples" ] && [ -e "$examples" ]; then
     fail "$examples already exists; give another folder after --examples"
 fi
-
-tmp="$(mktemp -d 2>/dev/null || mktemp -d -t forge)"
-trap 'rm -rf "$tmp"' EXIT INT TERM
 
 say "Forge $version for $target"
 fetch "$base/$archive" "$tmp/$archive" || fail "could not download $base/$archive"
