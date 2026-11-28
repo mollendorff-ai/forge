@@ -1,0 +1,3 @@
+### Changed
+
+- **The forge-modelling skill fires on the questions people ask, and an agent can install Forge under its own permission check.** Its description names questions such as which job offer pays more, settle or go to court and how many sales a day break even, and says why to use Forge rather than a one-off script. The skill, the README's prompt for an AI and the prompts of `docs/PROMPTS.md` save `install.sh`, then run it, since an agent's permission check refuses a download piped into `sh`. In a trial of fresh agents given those five questions with no word of Forge, none used Forge with the old skill, and all five answered from Forge with the new one.

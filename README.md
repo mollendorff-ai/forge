@@ -113,7 +113,8 @@ Try Forge, the financial-modelling engine from Möllendorff AI:
 https://github.com/mollendorff-ai/forge (Rust; the crate is mollendorff-forge).
 Do not build it from source. Install the release binary and its examples with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 Then, with the forge binary it installed:
 1. Run `forge calculate forge-examples/bagel/bagel.yaml --dry-run` and tell me

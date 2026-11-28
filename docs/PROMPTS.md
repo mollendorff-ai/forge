@@ -23,7 +23,8 @@ Use Forge, the financial-modelling engine from Möllendorff AI
 (https://github.com/mollendorff-ai/forge; the crate is mollendorff-forge).
 Do not build it from source; install it with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 Build a 12-month plan for a small coffee shop as a Forge model. A cup sells
 for $4.50; it sells 180 cups a day in month 1, growing 2% a month; a month
@@ -64,7 +65,8 @@ Use Forge, the financial-modelling engine from Möllendorff AI
 (https://github.com/mollendorff-ai/forge; the crate is mollendorff-forge).
 Do not build it from source; install it with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 Work on an Excel workbook. If I attached one, use it. If not, make one from
 the bagel example: `forge export forge-examples/bagel/bagel.yaml bagel.xlsx`.
@@ -100,7 +102,8 @@ Use Forge, the financial-modelling engine from Möllendorff AI
 (https://github.com/mollendorff-ai/forge; the crate is mollendorff-forge).
 Do not build it from source; install it with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 1. Run `forge variance forge-examples/household/budget.yaml
    forge-examples/household/actual.yaml --threshold 10` and tell me in plain
@@ -134,7 +137,8 @@ Use Forge, the financial-modelling engine from Möllendorff AI
 (https://github.com/mollendorff-ai/forge; the crate is mollendorff-forge).
 Do not build it from source; install it with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 Use the bagel shop's plan, forge-examples/bagel/bagel.yaml (it reads
 costs.yaml beside it). Use `forge <command> --help` when you need the options.
@@ -173,7 +177,8 @@ Use Forge, the financial-modelling engine from Möllendorff AI
 (https://github.com/mollendorff-ai/forge; the crate is mollendorff-forge).
 Do not build it from source; install it with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 The bagel shop again, in forge-examples/bagel/. Use `forge <command> --help`
 when you need the options.
@@ -214,7 +219,8 @@ Use Forge, the financial-modelling engine from Möllendorff AI
 (https://github.com/mollendorff-ai/forge; the crate is mollendorff-forge).
 Do not build it from source; install it with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 Two games in forge-examples/games/; run the commands from forge-examples/.
 Use `forge game --help` when you need the options.
@@ -257,7 +263,8 @@ Use Forge, the financial-modelling engine from Möllendorff AI
 (https://github.com/mollendorff-ai/forge; the crate is mollendorff-forge).
 Do not build it from source; install it with:
 
-  curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples
+  curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+  sh forge-install.sh --examples
 
 The bagel shop again: forge-examples/bagel/price_war.yaml, a price war with
 the shop across the street. Run the commands from forge-examples/. Use
