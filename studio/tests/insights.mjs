@@ -12,8 +12,9 @@
 //   the price war names the equilibrium both shops would leave together
 //   (19,188.94 each against 21,489.38) and the one loyal regulars move;
 //   the first month gives no finding, and says so;
-// - a price typed on the Model view is in the answer: the card is drawn from
-//   the files as they are now, not as they were opened;
+// - one run at a time; the answer stays when Analyze is drawn again, and a
+//   price typed on the Model view makes it say it is out of date; the next
+//   is from the files as they are now, not as they were opened;
 // - the Tools tab runs forge_insights here and shows the tool's answer whole;
 // - the card does not make the page scroll sideways at 390 px.
 //
@@ -61,7 +62,8 @@ const direct = () => page.evaluate(async (model) => {
 // Run the card and read what it shows
 async function card() {
   await page.click('.tab[data-tab="analyze"]');
-  await page.click("#ins-run");
+  // One run at a time: the button is off from the tap until the answer comes
+  if (!(await page.evaluate(() => { document.querySelector("#ins-run").click(); return document.querySelector("#ins-run").disabled; }))) fail("the button can start a second run while one is going");
   await page.waitForFunction(() => document.querySelector("#ins-box [data-checked], #ins-box .msg.bad"), null, { timeout: 180000 });
   return page.evaluate(() => {
     const box = document.querySelector("#ins-box");
@@ -72,6 +74,7 @@ async function card() {
       counts: Object.fromEntries([...box.querySelectorAll("[data-num]")].map((n) => [n.dataset.num.replace("/checked/", ""), n.dataset.value])),
       notChecked: [...box.querySelectorAll("[data-not-checked]")].map((n) => n.dataset.notChecked),
       none: !!box.querySelector("[data-no-finding]"),
+      stale: !!box.querySelector("[data-stale]"),
       wide: document.documentElement.scrollWidth,
     };
   });
@@ -91,6 +94,7 @@ async function compare(label) {
   const not = answer.not_checked.map((n) => n.name);
   if (JSON.stringify(shown.notChecked) !== JSON.stringify(not)) fail(`${label}: not checked shows ${shown.notChecked.join(", ")}, the tool ${not.join(", ")}`);
   if (shown.none !== (answer.findings.length === 0)) fail(`${label}: the card says no finding: ${shown.none}, with ${answer.findings.length} from the tool`);
+  if (shown.stale) fail(`${label}: an answer just given says the model has changed since`);
   if (shown.wide > 390) fail(`${label}: at 390 px the card makes the page ${shown.wide} px wide`);
   return shown;
 }
@@ -102,6 +106,10 @@ let shown = await compare("bagel_simulate.yaml");
 if (!/price_per_dozen at 15\.97 against 16/.test(says(shown, "near_break_even"))) fail(`bagel_simulate.yaml: no price within 10% of break-even: ${says(shown, "near_break_even")}`);
 if (!/year\.profit averages -15,925\.94 over 5000 runs against 786\.32/.test(says(shown, "mean_is_not_plan"))) fail(`bagel_simulate.yaml: no mean far below the plan: ${says(shown, "mean_is_not_plan")}`);
 if (!shown.notChecked.includes("months.profit")) fail("bagel_simulate.yaml: months.profit is not listed as not checked");
+// Drawn again (the Model view and back), the card keeps its answer
+await page.click('.tab[data-tab="model"]');
+await page.click('.tab[data-tab="analyze"]');
+if (!(await page.$("#ins-box [data-checked]")) || (await page.$("#ins-box [data-stale]"))) fail("bagel_simulate.yaml: the answer is gone, or out of date, once Analyze is drawn again");
 
 await open("price_war.yaml");
 shown = await compare("price_war.yaml");
@@ -127,11 +135,16 @@ await page.waitForFunction(() => /<pre|msg bad/.test(document.querySelector('[da
   if (tool && JSON.stringify(tool) !== JSON.stringify(await direct())) fail("the Tools tab's forge_insights answer is not the tool's answer");
 }
 
-// A price typed on the Model view is in the answer
+// A price typed on the Model view: the answer before it says it is out of
+// date, and the next is from the price typed
 await open("bagel.yaml");
+await compare("bagel.yaml");
+await page.click('.tab[data-tab="model"]');
 const before = await page.evaluate(() => Number(document.body.dataset.generation));
 await page.fill('[data-input="assumptions.price_per_dozen"]', "17");
 await page.waitForFunction((g) => Number(document.body.dataset.generation) > g && document.body.dataset.state === "ready", before, { timeout: 60000 });
+await page.click('.tab[data-tab="analyze"]');
+if (!(await page.$("#ins-box [data-stale]")) || !(await page.$("#ins-box [data-checked]"))) fail("bagel.yaml at 17 a dozen: the answer from 16 does not say the model has changed since");
 shown = await compare("bagel.yaml at 17 a dozen");
 const price = (await direct()).findings.flatMap((f) => f.figures.inputs || []).find((x) => x.input === "assumptions.price_per_dozen");
 if (!price || price.plan !== 17) fail(`bagel.yaml at 17 a dozen: the break-even is found from a price of ${price && price.plan}, not 17`);
@@ -143,4 +156,4 @@ if (failures.length) {
   console.error(`${failures.length} problems:\n` + failures.join("\n"));
   process.exit(1);
 }
-console.log("Insights: on the simulated bagel shop, its price war and its first month, every finding on the Analyze card is the tool's, in its order, with its sentence and its command; every count and every input not checked is the tool's; a price typed is in the answer; and the Tools tab's forge_insights answers the same.");
+console.log("Insights: on the simulated bagel shop, its price war and its first month, every finding on the Analyze card is the tool's, in its order, with its sentence and its command; every count and every input not checked is the tool's; an answer stays when the view is drawn again and says when it is out of date; a price typed is in the next; and the Tools tab's forge_insights answers the same.");

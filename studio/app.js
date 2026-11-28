@@ -1081,7 +1081,7 @@ function renderAnalyze() {
   const v = $("#view-analyze");
   if (!S.structure) { v.innerHTML = `<div class="msg bad">${esc(S.error || "No model")}</div>`; return; }
   const A = defaults(), outs = results(), ins = inputs();
-  v.innerHTML = `<div class="jump"><a href="#an-ins">Surprises</a><a href="#an-seek">Goal seek</a><a href="#an-scn">Scenarios</a><a href="#an-tor">Tornado</a><a href="#an-sim">Simulate</a><a href="#an-var">Budget against actual</a></div>${insightsCard()}
+  v.innerHTML = `<div class="jump"><a href="#an-ins">Surprises</a><a href="#an-seek">Goal seek</a><a href="#an-scn">Scenarios</a><a href="#an-tor">Tornado</a><a href="#an-sim">Simulate</a><a href="#an-var">Budget against actual</a></div>${insightsCard({ main: S.main, generation: S.generation })}
   <div class="eyebrow" id="an-seek"><h2>goal seek</h2><span class="tag">forge goal-seek · break-even</span><span data-help-slot="goal-seek"></span></div>
   <div class="card row form">
     ${outs.length && ins.length ? `<div><label class="lab" for="sk-out">Result</label><select class="sel" id="sk-out">${outs.map((s) => opt(s.path, A.out)).join("")}</select></div>
@@ -1179,7 +1179,7 @@ function drawVariance(r) {
         <div class="var-nums"><span>${esc(fmtAt(x.budget, x.name))} → ${esc(fmtAt(x.actual, x.name))}</span><span>${x.variance_pct == null ? "" : x.pct_meaningful === false ? "n/m" : (x.variance_pct > 0 ? "+" : "") + x.variance_pct.toFixed(1) + "%"}</span></div></div>`;
     }).join("")}</div>`;
 }
-const va = $("#view-analyze"); listenInsights(va, () => call("insights", request()));
+const va = $("#view-analyze"); listenInsights(va, () => call("insights", request()), () => ({ main: S.main, generation: S.generation }));
 va.addEventListener("change", (e) => {
   const A = S.analyze;
   if (e.target.id === "sk-out") { A.out = e.target.value; updateSeekNow(); drawScenarios(); }

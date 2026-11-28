@@ -46,9 +46,9 @@
   },
   "insights": {
     "title": "What is surprising",
-    "text": "Forge runs the checks an analyst would make and reports only what passes a threshold: an output within 10% of a break-even, a turning point near the plan, a simulated mean far from the plan, a driver whose sign comes through a correlation, and a game's equilibrium that both sides would leave or that a scenario changes. Each finding has the command that shows it, to run as printed.",
+    "text": "Forge runs the checks an analyst would make and reports only what passes a threshold: an output that reaches 0 when an input moves by 10% or less, a turning point near the plan, a simulated mean far from the plan, a driver whose sign comes through a correlation, and a game with more than one equilibrium, one every player would leave together, or one a scenario changes. Each finding has the command that shows it, to run as printed.",
     "examples": [["bagel", "bagel_simulate.yaml", "the bagel shop, simulated"], ["bagel", "price_war.yaml", "the price war"]],
-    "doc": "docs/architecture/ADR-082-FORGE-SAYS-WHAT-IS-SURPRISING.md"
+    "doc": "docs/architecture/ADR-082-FORGE-SAYS-WHAT-IS-SURPRISING.md#decision"
   },
   "goal-seek": {
     "title": "Goal seek and break-even",
