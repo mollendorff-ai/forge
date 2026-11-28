@@ -535,8 +535,8 @@ scenarios:
          P(result.profit > 100000) = 38.96%
          Drivers (rank correlation with the output):
             -0.694  assumptions.unit_cost
-            +0.608  assumptions.units
-            -0.044  assumptions.price
+            +0.608  assumptions.units  (correlated -0.5 with assumptions.price)
+            -0.044  assumptions.price  (correlated -0.5 with assumptions.units)
 ```
 
 The price barely drives profit: a higher price brings fewer units (the correlation), and the two effects almost cancel. With `--scenario supplier_deal`, the unit cost is fixed at 27 and the mean profit rises to 127,059, with P(profit > 100,000) at 71%.

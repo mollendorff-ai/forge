@@ -31,10 +31,12 @@ The extension is not on the Marketplace. Build it and install the file:
 
 ```bash
 cd editors/vscode
-npm install
+npm ci                                    # what package-lock.json names, as CI installs it
 npx vsce package                          # writes forge-yaml-4.1.0.vsix
 code --install-extension forge-yaml-4.1.0.vsix
 ```
+
+`npm ci` leaves `package-lock.json` as it is. Use `npm install <package>` only to add or upgrade a package, and commit the lockfile it rewrites.
 
 ## Tests
 
