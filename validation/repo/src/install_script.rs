@@ -4,8 +4,15 @@
 //! a path renamed on one side and not the other would leave the one-line
 //! install failing for everyone who copies it.
 
-/// The one-line install the README and every prompt give
+/// The one-line install of the README's quick start, for a person to type
 pub const INSTALL_LINE: &str = "curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples";
+
+/// What a text for an agent gives instead: an agent's permission check
+/// refuses a download piped into `sh`, so it saves the installer, then runs it
+pub const SAVE_INSTALLER: &str = "curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh";
+
+/// The second line of an agent's install
+pub const RUN_INSTALLER: &str = "sh forge-install.sh --examples";
 
 /// The prompts of a page: the body of each of its `text` code blocks.
 #[must_use]
@@ -51,12 +58,11 @@ mod tests {
     fn the_readme_installs_and_runs_what_exists() {
         let readme = read("README.md");
         let line = INSTALL_LINE;
-        // In the prompt for an AI and in the quick start
-        assert_eq!(
-            readme.matches(line).count(),
-            2,
-            "README must give the install line twice"
-        );
+        // In the quick start, for a person; the prompt for an AI saves the
+        // installer and runs it
+        assert_eq!(readme.matches(line).count(), 1, "README's quick start");
+        assert_eq!(readme.matches(SAVE_INSTALLER).count(), 1);
+        assert_eq!(readme.matches(RUN_INSTALLER).count(), 1);
         assert!(readme.contains("I will keep asking you questions"));
         // The prompt runs the bagel example the script copies from examples/
         assert!(readme.contains("forge calculate forge-examples/bagel/bagel.yaml --dry-run"));
@@ -71,11 +77,9 @@ mod tests {
     fn the_skill_installs_what_the_readme_installs() {
         let skill = read(crate::skill::SKILL);
         let readme = read("README.md");
-        assert_eq!(
-            skill.matches(INSTALL_LINE).count(),
-            1,
-            "the skill gives the install line once"
-        );
+        assert_eq!(skill.matches(INSTALL_LINE).count(), 0, "no pipe into sh");
+        assert_eq!(skill.matches(SAVE_INSTALLER).count(), 1);
+        assert_eq!(skill.matches(RUN_INSTALLER).count(), 1);
         assert!(skill.contains("this one is `mollendorff-ai/forge`"));
         // Where the script puts the binary and the examples
         let script = read("install.sh");
@@ -102,7 +106,14 @@ mod tests {
                 prompt.contains("mollendorff-ai/forge"),
                 "prompt {n} names the repository"
             );
-            assert!(prompt.contains(line), "prompt {n} installs with install.sh");
+            assert!(
+                !prompt.contains(line),
+                "prompt {n} pipes a download into sh"
+            );
+            assert!(
+                prompt.contains(SAVE_INSTALLER) && prompt.contains(RUN_INSTALLER),
+                "prompt {n} saves install.sh, then runs it"
+            );
             assert!(
                 prompt.contains("print every YAML file"),
                 "prompt {n} ends with the YAML"

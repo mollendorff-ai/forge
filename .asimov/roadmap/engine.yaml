@@ -39,6 +39,18 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-INSTALL-LATEST-FALLBACK
+    title: "install.sh finds the latest release where the github.com/releases/latest redirect is blocked, and its error names no old release"
+    why: "Filed 2026-11-28 by the manual lane (M-AGENT-FIRST-USER, round D): in a cloud session on a limited network, install.sh could not read the redirect of github.com/mollendorff-ai/forge/releases/latest and failed with 'could not find the latest release; set FORGE_VERSION, such as v10.0.0-rc.25'. The agent did as told and installed rc.25, twelve releases old, and modelled with it. The release downloads themselves were reachable"
+    how: "Another way to the latest tag when the redirect fails (raw.githubusercontent.com is reachable where github.com's pages are not: a file on main that names the latest release, written by the release workflow, or the version in Cargo.toml on main), and an error that says how to find the newest release rather than naming one"
+    acceptance: "install.sh installs the newest release when the redirect is refused (a test with resolve failing); its error message names no version; install_script.rs passes"
+    model: "Sonnet 5.5, medium: a shell script that every new user runs"
+  - id: E-VALIDATE-TREE-ONLY
+    title: "forge validate on a model that holds only a decision tree says what it checked"
+    why: "Filed 2026-11-28 by the manual lane (M-AGENT-FIRST-USER, round D): an agent that followed the skill's calculate, then validate, on a settlement model with only a decision_tree: section got '⚠️ No tables or scalars found in YAML file' and exit 0. It had to reason that the verdict was forge decision-tree's, not validate's (src/cli/commands/validate.rs:322)"
+    how: "validate checks the tree (as decision-tree loads it) and says so, or says that a tree is checked by forge decision-tree; the skill's step 3 then names the command for a tree"
+    acceptance: "validate on examples/questions/settlement.yaml prints a verdict about the tree, with a test; no model of only a tree gets the 'no tables or scalars' warning"
+    model: "Sonnet 5.5, low: one message and its test"
 
 done:
   - id: E-SC-PINNED
