@@ -11,8 +11,8 @@ previous: {}
 
 backlog:
   - id: AR-ADR-082-INDEX-STATUS
-    title: "The ADR index gives ADR-082 as 'nothing built yet'; step 1 is built"
-    why: "Found 2026-11-28 by the features lane (F-INSIGHTS, step 1): ADR-082's status line now says step 1 of its 'What is built, in order' is built, with an addendum of the choices made, and docs/architecture/README.md still says 'Accepted (2026-11-28); nothing built yet'. validation/repo's status check passes (both start Accepted, neither says 'not yet'), so nothing catches it"
+    title: "The ADR index gives ADR-082 as 'nothing built yet'; steps 1 and 2 are built"
+    why: "Found 2026-11-28 by the features lane (F-INSIGHTS, step 1): ADR-082's status line now says steps 1 and 2 of its 'What is built, in order' are built, with an addendum for each, and docs/architecture/README.md still says 'Accepted (2026-11-28); nothing built yet'. validation/repo's status check passes (both start Accepted, neither says 'not yet'), so nothing catches it"
     acceptance: "The index's status of ADR-082 says what the ADR's status line says"
     model: "Sonnet 5.5, low: one line of the index"
 done:

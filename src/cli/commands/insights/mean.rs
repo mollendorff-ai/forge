@@ -53,14 +53,22 @@ impl Figures {
     }
 }
 
-/// The simulated means far from the plan, of the model in `run.file`.
-pub(super) fn check(run: &mut Run<'_>) -> Vec<Finding> {
+/// A simulation of the model, with the seed it was given when the model has
+/// none: what check 4 reads the drivers from.
+pub(super) struct Simulated {
+    pub result: SimulationResult,
+    pub seed: Option<u64>,
+}
+
+/// The simulated means far from the plan, of the model in `run.file`, and
+/// the simulation when it ran.
+pub(super) fn check(run: &mut Run<'_>) -> (Vec<Finding>, Option<Simulated>) {
     let prepared = prepare(run.file, SimulateOptions::default());
     let config = match prepared {
         Ok((config, _)) => config,
         Err(e) => {
             run.skip("monte_carlo", format!("was not simulated: {e}"));
-            return Vec::new();
+            return (Vec::new(), None);
         },
     };
     let outputs: Vec<String> = config
@@ -70,7 +78,7 @@ pub(super) fn check(run: &mut Run<'_>) -> Vec<Finding> {
         .map(|o| o.variable.clone())
         .collect();
     if outputs.is_empty() {
-        return Vec::new();
+        return (Vec::new(), None);
     }
     let seed = config.seed.is_none().then_some(SEED);
     let options = SimulateOptions {
@@ -82,15 +90,26 @@ pub(super) fn check(run: &mut Run<'_>) -> Vec<Finding> {
         Ok(result) => result,
         Err(e) => {
             run.skip("monte_carlo", format!("was not simulated: {e}"));
-            return Vec::new();
+            return (Vec::new(), None);
         },
     };
     run.runs += result.iterations_completed;
     let lopsided = lopsided(&result);
-    outputs
+    let findings = outputs
         .iter()
         .filter_map(|output| on_output(&result, output, &lopsided, seed, run))
-        .collect()
+        .collect();
+    (findings, Some(Simulated { result, seed }))
+}
+
+/// `forge simulate` of one output, with the seed the check gave it.
+pub(super) fn command(run: &Run<'_>, output: &str, seed: Option<u64>) -> String {
+    format!(
+        "forge simulate {} --output-var {}{}",
+        run.file(),
+        word(output),
+        seed.map_or_else(String::new, |s| format!(" --seed {s}")),
+    )
 }
 
 fn on_output(
@@ -137,12 +156,7 @@ fn on_output(
         figure(gap.abs()),
         gap.abs() / standard_error,
     );
-    let command = format!(
-        "forge simulate {} --output-var {}{}",
-        run.file(),
-        word(output),
-        seed.map_or_else(String::new, |s| format!(" --seed {s}")),
-    );
+    let command = command(run, output, seed);
     Some(Finding {
         check: "mean_is_not_plan",
         output: output.to_string(),

@@ -523,15 +523,7 @@ games:
         assert_eq!(found.not_checked[0].name, "games");
         let mut tables = BTreeMap::new();
         let (_dir, file) = files(&[("m.yaml", HUNT)]);
-        let mut run = Run {
-            file: &file,
-            uncertain: false,
-            calculations: 0,
-            runs: 0,
-            inputs: Vec::new(),
-            outputs: Vec::new(),
-            not_checked: Vec::new(),
-        };
+        let mut run = Run::new(&file);
         // A game the base had not: nothing to compare it with
         assert_eq!(
             in_scenario(&tables, "costly", &mut run),

@@ -121,14 +121,7 @@ fn on_input(
     input: &str,
     run: &mut Run<'_>,
 ) -> Option<Near> {
-    // Every input the output reads is a scalar of the model or of a file it
-    // includes, with a value at plan
-    let (is_date, plan) = crate::cli::commands::scalar(model, input)
-        .map_or((false, 0.0), |s| (s.is_date, s.value.unwrap_or_default()));
-    if is_date {
-        run.skip(input, "is a date, and dates are not varied".to_string());
-        return None;
-    }
+    let plan = run.input(model, input, "for a break-even")?;
     if plan == 0.0 {
         run.skip(
             input,
@@ -136,19 +129,7 @@ fn on_input(
         );
         return None;
     }
-    if run.spent() {
-        run.skip(
-            input,
-            format!(
-                "was not moved: the {} calculations were spent",
-                super::CALCULATIONS
-            ),
-        );
-        return None;
-    }
-    if !run.inputs.iter().any(|i| i == input) {
-        run.inputs.push(input.to_string());
-    }
+    run.moved(input);
     let step = plan.abs() * BREAK_EVEN_BAND;
     [tidy(plan - step), tidy(plan + step)]
         .into_iter()
@@ -332,10 +313,10 @@ a:
         assert!(why[1].0 == "a.broken" && why[1].1.starts_with("is not calculated at plan"));
         // odd is 0.53 at plan; at 4.5, 10% down, it fails, and 10% up it
         // stays above 0: nothing is found, and y is checked. x, at 0, is
-        // listed once, though p and q both read it
+        // listed once for each check, though p and q both read it
         assert_eq!(
             found.not_checked.iter().filter(|n| n.name == "a.x").count(),
-            1
+            2
         );
         assert!(found.findings.is_empty(), "{:?}", found.findings);
         assert_eq!(found.checked.inputs, 1);
@@ -369,8 +350,14 @@ a:
 ",
         )]);
         let found = of(&file);
-        assert_eq!(found.findings.len(), 1, "{:?}", found.findings);
-        let first = &found.findings[0];
+        // The turning point at 10.2 is a finding of its own
+        let even: Vec<&Finding> = found
+            .findings
+            .iter()
+            .filter(|f| f.check == "near_break_even")
+            .collect();
+        assert_eq!(even.len(), 1, "{:?}", found.findings);
+        let first = even[0];
         assert_eq!(first.also, ["a.z"]);
         let expected = 10.2 - 0.5_f64.sqrt();
         assert!((near(first).unwrap().inputs[0].break_even - expected).abs() < 1e-3);
@@ -406,7 +393,7 @@ a:
         let left = found
             .not_checked
             .iter()
-            .filter(|n| n.why.contains("calculations were spent"))
+            .filter(|n| n.why.starts_with("was not moved for a break-even"))
             .count();
         assert!(left > 0 && left < 200, "{left}");
         assert_eq!(found.checked.inputs + left, 200);

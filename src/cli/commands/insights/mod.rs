@@ -8,14 +8,18 @@
 //! what is: a plain slope, a break-even more than 10% away, a mean within
 //! sampling of the plan, a game with one equilibrium no cell beats.
 //!
-//! Built so far (ADR-082, "What is built, in order", step 1): checks 1 (near
-//! break-even), 3 (the mean is not the plan) and 5 (a game's equilibrium).
+//! Built so far (ADR-082, "What is built, in order", steps 1 and 2): the
+//! five checks, near break-even, near a turning point, the mean is not the
+//! plan, a driver's sign is borrowed, and a game's equilibrium.
 
+mod borrowed;
 mod break_even;
 mod equilibrium;
 mod folder;
 mod mean;
 mod print;
+mod sweep;
+mod turning;
 
 pub use print::insights;
 #[cfg(feature = "cli")]
@@ -25,6 +29,7 @@ use crate::error::ForgeResult;
 use crate::parser;
 use crate::types::ParsedModel;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// How far an input moves, as a share of its plan figure, for its
@@ -36,6 +41,14 @@ pub const MEAN_GAP: f64 = 0.1;
 /// How many standard errors of the mean a gap must be, so that sampling
 /// alone cannot give it (check 3, for an output and for an input).
 pub const STANDARD_ERRORS: f64 = 3.0;
+/// How near the plan a turning point must be, as a share of the swept width
+/// (check 2).
+pub const TURNING_POINT_NEAR: f64 = 0.25;
+/// The points of a sweep, evenly spaced; the plan is added to them.
+pub const SWEEP_POINTS: usize = 21;
+/// How far an input with no range written is swept on each side of its plan
+/// figure, as a share of it: half to one and a half times.
+pub const SWEEP_SHARE: f64 = 0.5;
 /// The calculations one file may take; what is left is listed as not
 /// checked (decision 7).
 pub const CALCULATIONS: usize = 5_000;
@@ -50,6 +63,9 @@ pub const SEED: u64 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Thresholds {
     pub break_even_band: f64,
+    pub turning_point_near: f64,
+    pub sweep_points: usize,
+    pub sweep_share: f64,
     pub mean_gap: f64,
     pub standard_errors: f64,
     pub calculations: usize,
@@ -58,6 +74,9 @@ pub struct Thresholds {
 
 const THRESHOLDS: Thresholds = Thresholds {
     break_even_band: BREAK_EVEN_BAND,
+    turning_point_near: TURNING_POINT_NEAR,
+    sweep_points: SWEEP_POINTS,
+    sweep_share: SWEEP_SHARE,
     mean_gap: MEAN_GAP,
     standard_errors: STANDARD_ERRORS,
     calculations: CALCULATIONS,
@@ -68,7 +87,8 @@ const THRESHOLDS: Thresholds = Thresholds {
 /// with the numbers, and the command that shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Finding {
-    /// `near_break_even`, `mean_is_not_plan` or `game_equilibrium`
+    /// `near_break_even`, `near_turning_point`, `mean_is_not_plan`,
+    /// `borrowed_sign` or `game_equilibrium`
     pub check: &'static str,
     /// The output (a result, or a game's name)
     pub output: String,
@@ -76,7 +96,7 @@ pub struct Finding {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<String>,
     /// The input the finding is about, when it is one: the nearest
-    /// break-even's
+    /// break-even's, the swept one, the driver
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input: Option<String>,
     /// The output's figure at plan, or the equilibrium's first payoff
@@ -97,7 +117,9 @@ impl Finding {
     fn rank(&self) -> (usize, usize) {
         match &self.figures {
             Figures::BreakEven(_) => (1, 0),
+            Figures::Turning(_) => (2, 0),
             Figures::Mean(_) => (3, 0),
+            Figures::Borrowed(_) => (4, 0),
             Figures::Game(game) => (5, game.order()),
         }
     }
@@ -108,7 +130,9 @@ impl Finding {
 #[serde(untagged)]
 pub enum Figures {
     BreakEven(break_even::Figures),
+    Turning(turning::Figures),
     Mean(mean::Figures),
+    Borrowed(borrowed::Figures),
     Game(equilibrium::Figures),
 }
 
@@ -208,10 +232,11 @@ fn unreadable(file: &Path, why: &str) -> Insights {
 }
 
 /// What the checks share for one file: the file, whether it is uncertain
-/// (its commands then carry `--plan`), and the tally.
+/// (its commands then carry `--plan`), the ranges it writes, and the tally.
 struct Run<'a> {
     file: &'a Path,
     uncertain: bool,
+    ranges: BTreeMap<String, sweep::Range>,
     calculations: usize,
     runs: usize,
     inputs: Vec<String>,
@@ -219,7 +244,49 @@ struct Run<'a> {
     not_checked: Vec<NotChecked>,
 }
 
-impl Run<'_> {
+impl<'a> Run<'a> {
+    const fn new(file: &'a Path) -> Self {
+        Self {
+            file,
+            uncertain: false,
+            ranges: BTreeMap::new(),
+            calculations: 0,
+            runs: 0,
+            inputs: Vec::new(),
+            outputs: Vec::new(),
+            not_checked: Vec::new(),
+        }
+    }
+
+    /// The plan figure of `input`, which a check is about to move `to` (for a
+    /// break-even, for a turning point); `None`, and listed, for a date or
+    /// once the calculations are spent.
+    fn input(&mut self, model: &ParsedModel, input: &str, to: &str) -> Option<f64> {
+        // Every input an output reads is a scalar of the model or of a file
+        // it includes, with a value at plan
+        let (is_date, plan) = crate::cli::commands::scalar(model, input)
+            .map_or((false, 0.0), |s| (s.is_date, s.value.unwrap_or_default()));
+        if is_date {
+            self.skip(input, "is a date, and dates are not varied".to_string());
+            return None;
+        }
+        if self.spent() {
+            self.skip(
+                input,
+                format!("was not moved {to}: the {CALCULATIONS} calculations were spent"),
+            );
+            return None;
+        }
+        Some(plan)
+    }
+
+    /// Note that `input` was moved, once.
+    fn moved(&mut self, input: &str) {
+        if !self.inputs.iter().any(|i| i == input) {
+            self.inputs.push(input.to_string());
+        }
+    }
+
     /// Note that `name` was not checked, and why, once.
     fn skip(&mut self, name: &str, why: String) {
         if !self
@@ -254,26 +321,28 @@ impl Run<'_> {
 
 /// Every check on the model of `file`.
 fn file_insights(file: &Path, mut model: ParsedModel) -> Insights {
-    let mut run = Run {
-        file,
-        uncertain: false,
-        calculations: 0,
-        runs: 0,
-        inputs: Vec::new(),
-        outputs: Vec::new(),
-        not_checked: Vec::new(),
-    };
+    let mut run = Run::new(file);
+    let text = parser::read_model_text(file).unwrap_or_default();
+    let yaml: yaml_serde::Value = parser::read_yaml(&text).unwrap_or_default();
+    run.ranges = sweep::written(&yaml, &model);
     let mut findings = Vec::new();
     match super::plan::set_at_plan(&mut model) {
         Ok(at_plan) => {
             run.uncertain = !at_plan.is_empty();
-            let outputs = outputs(file, &model, &mut run);
+            let outputs = outputs(&yaml, &model, &mut run);
             findings.extend(break_even::check(&model, &outputs, &mut run));
+            findings.extend(turning::check(&model, &outputs, &mut run));
         },
         Err(e) => run.skip("the plan", e.to_string()),
     }
     if model.analyses.iter().any(|a| a == "monte_carlo") {
-        findings.extend(mean::check(&mut run));
+        let (means, simulated) = mean::check(&mut run);
+        findings.extend(means);
+        findings.extend(
+            simulated
+                .iter()
+                .flat_map(|s| borrowed::check(&model, s, &mut run)),
+        );
     }
     if !model.games.is_empty() {
         findings.extend(equilibrium::check(&model, &mut run));
@@ -296,9 +365,7 @@ fn file_insights(file: &Path, mut model: ParsedModel) -> Insights {
 /// and each scalar of `monte_carlo.outputs`; a model that names none of
 /// those and no game has the scalars nothing reads. A column output is
 /// noted as not checked: its rows are not checked one by one.
-fn outputs(file: &Path, model: &ParsedModel, run: &mut Run<'_>) -> Vec<String> {
-    let text = parser::read_model_text(file).unwrap_or_default();
-    let yaml: yaml_serde::Value = parser::read_yaml(&text).unwrap_or_default();
+fn outputs(yaml: &yaml_serde::Value, model: &ParsedModel, run: &mut Run<'_>) -> Vec<String> {
     let tornado = yaml
         .get("tornado")
         .and_then(|t| t.get("output"))
@@ -352,6 +419,7 @@ impl Figures {
     fn alike(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::BreakEven(a), Self::BreakEven(b)) => a.alike(b),
+            (Self::Turning(a), Self::Turning(b)) => a.alike(b),
             (Self::Mean(a), Self::Mean(b)) => a.alike(b),
             _ => false,
         }
@@ -446,7 +514,10 @@ plan:
             Checked {
                 inputs: 3,
                 outputs: 1,
-                calculations: 7,
+                // One at plan and two for each break-even; again at plan,
+                // and 21 for each sweep, or 11 for one over the whole
+                // numbers 5 to 15
+                calculations: 1 + 3 * 2 + 1 + 21 + 21 + 11,
                 runs: 0
             }
         );
@@ -454,7 +525,9 @@ plan:
         assert_eq!(found.thresholds, THRESHOLDS);
         let json = serde_json::to_value(&found).unwrap_or_default();
         assert_eq!(json["thresholds"]["break_even_band"], 0.1);
-        assert_eq!(json["checked"]["calculations"], 7);
+        assert_eq!(json["thresholds"]["turning_point_near"], 0.25);
+        assert_eq!(json["thresholds"]["sweep_points"], 21);
+        assert_eq!(json["checked"]["calculations"], 61);
     }
 
     #[test]

@@ -55,7 +55,9 @@ pub fn insights(
 const fn heading(finding: &Finding) -> &'static str {
     match finding.figures {
         super::Figures::BreakEven(_) => "Near break-even",
+        super::Figures::Turning(_) => "Near a turning point",
         super::Figures::Mean(_) => "The mean is not the plan",
+        super::Figures::Borrowed(_) => "A driver's sign is borrowed",
         super::Figures::Game(_) => "A game's equilibrium",
     }
 }
@@ -127,11 +129,20 @@ deserve a look, each with the command that shows it (ADR-082).
 CHECKS:
   - Near break-even: an output reaches 0 when an input moves by 10% or less
     of its plan figure; one finding per output, its inputs nearest first
+  - Near a turning point: swept across an input, an output is at its worst
+    inside the sweep, within a quarter of its width of the plan (lowest or
+    highest when which way is better is not known)
   - The mean is not the plan: a simulated output's mean is across 0 from its
     figure at plan, or 10% or more from it, and more than three standard
     errors away; the uncertain inputs whose mean is off their plan are named
+  - A driver's sign is borrowed: a simulated driver in a correlations: entry
+    moves the output one way alone, and its rank correlation says the other
   - A game's equilibrium: more than one, one that another cell beats for
     every player, or one that a scenario of the model changes
+
+An input is swept over the tornado's low and high, else over the P5 to P95
+of its distribution, else from half to one and a half times its plan figure,
+in 21 points, or in whole numbers when its plan figure is one.
 
 An uncertain model is checked at plan (each MC.* input at its plan figure),
 and its commands carry --plan. The outputs are the tornado's, the
@@ -185,8 +196,8 @@ mod tests {
             "📄 examples/bagel/bagel.yaml",
             "   1. Near break-even",
             "      year.profit is 786.32 at plan and reaches 0 when any of the 15 inputs it reads",
-            "   Checked 15 inputs and 1 output: 408 calculations and 0 simulated runs.",
-            "   Checked 15 inputs and 2 outputs: 439 calculations and 5000 simulated runs.",
+            "   Checked 15 inputs and 1 output: 668 calculations and 0 simulated runs.",
+            "   Checked 15 inputs and 2 outputs: 979 calculations and 5000 simulated runs.",
             "      The same for year.first_year_return.",
             "      forge break-even examples/bagel/bagel.yaml --output-var year.profit --vary \
              assumptions.price_per_dozen --min 14.4 --max 16",
@@ -250,6 +261,25 @@ a:
         let out = forge(&["insights", &file.display().to_string()]).printed();
         assert!(out.contains("      The same for a.z."), "{out}");
         assert!(out.contains("   File: "), "{out}");
+    }
+
+    #[test]
+    fn a_turning_point_and_a_borrowed_sign_in_the_examples() {
+        let out = forge(&["insights", "examples/capex-plan/capex.yaml"]).printed();
+        assert!(out.contains("   1. Near a turning point"), "{out}");
+        assert!(
+            out.contains(
+                "      writedown.double_declining is 16,875 at plan, and across \
+                 machine.life_years from 4 to 12 it is highest, 17,777.78, at 6"
+            ),
+            "{out}"
+        );
+        let out = forge(&["insights", "examples/vineyard/vineyard_risk.yaml"]).printed();
+        assert!(out.contains(". A driver's sign is borrowed"), "{out}");
+        assert!(
+            out.contains("      harvest.yield_factor shows as a negative driver of season.profit"),
+            "{out}"
+        );
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # ADR-082: Forge Says What Is Surprising in a Model, with the Command That Shows It
 
-**Status:** Accepted (2026-11-28); step 1 of "What is built, in order" built (2026-11-28), with the choices of the addendum
+**Status:** Accepted (2026-11-28); steps 1 and 2 of "What is built, in order" built (2026-11-28), with the choices of the addenda; steps 3 to 5 not yet built
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-28), who accepted the seven decisions as written, with the recommendation of each of the five questions. The design is Claude's, in a session configured for Opus 5.5
 **For:** roadmap F-INSIGHTS. It builds on ADR-047 (one core function under every surface), ADR-068 (games), ADR-076 and its addendum (a plan and `--plan`) and ADR-081 (every tool over REST), and changes none of their decisions
@@ -122,4 +122,18 @@ Checks 1, 3 and 5, `forge insights`, its JSON (`-o`) and `--all` are in `src/cli
 - **The command of an equilibrium both players would leave** writes the game's JSON (`forge game ... --game price_war -o price_war.json`): `forge game` prints each equilibrium's payoffs, and only its JSON has every cell. Of the cells that beat an equilibrium for every player, the finding names the one whose smallest gain is the largest (in the street fund, all five paying, not four).
 - **A tournament** is listed under `not_checked`: its standings are not an equilibrium.
 - **The JSON.** `check` is `near_break_even`, `mean_is_not_plan` or `game_equilibrium`, and a game's `figures.kind` is `several`, `left_together` or `scenario`, in that order within check 5. A folder's answer is a list of the files' answers. `also` lists the outputs a merged finding is on too.
+
+## Addendum (2026-11-28): step 2 as built
+
+Checks 2 and 4 are `turning.rs` and `borrowed.rs`, with the sweep of decision 2 in `sweep.rs`. Run on every folder of `examples/` with `--all`, the first version gave 22 turning points, 20 of them steps or artifacts of the sweep. The rules below leave one:
+
+- **A sweep in which two neighbouring points give the same output is a step or a plateau, not a curve**, and gives no turning point. `eps.first_accretive_year` in the acquisition example gave eleven, `paid_off.month_of_year` in the mortgage three and a count of equilibria four: each a year, a month or a count that steps up by one and back.
+- **An input whose plan figure is a whole number is swept over whole numbers**: the sweep's ends rounded outward, its step a whole number of at least 1, so it may have fewer than 21 points. Between whole numbers a battery replaced in year 11.55 is not replaced at all, and the microgrid's one whole year in a sweep from 5.5 to 16.5, the plan's 11, came out as its worst point.
+- **The output moves toward a turning point on both sides**, over the two points before it and the two after: a jump through a pole (`1 / (x - 9.5)`, from -2 at 9 to 2 at 10) is not a turning point.
+
+What is left in `examples/` is one turning point, the capex model's double-declining writedown, highest at a six-year life against the plan's eight (its direction is unknown, so it is named as the highest), and the vineyard's borrowed sign: its yield shows as a negative driver of profit (-0.119) and of revenue, yet raising it alone raises both, through its -0.7 correlation with the price. On the bagel the two checks give nothing: its profit is linear in every input, and it has no correlation.
+
+- **The sauna fixture** (`turning.rs`'s tests): a membership's first takers are the regulars, each of whom spent more as a drop-in than the fee brings, so the year's profit falls with the first members and rises again: 21,864 at 6, lowest at 10 (20,280), 20,640 at the plan's 12 and 26,328 at 18. Its other inputs move the profit one way and give nothing.
+- **A borrowed sign** needs the driver's rank correlation to be more than three standard errors from 0 (`3 / sqrt(runs)`), so that a correlated input that barely moves the output does not report a sign that is sampling. Its own move is the output at the two ends of the input's sweep, everything else at plan; its command is `forge simulate`, which names the correlation beside the driver, and its figures carry the `forge sensitivity` command that shows the move alone.
+- **An input moved by one check and not by the next**, once the calculations are spent, is listed under `not_checked` with the check it was not moved for.
 
