@@ -10,16 +10,18 @@ current: {}
 previous: {}
 
 backlog:
-  - id: AR-ADR-068-STATUS
-    title: "ADR-068's status line still lists kinship-protocol's rewrite as left"
-    why: "Found 2026-11-27 closing T2-GAME-THEORY (features lane): docs/architecture/ADR-068-GAMES.md says 'Left: kinship-protocol's three models rewritten in its own repository', but they are: its stag_hunt.yaml, chicken.yaml and axelrod_tournament.yaml are games: sections and validate with today's Forge (kinship-protocol main, 2026-11-25; PRs and the numbers are in T2-GAME-THEORY's built: line)"
-    acceptance: "ADR-068's status line says the rewrite is done, and nothing else in it is left open that the roadmap says is built"
   - id: AR-ADR-082-INDEX-STATUS
     title: "The ADR index gives ADR-082 as 'nothing built yet'; step 1 is built"
     why: "Found 2026-11-28 by the features lane (F-INSIGHTS, step 1): ADR-082's status line now says step 1 of its 'What is built, in order' is built, with an addendum of the choices made, and docs/architecture/README.md still says 'Accepted (2026-11-28); nothing built yet'. validation/repo's status check passes (both start Accepted, neither says 'not yet'), so nothing catches it"
     acceptance: "The index's status of ADR-082 says what the ADR's status line says"
     model: "Sonnet 5.5, low: one line of the index"
 done:
+  - id: AR-ADR-068-STATUS
+    title: "ADR-068's status line still lists kinship-protocol's rewrite as left"
+    why: "Found 2026-11-27 closing T2-GAME-THEORY (features lane): docs/architecture/ADR-068-GAMES.md says 'Left: kinship-protocol's three models rewritten in its own repository', but they are: its stag_hunt.yaml, chicken.yaml and axelrod_tournament.yaml are games: sections and validate with today's Forge (kinship-protocol main, 2026-11-25; PRs and the numbers are in T2-GAME-THEORY's built: line)"
+    acceptance: "ADR-068's status line says the rewrite is done, and nothing else in it is left open that the roadmap says is built"
+    model: "Sonnet 5.5, low"
+    built: "2026-11-28: ADR-068's status line says the three kinship-protocol models are rewritten (2026-11-25) and points to its \"What is left out\" for the rest; nothing else in the ADR lists as left what the roadmap says is built (the strategies a user writes stay left out on purpose)"
   - id: AR-PAGES-CURRENT
     title: "The architecture pages say what the code does after ADR-078 to ADR-080 and the lanes"
     why: "Three ADRs were accepted in two days (2026-11-23 to 2026-11-25) while other work merged around them; no one has read the pages they change since"
