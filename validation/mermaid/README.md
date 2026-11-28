@@ -8,7 +8,7 @@ Two mistakes it catches that were made writing `docs/architecture`: `graph` as a
 
 ```bash
 cd validation/mermaid
-npm install                       # mermaid 12.3.0, Playwright 1.63.0
+npm ci                            # mermaid 12.3.0, Playwright 1.63.0, from package-lock.json
 npx playwright install chromium   # not needed where Chromium is installed already
 node check.mjs                    # every Markdown file of the repository
 node check.mjs ../../README.md    # some files
@@ -17,4 +17,4 @@ node check.mjs --out /tmp/d       # and a PNG of each diagram
 
 The `Diagrams` workflow (`.github/workflows/diagrams.yml`) runs it on every pull request and push to main that changes a Markdown file, after checking that a diagram that does not parse fails; the PNGs are the run's `diagrams` artifact.
 
-Moving to a newer mermaid: change its version in `package.json`, and in this file; every diagram on main must still render.
+Moving to a newer mermaid: `npm install mermaid@<version> --save-exact`, which changes `package.json` and `package-lock.json` (commit both), and the version in this file; every diagram on main must still render. `npm install` is only for that; to run the check, `npm ci` installs what the lockfile names.
