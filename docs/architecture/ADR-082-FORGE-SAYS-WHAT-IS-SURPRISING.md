@@ -1,6 +1,6 @@
 # ADR-082: Forge Says What Is Surprising in a Model, with the Command That Shows It
 
-**Status:** Accepted (2026-11-28); steps 1 to 3 of "What is built, in order" built (2026-11-28), with the choices of the addenda; steps 4 and 5 not yet built
+**Status:** Accepted (2026-11-28); built (2026-11-28): steps 1 to 4 of "What is built, in order", with the choices of the addenda, and step 5 filed for the manual and architecture lanes
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-28), who accepted the seven decisions as written, with the recommendation of each of the five questions. The design is Claude's, in a session configured for Opus 5.5
 **For:** roadmap F-INSIGHTS. It builds on ADR-047 (one core function under every surface), ADR-068 (games), ADR-076 and its addendum (a plan and `--plan`) and ADR-081 (every tool over REST), and changes none of their decisions
@@ -140,5 +140,9 @@ What is left in `examples/` is one turning point, the capex model's double-decli
 ## Addendum (2026-11-28): step 3 as built
 
 `forge_insights` is the 24th MCP tool, with `file_path` or `content` and `includes` as `forge_game` has them, and so its REST endpoint (`/api/v1/insights`, ADR-081) and `insights` in forge-wasm (26 tools there). It runs `insights_core` on one model; a folder is for the command line, as the MCP server reads one model a call. The answer is the command's JSON, and every case of forge-wasm runs in memory and on disk with the same answer, the file's folder aside. The tool's description is a sentence: the tool list was 28,054 bytes with a longer one against its 28,000 ceiling (T3-MCP-TOKENS), and `forge_game`'s own description, which said again what `docs/MCP.md` says, gave the room.
+
 - **An input a sweep could not move** (the output fails at a point of it) is listed under `not_checked` with the output and the error, and is not counted as checked. A model sent to the MCP tool as `content` has its commands name `model.yaml`, as the folder made for the call is gone when it returns, and a folder sent as `file_path` is refused.
 
+## Addendum (2026-11-28): steps 4 and 5 as built
+
+The Analyze card is `studio/insights.js`, first on the view. It runs when its button is pressed, as the tornado's does, not when the view opens: it sweeps every input and runs the model's own simulation, which is the cost of decision 7. It draws the tool's answer and adds nothing: each finding in the answer's order, under its check's heading as the command prints it, with its `says` and its `command`; what was checked; and what was not. It shows every finding, as the JSON has them, not the first 10 the command prints. It runs on the files as Studio holds them, so a number typed on the Model view is in the answer. One run goes at a time, and its answer is kept when the view is drawn again; once the model changes, the answer says it is out of date until the card is run again. `forge_insights` is in the Tools view too. `studio/tests/insights.mjs` compares the card with the tool on the bagel's simulated shop, its price war and its first month (no finding), with a price typed, and the Tools view's answer with the tool's. The card's help links to this ADR until the guide has a page. Step 5 is filed as M-INSIGHTS-GUIDE (the guide's page) and AR-INSIGHTS-ENGINE (pages 06 and 09 of the architecture).

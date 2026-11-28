@@ -409,6 +409,10 @@ jobs:
         working-directory: studio
         run: node tests/analyses.mjs ../studio-site
 
+      - name: Studio's Analyze view says what is surprising, each finding the insights tool's
+        working-directory: studio
+        run: node tests/insights.mjs ../studio-site
+
       - name: Studio's help opens from every heading, and every link lands on a heading of the manual
         working-directory: studio
         run: node tests/help.mjs ../studio-site
