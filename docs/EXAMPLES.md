@@ -397,8 +397,8 @@ forge simulate correlated_model.yaml --output corr_results.yaml
             P95: 173,228.60
          P(financials.net_income > 0) = 98.43%
          Drivers (rank correlation with the output):
-            +0.485  financials.margin
-            +0.314  financials.revenue
+            +0.485  financials.margin  (correlated -0.6 with financials.revenue)
+            +0.314  financials.revenue  (correlated -0.6 with financials.margin)
             -0.310  financials.fixed_costs
       financials.revenue:
             P10: 808,766.34
