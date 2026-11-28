@@ -35,6 +35,7 @@ mod examples;
 mod excel_io;
 mod functions;
 mod game;
+mod insights;
 mod names;
 mod plan;
 pub(crate) use names::{input_name, scalar};
@@ -71,6 +72,9 @@ pub use functions::functions;
 #[cfg(feature = "cli")]
 pub use game::GameArgs;
 pub use game::{game, game_core};
+#[cfg(feature = "cli")]
+pub use insights::InsightsArgs;
+pub use insights::{insights, insights_core};
 pub use prediction::{bayesian, bootstrap, decision_tree, real_options, scenarios, tornado};
 pub use report::{report, ReportFormat, ReportOptions};
 pub use schema::schema;
@@ -110,8 +114,7 @@ pub use templates::templates_core;
 // Re-exports for tests (internal functions)
 #[cfg(test)]
 pub use analysis::{
-    calculate_with_override, export_variance_to_excel, export_variance_to_yaml, parse_range,
-    print_variance_table,
+    export_variance_to_excel, export_variance_to_yaml, parse_range, print_variance_table,
 };
 #[cfg(test)]
 pub use upgrade::split_scalars_to_inputs_outputs;

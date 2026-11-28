@@ -1,6 +1,6 @@
 # ADR-082: Forge Says What Is Surprising in a Model, with the Command That Shows It
 
-**Status:** Accepted (2026-11-28); nothing built yet
+**Status:** Accepted (2026-11-28); step 1 of "What is built, in order" built (2026-11-28), with the choices of the addendum
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-28), who accepted the seven decisions as written, with the recommendation of each of the five questions. The design is Claude's, in a session configured for Opus 5.5
 **For:** roadmap F-INSIGHTS. It builds on ADR-047 (one core function under every surface), ADR-068 (games), ADR-076 and its addendum (a plan and `--plan`) and ADR-081 (every tool over REST), and changes none of their decisions
@@ -108,3 +108,18 @@ These are the numbers and choices most likely to be argued with. The maintainer 
 3. The `forge_insights` MCP tool and its REST endpoint, which come with it (ADR-081); `insights` in forge-wasm and its case; `forge insights --help`.
 4. The Analyze card in Studio, and its test against the tool's answer.
 5. The guide's page and the architecture's line, filed for the manual and architecture lanes.
+
+## Addendum (2026-11-28): step 1 as built
+
+Checks 1, 3 and 5, `forge insights`, its JSON (`-o`) and `--all` are in `src/cli/commands/insights/`, a file for each check. Where the decisions above left a choice, or the examples answered differently than the Context expected, this is what was done:
+
+- **A folder's models.** Decision 1's rule and its example disagree: `bagel.yaml` is included by `price_war.yaml` and `street_fund.yaml`, yet the example checks it. An included file is checked when it names outputs of its own (a tornado, `monte_carlo.outputs`, a game). That gives the example: every file of `examples/bagel` but `costs.yaml` and `costs_risk.yaml`.
+- **The inputs a break-even is looked for in** are those the output reads, traced through its formulas and into included files (`ArrayCalculator::inputs_of_scalar`), so the bagel's year profit is checked against its 15, not all 17. Each break-even is `forge break-even`'s own bisection (`goal_seek::seek`), started from the plan figure and the end of the 10% band where the output changed sign; the command carries those two as `--min` and `--max`, rounded to ten significant digits, which are the numbers the check used.
+- **Two findings that say the same** are merged when they have the same inputs and each break-even is within 0.1% of the input's plan figure of the other's: in `actual.yaml` the year's margin and its return on the oven are both a share of the year's profit, and their bisections, which stop on the output, end a little apart.
+- **A second mean.** In `bagel_simulate.yaml` the worst month's profit is a finding too: its mean is -9,205.27 against -7,935.53 at plan, 16% lower and 36 standard errors away. It meets check 3, and it is true: the mean of each run's worst month is below the worst month at plan.
+- **An input is lopsided** when its sampled mean is more than three standard errors of that mean from its plan figure, the rule check 3 applies to the output; they are listed the most lopsided for their spread first. The bagel names the flour price, the wage and the staff hours, not the demand, whose PERT is even about its plan.
+- **A model with no seed** is simulated with seed 1, and the command carries `--seed 1`, so that the same model gives the same answer.
+- **The command of an equilibrium both players would leave** writes the game's JSON (`forge game ... --game price_war -o price_war.json`): `forge game` prints each equilibrium's payoffs, and only its JSON has every cell. Of the cells that beat an equilibrium for every player, the finding names the one whose smallest gain is the largest (in the street fund, all five paying, not four).
+- **A tournament** is listed under `not_checked`: its standings are not an equilibrium.
+- **The JSON.** `check` is `near_break_even`, `mean_is_not_plan` or `game_equilibrium`, and a game's `figures.kind` is `several`, `left_together` or `scenario`, in that order within check 5. A folder's answer is a list of the files' answers. `also` lists the outputs a merged finding is on too.
+

@@ -27,6 +27,7 @@ COMMANDS:
   real-options  - Value defer/expand/abandon flexibility
   tornado       - One-at-a-time sensitivity diagrams
   game          - Dominated strategies and equilibria of games
+  insights      - What is surprising in a model, with commands
   bootstrap     - Non-parametric confidence intervals
   bayesian      - Bayesian network inference
   sensitivity   - One/two-variable data tables
@@ -655,6 +656,9 @@ EXAMPLES:
 
     // Its help is GameArgs' own: a doc comment here would replace it
     Game(crate::cli::commands::GameArgs),
+
+    // Its help is InsightsArgs' own: a doc comment here would replace it
+    Insights(crate::cli::commands::InsightsArgs),
 
     #[command(long_about = "Run bootstrap resampling for confidence intervals.
 

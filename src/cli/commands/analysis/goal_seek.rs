@@ -26,7 +26,6 @@ pub fn goal_seek_core(
     tolerance: f64,
     plan: bool,
 ) -> ForgeResult<crate::cli::commands::results::GoalSeekResult> {
-    let (min, max) = bounds;
     let mut base_model = parser::parse_model(file)?;
     crate::cli::commands::plan::at_plan_or_refused(
         &mut base_model,
@@ -35,8 +34,27 @@ pub fn goal_seek_core(
     )?;
     let vary = &crate::cli::commands::names::scalar_name(&base_model, vary, false)?;
     let target = &crate::cli::commands::names::scalar_name(&base_model, target, true)?;
+    seek(&base_model, (target, value), vary, bounds, tolerance)
+}
 
-    let current_value = crate::cli::commands::scalar(&base_model, vary)
+/// [`goal_seek_core`] on a model already read and made ready, with `vary`
+/// and `target` as their full names: what `forge insights` calls for each
+/// break-even it looks for, so that the figure it gives is the one
+/// `forge break-even` prints with the same bounds.
+///
+/// # Errors
+///
+/// Returns an error if a calculation fails, or no solution exists in the
+/// search range.
+pub fn seek(
+    base_model: &crate::types::ParsedModel,
+    (target, value): (&str, f64),
+    vary: &str,
+    bounds: (Option<f64>, Option<f64>),
+    tolerance: f64,
+) -> ForgeResult<crate::cli::commands::results::GoalSeekResult> {
+    let (min, max) = bounds;
+    let current_value = crate::cli::commands::scalar(base_model, vary)
         .and_then(|s| s.value)
         .unwrap_or(1.0);
 
@@ -58,12 +76,12 @@ pub fn goal_seek_core(
     });
 
     // The output at each end of the interval, as calculated
-    let y_low = calculate_with_override(&base_model, vary, lower, target)?;
-    let y_high = calculate_with_override(&base_model, vary, upper, target)?;
+    let y_low = calculate_with_override(base_model, vary, lower, target)?;
+    let y_high = calculate_with_override(base_model, vary, upper, target)?;
     let ((mut low, mut y_low), (mut high, mut y_high)) = if (y_low - value) * (y_high - value) > 0.0
     {
         expand_search_range_quiet(
-            &base_model,
+            base_model,
             (vary, target, value),
             ((lower, y_low), (upper, y_high)),
         )?
@@ -90,7 +108,7 @@ pub fn goal_seek_core(
             };
             break;
         }
-        let y_mid = calculate_with_override(&base_model, vary, m, target)?;
+        let y_mid = calculate_with_override(base_model, vary, m, target)?;
         iteration += 1;
         (mid, final_value) = (m, y_mid);
 
@@ -108,8 +126,8 @@ pub fn goal_seek_core(
     let error = (final_value - value).abs();
 
     Ok(crate::cli::commands::results::GoalSeekResult {
-        vary: vary.clone(),
-        target: target.clone(),
+        vary: vary.to_string(),
+        target: target.to_string(),
         target_value: value,
         solution: mid,
         achieved: final_value,
@@ -323,7 +341,7 @@ pub fn break_even(
 }
 
 /// How close to zero the output must be for `forge break-even`.
-const BREAK_EVEN_TOLERANCE: f64 = 0.0001;
+pub const BREAK_EVEN_TOLERANCE: f64 = 0.0001;
 
 #[cfg(test)]
 mod tests {

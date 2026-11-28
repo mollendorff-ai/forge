@@ -23,6 +23,7 @@ COMMANDS:
   real-options  - Value defer/expand/abandon flexibility
   tornado       - One-at-a-time sensitivity diagrams
   game          - Dominated strategies and equilibria of games
+  insights      - What is surprising in a model, with commands
   bootstrap     - Non-parametric confidence intervals
   bayesian      - Bayesian network inference
   sensitivity   - One/two-variable data tables
@@ -76,6 +77,7 @@ Commands:
   real-options   Value real options (defer/expand/abandon)
   tornado        Generate tornado sensitivity diagram
   game           Find the equilibria of the games in a model, and play its tournaments
+  insights       What is surprising in a model, each finding with the command that shows it
   bootstrap      Bootstrap resampling for confidence intervals
   bayesian       Bayesian network inference
   functions      List all supported Excel-compatible functions

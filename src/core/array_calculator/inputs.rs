@@ -1,4 +1,5 @@
-//! What moves a game (ADR-076 decision 5): the inputs its numbers read.
+//! What moves a game (ADR-076 decision 5): the inputs its numbers read; the
+//! same for a scalar, and the scalars nothing reads (ADR-082).
 //!
 //! The formulas a game writes are followed as the calculation orders them
 //! ([`ArrayCalculator::cell_dependencies`]), through scalars, columns,
@@ -21,6 +22,56 @@ impl ArrayCalculator {
         let mut inputs = Vec::new();
         self.inputs_from(Cell::Game(name.to_string()), "", &mut inputs);
         inputs
+    }
+
+    /// The inputs scalar `name` reads, in the order they are reached, named
+    /// as [`ArrayCalculator::inputs_of`] names a game's: what `forge
+    /// insights` moves to look for a break-even (ADR-082). Empty when `name`
+    /// is not a scalar of the model.
+    #[must_use]
+    pub fn inputs_of_scalar(&self, name: &str) -> Vec<String> {
+        let mut inputs = Vec::new();
+        if self.model.scalars.contains_key(name) {
+            self.inputs_from(Cell::Scalar(name.to_string()), "", &mut inputs);
+        }
+        inputs
+    }
+
+    /// The scalars with a formula (not a distribution) that no formula of the
+    /// model reads, in the model's order: the ends of its dependency graph,
+    /// which `forge insights` checks when the model names no output
+    /// (ADR-082, decision 2).
+    #[must_use]
+    pub fn graph_ends(&self) -> Vec<String> {
+        let model = &self.model;
+        let scalars = model
+            .scalars
+            .iter()
+            .filter(|(_, v)| v.formula.is_some())
+            .map(|(name, _)| Cell::Scalar(name.clone()));
+        let columns = model.tables.iter().flat_map(|(table, t)| {
+            t.row_formulas.keys().map(|column| Cell::Column {
+                table: table.clone(),
+                column: column.clone(),
+            })
+        });
+        let games = model.games.keys().map(|name| Cell::Game(name.clone()));
+        let network = model.network.iter().map(|_| Cell::Network);
+        let read: BTreeSet<Cell> = scalars
+            .chain(columns)
+            .chain(games)
+            .chain(network)
+            .flat_map(|cell| self.cell_dependencies(&cell))
+            .collect();
+        model
+            .scalars
+            .iter()
+            .filter(|(name, v)| {
+                v.formula.as_deref().is_some_and(|f| !is_distribution(f))
+                    && !read.contains(&Cell::Scalar((*name).clone()))
+            })
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     /// The inputs `start` reads, each named with `prefix` (`@plan.` in a file
@@ -221,5 +272,48 @@ t:
             columns: vec!["b".into(), "c".into()],
         };
         assert_eq!(calc.formulas_of(&both), ["=PREV(c, 0) + a", "=b * 2"]);
+    }
+
+    #[test]
+    fn a_scalars_inputs_and_the_scalars_nothing_reads() {
+        let calc = calculator(&[(
+            "m.yaml",
+            &format!(
+                "_forge_version: \"5.6.0\"
+k: 2
+spread:
+  value: 1
+  formula: =MC.Triangular(0.5, 1, 1.5)
+p: 0.2
+twice:
+  formula: =k * 2
+end:
+  formula: =twice + spread
+read_by_column:
+  formula: =k + 1
+read_by_game:
+  formula: =k + 3
+read_by_network:
+  formula: =p / 2
+t:
+  a: [1, 2]
+  b: =a * read_by_column
+total:
+  formula: =SUM(t.b)
+bayesian_network:
+  nodes:
+    rain: {{type: discrete, states: [yes, no], prior: [=read_by_network, =1 - read_by_network]}}
+games:
+{PD}      cooperate: {{cooperate: =read_by_game, defect: 0}}
+      defect: {{cooperate: 5, defect: 1}}
+"
+            ),
+        )]);
+        assert_eq!(calc.inputs_of_scalar("end"), ["k", "spread"]);
+        assert_eq!(calc.inputs_of_scalar("total"), ["k"]);
+        // A name that is not a scalar reads nothing
+        assert_eq!(calc.inputs_of_scalar("t.b"), Vec::<String>::new());
+        // The uncertain input is no end: it has no formula of its own
+        assert_eq!(calc.graph_ends(), ["end", "total"]);
     }
 }
