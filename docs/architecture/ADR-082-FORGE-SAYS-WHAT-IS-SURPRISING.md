@@ -1,6 +1,6 @@
 # ADR-082: Forge Says What Is Surprising in a Model, with the Command That Shows It
 
-**Status:** Accepted (2026-11-28); nothing built yet
+**Status:** Accepted (2026-11-28); steps 1 to 3 of "What is built, in order" built (2026-11-28), with the choices of the addenda; steps 4 and 5 not yet built
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-28), who accepted the seven decisions as written, with the recommendation of each of the five questions. The design is Claude's, in a session configured for Opus 5.5
 **For:** roadmap F-INSIGHTS. It builds on ADR-047 (one core function under every surface), ADR-068 (games), ADR-076 and its addendum (a plan and `--plan`) and ADR-081 (every tool over REST), and changes none of their decisions
@@ -108,3 +108,37 @@ These are the numbers and choices most likely to be argued with. The maintainer 
 3. The `forge_insights` MCP tool and its REST endpoint, which come with it (ADR-081); `insights` in forge-wasm and its case; `forge insights --help`.
 4. The Analyze card in Studio, and its test against the tool's answer.
 5. The guide's page and the architecture's line, filed for the manual and architecture lanes.
+
+## Addendum (2026-11-28): step 1 as built
+
+Checks 1, 3 and 5, `forge insights`, its JSON (`-o`) and `--all` are in `src/cli/commands/insights/`, a file for each check. Where the decisions above left a choice, or the examples answered differently than the Context expected, this is what was done:
+
+- **A folder's models.** Decision 1's rule and its example disagree: `bagel.yaml` is included by `price_war.yaml` and `street_fund.yaml`, yet the example checks it. An included file is checked when it names outputs of its own (a tornado, `monte_carlo.outputs`, a game). That gives the example: every file of `examples/bagel` but `costs.yaml` and `costs_risk.yaml`.
+- **The inputs a break-even is looked for in** are those the output reads, traced through its formulas and into included files (`ArrayCalculator::inputs_of_scalar`), so the bagel's year profit is checked against its 15, not all 17. Each break-even is `forge break-even`'s own bisection (`goal_seek::seek`), started from the plan figure and the end of the 10% band where the output changed sign; the command carries those two as `--min` and `--max`, rounded to ten significant digits, which are the numbers the check used.
+- **Two findings that say the same** are merged when they have the same inputs and each break-even is within 0.1% of the input's plan figure of the other's: in `actual.yaml` the year's margin and its return on the oven are both a share of the year's profit, and their bisections, which stop on the output, end a little apart.
+- **A second mean.** In `bagel_simulate.yaml` the worst month's profit is a finding too: its mean is -9,205.27 against -7,935.53 at plan, 16% lower and 36 standard errors away. It meets check 3, and it is true: the mean of each run's worst month is below the worst month at plan.
+- **An input is lopsided** when its sampled mean is more than three standard errors of that mean from its plan figure, the rule check 3 applies to the output; they are listed the most lopsided for their spread first. The bagel names the flour price, the wage and the staff hours, not the demand, whose PERT is even about its plan.
+- **A model with no seed** is simulated with seed 1, and the command carries `--seed 1`, so that the same model gives the same answer.
+- **The command of an equilibrium both players would leave** writes the game's JSON (`forge game ... --game price_war -o price_war.json`): `forge game` prints each equilibrium's payoffs, and only its JSON has every cell. Of the cells that beat an equilibrium for every player, the finding names the one whose smallest gain is the largest (in the street fund, all five paying, not four).
+- **A tournament** is listed under `not_checked`: its standings are not an equilibrium.
+- **The JSON.** `check` is `near_break_even`, `mean_is_not_plan` or `game_equilibrium`, and a game's `figures.kind` is `several`, `left_together` or `scenario`, in that order within check 5. A folder's answer is a list of the files' answers. `also` lists the outputs a merged finding is on too.
+
+## Addendum (2026-11-28): step 2 as built
+
+Checks 2 and 4 are `turning.rs` and `borrowed.rs`, with the sweep of decision 2 in `sweep.rs`. Run on every folder of `examples/` with `--all`, the first version gave 22 turning points, 20 of them steps or artifacts of the sweep. The rules below leave one:
+
+- **A sweep in which two neighbouring points give the same output is a step or a plateau, not a curve**, and gives no turning point. `eps.first_accretive_year` in the acquisition example gave eleven, `paid_off.month_of_year` in the mortgage three and a count of equilibria four: each a year, a month or a count that steps up by one and back.
+- **An input whose plan figure is a whole number is swept over whole numbers when the sweep spans ten of them or more**: the sweep's ends rounded outward, its step a whole number of at least 1, so it may have fewer than 21 points. A narrower one (a multiplier of 1, three shops) has too few whole numbers to show a curve and is swept as any other. Between whole numbers a battery replaced in year 11.55 is not replaced at all, and the microgrid's one whole year in a sweep from 5.5 to 16.5, the plan's 11, came out as its worst point.
+- **The output moves toward a turning point on both sides**, over the two points before it and the two after: a jump through a pole (`1 / (x - 9.5)`, from -2 at 9 to 2 at 10) is not a turning point.
+
+What is left in `examples/` is one turning point, the capex model's double-declining writedown, highest at a six-year life against the plan's eight (its direction is unknown, so it is named as the highest), and the vineyard's borrowed sign: its yield shows as a negative driver of profit (-0.119) and of revenue, yet raising it alone raises both, through its -0.7 correlation with the price. On the bagel the two checks give nothing: its profit is linear in every input, and it has no correlation.
+
+- **The sauna fixture** (`turning.rs`'s tests): a membership's first takers are the regulars, each of whom spent more as a drop-in than the fee brings, so the year's profit falls with the first members and rises again: 21,864 at 6, lowest at 10 (20,280), 20,640 at the plan's 12 and 26,328 at 18. Its other inputs move the profit one way and give nothing.
+- **A borrowed sign** needs the driver's rank correlation to be more than three standard errors from 0 (`3 / sqrt(runs)`), so that a correlated input that barely moves the output does not report a sign that is sampling. Its own move is the output at the two ends of the input's sweep, everything else at plan; its command is `forge simulate`, which names the correlation beside the driver, and its figures carry the `forge sensitivity` command that shows the move alone.
+- **An input moved by one check and not by the next**, once the calculations are spent, is listed under `not_checked` with the check it was not moved for.
+
+## Addendum (2026-11-28): step 3 as built
+
+`forge_insights` is the 24th MCP tool, with `file_path` or `content` and `includes` as `forge_game` has them, and so its REST endpoint (`/api/v1/insights`, ADR-081) and `insights` in forge-wasm (26 tools there). It runs `insights_core` on one model; a folder is for the command line, as the MCP server reads one model a call. The answer is the command's JSON, and every case of forge-wasm runs in memory and on disk with the same answer, the file's folder aside. The tool's description is a sentence: the tool list was 28,054 bytes with a longer one against its 28,000 ceiling (T3-MCP-TOKENS), and `forge_game`'s own description, which said again what `docs/MCP.md` says, gave the room.
+- **An input a sweep could not move** (the output fails at a point of it) is listed under `not_checked` with the output and the error, and is not counted as checked. A model sent to the MCP tool as `content` has its commands name `model.yaml`, as the folder made for the call is gone when it returns, and a folder sent as `file_path` is refused.
+

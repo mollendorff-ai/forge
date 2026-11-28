@@ -1,6 +1,6 @@
 # Forge MCP Integration Guide
 
-Forge implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) over stdin/stdout using JSON-RPC 2.0. This gives AI agents structured access to all 23 Forge tools.
+Forge implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) over stdin/stdout using JSON-RPC 2.0. This gives AI agents structured access to all 24 Forge tools.
 
 Forge uses [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the Model Context Protocol project's official Rust SDK) for protocol handling. Tool definitions use typed request structs with automatic JSON schema generation. Additional transports (SSE, WebSocket) are planned for a future release.
 
@@ -44,7 +44,7 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | forge mcp
 ```
 
-The first line it prints is the answer to `initialize`, with the protocol version it speaks and its `instructions`; the second lists the 23 tools.
+The first line it prints is the answer to `initialize`, with the protocol version it speaks and its `instructions`; the second lists the 24 tools.
 
 A system that does not speak MCP can reach every tool over HTTP: `forge serve` serves each one at `POST /api/v1/<name>` (`forge_goal_seek` at `/api/v1/goal-seek`), with the same arguments and answers, and describes them in an OpenAPI document ([FEATURES.md](FEATURES.md#http-rest-api-server)).
 
@@ -108,13 +108,13 @@ When calling `forge_calculate` with `content` and `dry_run: false`, the server c
 
 The response will contain both the calculation results and a `calculated_content` field with the updated YAML.
 
-## Available Tools (23)
+## Available Tools (24)
 
 | Category | Count | Tools |
 |----------|-------|-------|
 | **Core** | 6 | validate, calculate, edit, audit, export, import |
 | **Analysis** | 5 | sensitivity, goal_seek, break_even, variance, compare |
-| **Engines** | 8 | simulate, scenarios, decision_tree, real_options, tornado, bootstrap, bayesian, game |
+| **Engines** | 9 | simulate, scenarios, decision_tree, real_options, tornado, bootstrap, bayesian, game, insights |
 | **Discovery** | 4 | schema, functions, templates, examples |
 
 ## Tool Reference
@@ -450,6 +450,22 @@ Find the equilibria of the games in a model's `games` section, and play its tour
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_game","arguments":{"file_path":"examples/games/axelrod.yaml","game":"axelrod"}}}
+```
+
+#### `forge_insights`
+
+Say what is surprising in a model, each finding with the command that shows it (ADR-082). The same as `forge insights` for one model. Each finding has its `check` (`near_break_even`, `near_turning_point`, `mean_is_not_plan`, `borrowed_sign` or `game_equilibrium`), the `output` and `input`, its `figures`, a sentence in `says` and the `command` that shows it; the answer also has what was `checked`, what was `not_checked` and why, and the `thresholds`. A model with uncertain inputs is checked at plan. Nothing is written.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `file_path` | string | no* | Path to YAML model |
+| `content` | string | no* | Raw YAML model content (alternative to `file_path`) |
+| `includes` | object | no | Inline include content as namespace-to-YAML map |
+
+*One of `file_path` or `content` is required.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_insights","arguments":{"file_path":"examples/bagel/bagel.yaml"}}}
 ```
 
 #### `forge_bootstrap`

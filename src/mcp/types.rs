@@ -306,6 +306,17 @@ pub struct GameRequest {
     pub scenario: Option<String>,
 }
 
+/// Parameters for the `forge_insights` tool.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct InsightsRequest {
+    /// Path to YAML model (alternative to `content`)
+    pub file_path: Option<String>,
+    /// YAML text (instead of `file_path`)
+    pub content: Option<String>,
+    /// Includes by namespace
+    pub includes: Option<HashMap<String, String>>,
+}
+
 /// Parameters for the `forge_bootstrap` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BootstrapRequest {

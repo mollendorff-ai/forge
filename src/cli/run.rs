@@ -111,6 +111,7 @@ impl Commands {
             Self::RealOptions(a) => a.run(c),
             Self::Tornado(a) => a.run(c),
             Self::Game(a) => a.run(c),
+            Self::Insights(a) => a.run(c),
             Self::Bootstrap(a) => a.run(c),
             Self::Bayesian(a) => a.run(c),
             Self::Functions(a) => a.run(c),

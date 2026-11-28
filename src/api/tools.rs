@@ -395,6 +395,10 @@ mod tests {
                 json!({"file_path": example("games/stag-hunt.yaml")}),
             ),
             (
+                "forge_insights",
+                json!({"file_path": example("bagel/bagel.yaml")}),
+            ),
+            (
                 "forge_simulate",
                 json!({"file_path": example("monte-carlo.yaml"),
                 "iterations": 200, "seed": 7}),

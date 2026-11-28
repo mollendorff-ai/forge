@@ -27,6 +27,8 @@
 //! - `forge_tornado` - Tornado sensitivity diagrams
 //! - `forge_bootstrap` - Bootstrap resampling
 //! - `forge_bayesian` - Bayesian network inference
+//! - `forge_game` - Equilibria of games and tournaments
+//! - `forge_insights` - What is surprising in a model
 //!
 //! ### Discovery Tools
 //! - `forge_schema` - JSON Schema for model validation
@@ -270,7 +272,7 @@ mod tests {
 
     /// The server lists its tools at once (`ForgeMcpServer::list_tools`,
     /// written as `#[tool_handler]` writes it, as a future that is ready): the
-    /// 23 tools to a client of an initialized session, and from protocol
+    /// 24 tools to a client of an initialized session, and from protocol
     /// 2026-07-28, named in a request's `_meta`, the same tools with leave to
     /// keep the list (`ttlMs` 0, `cacheScope` public, `resultType` complete).
     /// The answers are byte for byte those rmcp's generated `list_tools` gave.
@@ -297,7 +299,7 @@ mod tests {
                 .map(|tool| tool["name"].as_str().unwrap().to_string())
                 .collect()
         };
-        assert_eq!(names(&initialized).len(), 23);
+        assert_eq!(names(&initialized).len(), 24);
         assert_eq!(initialized["tools"], per_request["tools"]);
         let fields = |result: &serde_json::Value| -> Vec<String> {
             result.as_object().unwrap().keys().cloned().collect()
@@ -322,7 +324,7 @@ mod tests {
         // The answer to 7 comes first, and is passed over
         let answer: serde_json::Value = serde_json::from_str(&session.answer(8)).unwrap();
         assert_eq!(answer["id"], 8);
-        assert_eq!(answer["result"]["tools"].as_array().map(Vec::len), Some(23));
+        assert_eq!(answer["result"]["tools"].as_array().map(Vec::len), Some(24));
     }
 
     mod root {

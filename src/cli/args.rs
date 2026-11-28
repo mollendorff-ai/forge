@@ -27,6 +27,7 @@ COMMANDS:
   real-options  - Value defer/expand/abandon flexibility
   tornado       - One-at-a-time sensitivity diagrams
   game          - Dominated strategies and equilibria of games
+  insights      - What is surprising in a model, with commands
   bootstrap     - Non-parametric confidence intervals
   bayesian      - Bayesian network inference
   sensitivity   - One/two-variable data tables
@@ -656,6 +657,9 @@ EXAMPLES:
     // Its help is GameArgs' own: a doc comment here would replace it
     Game(crate::cli::commands::GameArgs),
 
+    // Its help is InsightsArgs' own: a doc comment here would replace it
+    Insights(crate::cli::commands::InsightsArgs),
+
     #[command(long_about = "Run bootstrap resampling for confidence intervals.
 
 Bootstrap is a non-parametric method that resamples from historical data
@@ -887,12 +891,13 @@ CONFIGURATION:
     }
   }
 
-AVAILABLE TOOLS (22):
+AVAILABLE TOOLS (24):
   Core:      forge_validate, forge_calculate, forge_edit, forge_audit, forge_export,
              forge_import
   Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare
   Engines:   forge_simulate, forge_scenarios, forge_decision_tree, forge_real_options,
-             forge_tornado, forge_bootstrap, forge_bayesian, forge_game
+             forge_tornado, forge_bootstrap, forge_bayesian, forge_game,
+             forge_insights
   Discovery: forge_schema, forge_functions, forge_templates, forge_examples
 
 FILES:

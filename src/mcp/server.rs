@@ -99,6 +99,7 @@ impl ForgeMcpServer {
             "forge_scenarios" => self.scenarios(args(a)?),
             "forge_tornado" => self.tornado(args(a)?),
             "forge_game" => self.game(args(a)?),
+            "forge_insights" => self.insights(args(a)?),
             "forge_simulate" => self.simulate(args(a)?),
             "forge_decision_tree" => self.decision_tree(args(a)?),
             "forge_real_options" => self.real_options(args(a)?),
@@ -126,7 +127,7 @@ pub(super) fn to_json<T: serde::Serialize>(result: &T) -> String {
 }
 
 /// What the server tells the agent it serves.
-const INSTRUCTIONS: &str = "Forge MCP Server - 23 tools for AI-native financial modeling. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare. Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 203 Excel-compatible functions. All tools return structured JSON. A new model: start from forge_examples name=starter; _forge_version is the model format version (5.1.0), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
+const INSTRUCTIONS: &str = "Forge MCP Server - 24 tools for AI-native financial modeling. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare. Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 203 Excel-compatible functions. All tools return structured JSON. A new model: start from forge_examples name=starter; _forge_version is the model format version (5.1.0), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ForgeMcpServer {
@@ -272,11 +273,12 @@ scalars:
         let server = ForgeMcpServer::new();
         let tools = server.tool_router.list_all();
         let count = tools.len();
-        assert_eq!(count, 23, "Expected 23 tools, got {count}");
+        assert_eq!(count, 24, "Expected 24 tools, got {count}");
     }
 
     /// The list every client reads at the start of a session (T3-MCP-TOKENS):
-    /// 27,661 bytes when it was shortened (30,262 before). A description
+    /// 27,661 bytes when it was shortened (30,262 before); about 27,990 with
+    /// `forge_insights`, whose room came from `forge_game`'s description. A description
     /// longer than the ceiling says again what another part of the list
     /// already says: the schema's own docs, or a tool's.
     #[test]
@@ -366,6 +368,7 @@ scalars:
         assert!(names.contains(&"forge_bootstrap"));
         assert!(names.contains(&"forge_bayesian"));
         assert!(names.contains(&"forge_game"));
+        assert!(names.contains(&"forge_insights"));
         // Discovery tools
         assert!(names.contains(&"forge_schema"));
         assert!(names.contains(&"forge_functions"));

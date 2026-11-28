@@ -158,11 +158,15 @@ pub fn variance(
     Ok(())
 }
 
-/// Which way is good for a scalar: its `better:` field in either model, or
-/// else a word in its name that clearly means a cost or a result, or else
-/// its group (`income.*` higher, `expenses.*` lower). Anything in an expense
-/// group is lower; a salary, wage or interest in an income group is higher.
-fn better_direction(
+/// Which way is good for a scalar: `higher`, `lower` or `unknown`.
+///
+/// Its `better:` field in either model, or else a word in its name that
+/// clearly means a cost or a result, or else its group (`income.*` higher,
+/// `expenses.*` lower). Anything in an expense group is lower; a salary,
+/// wage or interest in an income group is higher. `forge insights` reads
+/// an output's direction the same way, with one model (ADR-082).
+#[must_use]
+pub fn better_direction(
     name: &str,
     budget: &crate::types::Variable,
     actual: &crate::types::Variable,
