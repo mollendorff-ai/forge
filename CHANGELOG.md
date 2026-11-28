@@ -10,6 +10,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.38'></a>
+## [10.0.0-rc.38] - 2026-11-28
+
+`forge insights` says what is surprising in a model, each finding with the command that shows it, and Forge Studio's Analyze view shows them. `forge validate` checks a model that holds only a decision tree; `install.sh` finds the latest release where GitHub's release page is refused, and its error no longer names an old release; the release carries its build provenance as `forge.intoto.jsonl`. No wrong answer was fixed, so the two weeks in docs/STABILITY.md still run from rc.37: no earlier than 2026-12-12.
+
+### Added
+
+- **The release carries its build provenance as a file, `forge.intoto.jsonl`.** It is the signed SLSA provenance that `gh attestation verify` already checks, one Sigstore bundle on one line, whose subjects are the five archives, so a tool that reads only the release's files (OpenSSF Scorecard among them) finds it.
+
+- **`forge insights` says what is surprising in a model, each finding with the command that shows it** (ADR-082). It checks whether an output reaches 0 when an input moves by 10% or less of its plan figure; whether the plan sits near the output's worst point across an input's sweep; whether a simulated mean is far from the figure at plan (and which uncertain inputs are why); whether a correlated driver's sign comes through its correlation rather than its own effect; and whether a game has several equilibria, one every player would leave together, or one a scenario changes. On `examples/bagel` it names the price at 15.97 against 16, the simulated mean of -15,925.94 against 786.32, and the price war both shops would leave (19,188.94 each against 21,489.38). A model or a folder of models; `--all` prints every finding, `-o` writes them as JSON or YAML, with what was checked, what was not and the thresholds. It is also the `forge_insights` MCP tool and its REST endpoint, and `insights` in the browser build. Nothing is written to the model. In Forge Studio, the Analyze view has a card that runs it on the open model, as it stands, and shows each finding with its command, and `forge_insights` is in the Tools view.
+
+### Changed
+
+- **ADR-068's status line says kinship-protocol's three game models are rewritten.** It listed the rewrite as left; they are `games:` sections that validate with today's Forge.
+
+- **An error that quotes a long formula cuts it short.** A formula of more than 200 characters is shown by its first 200 and the number left out (`... (100 more characters)`); a formula nested 100,000 parentheses deep used to print 196 KB in its error. Shorter formulas are quoted whole, as before.
+
+- **Fuzzing decided: none for now.** Forge's input is written by agents and skilled people, the engine is stateless, and a crash is let crash, with nothing in the engine catching it. Scorecard's Fuzzing check stays at 0 (E-SC-FUZZING).
+- **Two items filed from that decision.** A panic should end one request and not `forge mcp` or the REST server (F-SERVERS-SURVIVE-PANIC, features lane), and an error that quotes a very long formula should cut it short (E-ERROR-LONG-FORMULA).
+
+- **Sessions open and merge their own pull requests when CI is green.** `docs/SESSIONS.md` used to say only when the maintainer asks. A fresh agent reads a code change first, and the engine lane decides when to release. Scorecard's Code-Review check stays at 0, and the roadmap says why (S-SCORECARD-SETTINGS).
+- **Pinned-Dependencies stays at 9 for now.** The one unhashed install is the games suite's comparison libraries, which run only in CI; it is not changed before 10.0.0 (E-SC-PINNED).
+
+- **`forge validate` checks a model that holds only a decision tree.** It reads the tree as `forge decision-tree` does, says it is well formed (every node has branches, each chance node's probabilities add up to 1, every `next:` names a node, no path loops) and names the command that gives its answer; a broken tree fails, there and in the MCP and REST `forge_validate`. It used to warn "No tables or scalars found" and pass.
+
+- **The roadmap tests agents as Forge's first users, not one person.** M-AGENT-FIRST-USER replaces T2-FIRST-USER: fresh agents are given an ordinary question with no word of Forge, with the MCP server, with the skill, or with nothing but web search, and each run records whether the agent modelled the question, found Forge, and got the answer right.
+
+- **The printed simulations of a correlated model show the note on its drivers.** `docs/EXAMPLES.md`'s correlated model and `docs/FEATURES.md`'s launch print `(correlated -0.6 with financials.revenue)` and the like beside each driver in a `correlations:` entry, as `forge simulate` now prints it.
+- **The READMEs of the VS Code extension, the Mermaid check and Forge Studio say `npm ci`.** Each folder commits a `package-lock.json` and CI installs from it; `npm install` is for adding or upgrading a package only.
+
+- **The forge-modelling skill also reaches for Forge when a program asks for the answer** (M-AGENT-PIPELINE). Its description now says to use Forge rather than mental arithmetic or a one-off script even when the reply must be one line or a JSON object. Asked the five questions as a pipeline asks them, two agents in five opened the skill and answered from Forge, where none in five did before.
+
+- **The forge-modelling skill fires on the questions people ask, and an agent can install Forge under its own permission check.** Its description names questions such as which job offer pays more, settle or go to court and how many sales a day break even, and says why to use Forge rather than a one-off script. The skill, the README's prompt for an AI and the prompts of `docs/PROMPTS.md` save `install.sh`, then run it, since an agent's permission check refuses a download piped into `sh`. In a trial of fresh agents given those five questions with no word of Forge, none used Forge with the old skill, and all five answered from Forge with the new one.
+
+### Fixed
+
+- **The repository checks stay covered 100% when `changelog.d/` is empty.** The check of each changelog fragment ran only while there were fragments, so the release of rc.37, which empties the folder, left it uncovered and failed CI's floor. It now takes the folder's files as input and is also tested on made-up ones.
+
+- **`install.sh` finds the latest release where GitHub's release page is refused.** It reads where `releases/latest` redirects to without opening that page, then, if that fails, where the latest release's `checksums.txt` redirects to, then GitHub's API. Its error, when all three fail, names no release: it used to suggest `FORGE_VERSION=v10.0.0-rc.25`, and an agent on a limited network installed that release, twelve old.
+
+- **The VS Code extension is packaged with minimatch 11.0.9.** `@vscode/vsce` brought minimatch 10.2.6, which a glob pattern can make slow (GHSA-g3hv-75wg-m249, moderate); no `vsce` release asks for a fixed one yet, so `editors/vscode/package.json` overrides it. Nothing in the extension changes. Scorecard read 7.1 on 2026-11-28, with Binary-Artifacts at 10.
+
 <a id='changelog-10.0.0-rc.37'></a>
 ## [10.0.0-rc.37] - 2026-11-28
 
