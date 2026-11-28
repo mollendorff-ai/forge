@@ -5,8 +5,11 @@
 //! evenly spaced, as `forge sensitivity --range` lays them out, so that the
 //! command a finding prints calculates the same points. An input whose plan
 //! figure is a whole number (a year, a count, a price of 16) is swept over
-//! whole numbers: between them, a replacement in year 11.55 is no
-//! replacement at all, and the one whole year in a sweep stands out.
+//! whole numbers when its sweep spans ten of them or more: between them, a
+//! replacement in year 11.55 is no replacement at all, and the one whole
+//! year in a sweep stands out. A narrower one (a multiplier of 1, a count of
+//! 3 shops) has too few whole numbers to show a curve, and is swept as any
+//! other.
 
 use super::{tidy, word, Run, SWEEP_POINTS, SWEEP_SHARE};
 use crate::cli::commands::analysis::parse_range;
@@ -89,14 +92,17 @@ pub(super) fn of(run: &Run<'_>, input: &str, plan: f64) -> Option<Range> {
     })
 }
 
+/// How many whole numbers a sweep spans for it to be swept over them.
+const WHOLE_SPAN: f64 = 10.0;
+
 /// The points of a sweep of an input whose plan figure is `plan`, the
 /// `--range` text that gives them as `forge sensitivity` reads it, and the
 /// range they cover; `None` for a range of no width.
 pub(super) fn points(range: Range, plan: f64) -> Option<(String, Vec<f64>, Range)> {
     let steps = crate::core::precision::count(SWEEP_POINTS - 1);
-    let (low, high, step) = if plan.fract() == 0.0 {
-        let (low, high) = (range.low.floor(), range.high.ceil());
-        (low, high, ((high - low) / steps).round().max(1.0))
+    let (floor, ceil) = (range.low.floor(), range.high.ceil());
+    let (low, high, step) = if plan.fract() == 0.0 && ceil - floor >= WHOLE_SPAN {
+        (floor, ceil, ((ceil - floor) / steps).round().max(1.0))
     } else {
         let (low, high) = (tidy(range.low), tidy(range.high));
         (low, high, tidy((high - low) / steps))
@@ -201,6 +207,11 @@ tornado:
         assert_eq!((covered.low, covered.high), (5.0, 17.0));
         let (text, _, _) = points(range(2400.0, 7200.0), 4800.0).unwrap_or_default();
         assert_eq!(text, "2400,7200,240");
+        // A whole number of a narrow sweep is swept as any other
+        let (text, values, covered) = points(range(0.5, 1.5), 1.0).unwrap_or_default();
+        assert_eq!(text, "0.5,1.5,0.05");
+        assert_eq!(values.len(), SWEEP_POINTS);
+        assert_eq!((covered.low, covered.high), (0.5, 1.5));
         assert_eq!(points(range(1.0, 1.0), 1.0), None);
         assert_eq!(points(range(0.5, 0.5), 0.5), None);
         assert_eq!(

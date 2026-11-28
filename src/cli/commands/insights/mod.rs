@@ -388,7 +388,12 @@ fn outputs(yaml: &yaml_serde::Value, model: &ParsedModel, run: &mut Run<'_>) -> 
             Ok(_) => {},
             Err(_) => run.skip(
                 name,
-                "is not a scalar (a column's rows are not checked one by one)".to_string(),
+                if model.names_calculated_result(name) {
+                    "is a result of a game or the network: a game's equilibria are checked as a game"
+                } else {
+                    "is not a scalar (a column's rows are not checked one by one)"
+                }
+                .to_string(),
             ),
         }
     }
@@ -558,6 +563,40 @@ a:
         let found = of(&file);
         assert_eq!(found.findings, Vec::<Finding>::new());
         assert_eq!(found.not_checked[0].name, "the plan");
+    }
+
+    #[test]
+    fn a_games_result_named_as_an_output_is_said_to_be_a_games() {
+        let (_dir, file) = files(&[(
+            "m.yaml",
+            "_forge_version: \"5.5.0\"
+c: {value: 1, formula: \"=MC.Uniform(0, 2)\"}
+games:
+  hunt:
+    players: [me, you]
+    strategies: [stag, hare]
+    symmetric: true
+    payoffs:
+      stag: {stag: 4, hare: 0}
+      hare: {stag: =3 - c, hare: =3 - c}
+monte_carlo:
+  iterations: 100
+  seed: 1
+  outputs:
+    - variable: hunt.equilibria
+",
+        )]);
+        let found = of(&file);
+        let said: Vec<&str> = found
+            .not_checked
+            .iter()
+            .filter(|n| n.name == "hunt.equilibria")
+            .map(|n| n.why.as_str())
+            .collect();
+        assert_eq!(
+            said,
+            ["is a result of a game or the network: a game's equilibria are checked as a game"]
+        );
     }
 
     #[test]

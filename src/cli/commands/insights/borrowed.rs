@@ -73,10 +73,17 @@ fn on_driver(
 ) -> Option<Finding> {
     let input = &driver.input;
     let range = sweep::of(run, input, input_plan)?;
-    let (text, _, _) = sweep::points(range, input_plan)?;
+    let (text, _, range) = sweep::points(range, input_plan)?;
     run.calculations += 2;
     let at = |x: f64| calculate_with_override(model, input, x, output).ok();
-    let alone = [at(range.low)?, at(range.high)?];
+    let (Some(first), Some(last)) = (at(range.low), at(range.high)) else {
+        run.skip(
+            input,
+            format!("was not moved alone: {output} fails at an end of its sweep"),
+        );
+        return None;
+    };
+    let alone = [first, last];
     let own = alone[1] - alone[0];
     if own * driver.rank_correlation >= 0.0 {
         return None;
@@ -197,7 +204,7 @@ monte_carlo:
         );
         assert!(
             wood.says.contains(
-                " lowers year.profit by 3,947.65: its sign comes through its \
+                " lowers year.profit by 4,000: its sign comes through its \
                  correlation of 0.8 with a.winter_lift."
             ),
             "{}",
@@ -276,6 +283,13 @@ a:
         assert_eq!(left("a.x", 0.0, &mut run), None);
         assert_eq!(left("a.low", 2.0, &mut run), None);
         assert_eq!(left("a.high", 2.0, &mut run), None);
+        assert!(
+            run.not_checked
+                .iter()
+                .any(|n| n.name == "a.low" && n.why.contains("fails at an end of its sweep")),
+            "{:?}",
+            run.not_checked
+        );
         // A range of no width has no points
         run.ranges.insert(
             "a.low".to_string(),

@@ -76,13 +76,26 @@ fn on_input(
         );
         return None;
     };
-    run.moved(input);
     run.calculations += values.len();
-    let mut points: Vec<(f64, f64)> = values
+    let swept: Result<Vec<(f64, f64)>, _> = values
         .iter()
         .map(|x| calculate_with_override(model, input, *x, output).map(|y| (*x, y)))
-        .collect::<Result<_, _>>()
-        .ok()?;
+        .collect();
+    let mut points = match swept {
+        Ok(points) => points,
+        Err(e) => {
+            run.skip(
+                input,
+                format!(
+                    "was not swept: {output} fails somewhere from {} to {}: {e}",
+                    figure(range.low),
+                    figure(range.high)
+                ),
+            );
+            return None;
+        },
+    };
+    run.moved(input);
     if !values.iter().any(|x| x.to_bits() == plan.to_bits()) {
         points.push((plan, at_plan));
         points.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -362,6 +375,35 @@ a:
         )]);
         let found = of(&file);
         assert_eq!(turns(&found).len(), 0, "{:?}", found.findings);
+    }
+
+    #[test]
+    fn an_input_whose_sweep_or_end_fails_is_listed_with_why_and_not_counted() {
+        // Plan 11: swept over 5 to 17, which holds 10, where z divides by 0;
+        // a tenth below the plan is 9.9, where y does
+        let (_dir, file) = files(&[(
+            "m.yaml",
+            "_forge_version: \"5.1.0\"
+a:
+  x: 11
+  y: {formula: \"=1 / (x - 9.9)\"}
+  z: {formula: \"=1 / (x - 10)\"}
+",
+        )]);
+        let found = of(&file);
+        let why: Vec<&str> = found.not_checked.iter().map(|n| n.why.as_str()).collect();
+        assert!(
+            why.iter()
+                .any(|w| w.starts_with("was not moved to 9.90: a.y fails there")),
+            "{why:?}"
+        );
+        assert!(
+            why.iter()
+                .any(|w| w.starts_with("was not swept: a.z fails somewhere from 5 to 17")),
+            "{why:?}"
+        );
+        // The sweep of y, which fails nowhere in it, was made
+        assert_eq!(found.checked.inputs, 1);
     }
 
     #[test]

@@ -108,13 +108,13 @@ When calling `forge_calculate` with `content` and `dry_run: false`, the server c
 
 The response will contain both the calculation results and a `calculated_content` field with the updated YAML.
 
-## Available Tools (23)
+## Available Tools (24)
 
 | Category | Count | Tools |
 |----------|-------|-------|
 | **Core** | 6 | validate, calculate, edit, audit, export, import |
 | **Analysis** | 5 | sensitivity, goal_seek, break_even, variance, compare |
-| **Engines** | 8 | simulate, scenarios, decision_tree, real_options, tornado, bootstrap, bayesian, game |
+| **Engines** | 9 | simulate, scenarios, decision_tree, real_options, tornado, bootstrap, bayesian, game, insights |
 | **Discovery** | 4 | schema, functions, templates, examples |
 
 ## Tool Reference

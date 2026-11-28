@@ -245,15 +245,29 @@ impl ForgeMcpServer {
         &self,
         Parameters(req): Parameters<InsightsRequest>,
     ) -> Result<String, String> {
-        let (path, _tmpdir) = resolve_model_input(
+        let (path, tmpdir) = resolve_model_input(
             self.root.as_ref(),
             req.file_path.as_deref(),
             req.content.as_deref(),
             req.includes.as_ref(),
         )?;
-        insights_core(&path)
+        if path.is_dir() {
+            return Err("forge_insights reads one model: give a file, not a folder".to_string());
+        }
+        let answer = insights_core(&path)
             .map(|r| to_json(&r))
-            .map_err(|e| format!("Insights failed: {e}"))
+            .map_err(|e| format!("Insights failed: {e}"))?;
+        // A model sent as `content` is a file of a folder made for the call and
+        // gone when it returns: its commands name `model.yaml`, as they are
+        // run on the file the client then writes
+        Ok(tmpdir.map_or_else(
+            || answer.clone(),
+            |dir| {
+                let folder = format!("{}{}", dir.path().display(), std::path::MAIN_SEPARATOR);
+                let escaped = serde_json::to_string(&folder).unwrap_or_default();
+                answer.replace(escaped.trim_matches('"'), "")
+            },
+        ))
     }
 }
 
@@ -1327,11 +1341,20 @@ scenarios:
             let first = &answer["findings"][0];
             assert_eq!(first["check"], "near_break_even");
             assert_eq!(first["input"], "assumptions.price_per_dozen");
-            assert!(
-                first["command"]
-                    .as_str()
-                    .is_some_and(|c| c.starts_with("forge break-even ")),
-                "{first}"
+            // By path, the command names the file; inline, `model.yaml`: the
+            // folder made for the call is gone
+            let file = if inline {
+                "model.yaml"
+            } else {
+                "examples/bagel/bagel.yaml"
+            };
+            assert_eq!(answer["file"], file);
+            assert_eq!(
+                first["command"],
+                format!(
+                    "forge break-even {file} --output-var year.profit --vary \
+                     assumptions.price_per_dozen --min 14.4 --max 16"
+                )
             );
             assert_eq!(answer["thresholds"]["break_even_band"], 0.1);
         }
@@ -1342,6 +1365,15 @@ scenarios:
         }));
         let said = err_text(broken);
         assert!(said.starts_with("Insights failed: "), "{said}");
+        let folder = server.insights(Parameters(InsightsRequest {
+            file_path: Some("examples/bagel".to_string()),
+            content: None,
+            includes: None,
+        }));
+        assert_eq!(
+            err_text(folder),
+            "forge_insights reads one model: give a file, not a folder"
+        );
     }
 
     #[test]

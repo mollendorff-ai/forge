@@ -239,10 +239,16 @@ mod tests {
     #[test]
     fn every_tool_count_written_in_the_docs_is_what_the_server_lists() {
         let actual = mcp_tool_count() as u64;
-        let mut wrong: Vec<String> = ["README.md", "docs/MCP.md", "docs/WORKFLOWS.md"]
-            .iter()
-            .flat_map(|path| wrong_tool_counts(path, &read(path), actual))
-            .collect();
+        let mut wrong: Vec<String> = [
+            "README.md",
+            "docs/MCP.md",
+            "docs/WORKFLOWS.md",
+            "docs/guide/ai.md",
+            "src/mcp/server.rs",
+        ]
+        .iter()
+        .flat_map(|path| wrong_tool_counts(path, &read(path), actual))
+        .collect();
         wrong.sort();
         wrong.dedup();
         assert!(

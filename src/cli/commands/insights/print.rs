@@ -196,8 +196,8 @@ mod tests {
             "📄 examples/bagel/bagel.yaml",
             "   1. Near break-even",
             "      year.profit is 786.32 at plan and reaches 0 when any of the 15 inputs it reads",
-            "   Checked 15 inputs and 1 output: 668 calculations and 0 simulated runs.",
-            "   Checked 15 inputs and 2 outputs: 979 calculations and 5000 simulated runs.",
+            "   Checked 15 inputs and 1 output: 698 calculations and 0 simulated runs.",
+            "   Checked 15 inputs and 2 outputs: 1031 calculations and 5000 simulated runs.",
             "      The same for year.first_year_return.",
             "      forge break-even examples/bagel/bagel.yaml --output-var year.profit --vary \
              assumptions.price_per_dozen --min 14.4 --max 16",

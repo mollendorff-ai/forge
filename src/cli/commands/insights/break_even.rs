@@ -135,7 +135,19 @@ fn on_input(
         .into_iter()
         .filter_map(|end| {
             run.calculations += 1;
-            let y = calculate_with_override(model, input, end, output).ok()?;
+            let y = match calculate_with_override(model, input, end, output) {
+                Ok(y) => y,
+                Err(e) => {
+                    run.skip(
+                        input,
+                        format!(
+                            "was not moved to {}: {output} fails there: {e}",
+                            figure(end)
+                        ),
+                    );
+                    return None;
+                },
+            };
             if y * at_plan > 0.0 {
                 return None;
             }

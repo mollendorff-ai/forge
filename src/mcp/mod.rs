@@ -27,6 +27,8 @@
 //! - `forge_tornado` - Tornado sensitivity diagrams
 //! - `forge_bootstrap` - Bootstrap resampling
 //! - `forge_bayesian` - Bayesian network inference
+//! - `forge_game` - Equilibria of games and tournaments
+//! - `forge_insights` - What is surprising in a model
 //!
 //! ### Discovery Tools
 //! - `forge_schema` - JSON Schema for model validation
@@ -270,7 +272,7 @@ mod tests {
 
     /// The server lists its tools at once (`ForgeMcpServer::list_tools`,
     /// written as `#[tool_handler]` writes it, as a future that is ready): the
-    /// 23 tools to a client of an initialized session, and from protocol
+    /// 24 tools to a client of an initialized session, and from protocol
     /// 2026-07-28, named in a request's `_meta`, the same tools with leave to
     /// keep the list (`ttlMs` 0, `cacheScope` public, `resultType` complete).
     /// The answers are byte for byte those rmcp's generated `list_tools` gave.
