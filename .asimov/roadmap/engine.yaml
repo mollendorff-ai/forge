@@ -35,13 +35,14 @@ backlog:
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
 
+done:
   - id: E-ERROR-LONG-FORMULA
     title: "An error that quotes a formula cuts a long one short"
     why: "Found 2026-11-28 while trying a crash: a formula of 100,000 nested parentheses is refused as it should be ('nested more than 128 levels deep'), but the message repeats the whole formula, 200 KB of parentheses on the terminal and in an agent's context"
     how: "Where an error quotes the formula (the evaluation error's '(formula: ...)'), keep its start and say how many characters were left out, counted in characters and not bytes (names are Unicode). The same text reaches the MCP and REST tools"
     acceptance: "The error for a formula longer than a fixed length shows its start and the number of characters left out; a short formula is quoted whole, as today; a test holds both, one with a non-ASCII name at the cut"
     model: "Sonnet 5.5, low: a contained fix with a clear test"
-done:
+    built: "2026-11-28. locate_error (src/core/array_calculator/errors.rs) quotes a formula whole up to 200 characters, else its first 200 and '... (N more characters)', counted in characters; a test holds the limit and a cut of 300 two-byte characters. The 100,000-deep formula that printed 195.6 KB now prints 589 bytes"
   - id: E-SC-FUZZING
     title: "Fuzzing: decide whether Forge gets a fuzz target, and which (Fuzzing, 0)"
     why: "Scorecard 2026-11-25 scores Fuzzing 0. Forge parses untrusted YAML and formulas, which is what fuzzing is for, and it already has property tests (proptest). Scorecard counts OSS-Fuzz, ClusterFuzzLite and some languages' native fuzzing; whether it counts proptest or cargo-fuzz for Rust has to be checked in its docs first. A fuzz crate is a crate, so AGENTS.md's rules hold for it: 100% coverage, pedantic lints, inline tests"
