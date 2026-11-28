@@ -140,6 +140,7 @@ What is left in `examples/` is one turning point, the capex model's double-decli
 ## Addendum (2026-11-28): step 3 as built
 
 `forge_insights` is the 24th MCP tool, with `file_path` or `content` and `includes` as `forge_game` has them, and so its REST endpoint (`/api/v1/insights`, ADR-081) and `insights` in forge-wasm (26 tools there). It runs `insights_core` on one model; a folder is for the command line, as the MCP server reads one model a call. The answer is the command's JSON, and every case of forge-wasm runs in memory and on disk with the same answer, the file's folder aside. The tool's description is a sentence: the tool list was 28,054 bytes with a longer one against its 28,000 ceiling (T3-MCP-TOKENS), and `forge_game`'s own description, which said again what `docs/MCP.md` says, gave the room.
+
 - **An input a sweep could not move** (the output fails at a point of it) is listed under `not_checked` with the output and the error, and is not counted as checked. A model sent to the MCP tool as `content` has its commands name `model.yaml`, as the folder made for the call is gone when it returns, and a folder sent as `file_path` is refused.
 
 ## Addendum (2026-11-28): steps 4 and 5 as built
