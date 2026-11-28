@@ -64,6 +64,7 @@ done:
     acceptance: "No .whl or .tar.gz file is tracked; Binary-Artifacts rises on Scorecard's next run"
     model: "Sonnet 5.5, low"
     built: "2026-11-28. The files are removed. Binary-Artifacts is to be read on the next Scorecard run; if it is still below 10, the viewer names the file"
+    checked: "2026-11-28, Scorecard's run on commit 93c0281 (v5.7.0, read by the maintainer in the viewer): Binary-Artifacts 10. The overall score is 7.1, from 6.5 on 2026-11-25"
   - id: E-SC-SAST
     title: "Static analysis in CI that Scorecard recognises (SAST, 0)"
     why: "Scorecard 2026-11-25 scores SAST 0: it finds no CodeQL or SonarCloud run on pull requests. Clippy pedantic already runs, but Scorecard does not count it"
@@ -102,6 +103,7 @@ done:
     acceptance: "Vulnerabilities is 10 on the next run, or this item names the advisory and why it stays"
     model: "Sonnet 5.5, low"
     built: "2026-11-26. The advisory is RUSTSEC-2026-0543: chrono is unmaintained (informational, no security flaw, every version affected, no patch; the advice is jiff or time). cargo audit warns on an unmaintained crate but does not fail, which is why it passed. It stays: rmcp, the MCP SDK, requires chrono with no feature to leave it out (3.11.0: chrono ^0.4.38, not optional), so replacing chrono in Forge's own date code (38 uses in 15 files) would not take it out of the tree, nor raise the score. Vulnerabilities stays 9 until rmcp moves off chrono; check then, and weigh moving Forge's own dates to jiff or time with it"
+    checked: "2026-11-28, Scorecard's run on commit 93c0281: Vulnerabilities 8, two advisories. RUSTSEC-2026-0543 (chrono, above, stays). GHSA-g3hv-75wg-m249 (CVE-2026-118764, moderate, Dependabot alert 29): minimatch 7.0.0 to 11.0.0 can be made slow by a glob pattern (globparts amplification). It came in only through @vscode/vsce 4.0.0, the tool that packages the VS Code extension in CI, as minimatch 10.2.6; vsce 4.1.1, the latest, still asks for ^10.2.6, so editors/vscode/package.json overrides it to minimatch 11.0.9. npm test and npx vsce package pass with it, and the .vsix holds the same 15 files. Read from github/advisory-database, since osv.dev is blocked here"
   - id: E-MC-MESSAGE
     title: "The what-if commands say why they cannot run a file with MC.* inputs, as calculate does"
     why: "Found 2026-11-26 by a model written from scratch with v10.0.0-rc.36 (an uncertain launch, its inputs with value: and an MC.* formula). forge calculate and forge validate on it say which inputs use MC.* and to run forge simulate or forge calculate --plan (src/cli/commands/mod.rs, the check before calculating). forge scenarios, compare, break-even, goal-seek, sensitivity and audit instead say 'Unknown function: MC.Triangular' for each input, and list every formula downstream as not calculated; scenarios and compare also print 'Formula evaluation error:' twice. MC.Triangular is a function Forge knows, so the message sends the reader the wrong way. report and export run"
@@ -127,6 +129,7 @@ done:
     acceptance: "A release candidate lists a signature for each archive and `cosign verify-blob` (or gh attestation verify) accepts it; Scorecard's Signed-Releases rises on its next run"
     model: "Sonnet 5.5, medium: the release path"
     built: "2026-11-25. release.yml signs each archive and the SBOM keylessly with cosign v3.1.6 (sigstore/cosign-installer v4.1.4, pinned to a commit), as a <file>.sigstore bundle attached to the release. Seen on rc.36 (2026-11-26, run 45850019234): the release lists five archives, checksums.txt, forge.cdx.json (216 components) and six .sigstore bundles, and cosign verify-blob accepts the Linux archive and the SBOM (certificate identity release.yml at the v10.0.0-rc.36 tag) and rejects a changed file. Scorecard's Signed-Releases rises on its next run."
+    checked: "2026-11-28, Scorecard's run on commit 93c0281: Signed-Releases 3. Scorecard reads the last five releases and averages them; rc.36 and rc.37 carry .sigstore bundles and the three before them none, which fits 3 (two of five at 8 each, if a signature alone gives 8; checks.md gives 10 only for provenance, an .intoto.jsonl asset). The score should rise with each signed release without a change; to reach 10, the provenance release.yml already makes would be attached as an .intoto.jsonl file, which is not done"
   - id: A16-SBOM
     title: "An SBOM (CycloneDX or SPDX) attached to each release"
     why: "The release proves who built the binary (attestations, rc.28); an SBOM says what is inside it"
