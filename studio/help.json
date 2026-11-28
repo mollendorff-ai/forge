@@ -44,6 +44,12 @@
     "examples": [["games", "hawk-dove.yaml", "hawks and doves"]],
     "doc": "docs/FEATURES.md#strategies-that-spread-dynamics"
   },
+  "insights": {
+    "title": "What is surprising",
+    "text": "Forge runs the checks an analyst would make and reports only what passes a threshold: an output within 10% of a break-even, a turning point near the plan, a simulated mean far from the plan, a driver whose sign comes through a correlation, and a game's equilibrium that both sides would leave or that a scenario changes. Each finding has the command that shows it, to run as printed.",
+    "examples": [["bagel", "bagel_simulate.yaml", "the bagel shop, simulated"], ["bagel", "price_war.yaml", "the price war"]],
+    "doc": "docs/architecture/ADR-082-FORGE-SAYS-WHAT-IS-SURPRISING.md"
+  },
   "goal-seek": {
     "title": "Goal seek and break-even",
     "text": "Goal seek finds the value an input must take for a result to reach a target; break-even is the same with a target of 0. The model is not changed until you tap Use this value.",
