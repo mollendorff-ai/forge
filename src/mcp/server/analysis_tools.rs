@@ -1,10 +1,11 @@
 //! The tools that analyse a model: sensitivity, goal seek, break-even,
-//! variance, scenarios and their comparison, the tornado, and games.
+//! variance, scenarios and their comparison, the tornado, games, and what is
+//! surprising in a model.
 
 use super::{to_json, ForgeMcpServer};
 use crate::mcp::types::{
-    BreakEvenRequest, CompareRequest, GameRequest, GoalSeekRequest, ScenariosRequest,
-    SensitivityRequest, TornadoRequest, VarianceRequest,
+    BreakEvenRequest, CompareRequest, GameRequest, GoalSeekRequest, InsightsRequest,
+    ScenariosRequest, SensitivityRequest, TornadoRequest, VarianceRequest,
 };
 use std::path::Path;
 
@@ -13,8 +14,8 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::{tool, tool_router};
 
 use crate::cli::{
-    compare_core, comparison_json, game_core, goal_seek_core, scenarios_core, sensitivity_core,
-    tornado_core, variance_core,
+    compare_core, comparison_json, game_core, goal_seek_core, insights_core, scenarios_core,
+    sensitivity_core, tornado_core, variance_core,
 };
 
 /// Scenario results as JSON, a date's value as its text, as in `forge calculate`
@@ -222,7 +223,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_game",
-        description = "Find the equilibria of the games in a model's 'games' section, and play its tournaments (ADR-068). For a game played once: dominated strategies (strict, in the order removed, and weak), pure Nash equilibria (any number of players), mixed ones (two players, ties of a degenerate game named; in a symmetric game, the mixes in which all play alike, each with `stable`), each strategy's payoff against an even mix, and with a `dynamics:` key each strategy's share generation by generation (ADR-073). For a tournament of built-in strategies (tit_for_tat, grim_trigger, ...): each player's score, rank and cooperation, the match table and the collectively stable players, as exact expected values. Each report has `kind` table or tournament. The same numbers are scalars formulas can read (stag_hunt.equilibrium_1.me.stag, axelrod.score.tft)."
+        description = "Find the equilibria of the games in a model's 'games' section, and play its tournaments (ADR-068). Games played once: dominated strategies, pure and mixed equilibria, payoffs against an even mix, `dynamics:` shares. Tournaments: scores, ranks, cooperation, the match table. Each report has `kind` table or tournament; its numbers are scalars formulas can read."
     )]
     pub(super) fn game(&self, Parameters(req): Parameters<GameRequest>) -> Result<String, String> {
         let (path, _tmpdir) = resolve_model_input(
@@ -234,6 +235,25 @@ impl ForgeMcpServer {
         game_core(&path, req.game.as_deref(), req.scenario.as_deref())
             .map(|r| to_json(&r))
             .map_err(|e| format!("Game analysis failed: {e}"))
+    }
+
+    #[tool(
+        name = "forge_insights",
+        description = "What is surprising in a model (ADR-082): near break-evens, a plan near its worst point, a mean far from plan, a driver's borrowed sign, a game's equilibria. Each finding has `says` and its `command`."
+    )]
+    pub(super) fn insights(
+        &self,
+        Parameters(req): Parameters<InsightsRequest>,
+    ) -> Result<String, String> {
+        let (path, _tmpdir) = resolve_model_input(
+            self.root.as_ref(),
+            req.file_path.as_deref(),
+            req.content.as_deref(),
+            req.includes.as_ref(),
+        )?;
+        insights_core(&path)
+            .map(|r| to_json(&r))
+            .map_err(|e| format!("Insights failed: {e}"))
     }
 }
 
@@ -1287,6 +1307,41 @@ scenarios:
         assert_eq!(server.scenarios(request(json!({}))).unwrap_err(), ASKS);
         assert_eq!(server.tornado(request(json!({}))).unwrap_err(), ASKS);
         assert_eq!(server.game(request(json!({}))).unwrap_err(), ASKS);
+        assert_eq!(server.insights(request(json!({}))).unwrap_err(), ASKS);
+    }
+
+    /// The bagel's findings, by path and inline (ADR-082): the price within
+    /// a tenth of break-even, with the command that shows it; a model that
+    /// cannot be read says why
+    #[test]
+    fn insights_names_the_bagels_price_by_path_and_inline() {
+        let server = ForgeMcpServer::new();
+        let includes = [("costs", "costs.yaml")];
+        for inline in [false, true] {
+            let (file_path, content, includes) = bagel_source(inline, "bagel.yaml", &includes);
+            let answer = json(&ok_text(server.insights(Parameters(InsightsRequest {
+                file_path,
+                content,
+                includes,
+            }))));
+            let first = &answer["findings"][0];
+            assert_eq!(first["check"], "near_break_even");
+            assert_eq!(first["input"], "assumptions.price_per_dozen");
+            assert!(
+                first["command"]
+                    .as_str()
+                    .is_some_and(|c| c.starts_with("forge break-even ")),
+                "{first}"
+            );
+            assert_eq!(answer["thresholds"]["break_even_band"], 0.1);
+        }
+        let broken = server.insights(Parameters(InsightsRequest {
+            file_path: Some("examples/bagel/none.yaml".to_string()),
+            content: None,
+            includes: None,
+        }));
+        let said = err_text(broken);
+        assert!(said.starts_with("Insights failed: "), "{said}");
     }
 
     #[test]

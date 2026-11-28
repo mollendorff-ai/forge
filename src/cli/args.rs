@@ -891,12 +891,13 @@ CONFIGURATION:
     }
   }
 
-AVAILABLE TOOLS (22):
+AVAILABLE TOOLS (24):
   Core:      forge_validate, forge_calculate, forge_edit, forge_audit, forge_export,
              forge_import
   Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare
   Engines:   forge_simulate, forge_scenarios, forge_decision_tree, forge_real_options,
-             forge_tornado, forge_bootstrap, forge_bayesian, forge_game
+             forge_tornado, forge_bootstrap, forge_bayesian, forge_game,
+             forge_insights
   Discovery: forge_schema, forge_functions, forge_templates, forge_examples
 
 FILES:

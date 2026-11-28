@@ -220,7 +220,7 @@ Any agent that can write a file and run a command can use Forge: Claude Code, Co
 
 Why not let the agent edit a spreadsheet? A `.xlsx` file is zipped XML, and its formulas say `B7:G42` where a YAML model says `months.revenue`. For one five-year DCF, the workbook was about 7 times the size of the YAML (19 times counting the XML inside). Token counts were not measured, and an agent that reads only the cells it needs avoids much of that; the names are the bigger difference. A YAML model also diffs, reviews and merges like code.
 
-For tighter integration, `forge mcp` is an MCP server with 23 tools (validate, calculate, edit, audit, export and import; sensitivity, goal seek, break-even, variance, compare; simulate, scenarios, decision trees, real options, tornado, bootstrap, Bayesian networks, games; and schema, functions, templates and examples for discovery). Every tool takes the YAML inline, so it works in sandboxed clients with no file system:
+For tighter integration, `forge mcp` is an MCP server with 24 tools (validate, calculate, edit, audit, export and import; sensitivity, goal seek, break-even, variance, compare; simulate, scenarios, decision trees, real options, tornado, bootstrap, Bayesian networks, games; and schema, functions, templates and examples for discovery). Every tool takes the YAML inline, so it works in sandboxed clients with no file system:
 
 ```json
 {
@@ -341,7 +341,7 @@ Known problems (what is planned, and in what order, is in each lane's [roadmap](
 | [Guide](docs/guide/README.md) | Lessons on one model, the bagel shop: the first ten minutes, a first model written by hand, keeping a model, what if, how likely, what will they do, and working with an AI |
 | [Features](docs/FEATURES.md) | The model file, every command, every analysis |
 | [Functions](docs/FUNCTIONS.md) | The 203 functions |
-| [MCP](docs/MCP.md) | The MCP server and its 23 tools |
+| [MCP](docs/MCP.md) | The MCP server and its 24 tools |
 | [Examples](examples/) | Runnable models, each with a README; [docs/EXAMPLES.md](docs/EXAMPLES.md) walks through them |
 | [Glossary](docs/GLOSSARY.md) | The terms: a model, scenario, equilibrium, plan |
 | [Command line reference](docs/cli/README.md) | Every command and option, with its output |

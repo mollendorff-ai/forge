@@ -99,6 +99,7 @@ impl ForgeMcpServer {
             "forge_scenarios" => self.scenarios(args(a)?),
             "forge_tornado" => self.tornado(args(a)?),
             "forge_game" => self.game(args(a)?),
+            "forge_insights" => self.insights(args(a)?),
             "forge_simulate" => self.simulate(args(a)?),
             "forge_decision_tree" => self.decision_tree(args(a)?),
             "forge_real_options" => self.real_options(args(a)?),
@@ -272,11 +273,12 @@ scalars:
         let server = ForgeMcpServer::new();
         let tools = server.tool_router.list_all();
         let count = tools.len();
-        assert_eq!(count, 23, "Expected 23 tools, got {count}");
+        assert_eq!(count, 24, "Expected 24 tools, got {count}");
     }
 
     /// The list every client reads at the start of a session (T3-MCP-TOKENS):
-    /// 27,661 bytes when it was shortened (30,262 before). A description
+    /// 27,661 bytes when it was shortened (30,262 before); about 27,990 with
+    /// `forge_insights`, whose room came from `forge_game`'s description. A description
     /// longer than the ceiling says again what another part of the list
     /// already says: the schema's own docs, or a tool's.
     #[test]
@@ -366,6 +368,7 @@ scalars:
         assert!(names.contains(&"forge_bootstrap"));
         assert!(names.contains(&"forge_bayesian"));
         assert!(names.contains(&"forge_game"));
+        assert!(names.contains(&"forge_insights"));
         // Discovery tools
         assert!(names.contains(&"forge_schema"));
         assert!(names.contains(&"forge_functions"));

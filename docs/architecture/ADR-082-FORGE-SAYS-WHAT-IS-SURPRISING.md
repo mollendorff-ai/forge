@@ -1,6 +1,6 @@
 # ADR-082: Forge Says What Is Surprising in a Model, with the Command That Shows It
 
-**Status:** Accepted (2026-11-28); steps 1 and 2 of "What is built, in order" built (2026-11-28), with the choices of the addenda; steps 3 to 5 not yet built
+**Status:** Accepted (2026-11-28); steps 1 to 3 of "What is built, in order" built (2026-11-28), with the choices of the addenda; steps 4 and 5 not yet built
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-28), who accepted the seven decisions as written, with the recommendation of each of the five questions. The design is Claude's, in a session configured for Opus 5.5
 **For:** roadmap F-INSIGHTS. It builds on ADR-047 (one core function under every surface), ADR-068 (games), ADR-076 and its addendum (a plan and `--plan`) and ADR-081 (every tool over REST), and changes none of their decisions
@@ -136,4 +136,8 @@ What is left in `examples/` is one turning point, the capex model's double-decli
 - **The sauna fixture** (`turning.rs`'s tests): a membership's first takers are the regulars, each of whom spent more as a drop-in than the fee brings, so the year's profit falls with the first members and rises again: 21,864 at 6, lowest at 10 (20,280), 20,640 at the plan's 12 and 26,328 at 18. Its other inputs move the profit one way and give nothing.
 - **A borrowed sign** needs the driver's rank correlation to be more than three standard errors from 0 (`3 / sqrt(runs)`), so that a correlated input that barely moves the output does not report a sign that is sampling. Its own move is the output at the two ends of the input's sweep, everything else at plan; its command is `forge simulate`, which names the correlation beside the driver, and its figures carry the `forge sensitivity` command that shows the move alone.
 - **An input moved by one check and not by the next**, once the calculations are spent, is listed under `not_checked` with the check it was not moved for.
+
+## Addendum (2026-11-28): step 3 as built
+
+`forge_insights` is the 24th MCP tool, with `file_path` or `content` and `includes` as `forge_game` has them, and so its REST endpoint (`/api/v1/insights`, ADR-081) and `insights` in forge-wasm (26 tools there). It runs `insights_core` on one model; a folder is for the command line, as the MCP server reads one model a call. The answer is the command's JSON, and every case of forge-wasm runs in memory and on disk with the same answer, the file's folder aside. The tool's description is a sentence: the tool list was 28,054 bytes with a longer one against its 28,000 ceiling (T3-MCP-TOKENS), and `forge_game`'s own description, which said again what `docs/MCP.md` says, gave the room.
 

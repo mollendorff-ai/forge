@@ -16,7 +16,7 @@
 
 use mollendorff_forge::cli::{
     audit_core, bayesian_core, bootstrap_core, calculate_core, calculate_plan_core, compare_core,
-    decision_tree_core, examples_core, functions_core, game_core, goal_seek_core,
+    decision_tree_core, examples_core, functions_core, game_core, goal_seek_core, insights_core,
     probability_seek_core, real_options_core, scenarios_core, schema_core, sensitivity_core,
     simulate_core, templates_core, tornado_core, validate_core_with, variance_core, SeekGoal,
     SimulateOptions,
@@ -34,7 +34,7 @@ use std::path::Path;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// The tools, by the names of the MCP tools without `forge_`.
-pub const TOOLS: [&str; 25] = [
+pub const TOOLS: [&str; 26] = [
     "validate",
     "edit",
     "calculate",
@@ -54,6 +54,7 @@ pub const TOOLS: [&str; 25] = [
     "bootstrap",
     "bayesian",
     "game",
+    "insights",
     "functions",
     "templates",
     "examples",
@@ -274,6 +275,7 @@ fn run_analysis(tool: &str, main: &Path, args: &Map<String, Value>) -> Result<Va
         "game" => to_value(
             game_core(main, opt_str(args, "game")?, opt_str(args, "scenario")?).map_err(fail)?,
         ),
+        "insights" => to_value(insights_core(main).map_err(fail)?),
         _ => Err(format!("No tool named '{tool}'")),
     }
 }
@@ -777,7 +779,12 @@ mod tests {
                 }
                 let dir = examples().join(case["dir"].as_str().unwrap());
                 let on_disk = run_on_disk(tool, &request, &dir);
-                same(&steady(in_memory.unwrap()), &steady(on_disk.unwrap()), name);
+                // A finding names its file, and the command that shows it: on
+                // disk, by the folder it is in
+                let folder = format!("{}/", dir.display());
+                let on_disk = on_disk.unwrap().to_string().replace(&folder, "");
+                let on_disk: Value = serde_json::from_str(&on_disk).unwrap();
+                same(&steady(in_memory.unwrap()), &steady(on_disk), name);
             }
         }
 
@@ -957,6 +964,33 @@ mod tests {
                 close(number(cell, "/payoffs/1"), payoffs[1], 1e-6);
             }
             assert_eq!(reports[1]["kind"], "tournament");
+        }
+
+        /// `forge insights` in the browser: the three findings of
+        /// `examples/bagel` (ADR-082), each with its command, in memory the
+        /// same as on disk (`every_case_is_the_same_in_memory_and_on_disk`)
+        #[test]
+        fn the_bagels_insights_are_the_same_in_the_browser() {
+            let plan = case("insights bagel");
+            assert_eq!(plan["findings"][0]["check"], "near_break_even");
+            assert_eq!(plan["findings"][0]["input"], "assumptions.price_per_dozen");
+            close(
+                number(&plan, "/findings/0/figures/inputs/0/break_even"),
+                15.97,
+                0.005,
+            );
+            let simulated = case("insights bagel simulate");
+            let mean = &simulated["findings"][1];
+            assert_eq!(mean["check"], "mean_is_not_plan");
+            close(number(mean, "/figures/mean"), -15_925.94, 0.005);
+            close(number(mean, "/plan"), 786.32, 0.005);
+            let war = case("insights bagel price war");
+            assert_eq!(war["findings"][0]["figures"]["kind"], "left_together");
+            close(
+                number(&war, "/findings/0/figures/better/payoffs/0"),
+                21_489.38,
+                0.005,
+            );
         }
 
         #[test]
