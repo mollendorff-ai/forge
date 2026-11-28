@@ -89,6 +89,95 @@ mod tests {
         assert!(release.contains("checksums.txt"));
     }
 
+    /// A `curl` that answers only the lookups `mode` names, logging each URL
+    /// (a redirect only to a lookup that does not follow it, as a network
+    /// that refuses the release's page allows):
+    /// `latest` the redirect of releases/latest, `download` the one of
+    /// releases/latest/download/checksums.txt, `api` GitHub's API. Every
+    /// other request fails, as a refused one does, so the install stops at its
+    /// first download, which names the release it found.
+    const FAKE_CURL: &str = r#"#!/bin/sh
+out=""; prev=""; url=""; follows=no; reads=no
+for a; do
+    [ "$prev" = "-o" ] && out="$a"
+    case "$a" in --location | --head) follows=yes ;; --*) ;; -*L* | -*I*) follows=yes ;; '%{redirect_url}') reads=yes ;; esac
+    prev="$a"; url="$a"
+done
+echo "$url" >>"$FAKE_LOG"
+# A redirect is answered only to a lookup that reads it without following it
+[ "$reads$follows" = yesno ] || case "$url" in https://github.com/*/releases/latest*) exit 22 ;; esac
+tag=v10.0.0-rc.99
+case "$url" in
+https://api.github.com/*) case "$FAKE_MODE" in api) printf '{"url":"x","tag_name":"%s","name":"y"}' "$tag" >"$out"; exit 0 ;; esac ;;
+*/releases/latest) case "$FAKE_MODE" in latest) printf 'https://github.com/r/releases/tag/%s' "$tag"; exit 0 ;; esac ;;
+*/releases/latest/download/checksums.txt) case "$FAKE_MODE" in download) printf 'https://github.com/r/releases/download/%s/checksums.txt' "$tag"; exit 0 ;; esac ;;
+esac
+exit 22
+"#;
+
+    /// What install.sh prints, and the URLs it asked for, with the fake curl
+    /// first on PATH
+    fn install_with(mode: &str) -> (String, String) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a folder");
+        let bin = dir.path().join("bin");
+        let curl = bin.join("curl");
+        let log = dir.path().join("log");
+        std::fs::create_dir(&bin).expect("its bin");
+        std::fs::write(&curl, FAKE_CURL).expect("the fake curl");
+        std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let path = format!(
+            "{}:{}",
+            bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let out = std::process::Command::new("sh")
+            .arg(root().join("install.sh"))
+            .env("PATH", path)
+            .env("FAKE_MODE", mode)
+            .env("FAKE_LOG", &log)
+            .env("FORGE_INSTALL_DIR", dir.path().join("install"))
+            .env_remove("FORGE_VERSION")
+            .output()
+            .expect("sh runs install.sh");
+        assert_eq!(out.status.code(), Some(1), "{mode}: no download succeeds");
+        let printed = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        (printed, std::fs::read_to_string(log).unwrap_or_default())
+    }
+
+    #[test]
+    fn install_sh_finds_the_latest_release_where_its_page_is_refused() {
+        let base = "https://github.com/mollendorff-ai/forge/releases";
+        for (mode, lookups) in [("latest", 1), ("download", 2), ("api", 3)] {
+            let (printed, asked) = install_with(mode);
+            assert!(
+                printed.contains("Forge v10.0.0-rc.99 for "),
+                "{mode}: {printed}"
+            );
+            assert!(
+                printed.contains(&format!(
+                    "could not download {base}/download/v10.0.0-rc.99/forge-"
+                )),
+                "{mode}: {printed}"
+            );
+            // The lookups stop at the first that answers
+            assert_eq!(asked.lines().count(), lookups + 1, "{mode}: {asked}");
+        }
+        // Nothing answers: the error names no release to install instead
+        let (printed, asked) = install_with("none");
+        assert_eq!(asked.lines().count(), 3, "{asked}");
+        assert!(
+            printed.contains("could not find the latest release"),
+            "{printed}"
+        );
+        assert!(printed.contains(&format!("set FORGE_VERSION to its tag, from {base}")));
+        assert!(!printed.contains("rc."), "{printed}");
+    }
+
     #[test]
     fn the_readme_installs_and_runs_what_exists() {
         let readme = read("README.md");

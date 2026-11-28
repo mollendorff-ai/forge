@@ -33,8 +33,8 @@ pub fn meets(expected: f64, got: f64) -> bool {
 /// # Errors
 ///
 /// Returns an error if the file cannot be parsed, a table's columns differ
-/// in length, or the model, or a scenario with an `expect:`, does not
-/// calculate.
+/// in length, the model, or a scenario with an `expect:`, does not
+/// calculate, or a model of only a decision tree has a broken tree.
 pub fn validate_core(file: &Path) -> ForgeResult<ValidationResult> {
     validate_core_with(file, true)
 }
@@ -49,6 +49,9 @@ pub fn validate_core(file: &Path) -> ForgeResult<ValidationResult> {
 /// As [`validate_core`].
 pub fn validate_core_with(file: &Path, expectations: bool) -> ForgeResult<ValidationResult> {
     let model = ModelToValidate::read(file)?;
+    if model.is_empty() && has_decision_tree(file) {
+        super::decision_tree_core(file)?;
+    }
     model.check_lengths().map_err(ForgeError::Validation)?;
     model.check(expectations)
 }
@@ -315,6 +318,9 @@ pub fn validate(c: &mut Console<'_>, files: &[PathBuf]) -> ForgeResult<()> {
 /// finds.
 fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
     let model = ModelToValidate::read(file)?;
+    if model.is_empty() && has_decision_tree(file) {
+        return validate_tree(c, file);
+    }
     if model.is_empty() {
         outln!(
             c,
@@ -344,6 +350,42 @@ fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
         );
     })?;
     report_validation(c, &result)
+}
+
+/// Whether `file` has a `decision_tree:` section.
+fn has_decision_tree(file: &Path) -> bool {
+    parser::read_model_text(file)
+        .ok()
+        .and_then(|text| parser::read_yaml(&text).ok())
+        .is_some_and(|value| value.get("decision_tree").is_some())
+}
+
+/// A model of only a decision tree: the tree read as `forge decision-tree`
+/// reads it, and what that checked said (roadmap E-VALIDATE-TREE-ONLY).
+fn validate_tree(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
+    let tree = super::decision_tree_core(file).inspect_err(|e| {
+        outln!(c, "\n{}", format!("❌ The decision tree: {e}").bold().red());
+    })?;
+    outln!(
+        c,
+        "   Found the decision tree \"{}\": its root and {} more nodes",
+        tree.name,
+        tree.node_count
+    );
+    outln!(
+        c,
+        "\n{}",
+        "✅ The tree is well formed: every node has branches, each chance node's \
+         probabilities add up to 1, every next: names a node, and no path loops"
+            .bold()
+            .green()
+    );
+    outln!(
+        c,
+        "   Its best choice and expected value: forge decision-tree {}",
+        file.display()
+    );
+    Ok(())
 }
 
 /// What `forge validate` found: the stored values, then the expectations.
@@ -945,6 +987,56 @@ mod tests {
         assert!(meets(3.2e10, 3.2e10 + 30_000.0));
         assert!(!meets(3.2e10, 3.2e10 + 40_000.0));
         assert!(meets(-19.0 / 15.0, -1.266_666_7));
+    }
+
+    /// A file of only a decision tree has its tree checked, and a broken one
+    /// fails (roadmap E-VALIDATE-TREE-ONLY).
+    #[test]
+    fn a_tree_alone_is_checked_as_a_tree() {
+        let settlement = PathBuf::from("examples/questions/settlement.yaml");
+        let (result, captured) = capture(|c| validate(c, std::slice::from_ref(&settlement)));
+        result.unwrap();
+        assert!(
+            !captured.out.contains("No tables or scalars"),
+            "{}",
+            captured.out
+        );
+        assert!(
+            captured.out.contains(
+                "Found the decision tree \"Settle or go to court\": its root and 4 more nodes"
+            ),
+            "{}",
+            captured.out
+        );
+        assert!(
+            captured.out.contains("✅ The tree is well formed"),
+            "{}",
+            captured.out
+        );
+        assert!(
+            captured.out.contains("forge decision-tree "),
+            "{}",
+            captured.out
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        let broken = model(
+            dir.path(),
+            "broken.yaml",
+            "_forge_version: \"5.1.0\"\ndecision_tree:\n  name: t\n  root:\n    type: chance\n    \
+             name: r\n    branches:\n      a: {probability: 0.5, value: 1}\n      b: {probability: 0.4, value: 2}\n",
+        );
+        let (result, captured) = capture(|c| validate(c, std::slice::from_ref(&broken)));
+        assert!(result.is_err());
+        assert!(
+            captured.out.contains("❌ The decision tree: "),
+            "{}",
+            captured.out
+        );
+        assert!(!captured.out.contains("well formed"), "{}", captured.out);
+        // The MCP server, the REST API and Studio give the same verdict
+        assert!(validate_core(&settlement).unwrap().passed);
+        assert!(validate_core(&broken).is_err());
     }
 
     /// A file of scenarios alone has nothing to check unless one of them
