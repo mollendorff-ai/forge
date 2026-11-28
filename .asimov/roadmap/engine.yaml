@@ -35,6 +35,12 @@ backlog:
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
 
+  - id: E-SC-PROVENANCE-FILE
+    title: "The build provenance is a file on the release (Signed-Releases, toward 10)"
+    why: "Scorecard 2026-11-28 scores Signed-Releases 3. It gives a release 10 when its assets hold a SLSA provenance file (*.intoto.jsonl, checks.md), and a lower score for a signature file alone, which rc.36 and rc.37 have. release.yml already makes the provenance (actions/attest-build-provenance), but GitHub keeps it in its attestation store, where gh attestation verify reads it; it is not a file on the release. The maintainer, 2026-11-28: queue it for the next release, so that the release is its test"
+    how: "In the next release candidate's change: use the attest step's bundle-path output (a Sigstore bundle holding the in-toto statement; confirm in the action's README at the pinned commit), copy it to the release as forge.intoto.jsonl (the one file covers every archive, as its subject lists each), and add it to the files: of the Create GitHub Release step. Check the file on the release: jq reads it, its subject names the five archives, and gh attestation verify still accepts the archives. If the bundle is not what Scorecard reads, say so here with the check's own words. Scorecard averages five releases, so Signed-Releases reaches 10 only after five releases carry the file"
+    acceptance: "The release candidate lists forge.intoto.jsonl; Scorecard's run after it reads Signed-Releases higher than before, or this item says what it read instead"
+    model: "Sonnet 5.5, medium: the release path, tested by the release itself"
 done:
   - id: E-ERROR-LONG-FORMULA
     title: "An error that quotes a formula cuts a long one short"
