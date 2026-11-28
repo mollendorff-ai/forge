@@ -67,5 +67,8 @@
     "vscode-oniguruma": "2.0.1",
     "vscode-textmate": "9.3.2",
     "yaml-language-server": "2.0.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.9"
   }
 }
