@@ -6,6 +6,24 @@ use super::graph::Graph;
 use super::order::Cell;
 use crate::error::ForgeError;
 
+/// The longest formula an error quotes whole, in characters.
+const QUOTED_FORMULA_MAX: usize = 200;
+
+/// The formula as an error quotes it: whole up to `QUOTED_FORMULA_MAX`
+/// characters (not bytes: names are Unicode), else its start and how many
+/// characters were left out.
+fn quoted(formula: &str) -> String {
+    let length = formula.chars().count();
+    if length <= QUOTED_FORMULA_MAX {
+        return formula.to_string();
+    }
+    let start: String = formula.chars().take(QUOTED_FORMULA_MAX).collect();
+    format!(
+        "{start}... ({} more characters)",
+        length - QUOTED_FORMULA_MAX
+    )
+}
+
 /// Name the column or scalar whose formula failed, and show the formula, so an
 /// error points at the place to fix (`calc.x: Division by zero`). Only
 /// evaluation errors are rewritten; other errors already say where they are.
@@ -14,7 +32,10 @@ pub(super) fn locate_error(err: ForgeError, location: &str, formula: &str) -> Fo
         ForgeError::Eval(msg) => {
             // Row errors read "row 3: ..."; keep them on the location's line
             let sep = if msg.starts_with("row ") { " " } else { ": " };
-            ForgeError::Eval(format!("{location}{sep}{msg} (formula: {formula})"))
+            ForgeError::Eval(format!(
+                "{location}{sep}{msg} (formula: {})",
+                quoted(formula)
+            ))
         },
         other => other,
     }
@@ -253,6 +274,30 @@ mod tests {
         // The stored 42 is never reported or used as a result
         assert!(!err.contains("42"), "{err}");
         assert!(!err.contains("t.ok"), "{err}");
+    }
+
+    /// A formula of up to 200 characters is quoted whole; a longer one is cut
+    /// at 200 characters, counted as characters and not bytes
+    #[test]
+    fn a_long_formula_is_cut_short_in_the_error() {
+        use crate::error::ForgeError;
+        let at_limit = format!("={}", "a".repeat(199));
+        let whole = super::locate_error(ForgeError::Eval("bad".into()), "calc.x", &at_limit);
+        assert_eq!(
+            whole.to_string(),
+            format!("Formula evaluation error: calc.x: bad (formula: {at_limit})")
+        );
+
+        // 300 characters, each two bytes: the cut is at 200 characters
+        let long = "é".repeat(300);
+        let cut = super::locate_error(ForgeError::Eval("bad".into()), "calc.x", &long);
+        assert_eq!(
+            cut.to_string(),
+            format!(
+                "Formula evaluation error: calc.x: bad (formula: {}... (100 more characters))",
+                "é".repeat(200)
+            )
+        );
     }
 
     /// Only an evaluation error is told where it happened: another error
