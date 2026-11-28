@@ -9,24 +9,27 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: AR-ADR-082-INDEX-STATUS
     title: "The ADR index gives ADR-082 as 'nothing built yet'; steps 1 to 3 are built"
     why: "Found 2026-11-28 by the features lane (F-INSIGHTS, step 1): ADR-082's status line now says steps 1 to 3 of its 'What is built, in order' are built, with an addendum for each, and docs/architecture/README.md still says 'Accepted (2026-11-28); nothing built yet'. validation/repo's status check passes (both start Accepted, neither says 'not yet'), so nothing catches it"
     acceptance: "The index's status of ADR-082 says what the ADR's status line says"
     model: "Sonnet 5.5, low: one line of the index"
+    built: "2026-11-28: the index says ADR-082 is built, steps 1 to 4, with step 5 filed"
   - id: AR-ERROR-QUOTES-200
     title: "Page 03 says an error quotes at most 200 characters of a formula"
     why: "Filed 2026-11-28 by the engine lane (E-ERROR-LONG-FORMULA): docs/architecture/03-FORMULA-EVALUATION.md:152 says locate_error adds the formula to an evaluation error. Since 2026-11-28 it quotes the first 200 characters, counted in characters, and says how many it left out ('... (100 more characters)'), because a formula nested 100,000 deep made an error of 196 KB"
     acceptance: "Page 03 says it; architecture_docs.rs passes"
     model: "Haiku 5.5, low: one sentence"
+    built: "2026-11-28: page 03 says an error quotes the first 200 characters of a formula and how many it left out"
   - id: AR-INSIGHTS-ENGINE
     title: "Page 09 names forge insights: the checks it runs on the analysis engines' cores"
     why: "Filed 2026-11-28 by the features lane (F-INSIGHTS, step 5 of ADR-082): insights_core (src/cli/commands/insights/, a file for each of its five checks, with the sweep in sweep.rs) runs break-even, sensitivity, simulate and game's own cores with bounds, and is under the command, the forge_insights MCP tool (the 24th), its REST endpoint, insights in forge-wasm and Studio's Analyze card (studio/insights.js). docs/architecture/09-ANALYSIS-ENGINES.md, which describes those cores, and 06-INTERFACES.md say nothing of it"
     acceptance: "Page 09 has a section on insights_core: what it calls, its 5,000-calculation ceiling per file, and that each finding's command is the core it came from; 06-INTERFACES lists the tool; architecture_docs.rs passes"
     model: "Sonnet 5.5, low: a section that points to ADR-082 for the decisions"
-
-done:
+    built: "2026-11-28: page 09 has a section on insights_core (its five checks, the 5,000-calculation ceiling, each finding's command is its core's); page 06's MCP diagram lists insights"
   - id: AR-ADR-068-STATUS
     title: "ADR-068's status line still lists kinship-protocol's rewrite as left"
     why: "Found 2026-11-27 closing T2-GAME-THEORY (features lane): docs/architecture/ADR-068-GAMES.md says 'Left: kinship-protocol's three models rewritten in its own repository', but they are: its stag_hunt.yaml, chicken.yaml and axelrod_tournament.yaml are games: sections and validate with today's Forge (kinship-protocol main, 2026-11-25; PRs and the numbers are in T2-GAME-THEORY's built: line)"
