@@ -1,8 +1,9 @@
 //! `install.sh` downloads the archives the release workflow publishes.
 //!
 //! And the README's prompt for an AI runs what the script installs. A target or
-//! a path renamed on one side and not the other would leave the one-line
-//! install failing for everyone who copies it.
+//! a path renamed on one side and not the other would leave the install
+//! failing for everyone who copies it. A text for an agent saves the installer
+//! and then runs it; only the README's quick start, for a person, pipes it.
 
 /// The one-line install of the README's quick start, for a person to type
 pub const INSTALL_LINE: &str = "curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples";
@@ -13,6 +14,23 @@ pub const SAVE_INSTALLER: &str = "curl -fsSLo forge-install.sh https://raw.githu
 
 /// The second line of an agent's install
 pub const RUN_INSTALLER: &str = "sh forge-install.sh --examples";
+
+/// What a pipe into a shell looks like, in any of its spellings
+const PIPES: [&str; 5] = ["| sh", "|sh", "| bash", "|bash", "| sudo"];
+
+/// Whether a text for an agent installs Forge as an agent's permission check
+/// lets it: no download piped into a shell, and the installer saved once, then
+/// run once, in that order.
+#[must_use]
+pub fn installs_as_an_agent_may(text: &str) -> bool {
+    let piped = text
+        .lines()
+        .any(|line| PIPES.iter().any(|p| line.contains(p)));
+    !piped
+        && text.matches(SAVE_INSTALLER).count() == 1
+        && text.matches(RUN_INSTALLER).count() == 1
+        && text.find(SAVE_INSTALLER) < text.find(RUN_INSTALLER)
+}
 
 /// The prompts of a page: the body of each of its `text` code blocks.
 #[must_use]
@@ -27,6 +45,23 @@ pub fn prompts(doc: &str) -> Vec<&str> {
 mod tests {
     use super::*;
     use crate::{read, root};
+
+    #[test]
+    fn an_agent_saves_the_installer_then_runs_it() {
+        let good = format!("Install:\n  {SAVE_INSTALLER}\n  {RUN_INSTALLER}\n");
+        assert!(installs_as_an_agent_may(&good));
+        let piped = format!("{good}  curl -fsSL https://example.com/x.sh | bash\n");
+        assert!(!installs_as_an_agent_may(&piped));
+        assert!(!installs_as_an_agent_may(&format!(
+            "{good}{INSTALL_LINE}\n"
+        )));
+        let reversed = format!("{RUN_INSTALLER}\n{SAVE_INSTALLER}\n");
+        assert!(!installs_as_an_agent_may(&reversed));
+        assert!(!installs_as_an_agent_may(&format!("{SAVE_INSTALLER}\n")));
+        assert!(!installs_as_an_agent_may(&format!(
+            "{good}{RUN_INSTALLER}\n"
+        )));
+    }
 
     #[test]
     fn prompts_are_the_text_blocks() {
@@ -57,12 +92,18 @@ mod tests {
     #[test]
     fn the_readme_installs_and_runs_what_exists() {
         let readme = read("README.md");
-        let line = INSTALL_LINE;
-        // In the quick start, for a person; the prompt for an AI saves the
-        // installer and runs it
-        assert_eq!(readme.matches(line).count(), 1, "README's quick start");
-        assert_eq!(readme.matches(SAVE_INSTALLER).count(), 1);
-        assert_eq!(readme.matches(RUN_INSTALLER).count(), 1);
+        // The prompt for an AI is the README's first plaintext block: it saves
+        // the installer and runs it. The quick start, for a person, pipes it
+        let ai = readme
+            .split("```plaintext\n")
+            .nth(1)
+            .and_then(|block| block.split("```").next())
+            .unwrap_or_default();
+        assert!(ai.starts_with("Try Forge"), "the prompt for an AI");
+        assert!(installs_as_an_agent_may(ai));
+        assert_eq!(readme.matches(INSTALL_LINE).count(), 1, "the quick start");
+        let quick_start = readme.split("## Quick start").nth(1).unwrap_or_default();
+        assert!(quick_start.contains(INSTALL_LINE));
         assert!(readme.contains("I will keep asking you questions"));
         // The prompt runs the bagel example the script copies from examples/
         assert!(readme.contains("forge calculate forge-examples/bagel/bagel.yaml --dry-run"));
@@ -77,9 +118,7 @@ mod tests {
     fn the_skill_installs_what_the_readme_installs() {
         let skill = read(crate::skill::SKILL);
         let readme = read("README.md");
-        assert_eq!(skill.matches(INSTALL_LINE).count(), 0, "no pipe into sh");
-        assert_eq!(skill.matches(SAVE_INSTALLER).count(), 1);
-        assert_eq!(skill.matches(RUN_INSTALLER).count(), 1);
+        assert!(installs_as_an_agent_may(&skill));
         assert!(skill.contains("this one is `mollendorff-ai/forge`"));
         // Where the script puts the binary and the examples
         let script = read("install.sh");
@@ -97,7 +136,6 @@ mod tests {
     #[test]
     fn every_prompt_in_docs_installs_checks_and_ends_with_the_yaml() {
         let doc = read("docs/PROMPTS.md");
-        let line = INSTALL_LINE;
         let prompts = prompts(&doc);
         assert_eq!(prompts.len(), 7, "docs/PROMPTS.md has seven prompts");
         for (i, prompt) in prompts.iter().enumerate() {
@@ -107,12 +145,8 @@ mod tests {
                 "prompt {n} names the repository"
             );
             assert!(
-                !prompt.contains(line),
-                "prompt {n} pipes a download into sh"
-            );
-            assert!(
-                prompt.contains(SAVE_INSTALLER) && prompt.contains(RUN_INSTALLER),
-                "prompt {n} saves install.sh, then runs it"
+                installs_as_an_agent_may(prompt),
+                "prompt {n} saves install.sh, then runs it, and pipes nothing into sh"
             );
             assert!(
                 prompt.contains("print every YAML file"),
