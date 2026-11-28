@@ -38,7 +38,9 @@ How an agent's session works on Forge: where it starts, how it commits, what CI 
 
 ## Pull requests
 
-- Open one, and merge one, only when the maintainer asks.
+- Open a pull request when the work is ready, and merge it yourself when it is green, in every lane, without asking the maintainer (decided 2026-11-28). Green is every check run concluded success or skipped on the head you merge, and nothing new on `main` since. No person reviews a pull request: the checks do, which is why none is ever skipped or weakened to get a merge.
+- Before merging a change to code, have a fresh agent read the diff (the `code-review` skill) and fix what it finds: it catches what the author missed. It is for the code's quality, and Scorecard does not count it.
+- A release is the engine lane's to make, by `docs/MAINTAINING.md`. The session decides when, without asking: a fix for a wrong answer is released at once (it restarts the two weeks of `docs/STABILITY.md`), other changes when enough has gathered that a user would notice.
 - Bring `main` in with a merge (`git fetch origin main && git merge origin/main`), never a rebase, and never force-push.
 - Two pull requests that each move items to `done:` in the same roadmap conflict once the first merges, and other lanes append to your backlog meanwhile. Resolve by keeping every item from both sides, each in the list it now belongs to, then check that the roadmap parses and `cargo test -p mollendorff-forge-repo -- lanes` passes.
 - `main` moves while CI runs: check `git rev-list --count HEAD..origin/main` before merging, and merge with `expectedHeadSha` and the merge method.
