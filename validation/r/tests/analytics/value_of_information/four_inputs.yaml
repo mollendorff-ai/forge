@@ -1,0 +1,34 @@
+_forge_version: "5.7.0"
+plan:
+  go: 1
+  demand:
+    value: 0
+    formula: "=MC.Normal(0, 1)"
+  survey:
+    value: 0
+    formula: "=MC.Normal(0, 1)"
+  cost:
+    value: 1
+    formula: "=MC.Uniform(0.9, 1.1)"
+  rain:
+    value: 0
+    formula: "=MC.Normal(0, 1)"
+t:
+  n: [1, 2, 3]
+  shock: "=MC.Normal(0, 0.1)"
+result:
+  profit: {formula: "=plan.go * (plan.demand - 0.2) - plan.cost + SUM(t.shock)"}
+monte_carlo:
+  iterations: 5000
+  seed: 11
+  sampling: latin_hypercube
+  outputs:
+    - variable: result.profit
+  correlations:
+    - variables: [plan.demand, plan.survey]
+      coefficient: 0.8
+decision:
+  maximize: result.profit
+  options:
+    go: {}
+    stop: {scalars: {plan.go: 0}}

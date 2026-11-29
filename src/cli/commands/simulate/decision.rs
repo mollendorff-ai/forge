@@ -136,14 +136,14 @@ pub(super) fn on_draws(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use crate::cli::{simulate_core, SimulateOptions};
     use crate::monte_carlo::decision::DecisionFigures;
 
     /// The summer stall of ADR-083: open or closed, the weather decides
     /// (half the draws each, with Latin hypercube sampling), and a common
     /// cost is paid either way
-    const STALL: &str = "_forge_version: \"5.7.0\"\nstall:\n  open: 1\n  weather:\n    value: 0.45\n    \
+    pub(in crate::cli::commands::simulate) const STALL: &str = "_forge_version: \"5.7.0\"\nstall:\n  open: 1\n  weather:\n    value: 0.45\n    \
                          formula: \"=MC.Discrete({0.3, 0.6}, {0.5, 0.5})\"\n  cost:\n    value: 1\n    \
                          formula: \"=MC.Uniform(0.9, 1.1)\"\nseason:\n  profit: {formula: \"=stall.open * \
                          (30000 * stall.weather - 12000) - 2000 * stall.cost\"}\nmonte_carlo:\n  \

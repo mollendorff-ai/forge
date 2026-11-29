@@ -11,6 +11,8 @@ Six R scripts, run by `run_all.sh`. Three send formulas through `forge calculate
 | `distribution_validator.R` | no | R's `stats` package: values of the normal, t and chi-square distributions, for comparison by hand |
 | `monte_carlo_validator.R` | no | R's samplers (normal, uniform, lognormal, triangular, PERT, exponential): summary statistics of 100,000 draws |
 
+The analytics runner also calls validators that `run_all.sh` does not, one for each kind of spec in `../../tests/analytics`. One is `value_of_information_validator.R`, which reads the draws of `forge simulate --draws` and works out ADR-083's figures on them with R's `voi` and Forge's method written again in R.
+
 Where R and Excel differ, the reference is Excel: `ROUND` rounds half away from zero and `NETWORKDAYS` counts both end dates.
 
 ## Running them
@@ -26,7 +28,7 @@ The scripts that call Forge stop with exit code 2 when `FORGE_BIN` is not set an
 
 ## In CI
 
-The `r` job of `.github/workflows/validation.yml` ("Functions and analytics vs R") installs R from Ubuntu's packages (`r-base-core`, `r-cran-jsonlite`, `r-cran-boot`, `r-cran-mvtnorm`), builds Forge, and runs `run_all.sh` in its "Math, date and financial functions" step, then the analytics specs. VALIDATION.md reports the checks that call Forge.
+The `r` job of `.github/workflows/validation.yml` ("Functions and analytics vs R") installs R from Ubuntu's packages (`r-base-core`, `r-cran-jsonlite`, `r-cran-boot`, `r-cran-mvtnorm`, and `r-cran-mgcv` with the other packages `voi` needs) and the rest from CRAN (`data.tree`, `mc2d`, `derivmkts`, `voi`, `bnlearn`), builds Forge, and runs `run_all.sh` in its "Math, date and financial functions" step, then the analytics specs. VALIDATION.md reports the checks that call Forge.
 
 Why R is a reference, and how the tolerances were chosen: [ADR-037](../../../../docs/architecture/ADR-037-EXTERNAL-VALIDATION-ENGINES.md), [ADR-039](../../../../docs/architecture/ADR-039-STATISTICAL-VALIDATION.md), [ADR-046](../../../../docs/architecture/ADR-046-R-VALIDATED-ANALYTICS.md).
 
