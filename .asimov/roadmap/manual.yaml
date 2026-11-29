@@ -31,6 +31,7 @@ backlog:
     how: "FEATURES.md's list of formats gains 5.7.0, with a section for decision: like expect:'s once forge simulate reports it (ADR-083's step 4; until then the section is read but not shown); the extension's README names 5.7.0, and its test requires forge-v5.7.0.schema.json"
     acceptance: "FEATURES.md names nine formats; the extension's README and test name 5.7.0; the VS Code extension job passes"
     model: "Sonnet 5.5, low: lines in three files; the section waits for step 4"
+    built_so_far: "2026-11-29: what was ready. FEATURES.md names nine formats, 5.7.0 with decision: and forge upgrade --to 5.7.0's refusal of a group named decision (checked on examples/realestate/realestate_flex.yaml); the extension's README says 5.1.0 to 5.7.0 and forge schema v5.7; its test requires forge-v5.7.0.schema.json, and npm test passes. Touching FEATURES.md made make validate-docs lint all of it, so its 82 old errors are fixed (emphasis with underscores, blank lines around lists, text on four bare fences). Left: the section for decision:, once forge simulate reports it (ADR-083 step 4)"
 
 done:
   - id: M-AGENT-FIRST-USER
