@@ -197,7 +197,7 @@ async function recalc() {
   finish();
 }
 // The ranges of an uncertain model's outputs (ADR-076, studio/uncertain.js)
-const scheduleBands = bandScheduler(S, () => call("simulate", request({ scenario: S.scenario })), () => updateValues());
+const scheduleBands = bandScheduler(S, () => call("simulate", request({ scenario: S.scenario, decision: false })), () => updateValues());
 function finish() {
   updateStatus();
   document.body.dataset.state = S.error ? "error" : "ready";

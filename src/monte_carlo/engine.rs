@@ -700,6 +700,11 @@ impl SimulationResult {
             }
         }
 
+        if let Some(decision) = &self.decision {
+            output.push('\n');
+            output.push_str(&decision.to_yaml());
+        }
+
         output
     }
 
