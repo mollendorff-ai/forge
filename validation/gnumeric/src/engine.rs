@@ -9,132 +9,57 @@ use std::process::Command;
 
 /// Gnumeric spreadsheet engine for formula recalculation.
 pub struct GnumericEngine {
-    /// Path to the ssconvert binary.
-    path: PathBuf,
-    /// Version string from ssconvert.
-    version: String,
+    /// The ssconvert program.
+    program: PathBuf,
 }
 
 impl GnumericEngine {
     /// Engine name constant.
     pub const NAME: &'static str = "Gnumeric (ssconvert)";
 
-    /// Detects Gnumeric (ssconvert) installation.
-    ///
-    /// Returns `Some(engine)` if ssconvert is found and working,
-    /// `None` otherwise.
+    /// Finds Gnumeric's `program` (ssconvert): `Some` if it answers
+    /// `--version`.
     #[must_use]
-    pub fn detect() -> Option<Self> {
-        let output = Command::new("ssconvert").arg("--version").output().ok()?;
-
-        if output.status.success() {
-            let version = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            Some(Self {
-                path: PathBuf::from("ssconvert"),
-                version,
-            })
-        } else {
-            None
-        }
-    }
-
-    /// Returns the engine version string.
-    #[must_use]
-    pub fn version(&self) -> &str {
-        &self.version
-    }
-
-    /// Returns the engine name.
-    #[must_use]
-    pub const fn name() -> &'static str {
-        Self::NAME
-    }
-
-    /// Converts XLSX to CSV with formula recalculation.
-    ///
-    /// Uses ssconvert with the `--recalc` and `-S` flags to export all sheets
-    /// as separate CSV files. Returns paths to all generated CSV files.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the xlsx path has no file stem, ssconvert fails to
-    /// run, or ssconvert exits with a non-zero status.
-    pub fn xlsx_to_csv(&self, xlsx_path: &Path, output_dir: &Path) -> Result<PathBuf, String> {
-        let base_name = xlsx_path
-            .file_stem()
-            .ok_or("Invalid xlsx path: no file stem")?
-            .to_string_lossy()
-            .to_string();
-
-        // Export all sheets with -S flag, using %n for sheet number
-        let csv_pattern = output_dir.join(format!("{base_name}_%n.csv"));
-
-        let output = Command::new(&self.path)
-            .arg("--recalc")
-            .arg("-S")
-            .arg(xlsx_path)
-            .arg(&csv_pattern)
+    pub fn detect(program: &Path) -> Option<Self> {
+        Command::new(program)
+            .arg("--version")
             .output()
-            .map_err(|e| format!("Failed to run ssconvert: {e}"))?;
-
-        if !output.status.success() {
-            return Err(format!(
-                "ssconvert failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ));
-        }
-
-        // Return pattern path - caller will handle finding the right sheet
-        Ok(output_dir.join(format!("{base_name}_")))
+            .is_ok_and(|output| output.status.success())
+            .then(|| Self {
+                program: program.to_path_buf(),
+            })
     }
 
-    /// Converts XLSX to CSV files (all sheets) and returns all CSV paths.
+    /// Recalculates `xlsx_path` and writes each sheet to a CSV file in
+    /// `output_dir`. Returns their paths, in the order of the sheets.
     ///
     /// # Errors
     ///
-    /// Returns an error if the xlsx path has no file stem, ssconvert fails,
-    /// or no CSV files are generated.
+    /// Returns an error if ssconvert fails to run, exits with a non-zero
+    /// status, or writes no CSV file.
     pub fn xlsx_to_csv_all_sheets(
         &self,
         xlsx_path: &Path,
         output_dir: &Path,
     ) -> Result<Vec<PathBuf>, String> {
-        let base_name = xlsx_path
-            .file_stem()
-            .ok_or("Invalid xlsx path: no file stem")?
-            .to_string_lossy()
-            .to_string();
-
-        // Export all sheets with -S flag
-        let csv_pattern = output_dir.join(format!("{base_name}_%n.csv"));
-
-        let output = Command::new(&self.path)
+        // Every sheet (-S), each to its own file: %n is the sheet's number
+        let output = Command::new(&self.program)
             .arg("--recalc")
             .arg("-S")
             .arg(xlsx_path)
-            .arg(&csv_pattern)
+            .arg(output_dir.join("sheet_%n.csv"))
             .output()
             .map_err(|e| format!("Failed to run ssconvert: {e}"))?;
-
         if !output.status.success() {
             return Err(format!(
                 "ssconvert failed: {}",
                 String::from_utf8_lossy(&output.stderr)
             ));
         }
-
-        // Find all generated CSV files
-        let mut csv_files = Vec::new();
-        for i in 0..10 {
-            // Check up to 10 sheets
-            let csv_path = output_dir.join(format!("{base_name}_{i}.csv"));
-            if csv_path.exists() {
-                csv_files.push(csv_path);
-            } else {
-                break;
-            }
-        }
-
+        let csv_files: Vec<PathBuf> = (0..usize::MAX)
+            .map(|i| output_dir.join(format!("sheet_{i}.csv")))
+            .take_while(|path| path.exists())
+            .collect();
         if csv_files.is_empty() {
             Err("No CSV files generated".to_string())
         } else {
@@ -149,6 +74,8 @@ impl GnumericEngine {
 /// xlsx file is loaded: by default `LibreOffice` shows the results cached in the
 /// file, which are Forge's own.
 pub struct LibreOfficeEngine {
+    /// The soffice program.
+    program: PathBuf,
     version: String,
     /// The profile directory (kept for the engine's lifetime)
     profile: tempfile::TempDir,
@@ -166,14 +93,15 @@ const RECALC_ON_LOAD: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 pub const LIBREOFFICE_MINIMUM: (u32, u32) = (24, 8);
 
 impl LibreOfficeEngine {
-    /// Finds `soffice` and sets up its profile. `Err` says why it cannot be
-    /// used: not installed, or older than [`LIBREOFFICE_MINIMUM`].
+    /// Finds `LibreOffice`'s `program` (soffice) and sets up its profile.
+    /// `Err` says why it cannot be used: not installed, or older than
+    /// [`LIBREOFFICE_MINIMUM`].
     ///
     /// # Errors
     ///
     /// Returns the reason `LibreOffice` cannot be used.
-    pub fn detect() -> Result<Self, String> {
-        let output = Command::new("soffice")
+    pub fn detect(program: &Path) -> Result<Self, String> {
+        let output = Command::new(program)
             .arg("--version")
             .output()
             .map_err(|e| format!("soffice not found ({e})"))?;
@@ -182,8 +110,9 @@ impl LibreOfficeEngine {
             .split_whitespace()
             .nth(1)
             .and_then(|v| {
-                let mut parts = v.split('.').map(|p| p.parse::<u32>().ok());
-                Some((parts.next()??, parts.next()??))
+                let (major, rest) = v.split_once('.')?;
+                let minor = rest.split_once('.').map_or(rest, |(minor, _)| minor);
+                Some((major.parse::<u32>().ok()?, minor.parse::<u32>().ok()?))
             })
             .ok_or_else(|| format!("cannot read the version of '{version}'"))?;
         if number < LIBREOFFICE_MINIMUM {
@@ -192,12 +121,21 @@ impl LibreOfficeEngine {
                 LIBREOFFICE_MINIMUM.0, LIBREOFFICE_MINIMUM.1
             ));
         }
-        let profile = tempfile::tempdir().map_err(|e| format!("profile directory: {e}"))?;
-        let user = profile.path().join("user");
-        std::fs::create_dir_all(&user).map_err(|e| format!("profile directory: {e}"))?;
-        std::fs::write(user.join("registrymodifications.xcu"), RECALC_ON_LOAD)
-            .map_err(|e| format!("profile: {e}"))?;
-        Ok(Self { version, profile })
+        let profile = tempfile::tempdir()
+            .and_then(|profile| {
+                let user = profile.path().join("user");
+                std::fs::create_dir(&user)
+                    .and_then(|()| {
+                        std::fs::write(user.join("registrymodifications.xcu"), RECALC_ON_LOAD)
+                    })
+                    .map(|()| profile)
+            })
+            .map_err(|e| format!("profile directory: {e}"))?;
+        Ok(Self {
+            program: program.to_path_buf(),
+            version,
+            profile,
+        })
     }
 
     /// Returns the engine version string.
@@ -221,7 +159,7 @@ impl LibreOfficeEngine {
         std::fs::create_dir_all(&out).map_err(|e| format!("output directory: {e}"))?;
         // CSV filter options: comma, double quote, UTF-8, from line 1, ...,
         // the last one (-1) writes every sheet to `{stem}-{sheet}.csv`
-        let output = Command::new("soffice")
+        let output = Command::new(&self.program)
             .arg(format!(
                 "-env:UserInstallation=file://{}",
                 self.profile.path().display()
@@ -242,7 +180,8 @@ impl LibreOfficeEngine {
         }
         let mut csv_files: Vec<PathBuf> = std::fs::read_dir(&out)
             .map_err(|e| format!("reading {}: {e}", out.display()))?
-            .filter_map(|entry| entry.ok().map(|e| e.path()))
+            .flatten()
+            .map(|entry| entry.path())
             .filter(|p| p.extension().is_some_and(|e| e == "csv"))
             .collect();
         csv_files.sort();
@@ -260,14 +199,150 @@ impl LibreOfficeEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{script, serial, SOFFICE, SSCONVERT};
 
     #[test]
-    fn engine_name_is_constant() {
-        assert_eq!(GnumericEngine::name(), "Gnumeric (ssconvert)");
+    fn gnumeric_is_found_when_ssconvert_answers() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        assert!(GnumericEngine::detect(&script(dir.path(), "ssconvert", SSCONVERT)).is_some());
+        assert!(GnumericEngine::detect(&script(dir.path(), "broken", "exit 1")).is_none());
+        assert!(GnumericEngine::detect(&dir.path().join("missing")).is_none());
     }
 
     #[test]
-    fn engine_detection_returns_valid_engine_or_none() {
-        let _ = GnumericEngine::detect();
+    fn gnumeric_writes_one_csv_file_a_sheet() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let two_sheets = script(
+            dir.path(),
+            "ssconvert",
+            r#"[ "$1" = --version ] && exit 0
+cp "$3" "$(echo "$4" | sed 's/%n/0/')"; cp "$3" "$(echo "$4" | sed 's/%n/1/')""#,
+        );
+        let engine = GnumericEngine::detect(&two_sheets).unwrap();
+        let xlsx = dir.path().join("book.xlsx");
+        std::fs::write(&xlsx, "test_result,1\n").unwrap();
+        assert_eq!(
+            engine.xlsx_to_csv_all_sheets(&xlsx, dir.path()),
+            Ok(vec![
+                dir.path().join("sheet_0.csv"),
+                dir.path().join("sheet_1.csv")
+            ])
+        );
+    }
+
+    #[test]
+    fn gnumeric_that_fails_or_writes_nothing_is_an_error() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let xlsx = dir.path().join("book.xlsx");
+        let engine = |body: &str| GnumericEngine {
+            program: script(dir.path(), "ssconvert", body),
+        };
+        assert_eq!(
+            engine("echo broken >&2; exit 1").xlsx_to_csv_all_sheets(&xlsx, dir.path()),
+            Err("ssconvert failed: broken\n".to_string())
+        );
+        assert_eq!(
+            engine("exit 0").xlsx_to_csv_all_sheets(&xlsx, dir.path()),
+            Err("No CSV files generated".to_string())
+        );
+        let missing = GnumericEngine {
+            program: dir.path().join("missing"),
+        };
+        assert!(missing
+            .xlsx_to_csv_all_sheets(&xlsx, dir.path())
+            .is_err_and(|e| e.starts_with("Failed to run ssconvert: ")));
+    }
+
+    #[test]
+    fn libreoffice_is_found_with_its_version_and_a_profile_that_recalculates() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let engine = LibreOfficeEngine::detect(&script(dir.path(), "soffice", SOFFICE)).unwrap();
+        assert_eq!(engine.version(), "LibreOffice 24.8.4.2 480(Build:2)");
+        let settings = engine.profile.path().join("user/registrymodifications.xcu");
+        assert_eq!(std::fs::read_to_string(settings).unwrap(), RECALC_ON_LOAD);
+    }
+
+    #[test]
+    fn libreoffice_that_cannot_be_used_says_why() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let detect =
+            |body: &str| LibreOfficeEngine::detect(&script(dir.path(), "soffice", body)).err();
+        let unread = |version: &str| Some(format!("cannot read the version of '{version}'"));
+        assert_eq!(
+            detect("echo LibreOffice 24.2.7.2"),
+            Some("LibreOffice 24.2.7.2 is older than 24.8, the first with LET".to_string())
+        );
+        assert_eq!(detect("echo LibreOffice 25.2"), None);
+        assert_eq!(detect("echo LibreOffice"), unread("LibreOffice"));
+        assert_eq!(detect("echo LibreOffice 24"), unread("LibreOffice 24"));
+        assert_eq!(detect("echo LibreOffice x.8"), unread("LibreOffice x.8"));
+        assert_eq!(
+            detect("echo LibreOffice 24.x.1"),
+            unread("LibreOffice 24.x.1")
+        );
+        assert!(LibreOfficeEngine::detect(&dir.path().join("missing"))
+            .is_err_and(|e| e.starts_with("soffice not found (")));
+    }
+
+    #[test]
+    fn libreoffice_without_a_profile_cannot_be_used() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let soffice = script(dir.path(), "soffice", SOFFICE);
+        let before = std::env::temp_dir();
+        std::env::set_var("TMPDIR", "/nonexistent/forge-e2e-gnumeric");
+        let detected = LibreOfficeEngine::detect(&soffice).err();
+        std::env::set_var("TMPDIR", before);
+        assert!(detected.is_some_and(|e| e.starts_with("profile directory: ")));
+    }
+
+    #[test]
+    fn libreoffice_writes_the_csv_files_of_its_sheets() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let engine = LibreOfficeEngine::detect(&script(dir.path(), "soffice", SOFFICE)).unwrap();
+        let xlsx = dir.path().join("book.xlsx");
+        std::fs::write(&xlsx, "test_result,1\n").unwrap();
+        std::fs::create_dir(dir.path().join("libreoffice")).unwrap();
+        std::fs::write(dir.path().join("libreoffice/notes.txt"), "").unwrap();
+        assert_eq!(
+            engine.xlsx_to_csv_all_sheets(&xlsx, dir.path()),
+            Ok(vec![dir.path().join("libreoffice/book-Sheet1.csv")])
+        );
+    }
+
+    #[test]
+    fn libreoffice_that_fails_or_writes_nothing_is_an_error() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let xlsx = dir.path().join("book.xlsx");
+        std::fs::write(&xlsx, "").unwrap();
+        let mut engine =
+            LibreOfficeEngine::detect(&script(dir.path(), "soffice", SOFFICE)).unwrap();
+        let mut convert = |body: &str| {
+            engine.program = script(dir.path(), "soffice", body);
+            engine.xlsx_to_csv_all_sheets(&xlsx, dir.path())
+        };
+        assert_eq!(
+            convert("echo broken >&2; exit 1"),
+            Err("soffice failed: broken\n".to_string())
+        );
+        assert_eq!(
+            convert("echo 'no input' >&2"),
+            Err("soffice wrote no CSV file: no input".to_string())
+        );
+        assert!(convert(r#"rmdir "$6""#).is_err_and(|e| e.starts_with("reading ")));
+        engine.program = dir.path().join("missing");
+        assert!(engine
+            .xlsx_to_csv_all_sheets(&xlsx, dir.path())
+            .is_err_and(|e| e.starts_with("Failed to run soffice: ")));
+        assert!(engine
+            .xlsx_to_csv_all_sheets(&xlsx, &xlsx)
+            .is_err_and(|e| e.starts_with("output directory: ")));
     }
 }
