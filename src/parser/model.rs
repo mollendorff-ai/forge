@@ -972,6 +972,22 @@ sales:
         result.err().unwrap().to_string()
     }
 
+    /// The model's reading of a `decision:` (5.7.0, ADR-083) refuses one the
+    /// schema has not checked, as the parser's checks do; before 5.7.0 it is
+    /// a group
+    #[test]
+    fn a_decision_is_read_from_5_7_0_and_refused_when_it_is_not_one() {
+        let one = "_forge_version: \"5.7.0\"\ndecision:\n  maximize: x\n  options:\n    a: {}\n";
+        assert_eq!(
+            reason(read(one)),
+            "Parse error: 'decision' has 1 options, and a decision is between two and twenty \
+             (ADR-083)"
+        );
+        let group = read("_forge_version: \"5.6.0\"\ndecision:\n  sale_year: 3\n").unwrap();
+        assert!(group.decision.is_none());
+        assert!(group.scalars.contains_key("decision.sale_year"));
+    }
+
     /// The analysis sections are noted in the file's order, and read as
     /// neither tables nor scalars (ADR-077)
     #[test]
