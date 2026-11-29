@@ -51,7 +51,7 @@ How an agent's session works on Forge: where it starts, how it commits, what CI 
 
 ## Tools and sources
 
-- Gnumeric (`ssconvert`) and LibreOffice are installed in the cloud image; Excel answers come from the maintainer's Excel for iPhone, as screenshots. To run one Gnumeric spec, copy it to a folder of its own and run `FORGE_BIN=$PWD/target/debug/forge cargo run -q -p mollendorff-forge-e2e-gnumeric -- --tests <folder>`.
+- Gnumeric (`ssconvert`) and LibreOffice may be missing from a cloud container: `apt-get update`, then `apt-get install -y --no-install-recommends gnumeric` and `apt-get install -y -t noble-backports libreoffice-calc-nogui`, as `validation.yml` does. Ubuntu's own LibreOffice, 24.2, has no `XMATCH`, `XLOOKUP` or `LET`, so the sweep then fails every case of those. Excel answers come from the maintainer's Excel for iPhone, as screenshots. To run one Gnumeric spec, copy it to a folder of its own and run `FORGE_BIN=$PWD/target/debug/forge cargo run -q -p mollendorff-forge-e2e-gnumeric -- --tests <folder>`.
 - A fresh-agent trial gets only the file under test, an empty folder and its own `HOME`.
 - GitHub works through its MCP tools; there is no `gh`. `raw.githubusercontent.com` and a `git clone` of a public repository work where some sites are blocked.
 - R's CRAN (`cloud.r-project.org`) is blocked from the cloud container, so `install.packages` fails. Ubuntu's packages work (`apt-get install r-base-core r-cran-mgcv`, and other `r-cran-*`), and so does a `git clone` of a package's source on GitHub, whose R files can be read and sourced (`chjackson/voi`). CI installs from CRAN.
