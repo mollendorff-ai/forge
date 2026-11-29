@@ -37,6 +37,10 @@ This is one of the validation suites of [Forge](../..), in `validation/r`; the o
 
 `validators/r/run_all.sh` runs six validators. Three of them send formulas through `forge calculate` and compare the result with R: math (48 checks), date (40) and financial (31), 119 checks in all. These are the 119 that VALIDATION.md in the Forge repository reports. The other three (bootstrap, distribution and Monte Carlo) check R's own output and do not call Forge, and the script's summary counts them as well, so it prints a larger total (136 when I ran it). The Forge comparison for bootstrap and the distributions is done by the analytics runner (`cargo run --release -- --all`) described above.
 
+### Its own tests
+
+The suite is code, so AGENTS.md's rules hold for it: `cargo llvm-cov -p mollendorff-forge-e2e-r` reports 100% of lines, functions and regions, and the Repository checks job of `ci.yml` fails below that. Its tests run the runners in-process with shell scripts standing in for Forge and for Rscript (`--rscript` names the R program, `--binary` Forge), so they need neither; `main` is covered by the job running the built program once. The Monte Carlo runner is `src/monte_carlo.rs`, the command line `src/cli.rs`, and each analytics category a file of `src/analytics/`.
+
 ### Versioning
 
 The suite is part of Forge's repository (ADR-057) and has no releases of its own. Forge's Validation workflow (`.github/workflows/validation.yml`) runs it at the same commit as the Forge it checks: on pull requests that change the source, a suite or `Cargo.toml`, on main after a merge, and weekly. A change here that goes with a Forge change is made in the same pull request.

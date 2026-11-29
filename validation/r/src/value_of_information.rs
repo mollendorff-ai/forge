@@ -16,7 +16,7 @@ use std::path::Path;
 
 use serde_json::{json, Value as Json};
 
-use crate::analytics::{error, r_results, run_forge, skip, verdict, Env};
+use crate::analytics::{error, r_results, simulate_with_draws, skip, verdict, Env};
 use crate::types::{AnalyticsTestSpec, TestResult};
 
 /// How far two figures worked out the same way may differ, as a share of
@@ -194,37 +194,15 @@ pub fn run(spec: &AnalyticsTestSpec, env: &Env) -> TestResult {
         Ok(model) => model,
         Err(e) => return error(spec, e),
     };
-    let decided = tempfile::tempdir()
-        .map_err(|e| format!("Failed to create temp dir: {e}"))
-        .and_then(|dir| {
-            let (path, out, draws) = (
-                dir.path().join("model.yaml"),
-                dir.path().join("out.json"),
-                dir.path().join("draws.csv"),
-            );
-            fs::write(&path, &model).map_err(|e| format!("Failed to write model: {e}"))?;
-            run_forge(
-                env.forge,
-                &[
-                    "simulate".as_ref(),
-                    path.as_os_str(),
-                    "-o".as_ref(),
-                    out.as_os_str(),
-                    "--draws".as_ref(),
-                    draws.as_os_str(),
-                ],
-            )?;
-            let text = fs::read_to_string(&out).map_err(|e| format!("No forge output: {e}"))?;
-            let json: Json =
-                serde_json::from_str(&text).map_err(|e| format!("Bad forge output: {e}"))?;
-            let decision = json["monte_carlo_results"]["decision"].clone();
-            let r = r_results(
-                env,
-                "value_of_information_validator.R",
-                &params(&decision, &draws),
-            )?;
-            Ok((decision, r))
-        });
+    let decided = simulate_with_draws(env, &model).and_then(|(json, draws, _dir)| {
+        let decision = json["monte_carlo_results"]["decision"].clone();
+        let r = r_results(
+            env,
+            "value_of_information_validator.R",
+            &params(&decision, &draws),
+        )?;
+        Ok((decision, r))
+    });
     match decided {
         Ok((decision, r)) => verdict(
             spec,
@@ -253,6 +231,7 @@ mod tests {
 
     #[test]
     fn a_model_is_written_out_or_an_example_changed() {
+        let _serial = crate::testing::serial();
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("m.yaml"), "a: 1\nb: 2\n").unwrap();
         fs::write(dir.path().join("more.yaml"), "c: 4\n").unwrap();
@@ -379,6 +358,102 @@ mod tests {
                  [\"stall.cost\"]",
                 "not_read: Forge has [String(\"stall.rain\")], the spec []",
             ]
+        );
+    }
+
+    const STALL: &str = "{example: validation/r/tests/analytics/value_of_information/stall.yaml, inputs: [stall.weather, stall.cost]}";
+
+    /// A rig whose Forge simulates `decision()` and writes a file of draws
+    fn simulating() -> crate::analytics::rig::Rig {
+        let out = json!({"monte_carlo_results": {"decision": decision()}});
+        crate::analytics::rig::Rig::new(&format!("printf '%s' '{out}' > \"$4\"\nprintf x > \"$6\""))
+    }
+
+    fn run_with(
+        rig: &crate::analytics::rig::Rig,
+        body: &str,
+        expected_only: bool,
+    ) -> (&'static str, String) {
+        let spec = crate::analytics::rig::spec("value_of_information_validator.R", body);
+        let result = run(&spec, &rig.env(expected_only));
+        let (kind, text) = crate::analytics::rig::outcome(&result);
+        (kind, text.to_string())
+    }
+
+    #[test]
+    fn figures_that_r_works_out_the_same_pass() {
+        let rig = simulating();
+        rig.answer("value_of_information_validator.R", &r().to_string());
+        assert_eq!(
+            run_with(&rig, STALL, false),
+            (
+                "pass",
+                "EVPI 1500.0 and 2 inputs' values as R has them".to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn figures_that_r_works_out_otherwise_or_a_list_that_differs_fail() {
+        let rig = simulating();
+        let mut far = r();
+        far["evpi"] = json!(1500.1);
+        rig.answer("value_of_information_validator.R", &far.to_string());
+        let (kind, text) = run_with(&rig, STALL, false);
+        assert_eq!(kind, "fail");
+        assert!(
+            text.starts_with("EVPI (voi::evpi): Forge 1500, R 1500.1"),
+            "{text}"
+        );
+        let listed = STALL.replace("[stall.weather, stall.cost]", "[stall.cost]");
+        let (kind, text) = run_with(&rig, &listed, false);
+        assert_eq!(kind, "fail");
+        assert!(text.starts_with("inputs: Forge has "), "{text}");
+    }
+
+    #[test]
+    fn without_r_a_model_that_cannot_be_read_or_a_forge_that_fails_it_is_not_run() {
+        let rig = simulating();
+        assert_eq!(
+            run_with(&rig, STALL, true),
+            (
+                "skip",
+                "It needs R's voi, and --expected-only runs no R".to_string()
+            )
+        );
+        assert_eq!(
+            run_with(&rig, "{seed: 1}", false),
+            ("error", "The spec needs an example:".to_string())
+        );
+        let (kind, text) = run_with(&rig, "{example: no/such/file.yaml}", false);
+        assert_eq!(kind, "error");
+        assert!(
+            text.starts_with("Cannot read no/such/file.yaml: "),
+            "{text}"
+        );
+        // A rig holds the lock of the tests: the first goes before the next
+        drop(rig);
+        let failing = crate::analytics::rig::Rig::new("echo broken >&2\nexit 1");
+        let (kind, text) = run_with(&failing, STALL, false);
+        assert_eq!(kind, "error");
+        assert!(
+            text.starts_with("forge simulate failed: broken\n\nmodel:\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn an_r_that_fails_is_an_error_that_shows_the_model() {
+        let rig = simulating();
+        rig.validator(
+            "value_of_information_validator.R",
+            "echo '{\"validator\":\"v\",\"success\":false,\"error\":\"no voi\"}'",
+        );
+        let (kind, text) = run_with(&rig, STALL, false);
+        assert_eq!(kind, "error");
+        assert!(
+            text.starts_with("R returned error: no voi\nmodel:\n"),
+            "{text}"
         );
     }
 }

@@ -3,17 +3,15 @@
 //! Calls R validation scripts and compares results with forge output.
 
 use anyhow::{anyhow, Context, Result};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::time::Duration;
 
-use crate::cli_runner::{AnalyticsOutput, Stats};
-use crate::stats::Tolerance;
-
 /// Parameters to pass to an R validator.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct RParams {
     /// Distribution type.
     pub distribution: Option<String>,
@@ -23,6 +21,19 @@ pub struct RParams {
     pub seed: u64,
     /// Number of iterations.
     pub iterations: usize,
+}
+
+impl RParams {
+    /// The parameters as the JSON the validator reads.
+    #[must_use]
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "distribution": self.distribution,
+            "params": self.params,
+            "seed": self.seed,
+            "iterations": self.iterations,
+        })
+    }
 }
 
 impl Default for RParams {
@@ -52,32 +63,6 @@ pub struct RResult {
     pub error: Option<String>,
 }
 
-/// Validation result comparing forge and R outputs.
-#[derive(Debug, Clone)]
-pub enum ValidationResult {
-    /// Results match within tolerance.
-    Pass {
-        forge_stats: Stats,
-        r_stats: Stats,
-        details: String,
-    },
-    /// Results differ beyond tolerance.
-    Fail {
-        forge_stats: Stats,
-        r_stats: Stats,
-        reason: String,
-    },
-    /// Validation could not be performed.
-    Error { reason: String },
-}
-
-impl ValidationResult {
-    #[must_use]
-    pub const fn is_pass(&self) -> bool {
-        matches!(self, Self::Pass { .. })
-    }
-}
-
 /// Configuration for the R validator.
 #[derive(Debug, Clone)]
 pub struct RConfig {
@@ -105,7 +90,7 @@ impl Default for RConfig {
 ///
 /// Returns an error if the R script cannot be found, fails to execute, or produces invalid JSON.
 pub fn validate_with_r(validator: &str, params: &RParams, config: &RConfig) -> Result<RResult> {
-    validate_with_json(validator, &serde_json::to_value(params)?, config)
+    validate_with_json(validator, &params.to_json(), config)
 }
 
 /// Runs an R validator script with arbitrary JSON parameters.
@@ -123,7 +108,7 @@ pub fn validate_with_json(
         return Err(anyhow!("R validator not found: {}", script_path.display()));
     }
 
-    let params_json = serde_json::to_string(params)?;
+    let params_json = params.to_string();
 
     let mut command = Command::new(&config.rscript_bin);
     command.arg(&script_path);
@@ -139,18 +124,17 @@ pub fn validate_with_json(
 /// Runs `command` and collects its output, killing it after `timeout`. `what`
 /// names the process in the errors ("forge", "Rscript").
 ///
+/// A process that cannot be waited for is treated like one that does not
+/// finish: it is killed when the time is up.
+///
 /// # Errors
 ///
-/// Returns an error if the process cannot be started, cannot be waited for, or
-/// runs past `timeout`.
+/// Returns an error if the process cannot be started or runs past `timeout`.
 pub fn execute_with_timeout(
     command: &mut Command,
     timeout: Duration,
     what: &str,
 ) -> Result<Output> {
-    use std::io::{BufRead, BufReader};
-    use std::thread;
-
     let mut child = command
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -160,128 +144,32 @@ pub fn execute_with_timeout(
     let start = std::time::Instant::now();
 
     loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let stdout = child.stdout.take().map_or_else(Vec::new, |s| {
-                    BufReader::new(s)
-                        .lines()
-                        .map_while(Result::ok)
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                        .into_bytes()
-                });
-                let stderr = child.stderr.take().map_or_else(Vec::new, |s| {
-                    BufReader::new(s)
-                        .lines()
-                        .map_while(Result::ok)
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                        .into_bytes()
-                });
-                return Ok(Output {
-                    status,
-                    stdout,
-                    stderr,
-                });
-            },
-            Ok(None) => {
-                if start.elapsed() > timeout {
-                    let _ = child.kill();
-                    return Err(anyhow!("{what} timed out after {timeout:?}"));
-                }
-                thread::sleep(Duration::from_millis(10));
-            },
-            Err(e) => return Err(anyhow!("Error waiting for {what} process: {e}")),
+        if let Ok(Some(status)) = child.try_wait() {
+            return Ok(Output {
+                status,
+                stdout: lines_of(child.stdout.take()),
+                stderr: lines_of(child.stderr.take()),
+            });
         }
+        if start.elapsed() > timeout {
+            let _ = child.kill();
+            return Err(anyhow!("{what} timed out after {timeout:?}"));
+        }
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 
-/// Compares forge output with R validation result.
-#[must_use]
-pub fn compare_results(
-    forge: &AnalyticsOutput,
-    r_result: &RResult,
-    tolerance: &Tolerance,
-) -> ValidationResult {
-    if !r_result.success {
-        return ValidationResult::Error {
-            reason: r_result
-                .error
-                .clone()
-                .unwrap_or_else(|| "Unknown R error".to_string()),
-        };
-    }
-
-    let Some(forge_stats) = forge.stats.clone() else {
-        return ValidationResult::Error {
-            reason: "No statistics in forge output".to_string(),
-        };
-    };
-
-    let Some(r_stats) = parse_r_stats(r_result.results.as_ref()) else {
-        return ValidationResult::Error {
-            reason: "No statistics in R output".to_string(),
-        };
-    };
-
-    // Compare mean
-    if let (Some(forge_mean), Some(r_mean)) = (forge_stats.mean, r_stats.mean) {
-        if !crate::stats::within_tolerance(forge_mean, r_mean, tolerance.mean) {
-            return ValidationResult::Fail {
-                forge_stats,
-                r_stats,
-                reason: format!(
-                    "Mean mismatch: forge={:.6}, R={:.6}, tolerance={:.2}%",
-                    forge_mean,
-                    r_mean,
-                    tolerance.mean * 100.0
-                ),
-            };
-        }
-    }
-
-    // Compare std
-    if let (Some(forge_std), Some(r_std)) = (forge_stats.std, r_stats.std) {
-        if !crate::stats::within_tolerance(forge_std, r_std, tolerance.std) {
-            return ValidationResult::Fail {
-                forge_stats,
-                r_stats,
-                reason: format!(
-                    "Std mismatch: forge={:.6}, R={:.6}, tolerance={:.2}%",
-                    forge_std,
-                    r_std,
-                    tolerance.std * 100.0
-                ),
-            };
-        }
-    }
-
-    // Compare percentiles
-    let percentile_mismatch = r_stats.percentiles.iter().find_map(|(pct, r_val)| {
-        forge_stats.percentiles.get(pct).and_then(|forge_val| {
-            if crate::stats::within_tolerance(*forge_val, *r_val, tolerance.percentiles) {
-                None
-            } else {
-                Some(format!(
-                    "Percentile {pct} mismatch: forge={forge_val:.6}, R={r_val:.6}"
-                ))
-            }
-        })
-    });
-
-    if let Some(reason) = percentile_mismatch {
-        return ValidationResult::Fail {
-            forge_stats,
-            r_stats,
-            reason,
-        };
-    }
-
-    ValidationResult::Pass {
-        forge_stats,
-        r_stats,
-        details: "All statistics within tolerance".to_string(),
-    }
+/// What a process wrote to a stream, its lines joined by line feeds (so
+/// without the last one's)
+fn lines_of(stream: Option<impl Read>) -> Vec<u8> {
+    stream.map_or_else(Vec::new, |s| {
+        BufReader::new(s)
+            .lines()
+            .map_while(Result::ok)
+            .collect::<Vec<_>>()
+            .join("\n")
+            .into_bytes()
+    })
 }
 
 fn parse_r_output(output: &Output, validator: &str) -> Result<RResult> {
@@ -310,39 +198,6 @@ fn parse_r_output(output: &Output, validator: &str) -> Result<RResult> {
     })
 }
 
-fn parse_r_stats(results: Option<&serde_json::Value>) -> Option<Stats> {
-    let results = results?;
-
-    let mean = results.get("mean").and_then(serde_json::Value::as_f64);
-    let std = results
-        .get("std")
-        .or_else(|| results.get("sd"))
-        .and_then(serde_json::Value::as_f64);
-
-    let percentiles = results
-        .get("percentiles")
-        .and_then(|p| p.as_object())
-        .map(|obj| {
-            obj.iter()
-                .filter_map(|(k, v)| v.as_f64().map(|f| (k.clone(), f)))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let samples = results
-        .get("samples")
-        .and_then(|s| s.as_array())
-        .map(|arr| arr.iter().filter_map(serde_json::Value::as_f64).collect())
-        .unwrap_or_default();
-
-    Some(Stats {
-        mean,
-        std,
-        percentiles,
-        samples,
-    })
-}
-
 /// Checks if R is available on the system.
 ///
 /// # Errors
@@ -362,30 +217,14 @@ pub fn check_r_available(config: &RConfig) -> Result<String> {
     }
 }
 
-/// Checks if a required R package is installed.
-///
-/// # Errors
-///
-/// Returns an error if the package check command fails to execute.
-pub fn check_r_package(package: &str, config: &RConfig) -> Result<bool> {
-    let script = format!("cat(requireNamespace('{package}', quietly=TRUE))");
-
-    let output = Command::new(&config.rscript_bin)
-        .arg("-e")
-        .arg(&script)
-        .output()
-        .with_context(|| format!("Failed to check R package: {package}"))?;
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    Ok(stdout.trim() == "TRUE")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{script, serial};
 
     #[test]
     fn a_process_that_finishes_gives_its_output() {
+        let _serial = serial();
         let mut command = Command::new("sh");
         command.args(["-c", "echo out; echo err >&2"]);
         let output = execute_with_timeout(&mut command, Duration::from_secs(30), "sh").unwrap();
@@ -396,6 +235,7 @@ mod tests {
 
     #[test]
     fn a_process_past_its_time_is_killed_and_named() {
+        let _serial = serial();
         let mut command = Command::new("sleep");
         command.arg("30");
         let error =
@@ -405,6 +245,7 @@ mod tests {
 
     #[test]
     fn a_process_that_cannot_start_is_named() {
+        let _serial = serial();
         let mut command = Command::new("/nonexistent/forge-e2e-r-test");
         let error =
             execute_with_timeout(&mut command, Duration::from_secs(1), "ghost").unwrap_err();
@@ -412,25 +253,148 @@ mod tests {
     }
 
     #[test]
-    fn test_r_params_default() {
+    fn the_params_and_the_config_start_as_the_runners_expect() {
         let params = RParams::default();
+        assert_eq!(params.distribution, None);
+        assert_eq!(params.params, HashMap::new());
         assert_eq!(params.seed, 42);
         assert_eq!(params.iterations, 10_000);
-    }
-
-    #[test]
-    fn test_r_config_default() {
         let config = RConfig::default();
         assert_eq!(config.rscript_bin, PathBuf::from("Rscript"));
+        assert_eq!(config.validators_dir, PathBuf::from("validators/r"));
+        assert_eq!(config.timeout, Duration::from_secs(30));
+    }
+
+    /// A config whose Rscript is `sh`, so that a validator is a shell script
+    fn sh_config(dir: &std::path::Path, body: &str) -> RConfig {
+        std::fs::write(dir.join("v.sh"), body).unwrap();
+        RConfig {
+            rscript_bin: PathBuf::from("sh"),
+            validators_dir: dir.to_path_buf(),
+            timeout: Duration::from_secs(30),
+        }
     }
 
     #[test]
-    fn test_validation_result_is_pass() {
-        let result = ValidationResult::Pass {
-            forge_stats: Stats::default(),
-            r_stats: Stats::default(),
-            details: "OK".to_string(),
+    fn a_validator_is_given_json_and_its_answer_is_read() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        // $1 is the script's own first argument (--json), $2 the parameters
+        let config = sh_config(
+            dir.path(),
+            "[ \"$1\" = --json ] || exit 9\n\
+             printf '{\"validator\":\"v\",\"version\":\"2\",\"success\":true,\"results\":%s}' \"$2\"\n",
+        );
+        let params = serde_json::json!({"seed": 7, "list": [1, 2]});
+        let result = validate_with_json("v.sh", &params, &config).unwrap();
+        assert_eq!(result.validator, "v");
+        assert_eq!(result.version, "2");
+        assert!(result.success);
+        assert_eq!(result.results, Some(params));
+        assert_eq!(result.error, None);
+    }
+
+    #[test]
+    fn rparams_are_written_as_json_for_the_validator() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let config = sh_config(
+            dir.path(),
+            "printf '{\"validator\":\"v\",\"success\":true,\"results\":%s}' \"$2\"\n",
+        );
+        let params = RParams {
+            distribution: Some("normal".to_string()),
+            params: HashMap::from([("mean".to_string(), 1.5)]),
+            seed: 9,
+            iterations: 100,
         };
-        assert!(result.is_pass());
+        let result = validate_with_r("v.sh", &params, &config).unwrap();
+        assert_eq!(result.version, "");
+        assert_eq!(
+            result.results,
+            Some(serde_json::json!({
+                "distribution": "normal", "params": {"mean": 1.5}, "seed": 9, "iterations": 100
+            }))
+        );
+    }
+
+    #[test]
+    fn a_validator_that_is_not_there_is_named() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let config = sh_config(dir.path(), "");
+        let error = validate_with_json("none.sh", &serde_json::json!({}), &config).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "R validator not found: {}",
+                dir.path().join("none.sh").display()
+            )
+        );
+    }
+
+    #[test]
+    fn a_validator_that_fails_gives_its_exit_code_and_what_it_said() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let config = sh_config(dir.path(), "echo boom >&2\nexit 3\n");
+        let result = validate_with_json("v.sh", &serde_json::json!({}), &config).unwrap();
+        assert!(!result.success);
+        assert_eq!(result.validator, "v.sh");
+        assert_eq!(result.results, None);
+        assert_eq!(
+            result.error,
+            Some("R script failed (exit 3): boom".to_string())
+        );
+    }
+
+    #[test]
+    fn a_validator_that_answers_in_something_else_than_json_is_an_error() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let config = sh_config(dir.path(), "echo not json\n");
+        let error = validate_with_json("v.sh", &serde_json::json!({}), &config).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "Failed to parse R validator JSON: not json"
+        );
+    }
+
+    #[test]
+    fn an_rscript_that_cannot_start_is_named_with_the_validator() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = sh_config(dir.path(), "");
+        config.rscript_bin = dir.path().join("no-rscript");
+        let error = validate_with_json("v.sh", &serde_json::json!({}), &config).unwrap_err();
+        assert_eq!(error.to_string(), "Failed to execute R validator: v.sh");
+    }
+
+    #[test]
+    fn r_is_available_when_rscript_prints_its_version_or_succeeds() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let config = |body: &str, name: &str| RConfig {
+            rscript_bin: script(dir.path(), name, body),
+            ..RConfig::default()
+        };
+        // R prints its version on stderr, and a failing exit does not matter
+        let printed = config(
+            "echo 'R scripting front-end version 4.3.3' >&2\nexit 1",
+            "a",
+        );
+        assert_eq!(
+            check_r_available(&printed).unwrap(),
+            "R scripting front-end version 4.3.3"
+        );
+        assert_eq!(check_r_available(&config("exit 0", "b")).unwrap(), "");
+        let error = check_r_available(&config("exit 1", "c")).unwrap_err();
+        assert_eq!(error.to_string(), "Rscript not available");
+        let missing = RConfig {
+            rscript_bin: dir.path().join("none"),
+            ..RConfig::default()
+        };
+        let error = check_r_available(&missing).unwrap_err();
+        assert_eq!(error.to_string(), "Failed to run Rscript --version");
     }
 }

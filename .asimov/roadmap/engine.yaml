@@ -46,12 +46,12 @@ backlog:
     how: "Prefer, among the closest last parts, a name in the group written (the part before the last dot), then the closest full name"
     acceptance: "'stall.opne' in a model with stall.open and season.open suggests stall.open; a test of each"
     model: "Haiku 5.5, low: one function and its test"
-  - id: E-R-COVERAGE
-    title: "validation/r's own coverage measured, toward 100%"
-    why: "Measured 2026-11-29 with cargo llvm-cov -p mollendorff-forge-e2e-r on Rust 1.100: analytics.rs 38 of 970 lines, main.rs 12 of 378, r_validator.rs 96 of 259, cli_runner.rs 35 of 114, stats.rs 47 of 136; sampling.rs 570 of 592 and value_of_information.rs 230 of 287, their misses the run paths that need Forge and R. AGENTS.md wants 100% in every crate, and CI measures only the main crate and validation/repo"
-    how: "Split each runner's pure parts (model building, comparison) from the part that runs Forge and R, test the pure parts inline, and run the rest with a stand-in forge and Rscript (scripts written to a temp dir), as install_script.rs does with curl; then a coverage step in CI with a floor, as validation/repo has"
-    acceptance: "cargo llvm-cov -p mollendorff-forge-e2e-r reports 100% lines, functions and regions, and CI fails below it"
-    model: "Sonnet 5.5, medium: mechanical, but a large crate"
+  - id: E-GNUMERIC-COVERAGE
+    title: "validation/gnumeric's own coverage measured, toward 100%"
+    why: "Found 2026-11-29 while doing E-R-COVERAGE: AGENTS.md wants 100% in every crate, and CI measures the main crate, validation/repo and (since E-R-COVERAGE) validation/r, but not validation/gnumeric (1,679 lines: runner.rs 859, types.rs 358, engine.rs 273, main.rs 181). Not measured yet, so its number is unknown"
+    how: "As for validation/r (done 2026-11-29): measure it with cargo llvm-cov -p mollendorff-forge-e2e-gnumeric, delete what nothing uses, move main.rs's logic into the library with its output on an injected writer, test runners with scripts standing in for ssconvert and Forge (validation/r/src/lib.rs's testing module and src/analytics/mod.rs's rig are the pattern), then a step and floors in the Repository checks job of ci.yml"
+    acceptance: "cargo llvm-cov -p mollendorff-forge-e2e-gnumeric reports 100% lines, functions and regions, and CI fails below it"
+    model: "Sonnet 5.5, medium: the same work as validation/r, on a crate a third its size"
   - id: E-EXCEL-CHECKS-PENDING
     title: "Four cells for Excel, from the sweep of 2026-11-29, where the engines differ from Forge"
     why: "A sweep on 2026-11-29 (generate.py, seeds 1, 7, 99, 31337, 424242, 2026113 and 202649, over 200,000 cases; the eight grids) found no wrong answer in Forge. Three classes where both engines differ from Forge are covered by rules in validation/sweep/known.py with their evidence (each engine's own DAYS360; the root and the depreciation worked out in 60-digit decimal arithmetic), but Excel has not been asked. If Excel differs from Forge in one of them, Forge is to follow Excel (ADR-062), and that is a wrong answer"
@@ -60,6 +60,13 @@ backlog:
     model: "Sonnet 5.5, low: four cases written from screenshots; Opus 5.5, medium, if Excel disagrees with Forge"
 
 done:
+  - id: E-R-COVERAGE
+    title: "validation/r's own coverage measured, at 100%"
+    why: "Measured 2026-11-29 with cargo llvm-cov -p mollendorff-forge-e2e-r on Rust 1.100: about a fifth of the crate covered (analytics.rs 38 of 970 lines, main.rs 12 of 378, r_validator.rs 96 of 259, cli_runner.rs 35 of 114, stats.rs 47 of 136). AGENTS.md wants 100% in every crate, and CI measured only the main crate and validation/repo"
+    how: "Delete what nothing uses; move main.rs's logic into the library with its output on an injected writer; test the runners with scripts standing in for Forge and Rscript; measure in CI with a floor"
+    acceptance: "cargo llvm-cov -p mollendorff-forge-e2e-r reports 100% lines, functions and regions, and CI fails below it"
+    model: "Sonnet 5.5, medium: mechanical, but a large crate"
+    built: "2026-11-29. 100% lines, functions and regions (138 unit tests), measured as CI measures it: the crate's tests, then the built program once for main, then cargo llvm-cov report -p. The Repository checks job has the step and floors of 100. Deleted what nothing used: the KS statistics, compute_stats, relative_difference, the command runner with its output types, ValidationResult, compare_results, parse_r_stats, check_forge_available, check_r_package, validate_with_r, the fields of Tolerance nothing read, and the sensitivity runner's fallback to parsing a printed table for a Forge without --format json. main.rs is six lines; the command line is cli.rs (output on a writer, exit codes returned, --rscript names the R program) and the Monte Carlo runner monte_carlo.rs; analytics.rs is split into analytics/ (mod.rs, bootstrap, tornado, sensitivity, decision_tree, real_options, bayesian), each with its tests, none over 660 lines. A wait on a process that fails is treated as one that does not finish, so that a test can reach it. Tests stand in for Forge and Rscript with shell scripts (testing::serial and script in lib.rs, analytics::rig), all under one lock, because a process another thread starts while a program is open for writing makes running it fail with text file busy. Behaviour checked against the real Forge before and after: --all gives 61 passed, 25 errored (R packages missing in the container), 7 skipped; --expected-only 70 passed, 23 skipped. The same gap in validation/gnumeric is E-GNUMERIC-COVERAGE"
   - id: E-R-SAMPLING
     title: "Forge's sampling against R, on Forge's own draws: MC.Discrete, Latin hypercube, correlations"
     why: "The Monte Carlo specs of validation/r draw one input plainly at random (sampling: monte_carlo) and compare Forge's statistics with those of R's own draws, which agree only within sampling error. MC.Discrete, Latin hypercube sampling (Forge's default, so what most models use) and monte_carlo: correlations: (the Gaussian copula) were not compared with R at all"

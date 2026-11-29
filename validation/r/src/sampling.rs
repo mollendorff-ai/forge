@@ -26,11 +26,10 @@
 
 use std::f64::consts::PI;
 use std::fmt::Write;
-use std::fs;
 
 use serde_json::{json, Value as Json};
 
-use crate::analytics::{error, r_results, run_forge, skip, verdict, Env};
+use crate::analytics::{error, r_results, simulate_with_draws, skip, verdict, Env};
 use crate::types::{AnalyticsTestSpec, TestResult};
 
 /// The least p-value a test of an input's draws may have
@@ -445,37 +444,14 @@ pub fn run(spec: &AnalyticsTestSpec, env: &Env) -> TestResult {
         Ok(model) => model,
         Err(e) => return error(spec, e),
     };
-    let checked = tempfile::tempdir()
-        .map_err(|e| format!("Failed to create temp dir: {e}"))
-        .and_then(|dir| {
-            let (path, out, draws) = (
-                dir.path().join("model.yaml"),
-                dir.path().join("out.json"),
-                dir.path().join("draws.csv"),
-            );
-            fs::write(&path, &model).map_err(|e| format!("Failed to write model: {e}"))?;
-            run_forge(
-                env.forge,
-                &[
-                    "simulate".as_ref(),
-                    path.as_os_str(),
-                    "-o".as_ref(),
-                    out.as_os_str(),
-                    "--draws".as_ref(),
-                    draws.as_os_str(),
-                ],
-            )?;
-            let text = fs::read_to_string(&out).map_err(|e| format!("No forge output: {e}"))?;
-            let json: Json =
-                serde_json::from_str(&text).map_err(|e| format!("Bad forge output: {e}"))?;
-            let forge = json["monte_carlo_results"]["outputs"][OUTPUT].clone();
-            let r = r_results(
-                env,
-                "sampling_validator.R",
-                &params(spec, &draws.to_string_lossy()),
-            )?;
-            Ok((forge, r))
-        });
+    let checked = simulate_with_draws(env, &model).and_then(|(json, draws, _dir)| {
+        let r = r_results(
+            env,
+            "sampling_validator.R",
+            &params(spec, &draws.to_string_lossy()),
+        )?;
+        Ok((json["monte_carlo_results"]["outputs"][OUTPUT].clone(), r))
+    });
     match checked {
         Ok((forge, r)) => verdict(
             spec,
@@ -726,6 +702,13 @@ mod tests {
         );
         let at_random = format!("    sampling: monte_carlo\n{alone}");
         assert_eq!(problems_of(&at_random, &lhs), Vec::<String>::new());
+        // A count R could not work out is not within anything
+        lhs["inputs"][0]["strata"] = json!("NA");
+        lhs["inputs"][1]["strata"] = json!(0.0);
+        assert_eq!(
+            problems_of(alone, &lhs),
+            ["inputs.a: not a Latin hypercube, a draw is outside its stratum (NaN)"]
+        );
     }
 
     #[test]
@@ -791,6 +774,71 @@ mod tests {
         assert!(
             matches!(&no_forge, Some(TestResult::Error { error, .. }) if error.starts_with("Failed to run forge")),
             "{no_forge:?}"
+        );
+    }
+
+    const TWO_FLOW: &str = "{iterations: 100, seed: 3, inputs: [{name: a, distribution: normal, mean: 1, sd: 2}, {name: b, distribution: discrete, values: [1, 2], probs: [0.5, 0.5]}], correlations: [{variables: [a, b], coefficient: 0.5}]}";
+
+    /// A rig whose Forge simulates `forge()` and writes a file of draws
+    fn simulating() -> crate::analytics::rig::Rig {
+        let out = json!({"monte_carlo_results": {"outputs": {"result.total": forge()}}});
+        crate::analytics::rig::Rig::new(&format!("printf '%s' '{out}' > \"$4\"\nprintf x > \"$6\""))
+    }
+
+    fn run_in(rig: &crate::analytics::rig::Rig) -> (&'static str, String) {
+        let result = run(
+            &crate::analytics::rig::spec("sampling_validator.R", TWO_FLOW),
+            &rig.env(false),
+        );
+        let (kind, text) = crate::analytics::rig::outcome(&result);
+        (kind, text.to_string())
+    }
+
+    #[test]
+    fn draws_that_r_reads_as_the_spec_says_pass() {
+        let rig = simulating();
+        rig.answer("sampling_validator.R", &r().to_string());
+        assert_eq!(
+            run_in(&rig),
+            (
+                "pass",
+                "2 inputs' draws, 1 correlations and the output's statistics as R reads them"
+                    .to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn draws_that_r_reads_otherwise_fail_with_the_problems() {
+        let rig = simulating();
+        let mut other = r();
+        other["runs"] = json!(99);
+        rig.answer("sampling_validator.R", &other.to_string());
+        assert_eq!(run_in(&rig), ("fail", "99 draws, not 100".to_string()));
+    }
+
+    #[test]
+    fn a_forge_or_an_r_that_fails_is_an_error_that_shows_the_model() {
+        let failing = crate::analytics::rig::Rig::new("echo broken >&2\nexit 1");
+        let (kind, text) = run_in(&failing);
+        assert_eq!(kind, "error");
+        assert!(
+            text.starts_with(
+                "forge simulate failed: broken\n\nmodel:\n_forge_version: \"5.7.0\"\n"
+            ),
+            "{text}"
+        );
+        drop(failing);
+        let rig = simulating();
+        rig.validator(
+            "sampling_validator.R",
+            "echo '{\"validator\":\"v\",\"success\":false,\"error\":\"no stats\"}'",
+        );
+        let (kind, text) = run_in(&rig);
+        assert_eq!(kind, "error");
+        assert!(
+            text.starts_with("R returned error: no stats\nmodel:\n"),
+            "{text}"
         );
     }
 }
