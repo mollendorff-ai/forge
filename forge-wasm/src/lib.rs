@@ -427,9 +427,14 @@ fn probability_seek(main: &Path, args: &Map<String, Value>) -> Result<Value, Str
         threshold: str_arg(goal, "threshold")?.to_string(),
         probability: f64_arg(goal, "probability")?,
     };
+    // A seek simulates again and again, and shows no decision
+    let options = SimulateOptions {
+        decision: false,
+        ..simulate_options(args)?
+    };
     let result = probability_seek_core(
         main,
-        simulate_options(args)?,
+        options,
         &goal,
         str_arg(args, "input")?,
         f64_arg(args, "min")?,
@@ -475,8 +480,9 @@ fn simulate_options(args: &Map<String, Value>) -> Result<SimulateOptions<'_>, St
         scenario: opt_str(args, "scenario")?,
         // Studio shows every output of monte_carlo.outputs
         outputs: &[],
-        // The answer gives the decision from ADR-083's step 4
-        decision: false,
+        // The answer has the decision (ADR-083) unless it is told not to:
+        // Studio's ranges, which simulate on every edit, send false
+        decision: bool_or(args, "decision", true)?,
     })
 }
 
@@ -526,8 +532,12 @@ fn opt_f64(args: &Map<String, Value>, key: &str) -> Result<Option<f64>, String> 
 }
 
 fn opt_bool(args: &Map<String, Value>, key: &str) -> Result<bool, String> {
+    bool_or(args, key, false)
+}
+
+fn bool_or(args: &Map<String, Value>, key: &str, default: bool) -> Result<bool, String> {
     match args.get(key) {
-        None | Some(Value::Null) => Ok(false),
+        None | Some(Value::Null) => Ok(default),
         Some(v) => v
             .as_bool()
             .ok_or_else(|| format!("'{key}' must be true or false")),
@@ -1001,6 +1011,47 @@ mod tests {
                 number(&case("goal seek mortgage extra"), "/solution"),
                 397.044_208,
                 1e-6,
+            );
+        }
+
+        /// ADR-083, step 4: a model with a `decision:` gets its figures from
+        /// `simulate`, and Studio's ranges send `decision: false` to leave
+        /// them out; anything but true or false is refused
+        #[test]
+        fn simulate_gives_the_decision_unless_told_not_to() {
+            let model = "_forge_version: \"5.7.0\"\nstall:\n  open: 1\n  weather:\n    value: 0.45\n    \
+                formula: \"=MC.Discrete({0.3, 0.6}, {0.5, 0.5})\"\nseason:\n  profit: {formula: \"=stall.open * \
+                (30000 * stall.weather - 12000)\"}\nmonte_carlo:\n  iterations: 200\n  seed: 7\n  \
+                sampling: latin_hypercube\n  outputs:\n    - variable: season.profit\ndecision:\n  \
+                maximize: season.profit\n  options:\n    open: {}\n    closed: {scalars: {stall.open: 0}}\n";
+            let request = |extra: Value| {
+                let mut request = serde_json::json!({"files": {"m.yaml": model}, "main": "m.yaml"});
+                request
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(extra.as_object().unwrap().clone());
+                request
+            };
+            let with = run("simulate", &request(serde_json::json!({}))).unwrap();
+            let decision = &with["monte_carlo_results"]["decision"];
+            assert_eq!(decision["best"], "open");
+            close(number(decision, "/evpi/value"), 1500.0, 1.0);
+            for extra in [
+                serde_json::json!({"decision": null}),
+                serde_json::json!({"decision": true}),
+            ] {
+                assert_eq!(
+                    run("simulate", &request(extra)).unwrap()["monte_carlo_results"]["decision"]
+                        ["best"],
+                    "open"
+                );
+            }
+            let without =
+                run("simulate", &request(serde_json::json!({"decision": false}))).unwrap();
+            assert!(without["monte_carlo_results"].get("decision").is_none());
+            assert_eq!(
+                run("simulate", &request(serde_json::json!({"decision": "no"}))).unwrap_err(),
+                "'decision' must be true or false"
             );
         }
 

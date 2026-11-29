@@ -56,7 +56,7 @@ fn compact_bootstrap(result: &crate::bootstrap::BootstrapResult) -> serde_json::
 impl ForgeMcpServer {
     #[tool(
         name = "forge_simulate",
-        description = "Run Monte Carlo simulation with probabilistic distributions (MC.Normal, MC.Triangular, MC.Uniform, MC.PERT, MC.Lognormal). Returns statistics, percentiles, threshold probabilities, and drivers (each MC.* input's rank correlation with each output). An MC.* input may be in an included file. `scenario` applies a scenario's overrides first. An output may be a table column (one result per row). With `seek` (\"P(year.profit > 0) = 0.8\"), `vary`, `min` and `max`, returns the value of that input at which the probability is first met."
+        description = "Run Monte Carlo simulation of a model's MC.* inputs (MC.Normal, MC.PERT, ...). Returns statistics, percentiles, threshold probabilities, drivers (each MC.* input's rank correlation with each output) and a `decision:`'s best option, EVPI and each input's value. An MC.* input may be in an included file. `scenario` applies a scenario's overrides first. An output may be a table column (one result per row). With `seek`, `vary`, `min` and `max`, returns the value of that input at which the probability is first met."
     )]
     pub(super) fn simulate(
         &self,
@@ -82,8 +82,9 @@ impl ForgeMcpServer {
             sampling: req.sampling.as_deref(),
             scenario: req.scenario.as_deref(),
             outputs: &outputs,
-            // The answer gives the decision from ADR-083's step 4
-            decision: false,
+            // The answer has the decision (ADR-083) unless it is told not to
+            // (a seek simulates again and again, and shows no decision)
+            decision: req.decision.unwrap_or(true) && req.seek.is_none(),
         };
         if let Some(seek) = req.seek.as_deref() {
             let (Some(vary), Some(min), Some(max)) = (req.vary.as_deref(), req.min, req.max) else {
@@ -234,6 +235,7 @@ scalars:
             min: None,
             max: None,
             outputs: None,
+            decision: None,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(
@@ -277,6 +279,7 @@ scalars:
             min: None,
             max: None,
             outputs,
+            decision: None,
         };
         let server = ForgeMcpServer::new();
         let text = ok_text(server.simulate(Parameters(request(Some(vec!["costs".into()]), None))));
@@ -304,6 +307,43 @@ scalars:
         );
     }
 
+    /// ADR-083, step 4: the answer has the decision of a model that has one,
+    /// unless the request says `decision: false`.
+    #[test]
+    fn simulate_gives_the_decision_unless_told_not_to() {
+        let content = "_forge_version: \"5.7.0\"\nstall:\n  open: 1\n  weather:\n    value: 0.45\n    \
+            formula: \"=MC.Discrete({0.3, 0.6}, {0.5, 0.5})\"\nseason:\n  profit: {formula: \"=stall.open * \
+            (30000 * stall.weather - 12000)\"}\nmonte_carlo:\n  iterations: 200\n  seed: 7\n  \
+            sampling: latin_hypercube\n  outputs:\n    - variable: season.profit\ndecision:\n  \
+            maximize: season.profit\n  options:\n    open: {}\n    closed: {scalars: {stall.open: 0}}\n";
+        let simulate = |decision: Option<bool>| {
+            let text = ok_text(ForgeMcpServer::new().simulate(Parameters(SimulateRequest {
+                file_path: None,
+                content: Some(content.to_string()),
+                includes: None,
+                iterations: None,
+                seed: None,
+                sampling: None,
+                scenario: None,
+                seek: None,
+                vary: None,
+                min: None,
+                max: None,
+                outputs: None,
+                decision,
+            })));
+            serde_json::from_str::<serde_json::Value>(&text).unwrap()
+        };
+        for asked in [None, Some(true)] {
+            let decision = &simulate(asked)["monte_carlo_results"]["decision"];
+            assert_eq!(decision["best"], "open");
+            assert!((decision["evpi"]["value"].as_f64().unwrap() - 1500.0).abs() < 1.0);
+        }
+        assert!(simulate(Some(false))["monte_carlo_results"]
+            .get("decision")
+            .is_none());
+    }
+
     #[test]
     fn test_call_simulate_nonexistent() {
         let server = ForgeMcpServer::new();
@@ -320,6 +360,7 @@ scalars:
             min: None,
             max: None,
             outputs: None,
+            decision: None,
         }));
         assert!(result.is_err());
     }
@@ -431,6 +472,7 @@ scalars:
                 min: seek.map(|_| 14.0),
                 max: seek.map(|_| 24.0),
                 outputs: None,
+                decision: None,
             },
         ))))
     }
@@ -734,6 +776,7 @@ scalars:
                     min: None,
                     max: None,
                     outputs: None,
+                    decision: None,
                 },
             ))));
             assert_eq!(result["monte_carlo_results"]["iterations"], 10_000);
@@ -855,6 +898,7 @@ scalars:
                 sampling: None,
                 scenario: None,
                 outputs: None,
+                decision: None,
                 seek: Some("P(out.total > 0) = 0.8".into()),
                 vary: Some("nope".into()),
                 min: Some(0.0),
@@ -876,6 +920,7 @@ scalars:
             sampling: None,
             scenario: None,
             outputs: None,
+            decision: None,
             seek: Some("nonsense".into()),
             vary: Some("price".into()),
             min: Some(0.0),

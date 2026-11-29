@@ -217,14 +217,13 @@ pub struct SimulateRequest {
     pub includes: Option<HashMap<String, String>>,
     /// Number of simulation iterations (default: from YAML config or 10000)
     pub iterations: Option<usize>,
-    /// Random seed for reproducibility
+    /// Random seed
     pub seed: Option<u64>,
-    /// Sampling method: `monte_carlo` or `latin_hypercube` (default: from config)
+    /// `monte_carlo` or `latin_hypercube` (default: from config)
     pub sampling: Option<String>,
     /// Scenario whose overrides apply first (an override of an MC.* input fixes it)
     pub scenario: Option<String>,
-    /// Find the value of `vary` that meets a probability, e.g. "P(year.profit > 0) = 0.8"
-    /// (with `vary`, `min` and `max`); returns that value instead of the statistics
+    /// A probability to meet, e.g. "P(year.profit > 0) = 0.8" (with `vary`, `min`, `max`)
     pub seek: Option<String>,
     /// Input to vary for `seek` (a scalar with a plain value)
     pub vary: Option<String>,
@@ -235,6 +234,8 @@ pub struct SimulateRequest {
     /// Report only these outputs of `monte_carlo.outputs`; a name can be
     /// written without its group when only one output has it (not with `seek`)
     pub outputs: Option<Vec<String>>,
+    /// Give a `decision:`'s figures (default true; false skips them)
+    pub decision: Option<bool>,
 }
 
 /// Parameters for the `forge_scenarios` tool.

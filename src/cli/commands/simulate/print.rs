@@ -1,5 +1,6 @@
 //! How `forge simulate` prints its results, and writes them to a file.
 
+use super::decision_print::{decision_heading, decision_lines};
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::error::{ForgeError, ForgeResult};
@@ -49,6 +50,14 @@ pub(super) fn print_simulation_results(
             }
             print_output(c, var_name, output);
         }
+    }
+
+    if let Some(figures) = &result.decision {
+        outln!(c, "   {}", decision_heading(figures).bold());
+        for line in decision_lines(figures) {
+            outln!(c, "      {line}");
+        }
+        outln!(c);
     }
 }
 
@@ -323,6 +332,59 @@ monte_carlo:
         let path = dir.path().join("m.yaml");
         fs::write(&path, model).unwrap();
         crate::cli::simulate_core(&path, crate::cli::SimulateOptions::default()).unwrap()
+    }
+
+    fn stall_decided() -> crate::monte_carlo::SimulationResult {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("stall.yaml");
+        fs::write(&path, super::super::decision::tests::STALL).unwrap();
+        let options = crate::cli::SimulateOptions {
+            decision: true,
+            ..crate::cli::SimulateOptions::default()
+        };
+        crate::cli::simulate_core(&path, options).unwrap()
+    }
+
+    /// ADR-083, step 4: the report has the decision's section, with the
+    /// stall's best choice, EVPI and inputs by value, and the note below
+    /// 5,000 runs.
+    #[test]
+    fn the_report_prints_the_decision() {
+        let result = stall_decided();
+        let ((), printed) = crate::cli::console::capture(|c| print_simulation_results(c, &result));
+        let out = printed.out;
+        assert!(
+            out.contains("Decision: maximize season.profit (1000 runs)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("Best: open, ahead of closed by about 1,5"),
+            "{out}"
+        );
+        assert!(out.contains("(EVPI) is worth about 1,5"), "{out}");
+        let weather = out.find("stall.weather  about 1,5").unwrap_or(0);
+        let cost = out.find("stall.cost     0").unwrap_or(0);
+        assert!(0 < weather && weather < cost, "{out}");
+        assert!(out.contains("With fewer than 5,000 runs"), "{out}");
+    }
+
+    /// The YAML of `-o` has the same figures under `decision:`, as the JSON
+    /// does, and a file with no decision has none.
+    #[test]
+    fn the_yaml_has_the_decision() {
+        let result = stall_decided();
+        let yaml = result.to_yaml();
+        let parsed: yaml_serde::Value = yaml_serde::from_str(&yaml).unwrap();
+        let decision = &parsed["monte_carlo_results"]["decision"];
+        assert_eq!(decision["best"], yaml_serde::Value::from("open"));
+        assert_eq!(decision["goal"], yaml_serde::Value::from("maximize"));
+        assert_eq!(decision["runs"].as_u64(), Some(1000));
+        assert!((decision["evpi"]["value"].as_f64().unwrap_or(0.0) - 1500.0).abs() < 1.0);
+        assert_eq!(
+            decision["inputs"]["values"][0]["input"],
+            yaml_serde::Value::from("stall.weather")
+        );
+        assert!(!simulated(ROWS).to_yaml().contains("decision"));
     }
 
     /// A column of rows is printed once, by row, with each threshold's

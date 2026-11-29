@@ -150,6 +150,26 @@ impl DecisionFigures {
     }
 }
 
+impl DecisionFigures {
+    /// The figures as the lines of simulate's YAML, under `decision:`, in
+    /// the same keys as the JSON. Indented two spaces, to follow
+    /// `monte_carlo_results:`
+    #[must_use]
+    pub fn to_yaml(&self) -> String {
+        let yaml = yaml_serde::to_string(&crate::core::precision::Rounded(
+            &serde_json::json!({ "decision": self.to_json() }),
+        ))
+        .unwrap_or_default();
+        let mut indented = String::new();
+        for line in yaml.lines() {
+            indented.push_str("  ");
+            indented.push_str(line);
+            indented.push('\n');
+        }
+        indented
+    }
+}
+
 /// The draws' mean and the standard error of that mean (0 with one draw)
 fn mean_and_error(values: &[f64]) -> (f64, f64) {
     let n = crate::core::precision::count(values.len());

@@ -261,7 +261,7 @@ impl SimulateArgs {
             sampling: self.sampling.as_deref(),
             scenario: self.scenario.as_deref(),
             outputs: &self.output_var,
-            // The JSON and --draws give it; the report from ADR-083's step 4
+            // The report, the file of -o and --draws give it (ADR-083)
             decision: true,
         };
         match (self.seek, self.vary, self.min, self.max) {
