@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: AR-PROVENANCE-FILE
+    title: "MAINTAINING.md lists forge.intoto.jsonl among a release's assets"
+    why: "Filed 2026-11-28 by the engine lane (E-SC-PROVENANCE-FILE): release.yml's release job now writes the attest step's bundle as forge.intoto.jsonl (one line, the five archives as its subjects) and puts it on the release. docs/MAINTAINING.md's release row (line 21) and step 5 (line 37: five archives, checksums.txt, forge.cdx.json and six .sigstore bundles) do not name it"
+    acceptance: "Both lines name forge.intoto.jsonl; roles.rs holds it with a claim (rel, \"forge.intoto.jsonl\", \"forge.intoto.jsonl\") in maintaining_names_every_job_secret_script_and_file_a_release_has, and passes"
+    model: "Haiku 5.5, low: two lines and a claim"
 
 done:
   - id: AR-ADR-082-INDEX-STATUS
