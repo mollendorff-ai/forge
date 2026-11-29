@@ -256,6 +256,7 @@ monte_carlo:
                 outputs: indexmap::IndexMap::new(),
                 input_samples: std::collections::HashMap::new(),
                 plan_inputs: indexmap::IndexMap::new(),
+                correlations: Vec::new(),
                 decision: None,
             },
             seed: None,
