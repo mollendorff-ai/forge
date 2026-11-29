@@ -34,6 +34,13 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-CLOSEST-NAME-HINT
+    title: "'Did you mean' suggests a scalar of another group when the misspelt name's own group has the right one"
+    why: "Found 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION, step 1): ParsedModel::closest_scalar (src/types.rs) compares only the last part of each name, and a tie goes to the name first in order. With stall.open and season.open in a model, the override or option 'stall.opne' is answered 'Did you mean season.open?', a name of another group, though stall.open is in the group written. It is the hint of every scenario override and, now, of a decision's option"
+    how: "Prefer, among the closest last parts, a name in the group written (the part before the last dot), then the closest full name"
+    acceptance: "'stall.opne' in a model with stall.open and season.open suggests stall.open; a test of each"
+    model: "Haiku 5.5, low: one function and its test"
+
 done:
   - id: E-SC-PROVENANCE-FILE
     title: "The build provenance is a file on the release (Signed-Releases, toward 10)"

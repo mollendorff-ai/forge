@@ -82,6 +82,8 @@ impl ForgeMcpServer {
             sampling: req.sampling.as_deref(),
             scenario: req.scenario.as_deref(),
             outputs: &outputs,
+            // The answer gives the decision from ADR-083's step 4
+            decision: false,
         };
         if let Some(seek) = req.seek.as_deref() {
             let (Some(vary), Some(min), Some(max)) = (req.vary.as_deref(), req.min, req.max) else {

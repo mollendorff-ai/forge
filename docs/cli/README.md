@@ -937,6 +937,8 @@ The versions are model formats (_forge_version), not Forge versions:
   v5.5.0 - v5.4.0 plus games: payoff tables of formulas, and their equilibria (ADR-068)
   v5.6.0 - v5.5.0 plus expect: what the file and each scenario should give,
            checked by forge validate (ADR-074)
+  v5.7.0 - v5.6.0 plus decision: a choice between named options, which
+           the simulation makes on its draws (ADR-083)
 
 EXAMPLES:
   forge schema                # List available versions
@@ -947,7 +949,7 @@ Usage: forge schema [OPTIONS] [VERSION]
 
 Arguments:
   [VERSION]
-          Schema version to display (v1, v5, v5.1 ... v5.6, 1.0.0, 5.0.0, 5.1.0 ... 5.6.0)
+          Schema version to display (v1, v5, v5.1 ... v5.7, 1.0.0, 5.0.0, 5.1.0 ... 5.7.0)
 
 Options:
   -l, --list
@@ -1006,7 +1008,7 @@ Options:
 
 ```text
 Upgrade a model and its includes to a newer model format: 5.1.0 by
-default, up to 5.6.0 with --to.
+default, up to 5.7.0 with --to.
 
 _forge_version is the model format version, not the Forge version.
 Creates backups before modifying files.
@@ -1017,12 +1019,13 @@ TO 5.1.0 (default, ADR-051):
   - Edited in place: comments, quotes and layout are kept
   - Checked: the converted file must read as the same model, or it is not written
 
-TO 5.2.0, 5.3.0, 5.4.0, 5.5.0 OR 5.6.0 (ADR-053, ADR-059, ADR-060, ADR-061,
-ADR-068, ADR-074):
+TO 5.2.0, 5.3.0, 5.4.0, 5.5.0, 5.6.0 OR 5.7.0 (ADR-053, ADR-059, ADR-060,
+ADR-061, ADR-068, ADR-074, ADR-083):
   - As to 5.1.0, with the _forge_version a period column (5.2.0), an empty
-    cell (5.3.0), a date or a format: (5.4.0), a game (5.5.0) or expect:
-    (5.6.0) needs. 5.1.0 changes that line. A file with a group named
-    expect is not upgraded to 5.6.0: rename the group first.
+    cell (5.3.0), a date or a format: (5.4.0), a game (5.5.0), expect:
+    (5.6.0) or decision: (5.7.0) needs. 5.1.0 changes that line. A file
+    with a group named expect is not upgraded to 5.6.0, nor one with a
+    group named decision to 5.7.0: rename the group first.
 
 TO 5.0.0 (from 1.0.0):
   - Splits scalars into inputs/outputs by formula presence, keeping metadata

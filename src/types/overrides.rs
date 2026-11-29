@@ -6,7 +6,7 @@ use super::{parse_row_input_name, row_input_name, Column, ColumnValue, ParsedMod
 impl ParsedModel {
     /// An override of `@namespace.name`, made in the included file the
     /// namespace names; `None` when `name` is not an include's.
-    fn override_in_include(
+    pub(super) fn override_in_include(
         &mut self,
         name: &str,
         apply: impl FnOnce(&mut Self, &str) -> Result<(), String>,
@@ -31,7 +31,10 @@ impl ParsedModel {
     }
 
     /// The scalar a name stands for, with its full name
-    fn scalar_to_override(&mut self, name: &str) -> Result<(String, &mut Variable), String> {
+    pub(super) fn scalar_to_override(
+        &mut self,
+        name: &str,
+    ) -> Result<(String, &mut Variable), String> {
         let resolved = self.resolve_scalar_name(name)?;
         // `resolve_scalar_name` only gives the name of a scalar there is
         let missing = format!("Scenario override '{name}' does not name a scalar in the model.");

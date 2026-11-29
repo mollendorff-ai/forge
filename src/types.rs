@@ -2,7 +2,9 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+mod decision;
 mod overrides;
+pub use decision::{Decision, DecisionOption};
 
 //==============================================================================
 // Forge v1.0.0 Array Model Types
@@ -471,6 +473,10 @@ pub struct ParsedModel {
     /// model format 5.6.0, ADR-074); each scenario has its own
     #[serde(default)]
     pub expect: Vec<Expected>,
+    /// The choice between named options (`decision:`, model format 5.7.0,
+    /// ADR-083), made by `forge simulate` on its draws
+    #[serde(default)]
+    pub decision: Option<Decision>,
 
     /// The file the model was read from, for messages that name it
     #[serde(skip)]
@@ -513,6 +519,7 @@ impl ParsedModel {
             network: None,
             analyses: Vec::new(),
             expect: Vec::new(),
+            decision: None,
         }
     }
 

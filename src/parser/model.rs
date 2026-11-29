@@ -85,6 +85,13 @@ fn read_model(yaml: &Value) -> ForgeResult<ParsedModel> {
                 continue;
             }
 
+            // A choice between named options (5.7.0, ADR-083); before 5.7.0 a
+            // group named `decision` reads as a group
+            if key_str == "decision" && super::schema::format_at_least(version, "5.7.0") {
+                model.decision = Some(super::decision::parse_decision(value)?);
+                continue;
+            }
+
             // Parse _includes section (v4.0 cross-file references)
             if key_str == "_includes" {
                 if let Value::Sequence(includes_seq) = value {

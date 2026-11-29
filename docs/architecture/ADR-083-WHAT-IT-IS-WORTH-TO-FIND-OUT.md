@@ -1,6 +1,6 @@
 # ADR-083: What It Is Worth to Find Out: the Best Choice under Uncertainty, and the Value of Knowing Each Input First
 
-**Status:** Accepted (2026-11-29); nothing built yet
+**Status:** Accepted (2026-11-29); step 1 of "What is built, in order" built (2026-11-29), with the choices of its addendum; steps 2 to 6 not yet built
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-29), who accepted the eight decisions as revised after the review, with the recommendation of each of the six questions. The design and the studies of the estimators are Claude's, in a session configured for Opus 5.5, and the review in one configured for Fable 5.2
 **For:** roadmap F-VALUE-OF-INFORMATION. It builds on ADR-047 (one core function under every surface), ADR-074 (a section that a format version adds), ADR-076 and its addendum (a plan and its uncertainty in one file) and ADR-081 (every tool over REST), and changes none of their decisions
@@ -218,3 +218,14 @@ The maintainer accepted the recommendation of each (2026-11-29):
 4. The section of `forge simulate`'s report, its JSON, the MCP tool's and REST answers, the note below 5,000 runs, and `--help`.
 5. Studio's simulate card, and its test against the tool's answer.
 6. The guide's page and the architecture's line, filed for the manual and architecture lanes.
+
+## Addendum (2026-11-29): step 1 as built
+
+Format 5.7.0 (`schema/forge-v5.7.0.schema.json`, 5.6.0 plus `Decision` and `DecisionOption`), the section in `src/parser/decision.rs` and `src/types/decision.rs`, and the decision on the draws in `src/monte_carlo/decision.rs` (the arithmetic) and `src/cli/commands/simulate/decision.rs` (each option at every draw). `SimulationResult` has the figures, under `decision`, when `SimulateOptions::decision` asks for them; no surface asks yet, since step 4 is the report. Where the decisions above left a choice, this is what was done:
+
+- **The draws.** An option is calculated at each draw the simulation made, from `input_samples`, not by sampling again. So every option has the same draws whatever the seed, a model with none included, and correlated draws are the same draws too.
+- **A tie** between two options' means, or at one draw, goes to the option written first. Two options that tie are not told apart.
+- **The runner-up's difference** is the best option's objective minus the runner-up's, draw by draw, turned round for `minimize`, so it is never below 0. Its standard error is the spread of those differences over √N. The two are told apart when the difference is above 0 and at least three standard errors, and never on one draw, which has no standard error.
+- **What an option may set.** `ParsedModel::set_choice` sets an input as a scenario's override does (a bare name, a dotted path or `@include.name`), and refuses an uncertain input, a calculated one and a date, naming the option. The objective is a scalar of the model, by the name a scenario would use.
+- **Where the format decides.** `check_decision` in `src/parser/schema.rs` refuses a decision before 5.7.0 with the format to set, a group named `decision` from 5.7.0, and a decision with no `monte_carlo:` section, each before the schema's own message. From 5.7.0 a `decision` with any of `maximize:`, `minimize:` or `options:` is a decision, so a misspelt key gets the schema's message (`Did you mean 'maximize'?`), not the advice to rename a group. A decision in an included file is refused: the decision is the simulated model's. `forge export` says it leaves a decision out, as it says of the analysis sections. `forge upgrade` refuses a group named `decision` for 5.7.0 by the same table as `expect` for 5.6.0. `forge edit rename` renames a name in the objective and the options; `decision` is not among its section names, so the real-estate example's group is renamed as any group is.
+- **The figures on the stall.** On the stall of decision 8, at 1,000 Latin hypercube draws: open best at −500 against −2,000, EVPI 1,500 exactly, and with `minimize` closed best and EVPI 1,500 again (in a bad summer open is lower by 3,000). Each figure is a test.

@@ -34,6 +34,18 @@ pub(super) fn yaml_only(input: &Path) -> Vec<String> {
                 .any(|l| l.strip_prefix(s).is_some_and(|r| r.starts_with(':')))
         })
         .collect();
+    // From model format 5.7.0 a top-level `decision:` is a choice between
+    // options (ADR-083); before it, a group, exported as one
+    let format = text
+        .lines()
+        .find_map(|l| l.strip_prefix("_forge_version:"))
+        .map(|v| v.trim().trim_matches(['"', '\'']));
+    let mut sections = sections;
+    if format.is_some_and(|v| crate::parser::format_at_least(v, "5.7.0"))
+        && text.lines().any(|l| l.starts_with("decision:"))
+    {
+        sections.push("decision");
+    }
     if !sections.is_empty() {
         out.push(format!(
             "{}: not exported; Excel has no equivalent, so run them from the YAML file",
@@ -159,5 +171,34 @@ mod tests {
         assert!(!has_comment("label: \"item #3\""));
         assert!(!has_comment("color: '#ff0000'"));
         assert!(!has_comment("code: abc#def"));
+    }
+
+    /// A decision (format 5.7.0, ADR-083) has no form in a workbook; a
+    /// group named `decision` before 5.7.0 is exported as any group
+    #[test]
+    fn a_decision_is_not_exported_and_a_group_of_that_name_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let decided = write(
+            "d.yaml",
+            "_forge_version: \"5.7.0\"\nx: 1\nmonte_carlo:\n  iterations: 10\ndecision:\n  \
+             maximize: x\n  options: {a: {}, b: {}}\n",
+        );
+        assert_eq!(
+            yaml_only(&decided),
+            ["monte_carlo, decision: not exported; Excel has no equivalent, so run them from the \
+              YAML file"]
+        );
+        let group = write(
+            "g.yaml",
+            "_forge_version: '5.4.0'\ndecision:\n  sale_year: 3\n",
+        );
+        assert_eq!(yaml_only(&group), Vec::<String>::new());
+        let unversioned = write("u.yaml", "decision:\n  sale_year: 3\n");
+        assert_eq!(yaml_only(&unversioned), Vec::<String>::new());
     }
 }
