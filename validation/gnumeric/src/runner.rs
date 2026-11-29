@@ -8,17 +8,21 @@
 //!    for a case whose `libreoffice` key says why Gnumeric cannot
 //! 5. Compare results against expected values
 
-use std::fmt::Write;
 use std::fs;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::csv::{batch_results, cell_number, single_result};
 use crate::engine::{GnumericEngine, LibreOfficeEngine, LIBREOFFICE_MINIMUM};
+use crate::staging::{scalar, stage};
 use crate::types::{
-    extract_skip_cases, extract_table_data_yaml, extract_test_cases, SkipCase, TestCase,
-    TestResult, TestSpec,
+    extract_skip_cases, extract_test_cases, SkipCase, TestCase, TestResult, TestSpec,
 };
+use crate::verdict::{fail, judge, not_calculated, WrittenAsValue};
+
+/// The cases of a folder of specs, those skipped, and a warning for each file
+/// that could not be parsed.
+pub type Loaded = (Vec<TestCase>, Vec<SkipCase>, Vec<String>);
 
 /// Test runner for E2E validation.
 pub struct TestRunner {
@@ -35,74 +39,54 @@ pub struct TestRunner {
 }
 
 impl TestRunner {
-    /// Creates a new test runner.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the tests directory does not exist or YAML files
-    /// cannot be read.
-    pub fn new(
+    /// Creates a runner of the cases `test_cases` and `skip_cases`.
+    #[must_use]
+    pub const fn new(
         forge_binary: PathBuf,
         engine: GnumericEngine,
         libreoffice: Result<LibreOfficeEngine, String>,
-        tests_dir: &Path,
-    ) -> anyhow::Result<Self> {
-        let (test_cases, skip_cases) = Self::load_test_cases(tests_dir)?;
-
-        Ok(Self {
+        test_cases: Vec<TestCase>,
+        skip_cases: Vec<SkipCase>,
+    ) -> Self {
+        Self {
             forge_binary,
             engine,
             libreoffice,
             test_cases,
             skip_cases,
-        })
+        }
     }
 
-    /// Loads all test cases from the tests directory.
+    /// Loads every case of the `.yaml` files in `tests_dir` and its folders.
     ///
     /// # Errors
     ///
     /// Returns an error if the directory does not exist or a file cannot be read.
-    pub fn load_test_cases(tests_dir: &Path) -> anyhow::Result<(Vec<TestCase>, Vec<SkipCase>)> {
-        let mut all_cases = Vec::new();
-        let mut all_skips = Vec::new();
-
+    pub fn load_test_cases(tests_dir: &Path) -> anyhow::Result<Loaded> {
         if !tests_dir.exists() {
             anyhow::bail!("Tests directory does not exist: {}", tests_dir.display());
         }
-
-        Self::load_test_cases_recursive(tests_dir, &mut all_cases, &mut all_skips)?;
-
-        Ok((all_cases, all_skips))
+        let mut loaded = (Vec::new(), Vec::new(), Vec::new());
+        Self::load_test_cases_recursive(tests_dir, &mut loaded)?;
+        Ok(loaded)
     }
 
-    fn load_test_cases_recursive(
-        dir: &Path,
-        all_cases: &mut Vec<TestCase>,
-        all_skips: &mut Vec<SkipCase>,
-    ) -> anyhow::Result<()> {
-        for entry in fs::read_dir(dir)? {
-            let entry = entry?;
-            let path = entry.path();
-
+    fn load_test_cases_recursive(dir: &Path, loaded: &mut Loaded) -> anyhow::Result<()> {
+        for path in fs::read_dir(dir)?.flatten().map(|entry| entry.path()) {
             if path.is_dir() {
-                Self::load_test_cases_recursive(&path, all_cases, all_skips)?;
+                Self::load_test_cases_recursive(&path, loaded)?;
             } else if path.extension().is_some_and(|e| e == "yaml") {
-                let content = fs::read_to_string(&path)?;
-                match yaml_serde::from_str::<TestSpec>(&content) {
+                match yaml_serde::from_str::<TestSpec>(&fs::read_to_string(&path)?) {
                     Ok(spec) => {
-                        let cases = extract_test_cases(&spec, Some(&path));
-                        let skips = extract_skip_cases(&spec);
-                        all_cases.extend(cases);
-                        all_skips.extend(skips);
+                        loaded.0.extend(extract_test_cases(&spec, &path));
+                        loaded.1.extend(extract_skip_cases(&spec));
                     },
-                    Err(e) => {
-                        eprintln!("Warning: Failed to parse {}: {e}", path.display());
-                    },
+                    Err(e) => loaded
+                        .2
+                        .push(format!("Warning: Failed to parse {}: {e}", path.display())),
                 }
             }
         }
-
         Ok(())
     }
 
@@ -118,54 +102,24 @@ impl TestRunner {
         &self.test_cases
     }
 
-    /// `LibreOffice`, or why it cannot be used.
-    #[must_use]
-    pub const fn libreoffice(&self) -> &Result<LibreOfficeEngine, String> {
-        &self.libreoffice
+    /// The skipped cases, as results.
+    fn skipped(&self) -> impl Iterator<Item = TestResult> + '_ {
+        self.skip_cases.iter().map(|sc| TestResult::Skip {
+            name: sc.name.clone(),
+            reason: sc.reason.clone(),
+        })
     }
 
-    /// Returns all skip cases.
-    #[must_use]
-    pub fn skip_cases(&self) -> &[SkipCase] {
-        &self.skip_cases
-    }
-
-    /// Runs all tests and returns results.
-    #[must_use]
-    pub fn run_all(&self) -> Vec<TestResult> {
-        self.skip_cases
-            .iter()
-            .map(|sc| TestResult::Skip {
-                name: sc.name.clone(),
-                reason: sc.reason.clone(),
-            })
-            .chain(self.test_cases.iter().map(|tc| self.run_test(tc)))
-            .collect()
-    }
-
-    /// Runs all tests with streaming output via callback.
-    pub fn run_all_streaming<F>(&self, mut on_result: F) -> Vec<TestResult>
+    /// Runs all tests one at a time, giving each result to `on_result` as it
+    /// comes.
+    pub fn run_all_streaming<F>(&self, on_result: F) -> Vec<TestResult>
     where
         F: FnMut(&TestResult),
     {
-        let mut results = Vec::new();
-
-        for skip_case in &self.skip_cases {
-            let result = TestResult::Skip {
-                name: skip_case.name.clone(),
-                reason: skip_case.reason.clone(),
-            };
-            on_result(&result);
-            results.push(result);
-        }
-
-        for tc in &self.test_cases {
-            let result = self.run_test(tc);
-            on_result(&result);
-            results.push(result);
-        }
-
-        results
+        self.skipped()
+            .chain(self.test_cases.iter().map(|tc| self.run_test(tc)))
+            .inspect(on_result)
+            .collect()
     }
 
     /// Runs all tests in batch mode (one workbook per source file, faster).
@@ -175,99 +129,65 @@ impl TestRunner {
     /// own `calculate` result and Gnumeric's recalculation of Forge's export.
     #[must_use]
     pub fn run_batch(&self) -> Vec<TestResult> {
-        let mut results: Vec<TestResult> = self
-            .skip_cases
-            .iter()
-            .map(|sc| TestResult::Skip {
-                name: sc.name.clone(),
-                reason: sc.reason.clone(),
-            })
-            .collect();
-
         // One workbook per source file and engine
-        let mut groups: Vec<(Option<PathBuf>, Vec<&TestCase>)> = Vec::new();
+        let mut groups: Vec<Vec<&TestCase>> = Vec::new();
         for tc in &self.test_cases {
-            let same = |src: &Option<PathBuf>, cases: &[&TestCase]| {
-                *src == tc.source_file && cases[0].libreoffice.is_some() == tc.libreoffice.is_some()
+            let same = |cases: &&mut Vec<&TestCase>| {
+                cases[0].source_file == tc.source_file
+                    && cases[0].libreoffice.is_some() == tc.libreoffice.is_some()
             };
-            match groups.iter_mut().find(|(src, cases)| same(src, cases)) {
-                Some((_, cases)) => cases.push(tc),
-                None => groups.push((tc.source_file.clone(), vec![tc])),
+            match groups.iter_mut().find(same) {
+                Some(cases) => cases.push(tc),
+                None => groups.push(vec![tc]),
             }
         }
-
-        for (source, cases) in &groups {
-            results.extend(self.run_group(source.as_deref(), cases));
-        }
-
-        results
+        self.skipped()
+            .chain(groups.iter().flat_map(|cases| self.run_group(cases)))
+            .collect()
     }
 
     /// Runs one group of cases that share a source file in a single workbook.
-    fn run_group(&self, source: Option<&Path>, cases: &[&TestCase]) -> Vec<TestResult> {
-        let fail_all = |error: String| -> Vec<TestResult> {
-            cases
-                .iter()
-                .map(|tc| fail(tc, None, Some(error.clone())))
-                .collect()
-        };
-
-        let temp_dir = match tempfile::tempdir() {
-            Ok(d) => d,
-            Err(e) => return fail_all(format!("Failed to create temp dir: {e}")),
-        };
-        let includes = match includes_for(source, temp_dir.path()) {
-            Ok(block) => block,
-            Err(e) => return fail_all(e),
-        };
-        let forge_version = cases
-            .first()
-            .map_or("1.0.0", |tc| tc.forge_version.as_str());
-        let mut yaml_content = format!(
-            "_forge_version: \"{forge_version}\"\n{includes}{}assumptions:\n",
-            table_data_for(source)
-        );
-        for (i, tc) in cases.iter().enumerate() {
-            let escaped_formula = tc.formula.replace('"', "\\\"");
-            let _ = write!(
-                yaml_content,
-                "  test_{i}:\n    value: null\n    formula: \"{escaped_formula}\"\n"
-            );
-        }
-
-        let yaml_path = temp_dir.path().join("batch.yaml");
-        let xlsx_path = temp_dir.path().join("batch.xlsx");
-        if let Err(e) = fs::write(&yaml_path, &yaml_content) {
-            return fail_all(format!("Failed to write YAML: {e}"));
-        }
-
-        let forge_values = match self.forge_calculate(&yaml_path, "test_", cases.len()) {
-            Ok(v) => v,
-            Err(e) => vec![Err(e); cases.len()],
-        };
-
-        let in_libreoffice = cases.first().is_some_and(|tc| tc.libreoffice.is_some());
-        let gnumeric_values = match self.forge_export_and_recalc(
-            &yaml_path,
-            &xlsx_path,
-            temp_dir.path(),
-            in_libreoffice,
+    fn run_group(&self, cases: &[&TestCase]) -> Vec<TestResult> {
+        let first = cases[0];
+        let scalars: String = cases
+            .iter()
+            .enumerate()
+            .map(|(i, tc)| scalar(&format!("test_{i}"), &tc.formula))
+            .collect();
+        let (temp_dir, yaml_path) = match stage(
+            &first.source_file,
+            &first.forge_version,
+            &scalars,
+            "batch.yaml",
         ) {
-            Ok((csv_files, as_values)) => Self::parse_batch_csv(&csv_files, cases.len())
-                .into_iter()
-                .enumerate()
-                .map(|(i, v)| not_calculated(&as_values, &format!("assumptions.test_{i}"), v))
-                .collect(),
-            Err(e) => vec![Err(e); cases.len()],
+            Ok(staged) => staged,
+            Err(e) => return cases.iter().map(|tc| fail(tc, None, e.clone())).collect(),
+        };
+        let xlsx_path = temp_dir.path().join("batch.xlsx");
+        let each = |values: Result<Vec<Result<f64, String>>, String>| {
+            values.unwrap_or_else(|e| vec![Err(e); cases.len()])
         };
 
-        let roundtrip_values = match self.forge_import_and_calculate(&xlsx_path, temp_dir.path()) {
-            Ok(back) => match self.forge_calculate(&back, "test_", cases.len()) {
-                Ok(v) => v,
-                Err(e) => vec![Err(e); cases.len()],
-            },
-            Err(e) => vec![Err(e); cases.len()],
-        };
+        let forge_values = each(self.forge_calculate(&yaml_path, "test_", cases.len()));
+        let gnumeric_values = each(
+            self.forge_export_and_recalc(
+                &yaml_path,
+                &xlsx_path,
+                temp_dir.path(),
+                first.libreoffice.is_some(),
+            )
+            .map(|(csv_files, as_values)| {
+                batch_results(&csv_files, cases.len())
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, v)| not_calculated(&as_values, &format!("assumptions.test_{i}"), v))
+                    .collect()
+            }),
+        );
+        let roundtrip_values = each(
+            self.forge_import(&xlsx_path, temp_dir.path())
+                .and_then(|back| self.forge_calculate(&back, "test_", cases.len())),
+        );
 
         cases
             .iter()
@@ -384,11 +304,7 @@ impl TestRunner {
 
     /// Runs `forge import` on Forge's own exported workbook, so the result can be
     /// calculated again: a formula that does not survive export and import shows up here.
-    fn forge_import_and_calculate(
-        &self,
-        xlsx_path: &Path,
-        out_dir: &Path,
-    ) -> Result<PathBuf, String> {
+    fn forge_import(&self, xlsx_path: &Path, out_dir: &Path) -> Result<PathBuf, String> {
         let back = out_dir.join("roundtrip.yaml");
         let output = Command::new(&self.forge_binary)
             .arg("import")
@@ -405,94 +321,29 @@ impl TestRunner {
         Ok(back)
     }
 
-    /// Reads `test_<i>` rows out of the CSV sheets Gnumeric produced.
-    fn parse_batch_csv(csv_files: &[PathBuf], count: usize) -> Vec<Result<f64, String>> {
-        let mut results: Vec<Result<f64, String>> =
-            vec![Err("Missing result in CSV output".to_string()); count];
-
-        for csv_path in csv_files {
-            let Ok(file) = fs::File::open(csv_path) else {
-                continue;
-            };
-            for line in BufReader::new(file).lines() {
-                let Ok(line) = line else { continue };
-                let cells: Vec<&str> = line
-                    .split(',')
-                    .map(|s| s.trim_matches('"').trim())
-                    .collect();
-                if cells.len() < 2 {
-                    continue;
-                }
-                let label = cells[0];
-                let Some(idx) = label
-                    .strip_prefix("assumptions.test_")
-                    .or_else(|| label.strip_prefix("test_"))
-                    .and_then(|i| i.parse::<usize>().ok())
-                else {
-                    continue;
-                };
-                if idx < count {
-                    match cell_number(cells[1]) {
-                        Some(value) => results[idx] = Ok(value),
-                        None => {
-                            results[idx] = Err(format!(
-                                "the recalculated cell is not a number: {}",
-                                cells[1]
-                            ));
-                        },
-                    }
-                }
-            }
-        }
-
-        results
-    }
-
     /// Runs a single test case.
     ///
-    /// The case passes only when both Forge's own `calculate` result and
-    /// Gnumeric's recalculation of Forge's exported workbook equal the
-    /// expected value.
+    /// The case passes only when Forge's own `calculate` result, the engine's
+    /// recalculation of Forge's exported workbook, and Forge's result after
+    /// export and import all equal the expected value.
     #[must_use]
     pub fn run_test(&self, test_case: &TestCase) -> TestResult {
-        let temp_dir = match tempfile::tempdir() {
-            Ok(d) => d,
-            Err(e) => {
-                return fail(
-                    test_case,
-                    None,
-                    Some(format!("Failed to create temp dir: {e}")),
-                )
-            },
+        let (temp_dir, yaml_path) = match stage(
+            &test_case.source_file,
+            &test_case.forge_version,
+            &scalar("test_result", &test_case.formula),
+            "test.yaml",
+        ) {
+            Ok(staged) => staged,
+            Err(e) => return fail(test_case, None, e),
         };
-        let includes = match includes_for(test_case.source_file.as_deref(), temp_dir.path()) {
-            Ok(block) => block,
-            Err(e) => return fail(test_case, None, Some(e)),
-        };
-        let escaped_formula = test_case.formula.replace('"', "\\\"");
-        let forge_version = &test_case.forge_version;
-        let yaml_content = format!(
-            r#"_forge_version: "{forge_version}"
-{includes}{table_data}assumptions:
-  test_result:
-    value: null
-    formula: "{escaped_formula}"
-"#,
-            table_data = table_data_for(test_case.source_file.as_deref()),
-        );
-
-        let yaml_path = temp_dir.path().join("test.yaml");
         let xlsx_path = temp_dir.path().join("test.xlsx");
-
-        if let Err(e) = fs::write(&yaml_path, &yaml_content) {
-            return fail(test_case, None, Some(format!("Failed to write YAML: {e}")));
-        }
+        let first =
+            |values: Result<Vec<Result<f64, String>>, String>| values.and_then(|mut v| v.remove(0));
 
         // Forge's own answer first: `export` does not run Forge's evaluator
         // on the formula, `calculate` does.
-        let forge_value = self
-            .forge_calculate(&yaml_path, "", 0)
-            .and_then(|mut v| v.remove(0));
+        let forge_value = first(self.forge_calculate(&yaml_path, "", 0));
 
         let gnumeric_value = self
             .forge_export_and_recalc(
@@ -502,270 +353,304 @@ impl TestRunner {
                 test_case.libreoffice.is_some(),
             )
             .and_then(|(files, as_values)| {
-                let value = Self::find_result_in_csvs(&files);
-                not_calculated(&as_values, "assumptions.test_result", value)
+                not_calculated(&as_values, "assumptions.test_result", single_result(&files))
             });
 
-        let roundtrip_value = self
-            .forge_import_and_calculate(&xlsx_path, temp_dir.path())
-            .and_then(|back| self.forge_calculate(&back, "", 0))
-            .and_then(|mut v| v.remove(0));
+        let roundtrip_value = first(
+            self.forge_import(&xlsx_path, temp_dir.path())
+                .and_then(|back| self.forge_calculate(&back, "", 0)),
+        );
 
         judge(test_case, &forge_value, &gnumeric_value, &roundtrip_value)
     }
-
-    /// Finds the labelled `test_result` value in the CSV sheets.
-    ///
-    /// Only the cell next to the `test_result` label counts. A cell that
-    /// happens to hold the expected number (a table value, say) is not a result.
-    fn find_result_in_csvs(csv_files: &[PathBuf]) -> Result<f64, String> {
-        for csv_path in csv_files {
-            let file = fs::File::open(csv_path).map_err(|e| format!("Failed to open CSV: {e}"))?;
-            for line in BufReader::new(file).lines() {
-                let line = line.map_err(|e| format!("Failed to read line: {e}"))?;
-                let cells: Vec<&str> = line
-                    .split(',')
-                    .map(|s| s.trim_matches('"').trim())
-                    .collect();
-                if cells.len() >= 2 && (cells[0] == "test_result" || cells[0] == "result") {
-                    return cell_number(cells[1]).ok_or_else(|| {
-                        format!("the recalculated cell is not a number: {}", cells[1])
-                    });
-                }
-            }
-        }
-        Err("Could not find a labelled test_result row in any sheet".to_string())
-    }
-}
-
-/// A number as a CSV cell or a calculated YAML value shows it, or a date shown
-/// as `2026-10-31` or `2026/10/31` (a date cell, a date scalar of Forge ADR-060) as Excel's
-/// day number, the days since 1899-12-30.
-fn cell_number(text: &str) -> Option<f64> {
-    if let Ok(n) = text.parse::<f64>() {
-        return Some(n);
-    }
-    // Gnumeric's CSV shows a date cell as 2026/10/31
-    let mut parts = text.split(['-', '/']);
-    let (y, m, d) = (parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() || y.len() != 4 || m.len() != 2 || d.len() != 2 {
-        return None;
-    }
-    let (y, m, d): (i32, i32, i32) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
-        return None;
-    }
-    // Days from 1970-01-01 of a civil date (H. Hinnant's algorithm)
-    let days_from_epoch = |y: i32, m: i32, d: i32| {
-        let y = if m <= 2 { y - 1 } else { y };
-        let era = y.div_euclid(400);
-        let yoe = y - era * 400;
-        let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        era * 146_097 + doe - 719_468
-    };
-    Some(f64::from(
-        days_from_epoch(y, m, d) - days_from_epoch(1899, 12, 30),
-    ))
-}
-
-/// The spec's `_includes`, resolved: (file beside the spec, namespace).
-fn includes_of(source: Option<&Path>) -> Vec<(PathBuf, String)> {
-    let Some(path) = source else {
-        return Vec::new();
-    };
-    let dir = path.parent().unwrap_or_else(|| Path::new("."));
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|content| yaml_serde::from_str::<TestSpec>(&content).ok())
-        .map(|spec| {
-            spec.includes
-                .into_iter()
-                .map(|inc| (dir.join(inc.file), inc.namespace))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// Copy the spec's included files into `dir`, the folder of the generated
-/// model, and return its `_includes:` section naming those copies.
-fn includes_for(source: Option<&Path>, dir: &Path) -> Result<String, String> {
-    let mut block = String::new();
-    for (file, namespace) in includes_of(source) {
-        let name = file
-            .file_name()
-            .ok_or_else(|| format!("include without a file name: {}", file.display()))?;
-        fs::copy(&file, dir.join(name))
-            .map_err(|e| format!("Failed to copy include {}: {e}", file.display()))?;
-        if block.is_empty() {
-            block.push_str("_includes:\n");
-        }
-        let _ = writeln!(
-            block,
-            "  - file: {}\n    as: {namespace}",
-            name.to_string_lossy()
-        );
-    }
-    Ok(block)
-}
-
-/// Table sections of a spec file, as YAML to prepend to a generated model.
-fn table_data_for(source: Option<&Path>) -> String {
-    source
-        .and_then(|path| fs::read_to_string(path).ok())
-        .and_then(|content| yaml_serde::from_str::<TestSpec>(&content).ok())
-        .map(|spec| extract_table_data_yaml(&spec))
-        .unwrap_or_default()
-}
-
-/// A formula `forge export` wrote as its value: (name, Forge's reason).
-type WrittenAsValue = (String, String);
-
-/// What the engine gave for a formula `forge export` wrote as a value.
-const NOT_CALCULATED: &str =
-    "forge export wrote this formula as a value, so the spreadsheet engine did not calculate it";
-
-/// Gnumeric's value, unless Forge wrote the formula as a value: then
-/// Gnumeric only read back Forge's number, and judged nothing, so the case
-/// fails unless it has a `gnumeric_skip` saying why.
-fn not_calculated(
-    written_as_values: &[WrittenAsValue],
-    name: &str,
-    value: Result<f64, String>,
-) -> Result<f64, String> {
-    match written_as_values.iter().find(|(n, _)| n == name) {
-        Some((_, reason)) => Err(format!("{NOT_CALCULATED}: written as {reason}")),
-        None => value,
-    }
-}
-
-/// Builds a failing result.
-fn fail(tc: &TestCase, actual: Option<f64>, error: Option<String>) -> TestResult {
-    TestResult::Fail {
-        name: tc.name.clone(),
-        formula: tc.formula.clone(),
-        expected: tc.expected,
-        actual,
-        error,
-    }
-}
-
-/// Whether a computed value equals the expected one.
-fn matches(actual: f64, expected: f64) -> bool {
-    (actual - expected).abs() <= 1e-9_f64.max(expected.abs() * 1e-9)
-}
-
-/// Combines Forge's own result and Gnumeric's into one verdict.
-fn judge(
-    tc: &TestCase,
-    forge: &Result<f64, String>,
-    gnumeric: &Result<f64, String>,
-    roundtrip: &Result<f64, String>,
-) -> TestResult {
-    let mut problems = Vec::new();
-    let mut shown = None;
-
-    match forge {
-        Ok(v) if matches(*v, tc.expected) => {},
-        Ok(v) => {
-            shown = Some(*v);
-            problems.push(format!(
-                "forge calculate gave {v}, expected {}",
-                tc.expected
-            ));
-        },
-        Err(e) => problems.push(e.clone()),
-    }
-    match gnumeric {
-        _ if tc.gnumeric_skip.is_some() => {},
-        Ok(v) if matches(*v, tc.expected) => {},
-        Ok(v) => {
-            shown = shown.or(Some(*v));
-            let engine = if tc.libreoffice.is_some() {
-                "LibreOffice"
-            } else {
-                "Gnumeric"
-            };
-            problems.push(format!(
-                "{engine} recalculation of the export gave {v}, expected {}",
-                tc.expected
-            ));
-        },
-        Err(e) => problems.push(e.clone()),
-    }
-    match roundtrip {
-        Ok(v) if matches(*v, tc.expected) => {},
-        Ok(v) => {
-            shown = shown.or(Some(*v));
-            problems.push(format!(
-                "after forge export and forge import, forge calculate gave {v}, expected {}",
-                tc.expected
-            ));
-        },
-        Err(e) => problems.push(format!("export and import: {e}")),
-    }
-
-    if problems.is_empty() {
-        if let Ok(actual) = forge {
-            return TestResult::Pass {
-                name: tc.name.clone(),
-                formula: tc.formula.clone(),
-                expected: tc.expected,
-                actual: *actual,
-            };
-        }
-    }
-    fail(tc, shown, Some(problems.join("; ")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{script, serial, FORGE, SOFFICE, SSCONVERT};
 
-    #[test]
-    fn a_date_cell_is_its_day_number() {
-        assert_eq!(cell_number("2026-10-31"), Some(46326.0));
-        assert_eq!(cell_number("1900-03-01"), Some(61.0));
-        assert_eq!(cell_number("2024-02-29"), Some(45351.0));
-        assert_eq!(cell_number("2026/10/31"), Some(46326.0));
-        assert_eq!(cell_number("12.5"), Some(12.5));
-        assert_eq!(cell_number("2026-10"), None);
-        assert_eq!(cell_number("n/a"), None);
+    /// A folder with a spec, and runners whose Forge and ssconvert are
+    /// scripts. It holds the lock of [`serial`] while it lives.
+    struct Rig {
+        dir: tempfile::TempDir,
+        spec: PathBuf,
+        _serial: Box<dyn std::any::Any>,
+    }
+
+    impl Rig {
+        fn new() -> Self {
+            let serial: Box<dyn std::any::Any> = Box::new(serial());
+            let dir = tempfile::tempdir().unwrap();
+            let spec = dir.path().join("spec.yaml");
+            fs::write(&spec, "_forge_version: \"1.0.0\"\nt:\n  v: [1]\n").unwrap();
+            Self {
+                dir,
+                spec,
+                _serial: serial,
+            }
+        }
+
+        /// A runner whose Forge runs `forge` and ssconvert `ssconvert`, with
+        /// `LibreOffice` when `libreoffice` is set.
+        fn runner(&self, forge: &str, ssconvert: &str, libreoffice: bool) -> TestRunner {
+            let soffice = script(self.dir.path(), "soffice", SOFFICE);
+            let libreoffice = if libreoffice {
+                LibreOfficeEngine::detect(&soffice)
+            } else {
+                Err("not installed".to_string())
+            };
+            TestRunner::new(
+                script(self.dir.path(), "forge", forge),
+                GnumericEngine::detect(&script(self.dir.path(), "ssconvert", ssconvert)).unwrap(),
+                libreoffice,
+                Vec::new(),
+                vec![SkipCase {
+                    name: "a.skipped".to_string(),
+                    reason: "why".to_string(),
+                }],
+            )
+        }
+
+        /// The case `name` of the spec: `formula`, expected to give `expected`.
+        fn case(&self, name: &str, formula: &str, expected: f64) -> TestCase {
+            TestCase {
+                name: name.to_string(),
+                formula: formula.to_string(),
+                expected,
+                source_file: self.spec.clone(),
+                forge_version: "1.0.0".to_string(),
+                gnumeric_skip: None,
+                libreoffice: None,
+            }
+        }
+    }
+
+    fn in_libreoffice(mut tc: TestCase) -> TestCase {
+        tc.libreoffice = Some("LET".to_string());
+        tc
+    }
+
+    /// Each result's name, and its error if it failed.
+    fn verdicts(results: &[TestResult]) -> Vec<(String, Option<String>)> {
+        results
+            .iter()
+            .map(|r| match r {
+                TestResult::Pass { name, .. } | TestResult::Skip { name, .. } => {
+                    (name.clone(), None)
+                },
+                TestResult::Fail { name, error, .. } => (name.clone(), Some(error.clone())),
+            })
+            .collect()
+    }
+
+    fn named(name: &str, error: Option<&str>) -> (String, Option<String>) {
+        (name.to_string(), error.map(str::to_string))
     }
 
     #[test]
-    fn load_empty_dir_returns_empty_cases() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let result = TestRunner::load_test_cases(temp_dir.path());
-        assert!(result.is_ok());
-        let (cases, skips) = result.unwrap();
-        assert!(cases.is_empty());
-        assert!(skips.is_empty());
+    fn cases_run_one_at_a_time_in_order_and_each_is_judged_three_ways() {
+        let rig = Rig::new();
+        let mut runner = rig.runner(FORGE, SSCONVERT, true);
+        runner.test_cases = vec![
+            rig.case("a.right", "=2", 2.0),
+            rig.case("a.wrong", "=3", 2.0),
+            in_libreoffice(rig.case("a.in_libreoffice", "=4", 4.0)),
+        ];
+        assert_eq!(runner.total_tests(), 4);
+        assert_eq!(runner.test_cases().len(), 3);
+        let mut seen = Vec::new();
+        let results = runner.run_all_streaming(|r| seen.push(r.name().to_string()));
+        assert_eq!(
+            seen,
+            ["a.skipped", "a.right", "a.wrong", "a.in_libreoffice"]
+        );
+        assert_eq!(
+            verdicts(&results),
+            vec![
+                named("a.skipped", None),
+                named("a.right", None),
+                named("a.wrong", Some("forge calculate gave 3, expected 2; Gnumeric recalculation of the export gave 3, expected 2; after forge export and forge import, forge calculate gave 3, expected 2")),
+                named("a.in_libreoffice", None),
+            ]
+        );
     }
 
     #[test]
-    fn load_nonexistent_dir_returns_error() {
-        let result = TestRunner::load_test_cases(Path::new("/nonexistent/path"));
-        assert!(result.is_err());
+    fn a_batch_is_one_workbook_for_each_spec_and_engine() {
+        let rig = Rig::new();
+        let mut runner = rig.runner(FORGE, SSCONVERT, true);
+        let mut elsewhere = rig.case("b.elsewhere", "=5", 5.0);
+        elsewhere.source_file = rig.dir.path().join("elsewhere.yaml");
+        runner.test_cases = vec![
+            rig.case("a.as_value", "=asvalue", 1.0),
+            in_libreoffice(rig.case("a.in_libreoffice", "=4", 4.0)),
+            elsewhere,
+            rig.case("a.right", "=2", 2.0),
+        ];
+        assert_eq!(
+            verdicts(&runner.run_batch()),
+            vec![
+                named("a.skipped", None),
+                named("a.as_value", Some("forge calculate gave no numeric value for test_0; forge export wrote this formula as a value, so the spreadsheet engine did not calculate it: written as a value (no Excel function); export and import: forge calculate gave no numeric value for test_0")),
+                named("a.right", None),
+                named("a.in_libreoffice", None),
+                named("b.elsewhere", None),
+            ]
+        );
     }
 
     #[test]
-    fn load_dir_with_yaml_files() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let yaml_content = r#"
-_forge_version: "1.0.0"
-assumptions:
-  test_one:
-    value: null
-    formula: "=1+1"
-    expected: 2
-"#;
-        fs::write(temp_dir.path().join("test.yaml"), yaml_content).unwrap();
+    fn a_case_for_libreoffice_fails_where_it_cannot_be_used() {
+        let rig = Rig::new();
+        let runner = rig.runner(FORGE, SSCONVERT, false);
+        let result = runner.run_test(&in_libreoffice(rig.case("a.let", "=4", 4.0)));
+        assert_eq!(
+            verdicts(&[result]),
+            vec![named("a.let", Some("this case is recalculated by LibreOffice 24.8 or later, which cannot be used: not installed"))]
+        );
+    }
 
-        let result = TestRunner::load_test_cases(temp_dir.path());
-        assert!(result.is_ok());
-        let (cases, _) = result.unwrap();
+    #[test]
+    fn a_forge_that_cannot_run_or_fails_fails_every_case() {
+        let rig = Rig::new();
+        let mut runner = rig.runner(FORGE, SSCONVERT, false);
+        runner.forge_binary = rig.dir.path().join("missing");
+        runner.test_cases = vec![rig.case("a.one", "=1", 1.0), rig.case("a.two", "=2", 2.0)];
+        let missing = "No such file or directory (os error 2)";
+        let not_run = format!("Failed to run forge calculate: {missing}; Failed to run forge: {missing}; export and import: Failed to run forge import: {missing}");
+        assert_eq!(
+            verdicts(&runner.run_batch()),
+            vec![
+                named("a.skipped", None),
+                named("a.one", Some(&not_run)),
+                named("a.two", Some(&not_run))
+            ]
+        );
+        let failing = rig.runner(
+            "echo broken >&2; echo 'Error: no'; echo fine; exit 1",
+            SSCONVERT,
+            false,
+        );
+        assert_eq!(
+            verdicts(&[failing.run_test(&rig.case("a.one", "=1", 1.0))]),
+            vec![named("a.one", Some("forge calculate failed: brokenError: no; forge export failed: broken\n; export and import: forge import failed: broken"))]
+        );
+    }
+
+    #[test]
+    fn what_forge_calculate_wrote_is_read_or_said_to_be_unreadable() {
+        let rig = Rig::new();
+        let model = rig.dir.path().join("model.yaml");
+        let calculate = |body: &str, count: usize| {
+            fs::write(&model, "").unwrap();
+            rig.runner(body, SSCONVERT, false)
+                .forge_calculate(&model, "test_", count)
+        };
+        assert_eq!(
+            calculate(
+                r#"printf 'assumptions:\n  test_0: {value: "2026-10-31"}\n  test_1: 5\n  test_2: {value: text}\n' > "$2""#,
+                4
+            ),
+            Ok(vec![
+                Ok(46326.0),
+                Ok(5.0),
+                Err("forge calculate gave no numeric value for test_2".to_string()),
+                Err("forge calculate gave no numeric value for test_3".to_string()),
+            ])
+        );
+        assert_eq!(
+            calculate(r#"printf 'assumptions:\n  test_result: 7\n' > "$2""#, 0),
+            Ok(vec![Ok(7.0)])
+        );
+        assert_eq!(
+            calculate(r#"echo 'x: 1' > "$2""#, 1),
+            Err("forge calculate output has no assumptions group".to_string())
+        );
+        assert!(calculate(r#"echo '{' > "$2""#, 1)
+            .is_err_and(|e| e.starts_with("Failed to parse calculated YAML: ")));
+        assert!(calculate(r#"rm "$2""#, 1)
+            .is_err_and(|e| e.starts_with("Failed to read calculated YAML: ")));
+    }
+
+    #[test]
+    fn a_workbook_the_engine_cannot_convert_fails_its_case() {
+        let rig = Rig::new();
+        let ssconvert = r#"[ "$1" = --version ] && exit 0; echo unreadable >&2; exit 1"#;
+        let runner = rig.runner(FORGE, ssconvert, false);
+        assert_eq!(
+            verdicts(&[runner.run_test(&rig.case("a.one", "=1", 1.0))]),
+            vec![named(
+                "a.one",
+                Some("CSV conversion failed: ssconvert failed: unreadable\n")
+            )]
+        );
+    }
+
+    #[test]
+    fn a_case_whose_model_cannot_be_staged_fails() {
+        let rig = Rig::new();
+        fs::write(
+            &rig.spec,
+            "_forge_version: \"1.0.0\"\n_includes:\n  - file: absent.yaml\n    as: r\n",
+        )
+        .unwrap();
+        let mut runner = rig.runner(FORGE, SSCONVERT, false);
+        let error = format!(
+            "Failed to stage the model: Failed to copy include {}: No such file or directory (os error 2)",
+            rig.dir.path().join("absent.yaml").display()
+        );
+        assert_eq!(
+            verdicts(&[runner.run_test(&rig.case("a.one", "=1", 1.0))]),
+            vec![named("a.one", Some(&error))]
+        );
+        runner.test_cases = vec![rig.case("a.one", "=1", 1.0)];
+        assert_eq!(
+            verdicts(&runner.run_batch()),
+            vec![named("a.skipped", None), named("a.one", Some(&error))]
+        );
+    }
+
+    #[test]
+    fn the_cases_of_a_folder_and_its_folders_are_loaded() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("inner")).unwrap();
+        fs::write(
+            dir.path().join("inner/one.yaml"),
+            "_forge_version: \"1.0.0\"\nassumptions:\n  a:\n    formula: \"=1\"\n    expected: 1\n  b:\n    formula: \"=2\"\n    skip: why\n",
+        )
+        .unwrap();
+        fs::write(dir.path().join("notes.txt"), "not a spec").unwrap();
+        fs::write(dir.path().join("broken.yaml"), "[").unwrap();
+        let (cases, skips, warnings) = TestRunner::load_test_cases(dir.path()).unwrap();
         assert_eq!(cases.len(), 1);
+        assert_eq!(cases[0].source_file, dir.path().join("inner/one.yaml"));
+        assert_eq!(skips.len(), 1);
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].starts_with(&format!(
+            "Warning: Failed to parse {}: ",
+            dir.path().join("broken.yaml").display()
+        )));
+    }
+
+    #[test]
+    fn a_folder_that_is_not_there_or_cannot_be_read_is_an_error() {
+        let _serial = serial();
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing");
+        assert_eq!(
+            TestRunner::load_test_cases(&missing)
+                .unwrap_err()
+                .to_string(),
+            format!("Tests directory does not exist: {}", missing.display())
+        );
+        let file = dir.path().join("file");
+        fs::write(&file, "").unwrap();
+        assert!(TestRunner::load_test_cases(&file).is_err());
+        fs::create_dir_all(dir.path().join("specs/inner")).unwrap();
+        fs::write(dir.path().join("specs/inner/bytes.yaml"), [0xff, 0xfe]).unwrap();
+        assert!(TestRunner::load_test_cases(&dir.path().join("specs")).is_err());
     }
 
     mod doc_counts {
@@ -801,9 +686,16 @@ assumptions:
         }
 
         #[test]
+        fn a_count_is_written_with_a_comma_between_thousands() {
+            assert_eq!([group(7), group(2182)], ["7", "2,182"]);
+        }
+
+        #[test]
         fn the_docs_count_the_cases_the_suite_loads() {
             let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-            let (cases, skips) = TestRunner::load_test_cases(&here.join("tests")).unwrap();
+            let (cases, skips, warnings) =
+                TestRunner::load_test_cases(&here.join("tests")).unwrap();
+            assert_eq!(warnings, Vec::<String>::new());
             let total = cases.len() + skips.len();
             let libreoffice = cases.iter().filter(|c| c.libreoffice.is_some()).count();
             let forge_only = cases.iter().filter(|c| c.gnumeric_skip.is_some()).count();
@@ -814,7 +706,7 @@ assumptions:
             );
 
             let root = here.join("../..");
-            let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap();
+            let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap_or_default();
             let wanted = [
                 (
                     "README.md",
@@ -847,12 +739,15 @@ assumptions:
             ];
             let missing: Vec<String> = wanted
                 .iter()
-                .filter(|(path, text)| !read(path).contains(text.as_str()))
-                .map(|(path, text)| format!("{path} must say: {text}"))
+                .filter_map(|(path, text)| {
+                    (!read(path).contains(text.as_str()))
+                        .then_some(format!("{path} must say: {text}"))
+                })
                 .collect();
-            assert!(
-                missing.is_empty(),
-                "{total} cases, {libreoffice} for LibreOffice, {spec_files} files: {missing:#?}"
+            assert_eq!(
+                missing,
+                Vec::<String>::new(),
+                "{total} cases, {libreoffice} for LibreOffice, {spec_files} files"
             );
         }
     }
