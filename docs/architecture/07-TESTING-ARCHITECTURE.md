@@ -20,7 +20,7 @@ flowchart TB
         games["validation/games<br/>vs Gambit, axelrod, egttools, R"]
     end
     subgraph claims["Forge's own claims"]
-        repo["validation/repo<br/>README commands, doc counts, doc examples,<br/>posts, the guide, install.sh, lanes,<br/>conventions, these architecture pages"]
+        repo["validation/repo<br/>README commands, doc counts, doc examples,<br/>posts, the guide, install.sh, lanes,<br/>conventions, metadata files,<br/>these architecture pages"]
     end
     subgraph browser["The browser"]
         wasmcmp["forge-wasm cases<br/>WebAssembly vs native, in Node"]
@@ -110,6 +110,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `agent_rules.rs`, `agents_md.rs`, `skill.rs` | The rules the guide gives an agent hold against `forge mcp`; `AGENTS.md` holds the rules and `CLAUDE.md` only imports them; the modelling skill's steps happen |
 | `lanes.rs` | Each lane in `.asimov/project.yaml` has its roadmap, and a change's changelog entry is a fragment in `changelog.d/` |
 | `function_cases.rs` | Every function Forge lists has a case that checks it against another engine |
+| `metadata.rs` | `CITATION.cff`, `.well-known/security.txt` and `server.json` (the MCP Registry's entry) agree with `Cargo.toml`, `SECURITY.md` and the binary |
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |
 | `no_skipping.rs` | The budgets above |
 
@@ -133,14 +134,21 @@ flowchart TB
     pr(["pull request or push"]) --> ci["ci.yml"]
     pr --> val["validation.yml<br/>(src, validation, Cargo.toml changed)"]
     pr --> ev["expected-values.yml"]
-    ci --> j1["test: cargo test, the binary,<br/>validation/repo"]
+    ci --> j1["test: cargo test"]
+    ci --> jb["build: the release binary"] --> jr["repo-checks: validation/repo<br/>against the binary"]
     ci --> j2["lint: fmt, clippy on every crate"]
     ci --> j3["msrv: build and clippy<br/>on the oldest Rust"]
     ci --> j4["core-browser: the core<br/>for wasm32, without default features"]
     ci --> j5["forge-wasm: module, cases, Studio"]
     ci --> j6["coverage: llvm-cov against the floors"]
     ci --> j7["mcp-smoke: a real stdio session"]
-    ci --> j8["build, vscode"]
+    ci --> j8["vscode"]
+    j1 --> push
+    jb --> push
+    jr --> push
+    j2 --> push
+    push(["on a push to main"]) --> ud["update-docs: FUNCTIONS.md"]
+    push --> ar["auto-release: tag a new version"]
     val --> v1["gnumeric and sweep"]
     val --> v2["r"]
     val --> v3["games"]
