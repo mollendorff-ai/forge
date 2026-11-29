@@ -1112,6 +1112,14 @@ OUTPUT:
     input in a correlations: entry names the other (correlated 0.5 with x), as
     its rank correlation can come through it
 
+DECISION (model format 5.7.0, ADR-083):
+  A decision: section names an objective (maximize: or minimize:) and options,
+  each a set of inputs' values. Each option is calculated at every draw: one
+  calculation per option per draw, beyond the simulation. The JSON of -o gives
+  the best choice, what knowing every uncertain input first is worth (EVPI)
+  and what knowing each alone is worth; --draws writes the draws, one row per
+  draw: each uncertain input, then the objective under each option.
+
 EXAMPLES:
   forge simulate model.yaml                    # Use YAML config
   forge simulate model.yaml -n 10000           # Override iterations
@@ -1122,6 +1130,8 @@ EXAMPLES:
                                                # Only that output of monte_carlo.outputs
   forge simulate model.yaml --seek "P(year.profit > 0) = 0.8" --vary price --min 14 --max 24
                                                # The price at which 80% of runs make money
+  forge simulate model.yaml -o out.json --draws draws.csv
+                                               # A decision's figures, and its draws
 
 Usage: forge simulate [OPTIONS] <FILE>
 
@@ -1159,6 +1169,9 @@ Options:
 
   -o, --output <OUTPUT>
           Output file (.json, .yaml or .xlsx)
+
+      --draws <FILE>
+          Write the decision's draws to this CSV: one row per draw, each uncertain input, then the objective under each option
 
   -v, --verbose
           Show verbose output

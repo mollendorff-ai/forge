@@ -26,7 +26,10 @@ PACKAGES <- list(
   phase4 = c("data.tree", "derivmkts"),
 
   # Phase 5: Bayesian
-  phase5 = c("bnlearn")
+  phase5 = c("bnlearn"),
+
+  # The value of information (ADR-083)
+  value_of_information = c("voi", "mgcv")
 )
 
 ALL_PACKAGES <- unique(unlist(PACKAGES))

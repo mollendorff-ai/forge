@@ -1,0 +1,128 @@
+# The value of information against R (ADR-083, decision 8)
+# Validated by: validators/r/value_of_information_validator.R
+#
+# Each test is simulated by Forge, which writes its decision (-o) and its
+# draws (--draws). R reads the draws and works out on them:
+#   - the EVPI, with voi::evpi: the same arithmetic as Forge's;
+#   - each input's value by cross-fitted groups, Forge's method written
+#     again in R: the same arithmetic again;
+#   - each input's value by voi::evppi(method = "gam"), another estimator
+#     (an input of 20 values or fewer as a factor).
+#
+# Tolerance: the same arithmetic within 1e-11 of the largest objective of a
+# draw (R's mean adds in extended precision, and Forge's JSON has 15
+# significant digits); the GAM within three of Forge's standard errors.
+#
+# A test gives its model as model:, or as example: (from the repository's
+# root) with replace: pairs and append:.
+
+_forge_version: "1.0.0"
+_r_validator: "value_of_information_validator.R"
+
+tests:
+  # The summer stall, small enough to solve by hand: open best at -500
+  # against -2,000, EVPI 1,500, the weather's value 1,500 and the common
+  # cost's 0
+  stall_by_hand:
+    model: |
+      _forge_version: "5.7.0"
+      stall:
+        open: 1
+        weather:
+          value: 0.45
+          formula: "=MC.Discrete({0.3, 0.6}, {0.5, 0.5})"
+        cost:
+          value: 1
+          formula: "=MC.Uniform(0.9, 1.1)"
+      season:
+        profit: {formula: "=stall.open * (30000 * stall.weather - 12000) - 2000 * stall.cost"}
+      monte_carlo:
+        iterations: 1000
+        seed: 7
+        sampling: latin_hypercube
+        outputs:
+          - variable: season.profit
+      decision:
+        maximize: season.profit
+        options:
+          open: {}
+          closed: {scalars: {stall.open: 0}}
+
+  # Demand decides; a survey the profit does not read is correlated 0.8 with
+  # demand; a common cost; rain joined to nothing (not valued); a column of
+  # shocks (not checked)
+  four_inputs:
+    model: |
+      _forge_version: "5.7.0"
+      plan:
+        go: 1
+        demand:
+          value: 0
+          formula: "=MC.Normal(0, 1)"
+        survey:
+          value: 0
+          formula: "=MC.Normal(0, 1)"
+        cost:
+          value: 1
+          formula: "=MC.Uniform(0.9, 1.1)"
+        rain:
+          value: 0
+          formula: "=MC.Normal(0, 1)"
+      t:
+        n: [1, 2, 3]
+        shock: "=MC.Normal(0, 0.1)"
+      result:
+        profit: {formula: "=plan.go * (plan.demand - 0.2) - plan.cost + SUM(t.shock)"}
+      monte_carlo:
+        iterations: 5000
+        seed: 11
+        sampling: latin_hypercube
+        outputs:
+          - variable: result.profit
+        correlations:
+          - variables: [plan.demand, plan.survey]
+            coefficient: 0.8
+      decision:
+        maximize: result.profit
+        options:
+          go: {}
+          stop: {scalars: {plan.go: 0}}
+
+  # The mortgage or the TFSA: one uncertain input, the fund's return, so its
+  # value is about the EVPI
+  mortgage_or_tfsa:
+    example: examples/questions/mortgage_or_tfsa.yaml
+    replace:
+      - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']
+    append: |
+
+      decide:
+        in_tfsa: 1
+        ahead:
+          formula: "=in_tfsa * after.tfsa_ahead"
+      decision:
+        maximize: decide.ahead
+        options:
+          tfsa: {}
+          mortgage:
+            scalars: {decide.in_tfsa: 0}
+
+  # The job offer with a salary gap of 150,000: only the largest exit, 3
+  # draws in 100, pays the options more; the exit is grouped by its four
+  # values and keeps all of the EVPI
+  job_offer_rare_exit:
+    example: examples/questions/job_offer.yaml
+    replace:
+      - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']
+      - ["salary_gap: 25000 ", "salary_gap: 150000"]
+    append: |
+
+      decide:
+        take: 1
+        ahead:
+          formula: "=take * result.options_ahead"
+      decision:
+        maximize: decide.ahead
+        options:
+          startup: {}
+          other: {scalars: {decide.take: 0}}

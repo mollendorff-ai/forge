@@ -324,6 +324,11 @@ pub struct SimulateArgs {
     #[arg(short, long)]
     pub output: Option<PathBuf>,
 
+    /// Write the decision's draws to this CSV: one row per draw, each uncertain
+    /// input, then the objective under each option
+    #[arg(long, value_name = "FILE", conflicts_with = "seek")]
+    pub draws: Option<PathBuf>,
+
     /// Show verbose output
     #[arg(short, long)]
     pub verbose: bool,

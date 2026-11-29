@@ -781,7 +781,7 @@ impl SimulationResult {
             })
             .collect();
 
-        let result_json = json!({
+        let mut result_json = json!({
             "monte_carlo_results": {
                 "iterations": self.iterations_completed,
                 "execution_time_ms": self.execution_time_ms,
@@ -794,6 +794,9 @@ impl SimulationResult {
                 "output_order": self.outputs.keys().collect::<Vec<_>>(),
             }
         });
+        if let Some(decision) = &self.decision {
+            result_json["monte_carlo_results"]["decision"] = decision.to_json();
+        }
 
         to_string_pretty(&crate::core::precision::Rounded(&result_json))
             .expect("a JSON value always serializes")
