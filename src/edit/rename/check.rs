@@ -67,6 +67,16 @@ impl Rename {
         for expected in &mut read.expect {
             expected.name = outside(&expected.name);
         }
+        // A decision's objective and the inputs its options set (ADR-083)
+        if let Some(decision) = &mut read.decision {
+            decision.objective = outside(&decision.objective);
+            for option in decision.options.values_mut() {
+                option.scalars = std::mem::take(&mut option.scalars)
+                    .into_iter()
+                    .map(|(name, value)| (outside(&name), value))
+                    .collect();
+            }
+        }
         if mapped && file == self.file {
             read = self.renamed(&read);
         }

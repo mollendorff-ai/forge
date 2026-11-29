@@ -85,6 +85,9 @@ pub struct SimulationResult {
     pub input_samples: HashMap<String, Vec<f64>>,
     /// Each uncertain input's plan value, in name order
     pub plan_inputs: IndexMap<String, PlanInput>,
+    /// The model's decision made on these draws (ADR-083), when it has one
+    /// and the decision was asked for
+    pub decision: Option<super::decision::DecisionFigures>,
 }
 
 /// Result for a single output variable
@@ -416,6 +419,7 @@ impl MonteCarloEngine {
             outputs,
             input_samples,
             plan_inputs,
+            decision: None,
         })
     }
 
@@ -502,6 +506,7 @@ impl MonteCarloEngine {
             outputs,
             input_samples,
             plan_inputs,
+            decision: None,
         })
     }
 

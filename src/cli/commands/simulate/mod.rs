@@ -11,6 +11,7 @@ use colored::Colorize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+mod decision;
 mod iteration;
 mod outputs;
 mod print;
@@ -34,6 +35,10 @@ pub struct SimulateOptions<'a> {
     /// The draws do not depend on the outputs, so each one's numbers are the
     /// same as in a run of all of them.
     pub outputs: &'a [String],
+    /// Make the model's decision on the draws (ADR-083), when it has one.
+    /// Each option costs a calculation per draw, so it is off unless a
+    /// surface that reports the decision asks for it.
+    pub decision: bool,
 }
 
 /// Run Monte Carlo simulation and return structured results (no printing).
@@ -47,12 +52,12 @@ pub fn simulate_core(
     options: SimulateOptions<'_>,
 ) -> ForgeResult<crate::monte_carlo::SimulationResult> {
     let (config, model) = prepare(file, options)?;
-    run_model(
-        &config,
-        &model,
-        &crate::core::array_calculator::CalcPlan::new(),
-        false,
-    )
+    let plan = crate::core::array_calculator::CalcPlan::new();
+    let mut result = run_model(&config, &model, &plan, false)?;
+    if let Some(decision) = model.decision.as_ref().filter(|_| options.decision) {
+        result.decision = Some(decision::on_draws(&model, decision, &plan, &result)?);
+    }
+    Ok(result)
 }
 
 /// The Monte Carlo settings (with the options applied and the outputs

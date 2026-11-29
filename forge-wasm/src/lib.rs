@@ -475,6 +475,8 @@ fn simulate_options(args: &Map<String, Value>) -> Result<SimulateOptions<'_>, St
         scenario: opt_str(args, "scenario")?,
         // Studio shows every output of monte_carlo.outputs
         outputs: &[],
+        // The answer gives the decision from ADR-083's step 4
+        decision: false,
     })
 }
 

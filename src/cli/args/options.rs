@@ -485,7 +485,7 @@ pub struct FunctionsArgs {
 
 #[derive(Args)]
 pub struct SchemaArgs {
-    /// Schema version to display (v1, v5, v5.1 ... v5.6, 1.0.0, 5.0.0, 5.1.0 ... 5.6.0)
+    /// Schema version to display (v1, v5, v5.1 ... v5.7, 1.0.0, 5.0.0, 5.1.0 ... 5.7.0)
     pub version: Option<String>,
 
     /// List available schema versions

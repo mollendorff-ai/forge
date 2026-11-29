@@ -189,19 +189,20 @@ pub fn upgrade_file_recursive(
     // then the version line. A 5.1.0 file only changes that line. 5.3.0 is
     // 5.2.0 plus the empty cell (ADR-059), and 5.4.0 is 5.3.0 plus the date as
     // a scalar (ADR-060), the same again, and so is 5.5.0, 5.4.0 plus games
-    // (ADR-068), and 5.6.0, 5.5.0 plus `expect:` (ADR-074).
+    // (ADR-068), 5.6.0, 5.5.0 plus `expect:` (ADR-074), and 5.7.0, 5.6.0 plus
+    // `decision:` (ADR-083).
     if matches!(
         target_version,
-        "5.1.0" | "5.2.0" | "5.3.0" | "5.4.0" | "5.5.0" | "5.6.0"
+        "5.1.0" | "5.2.0" | "5.3.0" | "5.4.0" | "5.5.0" | "5.6.0" | "5.7.0"
     ) {
-        refuse_a_group_named_expect(file, &yaml, current_version, target_version)?;
+        refuse_a_group_that_becomes_a_section(file, &yaml, current_version, target_version)?;
         let versions = (current_version, target_version);
         upgrade_to_short_form(c, file, &content, &yaml, versions, dry_run, verbose)?;
         return Ok(changes + 1);
     }
     if target_version != "5.0.0" {
         return Err(ForgeError::Validation(format!(
-            "Unknown target format '{target_version}'; use 5.1.0 (default), 5.2.0, 5.3.0, 5.4.0, 5.5.0, 5.6.0 or 5.0.0"
+            "Unknown target format '{target_version}'; use 5.1.0 (default), 5.2.0, 5.3.0, 5.4.0, 5.5.0, 5.6.0, 5.7.0 or 5.0.0"
         )));
     }
 
@@ -239,26 +240,50 @@ pub fn upgrade_file_recursive(
     Ok(changes + 1)
 }
 
-/// Before 5.6.0 a top-level `expect` is a group; from 5.6.0 it is what the
-/// file should give (ADR-074), so the upgrade would change what the file
-/// means: refused, with the group named.
-fn refuse_a_group_named_expect(
+/// The top-level names that are a group before a format and a section from
+/// it: the format, its ADR and what the section is.
+const BECOME_SECTIONS: [(&str, &str, &str, &str); 2] = [
+    (
+        "expect",
+        "5.6.0",
+        "ADR-074",
+        "`expect:` states what the file should give",
+    ),
+    (
+        "decision",
+        "5.7.0",
+        "ADR-083",
+        "`decision:` is a choice between options",
+    ),
+];
+
+/// Before 5.6.0 a top-level `expect` is a group, and before 5.7.0 a
+/// `decision`; from those formats each is a section, so the upgrade would
+/// change what the file means: refused, with the group named. A formula may
+/// read the group, so it is not renamed for the reader.
+fn refuse_a_group_that_becomes_a_section(
     file: &Path,
     yaml: &yaml_serde::Value,
     current_version: &str,
     target_version: &str,
 ) -> ForgeResult<()> {
     let at_least = crate::parser::format_at_least;
-    if yaml.get("expect").is_some()
-        && !at_least(current_version, "5.6.0")
-        && at_least(target_version, "5.6.0")
-    {
-        return Err(ForgeError::Validation(format!(
-            "{}: 'expect' is a group in format {current_version}, and from 5.6.0 a top-level \
-             `expect:` states what the file should give (ADR-074). Rename the group, then \
-             upgrade",
-            file.display()
-        )));
+    for (name, format, adr, section) in BECOME_SECTIONS {
+        // A decision already written as one is what the format reads (the
+        // parser asks for 5.7.0): upgraded, not refused as a group
+        let written = yaml
+            .get(name)
+            .filter(|v| name != "decision" || !crate::parser::is_written_decision(v));
+        if written.is_some()
+            && !at_least(current_version, format)
+            && at_least(target_version, format)
+        {
+            return Err(ForgeError::Validation(format!(
+                "{}: '{name}' is a group in format {current_version}, and from {format} a \
+                 top-level {section} ({adr}). Rename the group, then upgrade",
+                file.display()
+            )));
+        }
     }
     Ok(())
 }
@@ -278,9 +303,11 @@ fn upgrade_to_short_form(
     verbose: bool,
 ) -> ForgeResult<()> {
     let rank = |v: &str| {
-        ["5.1.0", "5.2.0", "5.3.0", "5.4.0", "5.5.0", "5.6.0"]
-            .iter()
-            .position(|known| *known == v)
+        [
+            "5.1.0", "5.2.0", "5.3.0", "5.4.0", "5.5.0", "5.6.0", "5.7.0",
+        ]
+        .iter()
+        .position(|known| *known == v)
     };
     if let (Some(from), Some(to)) = (rank(current_version), rank(target_version)) {
         if from > to {
@@ -672,6 +699,49 @@ no_value:
             "_forge_version: \"5.6.0\"\ngrowth: 0.05\nexpect:\n  growth: 0.05\n",
         );
         run(&stated, true, "5.6.0", false).0.unwrap();
+    }
+
+    /// The real-estate example's group `decision` (the year the owner
+    /// sells) stays a group: the file is not upgraded to 5.7.0, where
+    /// `decision:` is a choice between options (ADR-083), and to 5.6.0 it is.
+    #[test]
+    fn a_group_named_decision_is_not_upgraded_to_5_7_0() {
+        let dir = tempfile::tempdir().unwrap();
+        let text =
+            "_forge_version: \"5.4.0\"\nn: 3\ndecision:\n  sale_year: {formula: \"=n + 1\"}\n";
+        let file = write(dir.path(), "m.yaml", text);
+        let (result, _) = run(&file, false, "5.7.0", false);
+        let err = message(result);
+        assert!(
+            err.contains(
+                "'decision' is a group in format 5.4.0, and from 5.7.0 a top-level `decision:` \
+                 is a choice between options (ADR-083). Rename the group, then upgrade"
+            ),
+            "{err}"
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+        run(&file, false, "5.6.0", false).0.unwrap();
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            text.replace("5.4.0", "5.6.0")
+        );
+        // A decision written in 5.6.0, which asks for 5.7.0, goes to it
+        let choice = "_forge_version: \"5.6.0\"\nn: 3\nmonte_carlo:\n  iterations: 10\n\
+                      decision:\n  maximize: n\n  options: {a: {}, b: {}}\n";
+        let decided = write(dir.path(), "d.yaml", choice);
+        let (result, out) = run(&decided, false, "5.7.0", false);
+        assert!(result.is_ok(), "{out}");
+        assert_eq!(
+            fs::read_to_string(&decided).unwrap_or_default(),
+            choice.replace("5.6.0", "5.7.0")
+        );
+        // A file without one goes to 5.7.0, its version line only
+        let other = write(dir.path(), "n.yaml", "_forge_version: \"5.6.0\"\nn: 3\n");
+        run(&other, false, "5.7.0", false).0.unwrap();
+        assert_eq!(
+            fs::read_to_string(&other).unwrap(),
+            "_forge_version: \"5.7.0\"\nn: 3\n"
+        );
     }
 
     #[test]

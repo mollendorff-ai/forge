@@ -156,6 +156,14 @@ pub(super) fn resolve_includes_from<S: BuildHasher>(
         let content = source.read(&include_path)?;
         let yaml: Value = super::read_yaml(&content)?;
         let mut included_model = parse_v1_model(&yaml)?;
+        // A decision is made on the main model's simulation (ADR-083)
+        if included_model.decision.is_some() {
+            return Err(ForgeError::Parse(format!(
+                "'{}' has a `decision:`, and a decision belongs to the model that is \
+                 simulated, not to a file it includes (ADR-083)",
+                include.file
+            )));
+        }
 
         // Recursively resolve includes in the included file
         if !included_model.includes.is_empty() {

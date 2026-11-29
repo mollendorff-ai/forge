@@ -14,6 +14,7 @@ const SCHEMA_V5_3: &str = include_str!("../../../schema/forge-v5.3.0.schema.json
 const SCHEMA_V5_4: &str = include_str!("../../../schema/forge-v5.4.0.schema.json");
 const SCHEMA_V5_5: &str = include_str!("../../../schema/forge-v5.5.0.schema.json");
 const SCHEMA_V5_6: &str = include_str!("../../../schema/forge-v5.6.0.schema.json");
+const SCHEMA_V5_7: &str = include_str!("../../../schema/forge-v5.7.0.schema.json");
 
 /// Return a JSON schema as a string (no printing).
 ///
@@ -30,8 +31,9 @@ pub fn schema_core(version: Option<&str>) -> ForgeResult<String> {
         Some("v5.4" | "v5.4.0" | "5.4" | "5.4.0") => Ok(SCHEMA_V5_4.to_string()),
         Some("v5.5" | "v5.5.0" | "5.5" | "5.5.0") => Ok(SCHEMA_V5_5.to_string()),
         Some("v5.6" | "v5.6.0" | "5.6" | "5.6.0") => Ok(SCHEMA_V5_6.to_string()),
+        Some("v5.7" | "v5.7.0" | "5.7" | "5.7.0") => Ok(SCHEMA_V5_7.to_string()),
         Some(v) => Err(ForgeError::Validation(format!(
-            "Unknown model format '{v}'. Use 'v1', 'v5', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v5.5' or 'v5.6'."
+            "Unknown model format '{v}'. Use 'v1', 'v5', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v5.5', 'v5.6' or 'v5.7'."
         ))),
         None => {
             // Return list of available versions as JSON
@@ -44,7 +46,8 @@ pub fn schema_core(version: Option<&str>) -> ForgeResult<String> {
                     {"version": "v5.3.0", "description": "5.2.0 plus the empty cell (`actual: [985, 1032, null]`, ADR-059); needed only for a column with one"},
                     {"version": "v5.4.0", "description": "5.3.0 plus a date as a scalar (`last_actual: 2026-10-31`, ADR-060) and `format:`, an Excel number format beside `unit:` (ADR-061); needed only for a date scalar or a `format:`"},
                     {"version": "v5.5.0", "description": "5.4.0 plus `games:`, games whose payoffs are formulas over the model, with their dominated strategies and equilibria as results (ADR-068); needed only for a game"},
-                    {"version": "v5.6.0", "description": "5.5.0 plus `expect:`, what the file and each scenario should give, which forge validate checks (ADR-074); needed only for a model that states its results"}
+                    {"version": "v5.6.0", "description": "5.5.0 plus `expect:`, what the file and each scenario should give, which forge validate checks (ADR-074); needed only for a model that states its results"},
+                    {"version": "v5.7.0", "description": "5.6.0 plus `decision:`, a choice between named options that forge simulate makes on its draws, with what knowing each uncertain input first would be worth (ADR-083); needed only for a model with a decision"}
                 ],
                 "note": "These are model format versions (_forge_version), not Forge tool versions"
             })
@@ -73,9 +76,10 @@ pub fn schema(c: &mut Console<'_>, version: Option<&str>, list: bool) -> ForgeRe
         "v5.4" | "v5.4.0" | "5.4" | "5.4.0" => SCHEMA_V5_4,
         "v5.5" | "v5.5.0" | "5.5" | "5.5.0" => SCHEMA_V5_5,
         "v5.6" | "v5.6.0" | "5.6" | "5.6.0" => SCHEMA_V5_6,
+        "v5.7" | "v5.7.0" | "5.7" | "5.7.0" => SCHEMA_V5_7,
         v => {
             return Err(ForgeError::Validation(format!(
-                "Unknown model format '{v}'. Use 'v1', 'v5', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v5.5' or 'v5.6'.\n\n\
+                "Unknown model format '{v}'. Use 'v1', 'v5', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v5.5', 'v5.6' or 'v5.7'.\n\n\
                  Run {} to see available versions.",
                 "forge schema --list".yellow()
             )));
@@ -87,7 +91,7 @@ pub fn schema(c: &mut Console<'_>, version: Option<&str>, list: bool) -> ForgeRe
 }
 
 /// Each model format: its version, what it is, and what it adds.
-const FORMATS: [(&str, &str, &[&str]); 8] = [
+const FORMATS: [(&str, &str, &[&str]); 9] = [
     (
         "v1.0.0",
         "Scalar-only models (simple key-value pairs)",
@@ -158,6 +162,15 @@ const FORMATS: [(&str, &str, &[&str]); 8] = [
             "expect: {kinship.barrier: =2/11}: what the file, or a scenario, should give",
             "forge validate calculates each one and names every result that differs",
             "Needed only for a model that states its results",
+        ],
+    ),
+    (
+        "v5.7.0",
+        "5.6.0 plus decision: (ADR-083)",
+        &[
+            "decision: {maximize: year.profit, options: {...}}: a choice between options",
+            "forge simulate gives the best choice and what knowing each input first is worth",
+            "Needed only for a model with a decision",
         ],
     ),
 ];
@@ -238,6 +251,7 @@ mod tests {
             );
             for format in [
                 "v1.0.0", "v5.0.0", "v5.1.0", "v5.2.0", "v5.3.0", "v5.4.0", "v5.5.0", "v5.6.0",
+                "v5.7.0",
             ] {
                 assert!(printed.out.contains(format), "{format}: {}", printed.out);
             }
@@ -258,6 +272,7 @@ mod tests {
             (["v5.4", "v5.4.0", "5.4", "5.4.0"], SCHEMA_V5_4),
             (["v5.5", "v5.5.0", "5.5", "5.5.0"], SCHEMA_V5_5),
             (["v5.6", "v5.6.0", "5.6", "5.6.0"], SCHEMA_V5_6),
+            (["v5.7", "v5.7.0", "5.7", "5.7.0"], SCHEMA_V5_7),
         ];
         for (names, expected) in &formats {
             for name in names {
@@ -278,10 +293,10 @@ mod tests {
         let (result, printed) = capture(|c| schema(c, Some("v9"), false));
         let err = result.unwrap_err().to_string();
         assert!(err.contains("Unknown model format 'v9'"), "{err}");
-        assert!(err.contains("'v5.6'"), "{err}");
+        assert!(err.contains("'v5.7'"), "{err}");
         let core = schema_core(Some("v9")).unwrap_err().to_string();
-        assert!(core.contains("'v5.5' or 'v5.6'."), "{core}");
-        assert!(schema_core(None).unwrap().contains("v5.6.0"));
+        assert!(core.contains("'v5.6' or 'v5.7'."), "{core}");
+        assert!(schema_core(None).unwrap().contains("v5.7.0"));
         assert!(err.contains("forge schema --list"), "{err}");
         assert_eq!(printed.both(), "");
     }

@@ -563,6 +563,55 @@ tornado:
         );
     }
 
+    /// The inputs a decision's options set, and its objective, are names
+    /// as a scenario's overrides are (ADR-083); an option's own name is not
+    /// a name of the model
+    #[test]
+    fn a_name_a_decision_reads_is_renamed_in_its_options_and_objective() {
+        let text = "_forge_version: \"5.7.0\"\nstall:\n  open: 1\n  weather: 0.45\nseason:\n  profit: {formula: \"=stall.open * (30000 * \
+                    stall.weather - 12000)\"}\nmonte_carlo:\n  iterations: 100\n  outputs:\n    - \
+                    variable: season.profit\ndecision:\n  maximize: season.profit\n  options:\n    \
+                    open: {}\n    closed: {scalars: {stall.open: 0}}\n";
+        let files = HashMap::from([("model.yaml".to_string(), text.to_string())]);
+        let changed = run(&files, rename("stall.open", "trading")).unwrap();
+        let want = replaced(
+            text,
+            &[
+                ("  open: 1", "  trading: 1"),
+                ("=stall.open *", "=stall.trading *"),
+                ("{stall.open: 0}", "{stall.trading: 0}"),
+            ],
+        );
+        assert_eq!(changed["model.yaml"], want);
+        let changed = run(&files, rename("season.profit", "margin")).unwrap();
+        let want = replaced(
+            text,
+            &[
+                ("  profit:", "  margin:"),
+                ("variable: season.profit", "variable: season.margin"),
+                ("maximize: season.profit", "maximize: season.margin"),
+            ],
+        );
+        assert_eq!(changed["model.yaml"], want);
+        // From 5.7.0 a group is not renamed to `decision`: Forge refuses it
+        let err = run(&files, rename("stall", "decision")).unwrap_err();
+        assert!(err.contains("No file was changed"), "{err}");
+        // Before 5.7.0 `decision` is a group, renamed as any group's scalar is
+        let group =
+            "_forge_version: \"5.4.0\"\nn: 3\ndecision:\n  sale_year: {formula: \"=n + 1\"}\n\
+                     sold: {formula: \"=decision.sale_year * 2\"}\n";
+        let files = HashMap::from([("model.yaml".to_string(), group.to_string())]);
+        let changed = run(&files, rename("decision.sale_year", "year")).unwrap();
+        let want = replaced(
+            group,
+            &[
+                ("  sale_year:", "  year:"),
+                ("=decision.sale_year", "=decision.year"),
+            ],
+        );
+        assert_eq!(changed["model.yaml"], want);
+    }
+
     #[test]
     fn a_name_of_an_included_file_is_renamed_there_and_where_the_model_reads_it() {
         renamed_and_back(

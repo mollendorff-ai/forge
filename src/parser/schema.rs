@@ -2,7 +2,7 @@
 //!
 //! Forge's own checks first, with messages that name the format a feature
 //! needs, then the schema file of the model's `_forge_version` (1.0.0 and
-//! 5.0.0 to 5.6.0), read by `schema_reader` (ADR-069).
+//! 5.0.0 to 5.7.0), read by `schema_reader` (ADR-069).
 
 use super::schema_reader::Schema;
 use crate::error::{ForgeError, ForgeResult};
@@ -21,14 +21,14 @@ pub fn validate_against_schema(yaml: &Value) -> ForgeResult<()> {
         .and_then(|v| v.as_str())
         .ok_or_else(|| {
             ForgeError::Validation(
-                "Missing required field: _forge_version (the model format version). Must be \"1.0.0\", \"5.0.0\", \"5.1.0\", \"5.2.0\", \"5.3.0\", \"5.4.0\", \"5.5.0\" or \"5.6.0\""
+                "Missing required field: _forge_version (the model format version). Must be \"1.0.0\", \"5.0.0\", \"5.1.0\", \"5.2.0\", \"5.3.0\", \"5.4.0\", \"5.5.0\", \"5.6.0\" or \"5.7.0\""
                     .to_string(),
             )
         })?;
 
     let Some(schema) = super::schema_reader::for_format(version) else {
         return Err(ForgeError::Validation(format!(
-            "Unsupported _forge_version: '{version}'. Supported model formats: 1.0.0 (scalar-only), 5.0.0 (arrays/tables), 5.1.0 (5.0.0 plus the short form `price: 16`), 5.2.0 (5.1.0 plus period columns), 5.3.0 (5.2.0 plus empty cells), 5.4.0 (5.3.0 plus dates as scalars), 5.5.0 (5.4.0 plus games), 5.6.0 (5.5.0 plus `expect:`). This is the model format version, not the Forge version: write `_forge_version: \"5.1.0\"` for a new model (`\"5.2.0\"` if a table has a period column), or start from `forge examples starter`"
+            "Unsupported _forge_version: '{version}'. Supported model formats: 1.0.0 (scalar-only), 5.0.0 (arrays/tables), 5.1.0 (5.0.0 plus the short form `price: 16`), 5.2.0 (5.1.0 plus period columns), 5.3.0 (5.2.0 plus empty cells), 5.4.0 (5.3.0 plus dates as scalars), 5.5.0 (5.4.0 plus games), 5.6.0 (5.5.0 plus `expect:`), 5.7.0 (5.6.0 plus `decision:`). This is the model format version, not the Forge version: write `_forge_version: \"5.1.0\"` for a new model (`\"5.2.0\"` if a table has a period column), or start from `forge examples starter`"
         )));
     };
 
@@ -44,6 +44,7 @@ fn validate_with(yaml: &Value, version: &str, schema: &Schema) -> ForgeResult<()
     check_formats(yaml, version)?;
     check_games(yaml, version)?;
     check_expect(yaml, version)?;
+    check_decision(yaml, version)?;
     // Tables in a 1.0.0 model: say so before the schema reports the shapes
     if version == "1.0.0" {
         validate_v1_0_0_no_tables(yaml)?;
@@ -85,6 +86,47 @@ fn check_games(yaml: &Value, version: &str) -> ForgeResult<()> {
         },
         _ => Ok(()),
     }
+}
+
+/// Whether a top-level `decision` is written as a choice between options:
+/// `options:`, and `maximize:` or `minimize:` (ADR-083).
+#[must_use]
+pub fn is_written_decision(decision: &Value) -> bool {
+    let has = |key: &str| decision.get(key).is_some();
+    has("options") && (has("maximize") || has("minimize"))
+}
+
+/// A top-level `decision`: a choice between options from model format 5.7.0.
+///
+/// Before 5.7.0 it is a group, as it was (ADR-083). A choice in an earlier
+/// format, a group in 5.7.0 or later, and a choice with no simulation to make
+/// it on are each refused with what to do.
+fn check_decision(yaml: &Value, version: &str) -> ForgeResult<()> {
+    let Some(Value::Mapping(decision)) = yaml.get("decision") else {
+        return Ok(());
+    };
+    let has = |key: &str| decision.contains_key(key);
+    let choice = is_written_decision(&yaml["decision"]);
+    // From 5.7.0 one with any of its keys is a decision, whatever it lacks:
+    // the parser says what
+    let group = !has("options") && !has("maximize") && !has("minimize");
+    let why = match (format_at_least(version, "5.7.0"), choice) {
+        (false, true) => format!(
+            "'decision' is a choice between options, which model format 5.7.0 adds (ADR-083). \
+             Set `_forge_version: \"5.7.0\"` (this file says {version})"
+        ),
+        (true, false) if group => format!(
+            "From model format 5.7.0 a top-level `decision:` is a choice between options, with \
+             `maximize:` or `minimize:` and `options:` (ADR-083). This file's is a group: rename \
+             it, or keep the file at an earlier format (it says {version})"
+        ),
+        (true, true) if yaml.get("monte_carlo").is_none() => "'decision' is chosen on the \
+             simulation's draws, so it needs a `monte_carlo:` section (ADR-083). A choice under \
+             no uncertainty is a comparison of scenarios: `forge compare`"
+            .to_string(),
+        _ => return Ok(()),
+    };
+    Err(ForgeError::Validation(why))
 }
 
 /// A scenario's `expect:` in a model of an earlier format: say which format
@@ -312,6 +354,7 @@ fn check_short_form(yaml: &Value, version: &str) -> ForgeResult<()> {
             || key == "bayesian_network"
             || (key == "games" && format_at_least(version, "5.5.0"))
             || (key == "expect" && format_at_least(version, "5.6.0"))
+            || (key == "decision" && format_at_least(version, "5.7.0"))
         {
             continue;
         }

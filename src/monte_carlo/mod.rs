@@ -28,6 +28,7 @@
 
 pub mod config;
 pub mod correlation;
+pub mod decision;
 pub mod distributions;
 pub mod engine;
 #[cfg(feature = "excel")]

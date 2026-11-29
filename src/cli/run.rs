@@ -261,6 +261,8 @@ impl SimulateArgs {
             sampling: self.sampling.as_deref(),
             scenario: self.scenario.as_deref(),
             outputs: &self.output_var,
+            // The report shows the decision from ADR-083's step 4
+            decision: false,
         };
         match (self.seek, self.vary, self.min, self.max) {
             (Some(seek), Some(vary), Some(min), Some(max)) => {

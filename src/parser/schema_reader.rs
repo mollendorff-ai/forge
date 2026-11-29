@@ -2,7 +2,7 @@
 //! (ADR-072, which returned to it after ADR-069 had replaced it with a reader
 //! of Forge's own).
 //!
-//! The seven schema files in `schema/` are the statement of each model
+//! The schema files in `schema/` are the statement of each model
 //! format. `jsonschema` compiles each once and checks a model against it on
 //! the command line, in the MCP server, the REST API and the browser. Its
 //! errors are turned into the few kinds `schema_errors` has words for, so
@@ -12,7 +12,7 @@ use serde_json::{Number, Value};
 use std::sync::OnceLock;
 
 /// The model formats and their schemas, built in.
-const FORMATS: [(&str, &str); 8] = [
+const FORMATS: [(&str, &str); 9] = [
     (
         "1.0.0",
         include_str!("../../schema/forge-v1.0.0.schema.json"),
@@ -45,12 +45,16 @@ const FORMATS: [(&str, &str); 8] = [
         "5.6.0",
         include_str!("../../schema/forge-v5.6.0.schema.json"),
     ),
+    (
+        "5.7.0",
+        include_str!("../../schema/forge-v5.7.0.schema.json"),
+    ),
 ];
 
 /// The schema of a model format, compiled once; `None` for a format Forge
 /// does not have.
 pub(super) fn for_format(version: &str) -> Option<&'static Schema> {
-    static COMPILED: [OnceLock<Schema>; 8] = [const { OnceLock::new() }; 8];
+    static COMPILED: [OnceLock<Schema>; 9] = [const { OnceLock::new() }; 9];
     let index = FORMATS.iter().position(|(v, _)| *v == version)?;
     Some(COMPILED[index].get_or_init(|| Schema::from_text(FORMATS[index].1)))
 }

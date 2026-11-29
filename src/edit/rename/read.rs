@@ -163,7 +163,9 @@ impl Where {
 
 /// Whether the scalar at `path` is a name outside formulas: a scenario's
 /// override or expectation, the file's expectation, a simulation's output
-/// or correlated input, a tornado's output or input
+/// or correlated input, a tornado's output or input, a decision's objective
+/// or an input one of its options sets (ADR-083). A group named `decision`,
+/// before model format 5.7.0, holds scalars as any group does
 pub(super) fn is_outside(model: &ParsedModel, path: &[String], key: bool) -> bool {
     let path: Vec<&str> = path.iter().map(String::as_str).collect();
     let scenario = |name: &str| model.scenarios.contains_key(name);
@@ -176,6 +178,8 @@ pub(super) fn is_outside(model: &ParsedModel, path: &[String], key: bool) -> boo
             !model.tables.contains_key("expect")
                 && !model.scalars.contains_key(&format!("expect.{name}"))
         },
+        (true, ["decision", "options", _, "scalars", _])
+        | (false, ["decision", "maximize" | "minimize"]) => model.decision.is_some(),
         (
             false,
             ["monte_carlo", "outputs", "#", "variable"]
@@ -224,7 +228,10 @@ pub(super) fn is_formula(path: &[String], text: &str) -> bool {
             .is_some_and(|key| TEXT_KEYS.contains(&key.as_str()))
 }
 
-/// The top-level names of a file that are sections, not names of the model
+/// The top-level names of a file that are sections, not names of the model.
+/// `decision` is not one here: before model format 5.7.0 it is a group's
+/// name (`examples/realestate/realestate_flex.yaml` has one), and from 5.7.0 a
+/// group renamed to it is refused when Forge reads the edited file (ADR-083)
 pub(super) const SECTIONS: [&str; 12] = [
     "_forge_version",
     "_name",

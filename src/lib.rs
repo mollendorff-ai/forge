@@ -604,7 +604,7 @@ mod tests {
                 let (yaml, _) = sim;
                 let dir = tempfile::tempdir().unwrap();
                 let path = write(dir.path(), "mc.yaml", &yaml);
-                let options = || SimulateOptions { iterations: None, seed: None, sampling: None, scenario: None, outputs: &[] };
+                let options = || SimulateOptions { iterations: None, seed: None, sampling: None, scenario: None, outputs: &[], decision: false };
                 let first = simulate_core(&path, options()).unwrap();
                 let second = simulate_core(&path, options()).unwrap();
                 let bits = |r: &crate::monte_carlo::SimulationResult| {
