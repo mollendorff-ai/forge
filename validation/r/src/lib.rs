@@ -4,7 +4,9 @@
 //! against R validators at runtime.
 
 pub mod analytics;
+pub mod cli;
 pub mod cli_runner;
+pub mod monte_carlo;
 pub mod r_validator;
 pub mod sampling;
 pub mod stats;

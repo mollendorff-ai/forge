@@ -60,7 +60,7 @@ pub struct ToleranceSpec {
 }
 
 /// Result of running a test.
-#[derive(Debug, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "status", rename_all = "lowercase")]
 pub enum TestResult {
     /// Test passed.
@@ -120,8 +120,8 @@ pub struct AnalyticsTestFile {
 ///
 /// Returns an error if the YAML content cannot be parsed.
 pub fn load_analytics_tests(content: &str) -> anyhow::Result<Vec<AnalyticsTestSpec>> {
-    let file: AnalyticsTestFile = yaml_serde::from_str(content)?;
     let document: yaml_serde::Value = yaml_serde::from_str(content)?;
+    let file: AnalyticsTestFile = yaml_serde::from_value(document.clone())?;
     let mut tests = Vec::new();
 
     for (name, mut spec) in file.tests {

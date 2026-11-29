@@ -4,20 +4,19 @@
 //! `forge functions --json` is the list. A function is checked when a Gnumeric
 //! case calls it (`validation/gnumeric/tests`, which Gnumeric or `LibreOffice`
 //! recalculates), or when the R suite builds a formula with it
-//! (`validation/r/src/main.rs`: the Monte Carlo distributions, drawn by
-//! `forge simulate` and compared with R). A function in [`EXEMPT`] is checked
+//! (`validation/r/src/monte_carlo.rs` and `sampling.rs`: the Monte Carlo
+//! distributions, drawn by `forge simulate` and compared with R). A function in [`EXEMPT`] is checked
 //! by neither, with the reason; the list may only shrink, so a function whose
 //! case is added must leave it.
 
 use std::path::{Path, PathBuf};
 
-/// Functions no other engine checks, each with why. A function here that a
-/// case now calls fails the test, so the entry is removed with it.
-pub const EXEMPT: [(&str, &str); 1] = [(
-    "MC.Discrete",
-    "a draw from a list of values with their weights: no spreadsheet or R validator draws it here; \
-     its unit tests and the examples run it",
-)];
+/// Functions no other engine checks, each with why.
+///
+/// A function here that a case now calls fails the test, so the entry is
+/// removed with it. None is left: `MC.Discrete` was the last, until the R
+/// suite drew it (`validation/r/src/sampling.rs`).
+pub const EXEMPT: [(&str, &str); 0] = [];
 
 /// Every function `forge functions --json` lists.
 ///
@@ -86,6 +85,16 @@ pub fn gaps(names: &[String], cases: &str, exempt: &[(&str, &str)]) -> (Vec<Stri
     (unchecked, stale)
 }
 
+/// The exempt functions that `names` does not list.
+#[must_use]
+pub fn unlisted(names: &[String], exempt: &[(&str, &str)]) -> Vec<String> {
+    exempt
+        .iter()
+        .filter(|(name, _)| !names.iter().any(|listed| listed == name))
+        .map(|(name, _)| (*name).to_string())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,7 +108,9 @@ mod tests {
             .iter()
             .map(|file| std::fs::read_to_string(file).expect("a case file reads"))
             .collect();
-        text.push_str(&read("validation/r/src/main.rs"));
+        for file in ["monte_carlo.rs", "sampling.rs"] {
+            text.push_str(&read(&format!("validation/r/src/{file}")));
+        }
         text
     }
 
@@ -171,11 +182,18 @@ mod tests {
             Vec::<String>::new(),
             "a case calls these now: remove them from EXEMPT"
         );
-        for (name, _) in EXEMPT {
-            assert!(
-                names.iter().any(|listed| listed == name),
-                "{name} is not listed"
-            );
-        }
+        assert_eq!(
+            unlisted(&names, &EXEMPT),
+            Vec::<String>::new(),
+            "these are exempt and not listed"
+        );
+    }
+
+    #[test]
+    fn an_exempt_function_that_is_not_listed_is_found() {
+        let names = vec!["ABS".to_string()];
+        let exempt = [("ABS", "a reason"), ("GONE", "another")];
+        assert_eq!(unlisted(&names, &exempt), vec!["GONE".to_string()]);
+        assert_eq!(unlisted(&names, &exempt[..1]), Vec::<String>::new());
     }
 }
