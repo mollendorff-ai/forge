@@ -1,11 +1,12 @@
 # Forge with an AI
 
-An AI is good at writing a model and poor at arithmetic it does in its head. Forge is the other way round: the AI writes the YAML, Forge calculates it, and the same file gives the same numbers whoever opens it next. This page is for someone who works with an AI, in four ways, from the least to set up to the most:
+An AI is good at writing a model and poor at arithmetic it does in its head. Forge is the other way round: the AI writes the YAML, Forge calculates it, and the same file gives the same numbers whoever opens it next. This page is for someone who works with an AI, in five ways, from the least to set up to the most:
 
 1. [A chat that can run commands](#a-chat-that-can-run-commands): paste one prompt.
 2. [The Forge skill](#the-forge-skill): add it once, and an agent that loads skills knows how to model with Forge whenever a task calls for it.
 3. [The MCP server in an AI client](#the-mcp-server-in-an-ai-client): the AI calls Forge's tools itself.
 4. [Rules for an agent in your model repository](#rules-for-an-agent-in-your-model-repository): what to put in `AGENTS.md` or `CLAUDE.md`.
+5. [An agent called from a program](#an-agent-called-from-a-program): a pipeline that sends an agent a question and parses a decision from its reply.
 
 A chat that cannot run commands, or a phone with nothing installed, can still use [Forge Studio](https://forge.mollendorff.ai/): ask the AI for the YAML and open it there. It can also hand the model over as a link that opens in Studio: `https://forge.mollendorff.ai/#name=model.yaml&yaml=` followed by the file's text, percent-encoded. The model is after the `#`, which a browser never sends to a server ([studio/README.md](../../studio/README.md#a-link-that-carries-a-model)).
 
@@ -99,6 +100,29 @@ Each rule is something the server does, not a hope, and a test in `validation/re
 | 9 | With `content`, `forge_edit` answers with the whole new file, and `forge_calculate` with `calculated_content` | `forge_edit`, `forge_calculate` |
 
 The rules are short on purpose: the server tells a client most of them when it connects, and a long file is a file an agent reads less of. Add your own, such as which folder a model lives in, which currency it is in, and who reviews a change; keep them about your models, not about Forge.
+
+## An agent called from a program
+
+A pipeline that sends an agent a question and parses the reply, as JSON, gets a quick answer and no one checks its arithmetic. Asked the five questions of [examples/questions](../../examples/questions/README.md) that way, twenty fresh agents (Sonnet 5.5, 2026-11-28) answered mostly in their head, most in 15 to 30 seconds, and each one that worked out the settlement that way got it wrong: refusing pays above a 68% chance of winning, they said, where rolling the choice back gives 65.4%, because the second offer is worth taking only below 61.5%. The [skill](#the-forge-skill) helps a little here: with it installed, one or two agents in five opened it. What works is two things the pipeline does itself.
+
+**Install Forge where the pipeline runs**, as a step of its image or its set-up script, before any agent starts:
+
+```sh
+curl -fsSLo forge-install.sh https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh
+sh forge-install.sh
+```
+
+It puts `forge` in `~/.local/bin`; put that folder on the `PATH`, or link the binary into one that is. Do not ask the agent to install it: an instruction in a system prompt to download and run an installer is what an agent's permission check is there to refuse, and in fifteen runs no agent got Forge installed: thirteen were refused and two answered without trying, whether the line said to run it at once, to save it, read it and run it, or the pipeline's settings allowed the two commands (the agent ran them inside a longer command, which the rule did not cover).
+
+**Say so in the system prompt**, and ask for the model with the answer. With Claude Code, `claude -p` takes it in `--append-system-prompt`:
+
+```plaintext
+Forge (https://github.com/mollendorff-ai/forge) is installed here: `forge` is on the PATH. Work out every figure in your answer with Forge, not in your head or in a script of your own: write the model as a YAML file, calculate it with Forge, and give the file's path as "model" in the reply.
+```
+
+Keep the field in the reply's form, for example `{"decision": string, "key_figures": object of numbers, "rationale": string, "model": string}`: the program then has the file, and a person who doubts a decision can open it in [Forge Studio](https://forge.mollendorff.ai/), read the formulas and change an input.
+
+With these two, five agents in five answered from Forge, in 25 to 45 seconds, each with its model file, and every figure agreed with the examples' tested ones: the settlement's 65.4%, with the second offer taken only when it beats the trial; the food truck's 55.19 meals a day, and 69 for nine seasons in ten (the example's 68.52 draws the days lost from a PERT, the agent from a triangle); the TFSA 2,793 ahead in 59 futures of 100; the price cut matched above a quarter of the customers leaving; the options worth about 118,000 on average and nothing in 85 futures of 100. One agent wrote a break-even formula with a sign wrong, saw it in what Forge printed, and fixed it before it replied. The runs, and the ones that failed, are in roadmap item M-AGENT-PIPELINE.
 
 ## What this page does not do
 
