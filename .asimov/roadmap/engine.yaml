@@ -46,6 +46,12 @@ backlog:
     how: "Prefer, among the closest last parts, a name in the group written (the part before the last dot), then the closest full name"
     acceptance: "'stall.opne' in a model with stall.open and season.open suggests stall.open; a test of each"
     model: "Haiku 5.5, low: one function and its test"
+  - id: E-EXCEL-CHECKS-PENDING
+    title: "Four cells for Excel, from the sweep of 2026-11-29, where the engines differ from Forge"
+    why: "A sweep on 2026-11-29 (generate.py, seeds 1, 7, 99, 31337, 424242, 2026113 and 202649, over 200,000 cases; the eight grids) found no wrong answer in Forge. Three classes where both engines differ from Forge are covered by rules in validation/sweep/known.py with their evidence (each engine's own DAYS360; the root and the depreciation worked out in 60-digit decimal arithmetic), but Excel has not been asked. If Excel differs from Forge in one of them, Forge is to follow Excel (ADR-062), and that is a wrong answer"
+    how: "The maintainer types each in Excel and sends a screenshot: =PRICEDISC(DATE(1904,2,27),DATE(1904,7,16),1,71.528576,0), Forge 43.9105980444444, both engines 44.1092885333333; =PRICEDISC(DATE(1905,2,10),DATE(1905,7,16),0.05,100,0), Forge 97.8333333333333, both engines 97.8611111111111; =DB(1E+15,1E-12,21,18,4), Forge 1.85318141956999E-06, both engines 0; =TEXT(1.005,\"0%\"), Forge and LibreOffice 101%, Gnumeric 100% (the engines split, so no rule)"
+    acceptance: "Each is a case in validation/gnumeric/tests/edge/edge_excel_checks_2.yaml with Excel's value, and the rules pricedisc-30-360-from-february and db-past-double-precision cite Excel instead of this item; or Forge is fixed where Excel differs, and released at once"
+    model: "Sonnet 5.5, low: four cases written from screenshots; Opus 5.5, medium, if Excel disagrees with Forge"
 
 done:
   - id: E-SC-PROVENANCE-FILE
