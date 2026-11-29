@@ -280,7 +280,8 @@ mod tests {
     }
 
     /// Rule 6: a model with `MC.` distributions is simulated; `calculate`
-    /// refuses it and says so, and takes `plan` to calculate it at plan.
+    /// and `validate` refuse it and say so, so rule 5's `passed` is not
+    /// asked of it; `calculate` takes `plan` to calculate it at plan.
     fn uncertain_models_are_simulated(_: &tempfile::TempDir, s: &mut Session) {
         let file = "examples/bagel/bagel_simulate.yaml";
         let refused = s.call("forge_calculate", &json!({"file_path": file}));
@@ -289,6 +290,13 @@ mod tests {
             refused.text.contains("Run `forge simulate`"),
             "{}",
             refused.text
+        );
+        let not_validated = s.call("forge_validate", &json!({"file_path": file}));
+        assert!(not_validated.failed);
+        assert!(
+            not_validated.text.contains("Run `forge simulate`"),
+            "{}",
+            not_validated.text
         );
         let plan = s
             .call(
