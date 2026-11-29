@@ -181,11 +181,27 @@ jobs:
       # commit: unlike checksums.txt, it cannot be forged by whoever could
       # replace the release's files (verify with `gh attestation verify`)
       - name: Attest the archives
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
             published/*.tar.gz
             published/*.zip
+
+      # The same provenance as a file on the release: the Sigstore bundle on
+      # one line, named as Scorecard's Signed-Releases looks for it
+      # (*.intoto.jsonl). One attestation lists every archive as a subject
+      - name: Write the provenance file
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          jq -c . "$BUNDLE" > forge.intoto.jsonl
+          test "$(wc -l < forge.intoto.jsonl)" -eq 1
+          jq -r '.dsseEnvelope.payload' forge.intoto.jsonl | base64 -d > statement.json
+          jq -e '.predicateType == "https://slsa.dev/provenance/v1"' statement.json
+          archives="$(ls published/*.tar.gz published/*.zip | wc -l)"
+          jq -e --argjson n "$archives" '.subject | length == $n' statement.json
+          jq -r '.subject[].name' statement.json
 
       # What is inside the binaries: a CycloneDX SBOM of the crate's
       # dependencies, from Cargo.lock, by a tool at an exact version
@@ -230,6 +246,7 @@ jobs:
             artifacts/**/*.zip
             checksums.txt
             forge.cdx.json
+            forge.intoto.jsonl
             signatures/*.sigstore
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
