@@ -427,9 +427,14 @@ fn probability_seek(main: &Path, args: &Map<String, Value>) -> Result<Value, Str
         threshold: str_arg(goal, "threshold")?.to_string(),
         probability: f64_arg(goal, "probability")?,
     };
+    // A seek simulates again and again, and shows no decision
+    let options = SimulateOptions {
+        decision: false,
+        ..simulate_options(args)?
+    };
     let result = probability_seek_core(
         main,
-        simulate_options(args)?,
+        options,
         &goal,
         str_arg(args, "input")?,
         f64_arg(args, "min")?,

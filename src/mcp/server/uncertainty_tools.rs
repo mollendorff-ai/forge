@@ -83,7 +83,8 @@ impl ForgeMcpServer {
             scenario: req.scenario.as_deref(),
             outputs: &outputs,
             // The answer has the decision (ADR-083) unless it is told not to
-            decision: req.decision.unwrap_or(true),
+            // (a seek simulates again and again, and shows no decision)
+            decision: req.decision.unwrap_or(true) && req.seek.is_none(),
         };
         if let Some(seek) = req.seek.as_deref() {
             let (Some(vary), Some(min), Some(max)) = (req.vary.as_deref(), req.min, req.max) else {
