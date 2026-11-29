@@ -1,0 +1,10 @@
+# Added at the end of the example by value_of_information.yaml
+decide:
+  take: 1
+  ahead:
+    formula: "=take * result.options_ahead"
+decision:
+  maximize: decide.ahead
+  options:
+    startup: {}
+    other: {scalars: {decide.take: 0}}

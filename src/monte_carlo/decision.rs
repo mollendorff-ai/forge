@@ -27,6 +27,8 @@ pub struct OptionFigures {
     /// The share of draws in which it is the best option (a tie goes to the
     /// option written first)
     pub best_share: f64,
+    /// The objective under it at each draw, for `--draws`; not in the JSON
+    pub draws: Vec<f64>,
 }
 
 /// The best option against the runner-up, draw by draw
@@ -102,6 +104,50 @@ pub struct DecisionFigures {
     pub not_read: Vec<String>,
     /// The uncertain columns, which are many inputs and are not valued
     pub not_checked: Vec<String>,
+}
+
+impl DecisionFigures {
+    /// The figures for simulate's JSON, under `decision` (ADR-083, decision
+    /// 6): the method, the groups and each standard error, and no draws
+    #[must_use]
+    pub fn to_json(&self) -> serde_json::Value {
+        use serde_json::json;
+        json!({
+            "objective": self.objective,
+            "goal": if self.minimize { "minimize" } else { "maximize" },
+            "runs": self.runs,
+            "options": self.options.iter().map(|o| json!({
+                "name": o.name,
+                "mean": o.mean,
+                "best_share": o.best_share,
+            })).collect::<Vec<_>>(),
+            "best": self.best,
+            "runner_up": {
+                "name": self.runner_up.name,
+                "difference": self.runner_up.difference,
+                "standard_error": self.runner_up.standard_error,
+                "told_apart": self.runner_up.told_apart,
+            },
+            "evpi": {
+                "value": self.evpi,
+                "standard_error": self.evpi_standard_error,
+            },
+            "inputs": {
+                "method": "cross_fitted_groups",
+                "reported_above_standard_errors": STANDARD_ERRORS,
+                "values": self.inputs.iter().map(|i| json!({
+                    "input": i.input,
+                    "value": i.value,
+                    "estimate": i.estimate,
+                    "standard_error": i.standard_error,
+                    "grouped_by": if i.by_value { "value" } else { "rank" },
+                    "groups": i.groups,
+                })).collect::<Vec<_>>(),
+                "not_read": self.not_read,
+                "not_checked": self.not_checked,
+            },
+        })
+    }
 }
 
 /// The draws' mean and the standard error of that mean (0 with one draw)
@@ -279,10 +325,11 @@ pub fn decide(
             .iter()
             .zip(&means)
             .zip(&wins)
-            .map(|(((name, _), mean), w)| OptionFigures {
+            .map(|(((name, draws), mean), w)| OptionFigures {
                 name: name.clone(),
                 mean: *mean,
                 best_share: share(*w),
+                draws: draws.clone(),
             })
             .collect(),
         best: options[best].0.clone(),
@@ -401,6 +448,13 @@ mod tests {
         assert!(close(d.options[1].best_share, 0.5));
         assert!(close(d.options[2].best_share, 0.0));
         assert!(d.minimize);
+        let json = d.to_json();
+        assert_eq!(json["goal"], "minimize");
+        assert_eq!(json["best"], "b");
+        assert_eq!(json["evpi"]["value"], 1.0);
+        assert_eq!(json["runner_up"]["name"], "a");
+        assert_eq!(json["options"][2]["mean"], 9.0);
+        assert_eq!(json["inputs"]["values"], serde_json::json!([]));
     }
 
     /// A tie goes to the option written first, in the means and at a draw;

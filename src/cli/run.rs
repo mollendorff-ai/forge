@@ -261,14 +261,20 @@ impl SimulateArgs {
             sampling: self.sampling.as_deref(),
             scenario: self.scenario.as_deref(),
             outputs: &self.output_var,
-            // The report shows the decision from ADR-083's step 4
-            decision: false,
+            // The JSON and --draws give it; the report from ADR-083's step 4
+            decision: true,
         };
         match (self.seek, self.vary, self.min, self.max) {
             (Some(seek), Some(vary), Some(min), Some(max)) => {
                 super::probability_seek(c, &self.file, options, &seek, &vary, min, max)
             },
-            _ => super::simulate(c, &self.file, options, self.output, self.verbose),
+            _ => super::simulate(
+                c,
+                &self.file,
+                options,
+                (self.output, self.draws),
+                self.verbose,
+            ),
         }
     }
 }

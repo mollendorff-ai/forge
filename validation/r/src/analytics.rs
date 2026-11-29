@@ -36,6 +36,9 @@ pub fn run(spec: &AnalyticsTestSpec, env: &Env) -> Option<TestResult> {
         Some("decision_tree_validator.R") => Some(decision_tree(spec, env)),
         Some("real_options_validator.R") => Some(real_options(spec, env)),
         Some("bayesian_validator.R") => Some(bayesian(spec, env)),
+        Some("value_of_information_validator.R") => {
+            Some(crate::value_of_information::run(spec, env))
+        },
         _ => None,
     }
 }
@@ -58,14 +61,14 @@ fn fail(spec: &AnalyticsTestSpec, reason: String) -> TestResult {
     }
 }
 
-fn error(spec: &AnalyticsTestSpec, error: String) -> TestResult {
+pub(crate) fn error(spec: &AnalyticsTestSpec, error: String) -> TestResult {
     TestResult::Error {
         name: spec.name.clone(),
         error,
     }
 }
 
-fn skip(spec: &AnalyticsTestSpec, reason: &str) -> TestResult {
+pub(crate) fn skip(spec: &AnalyticsTestSpec, reason: &str) -> TestResult {
     TestResult::Skip {
         name: spec.name.clone(),
         reason: reason.to_string(),
@@ -92,7 +95,7 @@ fn tolerance(spec: &AnalyticsTestSpec, key: &str, default: f64) -> f64 {
 }
 
 /// Runs a Forge command and returns an error with its output on failure.
-fn run_forge(forge: &Path, args: &[&std::ffi::OsStr]) -> Result<(), String> {
+pub(crate) fn run_forge(forge: &Path, args: &[&std::ffi::OsStr]) -> Result<(), String> {
     let output = Command::new(forge)
         .args(args)
         .output()
@@ -324,7 +327,7 @@ fn forge_json_with(
 }
 
 /// Runs an R validator and returns its `results` object.
-fn r_results(env: &Env, validator: &str, params: &Json) -> Result<Json, String> {
+pub(crate) fn r_results(env: &Env, validator: &str, params: &Json) -> Result<Json, String> {
     match validate_with_json(validator, params, env.r) {
         Ok(r) if r.success => Ok(r.results.unwrap_or(Json::Null)),
         Ok(r) => Err(format!("R returned error: {}", r.error.unwrap_or_default())),
@@ -338,7 +341,7 @@ fn to_json(value: &yaml_serde::Value) -> Json {
 }
 
 /// Turns a list of problems into a pass or fail.
-fn verdict(spec: &AnalyticsTestSpec, problems: &[String], ok: &str) -> TestResult {
+pub(crate) fn verdict(spec: &AnalyticsTestSpec, problems: &[String], ok: &str) -> TestResult {
     if problems.is_empty() {
         pass(spec, ok.to_string())
     } else {

@@ -8,3 +8,4 @@ pub mod cli_runner;
 pub mod r_validator;
 pub mod stats;
 pub mod types;
+pub mod value_of_information;

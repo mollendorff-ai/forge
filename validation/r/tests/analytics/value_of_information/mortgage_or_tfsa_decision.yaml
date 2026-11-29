@@ -1,0 +1,11 @@
+# Added at the end of the example by value_of_information.yaml
+decide:
+  in_tfsa: 1
+  ahead:
+    formula: "=in_tfsa * after.tfsa_ahead"
+decision:
+  maximize: decide.ahead
+  options:
+    tfsa: {}
+    mortgage:
+      scalars: {decide.in_tfsa: 0}

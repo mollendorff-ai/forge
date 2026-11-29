@@ -24,10 +24,11 @@ This is one of the validation suites of [Forge](../..), in `validation/r`; the o
 | Scenarios | Probability-weighted | base R |
 | Variance | Budget vs actual | base R |
 | Breakeven | Unit economics | base R |
+| Value of information | EVPI and each input's value (ADR-083), on Forge's own draws | voi, mgcv |
 
 ### What actually runs
 
-`cargo run --release -- --all` loads the 77 specs in `tests/analytics` and compares Forge with R for 70 of them: Monte Carlo 10 of 12, bootstrap 12 of 12, tornado 7 of 8, sensitivity 6 of 10, decision trees 10 of 10, real options 15 of 15, Bayesian networks 10 of 10. The decision tree runner needs the R package `data.tree` and the Bayesian runner needs `bnlearn`; without them those tests error. The real options validator uses `derivmkts` when it is installed, as a second independent price. `--expected-only` compares decision trees, real options and Bayesian networks with the expected values written in the spec instead of running R, and the summary says so. The other 7 specs are skipped, each with its reason: Forge has no exponential distribution, no elasticity command, and rejects one-point ranges. Real options are compared on price only: Forge's command does not print Greeks. Bootstrap, tornado and sensitivity need a Forge build with machine-readable `--output` (forge PR #27). `variance.yaml`, `breakeven.yaml` and `scenarios.yaml` are Forge models with hand-written expected values, not R comparisons, and the runner does not load them.
+`cargo run --release -- --all` loads the 82 specs in `tests/analytics` and compares Forge with R for 75 of them: Monte Carlo 10 of 12, bootstrap 12 of 12, tornado 7 of 8, sensitivity 6 of 10, decision trees 10 of 10, real options 15 of 15, Bayesian networks 10 of 10, value of information 5 of 5. The decision tree runner needs the R package `data.tree` and the Bayesian runner needs `bnlearn`; without them those tests error. The real options validator uses `derivmkts` when it is installed, as a second independent price. `--expected-only` compares decision trees, real options and Bayesian networks with the expected values written in the spec instead of running R, and the summary says so. The other 7 specs are skipped, each with its reason: Forge has no exponential distribution, no elasticity command, and rejects one-point ranges. Real options are compared on price only: Forge's command does not print Greeks. The value of information runner has Forge write its draws (`forge simulate --draws`) and R read them: the EVPI must equal `voi::evpi`, and each input's value Forge's method written again in R, both within 1e-11 of the largest objective of a draw (R adds in extended precision, and Forge's JSON has 15 significant digits); each input's value must also be within three of its standard errors of `voi::evppi(method = "gam")`. It needs R's `voi`, and `--expected-only` skips it. Bootstrap, tornado and sensitivity need a Forge build with machine-readable `--output` (forge PR #27). `variance.yaml`, `breakeven.yaml` and `scenarios.yaml` are Forge models with hand-written expected values, not R comparisons, and the runner does not load them.
 
 `validators/r/math_validator.R`, `date_validator.R` and `financial_validator.R` run each formula through `forge calculate` and compare the result with R. They need `FORGE_BIN` set (or `forge` on the PATH) and stop with exit code 2 if Forge cannot be found. Where R and Excel differ, the reference is Excel: `ROUND` rounds half away from zero and `NETWORKDAYS` counts both end dates.
 
@@ -95,7 +96,7 @@ cargo run --release -- --all --verbose
 
 ## How It Works
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                         Test Execution                          │
 ├─────────────────────────────────────────────────────────────────┤
@@ -122,7 +123,7 @@ cargo run --release -- --all --verbose
 
 ## Project Structure
 
-```
+```text
 validation/r/
 ├── src/
 │   ├── main.rs           # CLI test runner
@@ -131,6 +132,7 @@ validation/r/
 │   ├── cli_runner.rs     # Forge binary orchestration
 │   ├── r_validator.rs    # R process management
 │   ├── types.rs          # Test specifications
+│   ├── value_of_information.rs # ADR-083's figures against voi
 │   └── stats.rs          # Statistical comparison
 │
 ├── tests/analytics/      # YAML test specifications
@@ -140,6 +142,8 @@ validation/r/
 │   ├── decision_trees.yaml
 │   ├── real_options.yaml
 │   ├── tornado.yaml
+│   ├── value_of_information.yaml
+│   ├── value_of_information/   # its models, files of their own
 │   ├── sensitivity.yaml
 │   ├── scenarios.yaml
 │   ├── variance.yaml
@@ -153,6 +157,7 @@ validation/r/
     ├── real_options_validator.R
     ├── tornado_validator.R
     ├── sensitivity_validator.R
+    ├── value_of_information_validator.R
     ├── distribution_validator.R
     ├── financial_validator.R
     ├── math_validator.R
@@ -199,6 +204,7 @@ tests:
 | KS test | p > 0.05 | Standard significance level |
 
 These tolerances account for:
+
 - Random sampling variation (even with same seed, implementation may differ)
 - Floating-point precision differences
 - Algorithm variations between implementations
