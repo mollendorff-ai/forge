@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog: 
+  - id: AR-VALUE-OF-INFORMATION
+    title: "The architecture pages say how the decision is made on the draws and where it is shown"
+    why: "Filed 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION, ADR-083, built). 09-ANALYSIS-ENGINES.md and the interfaces page (06) say the decision: section and its parts as of the pages' last pass; steps 3 to 5 added --draws, the figures under monte_carlo_results.decision (JSON and YAML), the printed report (decision_print.rs), forge_simulate's and forge-wasm's decision argument (true unless false; a seek and Studio's ranges send false) and Studio's card (studio/decision.js), and the ADR-083 index row names the addenda of steps 1 to 4"
+    acceptance: "The pages and the ADR index say it; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: the addenda of ADR-083 say what to write"
 
 done:
   - id: AR-PAGE-02-DECISION

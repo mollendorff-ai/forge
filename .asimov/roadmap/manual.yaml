@@ -32,6 +32,11 @@ backlog:
     acceptance: "FEATURES.md names nine formats; the extension's README and test name 5.7.0; the VS Code extension job passes"
     model: "Sonnet 5.5, low: lines in three files; the section waits for step 4"
     built_so_far: "2026-11-29: what was ready. FEATURES.md names nine formats, 5.7.0 with decision: and forge upgrade --to 5.7.0's refusal of a group named decision (checked on examples/realestate/realestate_flex.yaml); the extension's README says 5.1.0 to 5.7.0 and forge schema v5.7; its test requires forge-v5.7.0.schema.json, and npm test passes. Touching FEATURES.md made make validate-docs lint all of it, so its 82 old errors are fixed (emphasis with underscores, blank lines around lists, text on four bare fences). Left: the section for decision:, once forge simulate reports it (ADR-083 step 4)"
+  - id: M-VALUE-OF-INFORMATION-PAGE
+    title: "A guide page on what it is worth to find out: decision:, the best choice, EVPI and each input's value"
+    why: "Filed 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION, ADR-083, built). A model with a decision: section (format 5.7.0: maximize: or minimize:, and options that each set inputs) gets, from forge simulate, Studio's simulate card, forge_simulate and REST, each option's mean, the best choice, the expected value of perfect information and what knowing each uncertain input first is worth, with --draws to check it. No guide page or example says so yet: examples/questions/mortgage_or_tfsa.yaml and job_offer.yaml are ADR-083's fixtures, given a decision in a test, and would be the natural first examples"
+    acceptance: "A guide page runs forge simulate on an example with a decision: and explains the report (the options, the best, whether the runner-up is told apart, EVPI, an input's value, the note below 5,000 runs, 'about'); the page's commands are run by validation/repo; the skill and the prompts name decision: where they name expect:"
+    model: "Sonnet 5.5, medium: the figures exist and ADR-083's addenda say what each shows"
 
 done:
   - id: M-AGENT-FIRST-USER
