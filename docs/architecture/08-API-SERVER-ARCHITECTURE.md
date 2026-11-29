@@ -50,7 +50,7 @@ sequenceDiagram
 | `POST /api/v1/export` | `yaml_path`, `excel_path` | `export_core` | `exported`, the paths, `message` |
 | `POST /api/v1/import` | `excel_path`, `yaml_path` | `import_core` | `imported`, the paths, `message` |
 
-Each of the other 18 tools has an endpoint made from the tool list when the server starts, so a new tool gets its endpoint, its line in `GET /`, its name in `features` and its path in the document with nothing else to write (ADR-081):
+Each of the other 19 tools (24 in all, beside the five own endpoints) has an endpoint made from the tool list when the server starts, so a new tool gets its endpoint, its line in `GET /`, its name in `features` and its path in the document with nothing else to write (ADR-081):
 
 | Method and path | Request | Calls | Answer's `data` |
 | --- | --- | --- | --- |
