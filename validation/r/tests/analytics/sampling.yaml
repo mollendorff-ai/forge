@@ -1,0 +1,249 @@
+# Forge's sampling against R, on Forge's own draws
+# Validated by: validators/r/sampling_validator.R (runner: src/sampling.rs)
+#
+# Each test is a model of uncertain inputs that Forge simulates, writing its
+# statistics (-o) and its draws (--draws). R reads the draws and reports:
+#   - for each input, the Kolmogorov-Smirnov test of its draws against its
+#     distribution, with R's pnorm, punif, pbeta and plnorm (the triangular's
+#     closed form; the chi-squared test of the counts for a discrete input);
+#   - under a Latin hypercube, how far each draw is from its stratum (a
+#     discrete input's counts from n times each probability);
+#   - for each correlated pair, the draws' rank and linear correlations;
+#   - the output's mean, standard deviation, extremes and percentiles
+#     (quantile type 7, Excel's PERCENTILE.INC), and each input's rank
+#     correlation with the output (Spearman's, ties at their mean rank).
+#
+# Tolerance:
+#   - each test's p-value at least 0.001;
+#   - Latin hypercube: an input in no correlation has one draw in each of
+#     the n strata, and a discrete input's counts are within 1;
+#   - a pair's rank correlation is the Gaussian copula's, (6/pi) asin(rho/2),
+#     and two normal inputs' linear correlation is rho, each within four
+#     standard errors on Fisher's scale;
+#   - the output's figures and the drivers as R works them out from the same
+#     draws, within 1e-12 of the output's largest value.
+#
+# An input is name, distribution and its parameters as Forge's MC.
+# functions take them: normal (mean, sd), uniform (min, max), triangular
+# and pert (min, mode, max), lognormal (mean, sd of the lognormal itself),
+# discrete (values, probs). Its full name is inputs.<name>. output: is the
+# output's formula (default: the sum of the inputs). sampling: defaults to
+# latin_hypercube, as Forge's does.
+
+_forge_version: "1.0.0"
+_r_validator: "sampling_validator.R"
+
+tests:
+  # MC.Discrete, which the Monte Carlo specs do not draw. A Latin hypercube
+  # of 10,000 draws gives exactly 2,000, 5,000 and 3,000
+  discrete_latin_hypercube:
+    iterations: 10000
+    seed: 42
+    inputs:
+      - name: demand
+        distribution: discrete
+        values: [100, 200, 300]
+        probs: [0.2, 0.5, 0.3]
+
+  # Values out of order, a negative one and zero, drawn at random
+  discrete_unordered_at_random:
+    sampling: monte_carlo
+    iterations: 10000
+    seed: 7
+    inputs:
+      - name: outcome
+        distribution: discrete
+        values: [5, -2, 10, 0]
+        probs: [0.1, 0.4, 0.25, 0.25]
+
+  # A discrete input times a continuous one: the output's rank correlation
+  # with the discrete input has ties, at their mean rank
+  discrete_times_continuous:
+    iterations: 5000
+    seed: 2026
+    inputs:
+      - name: units
+        distribution: discrete
+        values: [1000, 2000, 4000]
+        probs: [0.25, 0.5, 0.25]
+      - name: price
+        distribution: triangular
+        min: 8
+        mode: 10
+        max: 15
+    output: "inputs.units * inputs.price"
+
+  # Every continuous distribution in one model, under Forge's default
+  # sampling: each input one draw in each stratum
+  every_distribution_latin_hypercube:
+    iterations: 10000
+    seed: 42
+    inputs:
+      - name: normal
+        distribution: normal
+        mean: 100
+        sd: 15
+      - name: uniform
+        distribution: uniform
+        min: -5
+        max: 5
+      - name: triangular
+        distribution: triangular
+        min: 10
+        mode: 25
+        max: 60
+      - name: pert
+        distribution: pert
+        min: 0
+        mode: 3
+        max: 12
+      - name: lognormal
+        distribution: lognormal
+        mean: 50
+        sd: 20
+    output: "inputs.normal + inputs.uniform * inputs.triangular - inputs.pert + inputs.lognormal"
+
+  # The same at random
+  every_distribution_at_random:
+    sampling: monte_carlo
+    iterations: 10000
+    seed: 99
+    inputs:
+      - name: normal
+        distribution: normal
+        mean: -20
+        sd: 4
+      - name: uniform
+        distribution: uniform
+        min: 0
+        max: 1
+      - name: triangular
+        distribution: triangular
+        min: 0
+        mode: 9
+        max: 10
+      - name: pert
+        distribution: pert
+        min: 100
+        mode: 110
+        max: 200
+      - name: lognormal
+        distribution: lognormal
+        mean: 1
+        sd: 2
+
+  # The triangular and the PERT at their edges: the mode at the minimum or
+  # the maximum, where the formulas have one side only
+  modes_at_the_edges:
+    iterations: 10000
+    seed: 31337
+    inputs:
+      - name: triangular_low
+        distribution: triangular
+        min: 0
+        mode: 0
+        max: 10
+      - name: triangular_high
+        distribution: triangular
+        min: 0
+        mode: 10
+        max: 10
+      - name: pert_low
+        distribution: pert
+        min: 5
+        mode: 5
+        max: 9
+      - name: pert_high
+        distribution: pert
+        min: 5
+        mode: 9
+        max: 9
+
+  # Two normal inputs correlated 0.7: a Gaussian copula of normal inputs is
+  # a bivariate normal, so the linear correlation is 0.7 and the rank
+  # correlation (6/pi) asin(0.35) = 0.683
+  correlated_normals:
+    iterations: 50000
+    seed: 42
+    inputs:
+      - name: revenue
+        distribution: normal
+        mean: 1000
+        sd: 100
+      - name: cost
+        distribution: normal
+        mean: 600
+        sd: 80
+    correlations:
+      - variables: [revenue, cost]
+        coefficient: 0.7
+    output: "inputs.revenue - inputs.cost"
+
+  # A negative correlation, drawn at random
+  negatively_correlated_at_random:
+    sampling: monte_carlo
+    iterations: 50000
+    seed: 11
+    inputs:
+      - name: crop
+        distribution: normal
+        mean: 100
+        sd: 20
+      - name: price
+        distribution: normal
+        mean: 5
+        sd: 1
+    correlations:
+      - variables: [crop, price]
+        coefficient: -0.5
+    output: "inputs.crop * inputs.price"
+
+  # Skewed inputs correlated 0.6 keep their own distributions, and an input
+  # in no correlation keeps its Latin hypercube strata
+  correlated_skewed_inputs:
+    iterations: 50000
+    seed: 5
+    inputs:
+      - name: duration
+        distribution: triangular
+        min: 10
+        mode: 12
+        max: 30
+      - name: rate
+        distribution: lognormal
+        mean: 80
+        sd: 30
+      - name: overhead
+        distribution: pert
+        min: 1000
+        mode: 1500
+        max: 4000
+    correlations:
+      - variables: [duration, rate]
+        coefficient: 0.6
+    output: "inputs.duration * inputs.rate + inputs.overhead"
+
+  # Three inputs correlated in pairs: the Cholesky factor of a 3 by 3 matrix
+  three_correlated_inputs:
+    iterations: 50000
+    seed: 424242
+    inputs:
+      - name: a
+        distribution: normal
+        mean: 0
+        sd: 1
+      - name: b
+        distribution: normal
+        mean: 10
+        sd: 2
+      - name: c
+        distribution: normal
+        mean: -5
+        sd: 3
+    correlations:
+      - variables: [a, b]
+        coefficient: 0.5
+      - variables: [b, c]
+        coefficient: 0.3
+      - variables: [a, c]
+        coefficient: -0.2
