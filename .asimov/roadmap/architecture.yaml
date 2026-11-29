@@ -23,7 +23,7 @@ done:
     why: "Filed 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION): ADR-083's status line now says step 1 of its 'What is built, in order' is built (model format 5.7.0, decision:, and the best choice with EVPI on the simulation's draws), with an addendum, and steps 2 to 6 not yet. docs/architecture/README.md still says 'Accepted (2026-11-29); nothing built yet'. validation/repo's status check passes, since both start with Accepted and the ADR still has steps not yet built"
     acceptance: "The index's status of ADR-083 says what the ADR's status line says"
     model: "Haiku 5.5, low: one line of the index"
-    built: "2026-11-29: the index says ADR-083's step 1 is built, with its addendum, and steps 2 to 6 not yet"
+    built: "2026-11-29: the index says ADR-083's steps 1 and 2 are built, with their addenda, and steps 3 to 6 not yet (step 2 merged while this was in review)"
   - id: AR-ADR-082-INDEX-STATUS
     title: "The ADR index gives ADR-082 as 'nothing built yet'; steps 1 to 3 are built"
     why: "Found 2026-11-28 by the features lane (F-INSIGHTS, step 1): ADR-082's status line now says steps 1 to 3 of its 'What is built, in order' are built, with an addendum for each, and docs/architecture/README.md still says 'Accepted (2026-11-28); nothing built yet'. validation/repo's status check passes (both start Accepted, neither says 'not yet'), so nothing catches it"
