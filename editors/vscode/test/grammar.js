@@ -17,6 +17,28 @@ const VSCODE_COMMIT = 'a247f16f7b7f6e4d56ecf883b442763e19eec096';
 const GRAMMARS = ['yaml', 'yaml-1.0', 'yaml-1.1', 'yaml-1.2', 'yaml-1.3', 'yaml-embedded'];
 const root = path.resolve(__dirname, '../../..');
 
+// raw.githubusercontent.com answers 429 when a CI runner's address has asked
+// too often, and 5xx now and then: wait as it says (Retry-After), or 5, 10,
+// 20 and 40 seconds, and try again, five tries in all. Any other answer fails.
+async function download(url, tries = 5, wait = (s) => new Promise((r) => setTimeout(r, s * 1000))) {
+  for (let attempt = 1; ; attempt++) {
+    let res, failure;
+    try {
+      res = await fetch(url);
+      if (res.ok) return await res.text();
+      failure = `${url}: ${res.status}`;
+    } catch (e) {
+      failure = `${url}: ${e.message}`;
+    }
+    const again = !res || res.status === 429 || res.status >= 500;
+    if (!again || attempt >= tries) throw new Error(failure);
+    const after = Number(res && res.headers.get('retry-after'));
+    const seconds = after > 0 ? Math.min(after, 60) : 5 * 2 ** (attempt - 1);
+    console.error(`${failure}; trying again in ${seconds} s (${attempt} of ${tries})`);
+    await wait(seconds);
+  }
+}
+
 async function yamlGrammars() {
   const dir = process.env.YAML_GRAMMARS || path.join(__dirname, '../.cache', VSCODE_COMMIT);
   fs.mkdirSync(dir, { recursive: true });
@@ -25,9 +47,7 @@ async function yamlGrammars() {
     const file = path.join(dir, `${name}.tmLanguage.json`);
     if (!fs.existsSync(file)) {
       const url = `https://raw.githubusercontent.com/microsoft/vscode/${VSCODE_COMMIT}/extensions/yaml/syntaxes/${name}.tmLanguage.json`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`${url}: ${res.status}`);
-      fs.writeFileSync(file, await res.text());
+      fs.writeFileSync(file, await download(url));
     }
     const g = JSON.parse(fs.readFileSync(file, 'utf8'));
     out[g.scopeName] = g;

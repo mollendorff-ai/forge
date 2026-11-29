@@ -72,7 +72,8 @@ mod tests {
         // push and pull_request each list the paths that start CI
         let ci = read(".github/workflows/ci.yml");
         let head = ci.split("\nconcurrency:").next().unwrap_or_default();
-        for path in ["docs/**", "**/*.md", "skills/**"] {
+        // A roadmap-only change too: its lanes check holds every roadmap
+        for path in ["docs/**", "**/*.md", "skills/**", ".asimov/**"] {
             assert_eq!(
                 head.matches(&format!("      - '{path}'\n")).count(),
                 2,
