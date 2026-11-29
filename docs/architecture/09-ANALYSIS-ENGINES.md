@@ -116,6 +116,14 @@ flowchart LR
 
 The game theory is checked against Gambit (equilibria), the axelrod library (tournaments), egttools (dynamics) and R (closed forms, games of many players) in `validation/games/`.
 
+## Insights: the checks that run on the cores
+
+`forge insights` is not an engine of its own. `insights_core` (`src/cli/commands/insights/`) calls the cores of the other analysis commands, with bounds, and lists what is surprising (ADR-082). A file for each of its five checks: `break_even.rs` (an output near zero for a small move of an input), `turning.rs` (a worst point near the plan), `mean.rs` (the simulated mean is not the plan), `borrowed.rs` (a driver's sign is borrowed from a correlation) and `equilibrium.rs` (a game's equilibrium); `sweep.rs` runs the sweeps they share and `folder.rs` picks the models of a folder.
+
+- **What each finding's command is.** Every finding carries the command of the core it came from (`forge break-even`, `forge sensitivity`, `forge simulate`, `forge game`), as printed, so the reader reruns the figure with the command itself and gets the same number.
+- **A ceiling.** The sweeps and the break-even searches of one file stop at 5,000 calculations (`CALCULATIONS`); what is left out is listed under `not_checked`. Each threshold is a named constant in `mod.rs`, and the answer gives it.
+- **Surfaces.** The command (`-o insights.json`), the `forge_insights` MCP tool, its REST endpoint, `insights` in forge-wasm and Studio's Analyze card (`studio/insights.js`) all call the one function.
+
 ## Adding an engine
 
 [10](10-EXTENDING-FORGE.md#add-an-analysis-engine) has the checklist. Choose the kind first: if the engine's numbers should follow the model's inputs, make it recalculating (a closure over `ArrayCalculator`, as Monte Carlo does) or a cell of the order (as games are), not a section of literal numbers.

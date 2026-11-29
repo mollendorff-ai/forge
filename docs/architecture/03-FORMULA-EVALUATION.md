@@ -149,7 +149,7 @@ Error: Formula evaluation error: 1 formula failed:
   - year.total (uses months.interest)
 ```
 
-- `errors.rs` (`locate_error`) adds the cell's name, the row (one-based) and the formula to an evaluation error.
+- `errors.rs` (`locate_error`) adds the cell's name, the row (one-based) and the formula to an evaluation error. The formula is quoted to its first 200 characters, counted in characters, and the error says how many it left out (`... (100 more characters)`), so a formula nested 100,000 deep does not make an error of 196 KB.
 - A failed or skipped cell gets no value, so nothing can read a stale number from it.
 - `Outcome::report` sorts the failures and the skipped cells by name, so the report is the same on every run.
 - A cycle, uneven columns in a table with row formulas, and an included file that fails stop the calculation before any cell is evaluated: there is no order to follow.
