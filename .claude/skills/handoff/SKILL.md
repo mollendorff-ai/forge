@@ -72,3 +72,13 @@ roadmap or the sessions page: move it there first.
 
 If the user wants the prompt kept, write it to the scratchpad directory and
 give the full path. Do not commit it unless asked.
+
+## 5. Recommend the model and effort to run the handoff
+
+End your reply with one line: **the model and effort to run the handoff prompt with, and why**, in a few words. Choose for what the new session does first, not for the session you are leaving. Where the project has a way of naming them (Forge's `AGENTS.md` asks for a model and an effort for each proposed step), use it; otherwise:
+
+- **Sonnet, low**: it reads the lane's roadmap, checks whether a blocker has lifted and, if not, says so; or the next item is a contained, mechanical change.
+- **Sonnet, medium**: a contained change with tests to write.
+- **Opus, medium or high**: judging results against reference figures, designing prompts or experiments, or work where a wrong answer is costly (an engine answer, a large gate).
+
+If the first step is a lookup and a later one is heavy, say so: start light and name the step that needs more. Do not repeat the per-item models of "Next": this line is for the session as a whole.
