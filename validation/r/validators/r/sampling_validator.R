@@ -81,8 +81,10 @@ cdf_of <- function(input) {
 #     between the i-th smallest draw's cumulative probability and the middle
 #     of the i-th stratum, (i - 1/2) / n. A Latin hypercube puts one draw in
 #     each stratum, so it is at most 1/2. For a discrete input, the largest
-#     distance between a value's count and n times its probability: a Latin
-#     hypercube's counts are within 1 of it.
+#     distance between the count of draws at or below each value, in the
+#     values' written order (Forge's), and n times its cumulative
+#     probability: a Latin hypercube's are within 1. (A middle value's own
+#     count, the difference of two of them, can be off by up to 2.)
 #   off_support: draws that are not among a discrete input's values, or a
 #     continuous input's draws outside its distribution's support.
 #   with_output: the rank correlation (Spearman's, ties at their mean rank)
@@ -94,13 +96,12 @@ input_report <- function(input, x, y) {
     values <- input$values
     probs <- input$probs
     counts <- vapply(values, function(v) sum(x == v), numeric(1))
-    expected <- n * probs
     test <- suppressWarnings(chisq.test(counts, p = probs))
     return(list(
       name = input$name,
       n = n,
       p_value = test$p.value,
-      strata = max(abs(counts - expected)),
+      strata = max(abs(cumsum(counts) - n * cumsum(probs))),
       off_support = n - sum(counts),
       with_output = with_output
     ))

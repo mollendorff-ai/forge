@@ -14,8 +14,9 @@
 //!   (the chi-squared test of the counts, for a discrete input), at
 //!   [`ALPHA`].
 //! - Under a Latin hypercube, an input in no correlation has one draw in
-//!   each of the n strata of probability 1/n; a discrete input's counts are
-//!   then within 1 of n times each probability.
+//!   each of the n strata of probability 1/n; a discrete input's count of
+//!   draws up to each value, in the values' order, is then within 1 of n
+//!   times its cumulative probability.
 //! - A correlated pair's rank correlation must be the Gaussian copula's,
 //!   (6/π) asin(ρ/2), and two normal inputs' linear correlation ρ, each
 //!   within [`STANDARD_ERRORS`] of its standard error on Fisher's scale.
@@ -280,7 +281,7 @@ fn input_problems(report: &Json, distribution: &str, stratified: bool) -> Vec<St
     let (most, what) = if distribution == "discrete" {
         (
             1.0,
-            "a count is further than 1 from n times its probability",
+            "a cumulative count is further than 1 from n times its cumulative probability",
         )
     } else {
         (0.5, "a draw is outside its stratum")
@@ -719,8 +720,8 @@ mod tests {
             problems_of(alone, &lhs),
             [
                 "inputs.a: not a Latin hypercube, a draw is outside its stratum (0.6)",
-                "inputs.b: not a Latin hypercube, a count is further than 1 from n times its \
-                 probability (1.5)",
+                "inputs.b: not a Latin hypercube, a cumulative count is further than 1 from n \
+                 times its cumulative probability (1.5)",
             ]
         );
         let at_random = format!("    sampling: monte_carlo\n{alone}");

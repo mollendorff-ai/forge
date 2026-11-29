@@ -16,7 +16,9 @@
 # Tolerance:
 #   - each test's p-value at least 0.001;
 #   - Latin hypercube: an input in no correlation has one draw in each of
-#     the n strata, and a discrete input's counts are within 1;
+#     the n strata, and a discrete input's count of draws up to each value
+#     (in the values' order) is within 1 of n times its cumulative
+#     probability;
 #   - a pair's rank correlation is the Gaussian copula's, (6/pi) asin(rho/2),
 #     and two normal inputs' linear correlation is rho, each within four
 #     standard errors on Fisher's scale;
@@ -44,6 +46,17 @@ tests:
         distribution: discrete
         values: [100, 200, 300]
         probs: [0.2, 0.5, 0.3]
+
+  # Probabilities whose n p are not whole numbers: a middle value's count
+  # may be up to 2 from n p, each cumulative count only 1 from n c
+  discrete_fractional_counts:
+    iterations: 997
+    seed: 358
+    inputs:
+      - name: grade
+        distribution: discrete
+        values: [1, 2, 3, 4]
+        probs: [0.1234, 0.4321, 0.2222, 0.2223]
 
   # Values out of order, a negative one and zero, drawn at random
   discrete_unordered_at_random:
