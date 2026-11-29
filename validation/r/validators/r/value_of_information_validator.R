@@ -39,7 +39,8 @@ groups_of <- function(x) {
   n <- length(x)
   values <- sort(unique(x))
   if (length(values) <= GROUPS) {
-    groups <- split(seq_len(n), factor(x, levels = values))
+    # By the value itself, not its text, which keeps 15 digits
+    groups <- split(seq_len(n), match(x, values))
     return(list(groups = unname(groups), grouped_by = "value"))
   }
   sizes <- diff(floor((0:GROUPS) * n / GROUPS))
@@ -74,7 +75,8 @@ cross_fitted <- function(x, nb) {
 # voi's regression estimate. An input of a few values is a factor in the
 # regression: a smoother of a few values is not defined.
 gam_value <- function(nb, draws, input, grouped_by) {
-  inputs <- data.frame(x = draws[[input]])
+  x <- draws[[input]]
+  inputs <- data.frame(x = if (grouped_by == "value") match(x, sort(unique(x))) else x)
   formula <- if (grouped_by == "value") "factor(x)" else NULL
   args <- list(outputs = nb, inputs = inputs, pars = "x", method = "gam")
   if (!is.null(formula)) args$gam_formula <- formula

@@ -152,6 +152,34 @@ pub fn problems(decision: &Json, r: &Json) -> Vec<String> {
     problems
 }
 
+/// Where Forge's lists of inputs differ from the spec's: `inputs` (those
+/// valued, largest first), `not_read` and `not_checked`, each when the spec
+/// gives it
+#[must_use]
+pub fn listed_problems(raw: &yaml_serde::Value, decision: &Json) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (key, forge) in [
+        ("inputs", decision["inputs"]["values"].clone()),
+        ("not_read", decision["inputs"]["not_read"].clone()),
+        ("not_checked", decision["inputs"]["not_checked"].clone()),
+    ] {
+        let Some(expected) = raw.get(key) else {
+            continue;
+        };
+        let expected = serde_json::to_value(expected).unwrap_or_default();
+        let forge: Vec<Json> = forge
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|item| item.get("input").cloned().unwrap_or_else(|| item.clone()))
+            .collect();
+        if Json::Array(forge.clone()) != expected {
+            problems.push(format!("{key}: Forge has {forge:?}, the spec {expected}"));
+        }
+    }
+    problems
+}
+
 /// Runs the spec: Forge's figures and draws, then R's on those draws
 #[must_use]
 pub fn run(spec: &AnalyticsTestSpec, env: &Env) -> TestResult {
@@ -197,7 +225,11 @@ pub fn run(spec: &AnalyticsTestSpec, env: &Env) -> TestResult {
     match decided {
         Ok((decision, r)) => verdict(
             spec,
-            &problems(&decision, &r),
+            &[
+                listed_problems(&spec.raw, &decision),
+                problems(&decision, &r),
+            ]
+            .concat(),
             &format!(
                 "EVPI {} and {} inputs' values as R has them",
                 decision["evpi"]["value"],
@@ -321,6 +353,26 @@ mod tests {
                 "runs: Forge 1000, R NaN, apart by more than 1.0e-11",
                 "EVPI (voi::evpi): Forge 1500, R NaN, apart by more than 1.0e-11",
                 "Forge valued 2 inputs and R 0",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_inputs_forge_values_are_those_the_spec_lists() {
+        let mut d = decision();
+        d["inputs"]["not_read"] = json!(["stall.rain"]);
+        d["inputs"]["not_checked"] = json!([]);
+        let spec =
+            raw("inputs: [stall.weather, stall.cost]\nnot_read: [stall.rain]\nnot_checked: []");
+        assert_eq!(listed_problems(&spec, &d), Vec::<String>::new());
+        assert_eq!(listed_problems(&raw("name: x"), &d), Vec::<String>::new());
+        let wrong = raw("inputs: [stall.cost]\nnot_read: []");
+        assert_eq!(
+            listed_problems(&wrong, &d),
+            [
+                "inputs: Forge has [String(\"stall.weather\"), String(\"stall.cost\")], the spec \
+                 [\"stall.cost\"]",
+                "not_read: Forge has [String(\"stall.rain\")], the spec []",
             ]
         );
     }

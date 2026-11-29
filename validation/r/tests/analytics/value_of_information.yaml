@@ -24,6 +24,9 @@ tests:
   # against -2,000, EVPI 1,500, the weather's value 1,500 and the common
   # cost's 0
   stall_by_hand:
+    inputs: [stall.weather, stall.cost]
+    not_read: []
+    not_checked: []
     model: |
       _forge_version: "5.7.0"
       stall:
@@ -48,10 +51,41 @@ tests:
           open: {}
           closed: {scalars: {stall.open: 0}}
 
+  # The stall as a cost to make lowest: closed is best, and in a bad summer
+  # open is lower by 3,000, so knowing first saves 1,500
+  stall_minimize:
+    inputs: [stall.weather, stall.cost]
+    model: |
+      _forge_version: "5.7.0"
+      stall:
+        open: 1
+        weather:
+          value: 0.45
+          formula: "=MC.Discrete({0.3, 0.6}, {0.5, 0.5})"
+        cost:
+          value: 1
+          formula: "=MC.Uniform(0.9, 1.1)"
+      season:
+        profit: {formula: "=stall.open * (30000 * stall.weather - 12000) - 2000 * stall.cost"}
+      monte_carlo:
+        iterations: 1000
+        seed: 8
+        sampling: latin_hypercube
+        outputs:
+          - variable: season.profit
+      decision:
+        minimize: season.profit
+        options:
+          open: {}
+          closed: {scalars: {stall.open: 0}}
+
   # Demand decides; a survey the profit does not read is correlated 0.8 with
   # demand; a common cost; rain joined to nothing (not valued); a column of
   # shocks (not checked)
   four_inputs:
+    inputs: [plan.demand, plan.survey, plan.cost]
+    not_read: [plan.rain]
+    not_checked: [t.shock]
     model: |
       _forge_version: "5.7.0"
       plan:
@@ -91,6 +125,8 @@ tests:
   # The mortgage or the TFSA: one uncertain input, the fund's return, so its
   # value is about the EVPI
   mortgage_or_tfsa:
+    inputs: [tfsa.yearly_return]
+    not_read: []
     example: examples/questions/mortgage_or_tfsa.yaml
     replace:
       - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']
@@ -111,6 +147,7 @@ tests:
   # draws in 100, pays the options more; the exit is grouped by its four
   # values and keeps all of the EVPI
   job_offer_rare_exit:
+    inputs: [company.exit_value, company.dilution]
     example: examples/questions/job_offer.yaml
     replace:
       - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']

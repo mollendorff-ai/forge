@@ -166,5 +166,15 @@ mod tests {
             super::super::simulate(c, &path, options, nowhere, false)
         });
         assert!(result.is_err());
+        // A model with no decision has no draws to write
+        std::fs::write(&path, STALL.split("decision:").next().unwrap_or_default()).unwrap();
+        let only_draws = (None, Some(csv));
+        let (result, _) = crate::cli::console::capture(|c| {
+            super::super::simulate(c, &path, options, only_draws, false)
+        });
+        assert!(
+            result.is_err_and(|e| e.to_string().contains("no decision: section")),
+            "--draws without a decision"
+        );
     }
 }
