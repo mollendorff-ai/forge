@@ -260,3 +260,9 @@ The printed report, the YAML of `-o`, the MCP tool, REST and forge-wasm give the
 - **"About"** is a figure to three significant digits (1,500.4 is about 1,500), since the draws give no more; nothing is printed as a bound.
 - **The YAML** has the JSON's keys under `monte_carlo_results.decision`, rounded as the other results are (the JSON keeps its 15 digits, which `validation/r` reads).
 - **The tools.** `forge_simulate` (and REST, which serves it) takes `decision`, true unless sent false; forge-wasm's `simulate` takes the same, and refuses a value that is not true or false. Studio's ranges (`bandScheduler`) send `decision: false`. The tool's description and field docs were shortened to keep `tools/list` under 28,000 bytes (T3-MCP-TOKENS).
+
+## Addendum (2026-11-29): steps 5 and 6 as built
+
+Studio's simulate card draws the decision (`studio/decision.js`, called from `drawSim`; `studio/app.js` stays at its 1,500 lines): the options with their means and shares, the best and whether the runner-up is told apart, the EVPI, each input's value largest first as "about" figures, the inputs not read and the columns not valued, and the note below 5,000 runs. The same code as the report's, in JavaScript, with three significant digits by `toPrecision`, since Studio holds no calculation code. `studio/tests/decision.mjs` opens the summer stall (`studio/tests/decision/stall.yaml`) by a link after the `#`, runs the simulation and compares every figure with the tool's answer at the same runs and seed, and the stall's figures by hand; the same model with no decision has none of it. A seek and Studio's ranges (`bandScheduler`) send `decision: false`, as decision 6 has it.
+
+The guide page is filed for the manual lane (`M-VALUE-OF-INFORMATION-PAGE`) and the architecture pages for the architecture lane (`AR-VALUE-OF-INFORMATION`). The item is done.
