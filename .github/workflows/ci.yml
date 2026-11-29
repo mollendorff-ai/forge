@@ -408,6 +408,10 @@ jobs:
         working-directory: studio
         run: node tests/uncertain.mjs ../studio-site ../forge-wasm/expected.json
 
+      - name: A decision on the simulate card is forge simulate's, with its value of information
+        working-directory: studio
+        run: node tests/decision.mjs ../studio-site
+
       - name: A link carries a model after the #, opens with forge calculate's numbers, and sends the server none of it
         working-directory: studio
         run: node tests/link.mjs ../studio-site ../forge-wasm/expected.json
