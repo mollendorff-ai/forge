@@ -9,9 +9,11 @@ use crate::monte_carlo::{MonteCarloConfig, MonteCarloEngine};
 use crate::parser;
 use colored::Colorize;
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 mod decision;
+mod draws;
 mod iteration;
 mod outputs;
 mod print;
@@ -134,7 +136,7 @@ pub fn simulate(
     c: &mut Console<'_>,
     file: &Path,
     options: SimulateOptions<'_>,
-    output_file: Option<PathBuf>,
+    (output_file, draws_file): (Option<PathBuf>, Option<PathBuf>),
     verbose: bool,
 ) -> ForgeResult<()> {
     outln!(c, "{}", "🎲 Forge - Monte Carlo Simulation".bold().green());
@@ -165,6 +167,16 @@ pub fn simulate(
 
     if let Some(output_path) = output_file {
         write_simulation_output(c, &result, &output_path)?;
+    }
+    if let Some(draws_path) = draws_file {
+        fs::write(&draws_path, draws::draws_csv(&result)?).map_err(ForgeError::Io)?;
+        outln!(
+            c,
+            "{}",
+            format!("💾 Draws written to {}", draws_path.display())
+                .bold()
+                .green()
+        );
     }
 
     outln!(c, "{}", "✅ Simulation complete".bold().green());
@@ -372,7 +384,8 @@ scenarios:
             ..SimulateOptions::default()
         };
         let json = dir.path().join("o.json");
-        let (result, printed) = capture(|c| simulate(c, &path, options, Some(json.clone()), true));
+        let (result, printed) =
+            capture(|c| simulate(c, &path, options, (Some(json.clone()), None), true));
         result.unwrap();
         for line in [
             "   Scenario: known_x\n",
@@ -395,14 +408,21 @@ scenarios:
             "u.yaml",
             &SCENARIO_MODEL.replace("  seed: 3\n", ""),
         );
-        let (result, printed) =
-            capture(|c| simulate(c, &unseeded, SimulateOptions::default(), None, false));
+        let (result, printed) = capture(|c| {
+            simulate(
+                c,
+                &unseeded,
+                SimulateOptions::default(),
+                (None, None),
+                false,
+            )
+        });
         result.unwrap();
         for absent in ["Scenario:", "Running simulation", "Seed:"] {
             assert!(!printed.out.contains(absent), "{absent}\n{printed:?}");
         }
         let nowhere = dir.path().join("nodir").join("o.json");
-        let (result, _) = capture(|c| simulate(c, &path, options, Some(nowhere), false));
+        let (result, _) = capture(|c| simulate(c, &path, options, (Some(nowhere), None), false));
         assert_eq!(
             result.unwrap_err().to_string(),
             "IO error: No such file or directory (os error 2)"
@@ -732,7 +752,7 @@ scenarios:
     /// (an in-process run may see a terminal, which a piped binary did not)
     fn printed(options: SimulateOptions<'_>) -> ForgeResult<String> {
         let (result, printed) =
-            capture(|c| simulate(c, Path::new(BAGEL_SIMULATE), options, None, false));
+            capture(|c| simulate(c, Path::new(BAGEL_SIMULATE), options, (None, None), false));
         result.map(|()| printed.out)
     }
 

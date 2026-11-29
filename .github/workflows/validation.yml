@@ -156,8 +156,12 @@ jobs:
         timeout-minutes: 180
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends r-base-core r-base-dev r-cran-jsonlite r-cran-boot r-cran-mvtnorm
-          sudo Rscript -e 'install.packages(c("data.tree", "mc2d", "derivmkts"), repos = "https://cloud.r-project.org", Ncpus = 4)'
+          # voi (ADR-083's value of information) needs mgcv, earth, posterior,
+          # ggplot2, gridExtra and progress, which Ubuntu has, and dbarts, which
+          # it has not: CRAN builds only voi and dbarts
+          sudo apt-get install -y --no-install-recommends r-base-core r-base-dev r-cran-jsonlite r-cran-boot r-cran-mvtnorm r-cran-mgcv r-cran-earth r-cran-posterior r-cran-ggplot2 r-cran-gridextra r-cran-progress
+          sudo Rscript -e 'install.packages(c("data.tree", "mc2d", "derivmkts", "voi"), repos = "https://cloud.r-project.org", Ncpus = 4)'
+          Rscript -e 'library(voi); cat("voi", as.character(packageVersion("voi")), "\n")'
           # The current bnlearn needs R 4.4; Ubuntu 24.04 has R 4.3, so use an older release.
           sudo Rscript -e 'for (v in c("4.9.4", "4.9.3", "4.9.2", "4.9.1", "4.9", "4.8.3")) { if (!requireNamespace("bnlearn", quietly = TRUE)) try(install.packages(paste0("https://cloud.r-project.org/src/contrib/Archive/bnlearn/bnlearn_", v, ".tar.gz"), repos = NULL, type = "source")) }; library(bnlearn); cat("bnlearn", as.character(packageVersion("bnlearn")), "\n")'
       - name: Build Forge

@@ -44,7 +44,7 @@ How an agent's session works on Forge: where it starts, how it commits, what CI 
 - A release is the engine lane's to make, by `docs/MAINTAINING.md`. The session decides when, without asking: a fix for a wrong answer is released at once (it restarts the two weeks of `docs/STABILITY.md`), other changes when enough has gathered that a user would notice.
 - Bring `main` in with a merge (`git fetch origin main && git merge origin/main`), never a rebase, and never force-push.
 - Two pull requests that each move items to `done:` in the same roadmap conflict once the first merges, and other lanes append to your backlog meanwhile. Resolve by keeping every item from both sides, each in the list it now belongs to, then check that the roadmap parses and `cargo test -p mollendorff-forge-repo -- lanes` passes.
-- `main` moves while CI runs: check `git rev-list --count HEAD..origin/main` before merging, and merge with `expectedHeadSha` and the merge method.
+- `main` moves while CI runs: check `git rev-list --count HEAD..origin/main` before merging, and merge with `expectedHeadSha` and the merge method. The GitHub MCP merge refuses a short sha: give the full 40 characters (`git rev-parse HEAD`).
 - A completed check suite is not a green one: read each check run's conclusion. Two skipped jobs on a pull request are normal. The maintainer may merge before CI ends: check `main`'s own run on the merge commit.
 - Subscribe to a pull request's activity once `create_pull_request` has returned its number, then end the turn rather than polling.
 - A Dependabot bump of a crate that `Cargo.toml` also names in its wasm32-only section leaves that entry behind, which gives two versions of the crate: bump both.

@@ -1,0 +1,68 @@
+# The value of information against R (ADR-083, decision 8)
+# Validated by: validators/r/value_of_information_validator.R
+#
+# Each test is simulated by Forge, which writes its decision (-o) and its
+# draws (--draws). R reads the draws and works out on them:
+#   - the EVPI, with voi::evpi: the same arithmetic as Forge's;
+#   - each input's value by cross-fitted groups, Forge's method written
+#     again in R: the same arithmetic again;
+#   - each input's value by voi::evppi(method = "gam"), another estimator
+#     (an input of 20 values or fewer as a factor).
+#
+# Tolerance: the same arithmetic within 1e-11 of the largest objective of a
+# draw (R's mean adds in extended precision, and Forge's JSON has 15
+# significant digits); the GAM within three of Forge's standard errors.
+#
+# A test gives its model as example: (a file, from the repository's root),
+# with replace: pairs and append_file: (a file added at its end). The
+# models are files of their own, in value_of_information/, so that their
+# formulas are read as formulas wherever the repository's YAML is.
+
+_forge_version: "1.0.0"
+_r_validator: "value_of_information_validator.R"
+
+tests:
+  # The summer stall, small enough to solve by hand: open best at -500
+  # against -2,000, EVPI 1,500, the weather's value 1,500 and the common
+  # cost's 0
+  stall_by_hand:
+    inputs: [stall.weather, stall.cost]
+    not_read: []
+    not_checked: []
+    example: validation/r/tests/analytics/value_of_information/stall.yaml
+
+  # The stall as a cost to make lowest: closed is best, and in a bad summer
+  # open is lower by 3,000, so knowing first saves 1,500
+  stall_minimize:
+    inputs: [stall.weather, stall.cost]
+    example: validation/r/tests/analytics/value_of_information/stall_minimize.yaml
+
+  # Demand decides; a survey the profit does not read is correlated 0.8 with
+  # demand; a common cost; rain joined to nothing (not valued); a column of
+  # shocks (not checked)
+  four_inputs:
+    inputs: [plan.demand, plan.survey, plan.cost]
+    not_read: [plan.rain]
+    not_checked: [t.shock]
+    example: validation/r/tests/analytics/value_of_information/four_inputs.yaml
+
+  # The mortgage or the TFSA: one uncertain input, the fund's return, so its
+  # value is about the EVPI
+  mortgage_or_tfsa:
+    inputs: [tfsa.yearly_return]
+    not_read: []
+    example: examples/questions/mortgage_or_tfsa.yaml
+    replace:
+      - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']
+    append_file: validation/r/tests/analytics/value_of_information/mortgage_or_tfsa_decision.yaml
+
+  # The job offer with a salary gap of 150,000: only the largest exit, 3
+  # draws in 100, pays the options more; the exit is grouped by its four
+  # values and keeps all of the EVPI
+  job_offer_rare_exit:
+    inputs: [company.exit_value, company.dilution]
+    example: examples/questions/job_offer.yaml
+    replace:
+      - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']
+      - ["salary_gap: 25000 ", "salary_gap: 150000"]
+    append_file: validation/r/tests/analytics/value_of_information/job_offer_decision.yaml
