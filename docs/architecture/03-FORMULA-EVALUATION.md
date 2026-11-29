@@ -49,7 +49,7 @@ The three entry points differ only in which failures fail the answer:
 | --- | --- | --- |
 | `calculate_all` | Any cell fails | `calculate`, `validate`, export, most commands |
 | `calculate_scalar(name)` | `name` failed or reads a failed cell | goal seek, break-even, sensitivity, tornado: a search can pass through inputs where an output it does not ask for has no answer |
-| `calculate_outputs(scalars, columns)` | One of the outputs failed or reads a failed cell | each iteration of `forge simulate --seek` (a plain `forge simulate` uses `calculate_all`) |
+| `calculate_outputs(scalars, columns)` | One of the outputs failed or reads a failed cell | each iteration of `forge simulate --seek`, and each option's calculation at each draw when a model has a `decision:` (`simulate/decision.rs`, through `evaluate_iteration`); a simulation's own iterations use `calculate_all` |
 
 Every method still calculates every cell: the difference is only in what is reported. When no cell failed, each also checks every `format:` against its value, and a mismatch fails the answer.
 

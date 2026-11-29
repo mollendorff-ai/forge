@@ -107,14 +107,14 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 
 | Module | Owns | Start at | Decisions |
 | --- | --- | --- | --- |
-| `types` | The model in memory: `ParsedModel`, `Table`, `Column`, `ColumnValue`, `Variable`, `Metadata`, `Scenario`, `Include`; how a scenario or a simulation sets an input (`types/overrides.rs`) | `src/types.rs` | ADR-051, ADR-059 |
-| `parser` | YAML text to `ParsedModel`: the schema check, merge keys refused, multi-document files, includes, periods, `expect:` | `src/parser/mod.rs` (`parse_model`) | ADR-014, ADR-051, ADR-052, ADR-053, ADR-071, ADR-072 |
+| `types` | The model in memory: `ParsedModel`, `Table`, `Column`, `ColumnValue`, `Variable`, `Metadata`, `Scenario`, `Include`; how a scenario or a simulation sets an input (`types/overrides.rs`); a decision and its options (`types/decision.rs`) | `src/types.rs` | ADR-051, ADR-059, ADR-083 |
+| `parser` | YAML text to `ParsedModel`: the schema check, merge keys refused, multi-document files, includes, periods, `expect:`, `decision:` (`parser/decision.rs`) | `src/parser/mod.rs` (`parse_model`) | ADR-014, ADR-051, ADR-052, ADR-053, ADR-071, ADR-072, ADR-083 |
 | `core` | The calculator (`core::array_calculator`), number precision (`core::precision`), unit checks (`core::unit_validator`) | `src/core/array_calculator/mod.rs` (`ArrayCalculator`) | ADR-058, ADR-065, ADR-066 |
 | `functions` | The function registry: name, category, syntax, description of every function | `src/functions/definitions.rs` | ADR-013, ADR-015 |
 | `writer` | Writing results into the model file, editing its text in place and checking nothing else changed | `src/writer/mod.rs` (`write_calculated_results`) | ADR-051 |
 | `edit` | Changing a model's text on request (set an input's value or a formula, add or delete an element, rename a name and every name that reads it, make an input uncertain or certain again) through yaml-edit's lossless tree, kept only if the model reads back valid with that change and nothing else; shared by `forge edit`, `forge_edit` and forge-wasm's `edit` | `src/edit/mod.rs` (`edit_files`) | ADR-075 |
 | `error` | `ForgeError` and `ForgeResult`, used everywhere | `src/error.rs` | |
-| `monte_carlo` | Distributions, sampling (Monte Carlo, Latin hypercube), correlation, statistics, drivers, the simulation's workbook | `src/monte_carlo/engine.rs` | ADR-016, ADR-017, ADR-076 |
+| `monte_carlo` | Distributions, sampling (Monte Carlo, Latin hypercube), correlation, statistics, drivers, the simulation's workbook, a decision's best choice and the value of information (`monte_carlo/decision.rs`) | `src/monte_carlo/engine.rs` | ADR-016, ADR-017, ADR-076, ADR-083 |
 | `scenarios` | Probability-weighted scenarios and their expected values | `src/scenarios/engine.rs` | ADR-018, ADR-067, ADR-074 |
 | `tornado` | One input at a time between its low and high value | `src/tornado/engine.rs` | ADR-021 |
 | `decision_trees` | Backward induction over decision and chance nodes | `src/decision_trees/engine.rs` | ADR-019 |
@@ -123,7 +123,7 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 | `bayesian` | Networks of discrete nodes, inference with evidence; a probability may be a formula over the model's scalars, and named queries give posteriors as scalars (`written.rs`) | `src/bayesian/engine.rs` | ADR-023, ADR-074 |
 | `games` | Games read from `games:`, dominance, pure and mixed equilibria, the count form, dynamics, tournaments | `src/games/model.rs` | ADR-068, ADR-073 |
 | `excel` | Export to and import from `.xlsx`; formula translation both ways (`workbook_refs`) | `src/excel/workbook_refs.rs` | ADR-033, ADR-034, ADR-054 |
-| `cli` | Commands and their help (`cli/args.rs`), their options (`cli/args/options.rs`), running a command in-process (`cli/run.rs`), the `Console`, and every command with its core (`cli/commands/`) | `src/cli/run.rs` (`run_from`) | ADR-032, ADR-047 |
+| `cli` | Commands and their help (`cli/args.rs`), their options (`cli/args/options.rs`), running a command in-process (`cli/run.rs`), the `Console`, and every command with its core (`cli/commands/`, among them `insights/`, ADR-082, and `simulate/decision.rs` with `draws.rs`, ADR-083) | `src/cli/run.rs` (`run_from`) | ADR-032, ADR-047, ADR-082, ADR-083 |
 | `mcp` | The MCP server over stdio and its tools, grouped in `mcp/server/` | `src/mcp/server.rs` | ADR-047, ADR-048, ADR-049 |
 | `api` | The REST server, its security layer, the handlers of five operations, a route for every other MCP tool run through `ForgeMcpServer::call`, and the OpenAPI document made from the tools' schemas (`tools.rs`) | `src/api/server.rs` (`build_router`) | ADR-001, ADR-081 |
 | `inline_model` | A model sent as text, written to a temporary folder for a core | `src/inline_model.rs` | ADR-049 |

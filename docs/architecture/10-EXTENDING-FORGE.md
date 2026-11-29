@@ -61,9 +61,9 @@ flowchart TB
 1. **The core first.** `newcmd_core` in `src/cli/commands/` takes paths and options and returns a `Serialize` result; it prints nothing and builds without the `cli` feature unless it truly needs it (gate it with `#[cfg(feature = "cli")]` then, and it will not be in the browser). Export it from `src/cli/commands/mod.rs` and `src/cli/mod.rs` with the other `*_core` functions: the MCP server, the REST API and forge-wasm call it from there, never the printing function.
 2. **Print from the core.** The printing function calls `newcmd_core` and formats its result on the `Console` with `outln!`. Whatever it prints goes in the result first, so the other doors have it too ([01](01-COMPONENT-ARCHITECTURE.md#the-layers)).
 3. **The command line.** The command and its `long_about` with real examples in `src/cli/args.rs`, its options in `src/cli/args/options.rs`, the arm in `src/cli/run.rs`. Test through `cli::forge` (in-process) for output and exit codes. `validation/repo/src/help_examples.rs` reads every `forge <command> --help`: each example must name a real command and flags that command lists, and where the help's YAML CONFIGURATION is a whole model (as for `bayesian`, `bootstrap`, `decision-tree`, `real-options`), it is run with each example and must succeed. `docs/cli/README.md` is generated from `args.rs` (`make docs-cli`); never edit it by hand.
-4. **MCP.** A request type in `src/mcp/types.rs` (with `file_path`, `content`, `includes` if it reads a model), a `#[tool]` method in the right `src/mcp/server/*_tools.rs` that resolves the input with `resolve_model_input` and calls the core. Raise the tool count in `test_tool_count` (`src/mcp/server.rs`), in `INSTRUCTIONS`, in `.github/workflows/ci.yml` (`mcp-smoke`) and in `docs/MCP.md` (its first paragraph, and the count of file-path tools if the new one takes `file_path`). `validation/repo`'s `doc_counts` checks the count written in the README, `docs/MCP.md` and `docs/WORKFLOWS.md` against what `forge mcp` lists; the other places are for you to change.
+4. **MCP.** A request type in `src/mcp/types.rs` (with `file_path`, `content`, `includes` if it reads a model), a `#[tool]` method in the right `src/mcp/server/*_tools.rs` that resolves the input with `resolve_model_input` and calls the core. Raise the tool count where the code asserts it: `test_tool_count` in `src/mcp/server.rs`, the two assertions in `src/mcp/mod.rs`, and the `tools.len() + OWN.len()` check in `src/api/tools.rs`; and in in `INSTRUCTIONS`, in `.github/workflows/ci.yml` (`mcp-smoke`) and in `docs/MCP.md` (its first paragraph, and the count of file-path tools if the new one takes `file_path`). `validation/repo`'s `doc_counts` checks the count written in the README, `docs/MCP.md` and `docs/WORKFLOWS.md` against what `forge mcp` lists; the other places are for you to change.
 5. **The browser.** Add the tool to `TOOLS` and `run_on_files` in `forge-wasm/src/lib.rs`, a case to `forge-wasm/tests/cases.json` so CI compares WebAssembly with native, and, if Studio should offer it, to `studio/tools.js`.
-6. **REST**, only if an HTTP client needs it ([08](08-API-SERVER-ARCHITECTURE.md)).
+6. **REST** needs nothing of its own: since ADR-081 every MCP tool gets its endpoint, its line in `GET /`, its name in `features` and its path in the OpenAPI document, made from the tool list ([08](08-API-SERVER-ARCHITECTURE.md)). A route of its own is for something that is not a tool.
 7. **Docs.** `docs/FEATURES.md`, the README's table if it is a headline feature, and an example model if it has a section of its own.
 
 ## Add a key or a model format version
@@ -74,21 +74,23 @@ A new top-level key, or a new form of an existing one, usually needs a new model
 | --- | --- |
 | `schema/forge-v5.N.0.schema.json` | A copy of the last schema with the new key; `schema/forge.schema.json` (the version switch for editors); `schema/README.md` (what the version adds) |
 | `editors/vscode/schemas/` | The same files; `editors/vscode/test/schema.js` |
-| `src/parser/schema_reader.rs` | `include_str!` the new schema |
-| `src/parser/schema.rs` | The version among the known ones; `format_at_least` checks for the key |
+| `src/parser/schema_reader.rs` | `include_str!` the new schema, an entry in `FORMATS` (9 now) and its count |
+| `src/parser/schema.rs` | The version among the known ones; `format_at_least` checks for the key; a `check_` function (`check_decision`) with its two messages (the key before the version, and a group of that name from it); the key in `check_short_form`'s list of top-level sections |
 | `src/parser/model.rs` (`read_model`) | Read the key, only from its version (`format_at_least(version, "5.N.0")`), so an older file's group of that name still reads as a group |
 | `src/types.rs` | Where the parsed value lives in `ParsedModel` |
 | `src/writer/mod.rs` | The list of versions that write dates as dates, if the new one should |
-| `src/cli/commands/upgrade.rs` | The new target, and what `forge upgrade` must refuse or rewrite |
-| `src/cli/commands/schema.rs`, `src/cli/args.rs` | `forge schema v5.N` |
+| `src/cli/commands/upgrade.rs` | The new target, and what `forge upgrade` must refuse or rewrite (`BECOME_SECTIONS` for a name that was a group's) |
+| `src/cli/commands/schema.rs`, `src/cli/args.rs` | `forge schema v5.N`, and `--help` |
 | Tests | Parsing, the refusal in older versions, upgrade, the write-back, an example model |
 | An ADR | Why the key, and why this shape |
+
+[docs/SESSIONS.md](../SESSIONS.md) lists these places too, since a check fails for each one missed; this table says why each is there, and that list is what a session checks first. The schemas' copies in `editors/vscode/schemas/` must be identical: the extension's test fails on one that differs.
 
 ## Add an analysis engine
 
 1. **Choose its kind** ([09](09-ANALYSIS-ENGINES.md#two-kinds-of-engine)). Prefer one that recalculates the model (its numbers follow the inputs) over a section of literal numbers.
 2. **A module of its own** under `src/` with `config.rs` (the section, with serde and `validate`), `engine.rs` (the algorithm and its result types, independent of the calculator: take a closure, as `MonteCarloEngine::run_with_evaluator` does) and `mod.rs`. Add it to `src/lib.rs`; it must build for `wasm32-unknown-unknown` without default features (no threads, no file system, no clock without a fallback).
-3. **Its section** in the schema of a new format version (above), in `ANALYSES` in `src/parser/model.rs` so the model notes it, and in `ANALYSIS_SECTIONS` in `src/cli/commands/carried.rs` so `forge export` says it is not exported.
+3. **Its section** in the schema of a new format version (above), in `ANALYSES` in `src/parser/model.rs` so the model notes it, and in `ANALYSIS_SECTIONS` in `src/cli/commands/carried.rs` so `forge export` says it is not exported. Those two lists cover the analysis sections only. A section that is not an analysis is read apart: `decision:` is read in `read_model` from 5.7.0 (`src/parser/decision.rs`, `src/types/decision.rs`), as `games:` and `expect:` are, and `carried.rs` names it by its own test, so such a section is added to `read_model`, the types and `carried.rs`, not to the two lists.
 4. **A command** for it (above).
 5. **Validation** against an independent implementation (R, Python, a published reference) in `validation/`, with the source of every expected value.
 6. **An example** under `examples/` and a test that runs it and asserts its numbers.

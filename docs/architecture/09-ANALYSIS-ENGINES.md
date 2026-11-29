@@ -8,7 +8,7 @@ What Forge does beyond calculating a model once: simulation, scenarios, sensitiv
 flowchart TB
     subgraph recalc["Recalculating engines"]
         direction LR
-        sim["forge simulate<br/>monte_carlo"]
+        sim["forge simulate<br/>monte_carlo, and a decision:<br/>on its draws"]
         scen["forge scenarios, compare,<br/>calculate --scenario<br/>scenarios"]
         torn["forge tornado<br/>tornado"]
         sens["forge sensitivity,<br/>goal-seek, break-even,<br/>simulate --seek"]
@@ -51,6 +51,7 @@ sequenceDiagram
     participant It as evaluate_iteration<br/>(simulate/iteration.rs)
     participant AC as ArrayCalculator::with_plan
     participant St as statistics, sensitivity
+    participant Dc as decision:<br/>(simulate/decision.rs)
 
     Core->>P: monte_carlo: settings, and the model
     Core->>Core: apply --scenario, expand the outputs
@@ -65,6 +66,11 @@ sequenceDiagram
     end
     MC->>St: percentiles, thresholds, expected shortfall,<br/>rank correlation of each input with each output
     MC-->>Core: SimulationResult
+    opt the model has a decision:
+        Core->>Dc: on_draws(result)
+        Dc->>It: each option at each draw,<br/>from input_samples
+        Dc-->>Core: decision figures (monte_carlo/decision.rs)
+    end
 ```
 
 - **The engine does not know the calculator.** `MonteCarloEngine::run_with_evaluator` takes a closure from inputs to outputs. The command supplies one that calculates the model; the engine's own tests supply simple functions. This keeps `monte_carlo/` testable on its own.
@@ -82,7 +88,18 @@ The other recalculating engines are simpler versions of the same loop:
 | `forge sensitivity` | An output for each value of one input, or a table for two | `src/cli/commands/analysis/sensitivity.rs` | |
 | `forge goal-seek`, `break-even` | Bisection on one input until the output reaches the target (`calculate_scalar`) | `src/cli/commands/analysis/goal_seek.rs` | |
 | `forge simulate --seek` | Bisection on one input, a whole simulation per step, the same draws each time | `src/cli/commands/probability_seek.rs` | ADR-076 |
+| `forge simulate` of a model with `decision:` | Each option calculated at every draw the simulation made; the best by mean, EVPI, and each input's value of information | `src/monte_carlo/decision.rs`, `src/cli/commands/simulate/decision.rs`, `draws.rs` | ADR-083 |
 | `forge variance` | Two models calculated, compared line by line, with `better:` saying which way is good | `src/cli/commands/analysis/variance.rs` | ADR-002 |
+
+## A decision on the draws
+
+A model with a `decision:` section (format 5.7.0, ADR-083) names two to twenty options, each a set of inputs to change, and an objective to maximize or minimize. `forge simulate` runs the simulation as above, then asks which option is best and what it would be worth to know each uncertain input first. The decisions of ADR-083 say what it calls and why; this is where the code is.
+
+- **The options share their draws.** `on_draws` (`src/cli/commands/simulate/decision.rs`) does not sample again: it calculates each option at every draw the simulation made, from `SimulationResult::input_samples`, through `evaluate_iteration` with `ParsedModel::with_option` (`set_choice` refuses an uncertain input as an option's). An option that sets nothing reuses the simulation's own samples. Every option, and a run with correlations, sees the same draws, so a difference between options is not sampling noise. These calculations use `calculate_outputs` ([03](03-FORMULA-EVALUATION.md#one-calculation)), so a formula the objective does not read cannot fail an option.
+- **The arithmetic is apart from the model.** `decide` in `src/monte_carlo/decision.rs` takes the objective's draws for each option and each input's draws, and gives `DecisionFigures`: each option's mean and share, the best (a tie goes to the option written first), the runner-up's difference with its standard error, EVPI, and each input's value (`InputValue`) by cross-fitted groups: in 20 blocks of the ranked draws, or grouped by value when an input takes at most 20 values. Like the engine, it does not know the calculator.
+- **Which inputs are valued.** `uncertain_inputs` sorts them into those valued, those worth 0 without being valued (the objective does not read them and no `correlations:` chain joins them to one it does: `not_read`) and the uncertain columns, which are not valued (`not_checked`).
+- **`forge simulate --draws FILE`** (`simulate/draws.rs`) writes the draws as CSV: a column for each uncertain input, then `objective[option]` for each option. It is how `validation/r` checks the figures against R's `voi` package.
+- **Surfaces.** `SimulateOptions::decision` asks for the figures. The command line sets it, and `-o` JSON carries them under `decision`. The MCP tool `forge_simulate` and forge-wasm's `simulate` pass `decision: false` for now (`src/mcp/server/uncertainty_tools.rs`, `forge-wasm/src/lib.rs`), so REST, which wraps the tool, has none either; the printed report and those surfaces are steps 4 and 5 of ADR-083's "What is built, in order".
 
 ## Section engines
 

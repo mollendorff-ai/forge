@@ -25,7 +25,7 @@ flowchart LR
     dozens -.-> revenue
 ```
 
-Arrows point from a cell to the cells that read it. `months.share` reads the scalar `year.revenue`, which sums the column `months.revenue`: a column, a scalar and a column again, in one order. A cell is one of four kinds (`Cell` in `order.rs`):
+Arrows point from a cell to the cells that read it. `months.share` reads the scalar `year.revenue`, which sums the column `months.revenue`: a column, a scalar and a column again, in one order. A cell is one of five kinds (`Cell` in `order.rs`):
 
 | Kind | Is | Calculated by |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ Arrows point from a cell to the cells that read it. `months.share` reads the sca
 | `Cell::Scalar(name)` | One scalar with a formula | `calculate_scalar_cell` |
 | `Cell::Columns { table, columns }` | Columns of one table that read each other through `PREV`, calculated together row by row | `recursive.rs` |
 | `Cell::Game(name)` | A game: its payoffs worked out, its equilibria found, its results stored as scalars under its name | `games.rs` |
+| `Cell::Network` | The Bayesian network: its probabilities worked out and its queries answered, each posterior stored as a scalar under its name (ADR-074) | `network.rs` |
 
 Inputs (a scalar without a formula, a data column) are not cells: nothing needs to be calculated before them.
 
