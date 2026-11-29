@@ -78,8 +78,8 @@ A model is a YAML file that Forge (https://github.com/mollendorff-ai/forge) calc
 2. In a group of scalars a formula is `{formula: "=price * 2"}`. In a table a column formula is a bare string, `"=price * 2"`. Do not swap them.
 3. Change a model with `forge_edit` (`forge edit` in a terminal), not by writing the file again. It keeps comments and layout, changes the one thing asked, and refuses a name that is not in the model.
 4. After a change, run `forge_validate` and read `passed`. A result that no longer matches its formula is a stale value, a formula with no result is not calculated yet (`uncalculated` names it), and either fails.
-5. Results are written by `forge_calculate`, never typed. Commit a model only when `forge_validate` gives `passed: true`.
-6. A model with `MC.` distributions is run with `forge_simulate`, and holds no results. `forge_calculate` and `forge_validate` refuse it; `plan: true` calculates it at its plan. Commit it once `forge_simulate` runs it.
+5. Results are written by `forge_calculate`, never typed. Commit a model only when `forge_validate` gives `passed: true`, except one with `MC.` distributions (rule 6).
+6. A model with `MC.` distributions is run with `forge_simulate`. `forge_calculate` and `forge_validate` refuse it; `plan: true` calculates it at its plan. Commit it once `forge_simulate` runs it.
 7. Check one result another way before reporting it: a hand calculation, or `forge_audit`, which shows the formula and the inputs behind it.
 8. Read and write files only in the folder the server names. A relative path is relative to it.
 9. Finish with the YAML of every model you changed, in full, with its file name.
@@ -94,7 +94,7 @@ Each rule is something the server does, not a hope, and a test in `validation/re
 | 3 | A misspelt name is refused ("it is not in the model") and no file changes; a right one changes one line and nothing else | `forge_edit` |
 | 4 | After an edit, `passed` and `scalars_valid` are false and `mismatches` names `plan.revenue`, with the 5,400 it should be | `forge_calculate`, `forge_edit`, `forge_validate` |
 | 5 | After `forge_calculate`, `passed` is true, `mismatches` and `uncalculated` are empty, and the file holds `value: 5400` | `forge_edit`, `forge_calculate`, `forge_validate` |
-| 6 | `forge_calculate` and `forge_validate` refuse `bagel_simulate.yaml` and say to run `forge simulate`; with `plan` it gives the inputs at plan; `forge_simulate` draws | `forge_calculate`, `forge_validate`, `forge_simulate` |
+| 6 | `forge_calculate` and `forge_validate` refuse `bagel_simulate.yaml` and say to run `forge simulate`; with `plan` `forge_calculate` gives the inputs at plan; `forge_simulate` draws | `forge_calculate`, `forge_validate`, `forge_simulate` |
 | 7 | `forge_audit` gives `plan.revenue` as `=plan.price * plan.units_per_month`, and 4800 is 40 × 120 | `forge_audit` |
 | 8 | A path outside the folder is refused, naming the folder | `forge_calculate` |
 | 9 | With `content`, `forge_edit` answers with the whole new file, and `forge_calculate` with `calculated_content` | `forge_edit`, `forge_calculate` |
