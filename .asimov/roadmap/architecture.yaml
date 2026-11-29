@@ -9,7 +9,42 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: AR-PAGE-02-DECISION
+    title: "Page 02 names decision: and format 5.7.0, and its diagrams are current"
+    why: "Found 2026-11-29 reading pages 02 to 05 against the code merged since 2026-11-25 (a read-only audit by agents; the author re-checked page 02's line 35 and page 04's line 28 against the files): (1) line 35 lists games: (5.5.0) and expect: (5.6.0) and not decision: (5.7.0, ADR-083; src/parser/model.rs:88-91, ParsedModel.decision in src/types.rs); (2) the top-level-key flowchart (lines 73-97) has no decision node; (3) the Sections row (line 63) lacks src/parser/decision.rs; (4) the ParsedModel class diagram (lines 107-120) has no decision field and no network: Option<WrittenNetwork> (ADR-074, which predates this window), and Decision and DecisionOption are in src/types/decision.rs, where line 103 says all in src/types.rs; (5) the format table (lines 206-215) stops at 5.6.0, and FORMATS in src/parser/schema_reader.rs has 9 entries; (6) the rename bullet (line 259) leaves out a decision's maximize:/minimize: objective and the inputs its options set, which rename also changes (src/edit/rename/read.rs, check.rs), and that a group named decision is refused from 5.7.0"
+    acceptance: "Each of the six is corrected against the code, or a dated note says why not; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: the code says what to write"
+  - id: AR-PAGE-09-DECISION
+    title: "Page 09 has a section on the decision analysis (ADR-083, steps 1 to 3), and page 03 says which entry point it uses"
+    why: "Found 2026-11-29 (same audit): page 09's intro, kinds table, Monte Carlo section and sections table never mention decision:. The code has src/monte_carlo/decision.rs (decide, DecisionFigures, OptionFigures, RunnerUp, InputValue: the best option by mean over the shared draws, EVPI, and each input's value of information by cross-fitted groups), src/cli/commands/simulate/decision.rs (one calculation per option at every draw; inputs sorted into valued, worth-0-unvalued and uncertain-column; correlations: honoured) and simulate/draws.rs (forge simulate --draws FILE, a CSV with a row for each draw). The sequence diagram (lines 46-68) and the recalculating box (line 11) show forge simulate without that step. Page 03 line 52 says only forge simulate --seek uses calculate_outputs; a plain simulate of a model with decision: does too (simulate/decision.rs:115 through iteration.rs:51). Not checked by the audit: the MCP, REST and forge-wasm surfaces of the decision analysis"
+    acceptance: "Page 09 has a section on it that points to ADR-083 for the decisions (what it calls, that the options share their draws, --draws), its diagram and kinds table name it, and page 03 line 52 is exact; the surfaces are read and written down or filed; architecture_docs.rs passes"
+    model: "Sonnet 5.5, medium: reading the code of three steps"
+  - id: AR-PAGE-04-CELLS
+    title: "Page 04 says a cell is one of five kinds"
+    why: "Found 2026-11-29 (same audit): line 28 says four kinds (Cell in order.rs) with a four-row table (lines 30-35); src/core/array_calculator/order.rs:12-30 has Column, Scalar, Columns, Game and Network (ADR-074). The page itself documents the network cell at line 131, so the table is the stale part; it predates this window"
+    acceptance: "The table has the five kinds, and the sentence says five; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one row and one word"
+  - id: AR-API-TOOL-COUNTS
+    title: "Pages 06, 08 and 10 count the MCP tools and REST endpoints as the code does (24 tools: 5 own endpoints and 19 made from the tool list)"
+    why: "Found 2026-11-29 reading pages 00, 01, 06, 07, 08 and 10 against the code (same audit; the author re-checked the count of 24 tools, page 08 line 53 and the absence of metadata.rs from page 07): 08 line 53 says the other 18 tools have an endpoint made from the tool list; there are 24 tools (src/mcp/server.rs:275, src/mcp/mod.rs:302 and 327 assert 24) and 5 own endpoints (src/api/server.rs:213-217), so 19, the 18 predating forge_insights. 06 line 59's node says reference_tools.rs holds schema, functions, examples; it holds forge_templates too (four tools). 06 line 115's Arguments row gives REST as src/api/handlers.rs, which holds for the five own endpoints only; the other 19 take the tool's arguments and are made in src/api/tools.rs (ADR-081). 10 line 64 names test_tool_count in src/mcp/server.rs, but the count is also asserted twice in src/mcp/mod.rs, and a new tool changes the tools.len() + OWN.len() check at src/api/tools.rs:457. 10 line 66 says REST is only if an HTTP client needs it; since ADR-081 every tool gets its endpoint, its line in GET /, its features name and its OpenAPI path"
+    acceptance: "Each of the five is corrected against the code, or a dated note says why not; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: five small corrections with the lines given"
+  - id: AR-PAGE-10-NEW-FORMAT
+    title: "Page 10's steps for a new model format name every place a format is written"
+    why: "Found 2026-11-29 (same audit): lines 69-82 give the steps to add a format and say only include_str! the new schema. Adding 5.7.0 needed also FORMATS in src/parser/schema_reader.rs (9 entries now) and its count; the two messages and a check_ function in src/parser/schema.rs and check_short_form's list of top-level sections; src/cli/commands/schema.rs; src/cli/commands/upgrade.rs (its targets, and BECOME_SECTIONS for a name that was a group's); the list in src/writer/mod.rs; the copies of the schemas in editors/vscode/schemas/; and --help. docs/SESSIONS.md lists these places, since a check fails for each one missed. Line 91 says a new section goes in ANALYSES in src/parser/model.rs and ANALYSIS_SECTIONS in src/cli/commands/carried.rs, but decision is read apart from both (model.rs:90, format_at_least(version, \"5.7.0\"), with src/parser/decision.rs and src/types/decision.rs), so the two lists no longer cover every section a format adds"
+    acceptance: "Page 10's table lists those places, or points to docs/SESSIONS.md's list and says why one list is kept; line 91 says how a section like decision differs from an analysis; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low"
+  - id: AR-PAGE-01-DECISION
+    title: "Page 01's component rows name decision: and the decision analysis"
+    why: "Found 2026-11-29 (same audit): line 111 (parser) lists schema check, merge keys refused, multi-document files, includes, periods and expect:, and not decision: (src/parser/decision.rs, ADR-083); line 117 (monte_carlo) lists distributions, sampling, correlation, statistics, drivers and the simulation's workbook, and not src/monte_carlo/decision.rs (the value of information); the types row (line 110) lacks src/types/decision.rs; their ADR columns lack ADR-083; the cli row does not name src/cli/commands/insights/ (ADR-082) or simulate/decision.rs and draws.rs"
+    acceptance: "The rows name them with ADR-083 and ADR-082; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: three rows"
+  - id: AR-PAGE-07-REPO-CHECKS
+    title: "Page 07's table of validation/repo lists metadata.rs, and its CI diagram matches ci.yml"
+    why: "Found 2026-11-29 (same audit): the table (lines 95-114) and the diagram node at line 23 omit validation/repo/src/metadata.rs (added 2026-11-26: CITATION.cff, .well-known/security.txt and server.json against Cargo.toml, SECURITY.md and the binary). The CI diagram (line 136) has one node, test: cargo test, the binary, validation/repo; ci.yml has the repo checks as their own job (repo-checks, ci.yml:144) and the diagram leaves out the build, update-docs and auto-release jobs. The second predates 2026-11-25"
+    acceptance: "The table and the diagram node list metadata.rs, and the CI diagram has the jobs ci.yml has; architecture_docs.rs and docs_index.rs pass"
+    model: "Sonnet 5.5, low: a row and a diagram"
 
 done:
   - id: AR-PROVENANCE-FILE
