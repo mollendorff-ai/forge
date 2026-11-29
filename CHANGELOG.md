@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- scriv-insert-here -->
 
 <a id='changelog-10.0.0-rc.38'></a>
-## [10.0.0-rc.38] - 2026-11-28
+## [10.0.0-rc.38] - 2026-11-29
 
 `forge insights` says what is surprising in a model, each finding with the command that shows it, and Forge Studio's Analyze view shows them. `forge validate` checks a model that holds only a decision tree; `install.sh` finds the latest release where GitHub's release page is refused, and its error no longer names an old release; the release carries its build provenance as `forge.intoto.jsonl`. No wrong answer was fixed, so the two weeks in docs/STABILITY.md still run from rc.37: no earlier than 2026-12-12.
 

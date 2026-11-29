@@ -30,7 +30,7 @@
 
 state:
   version: >-
-    10.0.0-rc.38, released 2026-11-28: forge insights says what is
+    10.0.0-rc.38, released 2026-11-29: forge insights says what is
     surprising in a model, each finding with the command that shows it, and
     Forge Studio's Analyze view shows them (ADR-082); forge validate checks
     a model of only a decision tree; install.sh finds the latest release
