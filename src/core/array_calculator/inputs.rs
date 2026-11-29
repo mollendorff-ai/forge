@@ -98,7 +98,8 @@ impl ArrayCalculator {
     }
 
     /// The inputs that `word`, `@alias.name`, reads in the file included as
-    /// `alias`; nothing for any other word
+    /// `alias`, `name` being a scalar or a calculated column of that file;
+    /// nothing for any other word
     fn included_inputs(&self, word: &str, prefix: &str, inputs: &mut Vec<String>) {
         let found = word
             .strip_prefix('@')
@@ -106,13 +107,14 @@ impl ArrayCalculator {
             .and_then(|(alias, name)| {
                 let included = self.model.resolved_includes.get(alias)?;
                 let calc = Self::new(included.model.clone());
-                match calc.resolve_scalar_name(name, None) {
-                    ScalarName::Found(full) => Some((calc, alias, full)),
-                    _ => None,
-                }
+                let cell = match calc.resolve_scalar_name(name, None) {
+                    ScalarName::Found(full) => Some(Cell::Scalar(full)),
+                    _ => calc.qualified_column(name),
+                }?;
+                Some((calc, alias, cell))
             });
-        if let Some((calc, alias, full)) = found {
-            calc.inputs_from(Cell::Scalar(full), &format!("{prefix}@{alias}."), inputs);
+        if let Some((calc, alias, cell)) = found {
+            calc.inputs_from(cell, &format!("{prefix}@{alias}."), inputs);
         }
     }
 
@@ -254,6 +256,37 @@ t:
             ),
         ]);
         assert_eq!(calc.inputs_of("pd"), ["@data.rate"]);
+    }
+
+    /// A calculated column of an included file is followed into that file,
+    /// to the inputs its formula reads there (`@prices.tax.rate`)
+    #[test]
+    fn a_column_of_an_included_file_is_followed_to_its_inputs() {
+        let calc = calculator(&[
+            (
+                "m.yaml",
+                "_forge_version: \"5.6.0\"
+_includes:
+  - file: prices.yaml
+    as: prices
+total:
+  formula: =SUM(@prices.list.with_tax)
+",
+            ),
+            (
+                "prices.yaml",
+                "_forge_version: \"5.6.0\"
+tax:
+  rate:
+    value: 0.15
+    formula: =MC.Uniform(0.1, 0.2)
+list:
+  per_kg: [1.15, 9.40, 0.80]
+  with_tax: =per_kg * (1 + tax.rate)
+",
+            ),
+        ]);
+        assert_eq!(calc.inputs_of_scalar("total"), ["@prices.tax.rate"]);
     }
 
     #[test]

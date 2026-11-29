@@ -85,6 +85,9 @@ pub struct SimulationResult {
     pub input_samples: HashMap<String, Vec<f64>>,
     /// Each uncertain input's plan value, in name order
     pub plan_inputs: IndexMap<String, PlanInput>,
+    /// The configured correlations, each by the full names of the two inputs
+    /// it joins (as `input_samples` names them), and its coefficient
+    pub correlations: Vec<(String, String, f64)>,
     /// The model's decision made on these draws (ADR-083), when it has one
     /// and the decision was asked for
     pub decision: Option<super::decision::DecisionFigures>,
@@ -419,6 +422,7 @@ impl MonteCarloEngine {
             outputs,
             input_samples,
             plan_inputs,
+            correlations: pairs,
             decision: None,
         })
     }
@@ -506,6 +510,7 @@ impl MonteCarloEngine {
             outputs,
             input_samples,
             plan_inputs,
+            correlations: pairs,
             decision: None,
         })
     }
