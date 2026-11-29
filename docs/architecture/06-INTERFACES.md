@@ -56,7 +56,7 @@ flowchart LR
     server --> m["model_tools.rs<br/>validate, calculate, edit,<br/>audit, export, import"]
     server --> a["analysis_tools.rs<br/>sensitivity, goal_seek, break_even,<br/>variance, compare, scenarios,<br/>tornado, game, insights"]
     server --> u["uncertainty_tools.rs<br/>simulate, decision_tree,<br/>real_options, bootstrap, bayesian"]
-    server --> r["reference_tools.rs<br/>schema, functions, examples"]
+    server --> r["reference_tools.rs<br/>schema, functions, examples,<br/>templates"]
     m & a & u & r --> resolve["resolve_model_input<br/>file_path, or content + includes<br/>(inline_model.rs, path_root.rs)"]
     resolve --> cores["*_core functions"]
 ```
@@ -112,7 +112,7 @@ A change to a command touches each door that exposes it. The table says what eac
 
 | Concern | Command line | MCP | REST | forge-wasm | Studio |
 | --- | --- | --- | --- | --- | --- |
-| Arguments | `src/cli/args.rs` | `src/mcp/types.rs` | `src/api/handlers.rs` | `run_on_files` in `forge-wasm/src/lib.rs` | `studio/tools.js` (Tools view) |
+| Arguments | `src/cli/args.rs` | `src/mcp/types.rs` | `src/api/handlers.rs` for the five own endpoints; the other 19 take the tool's arguments, made in `src/api/tools.rs` (ADR-081) | `run_on_files` in `forge-wasm/src/lib.rs` | `studio/tools.js` (Tools view) |
 | Model from text | no | `content`, `includes` | `content`, `includes` | `files` | the open set |
 | Writes the file | yes, unless `--dry-run` | yes, unless `dry_run` | yes, unless `dry_run` | never | never (edits text) |
 | Listed in | `forge --help` | the tool count test, [MCP.md](../MCP.md) | [08](08-API-SERVER-ARCHITECTURE.md) | `TOOLS` | [studio/README.md](../../studio/README.md) |
