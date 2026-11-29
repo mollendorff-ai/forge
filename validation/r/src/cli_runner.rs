@@ -35,6 +35,7 @@ mod tests {
 
     #[test]
     fn forge_is_where_the_environment_says_when_that_file_exists() {
+        let _serial = crate::testing::serial();
         let dir = tempfile::tempdir().unwrap();
         let (env, release) = (
             dir.path().join("env-forge"),
@@ -50,6 +51,7 @@ mod tests {
 
     #[test]
     fn forge_is_the_release_build_when_the_environment_names_no_file() {
+        let _serial = crate::testing::serial();
         let dir = tempfile::tempdir().unwrap();
         let release = dir.path().join("release-forge");
         std::fs::write(&release, "").unwrap();

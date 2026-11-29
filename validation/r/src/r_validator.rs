@@ -320,6 +320,7 @@ mod tests {
 
     #[test]
     fn a_validator_that_is_not_there_is_named() {
+        let _serial = serial();
         let dir = tempfile::tempdir().unwrap();
         let config = sh_config(dir.path(), "");
         let error = validate_with_json("none.sh", &serde_json::json!({}), &config).unwrap_err();

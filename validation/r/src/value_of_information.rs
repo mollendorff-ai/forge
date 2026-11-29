@@ -231,6 +231,7 @@ mod tests {
 
     #[test]
     fn a_model_is_written_out_or_an_example_changed() {
+        let _serial = crate::testing::serial();
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("m.yaml"), "a: 1\nb: 2\n").unwrap();
         fs::write(dir.path().join("more.yaml"), "c: 4\n").unwrap();
