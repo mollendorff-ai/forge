@@ -96,7 +96,7 @@ cargo run --release -- --all --verbose
 
 ## How It Works
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                         Test Execution                          │
 ├─────────────────────────────────────────────────────────────────┤
@@ -123,7 +123,7 @@ cargo run --release -- --all --verbose
 
 ## Project Structure
 
-```
+```text
 validation/r/
 ├── src/
 │   ├── main.rs           # CLI test runner
@@ -203,6 +203,7 @@ tests:
 | KS test | p > 0.05 | Standard significance level |
 
 These tolerances account for:
+
 - Random sampling variation (even with same seed, implementation may differ)
 - Floating-point precision differences
 - Algorithm variations between implementations
