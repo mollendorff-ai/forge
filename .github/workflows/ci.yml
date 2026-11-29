@@ -18,6 +18,7 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'skills/**'
+      - '.asimov/**'
   pull_request:
     branches: [ main ]
     paths:
@@ -35,6 +36,7 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'skills/**'
+      - '.asimov/**'
 
 # A pull request's newer push cancels its older run. Every other run (a push
 # to main) has a group of its own, so that one that hangs cannot hold up the
