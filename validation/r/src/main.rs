@@ -337,7 +337,6 @@ fn run_monte_carlo_test(
             mean: t.mean.unwrap_or(0.01),
             std: t.std.unwrap_or(0.05),
             percentiles: t.percentiles.unwrap_or(0.02),
-            ..Default::default()
         })
         .unwrap_or_default();
 
