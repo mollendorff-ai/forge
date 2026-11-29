@@ -36,6 +36,7 @@ pub fn run(spec: &AnalyticsTestSpec, env: &Env) -> Option<TestResult> {
         Some("decision_tree_validator.R") => Some(decision_tree(spec, env)),
         Some("real_options_validator.R") => Some(real_options(spec, env)),
         Some("bayesian_validator.R") => Some(bayesian(spec, env)),
+        Some("sampling_validator.R") => Some(crate::sampling::run(spec, env)),
         Some("value_of_information_validator.R") => {
             Some(crate::value_of_information::run(spec, env))
         },
