@@ -58,13 +58,16 @@ fn number(cell: &str) -> Result<f64, String> {
 /// The values of the cases of a batch, out of the CSV sheets an engine wrote.
 ///
 /// They are the rows `test_<i>` (or `assumptions.test_<i>`), for `i` below
-/// `count`. A file that cannot be read is passed over; a row that is missing
-/// is an error for its case.
+/// `count`. A file that cannot be read is passed over, and so is a byte that
+/// is not UTF-8; a row that is missing is an error for its case.
 #[must_use]
 pub fn batch_results(csv_files: &[PathBuf], count: usize) -> Vec<Result<f64, String>> {
     let mut results = vec![Err("Missing result in CSV output".to_string()); count];
-    for content in csv_files.iter().filter_map(|p| fs::read_to_string(p).ok()) {
-        for (label, cell) in content.lines().filter_map(label_and_value) {
+    for bytes in csv_files.iter().filter_map(|p| fs::read(p).ok()) {
+        for (label, cell) in String::from_utf8_lossy(&bytes)
+            .lines()
+            .filter_map(label_and_value)
+        {
             let index = label
                 .strip_prefix("assumptions.test_")
                 .or_else(|| label.strip_prefix("test_"))
@@ -151,13 +154,16 @@ mod tests {
             "assumptions.test_1,2026/10/31\nassumptions.test_2,#VALUE!\n",
         ]);
         files.push(dir.path().join("missing.csv"));
+        let mixed = dir.path().join("mixed.csv");
+        fs::write(&mixed, b"caf\xe9,1\ntest_3,9\n").unwrap();
+        files.push(mixed);
         assert_eq!(
             batch_results(&files, 4),
             vec![
                 Ok(1.5),
                 Ok(46326.0),
                 Err("the recalculated cell is not a number: #VALUE!".to_string()),
-                Err("Missing result in CSV output".to_string()),
+                Ok(9.0),
             ]
         );
     }

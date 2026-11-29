@@ -423,7 +423,11 @@ mod tests {
         let (code, out, err) = call(&["forge-e2e-gnumeric", "--version"]);
         assert_eq!(
             (code, out.as_str(), err.as_str()),
-            (0, "forge-e2e-gnumeric 0.0.0\n", "")
+            (
+                0,
+                concat!("forge-e2e-gnumeric ", env!("CARGO_PKG_VERSION"), "\n"),
+                ""
+            )
         );
         let (code, out, err) = call(&["forge-e2e-gnumeric", "--nonsense"]);
         assert_eq!((code, out.as_str()), (2, ""));
