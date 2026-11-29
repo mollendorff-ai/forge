@@ -55,6 +55,13 @@ backlog:
     acceptance: "forge decision-tree, or goal-seek on a tree, gives 0.6538 (85/130) for examples/questions/settlement.yaml, asserted in a test against the hand roll-back; the MCP tool does the same; the example's comment names the command. Items filed for the manual lane (the question page and the skill) and the architecture lane (the ADR index)"
     model: "Opus 5.5, medium: a design choice in the engine of trees, checked against a hand calculation"
 
+  - id: F-DAYS360
+    title: "DAYS360, the days between two dates on 30/360, as Excel counts them"
+    why: "Found 2026-11-29 by the engine lane, while judging a PRICEDISC case against Gnumeric and LibreOffice: =DAYS360(DATE(1904,2,27),DATE(1904,7,16)) gives 139 in both engines and 'Unknown function: DAYS360' in Forge. It is a common Excel function in bond, lease and payroll models, and a workbook that uses it cannot be imported. Forge already counts 30/360 for YEARFRAC, PRICEDISC and YIELDDISC (basis 0, the US/NASD rule, and basis 4, the European one)"
+    how: "DAYS360(start, end, [method]): FALSE or left out is the US method, TRUE the European, from the same day count YEARFRAC's bases 0 and 4 use; in the function registry, forge functions and the export and import"
+    acceptance: "Cases in validation/gnumeric/tests/functions/date.yaml, month ends and 29 February among them, agree with Gnumeric and LibreOffice; DAYS360 is in validation/sweep/generate.py's catalogue; a workbook with DAYS360 imports and exports"
+    model: "Sonnet 5.5, medium: a function on a day count that exists, judged by both engines"
+
 done:
   - id: F-INSIGHTS
     title: "forge insights: Forge says what is surprising in a model, with the command that shows each finding"
