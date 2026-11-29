@@ -131,6 +131,7 @@ CATALOGUE = {
     "SYD": (NUM, "p p i:1:20 i:0:21"), "VDB": (NUM, "p p i:1:20 i:0:20 i:0:21 ?c:1|2|3 ?c:TRUE|FALSE"),
     "EFFECT": (NUM, "r i:0:13"), "NOMINAL": (NUM, "r i:0:13"), "RRI": (NUM, "i:0:30 n n"),
     "NPV": (NUM, "r col"), "IRR": (NUM, "cfcol"), "MIRR": (NUM, "cfcol r r"),
+    "XNPV": (NUM, "r cfcol dcol"), "XIRR": (NUM, "cfcol dcol ?c:0.1|-0.5|0.9|0"),
     "PRICEDISC": (NUM, "d d r p ?i:0:4"), "YIELDDISC": (NUM, "d d p p ?i:0:4"), "ACCRINT": (NUM, "d d d r p c:1|2|4 ?i:0:4"),
     # statistical and aggregation
     "MEDIAN": (NUM, "col"), "VAR.S": (NUM, "col"), "VAR.P": (NUM, "col"), "STDEV.S": (NUM, "col"), "STDEV.P": (NUM, "col"),
@@ -140,7 +141,10 @@ CATALOGUE = {
     "QUARTILE.INC": (NUM, "col i:0:4"), "QUARTILE.EXC": (NUM, "col i:0:4"), "LARGE": (NUM, "col i:0:7"), "SMALL": (NUM, "col i:0:7"),
     "RANK.EQ": (NUM, "n col ?c:0|1"), "SLOPE": (NUM, "col col2"), "INTERCEPT": (NUM, "col col2"), "RSQ": (NUM, "col col2"),
     "CORREL": (NUM, "col col2"), "COVARIANCE.P": (NUM, "col col2"), "COVARIANCE.S": (NUM, "col col2"),
-    "FORECAST": (NUM, "n col col2"), "SUMPRODUCT": (NUM, "col col2"),
+    "FORECAST": (NUM, "n col col2"), "FORECAST.LINEAR": (NUM, "n col col2"), "SUMPRODUCT": (NUM, "col col2"),
+    # Excel's older names, which a model may still use: each is read on its own
+    "PERCENTILE": (NUM, "col c:0|0.1|0.25|0.5|0.75|0.9|1|-0.1|1.1"), "QUARTILE": (NUM, "col i:0:4"), "MODE.SNGL": (NUM, "col"),
+    "STDEV": (NUM, "col"), "STDEVP": (NUM, "col"), "VAR": (NUM, "col"), "VARP": (NUM, "col"),
     "NORM.DIST": (NUM, "n n p c:TRUE|FALSE"), "NORM.INV": (NUM, "c:0|0.001|0.025|0.5|0.975|0.999|1|0.3 n p"),
     "NORM.S.DIST": (NUM, "n c:TRUE|FALSE"), "NORM.S.INV": (NUM, "c:0|0.001|0.025|0.5|0.975|0.999|1|0.3"),
     # conditional
@@ -153,7 +157,7 @@ CATALOGUE = {
     "POWER": (NUM, "n c:0|0.5|2|-1|3|0.333|-0.5"), "SQRT": (NUM, "n"), "EXP": (NUM, "c:0|1|-1|10|700|710|-745"),
     "LN": (NUM, "n"), "LOG10": (NUM, "n"), "LOG": (NUM, "n ?c:2|10|0.5|1|0"), "ABS": (NUM, "n"), "SIGN": (NUM, "n"),
     "SIN": (NUM, "n"), "COS": (NUM, "n"), "TAN": (NUM, "n"), "ASIN": (NUM, "n"), "ACOS": (NUM, "n"), "ATAN": (NUM, "n"),
-    "SINH": (NUM, "n"), "COSH": (NUM, "n"), "TANH": (NUM, "n"),
+    "SINH": (NUM, "n"), "COSH": (NUM, "n"), "TANH": (NUM, "n"), "DEGREES": (NUM, "n"), "RADIANS": (NUM, "n"),
     # text, measured as text
     "LEFT": (TXT, "t ?i:0:8"), "RIGHT": (TXT, "t ?i:0:8"), "MID": (TXT, "t i:0:9 i:0:6"), "LEN": (NUM, "t"),
     "UPPER": (TXT, "t"), "LOWER": (TXT, "t"), "TRIM": (TXT, "t"), "REPT": (TXT, "t i:0:3"),
@@ -235,6 +239,7 @@ JUDGES = {
     "DATEDIF": ("lo", "Gnumeric 1.12 cannot read DATEDIF from an xlsx file"),
     "XMATCH": ("lo", "Gnumeric 1.12 has no XMATCH"),
     "XLOOKUP": ("lo", "Gnumeric 1.12 has no XLOOKUP"),
+    "FORECAST.LINEAR": ("lo", "Gnumeric 1.12 has no FORECAST.LINEAR"),
 }
 
 def verdict(case):
