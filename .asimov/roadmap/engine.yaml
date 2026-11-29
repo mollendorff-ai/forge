@@ -46,12 +46,6 @@ backlog:
     how: "Prefer, among the closest last parts, a name in the group written (the part before the last dot), then the closest full name"
     acceptance: "'stall.opne' in a model with stall.open and season.open suggests stall.open; a test of each"
     model: "Haiku 5.5, low: one function and its test"
-  - id: E-GNUMERIC-COVERAGE
-    title: "validation/gnumeric's own coverage measured, toward 100%"
-    why: "Found 2026-11-29 while doing E-R-COVERAGE: AGENTS.md wants 100% in every crate, and CI measures the main crate, validation/repo and (since E-R-COVERAGE) validation/r, but not validation/gnumeric (1,679 lines: runner.rs 859, types.rs 358, engine.rs 273, main.rs 181). Not measured yet, so its number is unknown"
-    how: "As for validation/r (done 2026-11-29): measure it with cargo llvm-cov -p mollendorff-forge-e2e-gnumeric, delete what nothing uses, move main.rs's logic into the library with its output on an injected writer, test runners with scripts standing in for ssconvert and Forge (validation/r/src/lib.rs's testing module and src/analytics/mod.rs's rig are the pattern), then a step and floors in the Repository checks job of ci.yml"
-    acceptance: "cargo llvm-cov -p mollendorff-forge-e2e-gnumeric reports 100% lines, functions and regions, and CI fails below it"
-    model: "Sonnet 5.5, medium: the same work as validation/r, on a crate a third its size"
   - id: E-EXCEL-CHECKS-PENDING
     title: "Four cells for Excel, from the sweep of 2026-11-29, where the engines differ from Forge"
     why: "A sweep on 2026-11-29 (generate.py, seeds 1, 7, 99, 31337, 424242, 2026113 and 202649, over 200,000 cases; the eight grids) found no wrong answer in Forge. Three classes where both engines differ from Forge are covered by rules in validation/sweep/known.py with their evidence (each engine's own DAYS360; the root and the depreciation worked out in 60-digit decimal arithmetic), but Excel has not been asked. If Excel differs from Forge in one of them, Forge is to follow Excel (ADR-062), and that is a wrong answer"
@@ -60,6 +54,13 @@ backlog:
     model: "Sonnet 5.5, low: four cases written from screenshots; Opus 5.5, medium, if Excel disagrees with Forge"
 
 done:
+  - id: E-GNUMERIC-COVERAGE
+    title: "validation/gnumeric's own coverage measured, at 100%"
+    why: "Found 2026-11-29 while doing E-R-COVERAGE: AGENTS.md wants 100% in every crate, and CI measures the main crate, validation/repo and (since E-R-COVERAGE) validation/r, but not validation/gnumeric (1,679 lines: runner.rs 859, types.rs 358, engine.rs 273, main.rs 181). Not measured yet, so its number is unknown"
+    how: "As for validation/r (done 2026-11-29): measure it with cargo llvm-cov -p mollendorff-forge-e2e-gnumeric, delete what nothing uses, move main.rs's logic into the library with its output on an injected writer, test runners with scripts standing in for ssconvert and Forge (validation/r/src/lib.rs's testing module and src/analytics/mod.rs's rig are the pattern), then a step and floors in the Repository checks job of ci.yml"
+    acceptance: "cargo llvm-cov -p mollendorff-forge-e2e-gnumeric reports 100% lines, functions and regions, and CI fails below it"
+    model: "Sonnet 5.5, medium: the same work as validation/r, on a crate a third its size"
+    built: "2026-11-29. 100% lines, functions and regions (42 unit tests), measured as validation/r is: the crate's tests, then the built program once for main, then cargo llvm-cov report -p. The Repository checks job has the step and floors of 100. Deleted what nothing used: GnumericEngine::xlsx_to_csv (one sheet) and version, the non-streaming run_all, skip_cases(), the Serialize of TestResult, and an Option on a case's source file and on a failure's error that were always set. main.rs is six lines; the command line is cli.rs (output on a writer, exit codes returned, --ssconvert and --soffice name the two programs). runner.rs is split by what it does: staging.rs (the model a case runs in, with its spec's tables and includes, written in one step that fails once), csv.rs (the values read back by label) and verdict.rs (judge). Tests stand in for Forge, ssconvert and soffice with shell scripts (testing in lib.rs: a Forge whose formula =X gives X, through calculate, export and import), under one lock. Behaviour checked against the real Forge, Gnumeric and LibreOffice before and after: the same 2,181 passed and 1 skipped, in batch and in streaming mode, and a wrong expected value still fails with exit 1"
   - id: E-R-COVERAGE
     title: "validation/r's own coverage measured, at 100%"
     why: "Measured 2026-11-29 with cargo llvm-cov -p mollendorff-forge-e2e-r on Rust 1.100: about a fifth of the crate covered (analytics.rs 38 of 970 lines, main.rs 12 of 378, r_validator.rs 96 of 259, cli_runner.rs 35 of 114, stats.rs 47 of 136). AGENTS.md wants 100% in every crate, and CI measured only the main crate and validation/repo"

@@ -18,7 +18,7 @@ All validation comes from trusted third-party sources.
 ## Requirements
 
 - **Forge**: `cargo build --release` at the root of this repository (the suite runs `../../target/release/forge`), or set `FORGE_BIN`
-- **Gnumeric**: `ssconvert` in PATH
+- **Gnumeric**: `ssconvert` in PATH, or named with `--ssconvert`
   ```bash
   # macOS
   brew install gnumeric
@@ -26,7 +26,7 @@ All validation comes from trusted third-party sources.
   # Ubuntu/Debian
   apt install gnumeric
   ```
-- **LibreOffice 24.8 or later**: `soffice` in PATH, for the 175 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
+- **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 175 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
   ```bash
   # macOS
   brew install --cask libreoffice
@@ -76,16 +76,24 @@ A case whose formula `forge export` writes as its value (a function Excel lacks)
 
 ```
 src/
-├── main.rs      # CLI entry point
-├── lib.rs       # Library exports
+├── main.rs      # The program: calls cli::main_with
+├── cli.rs       # The command line: finds Forge and the engines, prints TAP
+├── lib.rs       # Library exports, and the stand-ins the tests run
 ├── types.rs     # TestSpec, TestCase, TestResult structures
-├── engine.rs    # Gnumeric ssconvert integration
-├── runner.rs    # Test execution pipeline
+├── engine.rs    # Gnumeric (ssconvert) and LibreOffice (soffice)
+├── runner.rs    # Loads the specs and runs each case through Forge and an engine
+├── staging.rs   # The model a case runs in, with its spec's tables and includes
+├── csv.rs       # The engine's values, read back from its CSV files
+├── verdict.rs   # A case's verdict from Forge's, the engine's and the round trip's values
 
 tests/
 ├── functions/   # 33 YAML files: Excel function tests
 └── edge/        # 31 YAML files: edge cases, 2 in edge/includes
 ```
+
+### Its own tests
+
+The suite is code, so AGENTS.md's rules hold for it: `cargo llvm-cov -p mollendorff-forge-e2e-gnumeric` reports 100% of lines, functions and regions, and the Repository checks job of `ci.yml` fails below that. Its tests run the runner and the command line in-process with shell scripts standing in for Forge, ssconvert and soffice (`--binary`, `--ssconvert` and `--soffice` name them), so they need none of the three; `main` is covered by the job running the built program once.
 
 ## Test Format
 

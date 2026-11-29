@@ -2,7 +2,7 @@
 //!
 //! Defines the data structures for test specifications, test cases, and results.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::HashMap;
 
 /// Test specification file structure.
@@ -89,8 +89,8 @@ pub struct TestCase {
     pub formula: String,
     /// The expected result value.
     pub expected: f64,
-    /// Source YAML file path (for loading table data).
-    pub source_file: Option<std::path::PathBuf>,
+    /// The spec file it came from, whose tables and includes it is run with.
+    pub source_file: std::path::PathBuf,
     /// Forge version from source file.
     pub forge_version: String,
     /// Why Gnumeric is not consulted for this case, if it is not.
@@ -109,8 +109,7 @@ pub struct SkipCase {
 }
 
 /// Result of running a test.
-#[derive(Debug, Serialize)]
-#[serde(tag = "status", rename_all = "lowercase")]
+#[derive(Debug)]
 pub enum TestResult {
     /// Test passed - actual matches expected.
     Pass {
@@ -125,7 +124,7 @@ pub enum TestResult {
         formula: String,
         expected: f64,
         actual: Option<f64>,
-        error: Option<String>,
+        error: String,
     },
     /// Test was skipped.
     Skip { name: String, reason: String },
@@ -157,7 +156,8 @@ impl TestResult {
 ///
 /// Scans all sections for scalar values that have both a formula and
 /// an expected value defined. Tests with `skip` field are excluded.
-pub fn extract_test_cases(spec: &TestSpec, source_file: Option<&std::path::Path>) -> Vec<TestCase> {
+#[must_use]
+pub fn extract_test_cases(spec: &TestSpec, source_file: &std::path::Path) -> Vec<TestCase> {
     let mut cases = Vec::new();
 
     for (section_name, section) in &spec.sections {
@@ -176,7 +176,7 @@ pub fn extract_test_cases(spec: &TestSpec, source_file: Option<&std::path::Path>
                         name: format!("{section_name}.{name}"),
                         formula: formula.clone(),
                         expected,
-                        source_file: source_file.map(std::path::Path::to_path_buf),
+                        source_file: source_file.to_path_buf(),
                         forge_version: spec.forge_version.clone(),
                         gnumeric_skip: scalar.gnumeric_skip.clone(),
                         libreoffice: scalar.libreoffice.clone(),
@@ -275,84 +275,126 @@ pub fn extract_skip_cases(spec: &TestSpec) -> Vec<SkipCase> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+
+    fn spec(yaml: &str) -> TestSpec {
+        yaml_serde::from_str(yaml).unwrap()
+    }
 
     #[test]
-    fn parse_spec_extracts_test_cases() {
-        let yaml = r#"
+    fn a_case_is_a_scalar_with_a_formula_and_an_expected_value() {
+        let spec = spec(
+            r#"
 _forge_version: "1.0.0"
+_meta:
+  hidden: {formula: "=1", expected: 1}
+scenarios:
+  base: {formula: "=1", expected: 1}
+t:
+  v: [1, 2]
 assumptions:
   test_abs:
     value: null
     formula: "=ABS(-42)"
     expected: 42
-"#;
-        let spec: TestSpec = yaml_serde::from_str(yaml).unwrap();
+    gnumeric_skip: no Excel answer
+    libreoffice: LET
+  no_expected: {formula: "=1"}
+  no_formula: {value: 3, expected: 3}
+  skipped: {formula: "=1", expected: 1, skip: why}
+"#,
+        );
         assert_eq!(spec.forge_version, "1.0.0");
-
-        let cases = extract_test_cases(&spec, None);
+        let cases = extract_test_cases(&spec, Path::new("spec.yaml"));
         assert_eq!(cases.len(), 1);
         assert_eq!(cases[0].name, "assumptions.test_abs");
+        assert_eq!(cases[0].formula, "=ABS(-42)");
+        assert!((cases[0].expected - 42.0).abs() < f64::EPSILON);
+        assert_eq!(cases[0].source_file, Path::new("spec.yaml"));
+        assert_eq!(cases[0].gnumeric_skip.as_deref(), Some("no Excel answer"));
+        assert_eq!(cases[0].libreoffice.as_deref(), Some("LET"));
+        let skips = extract_skip_cases(&spec);
+        assert_eq!(skips.len(), 1);
+        assert_eq!(
+            (skips[0].name.as_str(), skips[0].reason.as_str()),
+            ("assumptions.skipped", "why")
+        );
     }
 
     #[test]
-    fn test_result_is_pass() {
+    fn a_result_says_what_it_is_and_whose_it_is() {
         let pass = TestResult::Pass {
-            name: "test".to_string(),
+            name: "p".to_string(),
             formula: "=1".to_string(),
             expected: 1.0,
             actual: 1.0,
         };
-        assert!(pass.is_pass());
-        assert!(!pass.is_fail());
+        let fail = TestResult::Fail {
+            name: "f".to_string(),
+            formula: "=1".to_string(),
+            expected: 1.0,
+            actual: None,
+            error: "wrong".to_string(),
+        };
+        let skip = TestResult::Skip {
+            name: "s".to_string(),
+            reason: "why".to_string(),
+        };
+        assert!(pass.is_pass() && !pass.is_fail());
+        assert!(fail.is_fail() && !fail.is_pass());
+        assert!(!skip.is_pass() && !skip.is_fail());
+        assert_eq!([pass.name(), fail.name(), skip.name()], ["p", "f", "s"]);
     }
 
     /// A table's columns come out in the order of the file: `COLUMN` numbers
     /// them, and a name sorted or hashed would give another number.
     #[test]
     fn a_tables_columns_keep_the_order_of_the_file() {
-        let yaml = r#"
+        let spec = spec(
+            r#"
 _forge_version: "1.0.0"
 t:
-  zeta: [1, 2]
-  alpha: "=zeta * 2"
+  zeta: [1, null]
+  alpha: "=zeta * \"a\\b\""
   mid: ["b", "a"]
   omega: [3, 4]
-"#;
-        let spec: TestSpec = yaml_serde::from_str(yaml).unwrap();
+"#,
+        );
         assert_eq!(
             extract_table_data_yaml(&spec),
-            "t:\n  zeta: [1, 2]\n  alpha: \"=zeta * 2\"\n  mid: [\"b\", \"a\"]\n  omega: [3, 4]\n"
+            "t:\n  zeta: [1, null]\n  alpha: \"=zeta * \\\"a\\\\b\\\"\"\n  mid: [\"b\", \"a\"]\n  omega: [3, 4]\n"
         );
     }
 
     #[test]
-    fn test_table_extraction() {
-        let yaml = r#"
+    fn only_tables_are_table_data() {
+        let spec = spec(
+            r#"
 _forge_version: "1.0.0"
-agg_data:
-  values: [10, 50, 30, 70]
-  mixed: [5, 10, 15]
+_meta:
+  v: [1]
 assumptions:
-  test_one:
-    value: null
-    formula: "=SUM(agg_data.values)"
-    expected: 160
-"#;
-        let spec: TestSpec = yaml_serde::from_str(yaml).unwrap();
+  v: [1]
+inputs:
+  rate: {value: 0.1}
+"#,
+        );
+        assert_eq!(extract_table_data_yaml(&spec), "");
+    }
 
-        // Check section types
-        for (name, section) in &spec.sections {
-            match section {
-                Section::ScalarGroup(_) => println!("{name}: ScalarGroup"),
-                Section::Table(_) => println!("{name}: Table"),
-            }
-        }
-
-        let table_yaml = extract_table_data_yaml(&spec);
-        println!("Extracted table YAML:\n{table_yaml}");
-        assert!(
-            table_yaml.contains("agg_data") || table_yaml.is_empty(),
-            "Should extract agg_data table or be empty if not parsed as Table"
+    #[test]
+    fn a_period_column_keeps_its_start_count_and_unit() {
+        let text = spec("_forge_version: \"5.2.0\"\nt:\n  v: [1]\n  p: {start: \"2026-12\", count: 5, unit: month}\n");
+        assert_eq!(
+            extract_table_data_yaml(&text),
+            "t:\n  v: [1]\n  p: {start: \"2026-12\", count: 5, unit: month}\n"
+        );
+        let year = spec(
+            "_forge_version: \"5.2.0\"\nt:\n  v: [1]\n  p: {start: 2026, count: 3, unit: year}\n",
+        );
+        assert_eq!(
+            extract_table_data_yaml(&year),
+            "t:\n  v: [1]\n  p: {start: 2026, count: 3, unit: year}\n"
         );
     }
 }
