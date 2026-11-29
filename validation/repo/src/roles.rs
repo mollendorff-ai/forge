@@ -511,6 +511,7 @@ mod tests {
             (rel, "cosign sign-blob", "cosign sign-blob"),
             (rel, "cargo cyclonedx", "cargo-cyclonedx"),
             (rel, "forge.cdx.json", "forge.cdx.json"),
+            (rel, "forge.intoto.jsonl", "forge.intoto.jsonl"),
             (rel, "gh attestation verify", "gh attestation verify"),
             (
                 rel,

@@ -9,19 +9,21 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: AR-PROVENANCE-FILE
     title: "MAINTAINING.md lists forge.intoto.jsonl among a release's assets"
     why: "Filed 2026-11-28 by the engine lane (E-SC-PROVENANCE-FILE): release.yml's release job now writes the attest step's bundle as forge.intoto.jsonl (one line, the five archives as its subjects) and puts it on the release. docs/MAINTAINING.md's release row (line 21) and step 5 (line 37: five archives, checksums.txt, forge.cdx.json and six .sigstore bundles) do not name it"
     acceptance: "Both lines name forge.intoto.jsonl; roles.rs holds it with a claim (rel, \"forge.intoto.jsonl\", \"forge.intoto.jsonl\") in maintaining_names_every_job_secret_script_and_file_a_release_has, and passes"
     model: "Haiku 5.5, low: two lines and a claim"
+    built: "2026-11-29: MAINTAINING.md's release row and step 5 name forge.intoto.jsonl (one attestation, the five archives its subjects); roles.rs holds the claim"
   - id: AR-ADR-083-INDEX-STATUS
     title: "The ADR index gives ADR-083 as 'nothing built yet'; step 1 is built"
     why: "Filed 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION): ADR-083's status line now says step 1 of its 'What is built, in order' is built (model format 5.7.0, decision:, and the best choice with EVPI on the simulation's draws), with an addendum, and steps 2 to 6 not yet. docs/architecture/README.md still says 'Accepted (2026-11-29); nothing built yet'. validation/repo's status check passes, since both start with Accepted and the ADR still has steps not yet built"
     acceptance: "The index's status of ADR-083 says what the ADR's status line says"
     model: "Haiku 5.5, low: one line of the index"
-
-done:
+    built: "2026-11-29: the index says ADR-083's steps 1 to 3 are built, with their addenda, and steps 4 to 6 not yet (steps 2 and 3 merged while this was in review)"
   - id: AR-ADR-082-INDEX-STATUS
     title: "The ADR index gives ADR-082 as 'nothing built yet'; steps 1 to 3 are built"
     why: "Found 2026-11-28 by the features lane (F-INSIGHTS, step 1): ADR-082's status line now says steps 1 to 3 of its 'What is built, in order' are built, with an addendum for each, and docs/architecture/README.md still says 'Accepted (2026-11-28); nothing built yet'. validation/repo's status check passes (both start Accepted, neither says 'not yet'), so nothing catches it"
