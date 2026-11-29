@@ -1115,10 +1115,12 @@ OUTPUT:
 DECISION (model format 5.7.0, ADR-083):
   A decision: section names an objective (maximize: or minimize:) and options,
   each a set of inputs' values. Each option is calculated at every draw: one
-  calculation per option per draw, beyond the simulation. The JSON of -o gives
-  the best choice, what knowing every uncertain input first is worth (EVPI)
-  and what knowing each alone is worth; --draws writes the draws, one row per
-  draw: each uncertain input, then the objective under each option.
+  calculation per option per draw, beyond the simulation. The report, and the
+  YAML or JSON of -o, give each option's mean, the best choice, what knowing
+  every uncertain input first is worth (EVPI) and what knowing each alone is
+  worth, largest first, as "about" figures. Below 5,000 runs the values lean
+  low, and the report says so. --draws writes the draws, one row per draw:
+  each uncertain input, then the objective under each option.
 
 EXAMPLES:
   forge simulate model.yaml                    # Use YAML config

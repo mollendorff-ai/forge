@@ -13,6 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod decision;
+mod decision_print;
 mod draws;
 mod iteration;
 mod outputs;

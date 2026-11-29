@@ -31,7 +31,7 @@ const answer = JSON.parse(forge.call("goal_seek", JSON.stringify({
 | `break_even` | `output`, `vary`, `min`, `max` |
 | `sensitivity` | `vary`, `range` (`"0.08,0.11,0.005"`), `vary2`, `range2`, `output` |
 | `tornado` | `output_var` |
-| `simulate` | `iterations`, `seed`, `sampling`, `scenario` |
+| `simulate` | `iterations`, `seed`, `sampling`, `scenario`, `decision` (true: a model with a `decision:` gets its options' figures, the best choice and each input's value; Studio's ranges send false) |
 | `probability_seek` | `goal` (`{output, threshold, probability}`), `input`, `min`, `max`, and those of `simulate` |
 | `variance` | `budget`, `actual` (names in `files`), `threshold` (10) |
 | `report` | `groups`, `keys`, `no_inputs` |
