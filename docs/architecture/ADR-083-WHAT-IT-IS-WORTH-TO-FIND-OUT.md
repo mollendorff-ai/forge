@@ -1,8 +1,8 @@
 # ADR-083: What It Is Worth to Find Out: the Best Choice under Uncertainty, and the Value of Knowing Each Input First
 
-**Status:** Proposed (2026-11-28; revised 2026-11-29 after a review); nothing built
+**Status:** Accepted (2026-11-29); nothing built yet
 **Date:** 2026-11-28
-**Decided by:** to be decided by the maintainer. The design and the studies of the estimators are Claude's, in a session configured for Opus 5.5, and the review in one configured for Fable 5.2
+**Decided by:** the maintainer (2026-11-29), who accepted the eight decisions as revised after the review, with the recommendation of each of the six questions. The design and the studies of the estimators are Claude's, in a session configured for Opus 5.5, and the review in one configured for Fable 5.2
 **For:** roadmap F-VALUE-OF-INFORMATION. It builds on ADR-047 (one core function under every surface), ADR-074 (a section that a format version adds), ADR-076 and its addendum (a plan and its uncertainty in one file) and ADR-081 (every tool over REST), and changes none of their decisions
 
 ---
@@ -175,6 +175,8 @@ The review also tried choosing each draw's option from all the other draws of it
 The studies' code is in the pull request that proposes this ADR.
 
 ## Questions for the maintainer
+
+The maintainer accepted the recommendation of each (2026-11-29):
 
 1. **20 groups, and grouping by value at 20 values or fewer.** Recommended: 20, fixed, and named in the answer. See the last table of the review.
 2. **Three standard errors over the draws, below which an input's value is reported as 0.** This is the same rule as ADR-082's.
