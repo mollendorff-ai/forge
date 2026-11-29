@@ -119,7 +119,7 @@ Comments, quotes, blank lines, key order and inputs stay as you typed them, and 
 
 How Forge reads a group under a top-level key: it is a **table** if any entry is a list or a period column (`{start, count, unit}`, below); otherwise a **group of scalars** if any entry is a number or has `value:` or `formula:`. In a group of scalars, a formula needs the `formula:` form, because a bare string has no place to hold its result.
 
-**`_forge_version` is the version of the model format, not of Forge.** Forge 10 reads eight formats: `1.0.0` (scalars only), `5.0.0` (tables, with every scalar written as `{value: ..., formula: ...}`, nulls included), `5.1.0` (5.0.0 plus the short form above), `5.2.0` (5.1.0 plus the period column, needed only by a file that has one; `forge upgrade --to 5.2.0`), `5.3.0` (5.2.0 plus the empty cell, below; `forge upgrade --to 5.3.0`) `5.4.0` (5.3.0 plus a date as a scalar and `format:`, below; `forge upgrade --to 5.4.0`) `5.5.0` (5.4.0 plus games, below; `forge upgrade --to 5.5.0`) and `5.6.0` (5.5.0 plus `expect:`, below; `forge upgrade --to 5.6.0`). The format changes only when files change. `forge upgrade model.yaml` converts a 5.0.0 model to 5.1.0 in place, keeping its comments, and checks that the result reads as the same model before writing it. `forge schema v5.1` prints the JSON schema.
+**`_forge_version` is the version of the model format, not of Forge.** Forge 10 reads nine formats: `1.0.0` (scalars only), `5.0.0` (tables, with every scalar written as `{value: ..., formula: ...}`, nulls included), `5.1.0` (5.0.0 plus the short form above), `5.2.0` (5.1.0 plus the period column, needed only by a file that has one; `forge upgrade --to 5.2.0`), `5.3.0` (5.2.0 plus the empty cell, below; `forge upgrade --to 5.3.0`) `5.4.0` (5.3.0 plus a date as a scalar and `format:`, below; `forge upgrade --to 5.4.0`) `5.5.0` (5.4.0 plus games, below; `forge upgrade --to 5.5.0`) `5.6.0` (5.5.0 plus `expect:`, below; `forge upgrade --to 5.6.0`) and `5.7.0` (5.6.0 plus `decision:`, a choice between named options that `forge simulate` makes on its draws, ADR-083; `forge upgrade --to 5.7.0`, which refuses a model with a top-level group named `decision`, since before 5.7.0 that is a group). The format changes only when files change. `forge upgrade model.yaml` converts a 5.0.0 model to 5.1.0 in place, keeping its comments, and checks that the result reads as the same model before writing it. `forge schema v5.1` prints the JSON schema.
 
 ---
 
@@ -260,7 +260,7 @@ games:
 ```
 
 - **A cell** has one payoff per player, in the order of `players`. With more players, `payoffs:` nests one level per player. `symmetric: true` (every player with the same strategies) takes one payoff per cell, the first player's; with two players the second player's is read from the mirror cell. A strategy list can be one list for every player (`strategies: [stag, hare]`).
-- **A symmetric game of many players** is written with one payoff for each strategy, a number or a formula over how many of the *other* players play each strategy, `<game>.others.<strategy>` (ADR-073). Forge expands it into the whole table, so everything above works on it as on a table written out. A symmetric game of three or more players must be written this way, two players may be, and only that game's payoffs can read its counts. `others` is not a strategy name. [`examples/games/public-goods.yaml`](../examples/games/public-goods.yaml) has five players:
+- **A symmetric game of many players** is written with one payoff for each strategy, a number or a formula over how many of the _other_ players play each strategy, `<game>.others.<strategy>` (ADR-073). Forge expands it into the whole table, so everything above works on it as on a table written out. A symmetric game of three or more players must be written this way, two players may be, and only that game's payoffs can read its counts. `others` is not a strategy name. [`examples/games/public-goods.yaml`](../examples/games/public-goods.yaml) has five players:
 
 ```yaml
 games:
@@ -274,7 +274,7 @@ games:
 ```
 
 - **What Forge works out:** strictly dominated strategies, removed one at a time (by another of the player's own strategies; weak dominance is noted, not removed); every pure equilibrium, for any number of players; every mixed equilibrium for two players with at most ten strategies each, by support enumeration, the method nashpy uses; for a game marked symmetric with two strategies, of any number of players, every mixed equilibrium in which all players play alike, and whether a population returns to it (below); and each strategy's payoff when the others play each of theirs equally often. In a degenerate game, where a tie can give a whole line of equilibria, the list may be incomplete, and `degenerate` is 1.
-- **A symmetric game of two strategies, of any number of players:** when every other player plays the first strategy with probability *x*, it pays more than the second by *g*(*x*) = Σₖ C(*n*−1, *k*) *x*ᵏ (1−*x*)ⁿ⁻¹⁻ᵏ *d*ₖ, where *d*ₖ is the difference with *k* of the others playing it (ADR-073). Each root of *g* between 0 and 1 is an equilibrium in which every player plays the first strategy with probability *x*. These follow the pure ones, by increasing *x*, and the list of them is complete: a root where *g* touches 0 without changing sign is found too. `<game>.equilibrium_<k>.stable` is 1 when a population returns to that equilibrium after a small change in the shares (*g* falls through 0 there) and 0 when it moves away; it exists for every equilibrium in which all play alike, pure or mixed, two players included. Mixed equilibria in which players mix differently are not looked for when there are more than two players, so such a game has no `equilibria` count, and the report says so. When the two strategies pay the same however many of the others play each (the public goods game at *r* = *n*), every mix is an equilibrium: `degenerate` is 1, the tie is named and none of the mixes is listed. [`examples/games/volunteers-dilemma.yaml`](../examples/games/volunteers-dilemma.yaml) has five players, one of whom must volunteer: each does with probability 1 − 0.4^(1/4) = 0.2047, and nobody does with probability 0.318.
+- **A symmetric game of two strategies, of any number of players:** when every other player plays the first strategy with probability _x_, it pays more than the second by _g_(_x_) = Σₖ C(_n_−1, _k_) _x_ᵏ (1−_x_)ⁿ⁻¹⁻ᵏ _d_ₖ, where _d_ₖ is the difference with _k_ of the others playing it (ADR-073). Each root of _g_ between 0 and 1 is an equilibrium in which every player plays the first strategy with probability _x_. These follow the pure ones, by increasing _x_, and the list of them is complete: a root where _g_ touches 0 without changing sign is found too. `<game>.equilibrium_<k>.stable` is 1 when a population returns to that equilibrium after a small change in the shares (_g_ falls through 0 there) and 0 when it moves away; it exists for every equilibrium in which all play alike, pure or mixed, two players included. Mixed equilibria in which players mix differently are not looked for when there are more than two players, so such a game has no `equilibria` count, and the report says so. When the two strategies pay the same however many of the others play each (the public goods game at _r_ = _n_), every mix is an equilibrium: `degenerate` is 1, the tie is named and none of the mixes is listed. [`examples/games/volunteers-dilemma.yaml`](../examples/games/volunteers-dilemma.yaml) has five players, one of whom must volunteer: each does with probability 1 − 0.4^(1/4) = 0.2047, and nobody does with probability 0.318.
 - **`forge game model.yaml`** prints each game's dominated strategies, equilibria, ties and even-mix payoffs (`--game NAME` for one game, `--scenario NAME`, `-o FILE` for YAML or JSON, which also has every cell's payoffs). Forge Studio shows the same on its Model view, worked out again as the inputs change, and its Games set opens the models of `examples/games`. A game of three or more players alike is drawn by count, one row for a player's own strategy and one column for each way the others split (the public goods game's 32 profiles are 10 numbers), with its pure equilibria listed by split; a game with `dynamics:` has a chart of the shares, generation by generation, and the path as a table.
 - **The results are scalars** named under the game, which any formula and any command can read: `inspection.pure_equilibria`, `inspection.equilibria`, `inspection.degenerate`, `inspection.equilibrium_1.human.audit` (the probability; pure equilibria first, in table order, then mixed ones), `inspection.equilibrium_1.human.payoff`, `inspection.dominated.ai.cheat` (1 or 0), `inspection.even_mix.ai.cheat`, and, in a symmetric game of two strategies, `vd.equilibrium_6.stable` (1 or 0). `forge calculate` prints them and does not write them into the file. A name the game does not have (`equilibrium_2` of a game with one) is an error that says how many it has, so a sweep that crosses a change in the number of equilibria stops there rather than read another one under the same name.
 - **Checked:** every equilibrium in the tests is checked with nashpy 0.0.43 or by hand. In the example above the human audits a third of the time and the AI cheats a third of the time; with the penalty at 8 the audit rate falls to a fifth and the cheating stays at a third.
@@ -283,7 +283,7 @@ games:
 
 ### Strategies that spread (`dynamics:`)
 
-In a symmetric game, of any number of players and strategies, the share of each strategy in a population, generation by generation, by the discrete replicator equation *x*′ₛ = *x*ₛ (*f*ₛ + *b*) / (*f̄* + *b*). *f*ₛ is what strategy *s* pays against the population, over every way the other players' strategies can fall; *f̄* is the average and *b* is `baseline` (0 if not given). It is exact arithmetic, with no step size. `start` gives every strategy's share, adding up to 1; `generations` is a whole number from 1 to 100,000; each of the three can be a formula, so a scenario or a tornado moves them. A strategy that is played and pays no more than minus the baseline would take its share below 0: it is refused with the strategy, the generation and a baseline that is enough (above minus the least payoff in the table). `<game>.dynamics.share.<strategy>` and `<game>.dynamics.payoff` are the shares and the average payoff after the last generation; `forge game` prints every generation, and `-o` writes them as `dynamics.path`. [`examples/games/hawk-dove.yaml`](../examples/games/hawk-dove.yaml) goes from 10% hawks to *V*/*C* = 2/3; in [`examples/games/stag-hunt.yaml`](../examples/games/stag-hunt.yaml) every hunter hunts the stag from a start of 0.8 and the hare from 0.7, either side of the mix at 3/4. Checked every generation against egttools (`validation/games/dynamics.py`), and again in R from the payoffs alone (`validation/games/many_players.R`), which also finds the symmetric mixed equilibria as polynomial roots. Continuous time, mutation and finite populations are left out (ADR-073).
+In a symmetric game, of any number of players and strategies, the share of each strategy in a population, generation by generation, by the discrete replicator equation _x_′ₛ = _x_ₛ (_f_ₛ + _b_) / (_f̄_ + _b_). _f_ₛ is what strategy _s_ pays against the population, over every way the other players' strategies can fall; _f̄_ is the average and _b_ is `baseline` (0 if not given). It is exact arithmetic, with no step size. `start` gives every strategy's share, adding up to 1; `generations` is a whole number from 1 to 100,000; each of the three can be a formula, so a scenario or a tornado moves them. A strategy that is played and pays no more than minus the baseline would take its share below 0: it is refused with the strategy, the generation and a baseline that is enough (above minus the least payoff in the table). `<game>.dynamics.share.<strategy>` and `<game>.dynamics.payoff` are the shares and the average payoff after the last generation; `forge game` prints every generation, and `-o` writes them as `dynamics.path`. [`examples/games/hawk-dove.yaml`](../examples/games/hawk-dove.yaml) goes from 10% hawks to _V_/_C_ = 2/3; in [`examples/games/stag-hunt.yaml`](../examples/games/stag-hunt.yaml) every hunter hunts the stag from a start of 0.8 and the hare from 0.7, either side of the mix at 3/4. Checked every generation against egttools (`validation/games/dynamics.py`), and again in R from the payoffs alone (`validation/games/many_players.R`), which also finds the symmetric mixed equilibria as polynomial roots. Continuous time, mutation and finite populations are left out (ADR-073).
 
 ```yaml
 games:
@@ -523,7 +523,7 @@ scenarios:
 
 `forge simulate launch.yaml` prints (trimmed):
 
-```
+```text
       result.profit:
          Mean:      89,022.04
          Median:    84,598.81
@@ -588,6 +588,7 @@ Evaluate discrete, mutually exclusive futures with probability-weighted outcomes
 Scenario Analysis models strategic decision-making through distinct future states (base/bull/bear cases) with assigned probabilities. Unlike Monte Carlo's continuous distributions, scenarios represent categorical outcomes with clear business narratives.
 
 **Why Scenario Analysis for FP&A:**
+
 - Board-friendly presentation format with clear storylines
 - Models mutually exclusive strategic futures
 - Runs under Monte Carlo too: `forge simulate --scenario`
@@ -595,6 +596,7 @@ Scenario Analysis models strategic decision-making through distinct future state
 - Calculates probability-weighted expected values
 
 **Key Features:**
+
 - Define 2-10 scenarios with probability weights (must sum to 1.0)
 - Keep choices beside them: a scenario without a probability is left out of the weighting, named in the output, and compared with `forge compare`
 - Override any scalar variable per scenario
@@ -716,6 +718,7 @@ Sequential decision modeling with backward induction and optimal path finding.
 Decision Trees model sequential decisions and chance events as a tree structure. The engine uses backward induction to calculate expected values at each node and identifies the optimal decision path.
 
 **Why Decision Trees for FP&A:**
+
 - Model sequential decisions (decide → learn → decide again)
 - Find optimal decision paths automatically
 - Quantify value of information and flexibility
@@ -723,6 +726,7 @@ Decision Trees model sequential decisions and chance events as a tree structure.
 - Support multi-stage investment decisions
 
 **Key Features:**
+
 - Three node types: Decision (you control), Chance (uncertainty), Terminal (endpoints)
 - Backward induction algorithm (roll back from leaves)
 - Automatic optimal path identification
@@ -817,6 +821,7 @@ decision_tree_results:
 ```
 
 **Interpretation:**
+
 - Expected value of investing: $0.2M (positive, should proceed)
 - Optimal strategy: Invest $2M, then license if successful
 - Manufacturing is suboptimal due to $3M additional cost
@@ -833,6 +838,7 @@ Value managerial flexibility using financial options theory.
 Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon, switch). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
 
 **Why Real Options for FP&A:**
+
 - Traditional NPV assumes you're locked in - Real Options values flexibility
 - Quantifies value of waiting for uncertainty to resolve
 - Models staged investments and reversible decisions
@@ -840,6 +846,7 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 - Values downside protection from abandonment rights
 
 **Key Features:**
+
 - Six option types: Defer, Expand, Contract, Abandon, Switch, Compound
 - Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is not used
 - Models volatility and time value explicitly
@@ -896,16 +903,19 @@ real_options:
 ### Valuation Methods
 
 **Black-Scholes** (Closed-form, fastest):
+
 - European options only (exercise at expiration)
 - Continuous distributions
 - Best for: Simple defer/abandon options
 
 **Binomial Tree** (Default, flexible):
+
 - American options (early exercise allowed)
 - Path-dependent payoffs
 - Best for: Most real options
 
 **Monte Carlo** (Slowest, most flexible):
+
 - Complex/exotic options
 - Multiple state variables
 - Best for: Compound options, switching
@@ -955,6 +965,7 @@ One-way sensitivity analysis with visual ranking of input impact.
 Tornado Diagrams identify which input variables have the biggest impact on output variance. Visualizes sensitivity as horizontal bars sorted by magnitude, creating a "tornado" shape.
 
 **Why Tornado Diagrams for FP&A:**
+
 - Prioritize which assumptions to refine
 - Executive-friendly visualization of key drivers
 - Validate models (unexpected sensitivities indicate errors)
@@ -962,6 +973,7 @@ Tornado Diagrams identify which input variables have the biggest impact on outpu
 - Support "what matters most" conversations
 
 **Key Features:**
+
 - One-way sensitivity (vary one input at a time)
 - Automatic ranking by impact magnitude
 - Low/high range testing for each input
@@ -1051,7 +1063,7 @@ tornado_results:
 
 ### Visualization
 
-```
+```text
 NPV Sensitivity Analysis (Base: $1.2M)
 
 Revenue Growth    |████████████████████| ± $450K
@@ -1062,6 +1074,7 @@ Working Capital   |██                  | ± $40K
 ```
 
 **Interpretation:**
+
 - Revenue growth drives 70% of NPV variance
 - Focus forecasting effort on revenue and discount rate
 - Tax rate and working capital have minimal impact
@@ -1078,6 +1091,7 @@ Non-parametric confidence intervals from historical data.
 Bootstrap Resampling generates confidence intervals by resampling from historical data with replacement. Unlike Monte Carlo (which assumes distributions), Bootstrap is non-parametric - it lets the data speak for itself.
 
 **Why Bootstrap for FP&A:**
+
 - No distribution assumptions required
 - Works with complex, non-normal data
 - Handles multimodal or fat-tailed distributions
@@ -1085,6 +1099,7 @@ Bootstrap Resampling generates confidence intervals by resampling from historica
 - Robust to outliers and skewness
 
 **Key Features:**
+
 - Resamples historical data with replacement
 - Computes any statistic (mean, median, percentiles, etc.)
 - Generates confidence intervals
@@ -1202,6 +1217,7 @@ bootstrap_results:
 ```
 
 **Interpretation:**
+
 - Historical average growth: 4.3% per quarter
 - 95% confidence interval: [2.7%, 6.0%]
 - No distribution assumptions required
@@ -1218,6 +1234,7 @@ Probabilistic graphical models with variable elimination inference.
 Bayesian Networks model probabilistic dependencies between variables as a directed acyclic graph (DAG). Each node represents a variable; edges represent causal relationships. The engine performs exact inference using variable elimination.
 
 **Why Bayesian Networks for FP&A:**
+
 - Model causal relationships between business drivers
 - Update beliefs as evidence arrives
 - Diagnose root causes of outcomes
@@ -1225,6 +1242,7 @@ Bayesian Networks model probabilistic dependencies between variables as a direct
 - Quantify how failures cascade through the system
 
 **Key Features:**
+
 - Define discrete and continuous nodes
 - Conditional probability tables (CPTs)
 - Parent-child relationships (must be DAG)
@@ -1352,7 +1370,7 @@ The file works the same figures out with Bayes' rule in formulas of its own (`by
 
 ### Network Topology
 
-```
+```text
 [Economic Conditions] → [Company Revenue] → [Default Probability]
 ```
 
@@ -1403,7 +1421,7 @@ forge watch model.yaml --calculate  # Auto-calculate on save
 
 `forge audit <file> <name>` shows what a scalar or a table column (`months.profit`) is calculated from, all the way down, with calculated values:
 
-```
+```text
 forge audit examples/bagel/bagel.yaml year.margin
 
    └─ year.profit (Scalar) = 786.320362 =SUM(months.profit)
