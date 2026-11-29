@@ -27,22 +27,25 @@ pub const SAME: f64 = 1e-11;
 /// GAM's (ADR-083, decision 8)
 pub const STANDARD_ERRORS: f64 = 3.0;
 
-/// The model a spec gives: its `model:` text, or the repository's
-/// `example:` with each `replace:` pair applied and `append:` added.
+/// The model a spec gives, from files of the repository.
+///
+/// The file `example:`, from the repository's root, with each `replace:`
+/// pair applied and the file `append_file:` added on a line of its own. The
+/// models are files, not text in the spec, so that their formulas are read
+/// as formulas wherever the repository's YAML is.
 ///
 /// # Errors
 ///
-/// Returns an error if the spec has neither, or the example cannot be read.
+/// Returns an error if the spec has no example, or a file cannot be read.
 pub fn model_of(raw: &yaml_serde::Value, root: &Path) -> Result<String, String> {
-    if let Some(text) = raw.get("model").and_then(yaml_serde::Value::as_str) {
-        return Ok(text.to_string());
-    }
+    let read = |file: &str| {
+        fs::read_to_string(root.join(file)).map_err(|e| format!("Cannot read {file}: {e}"))
+    };
     let example = raw
         .get("example")
         .and_then(yaml_serde::Value::as_str)
-        .ok_or("The spec needs a model: or an example:")?;
-    let mut text = fs::read_to_string(root.join(example))
-        .map_err(|e| format!("Cannot read {example}: {e}"))?;
+        .ok_or("The spec needs an example:")?;
+    let mut text = read(example)?;
     for pair in raw
         .get("replace")
         .and_then(yaml_serde::Value::as_sequence)
@@ -59,8 +62,8 @@ pub fn model_of(raw: &yaml_serde::Value, root: &Path) -> Result<String, String> 
         }
         text = text.replace(from, to);
     }
-    if let Some(append) = raw.get("append").and_then(yaml_serde::Value::as_str) {
-        text.push_str(append);
+    if let Some(file) = raw.get("append_file").and_then(yaml_serde::Value::as_str) {
+        text = format!("{}\n{}", text.trim_end_matches('\n'), read(file)?);
     }
     Ok(text)
 }
@@ -252,16 +255,18 @@ mod tests {
     fn a_model_is_written_out_or_an_example_changed() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("m.yaml"), "a: 1\nb: 2\n").unwrap();
+        fs::write(dir.path().join("more.yaml"), "c: 4\n").unwrap();
         let model = |text: &str| model_of(&raw(text), dir.path());
-        assert_eq!(model("model: \"x: 1\\n\""), Ok("x: 1\n".to_string()));
         assert_eq!(
-            model("example: m.yaml\nreplace: [[\"a: 1\", \"a: 3\"]]\nappend: \"c: 4\\n\""),
+            model("example: m.yaml\nreplace: [[\"a: 1\", \"a: 3\"]]\nappend_file: more.yaml"),
             Ok("a: 3\nb: 2\nc: 4\n".to_string())
         );
+        assert!(model("example: m.yaml\nappend_file: none.yaml")
+            .is_err_and(|e| e.starts_with("Cannot read none.yaml")));
         assert_eq!(model("example: m.yaml"), Ok("a: 1\nb: 2\n".to_string()));
         assert_eq!(
             model("name: x"),
-            Err("The spec needs a model: or an example:".to_string())
+            Err("The spec needs an example:".to_string())
         );
         assert!(model("example: none.yaml").is_err_and(|e| e.starts_with("Cannot read none.yaml")));
         assert_eq!(

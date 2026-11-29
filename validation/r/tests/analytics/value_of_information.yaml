@@ -13,8 +13,10 @@
 # draw (R's mean adds in extended precision, and Forge's JSON has 15
 # significant digits); the GAM within three of Forge's standard errors.
 #
-# A test gives its model as model:, or as example: (from the repository's
-# root) with replace: pairs and append:.
+# A test gives its model as example: (a file, from the repository's root),
+# with replace: pairs and append_file: (a file added at its end). The
+# models are files of their own, in value_of_information/, so that their
+# formulas are read as formulas wherever the repository's YAML is.
 
 _forge_version: "1.0.0"
 _r_validator: "value_of_information_validator.R"
@@ -27,57 +29,13 @@ tests:
     inputs: [stall.weather, stall.cost]
     not_read: []
     not_checked: []
-    model: |
-      _forge_version: "5.7.0"
-      stall:
-        open: 1
-        weather:
-          value: 0.45
-          formula: "=MC.Discrete({0.3, 0.6}, {0.5, 0.5})"
-        cost:
-          value: 1
-          formula: "=MC.Uniform(0.9, 1.1)"
-      season:
-        profit: {formula: "=stall.open * (30000 * stall.weather - 12000) - 2000 * stall.cost"}
-      monte_carlo:
-        iterations: 1000
-        seed: 7
-        sampling: latin_hypercube
-        outputs:
-          - variable: season.profit
-      decision:
-        maximize: season.profit
-        options:
-          open: {}
-          closed: {scalars: {stall.open: 0}}
+    example: validation/r/tests/analytics/value_of_information/stall.yaml
 
   # The stall as a cost to make lowest: closed is best, and in a bad summer
   # open is lower by 3,000, so knowing first saves 1,500
   stall_minimize:
     inputs: [stall.weather, stall.cost]
-    model: |
-      _forge_version: "5.7.0"
-      stall:
-        open: 1
-        weather:
-          value: 0.45
-          formula: "=MC.Discrete({0.3, 0.6}, {0.5, 0.5})"
-        cost:
-          value: 1
-          formula: "=MC.Uniform(0.9, 1.1)"
-      season:
-        profit: {formula: "=stall.open * (30000 * stall.weather - 12000) - 2000 * stall.cost"}
-      monte_carlo:
-        iterations: 1000
-        seed: 8
-        sampling: latin_hypercube
-        outputs:
-          - variable: season.profit
-      decision:
-        minimize: season.profit
-        options:
-          open: {}
-          closed: {scalars: {stall.open: 0}}
+    example: validation/r/tests/analytics/value_of_information/stall_minimize.yaml
 
   # Demand decides; a survey the profit does not read is correlated 0.8 with
   # demand; a common cost; rain joined to nothing (not valued); a column of
@@ -86,41 +44,7 @@ tests:
     inputs: [plan.demand, plan.survey, plan.cost]
     not_read: [plan.rain]
     not_checked: [t.shock]
-    model: |
-      _forge_version: "5.7.0"
-      plan:
-        go: 1
-        demand:
-          value: 0
-          formula: "=MC.Normal(0, 1)"
-        survey:
-          value: 0
-          formula: "=MC.Normal(0, 1)"
-        cost:
-          value: 1
-          formula: "=MC.Uniform(0.9, 1.1)"
-        rain:
-          value: 0
-          formula: "=MC.Normal(0, 1)"
-      t:
-        n: [1, 2, 3]
-        shock: "=MC.Normal(0, 0.1)"
-      result:
-        profit: {formula: "=plan.go * (plan.demand - 0.2) - plan.cost + SUM(t.shock)"}
-      monte_carlo:
-        iterations: 5000
-        seed: 11
-        sampling: latin_hypercube
-        outputs:
-          - variable: result.profit
-        correlations:
-          - variables: [plan.demand, plan.survey]
-            coefficient: 0.8
-      decision:
-        maximize: result.profit
-        options:
-          go: {}
-          stop: {scalars: {plan.go: 0}}
+    example: validation/r/tests/analytics/value_of_information/four_inputs.yaml
 
   # The mortgage or the TFSA: one uncertain input, the fund's return, so its
   # value is about the EVPI
@@ -130,18 +54,7 @@ tests:
     example: examples/questions/mortgage_or_tfsa.yaml
     replace:
       - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']
-    append: |
-
-      decide:
-        in_tfsa: 1
-        ahead:
-          formula: "=in_tfsa * after.tfsa_ahead"
-      decision:
-        maximize: decide.ahead
-        options:
-          tfsa: {}
-          mortgage:
-            scalars: {decide.in_tfsa: 0}
+    append_file: validation/r/tests/analytics/value_of_information/mortgage_or_tfsa_decision.yaml
 
   # The job offer with a salary gap of 150,000: only the largest exit, 3
   # draws in 100, pays the options more; the exit is grouped by its four
@@ -152,14 +65,4 @@ tests:
     replace:
       - ['_forge_version: "5.1.0"', '_forge_version: "5.7.0"']
       - ["salary_gap: 25000 ", "salary_gap: 150000"]
-    append: |
-
-      decide:
-        take: 1
-        ahead:
-          formula: "=take * result.options_ahead"
-      decision:
-        maximize: decide.ahead
-        options:
-          startup: {}
-          other: {scalars: {decide.take: 0}}
+    append_file: validation/r/tests/analytics/value_of_information/job_offer_decision.yaml

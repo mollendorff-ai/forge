@@ -143,6 +143,7 @@ validation/r/
 │   ├── real_options.yaml
 │   ├── tornado.yaml
 │   ├── value_of_information.yaml
+│   ├── value_of_information/   # its models, files of their own
 │   ├── sensitivity.yaml
 │   ├── scenarios.yaml
 │   ├── variance.yaml
