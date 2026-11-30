@@ -9,14 +9,15 @@ current: {}
 
 previous: {}
 
-backlog: 
+backlog: []
+
+done:
   - id: AR-VALUE-OF-INFORMATION
     title: "The architecture pages say how the decision is made on the draws and where it is shown"
     why: "Filed 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION, ADR-083, built). 09-ANALYSIS-ENGINES.md and the interfaces page (06) say the decision: section and its parts as of the pages' last pass; steps 3 to 5 added --draws, the figures under monte_carlo_results.decision (JSON and YAML), the printed report (decision_print.rs), forge_simulate's and forge-wasm's decision argument (true unless false; a seek and Studio's ranges send false) and Studio's card (studio/decision.js), and the ADR-083 index row names the addenda of steps 1 to 4"
     acceptance: "The pages and the ADR index say it; architecture_docs.rs passes"
     model: "Haiku 5.5, low: the addenda of ADR-083 say what to write"
-
-done:
+    built: "2026-11-30: page 09's Surfaces bullet says every surface gives the decision as of ADR-083's step 6 (the report, --draws, JSON and YAML, the tools' decision argument true unless false, Studio's card), page 06 says it for the MCP tool and forge-wasm, and the ADR index row says steps 1 to 6 are built"
   - id: AR-PAGE-02-DECISION
     title: "Page 02 names decision: and format 5.7.0, and its diagrams are current"
     why: "Found 2026-11-29 reading pages 02 to 05 against the code merged since 2026-11-25 (a read-only audit by agents; the author re-checked page 02's line 35 and page 04's line 28 against the files): (1) line 35 lists games: (5.5.0) and expect: (5.6.0) and not decision: (5.7.0, ADR-083; src/parser/model.rs:88-91, ParsedModel.decision in src/types.rs); (2) the top-level-key flowchart (lines 73-97) has no decision node; (3) the Sections row (line 63) lacks src/parser/decision.rs; (4) the ParsedModel class diagram (lines 107-120) has no decision field and no network: Option<WrittenNetwork> (ADR-074, which predates this window), and Decision and DecisionOption are in src/types/decision.rs, where line 103 says all in src/types.rs; (5) the format table (lines 206-215) stops at 5.6.0, and FORMATS in src/parser/schema_reader.rs has 9 entries; (6) the rename bullet (line 259) leaves out a decision's maximize:/minimize: objective and the inputs its options set, which rename also changes (src/edit/rename/read.rs, check.rs), and that a group named decision is refused from 5.7.0"
