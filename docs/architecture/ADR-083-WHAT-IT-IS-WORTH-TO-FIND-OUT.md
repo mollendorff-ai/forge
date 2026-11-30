@@ -266,3 +266,41 @@ The printed report, the YAML of `-o`, the MCP tool, REST and forge-wasm give the
 Studio's simulate card draws the decision (`studio/decision.js`, called from `drawSim`; `studio/app.js` stays at its 1,500 lines): the options with their means and shares, the best and whether the runner-up is told apart, the EVPI, each input's value largest first as "about" figures, the inputs not read and the columns not valued, and the note below 5,000 runs. The same code as the report's, in JavaScript, with three significant digits by `toPrecision`, since Studio holds no calculation code. `studio/tests/decision.mjs` opens the summer stall (`studio/tests/decision/stall.yaml`) by a link after the `#`, runs the simulation and compares every figure with the tool's answer at the same runs and seed, and the stall's figures by hand; the same model with no decision has none of it. A seek and Studio's ranges (`bandScheduler`) send `decision: false`, as decision 6 has it.
 
 The guide page is filed for the manual lane (`M-VALUE-OF-INFORMATION-PAGE`) and the architecture pages for the architecture lane (`AR-VALUE-OF-INFORMATION`). The item is done.
+
+## Addendum (2026-11-30): the standard error counts the choices made on each half
+
+F-EVPPI-STANDARD-ERROR. Decision 4 took an input's standard error over the draws: the spread of the N gains over √N. That counts the draws but not the choice made on each half, which is itself an estimate and can come out the other way on another sample. When the options' means differ a little, a half's choice flips rarely, and each flip moves a whole half of a group at once. The spread over the draws does not see it. For an input worth nothing, of five values, with the two options 0.05 apart against a spread of 1, the estimates spread three times the standard error, and 14 times when they are 0.08 apart.
+
+**What was done.** Each group is split into halves eight ways (`SPLITS`). The draws of a group are taken in pairs, in the group's order, and each pair gives one draw to each half, so the halves stay one rank apart at most. Split 0 is the halves of decision 4: the first of each pair goes to the first half. Split s swaps pair j when j and s have an odd number of bits in common, a Walsh function, so that any two splits share half their pairs' assignments and differ in the other half. A last draw with no pair goes where its pair's first would. The estimate is split 0's, so no estimate changes. A larger standard error can turn a value just above three of the old ones into a reported 0, on the safe side. The standard error is
+
+> √(spread of the N gains² / N + standard deviation of the eight splits' estimates²)
+
+**What was not done, and why.**
+
+- **Halves from bits of the rank** (the first 2ʳ draws of a group in one half, the next in the other). Once a stripe is a sizable share of a block, the halves differ in rank, and the estimate moves for that reason. Standard errors came out 4 to 40 times the spread.
+- **A bootstrap within each half.** Its choices are made on resampled halves, which are noisier than the halves themselves, so it gave 1.3 to 2.2 times the spread on inputs worth nothing. Because it keeps each group's size, it also gave 0.27 times the spread for a rare state grouped by value, whose group sizes are what vary. It also needs random numbers, which `validation/r` would have to repeat.
+- **Printing no standard error.** The printed report and Studio never printed one. The JSON keeps it, because the three-standard-error rule (decision 4) and `validation/r` rest on it.
+
+**The study.** It ran 100 seeds of 10,000 draws per case. It used `cross_fitted` from `validation/r`'s validator, which agrees with Forge to 1e-11 on the five specs. The spread is the standard deviation of the estimates over the seeds, and each standard error is a mean over the seeds. "Reported" means above three of the new standard errors.
+
+| Case | Mean estimate | Spread | Old SE ÷ spread | New SE ÷ spread | Reported |
+| --- | --- | --- | --- | --- | --- |
+| A = X + Y against 0 | 0.3920 | 0.0068 | 1.34 | 1.36 | 100% |
+| A 3-in-100 state | 0.5653 | 0.0251 | 0.86 | 0.86 | 100% |
+| Y beside the 3-in-100 state | 0.3725 | 0.0237 | 1.04 | 1.11 | 100% |
+| Y beside a larger 3-in-100 state | 0.1491 | 0.0635 | 0.78 | 0.93 | 35% |
+| X squared against 1.2 | 0.4225 | 0.0123 | 0.92 | 0.92 | 100% |
+| Through a correlation of 0.6 | 0.2342 | 0.0051 | 1.30 | 1.33 | 100% |
+| Three options | 0.7894 | 0.0085 | 1.36 | 1.36 | 100% |
+| A cost to minimize | 1.9744 | 0.0209 | 1.43 | 1.43 | 100% |
+| Worth nothing, 5 values, means equal | −0.0042 | 0.0061 | 1.03 | 1.29 | 0% |
+| Worth nothing, 5 values, 0.03 apart | −0.0057 | 0.0053 | 0.70 | 1.12 | 0% |
+| Worth nothing, 5 values, 0.05 apart | −0.0032 | 0.0050 | 0.34 | 0.86 | 0% |
+| Worth nothing, 5 values, 0.08 apart | −0.0003 | 0.0017 | 0.07 | 0.60 | 0% |
+| Worth nothing, continuous, 0.1 apart | −0.0058 | 0.0039 | 0.59 | 1.17 | 0% |
+
+- **Inputs worth nothing** are reported as 0 on every seed, as before. Their standard error was 0.07 to 0.70 times the spread when the options' means differ, and it is now 0.60 to 1.17 times. The worst case left is a choice that flips so rarely that most samples never show a flip; there the estimate is −0.0003, and nothing a sample holds could show the spread.
+- **Inputs that matter** come out at 0.86 to 1.11 times the spread, except where the options' means are equal. In those four cases (A = X + Y, the correlation, three options, the cost) the standard error was already 1.3 to 1.43 times the spread over the draws alone. The best choice is then the higher of two equal means, and that higher mean varies less than either mean on its own. The error is on the safe side: an input just above three standard errors may be reported as 0. The splits add at most 0.03 to it.
+- **The item's own cases** were run in a scratch test that was not kept. The cases above follow its description. Its worthless input of five values, whose estimates spread 4.2 times the standard error, is the 0.05 to 0.08 rows here.
+
+The splits cost eight estimates per input instead of one. That is sums over the draws, small beside the simulation itself, and a seek's runs do not ask for a decision.

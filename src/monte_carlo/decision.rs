@@ -15,7 +15,10 @@
 //! grouped by the input, by value when it takes at most [`GROUPS`] values
 //! and in [`GROUPS`] blocks of its ranks otherwise. In each group the option
 //! chosen for half the draws is the best on the other half, so noise cannot
-//! make the choice look better than it is.
+//! make the choice look better than it is. The halves are split [`SPLITS`]
+//! ways, and the standard error counts how the estimate moves between them
+//! as well as the spread of the draws (ADR-083, the addendum on the
+//! standard error).
 
 /// An option's figures over the draws
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -51,6 +54,13 @@ pub struct RunnerUp {
 /// values an input may take to be grouped by value instead (ADR-083,
 /// question 1)
 pub const GROUPS: usize = 20;
+
+/// The number of ways each group is split into halves.
+///
+/// The first is the estimate's, and the spread of the estimate over all of
+/// them is part of its standard error (ADR-083, the addendum on the
+/// standard error)
+pub const SPLITS: usize = 8;
 
 /// An uncertain input's name and its draws
 pub type InputDraws<'a> = (&'a str, &'a [f64]);
@@ -212,35 +222,69 @@ fn groups_of(input: &[f64]) -> (Vec<Vec<usize>>, bool) {
     (blocks, false)
 }
 
+/// The two halves of a group in split `split`. The group's draws are taken
+/// in pairs, in their order (the first and second, the third and fourth,
+/// ...), and each pair gives one draw to each half, so the halves differ by
+/// one rank or none. In split 0 the first of every pair goes to the first
+/// half; split s swaps pair j when j and s have an odd number of bits in
+/// common (a Walsh function), which makes the splits as unlike each other as
+/// they can be. A last draw with no pair goes to the half its pair's first
+/// would.
+fn halves(group: &[usize], split: usize) -> (Vec<usize>, Vec<usize>) {
+    let mut first = Vec::with_capacity(group.len().div_ceil(2));
+    let mut second = Vec::with_capacity(group.len() / 2);
+    for (position, &n) in group.iter().enumerate() {
+        let swapped = ((position / 2) & split).count_ones() % 2 == 1;
+        if (position % 2 == 1) == swapped {
+            first.push(n);
+        } else {
+            second.push(n);
+        }
+    }
+    (first, second)
+}
+
 /// Each draw's gain from knowing the input that made `groups` before
 /// choosing: the option of its group, chosen on the other half of the group
-/// (its even-ranked draws for the odd-ranked and the other way round),
-/// against option `best`, `better(d, n)` being option d's objective at draw
-/// n, higher better. A group of one draw keeps option `best`, a gain of 0.
+/// (the halves of split `split`), against option `best`, `better(d, n)`
+/// being option d's objective at draw n, higher better. A group of one draw
+/// keeps option `best`, a gain of 0.
 fn gains_of_knowing(
     groups: &[Vec<usize>],
     count: usize,
     better: &dyn Fn(usize, usize) -> f64,
     best: usize,
+    split: usize,
 ) -> Vec<f64> {
     let runs = groups.iter().map(Vec::len).sum();
     let mut gains = vec![0.0; runs];
     for group in groups.iter().filter(|g| g.len() > 1) {
-        let even: Vec<usize> = group.iter().step_by(2).copied().collect();
-        let odd: Vec<usize> = group.iter().skip(1).step_by(2).copied().collect();
+        let (first, second) = halves(group, split);
         let chosen_on = |half: &[usize]| {
             let size = crate::core::precision::count(half.len());
             first_best(count, &|d| {
                 half.iter().map(|&n| better(d, n)).sum::<f64>() / size
             })
         };
-        for (scored, chosen) in [(&odd, chosen_on(&even)), (&even, chosen_on(&odd))] {
+        for (scored, chosen) in [(&second, chosen_on(&first)), (&first, chosen_on(&second))] {
             for &n in scored {
                 gains[n] = better(chosen, n) - better(best, n);
             }
         }
     }
     gains
+}
+
+/// The standard deviation of the estimate over the [`SPLITS`] splits, split
+/// 0's being `first`: how much the choices made on each half move the
+/// estimate, which the spread of the draws does not count (ADR-083, the
+/// addendum on the standard error)
+fn spread_over_splits(first: f64, estimate_of: &dyn Fn(usize) -> f64) -> f64 {
+    let estimates: Vec<f64> = std::iter::once(first)
+        .chain((1..SPLITS).map(estimate_of))
+        .collect();
+    let (_, error) = mean_and_error(&estimates);
+    error * crate::core::precision::count(SPLITS).sqrt()
 }
 
 /// The value of knowing `input`, named `name`, before choosing between
@@ -253,8 +297,10 @@ fn value_of(
     best: usize,
 ) -> InputValue {
     let (groups, by_value) = groups_of(input);
-    let (estimate, standard_error) =
-        mean_and_error(&gains_of_knowing(&groups, count, better, best));
+    let (estimate, over_draws) = mean_and_error(&gains_of_knowing(&groups, count, better, best, 0));
+    let standard_error = over_draws.hypot(spread_over_splits(estimate, &|split| {
+        mean_and_error(&gains_of_knowing(&groups, count, better, best, split)).0
+    }));
     InputValue {
         input: name.to_string(),
         value: if estimate > STANDARD_ERRORS * standard_error {
@@ -595,6 +641,38 @@ mod tests {
         assert_eq!((d.inputs[0].by_value, d.inputs[0].groups), (true, 1));
     }
 
+    /// Split 0 gives the first of each pair to the first half; split s swaps
+    /// pair j when j and s share an odd number of bits. Each pair gives one
+    /// draw to each half, whatever the split, and a last draw with no pair
+    /// goes where its pair's first would
+    #[test]
+    fn each_split_takes_one_draw_of_each_pair_into_each_half() {
+        let group: Vec<usize> = (10..17).collect();
+        assert_eq!(halves(&group, 0), (vec![10, 12, 14, 16], vec![11, 13, 15]));
+        // Pairs 1 and 3 swap in split 1 (bit 0); pairs 2 and 3 in split 2
+        assert_eq!(halves(&group, 1), (vec![10, 13, 14], vec![11, 12, 15, 16]));
+        assert_eq!(halves(&group, 2), (vec![10, 12, 15], vec![11, 13, 14, 16]));
+        assert_eq!(halves(&group, 3).0, vec![10, 13, 15, 16]);
+        assert_eq!(halves(&group[..5], 2), (vec![10, 12], vec![11, 13, 14]));
+    }
+
+    /// One group of four draws, b at 5, −1, −1, −2 against a at 0, so b is
+    /// best (a mean of 0.25). Splits 0, 2, 4 and 6 halve it as {1st, 3rd}
+    /// and {2nd, 4th}: the first half chooses b, the second a, and the
+    /// gains are −5, 0, 1 and 0, a mean of −1. The odd splits swap the
+    /// second pair, {1st, 4th} and {2nd, 3rd}: gains −5, 0, 0 and 2, a
+    /// mean of −0.75. The standard error is the draws' (22/12, squared)
+    /// with the splits' (0.125/7, squared) beside it
+    #[test]
+    fn the_standard_error_counts_the_choices_moving_between_splits() {
+        let list = options(&[("a", &[0.0; 4]), ("b", &[5.0, -1.0, -1.0, -2.0])]);
+        let d = decide("x", false, &list, &[("same", &[2.0; 4])]).unwrap();
+        let value = &d.inputs[0];
+        assert!(close(value.estimate, -1.0), "{value:?}");
+        let by_hand = (22.0_f64 / 12.0 + 0.125 / 7.0).sqrt();
+        assert!(close(value.standard_error, by_hand), "{value:?}");
+    }
+
     /// An input of 100 values, x = 0.00 to 0.99 in a shuffled order, with b
     /// at x − 0.5 and a at 0: a is best (b's mean is −0.005), and knowing x
     /// gains x − 0.5 above 0.5. The draws are cut into 20 blocks of five
@@ -658,7 +736,10 @@ mod tests {
         let better = |d: usize, n: usize| list[d].1[n];
         for input in [&x, &noise, &vec![1.0; 200]] {
             let (groups, _) = groups_of(input);
-            for (n, gain) in gains_of_knowing(&groups, 3, &better, 2).iter().enumerate() {
+            for (n, gain) in gains_of_knowing(&groups, 3, &better, 2, 0)
+                .iter()
+                .enumerate()
+            {
                 let all = (0..3)
                     .map(|d| better(d, n))
                     .fold(f64::NEG_INFINITY, f64::max);
