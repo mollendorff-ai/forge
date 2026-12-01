@@ -877,8 +877,12 @@ forge decision-tree rnd_decision.yaml
 
    Decision Policy:
       At "commercialize": choose "license"
+         license $5,000,000.00  ← chosen
+         manufacture $5,000,000.00
          ⚠️ equally good: manufacture (the expected values are the same; the choice is not made by the numbers)
       At "root": choose "invest"
+         invest $1,000,000.00  ← chosen
+         dont_invest $0.00
 
    Risk Profile:
       Best case:  $3,000,000.00
