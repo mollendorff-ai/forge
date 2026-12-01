@@ -40,20 +40,27 @@ backlog:
     how: "forge validate on a model with MC. inputs checks it at its plan, as forge calculate --plan works it out: every formula resolves, any stored result matches the plan, and expect: holds at plan (or is skipped and said so); it says that it checked at plan. Not a wrong answer: today's refusal is honest. When it is in a release, an item for the manual lane: rules 5 and 6 of the guide and the skill's line on MC. models"
     acceptance: "forge validate and forge_validate pass examples/questions/mortgage_or_tfsa.yaml and fail it when a formula names a missing input, each in a test; the message says it validated at plan; the item for the manual lane filed"
     model: "Sonnet 5.5, medium: a contained change in validate with clear cases"
-  - id: E-CLOSEST-NAME-HINT
-    title: "'Did you mean' suggests a scalar of another group when the misspelt name's own group has the right one"
-    why: "Found 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION, step 1): ParsedModel::closest_scalar (src/types.rs) compares only the last part of each name, and a tie goes to the name first in order. With stall.open and season.open in a model, the override or option 'stall.opne' is answered 'Did you mean season.open?', a name of another group, though stall.open is in the group written. It is the hint of every scenario override and, now, of a decision's option"
-    how: "Prefer, among the closest last parts, a name in the group written (the part before the last dot), then the closest full name"
-    acceptance: "'stall.opne' in a model with stall.open and season.open suggests stall.open; a test of each"
-    model: "Haiku 5.5, low: one function and its test"
   - id: E-EXCEL-CHECKS-PENDING
     title: "Four cells for Excel, from the sweep of 2026-11-29, where the engines differ from Forge"
     why: "A sweep on 2026-11-29 (generate.py, seeds 1, 7, 99, 31337, 424242, 2026113 and 202649, over 200,000 cases; the eight grids) found no wrong answer in Forge. Three classes where both engines differ from Forge are covered by rules in validation/sweep/known.py with their evidence (each engine's own DAYS360; the root and the depreciation worked out in 60-digit decimal arithmetic), but Excel has not been asked. If Excel differs from Forge in one of them, Forge is to follow Excel (ADR-062), and that is a wrong answer"
     how: "The maintainer types each in Excel and sends a screenshot: =PRICEDISC(DATE(1904,2,27),DATE(1904,7,16),1,71.528576,0), Forge 43.9105980444444, both engines 44.1092885333333; =PRICEDISC(DATE(1905,2,10),DATE(1905,7,16),0.05,100,0), Forge 97.8333333333333, both engines 97.8611111111111; =DB(1E+15,1E-12,21,18,4), Forge 1.85318141956999E-06, both engines 0; =TEXT(1.005,\"0%\"), Forge and LibreOffice 101%, Gnumeric 100% (the engines split, so no rule)"
     acceptance: "Each is a case in validation/gnumeric/tests/edge/edge_excel_checks_2.yaml with Excel's value, and the rules pricedisc-30-360-from-february and db-past-double-precision cite Excel instead of this item; or Forge is fixed where Excel differs, and released at once"
     model: "Sonnet 5.5, low: four cases written from screenshots; Opus 5.5, medium, if Excel disagrees with Forge"
+  - id: E-GNUMERIC-PERIOD-TABLE
+    title: "A Gnumeric spec's table of a period column alone is read as a scalar group"
+    why: "Found 2026-11-30 (the handoff of #519): in validation/gnumeric/src/types.rs, a spec table whose only column is a period ({start, count, unit}) deserializes as a Section::ScalarGroup, because Scalar's fields are all optional, so extract_table_data_yaml leaves it out of the case's model. No spec does this today; a table with any list column is read correctly"
+    how: "Make Section tell the two apart (a period's keys start, count and unit; or try the table before the scalar group), or reject the shape with an error"
+    acceptance: "A spec with a table of a period column alone reaches the case's model as a table, in a test of extract_table_data_yaml; validation/gnumeric stays at 100%"
+    model: "Sonnet 5.5, low: one deserialization rule and its test"
 
 done:
+  - id: E-CLOSEST-NAME-HINT
+    title: "'Did you mean' suggests a scalar of another group when the misspelt name's own group has the right one"
+    why: "Found 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION, step 1): ParsedModel::closest_scalar (src/types.rs) compares only the last part of each name, and a tie goes to the name first in order. With stall.open and season.open in a model, the override or option 'stall.opne' is answered 'Did you mean season.open?', a name of another group, though stall.open is in the group written. It is the hint of every scenario override and, now, of a decision's option"
+    how: "Prefer, among the closest last parts, a name in the group written (the part before the last dot), then the closest full name"
+    acceptance: "'stall.opne' in a model with stall.open and season.open suggests stall.open; a test of each"
+    model: "Haiku 5.5, low: one function and its test"
+    built: "2026-11-30. closest_scalar (src/types.rs) orders the scalars within the allowed distance by last part, then by whether the group matches the one written, then by full-name distance: 'stall.opne' suggests stall.open, not season.open, with a test of each rule"
   - id: E-GNUMERIC-COVERAGE
     title: "validation/gnumeric's own coverage measured, at 100%"
     why: "Found 2026-11-29 while doing E-R-COVERAGE: AGENTS.md wants 100% in every crate, and CI measures the main crate, validation/repo and (since E-R-COVERAGE) validation/r, but not validation/gnumeric (1,679 lines: runner.rs 859, types.rs 358, engine.rs 273, main.rs 181). Not measured yet, so its number is unknown"
