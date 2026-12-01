@@ -372,6 +372,11 @@ pub struct DecisionTreeArgs {
     /// Show verbose output
     #[arg(short, long)]
     pub verbose: bool,
+
+    /// Where each choice changes as this branch's probability goes from 0 to
+    /// 1: node.branch of a chance node (the others share what it leaves)
+    #[arg(long, value_name = "NODE.BRANCH")]
+    pub vary: Option<String>,
 }
 
 #[derive(Args)]

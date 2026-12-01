@@ -15,6 +15,12 @@ backlog:
     why: "Filed 2026-12-01 by the features lane (F-GAME-PLAN): forge game, forge_game and /api/v1/game take plan (plan: true), and forge insights plays an uncertain model's games at plan. The addendum lists the what-if commands without it"
     acceptance: "The addendum and any page that lists the commands taking plan name game"
     model: "Sonnet 5.5, low: a word in a list"
+  - id: A-TREE-VARY
+    title: "Pages 06 and 09 say forge decision-tree --vary and forge_decision_tree's vary"
+    why: "Filed 2026-12-01 by the features lane (F-TREE-SEEK, ADR-084, built; its index row is in the ADR index already). The tree engine gained decision_trees/vary.rs, TreeResult.vary, decision_tree_vary_core under the command and the MCP tool, and the vary request field (REST has it through the request type); forge-wasm and Studio do not take it yet"
+    how: "Page 09's decision tree entry and page 06's MCP and command list name them"
+    acceptance: "The pages name --vary, vary and ADR-084; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: ADR-084 says what to write"
 
 done:
   - id: AR-VALUE-OF-INFORMATION
