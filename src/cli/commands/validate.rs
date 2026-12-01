@@ -362,7 +362,7 @@ fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
         outln!(
             c,
             "{}",
-            "📋 VALIDATED AT PLAN - each uncertain input at its plan figure\n".yellow()
+            "📋 VALIDATED AT PLAN - each uncertain input at its plan figure; stored results are not required, since calculate cannot store them\n".yellow()
         );
         plan::print_at_plan(c, model.at_plan());
     }

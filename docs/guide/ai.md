@@ -78,7 +78,7 @@ A model is a YAML file that Forge (https://github.com/mollendorff-ai/forge) calc
 2. In a group of scalars a formula is `{formula: "=price * 2"}`. In a table a column formula is a bare string, `"=price * 2"`. Do not swap them.
 3. Change a model with `forge_edit` (`forge edit` in a terminal), not by writing the file again. It keeps comments and layout, changes the one thing asked, and refuses a name that is not in the model.
 4. After a change, run `forge_validate` and read `passed`. A result that no longer matches its formula is a stale value, a formula with no result is not calculated yet (`uncalculated` names it), and either fails.
-5. Results are written by `forge_calculate`, never typed. Commit a model only when `forge_validate` gives `passed: true`. For a model with `MC.` distributions it checks the model at its plan (`at_plan` lists the figures).
+5. Results are written by `forge_calculate`, never typed. Commit a model only when `forge_validate` gives `passed: true`. For a model with `MC.` distributions it checks the model at its plan (`at_plan` lists the figures); stored results are not required of it, since `forge_calculate` cannot store them.
 6. A model with `MC.` distributions is run with `forge_simulate`. `forge_calculate` refuses it, and `plan: true` calculates it at its plan; `forge_validate` checks it at plan. Commit it once `forge_validate` passes and `forge_simulate` runs it.
 7. Check one result another way before reporting it: a hand calculation, or `forge_audit`, which shows the formula and the inputs behind it.
 8. Read and write files only in the folder the server names. A relative path is relative to it.

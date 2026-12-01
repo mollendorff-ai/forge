@@ -716,6 +716,7 @@ mod calculate_tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("assumptions.growth"), "{err}");
+        assert!(err.contains("which calculate cannot evaluate"), "{err}");
         assert!(err.contains("forge simulate"), "{err}");
     }
 
