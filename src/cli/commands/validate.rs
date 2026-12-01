@@ -6,7 +6,7 @@
 
 use super::names::{expected_name, scalar};
 use super::results::{ExpectationCheck, ValidationMismatch, ValidationResult};
-use super::{apply_scenario, format_number, reject_distributions};
+use super::{apply_scenario, format_number, plan};
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::core::precision::to_15_digits;
@@ -15,6 +15,7 @@ use crate::error::{ForgeError, ForgeResult};
 use crate::parser;
 use crate::types::{Expected, ParsedModel};
 use colored::Colorize;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// How far a stored `value:` may be from its formula's result
@@ -60,19 +61,29 @@ pub fn validate_core_with(file: &Path, expectations: bool) -> ForgeResult<Valida
 /// one, so that `forge validate` can say what it found before a step fails.
 pub struct ModelToValidate {
     model: ParsedModel,
+    at_plan: BTreeMap<String, f64>,
 }
 
 impl ModelToValidate {
-    /// The model in `file`, refused if it has `MC.*` distributions.
+    /// The model in `file`. Each `MC.*` input is at its plan figure, as
+    /// `forge calculate --plan` sets it (ADR-076): the model is validated at
+    /// plan, and says so.
     ///
     /// # Errors
     ///
-    /// Returns an error if the file cannot be parsed or the model is
-    /// uncertain.
+    /// Returns an error if the file cannot be parsed or a distribution does
+    /// not parse.
     pub fn read(file: &Path) -> ForgeResult<Self> {
-        let model = parser::parse_model(file)?;
-        reject_distributions(&model)?;
-        Ok(Self { model })
+        let mut model = parser::parse_model(file)?;
+        let at_plan = plan::set_at_plan(&mut model)?;
+        Ok(Self { model, at_plan })
+    }
+
+    /// The plan figure of each uncertain input, by name; empty when the
+    /// model has none.
+    #[must_use]
+    pub const fn at_plan(&self) -> &BTreeMap<String, f64> {
+        &self.at_plan
     }
 
     /// Its tables, as the file has them.
@@ -109,6 +120,21 @@ impl ModelToValidate {
         self.model.check_table_lengths()
     }
 
+    /// The formulas with no stored result. An uncertain model stores none
+    /// (`forge calculate` refuses it, and `--plan` never writes), so at plan
+    /// there is nothing to be missing.
+    fn uncalculated(&self) -> Vec<String> {
+        if !self.at_plan.is_empty() {
+            return Vec::new();
+        }
+        self.model
+            .scalars
+            .iter()
+            .filter(|(_, v)| v.formula.is_some() && v.value.is_none())
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     /// The model calculated, its stored values compared with what their
     /// formulas give and, with `expectations`, what its `expect:` says
     /// checked.
@@ -127,17 +153,13 @@ impl ModelToValidate {
             table_count: model.tables.len(),
             scalar_count: model.scalars.len(),
             mismatches,
-            uncalculated: model
-                .scalars
-                .iter()
-                .filter(|(_, v)| v.formula.is_some() && v.value.is_none())
-                .map(|(name, _)| name.clone())
-                .collect(),
+            uncalculated: self.uncalculated(),
             expectations_checked: 0,
             base_checked: 0,
             scenarios_checked: 0,
             expectations_met: true,
             expectation_differences: Vec::new(),
+            at_plan: self.at_plan.clone(),
         };
         if expectations {
             check_expectations(model, &calculated, &mut result)?;
@@ -336,6 +358,14 @@ fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
         model.table_count(),
         model.scalar_count()
     );
+    if !model.at_plan().is_empty() {
+        outln!(
+            c,
+            "{}",
+            "📋 VALIDATED AT PLAN - each uncertain input at its plan figure\n".yellow()
+        );
+        plan::print_at_plan(c, model.at_plan());
+    }
 
     if let Err(why) = model.check_lengths() {
         outln!(c, "\n{}", format!("❌ {why}").bold().red());
@@ -573,7 +603,6 @@ mod tests {
     use super::*;
     use crate::cli::console::capture;
     use std::fs;
-    use std::io::Write;
 
     const GOOD: &str = "_forge_version: \"5.0.0\"\ninputs:\n  a:\n    value: 2\n    formula: null\noutputs:\n  b:\n    value: 4\n    formula: \"=a * 2\"\n";
 
@@ -623,7 +652,7 @@ mod tests {
     /// Every example passes `forge validate` as it is committed, and
     /// `forge calculate` makes every one pass: no formula is left without a
     /// result it can store, so the gate can always be met. An uncertain model
-    /// is refused by both, and sent to `forge simulate`.
+    /// is validated at plan, and `forge calculate` refuses it.
     #[test]
     fn every_example_passes_and_calculate_makes_any_model_pass() {
         let copy = tempfile::tempdir().unwrap();
@@ -634,15 +663,16 @@ mod tests {
         let mut uncertain = 0;
         for file in yaml_files(Path::new("examples")) {
             let name = file.to_string_lossy().to_string();
-            let committed = match validate_core(&file) {
-                Ok(result) => result,
-                Err(e) => {
-                    let why = e.to_string();
-                    assert!(why.contains("forge simulate"), "{name}: {why}");
-                    uncertain += 1;
-                    continue;
-                },
-            };
+            let committed = validate_core(&file).unwrap();
+            if !committed.at_plan.is_empty() {
+                assert!(committed.passed, "{name}: {committed:?}");
+                assert!(calculate_core(&copy.path().join(&file), false, None)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("forge simulate"));
+                uncertain += 1;
+                continue;
+            }
             let copied = copy.path().join(&file);
             calculate_core(&copied, false, None).unwrap();
             let calculated = validate_core(&copied).unwrap();
@@ -693,18 +723,58 @@ mod tests {
     }
 
     #[test]
-    fn validate_rejects_mc_distributions_with_a_clear_message() {
-        let mut file = tempfile::NamedTempFile::with_suffix(".yaml").unwrap();
-        write!(
-            file,
-            "_forge_version: \"5.0.0\"\nassumptions:\n  growth:\n    value: null\n    formula: \"=MC.Normal(0.15, 0.05)\"\n"
-        )
-        .unwrap();
-        let err = validate_core(file.path()).unwrap_err().to_string();
-        assert!(err.contains("assumptions.growth"), "{err}");
-        assert!(err.contains("forge simulate"), "{err}");
-        let (result, _) = capture(|c| validate(c, &[file.path().to_path_buf()]));
-        assert!(result.unwrap_err().to_string().contains("forge simulate"));
+    fn an_uncertain_model_is_validated_at_plan_and_says_so() {
+        let file = Path::new("examples/questions/mortgage_or_tfsa.yaml");
+        let result = validate_core(file).unwrap();
+        assert!(result.passed, "{result:?}");
+        assert!(result.uncalculated.is_empty());
+        assert_eq!(
+            result.at_plan.keys().collect::<Vec<_>>(),
+            ["tfsa.yearly_return"]
+        );
+        let (ran, out) = capture(|c| validate(c, &[file.to_path_buf()]));
+        let out = out.both();
+        assert!(ran.is_ok());
+        assert!(out.contains("VALIDATED AT PLAN"), "{out}");
+        assert!(out.contains("tfsa.yearly_return = 0.06"), "{out}");
+        let certain = validate_core(Path::new("examples/quota_forecast.yaml")).unwrap();
+        assert!(certain.at_plan.is_empty());
+    }
+
+    #[test]
+    fn an_uncertain_model_with_a_formula_that_fails_does_not_pass() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = model(
+            dir.path(),
+            "m.yaml",
+            "_forge_version: \"5.0.0\"\nassumptions:\n  growth:\n    value: 0.1\n    formula: \"=MC.Normal(0.15, 0.05)\"\n  total:\n    value: null\n    formula: \"=growth * missing\"\n",
+        );
+        let err = validate_core(&file).unwrap_err().to_string();
+        assert!(err.contains("missing"), "{err}");
+        let (ran, out) = capture(|c| validate(c, &[file]));
+        let out = out.both();
+        assert!(ran.is_err());
+        assert!(out.contains("VALIDATED AT PLAN"), "{out}");
+    }
+
+    #[test]
+    fn an_uncertain_model_is_checked_for_stale_results_and_expectations_at_plan() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = |stored: &str, expected: &str| {
+            format!(
+                "_forge_version: \"5.6.0\"\nassumptions:\n  growth:\n    value: 0.1\n    formula: \"=MC.Normal(0.15, 0.05)\"\n  base:\n    value: 100\noutputs:\n  total:\n    value: {stored}\n    formula: \"=base * (1 + growth)\"\nexpect:\n  outputs.total: {expected}\n"
+            )
+        };
+        let good = model(dir.path(), "good.yaml", &text("110", "110"));
+        let result = validate_core(&good).unwrap();
+        assert!(result.passed, "{result:?}");
+        assert_eq!(result.expectations_checked, 1);
+        let stale = model(dir.path(), "stale.yaml", &text("999", "110"));
+        let result = validate_core(&stale).unwrap();
+        assert!(!result.passed && result.mismatches.len() == 1, "{result:?}");
+        let off = model(dir.path(), "off.yaml", &text("110", "500"));
+        let result = validate_core(&off).unwrap();
+        assert!(!result.passed && !result.expectations_met, "{result:?}");
     }
 
     #[test]
