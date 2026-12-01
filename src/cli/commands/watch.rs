@@ -9,7 +9,9 @@ use crate::error::{ForgeError, ForgeResult};
 use crate::parser;
 use colored::Colorize;
 use notify::RecursiveMode;
-use notify_debouncer_mini::{new_debouncer, DebounceEventResult, DebouncedEventKind};
+use notify_debouncer_mini::{
+    new_debouncer, DebounceEventResult, DebouncedEventBatch, DebouncedEventKind,
+};
 use std::any::Any;
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver};
@@ -142,11 +144,14 @@ fn watch_loop(
     }
 }
 
-/// Whether any of the events is a change to the model file or to a YAML file
-/// beside it
-fn is_relevant(events: &[notify_debouncer_mini::DebouncedEvent], canonical_path: &Path) -> bool {
+/// Whether a batch holds a change to the model file or to a YAML file beside
+/// it, or says that events were missed, which may have been one
+fn is_relevant(batch: &DebouncedEventBatch, canonical_path: &Path) -> bool {
     use std::ffi::OsStr;
 
+    let DebouncedEventBatch::Events(events) = batch else {
+        return true;
+    };
     events.iter().any(|event| {
         event.kind == DebouncedEventKind::Any
             && (event.path.canonicalize().is_ok_and(|p| p == canonical_path)
@@ -301,7 +306,7 @@ mod tests {
         let model = dir.path().join("m.yaml");
         fs::write(&model, GOOD).unwrap();
         let model = model.canonicalize().unwrap();
-        let relevant = |event| is_relevant(&[event], &model);
+        let relevant = |event| is_relevant(&DebouncedEventBatch::Events(vec![event]), &model);
 
         assert!(relevant(any(model.to_str().unwrap())));
         // The same name in another folder, a file that is gone
@@ -315,8 +320,13 @@ mod tests {
             model.to_str().unwrap(),
             DebouncedEventKind::AnyContinuous
         )));
-        assert!(!is_relevant(&[], &model));
-        assert!(is_relevant(&[any("/x.txt"), any("/x.yaml")], &model));
+        assert!(!is_relevant(&DebouncedEventBatch::Events(vec![]), &model));
+        assert!(is_relevant(
+            &DebouncedEventBatch::Events(vec![any("/x.txt"), any("/x.yaml")]),
+            &model
+        ));
+        // Missed events may have been a change to the model
+        assert!(is_relevant(&DebouncedEventBatch::Rescan, &model));
     }
 
     #[test]
@@ -340,7 +350,8 @@ mod tests {
             .recv_timeout(Duration::from_secs(20))
             .expect("an event in 20 s")
             .unwrap();
-        assert!(events.iter().any(|e| e.path.ends_with("m.yaml")));
+        assert!(matches!(&events, DebouncedEventBatch::Events(list)
+            if list.iter().any(|e| e.path.ends_with("m.yaml"))));
     }
 
     /// Watch `file`, with `events` arriving and then stopping; the output
@@ -379,8 +390,14 @@ mod tests {
         let file = dir.path().join("m.yaml");
         fs::write(&file, GOOD).unwrap();
         let canonical = file.canonicalize().unwrap();
-        let changed = || Ok(vec![any(canonical.to_str().unwrap())]);
-        let unrelated = Ok(vec![any("/elsewhere/notes.txt")]);
+        let changed = || {
+            Ok(DebouncedEventBatch::Events(vec![any(canonical
+                .to_str()
+                .unwrap())]))
+        };
+        let unrelated = Ok(DebouncedEventBatch::Events(vec![any(
+            "/elsewhere/notes.txt",
+        )]));
         let broken = Err(notify::Error::generic("disk gone"));
 
         let (result, out, err) =
