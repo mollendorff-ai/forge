@@ -83,3 +83,32 @@ assumptions:
     value: null
     formula: "=HOUR(2958465.5)"
     expected: 12
+  # Checked in Excel for iPhone on 2026-12-01 (the four cells of
+  # E-EXCEL-CHECKS-PENDING, from the sweep of 2026-11-29): Excel agrees with
+  # Forge on all four, where the engines differ. PRICEDISC on 30/360 from a
+  # settlement in February: Excel counts 139 days, as Forge does; both engines
+  # count 138
+  test_excel2_pricedisc_30_360_from_february_1904:
+    value: null
+    formula: "=PRICEDISC(DATE(1904,2,27),DATE(1904,7,16),1,71.528576,0)"
+    expected: 43.9105980444444
+    gnumeric_skip: "Excel for iOS gives 43.9105980444444 (checked 2026-12-01), as Forge does; Gnumeric 1.12 counts the days differently and gives 44.1092885333333"
+  test_excel2_pricedisc_30_360_from_february_1905:
+    value: null
+    formula: "=PRICEDISC(DATE(1905,2,10),DATE(1905,7,16),0.05,100,0)"
+    expected: 97.8333333333333
+    gnumeric_skip: "Excel for iOS gives 97.8333333333333 (checked 2026-12-01), as Forge does; Gnumeric 1.12 gives 97.8611111111111"
+  # DB where the period's depreciation is below 1E-12 of the cost: Excel gives
+  # the value to 15 digits, where both engines leave 0
+  test_excel2_db_past_double_precision:
+    value: null
+    formula: "=DB(1E+15,1E-12,21,18,4)"
+    expected: 1.85318141956999e-06
+    gnumeric_skip: "Excel for iOS gives 1.85318141956999E-06 (checked 2026-12-01), as Forge does; Gnumeric 1.12 gives 0"
+  # TEXT(1.005, "0%") is 101% in Excel, as in Forge and LibreOffice (Gnumeric
+  # 1.12 gives 100%): its first three characters, as a number
+  test_excel2_text_percent_of_1_005:
+    value: null
+    formula: "=VALUE(LEFT(TEXT(1.005, \"0%\"), 3))"
+    expected: 101
+    gnumeric_skip: "Excel for iOS gives 101% (checked 2026-12-01), as Forge and LibreOffice do; Gnumeric 1.12 gives 100%"
