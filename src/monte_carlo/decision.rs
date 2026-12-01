@@ -59,8 +59,10 @@ pub const GROUPS: usize = 20;
 ///
 /// The first is the estimate's, and the spread of the estimate over all of
 /// them is part of its standard error (ADR-083, the addendum on the
-/// standard error)
+/// standard error). A power of two, so that the splits are the Walsh
+/// functions of its bits, each as unlike the others as any can be
 pub const SPLITS: usize = 8;
+const _: () = assert!(SPLITS.is_power_of_two());
 
 /// An uncertain input's name and its draws
 pub type InputDraws<'a> = (&'a str, &'a [f64]);
@@ -227,9 +229,11 @@ fn groups_of(input: &[f64]) -> (Vec<Vec<usize>>, bool) {
 /// ...), and each pair gives one draw to each half, so the halves differ by
 /// one rank or none. In split 0 the first of every pair goes to the first
 /// half; split s swaps pair j when j and s have an odd number of bits in
-/// common (a Walsh function), which makes the splits as unlike each other as
-/// they can be. A last draw with no pair goes to the half its pair's first
-/// would.
+/// common (a Walsh function). In a group of at least [`SPLITS`] pairs, any
+/// two splits halve half the pairs alike and the other half the other way;
+/// a smaller group has fewer distinct splits, and a group of three draws or
+/// fewer only one. A last draw with no pair goes to the half its pair's
+/// first would.
 fn halves(group: &[usize], split: usize) -> (Vec<usize>, Vec<usize>) {
     let mut first = Vec::with_capacity(group.len().div_ceil(2));
     let mut second = Vec::with_capacity(group.len() / 2);
@@ -661,8 +665,8 @@ mod tests {
     /// and {2nd, 4th}: the first half chooses b, the second a, and the
     /// gains are −5, 0, 1 and 0, a mean of −1. The odd splits swap the
     /// second pair, {1st, 4th} and {2nd, 3rd}: gains −5, 0, 0 and 2, a
-    /// mean of −0.75. The standard error is the draws' (22/12, squared)
-    /// with the splits' (0.125/7, squared) beside it
+    /// mean of −0.75. The standard error is the square root of the draws'
+    /// variance of the mean, 22/12, plus the eight splits' variance, 0.125/7
     #[test]
     fn the_standard_error_counts_the_choices_moving_between_splits() {
         let list = options(&[("a", &[0.0; 4]), ("b", &[5.0, -1.0, -1.0, -2.0])]);

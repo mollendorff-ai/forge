@@ -87,11 +87,11 @@ cross_fitted <- function(x, nb) {
   best <- which.max(colMeans(nb))
   grouped <- groups_of(x)
   gains <- gains_in(grouped$groups, nb, best, 0)
-  over_splits <- vapply(
-    seq_len(SPLITS) - 1,
+  over_splits <- c(mean(gains), vapply(
+    seq_len(SPLITS - 1),
     function(s) mean(gains_in(grouped$groups, nb, best, s)),
     0
-  )
+  ))
   list(
     estimate = mean(gains),
     standard_error = sqrt(var(gains) / length(gains) + var(over_splits)),
