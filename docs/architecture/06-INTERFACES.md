@@ -67,6 +67,8 @@ A tool handler:
 2. calls the command's core;
 3. serializes the result with `serde_json`, rounding numbers to 15 digits (`precision::Rounded`), and for inline content with results written back, adds the calculated file's text as `calculated_content`.
 
+`forge_simulate` takes `decision`, true unless sent false (a seek sends none), and gives a model's `decision:` figures under `monte_carlo_results.decision` ([09](09-ANALYSIS-ENGINES.md#a-decision-on-the-draws)).
+
 An error is returned as the tool's error text, never as a panic or a closed connection. The server's instructions (`INSTRUCTIONS` in `src/mcp/server.rs`) tell an agent how to start a model; a test checks the number of tools it lists, and CI's `mcp-smoke` job runs the built binary over a real stdio session.
 
 ## The browser: forge-wasm and Forge Studio
@@ -96,6 +98,7 @@ sequenceDiagram
 ```
 
 - **One function.** `call(tool, request)` takes the tool's name (the MCP tool's without `forge_`) and JSON text, and returns JSON text. `TOOLS` in `forge-wasm/src/lib.rs` lists them; `STUDIO_TOOLS` adds `model`, the parsed structure Studio draws its cards from.
+- **The decision.** `simulate` takes the same `decision` argument (true unless false; a value that is not true or false is refused). Studio's ranges send `decision: false`, and its simulate card draws the figures (`studio/decision.js`).
 - **Files in memory, not on disk.** The request's `files` map (the main model and every file it includes, by the path written in `_includes`) is held in a thread-local for the length of the call (`src/parser/memory.rs`). `parse_model` and `read_model_text` read from it, so every core runs unchanged. Nothing is written back: Studio's changes to the YAML text are forge-wasm's `edit` (ADR-075) and calls `calculate` again.
 - **A worker.** A long simulation runs off the page's thread; `forge.js` matches answers to requests by `id`.
 - **The same answers.** CI's `forge-wasm` job runs every case of `forge-wasm/tests/cases.json` through the WebAssembly module in Node and natively, and fails on any difference; Studio's screen tests compare what the page shows with `forge calculate` run natively ([07](07-TESTING-ARCHITECTURE.md#webassembly-and-studio)).
