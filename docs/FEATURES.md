@@ -577,6 +577,29 @@ Checked on `examples/bagel/bagel_simulate.yaml`: the outputs Forge calculates fo
 
 Each iteration recalculates the model with the sampled values, including its included files; the formulas are parsed and ordered once for the whole simulation. The 12-month bagel model takes about 0.11 ms an iteration: 5,000 runs in about half a second, 100,000 in about 12 seconds.
 
+### Choosing between options (`decision:`, format 5.7.0, ADR-083)
+
+A model can declare one choice, and `forge simulate` says which option is best, what knowing every uncertain input first would be worth (the expected value of perfect information, EVPI) and what knowing each input alone is worth.
+
+```yaml
+_forge_version: "5.7.0"
+decision:
+  maximize: decide.ahead         # or minimize:, a scalar the model gives
+  options:
+    tfsa: {}                     # the file as written
+    mortgage:
+      description: Pay the 300 a month on the mortgage
+      scalars: {decide.in_tfsa: 0}
+```
+
+- **The objective** is one scalar, named as `forge calculate` prints it, and its mean is what the best option maximizes (or minimizes). **The options** are named, two to twenty, each with the inputs it sets in `scalars:`. An option sets plain values only, never an uncertain input: a choice is not knowledge. An option is not a scenario, which is a state of the world with a probability.
+- **Every option is calculated on the simulation's own draws,** after `--scenario` when one is given, so the options are compared on the same futures. It costs one calculation per option per draw, beyond the simulation.
+- **The report** gives each option's mean and the share of runs it is best in; the best choice, and whether the simulation can tell it from the runner-up (it cannot when the difference is under three standard errors); the EVPI; and each uncertain input's value, largest first. The input values and the EVPI are printed as "about": an input's value is estimated by choosing on half of a group of draws and scoring on the other half, and a value under three standard errors is printed as 0. An input the objective does not read is worth 0 and is listed with that reason; an uncertain column is listed as not valued. Below 5,000 runs the values lean low, and the report says so.
+- **The same figures** are `decision` in the `-o` JSON or YAML, in `forge_simulate` and `POST /api/v1/simulate` (each unless sent `decision: false`) and on Forge Studio's simulate card. `--draws <file.csv>` writes one row per draw, each uncertain input then the objective under each option, for a check of the arithmetic elsewhere.
+- **Before 5.7.0**, a `decision:` with `maximize:` or `minimize:` and `options:` is refused with the format that has it, and a top-level group named `decision` is a group, as it was. `forge upgrade --to 5.7.0` refuses a file with such a group.
+
+[`examples/questions/mortgage_or_tfsa_decision.yaml`](../examples/questions/mortgage_or_tfsa_decision.yaml) is read line by line in [the guide's page on what it is worth to find out](guide/what-it-is-worth-to-find-out.md).
+
 ---
 
 ## Scenario Analysis

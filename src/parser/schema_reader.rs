@@ -479,6 +479,7 @@ mod tests {
                 "MinProperties",
                 "Minimum",
                 "Not",
+                "OneOfMany",
                 "OneOfNone",
                 "Pattern",
                 "Required",
