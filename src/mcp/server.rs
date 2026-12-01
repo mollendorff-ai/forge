@@ -127,7 +127,7 @@ pub(super) fn to_json<T: serde::Serialize>(result: &T) -> String {
 }
 
 /// What the server tells the agent it serves.
-const INSTRUCTIONS: &str = "Forge MCP Server - 24 tools for AI-native financial modeling. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare. Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 203 Excel-compatible functions. All tools return structured JSON. A new model: start from forge_examples name=starter; _forge_version is the model format version (5.1.0), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
+const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. Forge does the arithmetic; never calculate a result yourself and type it in. 24 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare. Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 203 Excel-compatible functions. All tools return structured JSON. A new model: start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ForgeMcpServer {
@@ -266,6 +266,31 @@ scalars:
         assert_eq!(info.server_info.name, "forge");
         assert!(info.instructions.is_some());
         assert!(info.capabilities.tools.is_some());
+    }
+
+    /// The instructions every client shows the agent begin with when to use
+    /// the tools (F-MCP-WHEN: with only what the tools are, five agents of
+    /// five answered in their head), and name every tool, as many as there are.
+    #[test]
+    fn the_instructions_say_when_and_name_every_tool() {
+        let server = ForgeMcpServer::new();
+        let text = server.get_info().instructions.unwrap_or_default();
+        assert!(
+            text.starts_with("Use Forge whenever an answer rests on figures or assumptions"),
+            "{text}"
+        );
+        assert!(text.contains("never calculate a result yourself"), "{text}");
+        let tools = server.tool_router.list_all();
+        // The list of tools is what follows the count, a word of its own
+        let count = format!(". {} tools. ", tools.len());
+        let list = text.split_once(count.as_str()).map_or("", |(_, list)| list);
+        assert!(!list.is_empty(), "no '{count}' in {text}");
+        let missing: Vec<String> = tools
+            .iter()
+            .map(|t| t.name.trim_start_matches("forge_").replace('_', "-"))
+            .filter(|name| !list.contains(name.as_str()))
+            .collect();
+        assert_eq!(missing, Vec::<String>::new());
     }
 
     #[test]
