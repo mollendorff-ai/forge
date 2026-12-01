@@ -1487,6 +1487,7 @@ EXAMPLES:
   forge game model.yaml                       # Every game in the model
   forge game model.yaml --game stag_hunt      # One game
   forge game model.yaml --scenario costly     # With a scenario's overrides
+  forge game model.yaml --plan                # An uncertain model, each MC.* input at plan
   forge game model.yaml -o equilibria.json    # Write the results (JSON or YAML)
 
 Usage: forge game [OPTIONS] <FILE>
@@ -1504,6 +1505,9 @@ Options:
 
   -o, --output <OUTPUT>
           Output file (.yaml or .json)
+
+      --plan
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
 
   -h, --help
           Print help (see a summary with '-h')

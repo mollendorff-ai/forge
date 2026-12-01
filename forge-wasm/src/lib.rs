@@ -273,7 +273,13 @@ fn run_analysis(tool: &str, main: &Path, args: &Map<String, Value>) -> Result<Va
             .map_err(fail)?,
         ),
         "game" => to_value(
-            game_core(main, opt_str(args, "game")?, opt_str(args, "scenario")?).map_err(fail)?,
+            game_core(
+                main,
+                opt_str(args, "game")?,
+                opt_str(args, "scenario")?,
+                opt_bool(args, "plan")?,
+            )
+            .map_err(fail)?,
         ),
         "insights" => to_value(insights_core(main).map_err(fail)?),
         _ => Err(format!("No tool named '{tool}'")),
@@ -903,6 +909,15 @@ mod tests {
             );
             close(number(economy, "/probabilities/2"), 0.0865 / 0.1254, 1e-12);
             assert_eq!(answer["evidence"], serde_json::json!({"default": "yes"}));
+        }
+
+        /// `examples/questions/price_cut_unsure.yaml` at plan: 28 in 100
+        /// customers leave, so matching earns 6,000 against 1,000 x 0.72 x 8
+        /// = 5,760 for holding alone: two pure equilibria and a mix
+        #[test]
+        fn an_uncertain_street_is_played_at_plan() {
+            let reports = case("game price cut unsure at plan");
+            assert_eq!(reports[0]["equilibria"].as_array().unwrap().len(), 3);
         }
 
         /// kinship-protocol's tournament with c = 0.2 (examples/games): the

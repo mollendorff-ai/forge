@@ -184,7 +184,7 @@ async function recalc() {
     const calc = await call("calculate", request({ scenario: S.scenario, plan: true }));
     // The games' results, worked out again with the inputs (ADR-068)
     const games = S.structure.games && S.structure.games.length
-      ? await call("game", request({ scenario: S.scenario })).catch((e) => ({ error: e.message })) : null;
+      ? await call("game", request({ scenario: S.scenario, plan: true })).catch((e) => ({ error: e.message })) : null;
     const answers = await runAnalyses();
     if (generation !== S.generation) return;
     S.calc = calc; S.games = games; S.answers = answers; S.error = null;
