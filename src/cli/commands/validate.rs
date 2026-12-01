@@ -742,6 +742,18 @@ mod tests {
     }
 
     #[test]
+    fn a_distribution_that_does_not_parse_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = model(
+            dir.path(),
+            "m.yaml",
+            "_forge_version: \"5.0.0\"\nassumptions:\n  growth:\n    value: null\n    formula: \"=MC.Normal(0.15)\"\n",
+        );
+        let err = validate_core(&file).unwrap_err().to_string();
+        assert!(err.contains("assumptions.growth"), "{err}");
+    }
+
+    #[test]
     fn an_uncertain_model_with_a_formula_that_fails_does_not_pass() {
         let dir = tempfile::tempdir().unwrap();
         let file = model(
