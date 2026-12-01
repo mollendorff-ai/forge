@@ -776,6 +776,7 @@ g:
                 "questions/food_truck.yaml",
                 "questions/job_offer.yaml",
                 "questions/mortgage_or_tfsa.yaml",
+                "questions/mortgage_or_tfsa_decision.yaml",
                 "questions/price_cut_unsure.yaml",
                 "realestate/realestate.yaml",
                 "realestate/realestate_flex.yaml",
