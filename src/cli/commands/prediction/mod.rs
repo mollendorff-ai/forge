@@ -17,7 +17,7 @@ mod tornado;
 
 pub use bayesian::{bayesian, bayesian_core};
 pub use bootstrap::{bootstrap, bootstrap_core};
-pub use decision_tree::{decision_tree, decision_tree_core};
+pub use decision_tree::{decision_tree, decision_tree_core, decision_tree_vary_core};
 pub use real_options::{real_options, real_options_core};
 pub use scenarios::{scenarios, scenarios_core};
 pub use tornado::{tornado, tornado_core};

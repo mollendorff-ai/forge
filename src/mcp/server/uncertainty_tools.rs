@@ -13,7 +13,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::{tool, tool_router};
 
 use crate::cli::{
-    bayesian_core, bootstrap_core, decision_tree_core, real_options_core, simulate_core,
+    bayesian_core, bootstrap_core, decision_tree_vary_core, real_options_core, simulate_core,
 };
 
 /// The bootstrap result without the full list of resampled statistics.
@@ -117,7 +117,7 @@ impl ForgeMcpServer {
             req.content.as_deref(),
             req.includes.as_ref(),
         )?;
-        decision_tree_core(&path)
+        decision_tree_vary_core(&path, req.vary.as_deref())
             .map(|r| to_json(&r))
             .map_err(|e| format!("Decision tree analysis failed: {e}"))
     }
@@ -366,15 +366,45 @@ scalars:
     }
 
     #[test]
+    fn decision_tree_with_vary_finds_where_the_settlement_choice_changes() {
+        let server = ForgeMcpServer::new();
+        let text = ok_text(server.decision_tree(Parameters(DecisionTreeRequest {
+            file_path: Some("examples/questions/settlement.yaml".into()),
+            content: None,
+            includes: None,
+            vary: Some("verdict.win".into()),
+        })));
+        let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let root = parsed["vary"]["switches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["decision"] == "root")
+            .unwrap();
+        assert!((root["at"].as_f64().unwrap() - 85.0 / 130.0).abs() <= 1e-12);
+        assert_eq!(root["below"], "accept");
+        assert_eq!(root["above"], "refuse");
+        let refused = err_text(server.decision_tree(Parameters(DecisionTreeRequest {
+            file_path: Some("examples/questions/settlement.yaml".into()),
+            content: None,
+            includes: None,
+            vary: Some("verdict".into()),
+        })));
+        assert!(refused.contains("--vary takes node.branch"), "{refused}");
+    }
+
+    #[test]
     fn test_call_decision_tree() {
         let server = ForgeMcpServer::new();
         let text = ok_text(server.decision_tree(Parameters(DecisionTreeRequest {
             file_path: Some("examples/decision-tree.yaml".into()),
             content: None,
             includes: None,
+            vary: None,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed["optimal_path"].as_array().is_some());
+        assert!(parsed.get("vary").is_none());
     }
 
     #[test]
@@ -605,6 +635,7 @@ scalars:
                     file_path,
                     content,
                     includes,
+                    vary: None,
                 },
             ))));
             assert!(close(
@@ -866,6 +897,7 @@ scalars:
                 file_path: None,
                 content: content.clone(),
                 includes: None,
+                vary: None,
             }))),
             "Decision tree analysis failed: Validation error: No 'decision_tree' section found in YAML"
         );

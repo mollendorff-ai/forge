@@ -47,6 +47,9 @@ pub struct TreeResult {
     pub decision_policy: BTreeMap<String, String>,
     /// Risk profile
     pub risk_profile: RiskProfile,
+    /// Where the choices change as one probability varies (`--vary`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vary: Option<super::vary::Vary>,
 }
 
 /// Outcomes of the tree when every decision follows the optimal policy
@@ -158,6 +161,7 @@ impl DecisionTreeEngine {
             optimal_path,
             decision_policy,
             risk_profile,
+            vary: None,
         })
     }
 

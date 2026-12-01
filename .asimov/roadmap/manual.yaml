@@ -36,6 +36,12 @@ backlog:
     why: "Filed 2026-12-01 by the features lane (F-GAME-PLAN): forge game now takes --plan, so the uncertain street is played at plan like every other what-if command, and the certain file exists only because it could not be. The plan of price_cut_unsure.yaml gives price_cut.yaml's three equilibria (a test in src/cli/commands/game.rs holds it; it names both files, so change it with them)"
     acceptance: "One file, with forge game ... --plan in its header and examples/questions/README.md's sentence about the two files gone; the scenarios and tests that read price_cut.yaml read the one file"
     model: "Sonnet 5.5, low: a merge of two files and a sentence"
+  - id: M-TREE-VARY
+    title: "The settlement question page and the skill say forge decision-tree --vary"
+    why: "Filed 2026-12-01 by the features lane (F-TREE-SEEK, ADR-084, built). Agents wrote a tree again as scalars to find the chance at which a choice changes and got 68% where the tree gives 65.4%. forge decision-tree model.yaml --vary node.branch finds it (settlement.yaml: --vary verdict.win, 65.38%), and forge_decision_tree takes vary"
+    how: "The settlement question page, the skill and the guide's decision-tree page say to use --vary for the chance at which a choice changes, not forge goal-seek on a tree written as scalars; each command block on a guide page is run by validation/repo"
+    acceptance: "The pages and the skill name the command; a fresh-agent trial of 'at what chance of winning does refusing pay' on settlement.yaml answers 65.4%"
+    model: "Sonnet 5.5, low: a sentence and a command on pages that exist"
 
 done:
   - id: M-FORMAT-5-7-0

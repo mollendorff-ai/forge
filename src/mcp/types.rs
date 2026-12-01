@@ -241,7 +241,7 @@ pub struct SimulateRequest {
 /// Parameters for the `forge_scenarios` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ScenariosRequest {
-    /// Path to YAML model with 'scenarios' section (alternative to `content`)
+    /// Path to model with 'scenarios' section or `content`
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
@@ -257,18 +257,20 @@ pub struct ScenariosRequest {
 /// Parameters for the `forge_decision_tree` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct DecisionTreeRequest {
-    /// Path to YAML model with `decision_tree` section (alternative to `content`)
+    /// Path to model with `decision_tree` section or `content`
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
     /// Included files by namespace, nested too (with `content`)
     pub includes: Option<HashMap<String, String>>,
+    /// `node.branch` of a chance node: where each choice changes
+    pub vary: Option<String>,
 }
 
 /// Parameters for the `forge_real_options` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct RealOptionsRequest {
-    /// Path to YAML model with `real_options` section (alternative to `content`)
+    /// Path to model with `real_options` section or `content`
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
@@ -279,7 +281,7 @@ pub struct RealOptionsRequest {
 /// Parameters for the `forge_tornado` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct TornadoRequest {
-    /// Path to YAML model with 'tornado' section (alternative to `content`)
+    /// Path to model with 'tornado' section or `content`
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
@@ -324,7 +326,7 @@ pub struct InsightsRequest {
 /// Parameters for the `forge_bootstrap` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BootstrapRequest {
-    /// Path to YAML model with 'bootstrap' section (alternative to `content`)
+    /// Path to model with 'bootstrap' section or `content`
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
@@ -341,7 +343,7 @@ pub struct BootstrapRequest {
 /// Parameters for the `forge_bayesian` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BayesianRequest {
-    /// Path to YAML model with `bayesian_network` section (alternative to `content`)
+    /// Path to model with `bayesian_network` section or `content`
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
