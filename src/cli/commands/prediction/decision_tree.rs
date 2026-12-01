@@ -304,10 +304,9 @@ decision_tree:
         });
         result.unwrap();
         let lines: Vec<&str> = out.out.lines().map(str::trim).collect();
-        let at = lines
-            .iter()
-            .position(|l| l.starts_with("At \"root\""))
-            .unwrap_or(usize::MAX);
+        let at = lines.iter().position(|l| l.starts_with("At \"root\""));
+        assert!(at.is_some(), "{}", out.out);
+        let at = at.unwrap_or_default();
         assert_eq!(lines[at + 1], "accept $40,000.00  ← chosen", "{}", out.out);
         assert_eq!(lines[at + 2], "refuse $33,800.00", "{}", out.out);
         // A decision further down the tree too: the trial is 48,000 and
@@ -317,6 +316,7 @@ decision_tree:
             "{}",
             out.out
         );
+        assert!(out.out.contains("trial $48,000.00"), "{}", out.out);
         assert!(out.out.contains("drop $0.00"), "{}", out.out);
     }
 
