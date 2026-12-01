@@ -1,6 +1,6 @@
 # Five questions people ask
 
-Five small models, each the answer to a question people type into a search box, and each one where a single number is the wrong answer: the answer is a range, a chance, what a rival does, or a choice made in turn. They are the models of a trial of five pages on mollendorff.ai (roadmap M-QUESTION-PAGES-TRIAL), each page opening its model in [Forge Studio](https://forge.mollendorff.ai/). All figures are made up, and none of this is financial or legal advice.
+Small models of five questions, two of them a second time with the choice declared (`decision:`), each the answer to a question people type into a search box, and each one where a single number is the wrong answer: the answer is a range, a chance, what a rival does, or a choice made in turn. They are the models of a trial of five pages on mollendorff.ai (roadmap M-QUESTION-PAGES-TRIAL), each page opening its model in [Forge Studio](https://forge.mollendorff.ai/). All figures are made up, and none of this is financial or legal advice.
 
 | Model | The question | What Forge says |
 | --- | --- | --- |
