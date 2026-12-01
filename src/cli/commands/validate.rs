@@ -727,7 +727,7 @@ mod tests {
         let file = Path::new("examples/questions/mortgage_or_tfsa.yaml");
         let result = validate_core(file).unwrap();
         assert!(result.passed, "{result:?}");
-        assert!(result.uncalculated.is_empty());
+        assert_eq!(result.uncalculated, Vec::<String>::new());
         assert_eq!(
             result.at_plan.keys().collect::<Vec<_>>(),
             ["tfsa.yearly_return"]
