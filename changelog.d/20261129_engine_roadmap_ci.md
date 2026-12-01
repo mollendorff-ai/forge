@@ -1,4 +1,0 @@
-### Fixed
-
-- **A pull request that changes only a roadmap runs CI.** `.asimov/**` was not in the paths that start `ci.yml`, so a change to `.asimov/roadmap/*.yaml` alone ran only CodeQL, and the lanes check of `validation/repo` (every roadmap parses, a finished item has its `built:` line) did not run before it merged.
-- **The VS Code extension's test tries VS Code's YAML grammar again when GitHub refuses it for now.** `editors/vscode/test/grammar.js` downloads the grammar from raw.githubusercontent.com on each CI run, and a 429 (too many requests from the runner's address) failed the job on a pull request that did not touch the extension. A 429, a 5xx or a network error is now tried again, up to five times, after the wait the answer asks for or 5, 10, 20 and 40 seconds; any other answer fails at once, as before.

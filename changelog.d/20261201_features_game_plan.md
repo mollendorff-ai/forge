@@ -1,3 +1,0 @@
-### Added
-
-- **`forge game` takes `--plan`.** A game whose payoffs read an uncertain input (an `MC.*` formula) is played with each such input at its plan figure, as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without `--plan` the command now says what to run instead of "Unknown function: MC.PERT". `forge_game` and the REST game endpoint take `plan: true`, forge-wasm's `game` tool takes `plan`, Studio's game cards show an uncertain model's games at plan, and `forge insights` works out an uncertain model's games at plan and gives its `forge game` command with `--plan`.
