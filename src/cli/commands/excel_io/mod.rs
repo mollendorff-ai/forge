@@ -774,6 +774,7 @@ g:
                 "microgrid/microgrid.yaml",
                 "monte-carlo.yaml",
                 "questions/food_truck.yaml",
+                "questions/food_truck_decision.yaml",
                 "questions/job_offer.yaml",
                 "questions/mortgage_or_tfsa.yaml",
                 "questions/mortgage_or_tfsa_decision.yaml",

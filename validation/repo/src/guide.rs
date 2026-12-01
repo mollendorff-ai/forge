@@ -53,7 +53,7 @@ pub struct Checked {
 }
 
 /// Whether `name` ends in `.ext`, as a file extension.
-fn has_extension(name: &str, ext: &str) -> bool {
+pub(crate) fn has_extension(name: &str, ext: &str) -> bool {
     Path::new(name)
         .extension()
         .is_some_and(|found| found.eq_ignore_ascii_case(ext))

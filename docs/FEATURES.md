@@ -598,7 +598,7 @@ decision:
 - **The same figures** are `decision` in the `-o` JSON or YAML, in `forge_simulate` and `POST /api/v1/simulate` (each unless sent `decision: false`) and on Forge Studio's simulate card. `--draws <file.csv>` writes one row per draw, each uncertain input then the objective under each option, for a check of the arithmetic elsewhere.
 - **Before 5.7.0**, a `decision:` with `maximize:` or `minimize:` and `options:` is refused with the format that has it, and a top-level group named `decision` is a group, as it was. `forge upgrade --to 5.7.0` refuses a file with such a group.
 
-[`examples/questions/mortgage_or_tfsa_decision.yaml`](../examples/questions/mortgage_or_tfsa_decision.yaml) is read line by line in [the guide's page on what it is worth to find out](guide/what-it-is-worth-to-find-out.md).
+[`examples/questions/mortgage_or_tfsa_decision.yaml`](../examples/questions/mortgage_or_tfsa_decision.yaml) is read line by line in [the guide's page on what it is worth to find out](guide/what-it-is-worth-to-find-out.md), with [`examples/questions/food_truck_decision.yaml`](../examples/questions/food_truck_decision.yaml) for a model of two uncertain inputs, the one worth knowing first and the one worth 0.
 
 ---
 
