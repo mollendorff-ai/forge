@@ -437,7 +437,7 @@ mod tests {
     /// and the command that shows it says `--plan`
     #[test]
     fn an_uncertain_street_is_checked_at_plan() {
-        let found = of(Path::new("examples/questions/price_cut_unsure.yaml"));
+        let found = of(Path::new("examples/questions/price_cut.yaml"));
         let all = games(&found);
         assert!(!all.is_empty(), "{:?}", found.not_checked);
         assert!(all[0].command.ends_with(" --plan"), "{}", all[0].command);
