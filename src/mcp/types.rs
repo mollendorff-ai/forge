@@ -263,7 +263,7 @@ pub struct DecisionTreeRequest {
     pub content: Option<String>,
     /// Included files by namespace, nested too (with `content`)
     pub includes: Option<HashMap<String, String>>,
-    /// `node.branch` of a chance node: where each choice changes
+    /// `node.branch` of a chance node
     pub vary: Option<String>,
 }
 

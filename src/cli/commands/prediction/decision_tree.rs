@@ -54,13 +54,12 @@ pub fn decision_tree_vary_core(
     varied: Option<&str>,
 ) -> ForgeResult<crate::decision_trees::TreeResult> {
     let config = read_tree(file)?;
-    let found = varied
+    let engine = DecisionTreeEngine::new(config.clone()).map_err(ForgeError::Validation)?;
+    let mut result = engine.analyze().map_err(ForgeError::Eval)?;
+    result.vary = varied
         .map(|v| crate::decision_trees::vary(&config, v))
         .transpose()
         .map_err(ForgeError::Validation)?;
-    let engine = DecisionTreeEngine::new(config).map_err(ForgeError::Validation)?;
-    let mut result = engine.analyze().map_err(ForgeError::Eval)?;
-    result.vary = found;
     Ok(result)
 }
 

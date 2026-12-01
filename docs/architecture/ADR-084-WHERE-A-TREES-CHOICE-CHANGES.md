@@ -25,5 +25,7 @@ The other way was to let a tree's probabilities and values be formulas over the 
 ## Limits
 
 - One probability at a time. A value that varies (what the trial is worth, not its chance) is not found; the agent writes it as a probability or edits it.
-- The step is 0.001. Two changes of one decision inside a single step cancel and are not seen. A tree's choices change smoothly, with at most a few points, so this is a bound on what is missed and not a likely loss.
-- Each step rolls the whole tree back: the cost is 1,000 analyses, which is milliseconds for a tree of hundreds of nodes.
+- The step is 0.001. Each change inside a step is found, one after another, but a decision that changes and changes back within a single step is not seen.
+- A choice tied with the one taken (within the engine's tolerance, 1e-9 of the value) is no change, so two branches equal up to rounding do not report a change at every step. The point itself is bisected on the strict best, so it is exact to 15 digits.
+- The node is named up to the dot after which its branch begins: the first dot whose left side names a node of the tree, so a node's name may hold a dot.
+- Each step rolls the tree back once, each node once however many branches lead to it, without the path and outcomes an analysis adds: about 1,000 roll-backs, and 60 more for each change.

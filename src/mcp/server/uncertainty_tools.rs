@@ -105,7 +105,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_decision_tree",
-        description = "Analyze decision trees using backward induction. Returns optimal path, expected value, decision policy, and risk profile."
+        description = "Backward induction on a decision tree: optimal path, expected value, policy, risk profile. vary (node.branch): the chance at which each choice changes."
     )]
     pub(super) fn decision_tree(
         &self,

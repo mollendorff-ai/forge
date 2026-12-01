@@ -13,8 +13,9 @@ _forge_version: "5.1.0"
 # is worth 48,000, more than the offer, but 15,000 is spent to reach it.
 # Refusing is the better choice only when the claim wins more than 65.4
 # times in 100 (85 / 130: the trial must then be worth 55,000 after its own
-# costs). Forge finds it: forge decision-tree questions/settlement.yaml
-# --vary verdict.win. The figures are made up and this is not legal advice.
+# costs). Forge finds it:
+#   forge decision-tree questions/settlement.yaml --vary verdict.win
+# The figures are made up and this is not legal advice.
 
 decision_tree:
   name: "Settle or go to court"
