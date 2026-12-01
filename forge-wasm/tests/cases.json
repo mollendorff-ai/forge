@@ -20,6 +20,7 @@
   {"name": "probability seek price", "tool": "probability_seek", "dir": "bagel", "files": ["bagel_simulate.yaml", "costs_risk.yaml", "costs.yaml"], "main": "bagel_simulate.yaml", "args": {"goal": {"output": "year.profit", "threshold": "> 0", "probability": 0.8}, "input": "price_per_dozen", "min": 14, "max": 24, "iterations": 1000}},
   {"name": "variance bagel", "tool": "variance", "dir": "bagel", "files": ["bagel.yaml", "actual.yaml", "costs.yaml"], "args": {"budget": "bagel.yaml", "actual": "actual.yaml"}},
   {"name": "decision tree second shop", "tool": "decision_tree", "dir": "bagel", "files": ["second_shop.yaml"], "main": "second_shop.yaml"},
+  {"name": "decision tree settlement, where the choices change with the verdict", "tool": "decision_tree", "dir": "questions", "files": ["settlement.yaml"], "main": "settlement.yaml", "args": {"vary": "verdict.win"}},
   {"name": "real options wait", "tool": "real_options", "dir": "bagel", "files": ["wait_option.yaml"], "main": "wait_option.yaml"},
   {"name": "bootstrap first month", "tool": "bootstrap", "dir": "bagel", "files": ["first_month.yaml"], "main": "first_month.yaml"},
   {"name": "bayesian slow week", "tool": "bayesian", "dir": "bagel", "files": ["slow_week.yaml"], "main": "slow_week.yaml", "args": {"query": "roadwork", "evidence": ["sales=slow", "weather=rainy"]}},
@@ -76,5 +77,6 @@
   {"name": "refused: a format version Forge does not have", "tool": "validate", "model": "_forge_version: \"6.0.0\"\nprice: 1\n", "refused": "Unsupported _forge_version: '6.0.0'"},
   {"name": "refused: plan that is not true or false", "tool": "calculate", "model": "_forge_version: \"5.1.0\"\na: 1\n", "args": {"plan": "yes"}, "refused": "'plan' must be true or false"},
   {"name": "refused: an uncertain model calculated without plan", "tool": "calculate", "model": "_forge_version: \"5.1.0\"\ng:\n  a:\n    formula: \"=MC.Normal(1, 2)\"\n", "refused": "forge calculate --plan"},
+  {"name": "refused: a tree varied at a decision node", "tool": "decision_tree", "model": "_forge_version: \"5.1.0\"\ndecision_tree:\n  name: t\n  root:\n    type: decision\n    name: r\n    branches:\n      a:\n        value: 1\n      b:\n        value: 2\n", "args": {"vary": "root.a"}, "refused": "is not a chance node"},
   {"name": "refused: an uncertain game played without plan", "tool": "game", "model": "_forge_version: \"5.5.0\"\ns:\n  value: 0.3\n  formula: \"=MC.PERT(0.1, 0.3, 0.5)\"\ngames:\n  g:\n    players: [me, you]\n    strategies: [a, b]\n    symmetric: true\n    payoffs:\n      a: {a: =s, b: 0}\n      b: {a: 0, b: 1}\n", "refused": "the same command with `--plan`"}
 ]

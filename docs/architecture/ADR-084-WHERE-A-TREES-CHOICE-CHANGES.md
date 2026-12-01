@@ -1,6 +1,6 @@
 # ADR-084: Where a Decision Tree's Choice Changes, Found by `--vary`
 
-**Status:** Accepted (2026-12-01) and built, by the features lane; the maintainer may revise it
+**Status:** Accepted (2026-12-01) and built, by the features lane; the maintainer may revise it. Forge Studio's tree card and forge-wasm's `decision_tree` take `vary` too (2026-12-01, F-STUDIO-VARY)
 **Date:** 2026-12-01
 **For:** roadmap F-TREE-SEEK. It builds on ADR-047 (one core function under every surface) and ADR-081 (every tool over REST), and changes none of their decisions
 
