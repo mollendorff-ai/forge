@@ -180,6 +180,16 @@ $ forge break-even bagel.yaml --output-var year.profit --vary shop.price_per_doz
    shop.price_per_dozen = 15.08 (15.0798147287831) → year.profit = 0.000014
 ```
 
+`forge validate` checks an uncertain model at its plan too, each uncertain input at its plan figure, and does not ask for stored results, which `forge calculate` cannot write for it:
+
+```text
+$ forge validate bagel.yaml
+📋 VALIDATED AT PLAN - each uncertain input at its plan figure; stored results are not required, since calculate cannot store them
+      shop.dozens_per_day = 55.00
+      shop.staff_hours_per_day = 32.00
+✅ All scalar values match their formulas!
+```
+
 Releases after 10.0.0-rc.34 also write a distribution for you, `forge edit bagel.yaml --uncertain "shop.dozens_per_day==MC.PERT(40, 55, 70)"`, and add a `monte_carlo:` section if there is none.
 
 ## Reading forge simulate

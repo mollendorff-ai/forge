@@ -665,25 +665,21 @@ games:
         assert!(text.contains("game: stag_hunt") && text.contains("game: prisoners"));
     }
 
-    /// The street of `examples/questions/price_cut_unsure.yaml`: at plan 28 in
+    /// The street of `examples/questions/price_cut.yaml`: at plan 28 in
     /// 100 leave: holding alone earns 1,000 x 0.72 x 8 = 5,760 against
-    /// 6,000 for matching: two pure equilibria and a mix, as the certain file has
+    /// 6,000 for matching: two pure equilibria and a mix
     #[test]
     fn an_uncertain_model_is_played_at_plan_or_refused() {
-        let unsure = "examples/questions/price_cut_unsure.yaml";
-        let ran = forge(&["game", unsure]);
+        let street = "examples/questions/price_cut.yaml";
+        let ran = forge(&["game", street]);
         assert_eq!(ran.code, 1, "{ran:?}");
         assert!(ran.err.contains("--plan"), "{}", ran.err);
         assert!(ran.err.contains("shop.leave_share"), "{}", ran.err);
-        let at_plan = forge(&["game", unsure, "--plan"]);
+        let at_plan = forge(&["game", street, "--plan"]);
         assert_eq!(at_plan.code, 0, "{at_plan:?}");
         let out = at_plan.printed();
         assert!(out.contains("AT PLAN"), "{out}");
         assert!(out.contains("3 equilibria:"), "{out}");
-        // The certain file's answer is the same
-        let certain = forge(&["game", "examples/questions/price_cut.yaml"]).printed();
-        assert!(certain.contains("3 equilibria:"), "{certain}");
-        assert!(!certain.contains("AT PLAN"), "{certain}");
         // A model with nothing uncertain is played as it is
         let dir = tempfile::tempdir().unwrap();
         let file = write(&dir, MODEL);
@@ -1371,8 +1367,8 @@ games:
     mod price_cut {
         //! `examples/questions/price_cut.yaml`: the share of customers who
         //! must leave before matching a rival's cut pays, and the street's
-        //! equilibria; `price_cut_unsure.yaml`: their chances when that
-        //! share is uncertain. The two files give the same plan.
+        //! equilibria at plan; simulated, their chances when that share is
+        //! uncertain.
         //!
         //! Checked outside Forge. A shop sells 1,000 at 20 that cost 12; the
         //! cut is a tenth, so the margin falls from 8 to 6:
@@ -1393,8 +1389,6 @@ games:
         use std::path::Path;
 
         const MODEL: &str = "examples/questions/price_cut.yaml";
-        /// The same street with the share who leave a range
-        const UNSURE: &str = "examples/questions/price_cut_unsure.yaml";
 
         #[test]
         fn matching_pays_above_a_quarter_and_a_war_is_certain_above_a_third() {
@@ -1419,17 +1413,6 @@ games:
                 let got = value(None, name);
                 assert!((got - expected).abs() <= 1e-9, "{name}: {got}");
             }
-            // The uncertain file's plan is the certain file
-            for name in [
-                "answer.matching_gains",
-                "answer.equilibria",
-                "month.i_cut_alone",
-            ] {
-                let unsure = calculate_plan_core(Path::new(UNSURE), None)
-                    .unwrap()
-                    .scalars[name];
-                assert_eq!(unsure.map(f64::to_bits), Some(value(None, name).to_bits()));
-            }
             for (scenario, name, expected) in [
                 ("loyal_customers", "answer.equilibria", 1.0),
                 ("loyal_customers", "street.equilibrium_1.me.hold", 1.0),
@@ -1446,7 +1429,7 @@ games:
 
         #[test]
         fn the_streets_equilibria_follow_the_share_who_leave_in_every_run() {
-            let result = simulate_core(Path::new(UNSURE), SimulateOptions::default()).unwrap();
+            let result = simulate_core(Path::new(MODEL), SimulateOptions::default()).unwrap();
             let shares = &result.input_samples["shop.leave_share"];
             let matching = &result.outputs["answer.matching_gains"];
             let first = &result.outputs["answer.cutting_first_gains"];

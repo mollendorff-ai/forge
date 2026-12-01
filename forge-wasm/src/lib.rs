@@ -911,12 +911,12 @@ mod tests {
             assert_eq!(answer["evidence"], serde_json::json!({"default": "yes"}));
         }
 
-        /// `examples/questions/price_cut_unsure.yaml` at plan: 28 in 100
+        /// `examples/questions/price_cut.yaml` at plan: 28 in 100
         /// customers leave, so matching earns 6,000 against 1,000 x 0.72 x 8
         /// = 5,760 for holding alone: two pure equilibria and a mix
         #[test]
         fn an_uncertain_street_is_played_at_plan() {
-            let reports = case("game price cut unsure at plan");
+            let reports = case("game price cut at plan");
             assert_eq!(reports[0]["equilibria"].as_array().unwrap().len(), 3);
         }
 

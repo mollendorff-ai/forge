@@ -32,7 +32,7 @@
   {"name": "game acquisition sealed bids", "tool": "game", "dir": "acquisition", "files": ["deal_game.yaml", "deal.yaml", "buyer.yaml", "target.yaml"], "main": "deal_game.yaml"},
   {"name": "game acquisition sealed bids, cost cuts only", "tool": "game", "dir": "acquisition", "files": ["deal_game.yaml", "deal.yaml", "buyer.yaml", "target.yaml"], "main": "deal_game.yaml", "args": {"scenario": "thornvale_cost_only"}},
   {"name": "game axelrod", "tool": "game", "dir": "games", "files": ["axelrod.yaml"], "main": "axelrod.yaml", "args": {"scenario": "c2"}},
-  {"name": "game price cut unsure at plan", "tool": "game", "dir": "questions", "files": ["price_cut_unsure.yaml"], "main": "price_cut_unsure.yaml", "args": {"plan": true}},
+  {"name": "game price cut at plan", "tool": "game", "dir": "questions", "files": ["price_cut.yaml"], "main": "price_cut.yaml", "args": {"plan": true}},
   {"name": "calculate mortgage", "tool": "calculate", "dir": "mortgage", "files": ["mortgage.yaml"], "main": "mortgage.yaml"},
   {"name": "goal seek mortgage extra", "tool": "goal_seek", "dir": "mortgage", "files": ["mortgage.yaml"], "main": "mortgage.yaml", "args": {"target": "saved.interest", "value": 80000, "vary": "loan.extra_per_month"}},
   {"name": "calculate monthly plan", "tool": "calculate", "dir": "periods", "files": ["monthly_plan.yaml"], "main": "monthly_plan.yaml"},
