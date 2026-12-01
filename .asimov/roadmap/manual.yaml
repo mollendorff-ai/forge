@@ -31,6 +31,11 @@ backlog:
     how: "The settlement question page, the skill and the guide's decision-tree page say to use --vary for the chance at which a choice changes, not forge goal-seek on a tree written as scalars; each command block on a guide page is run by validation/repo"
     acceptance: "The pages and the skill name the command; a fresh-agent trial of 'at what chance of winning does refusing pay' on settlement.yaml answers 65.4%"
     model: "Sonnet 5.5, low: a sentence and a command on pages that exist"
+  - id: M-MCP-WHEN-GUIDE
+    title: "docs/guide/ai.md says what forge mcp's instructions now begin with"
+    why: "Filed 2026-12-01 by the features lane (F-MCP-WHEN). The guide's 'What the AI does with it' says the server's instructions give the tools by name, _forge_version and how a formula is written; they now begin with when to use Forge: whenever an answer rests on figures or assumptions, write it as a model, and never calculate a result yourself and type it in"
+    acceptance: "The paragraph says it, in the guide's words; validation/repo passes"
+    model: "Haiku 5.5, low: one sentence on a page that exists"
 
 done:
   - id: M-VALIDATE-AT-PLAN-DOCS
