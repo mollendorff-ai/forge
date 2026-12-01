@@ -39,6 +39,8 @@ Model format 5.7.0 adds `decision:`, a choice between named options: `forge simu
 
 ### Changed
 
+- **`forge decision-tree` prints what every choice at a decision is worth.** Under each decision in the policy it lists the choices with their expected values, the best first and the chosen one marked, so the settlement example now shows "accept $40,000.00 ← chosen" and "refuse $33,800.00" and not only the choice. Before, the other choice's value was only in the file `-o` writes.
+
 - **The architecture pages cover `forge insights` and the 200-character error quote.** Page 09 has a section on the checks that run on the analysis cores, page 06 lists the tool, page 03 says how much of a formula an error quotes, and the ADR index says ADR-082 is built.
 
 - **The architecture pages cover `decision:` and what changed in the code since 2026-11-25.** Page 09 has a section on a decision made on the simulation's draws (ADR-083), page 02 names format 5.7.0, page 01's rows name the decision and `forge insights`, page 04 says a cell is one of five kinds, page 07 lists `metadata.rs` and the jobs `ci.yml` has, and pages 06, 08 and 10 count the MCP tools and REST endpoints as the code does and list every place a new model format is written.
