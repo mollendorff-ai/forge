@@ -1,3 +1,0 @@
-### Fixed
-
-- **An input's standard error under `decision` counts the choices made on each half of a group.** The standard error of each input's value in `forge simulate`'s JSON (and `forge_simulate`'s, REST's and forge-wasm's) was taken over the draws only. For an input worth nothing whose options' means differ a little, it was up to 14 times smaller than the spread of the estimate over seeds. It now adds how the estimate moves over eight ways of halving each group (ADR-083, addendum of 2026-11-30). Each estimate is unchanged, and an input worth nothing is still reported as 0. An input whose estimate was just above three of the old standard errors may now be reported as 0.

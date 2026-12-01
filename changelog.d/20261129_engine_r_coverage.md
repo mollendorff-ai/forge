@@ -1,3 +1,0 @@
-### Changed
-
-- **The R validation suite's own code is tested to 100%, and CI fails below it.** `validation/r` had about a fifth of its code covered by its own tests, and nothing measured it. Its unused code is gone (the two-sample KS statistics, a command runner with its output types, `compare_results` and others), its command line and Monte Carlo runner moved from `main.rs` into the library, where tests run them in-process with a script standing in for Forge and for Rscript, and the Repository checks job now measures it and fails below 100% of lines, functions and regions (E-R-COVERAGE). The suite compares Forge with R exactly as before; it has a new `--rscript` option naming the R program.

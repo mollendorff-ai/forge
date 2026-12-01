@@ -65,7 +65,7 @@ impl Figures {
 /// The findings on each game of `model`, the model of `run.file`.
 pub(super) fn check(model: &ParsedModel, run: &mut Run<'_>) -> Vec<Finding> {
     run.calculations += 1;
-    let reports = match game_core(run.file, None, None) {
+    let reports = match game_core(run.file, None, None, true) {
         Ok(reports) => reports,
         Err(e) => {
             run.skip("games", format!("were not worked out: {e}"));
@@ -170,7 +170,12 @@ fn listed(players: &[String], list: &[Profile]) -> String {
 
 /// `forge game` on the file, for one game.
 fn command(run: &Run<'_>, game: &str) -> String {
-    format!("forge game {} --game {}", run.file(), word(game))
+    format!(
+        "forge game {} --game {}{}",
+        run.file(),
+        word(game),
+        if run.uncertain { " --plan" } else { "" },
+    )
 }
 
 /// More than one equilibrium: which is played depends on what each player
@@ -280,7 +285,7 @@ fn in_scenario(
     run: &mut Run<'_>,
 ) -> Vec<Finding> {
     run.calculations += 1;
-    let reports = match game_core(run.file, None, Some(scenario)) {
+    let reports = match game_core(run.file, None, Some(scenario), true) {
         Ok(reports) => reports,
         Err(e) => {
             run.skip(
@@ -426,6 +431,18 @@ mod tests {
         let bagel = of(Path::new("examples/bagel/bagel.yaml"));
         assert_eq!(game_of(&bagel.findings[0]).kind, "several");
         assert_eq!(game_of(&bagel.findings[0]).players, Vec::<String>::new());
+    }
+
+    /// A street whose payoffs read an uncertain share is worked out at plan,
+    /// and the command that shows it says `--plan`
+    #[test]
+    fn an_uncertain_street_is_checked_at_plan() {
+        let found = of(Path::new("examples/questions/price_cut_unsure.yaml"));
+        let all = games(&found);
+        assert!(!all.is_empty(), "{:?}", found.not_checked);
+        assert!(all[0].command.ends_with(" --plan"), "{}", all[0].command);
+        let out = printed(&all[0].command, Path::new("."));
+        assert!(out.contains("AT PLAN"), "{out}");
     }
 
     #[test]

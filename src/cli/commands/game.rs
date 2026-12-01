@@ -3,6 +3,8 @@
 
 use super::display_number;
 use super::prediction::serialize_for_file;
+#[cfg(feature = "cli")]
+use crate::cli::args::WHAT_IF_PLAN;
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::error::{ForgeError, ForgeResult};
@@ -21,11 +23,15 @@ use std::path::{Path, PathBuf};
 ///
 /// Returns an error if the file cannot be parsed, the model has no `games`
 /// section, `game` or `scenario` is not in it, or a game cannot be
-/// calculated (a payoff that fails, or that reads a failed cell).
+/// calculated (a payoff that fails, or that reads a failed cell), or, without
+/// `plan`, the model has an uncertain input. With `plan` each is at its plan
+/// figure, as `forge calculate --plan` sets it (ADR-076, addendum of
+/// 2026-11-26), and a scenario's own number for it wins.
 pub fn game_core(
     file: &Path,
     game: Option<&str>,
     scenario: Option<&str>,
+    plan: bool,
 ) -> ForgeResult<Vec<GameReport>> {
     let mut model = parser::parse_model(file)?;
     if model.games.is_empty() {
@@ -40,6 +46,7 @@ pub fn game_core(
             names.join(", ")
         )));
     }
+    super::plan::at_plan_or_refused(&mut model, plan, "game")?;
     if let Some(name) = scenario {
         super::apply_scenario(&mut model, name)?;
     }
@@ -61,6 +68,7 @@ pub fn game(
     name: Option<&str>,
     scenario: Option<&str>,
     output: Option<PathBuf>,
+    plan: bool,
 ) -> ForgeResult<()> {
     outln!(c, "{}", "🎲 Forge - Games".bold().green());
     outln!(c, "   File: {}", file.display());
@@ -68,7 +76,8 @@ pub fn game(
         outln!(c, "   Scenario: {}", s.bright_yellow().bold());
     }
     outln!(c);
-    let reports = game_core(file, name, scenario)?;
+    super::plan::print_what_if_plan(c, plan);
+    let reports = game_core(file, name, scenario, plan)?;
     for report in &reports {
         match report {
             GameReport::Table(r) => print_table(c, r),
@@ -384,6 +393,7 @@ EXAMPLES:
   forge game model.yaml                       # Every game in the model
   forge game model.yaml --game stag_hunt      # One game
   forge game model.yaml --scenario costly     # With a scenario's overrides
+  forge game model.yaml --plan                # An uncertain model, each MC.* input at plan
   forge game model.yaml -o equilibria.json    # Write the results (JSON or YAML)"
 )]
 pub struct GameArgs {
@@ -401,6 +411,10 @@ pub struct GameArgs {
     /// Output file (.yaml or .json)
     #[arg(short, long)]
     pub output: Option<PathBuf>,
+
+    /// Run an uncertain model at plan
+    #[arg(long, help = WHAT_IF_PLAN)]
+    pub plan: bool,
 }
 
 #[cfg(feature = "cli")]
@@ -417,6 +431,7 @@ impl GameArgs {
             self.game.as_deref(),
             self.scenario.as_deref(),
             self.output,
+            self.plan,
         )
     }
 }
@@ -648,6 +663,32 @@ games:
         assert!(out.contains("Results written to"), "{out}");
         let text = std::fs::read_to_string(&yaml).unwrap();
         assert!(text.contains("game: stag_hunt") && text.contains("game: prisoners"));
+    }
+
+    /// The street of `examples/questions/price_cut_unsure.yaml`: at plan 28 in
+    /// 100 leave: holding alone earns 1,000 x 0.72 x 8 = 5,760 against
+    /// 6,000 for matching: two pure equilibria and a mix, as the certain file has
+    #[test]
+    fn an_uncertain_model_is_played_at_plan_or_refused() {
+        let unsure = "examples/questions/price_cut_unsure.yaml";
+        let ran = forge(&["game", unsure]);
+        assert_eq!(ran.code, 1, "{ran:?}");
+        assert!(ran.err.contains("--plan"), "{}", ran.err);
+        assert!(ran.err.contains("shop.leave_share"), "{}", ran.err);
+        let at_plan = forge(&["game", unsure, "--plan"]);
+        assert_eq!(at_plan.code, 0, "{at_plan:?}");
+        let out = at_plan.printed();
+        assert!(out.contains("AT PLAN"), "{out}");
+        assert!(out.contains("3 equilibria:"), "{out}");
+        // The certain file's answer is the same
+        let certain = forge(&["game", "examples/questions/price_cut.yaml"]).printed();
+        assert!(certain.contains("3 equilibria:"), "{certain}");
+        assert!(!certain.contains("AT PLAN"), "{certain}");
+        // A model with nothing uncertain is played as it is
+        let dir = tempfile::tempdir().unwrap();
+        let file = write(&dir, MODEL);
+        let out = forge(&["game", &file, "--plan"]).printed();
+        assert!(out.contains("3 equilibria:"), "{out}");
     }
 
     #[test]
