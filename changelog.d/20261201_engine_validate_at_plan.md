@@ -1,3 +1,0 @@
-### Changed
-
-- **`forge validate` (and `forge_validate`, `POST /api/v1/validate`, Forge Studio) checks a model with `MC.` distributions at its plan.** It used to refuse every such model. Each uncertain input is at its plan figure, as `forge calculate --plan` sets it: every formula must resolve, a stored result must match the plan, and `expect:` must hold at plan. The output says "VALIDATED AT PLAN" and lists the figures, and the result's new `at_plan` field has them. A formula with no stored result is not a failure for such a model, since `forge calculate` cannot store one. `forge calculate` still refuses an uncertain model, and its message now names only `calculate`.
