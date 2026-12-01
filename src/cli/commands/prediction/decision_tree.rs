@@ -117,11 +117,23 @@ fn print_decision_tree_result(c: &mut Console<'_>, result: &crate::decision_tree
             node.bright_blue(),
             choice
         );
-        if let Some(tied) = result
-            .node_results
-            .get(node)
-            .filter(|n| !n.tied_with.is_empty())
-        {
+        let node_result = result.node_results.get(node);
+        // What each choice is worth, the best first: the answer to "and what
+        // was the other choice worth?"
+        let mut values: Vec<(&String, &f64)> = node_result
+            .map(|n| n.branch_values.iter().collect())
+            .unwrap_or_default();
+        values.sort_by(|a, b| b.1.total_cmp(a.1).then_with(|| a.0.cmp(b.0)));
+        for (branch, value) in values {
+            outln!(
+                c,
+                "         {} {}{}",
+                branch,
+                money(*value),
+                if branch == choice { "  ← chosen" } else { "" }
+            );
+        }
+        if let Some(tied) = node_result.filter(|n| !n.tied_with.is_empty()) {
             outln!(c, "         {} equally good: {} (the expected values are the same; the choice is not made by the numbers)",
                 "⚠️".yellow(),
                 tied.tied_with.join(", ")
@@ -273,6 +285,39 @@ decision_tree:
         ] {
             assert!(out.out.contains(expected), "{expected}\n{}", out.out);
         }
+    }
+
+    /// examples/questions/settlement.yaml: refusing is worth 33,800 against
+    /// the 40,000 offered (worked out in the `settlement` module below), and
+    /// the printed policy gives each decision's choices, the best first, the
+    /// chosen one marked
+    #[test]
+    fn each_decision_prints_what_every_choice_is_worth() {
+        let (result, out) = capture(|c| {
+            decision_tree(
+                c,
+                Path::new("examples/questions/settlement.yaml"),
+                false,
+                None,
+                false,
+            )
+        });
+        result.unwrap();
+        let lines: Vec<&str> = out.out.lines().map(str::trim).collect();
+        let at = lines
+            .iter()
+            .position(|l| l.starts_with("At \"root\""))
+            .unwrap_or(usize::MAX);
+        assert_eq!(lines[at + 1], "accept $40,000.00  ← chosen", "{}", out.out);
+        assert_eq!(lines[at + 2], "refuse $33,800.00", "{}", out.out);
+        // A decision further down the tree too: the trial is 48,000 and
+        // the 50,000 offer beats it
+        assert!(
+            out.out.contains("accept $50,000.00  ← chosen"),
+            "{}",
+            out.out
+        );
+        assert!(out.out.contains("drop $0.00"), "{}", out.out);
     }
 
     #[test]
