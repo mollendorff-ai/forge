@@ -294,7 +294,14 @@ impl ScenariosArgs {
 
 impl DecisionTreeArgs {
     fn run(self, c: &mut Console<'_>) -> ForgeResult<()> {
-        super::decision_tree(c, &self.file, self.dot, self.output, self.verbose)
+        super::decision_tree(
+            c,
+            &self.file,
+            self.dot,
+            self.output,
+            self.verbose,
+            self.vary.as_deref(),
+        )
     }
 }
 

@@ -100,8 +100,8 @@ pub use excel_io::{
 };
 pub use functions::functions_core;
 pub use prediction::{
-    bayesian_core, bootstrap_core, decision_tree_core, real_options_core, scenarios_core,
-    tornado_core,
+    bayesian_core, bootstrap_core, decision_tree_core, decision_tree_vary_core, real_options_core,
+    scenarios_core, tornado_core,
 };
 pub use probability_seek::{probability_seek, probability_seek_core, SeekGoal, SeekResult};
 pub use report::{

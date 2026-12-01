@@ -11,6 +11,26 @@ use crate::parser;
 use colored::Colorize;
 use std::path::{Path, PathBuf};
 
+/// The tree a model's `decision_tree` section describes
+fn read_tree(file: &Path) -> ForgeResult<DecisionTreeConfig> {
+    let yaml_content = parser::read_model_text(file)?;
+
+    let value: yaml_serde::Value = parser::read_yaml(&yaml_content)
+        .map_err(|e| ForgeError::Validation(format!("YAML parse error: {e}")))?;
+
+    value.get("decision_tree").map_or_else(
+        || {
+            Err(ForgeError::Validation(
+                "No 'decision_tree' section found in YAML".to_string(),
+            ))
+        },
+        |dt_value| {
+            yaml_serde::from_value(dt_value.clone())
+                .map_err(|e| ForgeError::Validation(format!("decision_tree config error: {e}")))
+        },
+    )
+}
+
 /// Analyze a decision tree and return structured results (no printing).
 ///
 /// # Errors
@@ -18,22 +38,29 @@ use std::path::{Path, PathBuf};
 /// Returns an error if the file cannot be parsed, no `decision_tree` section exists,
 /// or the analysis fails.
 pub fn decision_tree_core(file: &Path) -> ForgeResult<crate::decision_trees::TreeResult> {
-    let yaml_content = parser::read_model_text(file)?;
+    decision_tree_vary_core(file, None)
+}
 
-    let value: yaml_serde::Value = parser::read_yaml(&yaml_content)
-        .map_err(|e| ForgeError::Validation(format!("YAML parse error: {e}")))?;
-
-    let config: DecisionTreeConfig = if let Some(dt_value) = value.get("decision_tree") {
-        yaml_serde::from_value(dt_value.clone())
-            .map_err(|e| ForgeError::Validation(format!("decision_tree config error: {e}")))?
-    } else {
-        return Err(ForgeError::Validation(
-            "No 'decision_tree' section found in YAML".to_string(),
-        ));
-    };
-
-    let engine = DecisionTreeEngine::new(config).map_err(ForgeError::Validation)?;
-    engine.analyze().map_err(ForgeError::Eval)
+/// [`decision_tree_core`], and with `varied` (`node.branch`, a branch of a
+/// chance node) where each decision's choice changes as that probability
+/// goes from 0 to 1 (ADR-084).
+///
+/// # Errors
+///
+/// Returns an error as [`decision_tree_core`] does, or if `varied` does not
+/// name a branch of a chance node that has another branch to give way.
+pub fn decision_tree_vary_core(
+    file: &Path,
+    varied: Option<&str>,
+) -> ForgeResult<crate::decision_trees::TreeResult> {
+    let config = read_tree(file)?;
+    let engine = DecisionTreeEngine::new(config.clone()).map_err(ForgeError::Validation)?;
+    let mut result = engine.analyze().map_err(ForgeError::Eval)?;
+    result.vary = varied
+        .map(|v| crate::decision_trees::vary(&config, v))
+        .transpose()
+        .map_err(ForgeError::Validation)?;
+    Ok(result)
 }
 
 /// Execute the decision-tree command - backward induction analysis
@@ -48,12 +75,13 @@ pub fn decision_tree(
     export_dot: bool,
     output_file: Option<PathBuf>,
     verbose: bool,
+    varied: Option<&str>,
 ) -> ForgeResult<()> {
     outln!(c, "{}", "🌳 Forge - Decision Tree Analysis".bold().green());
     outln!(c, "   File: {}", file.display());
     outln!(c);
 
-    let result = decision_tree_core(file)?;
+    let result = decision_tree_vary_core(file, varied)?;
 
     // Display config
     outln!(c, "   {}", format!("Tree: {}", result.name).bold());
@@ -170,6 +198,37 @@ fn print_decision_tree_result(c: &mut Console<'_>, result: &crate::decision_tree
         );
     }
     outln!(c);
+    if let Some(vary) = &result.vary {
+        print_vary(c, vary);
+    }
+}
+
+/// Where each decision's choice changes as the varied probability rises
+fn print_vary(c: &mut Console<'_>, vary: &crate::decision_trees::Vary) {
+    outln!(
+        c,
+        "   {}",
+        format!(
+            "Varying {} (now {:.1}%):",
+            vary.varied,
+            vary.probability * 100.0
+        )
+        .bold()
+    );
+    for s in &vary.switches {
+        outln!(
+            c,
+            "      At \"{}\": choose \"{}\" up to {:.2}%, \"{}\" above",
+            s.decision.bright_blue(),
+            s.below,
+            s.at * 100.0,
+            s.above
+        );
+    }
+    if vary.switches.is_empty() {
+        outln!(c, "      No choice changes anywhere between 0% and 100%");
+    }
+    outln!(c);
 }
 
 #[cfg(test)]
@@ -205,7 +264,7 @@ decision_tree:
         let example = std::fs::read_to_string("examples/decision-tree.yaml").unwrap();
         std::fs::write(&model, example).unwrap();
         let out = dir.path().join("out.yaml");
-        capture(|c| decision_tree(c, &model, false, Some(out.clone()), false))
+        capture(|c| decision_tree(c, &model, false, Some(out.clone()), false, None))
             .0
             .unwrap();
         let doc: yaml_serde::Value =
@@ -254,13 +313,13 @@ decision_tree:
         for (_dir, path, expected) in refusals() {
             let error = decision_tree_core(&path).unwrap_err().to_string();
             assert!(error.contains(expected), "{expected}: {error}");
-            let (result, _) = capture(|c| decision_tree(c, &path, false, None, false));
+            let (result, _) = capture(|c| decision_tree(c, &path, false, None, false, None));
             let error = result.unwrap_err().to_string();
             assert!(error.contains(expected), "{expected}: {error}");
         }
         let missing = Path::new("no/such/model.yaml");
         assert!(decision_tree_core(missing).is_err());
-        let (result, _) = capture(|c| decision_tree(c, missing, false, None, false));
+        let (result, _) = capture(|c| decision_tree(c, missing, false, None, false, None));
         assert!(result.is_err());
     }
 
@@ -273,6 +332,7 @@ decision_tree:
                 true,
                 None,
                 true,
+                None,
             )
         });
         result.unwrap();
@@ -300,6 +360,7 @@ decision_tree:
                 false,
                 None,
                 false,
+                None,
             )
         });
         result.unwrap();
@@ -323,7 +384,7 @@ decision_tree:
     #[test]
     fn a_tie_is_said_out_loud() {
         let (_dir, path) = model(TIED);
-        let (result, out) = capture(|c| decision_tree(c, &path, false, None, false));
+        let (result, out) = capture(|c| decision_tree(c, &path, false, None, false, None));
         result.unwrap();
         assert!(out.out.contains("equally good: b"), "{}", out.out);
         assert!(out.out.contains("Expected Value: $10.00"), "{}", out.out);
@@ -333,7 +394,7 @@ decision_tree:
     fn an_unwritable_output_is_an_io_error() {
         let (_dir, path) = model(TIED);
         let out = PathBuf::from("no/such/dir/out.yaml");
-        let (result, _) = capture(|c| decision_tree(c, &path, false, Some(out), false));
+        let (result, _) = capture(|c| decision_tree(c, &path, false, Some(out), false, None));
         assert_eq!(
             result.unwrap_err().to_string(),
             "IO error: No such file or directory (os error 2)"
@@ -345,7 +406,7 @@ decision_tree:
         let (_dir, path) = model(
             "decision_tree:\n  name: T\n  root:\n    type: decision\n    name: Pick\n    branches:\n      a: {}\n",
         );
-        let (result, _) = capture(|c| decision_tree(c, &path, false, None, false));
+        let (result, _) = capture(|c| decision_tree(c, &path, false, None, false, None));
         assert_eq!(
             result.unwrap_err().to_string(),
             "Formula evaluation error: Branch has neither value nor next node"
@@ -636,7 +697,8 @@ decision_tree:
         //! refuse(85 / 130)   # 40000.0: the trial is then worth 55,000
         //! ```
 
-        use super::super::decision_tree_core;
+        use super::super::{decision_tree, decision_tree_core, decision_tree_vary_core};
+        use crate::cli::console::capture;
         use std::path::Path;
 
         const MODEL: &str = "examples/questions/settlement.yaml";
@@ -673,6 +735,63 @@ decision_tree:
             let better = &tree.node_results["the_better_offer"];
             assert_eq!(better.optimal_choice.as_deref(), Some("accept"));
             assert!((tree.root_expected_value - 40_000.0).abs() <= 1e-9);
+        }
+
+        #[test]
+        fn forge_finds_the_85_in_130_that_the_comment_works_out_by_hand() {
+            let tree = decision_tree_vary_core(Path::new(MODEL), Some("verdict.win")).unwrap();
+            let vary = tree.vary.unwrap();
+            let root = vary.switches.iter().find(|s| s.decision == "root").unwrap();
+            assert!((root.at - 85.0 / 130.0).abs() <= 1e-12, "{}", root.at);
+            assert_eq!(
+                (root.below.as_str(), root.above.as_str()),
+                ("accept", "refuse")
+            );
+            // above 61.5% the claimant refuses the second offer too
+            let better = vary
+                .switches
+                .iter()
+                .find(|s| s.decision == "the_better_offer")
+                .unwrap();
+            assert!((better.at - 8.0 / 13.0).abs() <= 1e-12);
+            let (result, out) = capture(|c| {
+                decision_tree(c, Path::new(MODEL), false, None, false, Some("verdict.win"))
+            });
+            result.unwrap();
+            assert!(
+                out.out.contains("Varying verdict.win (now 60.0%):"),
+                "{}",
+                out.out
+            );
+            assert!(
+                out.out
+                    .contains("At \"root\": choose \"accept\" up to 65.38%, \"refuse\" above"),
+                "{}",
+                out.out
+            );
+        }
+
+        #[test]
+        fn a_vary_that_changes_nothing_says_so_and_a_bad_one_is_refused() {
+            let (result, out) = capture(|c| {
+                decision_tree(
+                    c,
+                    Path::new(MODEL),
+                    false,
+                    None,
+                    false,
+                    Some("second_offer.better_offer"),
+                )
+            });
+            result.unwrap();
+            assert!(
+                out.out.contains("Varying second_offer.better_offer"),
+                "{}",
+                out.out
+            );
+            let (result, _) =
+                capture(|c| decision_tree(c, Path::new(MODEL), false, None, false, Some("x")));
+            assert!(result.is_err());
         }
 
         #[test]
