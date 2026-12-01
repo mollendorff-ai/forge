@@ -622,16 +622,31 @@ impl ParsedModel {
     }
 
     /// The scalar whose name is closest to `name`, if one is close enough to
-    /// be a likely typo.
+    /// be a likely typo. Among the closest last parts, a name in the group
+    /// written (the part before the last dot) comes first, then the closest
+    /// full name.
     fn closest_scalar(&self, name: &str) -> Option<&str> {
-        let last = |s: &str| s.rsplit('.').next().unwrap_or(s).to_string();
-        let wanted = last(name);
+        let split = |s: &str| {
+            s.rsplit_once('.').map_or_else(
+                || (String::new(), s.to_string()),
+                |(g, l)| (g.to_string(), l.to_string()),
+            )
+        };
+        let (group, wanted) = split(name);
         self.scalars
             .keys()
-            .map(|k| (edit_distance(&last(k), &wanted), k.as_str()))
-            .filter(|(d, _)| *d <= 2.max(wanted.len() / 4))
+            .map(|k| {
+                let (g, l) = split(k);
+                (
+                    edit_distance(&l, &wanted),
+                    g != group,
+                    edit_distance(k, name),
+                    k.as_str(),
+                )
+            })
+            .filter(|(d, ..)| *d <= 2.max(wanted.len() / 4))
             .min()
-            .map(|(_, k)| k)
+            .map(|(.., k)| k)
     }
 }
 
@@ -1240,5 +1255,21 @@ mod tests {
         assert!(err.contains("Did you mean 'inputs.price'"), "{err}");
         let err = model.resolve_scalar_name("unrelated_name").unwrap_err();
         assert!(!err.contains("Did you mean"), "{err}");
+    }
+
+    #[test]
+    fn test_closest_scalar_prefers_the_group_written() {
+        let mut model = ParsedModel::new();
+        for n in ["season.open", "stall.open"] {
+            model.add_scalar(n.to_string(), Variable::new(n.to_string(), Some(1.0), None));
+        }
+        // A tie on the last part goes to the group written, not to the name first in order.
+        assert_eq!(model.closest_scalar("stall.opne"), Some("stall.open"));
+        let err = model.resolve_scalar_name("stall.opne").unwrap_err();
+        assert!(err.contains("Did you mean 'stall.open'"), "{err}");
+        // With no group written, the closest full name among the ties still wins.
+        assert_eq!(model.closest_scalar("opne"), Some("stall.open"));
+        // A group that matches no name falls back to the closest full name.
+        assert_eq!(model.closest_scalar("sea.opne"), Some("season.open"));
     }
 }

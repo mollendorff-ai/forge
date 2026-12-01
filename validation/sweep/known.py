@@ -136,8 +136,8 @@ RULES = [
          "T1-EXCEL-CHECKS"),
     Rule("pricedisc-30-360-from-february", ["PRICEDISC"],
          lambda c: (len(c["args"]) < 5 or num(c["args"][4]) == 0) and (d := ymd(c["args"][0])) is not None and d[1] == 2,
-         "PRICEDISC on 30/360 from a settlement in February: both engines count the days differently from their own DAYS360, which counts 139 for DATE(1904,2,27) to DATE(1904,7,16) where their PRICEDISC counts 138 (137 from 1905-02-27); Forge counts 139, as their DAYS360 does. Their YIELDDISC and basis 4 count as Forge does",
-         "the engines' DAYS360; Excel in E-EXCEL-CHECKS-PENDING"),
+         "PRICEDISC on 30/360 from a settlement in February: both engines count the days differently from their own DAYS360, which counts 139 for DATE(1904,2,27) to DATE(1904,7,16) where their PRICEDISC counts 138 (137 from 1905-02-27); Excel and Forge count 139, as their DAYS360 does. Their YIELDDISC and basis 4 count as Forge does",
+         "Excel, 2026-12-01 (validation/gnumeric/tests/edge/edge_excel_checks_2.yaml)"),
     Rule("rate-with-a-payment-near-zero", ["RATE"],
          lambda c: num(c["args"][1]) is not None and 0 < abs(num(c["args"][1])) < 1e-9,
          "RATE with a payment near 0 and a long nper: the answer is a root where the equation is nearly flat. Forge's -0.0971083946239559 for RATE(270.2,-1E-12,10) is the root to 4E-16 (60-digit decimal arithmetic, 2026-11-29); LibreOffice is off by 5E-6 and Gnumeric by 7E-4",
@@ -145,8 +145,8 @@ RULES = [
     Rule("db-past-double-precision", ["DB"],
          lambda c: (cost := num(c["args"][0])) and isinstance(c["forge"], float) and c["forge"] != ERR
              and 0 < abs(c["forge"]) < 1e-12 * abs(cost) and c["lo"] == 0 and c["gn"] == 0,
-         "DB where the period's depreciation is below 1E-12 of the cost: both engines subtract the depreciation so far from the cost, which leaves 0 in 64-bit arithmetic. Forge's 1.85318141956999E-06 for DB(1E+15,1E-12,21,18,4) is the value to 15 digits (60-digit decimal arithmetic, 2026-11-29)",
-         "the engines; Excel in E-EXCEL-CHECKS-PENDING"),
+         "DB where the period's depreciation is below 1E-12 of the cost: both engines subtract the depreciation so far from the cost, which leaves 0 in 64-bit arithmetic. Excel and Forge give 1.85318141956999E-06 for DB(1E+15,1E-12,21,18,4), the value to 15 digits (60-digit decimal arithmetic, 2026-11-29)",
+         "Excel, 2026-12-01 (validation/gnumeric/tests/edge/edge_excel_checks_2.yaml)"),
 ]
 
 

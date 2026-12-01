@@ -495,6 +495,17 @@ mod tests {
         assert_ne!(status, StatusCode::OK, "{refused}");
         assert!(refused.to_string().contains("plan: true"), "{refused}");
 
+        let street = |plan: bool| {
+            json!({"content": "_forge_version: \"5.5.0\"\ns:\n  value: 0.3\n  formula: \"=MC.PERT(0.1, 0.3, 0.5)\"\ngames:\n  g:\n    players: [me, you]\n    strategies: [a, b]\n    symmetric: true\n    payoffs:\n      a: {a: =1 - s, b: 0}\n      b: {a: 0, b: 0.5}\n", "plan": plan})
+            .to_string()
+        };
+        let (status, answer) = send(&router, Method::POST, "/api/v1/game", &street(true)).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["data"][0]["kind"], "table", "{answer}");
+        let (status, refused) = send(&router, Method::POST, "/api/v1/game", &street(false)).await;
+        assert_ne!(status, StatusCode::OK, "{refused}");
+        assert!(refused.to_string().contains("plan: true"), "{refused}");
+
         let audit = |plan| body(plan, json!({"variable": "outputs.profit"}));
         let (_, answer) = send(&router, Method::POST, "/api/v1/audit", &audit(true)).await;
         let result = &answer["data"]["result"];

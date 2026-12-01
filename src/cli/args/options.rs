@@ -7,7 +7,7 @@ use clap::Args;
 use std::path::PathBuf;
 
 /// `--plan` on a what-if command (ADR-076, addendum of 2026-11-26)
-const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused";
+pub const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused";
 
 #[derive(Args)]
 pub struct CalculateArgs {
@@ -372,6 +372,11 @@ pub struct DecisionTreeArgs {
     /// Show verbose output
     #[arg(short, long)]
     pub verbose: bool,
+
+    /// Where each choice changes as this branch's probability goes from 0 to
+    /// 1: node.branch of a chance node (the others share what it leaves)
+    #[arg(long, value_name = "NODE.BRANCH")]
+    pub vary: Option<String>,
 }
 
 #[derive(Args)]

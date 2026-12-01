@@ -34,8 +34,15 @@ forge decision-tree examples/bagel/second_shop.yaml
 
    Decision Policy:
       At "open_after_busy": choose "open"
+         open $147,000.00  ← chosen
+         walk_away $0.00
       At "open_after_quiet": choose "walk_away"
+         walk_away $0.00  ← chosen
+         open -$73,500.00
       At "root": choose "popup_first"
+         popup_first $61,500.00  ← chosen
+         open_now $58,500.00
+         stay_one_shop $0.00
 
       Outcomes under the optimal policy:
          $198,000.00 with probability 40.0%

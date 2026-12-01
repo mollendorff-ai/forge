@@ -342,6 +342,31 @@ pub(super) mod tests {
         assert_eq!(dilution.value.to_bits(), 0.0_f64.to_bits());
     }
 
+    /// The food truck: run the season or stay home. Given the demand d, the
+    /// season's profit is linear in the days out, whose mean is 110 (130
+    /// less the PERT's mean, 20): 52,852.8 d − 53,500, which turns positive
+    /// above d = 1.01226. Knowing d first gains the mean of its positive
+    /// part, 52,852.8 times the triangle's upper tail, w³ / 0.2025 with
+    /// w = 1.15 − 1.01226: 682. Even the best weather, 8 days lost, leaves
+    /// the season at −813 at the mean demand, so the weather alone never
+    /// changes the choice, and is worth exactly 0.
+    #[test]
+    fn the_food_truck_s_demand_is_worth_knowing_and_its_weather_not() {
+        let d = figures(include_str!(
+            "../../../../examples/questions/food_truck_decision.yaml"
+        ));
+        assert_eq!(d.best, "stay_home");
+        let names: Vec<&str> = d.inputs.iter().map(|v| v.input.as_str()).collect();
+        assert_eq!(names, ["street.demand", "weather.days_lost"]);
+        let (demand, weather) = (&d.inputs[0], &d.inputs[1]);
+        assert!(
+            (demand.value - 682.0).abs() <= 3.0 * demand.standard_error,
+            "{demand:?}"
+        );
+        assert_eq!(weather.value.to_bits(), 0.0_f64.to_bits());
+        assert!(d.evpi > demand.value, "{} {demand:?}", d.evpi);
+    }
+
     /// The option that sets nothing is the simulation's own output, and an
     /// objective that is not an output is calculated for every option, on
     /// the same draws: the same figures either way. A model with no seed

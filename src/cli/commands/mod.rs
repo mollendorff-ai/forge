@@ -100,8 +100,8 @@ pub use excel_io::{
 };
 pub use functions::functions_core;
 pub use prediction::{
-    bayesian_core, bootstrap_core, decision_tree_core, real_options_core, scenarios_core,
-    tornado_core,
+    bayesian_core, bootstrap_core, decision_tree_core, decision_tree_vary_core, real_options_core,
+    scenarios_core, tornado_core,
 };
 pub use probability_seek::{probability_seek, probability_seek_core, SeekGoal, SeekResult};
 pub use report::{
@@ -367,10 +367,10 @@ pub(super) fn calculated(
     })
 }
 
-/// `calculate` and `validate` are deterministic and cannot evaluate `MC.*` distributions; say so
+/// `calculate` is deterministic and cannot evaluate `MC.*` distributions; say so
 /// up front instead of failing later with an unknown-function or unknown-column error.
 fn reject_distributions(model: &crate::types::ParsedModel) -> ForgeResult<()> {
-    refuse_distributions(model, "calculate and validate", "`forge calculate --plan`")
+    refuse_distributions(model, "calculate", "`forge calculate --plan`")
 }
 
 /// The check of [`reject_distributions`] for `command`, a what-if command
@@ -716,6 +716,7 @@ mod calculate_tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("assumptions.growth"), "{err}");
+        assert!(err.contains("which calculate cannot evaluate"), "{err}");
         assert!(err.contains("forge simulate"), "{err}");
     }
 
@@ -879,10 +880,6 @@ mod tests {
                 (
                     "_forge_version: \"5.1.0\"\ns:\n  x: 0\n  y: {formula: \"=1 / x\"}\n",
                     "Formula evaluation error: s.y: Division by zero (formula: =1 / x)",
-                ),
-                (
-                    "_forge_version: \"5.1.0\"\ns:\n  y: {formula: \"=MC.Uniform(0, 1)\"}\n",
-                    "Validation error: s.y use MC.* distributions, which calculate and validate cannot evaluate. Run `forge simulate` on this file instead, or `forge calculate --plan` for its plan.",
                 ),
                 (
                     "a: [1\n",
