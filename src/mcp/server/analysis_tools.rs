@@ -1230,11 +1230,6 @@ scenarios:
         );
     }
 
-    /// The games of many players and the dynamics (ADR-073), by path and as
-    /// text with their includes: the bagel's price war across the city and
-    /// the street's festival of five shops (worked out by hand in
-    /// src/cli/commands/game.rs), and the volunteer's dilemma of five
-    /// players, 1 - 0.4^(1/4) (Python 3.12)
     /// A street whose payoff reads an uncertain share, planned at 0.3: matching
     /// is worth `=1 - s` = 0.7 against 0.5 for the other cell; refused without
     /// `plan`, naming it
@@ -1265,6 +1260,11 @@ scenarios:
         ));
     }
 
+    /// The games of many players and the dynamics (ADR-073), by path and as
+    /// text with their includes: the bagel's price war across the city and
+    /// the street's festival of five shops (worked out by hand in
+    /// src/cli/commands/game.rs), and the volunteer's dilemma of five
+    /// players, 1 - 0.4^(1/4) (Python 3.12)
     #[test]
     fn game_reports_games_of_five_players_and_the_dynamics() {
         let server = ForgeMcpServer::new();

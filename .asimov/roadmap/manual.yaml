@@ -31,7 +31,6 @@ backlog:
     acceptance: "One file, with forge game ... --plan in its header and examples/questions/README.md's sentence about the two files gone; the scenarios and tests that read price_cut.yaml read the one file"
     model: "Sonnet 5.5, low: a merge of two files and a sentence"
 
-
 done:
   - id: M-FORMAT-5-7-0
     title: "The manual names model format 5.7.0 and its decision:, and the VS Code extension lists its schema"
