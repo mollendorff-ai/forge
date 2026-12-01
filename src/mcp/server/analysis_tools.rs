@@ -223,7 +223,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_game",
-        description = "Find the equilibria of the games in a model's 'games' section, and play its tournaments (ADR-068). Games played once: dominated strategies, pure and mixed equilibria, payoffs against an even mix, `dynamics:` shares. Tournaments: scores, ranks, cooperation, the match table. Each report has `kind` table or tournament; its numbers are scalars formulas can read."
+        description = "Equilibria of the games in a model's 'games' section, and its tournaments played. Games: dominated strategies, pure and mixed equilibria, payoffs against an even mix, `dynamics:` shares. Tournaments: scores, ranks, cooperation, the match table. Each report has `kind` table or tournament; its numbers are scalars formulas can read."
     )]
     pub(super) fn game(&self, Parameters(req): Parameters<GameRequest>) -> Result<String, String> {
         let (path, _tmpdir) = resolve_model_input(
@@ -232,9 +232,14 @@ impl ForgeMcpServer {
             req.content.as_deref(),
             req.includes.as_ref(),
         )?;
-        game_core(&path, req.game.as_deref(), req.scenario.as_deref())
-            .map(|r| to_json(&r))
-            .map_err(|e| format!("Game analysis failed: {e}"))
+        game_core(
+            &path,
+            req.game.as_deref(),
+            req.scenario.as_deref(),
+            req.plan,
+        )
+        .map(|r| to_json(&r))
+        .map_err(|e| format!("Game analysis failed: {e}"))
     }
 
     #[tool(
@@ -1186,6 +1191,7 @@ scenarios:
                 includes: None,
                 game: game.map(Into::into),
                 scenario: scenario.map(Into::into),
+                plan: false,
             }))
         };
         let all = json(&ok_text(ask(None, None)));
@@ -1224,6 +1230,36 @@ scenarios:
         );
     }
 
+    /// A street whose payoff reads an uncertain share, planned at 0.3: matching
+    /// is worth `=1 - s` = 0.7 against 0.5 for the other cell; refused without
+    /// `plan`, naming it
+    #[test]
+    fn game_takes_plan_for_an_uncertain_model() {
+        let server = ForgeMcpServer::new();
+        let content = "_forge_version: \"5.5.0\"\ns:\n  value: 0.3\n  formula: \"=MC.PERT(0.1, 0.3, 0.5)\"\ngames:\n  g:\n    players: [me, you]\n    strategies: [a, b]\n    symmetric: true\n    payoffs:\n      a: {a: =1 - s, b: 0}\n      b: {a: 0, b: 0.5}\n";
+        let ask = |plan: bool| {
+            server.game(Parameters(GameRequest {
+                file_path: None,
+                content: Some(content.into()),
+                includes: None,
+                game: None,
+                scenario: None,
+                plan,
+            }))
+        };
+        let refused = ask(false).unwrap_err();
+        assert!(refused.contains("plan: true"), "{refused}");
+        let reports = json(&ok_text(ask(true)));
+        assert_eq!(reports[0]["kind"], "table");
+        assert!(close(
+            reports[0]["equilibria"][0]["players"]["me"]["payoff"]
+                .as_f64()
+                .unwrap(),
+            0.7,
+            1e-12
+        ));
+    }
+
     /// The games of many players and the dynamics (ADR-073), by path and as
     /// text with their includes: the bagel's price war across the city and
     /// the street's festival of five shops (worked out by hand in
@@ -1241,6 +1277,7 @@ scenarios:
                     includes,
                     game: None,
                     scenario: None,
+                    plan: false,
                 }))))
             };
             let war = ask(bagel_source(inline, "price_war.yaml", &includes));

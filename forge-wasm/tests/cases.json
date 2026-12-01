@@ -32,6 +32,7 @@
   {"name": "game acquisition sealed bids", "tool": "game", "dir": "acquisition", "files": ["deal_game.yaml", "deal.yaml", "buyer.yaml", "target.yaml"], "main": "deal_game.yaml"},
   {"name": "game acquisition sealed bids, cost cuts only", "tool": "game", "dir": "acquisition", "files": ["deal_game.yaml", "deal.yaml", "buyer.yaml", "target.yaml"], "main": "deal_game.yaml", "args": {"scenario": "thornvale_cost_only"}},
   {"name": "game axelrod", "tool": "game", "dir": "games", "files": ["axelrod.yaml"], "main": "axelrod.yaml", "args": {"scenario": "c2"}},
+  {"name": "game price cut unsure at plan", "tool": "game", "dir": "questions", "files": ["price_cut_unsure.yaml"], "main": "price_cut_unsure.yaml", "args": {"plan": true}},
   {"name": "calculate mortgage", "tool": "calculate", "dir": "mortgage", "files": ["mortgage.yaml"], "main": "mortgage.yaml"},
   {"name": "goal seek mortgage extra", "tool": "goal_seek", "dir": "mortgage", "files": ["mortgage.yaml"], "main": "mortgage.yaml", "args": {"target": "saved.interest", "value": 80000, "vary": "loan.extra_per_month"}},
   {"name": "calculate monthly plan", "tool": "calculate", "dir": "periods", "files": ["monthly_plan.yaml"], "main": "monthly_plan.yaml"},
@@ -74,5 +75,6 @@
   {"name": "refused: no format version", "tool": "validate", "model": "price: 1\n", "refused": "Missing required field: _forge_version"},
   {"name": "refused: a format version Forge does not have", "tool": "validate", "model": "_forge_version: \"6.0.0\"\nprice: 1\n", "refused": "Unsupported _forge_version: '6.0.0'"},
   {"name": "refused: plan that is not true or false", "tool": "calculate", "model": "_forge_version: \"5.1.0\"\na: 1\n", "args": {"plan": "yes"}, "refused": "'plan' must be true or false"},
-  {"name": "refused: an uncertain model calculated without plan", "tool": "calculate", "model": "_forge_version: \"5.1.0\"\ng:\n  a:\n    formula: \"=MC.Normal(1, 2)\"\n", "refused": "forge calculate --plan"}
+  {"name": "refused: an uncertain model calculated without plan", "tool": "calculate", "model": "_forge_version: \"5.1.0\"\ng:\n  a:\n    formula: \"=MC.Normal(1, 2)\"\n", "refused": "forge calculate --plan"},
+  {"name": "refused: an uncertain game played without plan", "tool": "game", "model": "_forge_version: \"5.5.0\"\ns:\n  value: 0.3\n  formula: \"=MC.PERT(0.1, 0.3, 0.5)\"\ngames:\n  g:\n    players: [me, you]\n    strategies: [a, b]\n    symmetric: true\n    payoffs:\n      a: {a: =s, b: 0}\n      b: {a: 0, b: 1}\n", "refused": "the same command with `--plan`"}
 ]

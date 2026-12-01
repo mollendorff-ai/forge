@@ -31,6 +31,11 @@ backlog:
     how: "Edit the skill and MCP.md once the change is in a release, and run the agent trial again on rules 5 and 6"
     acceptance: "No page says forge validate refuses an MC. model; pages that are run still pass validation/repo"
     model: "Sonnet 5.5, low: wording across a few pages"
+  - id: M-PRICE-CUT-ONE-FILE
+    title: "examples/questions/price_cut.yaml and price_cut_unsure.yaml can be one file"
+    why: "Filed 2026-12-01 by the features lane (F-GAME-PLAN): forge game now takes --plan, so the uncertain street is played at plan like every other what-if command, and the certain file exists only because it could not be. The plan of price_cut_unsure.yaml gives price_cut.yaml's three equilibria (a test in src/cli/commands/game.rs holds it; it names both files, so change it with them)"
+    acceptance: "One file, with forge game ... --plan in its header and examples/questions/README.md's sentence about the two files gone; the scenarios and tests that read price_cut.yaml read the one file"
+    model: "Sonnet 5.5, low: a merge of two files and a sentence"
 
 done:
   - id: M-FORMAT-5-7-0

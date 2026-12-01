@@ -295,16 +295,19 @@ pub struct TornadoRequest {
 /// Parameters for the `forge_game` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct GameRequest {
-    /// Path to YAML model with a 'games' section (alternative to `content`)
+    /// Path to a model with 'games' (or `content`)
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
     /// Included files by namespace, nested too (with `content`)
     pub includes: Option<HashMap<String, String>>,
-    /// Optional: only this game
+    /// Only this game
     pub game: Option<String>,
-    /// Optional: apply this scenario's overrides first
+    /// Scenario to apply first
     pub scenario: Option<String>,
+    /// MC.* inputs at plan, as in `forge_calculate`
+    #[serde(default)]
+    pub plan: bool,
 }
 
 /// Parameters for the `forge_insights` tool.
