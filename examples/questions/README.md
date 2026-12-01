@@ -9,7 +9,7 @@ Small models of five questions, two of them a second time with the choice declar
 | [`mortgage_or_tfsa_decision.yaml`](mortgage_or_tfsa_decision.yaml) | The same, with the choice declared: what is it worth to know the fund's return first? | 4,576.37 ahead on average for the TFSA, but the mortgage wins in 41 futures out of 100; knowing the return before choosing is worth about 2,960, the most a study could be worth. [The guide page](../../docs/guide/what-it-is-worth-to-find-out.md) reads it. |
 | [`food_truck.yaml`](food_truck.yaml) | How many meals a day does a food truck need to break even? | 55.19 a day if the season goes to plan. But a truck that sells 55 makes money in only 28 seasons out of 100; 68.52 a day make nine seasons in ten profitable. |
 | [`food_truck_decision.yaml`](food_truck_decision.yaml) | The same, with the choice declared: run the season or stay home, and what is worth finding out first? | Stay home: the season loses 3,295.38 on average. Knowing the street's demand first is worth about 678, the weather 0, since even the best weather leaves the season losing at the average demand. [The guide page](../../docs/guide/what-it-is-worth-to-find-out.md#several-uncertain-inputs) reads it. |
-| [`price_cut.yaml`](price_cut.yaml), [`price_cut_unsure.yaml`](price_cut_unsure.yaml) | A competitor cut prices: should I match? | Match when more than a quarter of the customers would leave (the cut over the margin, 2 / 8). Above a third a price war is certain, and costs each shop 2,000 a month. With 28 in 100 leaving, matching earns 240 a month more than holding, and the street has two equilibria. With the share unknown (the second file), matching pays in 66 futures out of 100. |
+| [`price_cut.yaml`](price_cut.yaml) | A competitor cut prices: should I match? | Match when more than a quarter of the customers would leave (the cut over the margin, 2 / 8). Above a third a price war is certain, and costs each shop 2,000 a month. At the plan, 28 in 100 leaving, matching earns 240 a month more than holding, and the street has two equilibria. With the share unknown, matching pays in 66 futures out of 100. |
 | [`settlement.yaml`](settlement.yaml) | Accept the settlement offer or go to court? | Take the 40,000: refusing is worth 33,800, though the trial alone is worth 48,000. Refusing is better only when the claim wins more than 65.4 times in 100. |
 
 ```bash
@@ -20,16 +20,16 @@ forge simulate examples/questions/mortgage_or_tfsa_decision.yaml
 forge break-even examples/questions/food_truck.yaml --plan --output season.profit --vary meals_per_day --min 20 --max 150
 forge simulate examples/questions/food_truck.yaml --seek "P(season.profit > 0) = 0.9" --vary meals_per_day --min 20 --max 150
 forge simulate examples/questions/food_truck_decision.yaml
-forge calculate examples/questions/price_cut.yaml --dry-run
-forge game examples/questions/price_cut.yaml
-forge game examples/questions/price_cut.yaml --scenario fickle_customers
-forge simulate examples/questions/price_cut_unsure.yaml
+forge calculate examples/questions/price_cut.yaml --plan
+forge game examples/questions/price_cut.yaml --plan
+forge game examples/questions/price_cut.yaml --scenario fickle_customers --plan
+forge simulate examples/questions/price_cut.yaml
 forge decision-tree examples/questions/settlement.yaml -o settlement-result.yaml
 ```
 
-Each uncertain model has a plan, the figure a spreadsheet would hold, and `forge simulate` gives the range around it. The price cut is two files, the same street with the share of customers who leave as a number and as a range: `forge game`, and the game's card in Forge Studio, do not yet read an uncertain input at its plan figure (roadmap F-GAME-PLAN), so the first file is the one to open and the second the one to simulate. `forge decision-tree` prints the choice at each decision; the value of the branch not taken (33,800) is in the file `-o` writes, and on the tree's card in Studio.
+Each uncertain model has a plan, the figure a spreadsheet would hold, and `forge simulate` gives the range around it. `forge game --plan` plays the price cut's street with the share who leave at its plan figure, as Forge Studio's game card does. `forge decision-tree` prints the choice at each decision; the value of the branch not taken (33,800) is in the file `-o` writes, and on the tree's card in Studio.
 
-Every model but `price_cut_unsure.yaml` opens in Studio from a link with the model after the `#`, and shows the figures above (checked 2026-11-28 in a Studio built from this commit; the job offer's link is 1,260 characters).
+Every model opens in Studio from a link with the model after the `#`, and shows the figures above (checked 2026-11-28 in a Studio built from this commit, when `price_cut.yaml` held the share who leave as a plain 28 in 100; the job offer's link is 1,260 characters).
 
 ## How the figures are checked
 

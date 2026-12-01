@@ -44,6 +44,12 @@ backlog:
     how: "DAYS360(start, end, [method]): FALSE or left out is the US method, TRUE the European, from the same day count YEARFRAC's bases 0 and 4 use; in the function registry, forge functions and the export and import"
     acceptance: "Cases in validation/gnumeric/tests/functions/date.yaml, month ends and 29 February among them, agree with Gnumeric and LibreOffice; DAYS360 is in validation/sweep/generate.py's catalogue; a workbook with DAYS360 imports and exports"
     model: "Sonnet 5.5, medium: a function on a day count that exists, judged by both engines"
+  - id: F-SCENARIO-FIXES-UNCERTAIN
+    title: "A command that a scenario leaves with nothing uncertain runs without --plan"
+    why: "Found 2026-12-01 by the manual lane, merging examples/questions/price_cut.yaml and price_cut_unsure.yaml (M-PRICE-CUT-ONE-FILE): the street has one uncertain input, shop.leave_share, and its scenarios fickle_customers and loyal_customers each set it to a number. forge game questions/price_cut.yaml --scenario fickle_customers is still refused ('shop.leave_share use MC.* distributions, which game cannot evaluate') and needs --plan, though under the scenario nothing is left to draw. The file's header and examples/questions/README.md now say --scenario fickle_customers --plan"
+    how: "Decide whether an input a scenario sets is uncertain for the refusal; if not, a what-if command (game, calculate, scenarios, ...) runs under such a scenario without --plan, and with it gives the same answer"
+    acceptance: "forge game questions/price_cut.yaml --scenario fickle_customers runs, or a written decision that --plan stays required; the header and README follow"
+    model: "Sonnet 5.5, medium: one check shared by the what-if commands"
 done:
   - id: F-TREE-BRANCH-VALUES
     title: "forge decision-tree prints the value of each branch at a decision, not only the one chosen"
