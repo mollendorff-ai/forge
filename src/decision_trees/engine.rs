@@ -47,6 +47,9 @@ pub struct TreeResult {
     pub decision_policy: BTreeMap<String, String>,
     /// Risk profile
     pub risk_profile: RiskProfile,
+    /// Where the choices change as one probability varies (`--vary`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vary: Option<super::vary::Vary>,
 }
 
 /// Outcomes of the tree when every decision follows the optimal policy
@@ -123,15 +126,13 @@ impl DecisionTreeEngine {
     ///
     /// Never: once every node is evaluated, every branch the policy follows is found.
     pub fn analyze(&self) -> Result<TreeResult, String> {
-        let mut node_results = BTreeMap::new();
-
-        // Start backward induction from root
-        let root = self.config.root.as_ref().ok_or("No root node")?;
-        let root_result = self.evaluate_node("root", root, &mut node_results)?;
+        // Backward induction from the root
+        let (root, node_results) = self.roll_back()?;
+        let root_result = &node_results["root"];
 
         // Build optimal path
         let mut optimal_path = Vec::new();
-        self.trace_optimal_path("root", &root_result, &node_results, &mut optimal_path);
+        self.trace_optimal_path("root", root_result, &node_results, &mut optimal_path);
 
         // Build decision policy
         let decision_policy = Self::build_decision_policy(&node_results);
@@ -153,12 +154,32 @@ impl DecisionTreeEngine {
             name: self.config.name.clone(),
             root_name: root.name.clone(),
             node_count: self.config.nodes.len(),
-            root_expected_value: root_result.expected_value,
+            root_expected_value: node_results["root"].expected_value,
             node_results,
             optimal_path,
             decision_policy,
             risk_profile,
+            vary: None,
         })
+    }
+
+    /// An engine on a tree that was checked already: `--vary` checks the
+    /// tree once and rolls it back at each probability it tries (ADR-084).
+    pub(crate) const fn checked(config: DecisionTreeConfig) -> Self {
+        Self { config }
+    }
+
+    /// Each node's result by backward induction, by node name, with the root:
+    /// what [`Self::analyze`] reads before it traces the path and outcomes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the tree has no root or a branch references a missing node.
+    pub(crate) fn roll_back(&self) -> Result<(&Node, BTreeMap<String, NodeResult>), String> {
+        let mut results = BTreeMap::new();
+        let root = self.config.root.as_ref().ok_or("No root node")?;
+        self.evaluate_node("root", root, &mut results)?;
+        Ok((root, results))
     }
 
     /// Evaluate a node recursively using backward induction
@@ -244,6 +265,9 @@ impl DecisionTreeEngine {
     ) -> Result<f64, String> {
         let base_value = if let Some(value) = branch.value {
             value
+        } else if let Some(done) = branch.next.as_ref().and_then(|next| results.get(next)) {
+            // A node that several branches lead to is rolled back once
+            done.expected_value
         } else if let Some(ref next) = branch.next {
             // Continuation branch - recurse
             let next_node = self

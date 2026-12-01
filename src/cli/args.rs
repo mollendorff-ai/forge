@@ -582,9 +582,11 @@ OUTPUT:
   - Expected value at root
   - Decision policy (what to do at each decision node)
   - Risk profile (best/worst case)
+  - With --vary node.branch: the probability at which each choice changes
 
 EXAMPLES:
   forge decision-tree model.yaml              # Analyze tree
+  forge decision-tree model.yaml --vary tech_outcome.success  # Where choices change
   forge decision-tree model.yaml --dot        # Export DOT for Graphviz
   forge decision-tree model.yaml -o out.yaml  # Export results")]
     /// Analyze decision trees with backward induction

@@ -40,10 +40,12 @@
 
 pub mod config;
 pub mod engine;
+pub mod vary;
 
 // Re-exports
 pub use config::{Branch, DecisionTreeConfig, Node, NodeType};
 pub use engine::{DecisionTreeEngine, NodeResult, Outcome, RiskProfile, TreeResult};
+pub use vary::{vary, Switch, Vary};
 
 #[cfg(test)]
 mod tests {
