@@ -1,0 +1,71 @@
+_forge_version: "5.7.0"
+# The food truck of food_truck.yaml, with the choice declared: run the
+# season at 55 meals a day, or stay home? And before choosing, which is
+# worth finding out first, the weather or the street's demand?
+# Run in the examples folder:
+#   forge simulate questions/food_truck_decision.yaml
+#
+# The same truck, season and figures as food_truck.yaml: 26 weeks, five
+# days a week, days lost to rain and a street that sells less than the plan
+# more often than more. Staying home costs nothing and earns nothing. All
+# figures are made up.
+
+truck:
+  meals_per_day: 55         # what a day out sells, by the plan
+  price: 14
+  food_per_meal: 4.90       # ingredients and packaging
+  card_fee_rate: 0.026
+  days_planned: 130
+  cost_per_day_out: 250     # a helper, fuel and the pitch
+  season_costs: 26000       # the truck's lease, insurance, permits, the kitchen
+
+weather:
+  # Days the truck stays in: rain, a breakdown, a cancelled event
+  days_lost:
+    value: 18
+    formula: "=MC.PERT(8, 18, 40)"
+
+street:
+  # What a day out sells against the plan: seldom more, often less
+  demand:
+    value: 1
+    formula: "=MC.Triangular(0.70, 1, 1.15)"
+
+season:
+  days_out:
+    formula: "=truck.days_planned - weather.days_lost"
+  meals:
+    formula: "=days_out * truck.meals_per_day * street.demand"
+  margin_per_meal:
+    formula: "=truck.price * (1 - truck.card_fee_rate) - truck.food_per_meal"
+  costs:
+    formula: "=truck.season_costs + truck.cost_per_day_out * days_out"
+  profit:
+    formula: "=meals * margin_per_meal - costs"
+
+monte_carlo:
+  iterations: 5000
+  seed: 2026
+  sampling: latin_hypercube
+  outputs:
+    - variable: season.profit
+      percentiles: [10, 50, 90]
+      thresholds: ["> 0"]
+
+# 1 runs the season, 0 stays home
+decide:
+  run: 1
+  profit:
+    formula: "=run * season.profit"
+    notes: What the choice earns over the season
+
+decision:
+  maximize: decide.profit
+  options:
+    run:
+      description: Run the season at 55 meals a day
+      scalars: {}
+    stay_home:
+      description: Leave the truck parked
+      scalars:
+        decide.run: 0

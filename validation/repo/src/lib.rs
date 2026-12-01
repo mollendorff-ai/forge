@@ -33,6 +33,7 @@ pub mod readme_commands;
 pub mod roles;
 pub mod skill;
 pub mod studio_guide;
+pub mod studio_links;
 pub mod workflows_doc;
 
 use std::path::{Path, PathBuf};
