@@ -49,6 +49,14 @@ pub struct ValidationResult {
     /// Each expectation the model does not meet
     #[serde(default)]
     pub expectation_differences: Vec<ExpectationCheck>,
+    /// The plan figure of each uncertain (`MC.*`) input the model was
+    /// validated with, by name; empty when no input is uncertain. When it is
+    /// not, the verdict is the model's at plan (ADR-076), and a formula with
+    /// no stored result is not a failure: `forge calculate` refuses an
+    /// uncertain model, so none of its results can be stored. Left out of the
+    /// JSON when empty
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub at_plan: std::collections::BTreeMap<String, f64>,
 }
 
 /// One expectation checked against what Forge gives (ADR-074)
