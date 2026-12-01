@@ -35,11 +35,14 @@ pub struct IncludeSpec {
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum Section {
+    /// A table with columns of data, in the order of the file: `COLUMN` is a
+    /// column's place in the table. It comes first: a `Scalar`'s fields are
+    /// all optional, so a table of a period column alone (`{start, count,
+    /// unit}`) would read as a scalar group, while a scalar's map never
+    /// reads as a column.
+    Table(indexmap::IndexMap<String, TableColumn>),
     /// A group of scalar values with optional formulas.
     ScalarGroup(HashMap<String, Scalar>),
-    /// A table with columns of data, in the order of the file: `COLUMN` is a
-    /// column's place in the table.
-    Table(indexmap::IndexMap<String, TableColumn>),
 }
 
 /// A scalar value with optional formula and expected value.
@@ -395,6 +398,17 @@ inputs:
         assert_eq!(
             extract_table_data_yaml(&year),
             "t:\n  v: [1]\n  p: {start: 2026, count: 3, unit: year}\n"
+        );
+    }
+
+    #[test]
+    fn a_table_of_a_period_column_alone_is_a_table() {
+        let text = spec(
+            "_forge_version: \"5.2.0\"\nt:\n  p: {start: \"2026-12\", count: 5, unit: month}\n",
+        );
+        assert_eq!(
+            extract_table_data_yaml(&text),
+            "t:\n  p: {start: \"2026-12\", count: 5, unit: month}\n"
         );
     }
 }
