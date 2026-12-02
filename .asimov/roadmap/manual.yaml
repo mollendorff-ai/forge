@@ -49,6 +49,11 @@ backlog:
     how: "Five fresh sessions, the five questions as a person asks them, never the word Forge, web search allowed, nothing installed; then the same five with a nudge a person might add ('is there a tool for this?'). For each: whether it searched, what it found, whether it found Forge or a question page, and whether its answer agrees with the example's tested figures. Run after M-AGENT-INSTALL-SURFACES, so that what it finds reflects the listings; this is also step 5's round of M-QUESTION-PAGES-TRIAL if run in its window"
     acceptance: "The ten runs recorded in this item's built: line; each place an agent could have found Forge and did not is a backlog item in the lane that owns it, or a written decision that nothing changes"
     model: "Opus 5.5, medium: prompts that do not lead the agent, and judging each answer"
+  - id: M-GAME-PLAN-LIST
+    title: "The guide's lesson 5 and FEATURES.md name forge game among the commands that take --plan"
+    why: "Filed 2026-12-02 by the architecture lane (A-ADR-076-GAME). Since F-GAME-PLAN (2026-12-01) forge game takes --plan (plan: true in forge_game, REST and forge-wasm), and forge insights plays an uncertain model's games at plan. docs/guide/05-how-likely.md (the paragraph on the what-if commands of lesson 4) and docs/FEATURES.md (the MC.* paragraph) list scenarios, compare, goal-seek, break-even, sensitivity, tornado and audit, and not game"
+    acceptance: "Both pages name game with the others, or say it where games are taught; the pages' commands still run"
+    model: "Sonnet 5.5, low: a word in two lists"
 
 done:
   - id: M-VALIDATE-AT-PLAN-DOCS
