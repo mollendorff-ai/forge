@@ -20,6 +20,8 @@ Whatever you ask, ask it to end with the YAML, every file in full with its name.
 
 [`skills/forge-modelling/SKILL.md`](../../skills/forge-modelling/SKILL.md) is an [Agent Skill](https://agentskills.io/specification): a folder with one Markdown file, whose name and description an agent reads when it starts and whose steps it reads when a task needs them. It carries what a prompt of [PROMPTS.md](../PROMPTS.md#writing-your-own) carries, so you need not paste it each time: the install line, the two ways a formula is written (`{formula: "=..."}` in a group of scalars, a bare `"=..."` in a table), calculate before validate, `forge validate` as the verdict (its exit status, or `passed` from `forge_validate`), `forge edit` for a change, one result checked by hand, and the YAML at the end. It works in a shell or with the MCP server's tools, and says what to do with neither.
 
+With Node.js, one line copies it into the right folder for the agent you name: `npx skills add mollendorff-ai/forge --skill forge-modelling -a claude-code` (or `-a codex`, `-a cursor`, `-a gemini-cli`, and others the [skills command](https://github.com/vercel-labs/skills) lists; with `-g`, for every project). Keep `--skill forge-modelling`: this repository has another skill, for the people who work on Forge, which you do not want. Or copy the folder yourself:
+
 | Client | Where the folder goes |
 | --- | --- |
 | Claude Code | `.claude/skills/forge-modelling/` in a project, to share it with the repository, or `~/.claude/skills/forge-modelling/` for every project on your computer |
@@ -36,7 +38,7 @@ Claude Code's row is from [its skills page](https://code.claude.com/docs/en/skil
 | --- | --- |
 | Claude Desktop | The Claude menu in the menu bar, Settings, Developer, Edit Config, which opens `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows) or `~/.config/Claude/claude_desktop_config.json` (Linux); add the entry below, then quit Claude Desktop completely and start it again |
 | Claude Code | `claude mcp add --transport stdio forge -- forge mcp` (for you, in this folder). The `--` is needed: it ends Claude's own options. `--scope project` writes `.mcp.json` in the project folder instead, to share with a team: the entry below, under `mcpServers`, and each person approves it the first time |
-| Gemini CLI | `~/.gemini/settings.json`, or `.gemini/settings.json` in a project, or `gemini mcp add`; the entry below, under `mcpServers`. Name the server without an underscore (`forge`) |
+| Gemini CLI | `gemini mcp add -s user forge forge mcp` for every folder, or the entry below, under `mcpServers`, in `~/.gemini/settings.json`. In a project, `gemini mcp add forge forge mcp` writes `.gemini/settings.json`, but only in a folder Gemini CLI trusts, and it starts no server in a folder it does not. Name the server without an underscore (`forge`) |
 | Cursor | `~/.cursor/mcp.json` for every project, or `.cursor/mcp.json` in a project; the entry below, under `mcpServers`, with `"type": "stdio"` added, which Cursor's field table marks as required |
 | VS Code (GitHub Copilot) | `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`) for you, or `.mcp.json` at the workspace root to share; the entry below, under `mcpServers`, with `"type": "stdio"` added. Or Chat: Open Customizations, MCP Servers, Add Server, Command (stdio). `.vscode/mcp.json`, whose key is `servers`, is the older format, for the Local harness that VS Code is retiring |
 | Codex | `codex mcp add forge -- forge mcp --root /Users/you/models`, or in `~/.codex/config.toml` (or `.codex/config.toml` in a trusted project) a table `[mcp_servers.forge]` with `command = "forge"` and `args = ["mcp", "--root", "/Users/you/models"]` |
@@ -57,7 +59,7 @@ The entry, where a client takes a JSON file:
 
 `--root` limits every file the AI can read or write to one folder: use it. A desktop app may start the server in `/` or your home folder, and a document the AI reads can tell it to do things; without `--root` it could read any model or workbook you can and write a file anywhere you can. [Keeping files inside one folder](../MCP.md#keeping-files-inside-one-folder) says what it covers and what it does not.
 
-Each row comes from the client's own documentation, read on 2026-11-24 unless the date is given: Claude Desktop's from [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers), Claude Code's on 2026-11-23, Gemini CLI's from its repository, Cursor's from [Model Context Protocol](https://cursor.com/docs/context/mcp), VS Code's from [Add and use MCP servers](https://code.visualstudio.com/docs/copilot/customization/mcp-servers) (updated 2026-11-18) and its [MCP configuration reference](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), and Codex's from [Model Context Protocol](https://learn.chatgpt.com/docs/extend/mcp?surface=cli). These places move; if a file is not where a row says, the client's page says where it went.
+Each row comes from the client's own documentation, read on 2026-11-24 unless the date is given: Claude Desktop's from [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers), Claude Code's on 2026-11-23, Gemini CLI's from its repository, Cursor's from [Model Context Protocol](https://cursor.com/docs/context/mcp), VS Code's from [Add and use MCP servers](https://code.visualstudio.com/docs/copilot/customization/mcp-servers) (updated 2026-11-18) and its [MCP configuration reference](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration), and Codex's from [Model Context Protocol](https://learn.chatgpt.com/docs/extend/mcp?surface=cli). On 2026-12-02 the lines for Claude Code (both scopes), Codex and Gemini CLI (0.72.0) were run in an empty home folder, and `claude mcp list` connected to the server; the rows for the desktop apps and editors were not run. These places move; if a file is not where a row says, the client's page says where it went.
 
 ### What the AI does with it
 
@@ -126,6 +128,6 @@ With these two, five agents in five answered from Forge, in 25 to 45 seconds, ea
 
 ## What this page does not do
 
-It does not say whether a Markdown index of the documentation for AI crawlers (`llms.txt`) helps an agent: that is tested, not assumed, by roadmap item A14.
+It does not offer a Markdown index of the documentation for AI crawlers (`llms-full.txt`) on Studio's site: roadmap item A14 tried one on 2026-11-25, and an agent given it did no better than one given only `forge --help`. The short `llms.txt` at the top of this repository stays, as a list of where to start.
 
 Next: [the guide's index](README.md), and [WORKFLOWS.md](../WORKFLOWS.md) for ways of working with these tools in a team.

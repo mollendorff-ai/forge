@@ -45,6 +45,12 @@ backlog:
     how: "Decide whether an input a scenario sets is uncertain for the refusal; if not, a what-if command (game, calculate, scenarios, ...) runs under such a scenario without --plan, and with it gives the same answer"
     acceptance: "forge game questions/price_cut.yaml --scenario fickle_customers runs, or a written decision that --plan stays required; the header and README follow"
     model: "Sonnet 5.5, medium: one check shared by the what-if commands"
+  - id: F-CLAUDE-PLUGIN
+    title: "A Claude Code plugin brings the Forge skill and forge mcp in one install"
+    why: "Filed 2026-12-02 by the manual lane (M-AGENT-INSTALL-SURFACES). The agent trials found that an agent uses Forge when it is installed with instructions that say when, and today the skill and the MCP server are two installs. A throwaway marketplace with one plugin (skills/forge-modelling and an .mcp.json running forge mcp) installed with claude plugin marketplace add and claude plugin install: the skill landed and the server connected. With forge not on the PATH, claude mcp list reports Executable not found, so the binary is still installed first"
+    how: "A .claude-plugin/marketplace.json in this repository and a plugin whose skill is skills/forge-modelling itself, not a copy (a plugin source path, or the skill moved under the plugin with the guide's links and the skill test following it). Not an .mcp.json at the repository's root, which every Claude Code session working on Forge would load. Decide what the plugin does when forge is missing (its description and the skill's install line say so; a hook that downloads a binary unasked is what a permission check is there to refuse), its version against Cargo.toml in validation/repo's metadata checks, and an ADR. Then file with the manual lane the guide's two lines (/plugin marketplace add mollendorff-ai/forge, /plugin install), and with the maintainer the submission to Anthropic's plugin directory"
+    acceptance: "In an empty HOME with forge installed, claude plugin marketplace add mollendorff-ai/forge and claude plugin install give the skill and a connected forge server; a test holds the plugin's version and skill path"
+    model: "Sonnet 5.5, medium: a small manifest, with one choice (what happens without the binary) that deserves its ADR"
 
 done:
   - id: F-STUDIO-VARY
