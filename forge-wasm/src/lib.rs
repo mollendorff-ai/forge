@@ -16,10 +16,10 @@
 
 use mollendorff_forge::cli::{
     audit_core, bayesian_core, bootstrap_core, calculate_core, calculate_plan_core, compare_core,
-    decision_tree_core, examples_core, functions_core, game_core, goal_seek_core, insights_core,
-    probability_seek_core, real_options_core, scenarios_core, schema_core, sensitivity_core,
-    simulate_core, templates_core, tornado_core, validate_core_with, variance_core, SeekGoal,
-    SimulateOptions,
+    decision_tree_vary_core, examples_core, functions_core, game_core, goal_seek_core,
+    insights_core, probability_seek_core, real_options_core, scenarios_core, schema_core,
+    sensitivity_core, simulate_core, templates_core, tornado_core, validate_core_with,
+    variance_core, SeekGoal, SimulateOptions,
 };
 use mollendorff_forge::cli::{
     commands::render, commands::report_core, ReportFormat, ReportOptions,
@@ -260,7 +260,9 @@ fn run_analysis(tool: &str, main: &Path, args: &Map<String, Value>) -> Result<Va
             .map_err(fail)?,
         ),
         "report" => report(main, args),
-        "decision_tree" => to_value(decision_tree_core(main).map_err(fail)?),
+        "decision_tree" => {
+            to_value(decision_tree_vary_core(main, opt_str(args, "vary")?).map_err(fail)?)
+        },
         "real_options" => to_value(real_options_core(main).map_err(fail)?),
         "bootstrap" => bootstrap(main, args),
         "bayesian" => to_value(
@@ -911,12 +913,12 @@ mod tests {
             assert_eq!(answer["evidence"], serde_json::json!({"default": "yes"}));
         }
 
-        /// `examples/questions/price_cut_unsure.yaml` at plan: 28 in 100
+        /// `examples/questions/price_cut.yaml` at plan: 28 in 100
         /// customers leave, so matching earns 6,000 against 1,000 x 0.72 x 8
         /// = 5,760 for holding alone: two pure equilibria and a mix
         #[test]
         fn an_uncertain_street_is_played_at_plan() {
-            let reports = case("game price cut unsure at plan");
+            let reports = case("game price cut at plan");
             assert_eq!(reports[0]["equilibria"].as_array().unwrap().len(), 3);
         }
 

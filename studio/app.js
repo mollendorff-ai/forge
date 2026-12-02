@@ -10,7 +10,7 @@ import { tableCard, tournamentCard, pathHover } from "./games.js";
 import { gameEditor, listenGameEdits } from "./gameedit.js";
 import { templateCard, listenTemplates } from "./templates.js";
 import { kindOf, questionsCard, setStrip, drawKinds } from "./sets.js";
-import { ANALYSES, analysisSlot, drawAnalysis } from "./analyses.js"; import { bayesExtra } from "./bayesscenario.js"; import { driversHtml } from "./drivers.js"; import { decisionHtml } from "./decision.js"; import { insightsCard, listenInsights } from "./insights.js";
+import { ANALYSES, analysisSlot, analysisTap, drawAnalysis, treeAnswer } from "./analyses.js"; import { bayesExtra } from "./bayesscenario.js"; import { driversHtml } from "./drivers.js"; import { decisionHtml } from "./decision.js"; import { insightsCard, listenInsights } from "./insights.js";
 import { toolArgs, toolsHtml, answerHtml } from "./tools.js";
 import { helpButton, helpBody, suggestionStrip } from "./help.js";
 import { isModelLink, listenLinks, linkCard, toBase64, fromBase64 } from "./link.js";
@@ -28,7 +28,7 @@ const S = {
   analyze: {}, tools: {}, kinds: {}, band: null,
   // The answers of a decision tree, real options, a bootstrap or a Bayesian
   // network the file holds (ADR-077); a network's nodes and what was seen
-  answers: {}, bnNodes: null, evidence: {},
+  answers: {}, bnNodes: null, evidence: {}, treeVary: null,
 };
 
 // ---------- names ----------
@@ -147,7 +147,7 @@ const links = listenLinks({
 });
 async function shown() { save(); show("model"); window.scrollTo(0, 0); await load(); }
 function forget() {
-  S.scenario = null; S.open = new Set(); S.prev = {}; S.yamlFile = S.main; S.analyze = {}; S.tools = {}; S.answers = {}; S.bnNodes = null; S.evidence = {};
+  S.scenario = null; S.open = new Set(); S.prev = {}; S.yamlFile = S.main; S.analyze = {}; S.tools = {}; S.answers = {}; S.bnNodes = null; S.evidence = {}; S.treeVary = null;
 }
 
 // ---------- Forge ----------
@@ -213,7 +213,7 @@ async function runAnalyses() {
     try {
       if (tool === "bayesian" && !S.bnNodes) S.bnNodes = Object.values((await call(tool, request())).queries).map(({ name, states }) => ({ name, states }));
       const extra = tool === "bayesian" ? bayesExtra(S) : {};
-      answers[section] = await call(tool, request(extra));
+      answers[section] = tool === "decision_tree" ? await treeAnswer(call, request, S.treeVary) : await call(tool, request(extra));
     } catch (e) { answers[section] = { error: e.message }; }
   }
   return answers;
@@ -586,14 +586,8 @@ $("#view-model").addEventListener("input", (e) => {
 });
 $("#view-model").addEventListener("click", (e) => {
   if (e.target.id === "welcome-done") { setWelcome(true); $("#welcome").remove(); return; }
-  // A state seen on a Bayesian network, or, tapped again, seen no more
-  const ev = e.target.closest("[data-ev]");
-  if (ev) {
-    const node = ev.dataset.ev, seen = S.evidence[node] === ev.dataset.state;
-    S.evidence = Object.fromEntries([...Object.entries(S.evidence).filter(([n]) => n !== node), ...(seen ? [] : [[node, ev.dataset.state]])]);
-    recalc();
-    return;
-  }
+  // A state seen on a Bayesian network, or a chance of a tree to vary
+  if (analysisTap(e.target, S)) { recalc(); return; }
   const model = e.target.closest("[data-model]");
   if (model) {
     // A question answered is the welcome card read; the strip stays

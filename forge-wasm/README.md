@@ -22,7 +22,8 @@ const answer = JSON.parse(forge.call("goal_seek", JSON.stringify({
 | Tool | Arguments |
 | --- | --- |
 | `validate` | `expectations` (true: checks `expect:`; Studio checks an edit with false) |
-| `decision_tree`, `real_options` | none |
+| `decision_tree` | `vary` (`node.branch` of a chance node: where each choice changes as its probability goes from 0 to 1, ADR-084) |
+| `real_options` | none |
 | `calculate` | `scenario`, `plan` (each uncertain input at its plan figure, ADR-076) |
 | `audit` | `variable` |
 | `scenarios` | `scenario_filter` |

@@ -10,6 +10,11 @@
 //   interval, every state of every node of a network;
 // - on a network, a state tapped is evidence: the chances are then the
 //   tool's given that state, and a second tap takes it back;
+// - on a tree, a chance tapped is varied (ADR-084): the switches are the
+//   tool's with `vary`, and a second tap takes them back; settlement.yaml,
+//   opened from a link, gives refusing above 65.38% (85/130, the file's own
+//   working), and a chance with no other branch to give way says why and
+//   keeps the tree;
 // - in a scenario chosen on the Model view the card is drawn from the tool's
 //   answer in that scenario, and expected_loss.yaml's recession gives the
 //   file's own working by hand (865/1254);
@@ -49,9 +54,15 @@ const MUST = {
 };
 const at = (answer, pointer) => pointer.split("/").slice(1).reduce((o, k) => (o == null ? o : o[k.replace(/~1/g, "/").replace(/~0/g, "~")]), answer);
 
-const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-await page.addInitScript(() => localStorage.setItem("forge-studio-welcome-seen", "1"));
-page.on("pageerror", (e) => fail(`page error: ${e.message}`));
+// A page of its own (a browser context with nothing stored): a link then
+// opens without asking to replace the person's files (ADR-080)
+async function newPage() {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await p.addInitScript(() => localStorage.setItem("forge-studio-welcome-seen", "1"));
+  p.on("pageerror", (e) => fail(`page error: ${e.message}`));
+  return p;
+}
+let page = await newPage();
 await page.goto(`${base}/`);
 await page.waitForFunction(() => document.body.dataset.state === "ready", null, { timeout: 120000 });
 
@@ -88,7 +99,29 @@ const answer = (item, extra = {}) => page.evaluate(async ({ item, tool, extra })
 }, { item, tool: TOOLS[item.section], extra });
 const drawn = () => page.waitForFunction(() => document.body.dataset.state === "ready" && document.querySelector("[data-analysis] [data-num], [data-analysis] .msg.bad"), null, { timeout: 120000 });
 
-let numbers = 0, evidence = 0, scenarioRuns = 0;
+let numbers = 0, evidence = 0, scenarioRuns = 0, varied = 0;
+const ready = async (click) => {
+  const g = Number(await page.evaluate(() => document.body.dataset.generation));
+  await click();
+  await page.waitForFunction((n) => Number(document.body.dataset.generation) > n && document.body.dataset.state === "ready", g, { timeout: 60000 });
+};
+// A tree's first chance tapped: the tool's switches, then tapped again, none
+async function varyTree(label, item) {
+  const chips = await page.$$eval("[data-vary]", (els) => els.map((e) => e.dataset.vary));
+  if (!chips.length) { fail(`${label}: the tree offers no chance to vary`); return null; }
+  await ready(() => page.click(`[data-vary="${chips[0]}"]`));
+  const answered = await answer(item, { vary: chips[0] }).catch((e) => fail(`${label}: Forge cannot vary ${chips[0]}: ${e.message}`));
+  if (!answered) return null;
+  numbers += await compare(`${label} varying ${chips[0]}`, answered, item.section);
+  if ((await page.getAttribute(`[data-vary="${chips[0]}"]`, "aria-pressed")) !== "true") fail(`${label}: ${chips[0]} is not pressed once tapped`);
+  const rows = await page.$$eval("[data-switch]", (els) => els.map((e) => e.dataset.switch));
+  if (JSON.stringify(rows) !== JSON.stringify(answered.vary.switches.map((w) => w.decision))) fail(`${label}: the switches shown are ${rows.join(", ")}, not Forge's`);
+  if (!answered.vary.switches.length && !(await page.$("[data-vary-none]"))) fail(`${label}: no switch, and the card does not say so`);
+  await ready(() => page.click(`[data-vary="${chips[0]}"]`));
+  if (await page.$("[data-switch], [data-vary-none]")) fail(`${label}: the switches stay once ${chips[0]} is tapped again`);
+  varied++;
+  return answered;
+}
 for (const item of found) {
   const label = `${item.set}/${item.file}`;
   await page.goto(`${base}/?example=${item.set}&model=${item.file}`);
@@ -98,6 +131,7 @@ for (const item of found) {
   numbers += await compare(label, await answer(item), item.section);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   if (wide > 390) fail(`${label}: at 390 px the card makes the page ${wide} px wide`);
+  if (item.section === "decision_tree") await varyTree(label, item);
   if (item.section !== "bayesian_network") continue;
   // Every state of every node, then one seen, then taken back
   const plain = await answer(item);
@@ -149,10 +183,45 @@ for (const item of found) {
   }
 }
 
+// settlement.yaml, which no set has, from a link: refusing the offer pays
+// above 85/130 of a win, where the choice at the root changes
+const settlement = readFileSync(new URL("../../examples/questions/settlement.yaml", import.meta.url), "utf8");
+const linked = { set: "link", file: "settlement.yaml", section: "decision_tree", files: { "settlement.yaml": settlement } };
+await page.close();
+page = await newPage();
+await page.goto(`${base}/#name=settlement.yaml&yaml=${encodeURIComponent(settlement)}`);
+await drawn();
+await ready(() => page.click('[data-vary="verdict.win"]'));
+numbers += await compare("settlement.yaml varying verdict.win", await answer(linked, { vary: "verdict.win" }), "decision_tree");
+const root = await page.$('[data-switch="root"] [data-num]');
+const rootAt = root ? Number(await root.getAttribute("data-value")) : NaN;
+if (!(Math.abs(rootAt - 85 / 130) < 1e-12)) fail(`settlement.yaml: the root's choice changes at ${rootAt}, by hand 85/130`);
+if (!root || (await root.textContent()) !== "65.38%") fail(`settlement.yaml: the root's switch shows ${root && (await root.textContent())}, not 65.38%`);
+// The chance tapped renamed in the editor: the tree is drawn, not an error
+await page.click('.tab[data-tab="yaml"]');
+await page.locator("#yaml-editor").fill(settlement.replace("\n        win:\n", "\n        won:\n"));
+await page.locator("#yaml-editor").dispatchEvent("input");
+await ready(() => page.click("#yaml-apply"));
+await page.click('.tab[data-tab="model"]');
+if (await page.$("[data-analysis] .msg.bad, [data-switch]")) fail("settlement.yaml: once verdict.win is renamed, the card still asks to vary it");
+if (!(await page.$('[data-vary="verdict.won"][aria-pressed="false"]'))) fail("settlement.yaml: the renamed chance is not offered, unpressed");
+// A chance whose node has no other branch with a chance to give way
+const sure = "_forge_version: \"5.1.0\"\ndecision_tree:\n  name: Sure\n  root:\n    type: decision\n    name: Go\n    branches:\n      go:\n        next: luck\n      stay:\n        value: 1\n  nodes:\n    luck:\n      type: chance\n      name: Luck\n      branches:\n        good:\n          probability: 1\n          value: 2\n        bad:\n          probability: 0\n          value: 0\n";
+await page.close();
+page = await newPage();
+await page.goto(`${base}/#name=sure.yaml&yaml=${encodeURIComponent(sure)}`);
+await drawn();
+await ready(() => page.click('[data-vary="luck.good"]'));
+const why = await page.$("[data-analysis] .msg.bad");
+const said = why ? await why.textContent() : "";
+if (!said.includes("no other branch") || said.includes("--vary")) fail(`sure.yaml: varying luck.good says "${said}", not why it cannot, in Studio's words`);
+if (!(await page.$('[data-analysis] [data-num="/root_expected_value"]'))) fail("sure.yaml: the tree is gone once a chance cannot be varied");
+if ((await page.getAttribute('[data-vary="luck.bad"]', "aria-pressed")) !== "false") fail("sure.yaml: the other chance cannot be tapped");
+
 await browser.close();
 if (!remote) server.close();
 if (failures.length) {
   console.error(`${failures.length} problems:\n` + failures.join("\n"));
   process.exit(1);
 }
-console.log(`Analyses: ${found.length} files of the example sets open on a card drawn from their tool (${[...new Set(found.map((f) => f.section))].join(", ")}), ${numbers} numbers each Forge's, and on ${evidence} Bayesian networks a state tapped is evidence, and tapped again is not, and in ${scenarioRuns} scenarios of them the chances are the tool's in that scenario.`);
+console.log(`Analyses: ${found.length} files of the example sets open on a card drawn from their tool (${[...new Set(found.map((f) => f.section))].join(", ")}), ${numbers} numbers each Forge's, and on ${evidence} Bayesian networks a state tapped is evidence, and tapped again is not, and in ${scenarioRuns} scenarios of them the chances are the tool's in that scenario; on ${varied} trees a chance tapped gives Forge's switches, and settlement.yaml's root changes at 85/130.`);
