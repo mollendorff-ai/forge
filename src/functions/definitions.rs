@@ -1,13 +1,13 @@
 //! Function definitions - THE SINGLE SOURCE OF TRUTH
 //!
-//! This file contains all 203 function definitions.
+//! This file contains all 204 function definitions.
 //! Separated from registry.rs to keep files under 1500 lines.
 
 use super::{Category, FunctionDef};
 
 /// All supported functions - THE SINGLE SOURCE OF TRUTH
 ///
-/// Total: 203 functions (includes aliases)
+/// Total: 204 functions (includes aliases)
 pub static FUNCTIONS: &[FunctionDef] = &[
     // ══════════════════════════════════════════════════════════════════════════
     // MATH (21 total)
@@ -470,7 +470,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         scalar: true,
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // DATE (18 total)
+    // DATE (19 total)
     // ══════════════════════════════════════════════════════════════════════════
     FunctionDef {
         name: "TODAY",
@@ -603,6 +603,13 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         category: Category::Date,
         description: "Add working days",
         syntax: "=WORKDAY(start, days, holidays)",
+        scalar: true,
+    },
+    FunctionDef {
+        name: "DAYS360",
+        category: Category::Date,
+        description: "Days on a 360-day year",
+        syntax: "=DAYS360(start, end, european)",
         scalar: true,
     },
     FunctionDef {
