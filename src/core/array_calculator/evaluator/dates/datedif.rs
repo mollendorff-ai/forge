@@ -147,11 +147,16 @@ fn eval_days360(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
     require_args_range(name, args, 2, 3)?;
     let start = parse_date_value(&evaluate(&args[0], ctx)?)?;
     let end = parse_date_value(&evaluate(&args[1], ctx)?)?;
-    let european = match args.get(2) {
-        Some(method) => evaluate(method, ctx)?.as_bool().ok_or_else(|| {
+    // Left out, or an empty cell (ADR-059), is FALSE: the US method
+    let european = match args
+        .get(2)
+        .map(|method| evaluate(method, ctx))
+        .transpose()?
+    {
+        None | Some(Value::Null) => false,
+        Some(method) => method.as_bool().ok_or_else(|| {
             EvalError::new("#VALUE!: DAYS360's method must be TRUE (European) or FALSE (US)")
         })?,
-        None => false,
     };
     Ok(Value::Number(day_count::days360(start, end, european)))
 }
@@ -310,6 +315,14 @@ mod tests {
             let got = number(&format!("DAYS360({start}, {end}{method})"));
             assert_eq!(got.to_bits(), f64::to_bits(expected), "method{method}");
         }
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("blank".into(), Value::Null);
+        let empty = eval(&format!("DAYS360({start}, {end}, blank)"), &ctx);
+        assert_eq!(
+            empty.ok(),
+            Some(Value::Number(30.0)),
+            "an empty cell is FALSE"
+        );
         let refused = eval(
             &format!("DAYS360({start}, {end}, \"x\")"),
             &EvalContext::new(),
