@@ -34,6 +34,11 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-INSTALL-MACOS-QUEUE
+    title: "The Install workflow's macOS jobs are cancelled when GitHub has no macOS arm64 runner"
+    why: "Six Install jobs on macos-latest were cancelled on 2026-11-30 and 2026-12-01 (brew install on Dependabot's #523, #524 and #525 and twice on the branch of #541; cargo binstall on #523) with no steps and no log, 15 to 21 minutes after they were queued. Each check run's annotation: 'The job was not acquired by Runner of type hosted even after multiple attempts', with GitHub's notice that macOS arm64 runners have capacity constraints. The workflow is not at fault (the binstall job, limit 20 minutes, was cancelled at 16), and a re-run cleared it each time. Three Dependabot bumps of Cargo.toml at once queued six macOS jobs together. A pull request can be re-run; a release's Install run (called by release.yml) would end red for a reason that is not ours"
+    how: "Decide whether to act: (a) nothing, and re-run, as docs/SESSIONS.md says; (b) for the release call, try the macOS jobs again in release.yml when Install fails with that annotation; (c) narrow the pull_request trigger so a Cargo.toml change outside [package.metadata.binstall] does not start it (a paths filter cannot see sections, so a first job would read the diff). Keep macOS arm64: it is the archive most Homebrew users get"
+    model: "Sonnet 5.5, medium: a workflow change, or the decision not to make one"
 
 done:
   - id: E-VALIDATE-UNCERTAIN
