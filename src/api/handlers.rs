@@ -1481,8 +1481,8 @@ mod tests {
             serde_json::to_value(schemars::schema_for!(CalculateRequest)).unwrap(),
         ] {
             assert!(schema["properties"]["markdown"].is_object(), "{schema}");
-            let required = schema["required"].as_array().cloned().unwrap_or_default();
-            assert!(!required.iter().any(|r| r == "markdown"), "{schema}");
+            let required = schema["required"].to_string();
+            assert!(!required.contains("markdown"), "{schema}");
         }
     }
 }
