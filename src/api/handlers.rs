@@ -1456,4 +1456,33 @@ mod tests {
         let missing = calculate_write_up(state, serde_json::json!({"file_path": "none.md"})).await;
         assert!(missing["data"]["error"].is_string(), "{missing}");
     }
+
+    /// A receipt that names nothing Forge can give is refused, naming it
+    #[tokio::test]
+    async fn calculate_refuses_a_receipt_that_names_nothing() {
+        let (_dir, state) = write_up_rig();
+        let response = calculate_write_up(
+            state,
+            serde_json::json!({"markdown": "[?](m.yaml#nonexistent)"}),
+        )
+        .await;
+        let error = response["data"]["error"].as_str().unwrap_or_default();
+        assert!(
+            error.starts_with("Calculation failed: 1 of 1 receipts name nothing"),
+            "{response}"
+        );
+    }
+
+    /// The request schemas of the two endpoints show `markdown`, optional
+    #[test]
+    fn the_schemas_show_markdown_as_optional() {
+        for schema in [
+            serde_json::to_value(schemars::schema_for!(ValidateRequest)).unwrap(),
+            serde_json::to_value(schemars::schema_for!(CalculateRequest)).unwrap(),
+        ] {
+            assert!(schema["properties"]["markdown"].is_object(), "{schema}");
+            let required = schema["required"].as_array().cloned().unwrap_or_default();
+            assert!(!required.iter().any(|r| r == "markdown"), "{schema}");
+        }
+    }
 }
