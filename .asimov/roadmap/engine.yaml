@@ -34,6 +34,12 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-MCP-REGISTRY-PUBLISH
+    title: "Each release publishes its entry in the official MCP Registry, from release.yml"
+    why: "Filed 2026-12-02 by the manual lane (M-AGENT-INSTALL-SURFACES), at the maintainer's word. Forge is not in the registry yet, though it can be: the README of mollendorff-forge 10.0.0-rc.39 on crates.io shows mcp-name: io.github.mollendorff-ai/forge as text. Each version is an entry of its own and a release candidate comes every day or two, so an entry published by hand soon names an old release. The name io.github.mollendorff-ai/forge belongs to the GitHub organisation, so a workflow in this repository can sign in with its own OIDC token and needs no person's account. The maintainer decided to list Forge now, at a release candidate: the entry names the exact version, and the crate's description says Release candidate"
+    how: "A step in release.yml after the crate is on crates.io (the registry reads its README): mcp-publisher, pinned by version and checksum, login github-oidc (id-token: write is already in the workflow), publish server.json, which validation/repo already holds to Cargo.toml's version. Read the registry's own docs for GitHub Actions first. A failed publish does not undo the release but fails the job visibly. Then docs/MAINTAINING.md says the step is automatic, and the manual lane is told so it can drop the hand publish from its list"
+    acceptance: "After the next release, https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge lists that release's version, published by the workflow; the release after it lists its own"
+    model: "Sonnet 5.5, medium: one workflow step, with a pinned tool and a token's permissions to get right"
 
 done:
   - id: E-INSTALL-MACOS-QUEUE
