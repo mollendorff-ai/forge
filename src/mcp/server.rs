@@ -16,7 +16,7 @@ mod analysis_tools;
 mod model_tools;
 mod reference_tools;
 mod uncertainty_tools;
-mod write_ups;
+pub mod write_ups;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SERVER

@@ -17,6 +17,7 @@ use crate::cli::{
 };
 use crate::error::ForgeError;
 use crate::inline_model::resolve_model_input;
+use crate::mcp::server::write_ups::{calculated, validated, write_up_in};
 
 use super::server::AppState;
 
@@ -205,6 +206,9 @@ impl ModelSource {
 pub struct ValidateRequest {
     #[serde(flatten)]
     pub source: ModelSource,
+    /// A write-up, instead of a model: prose whose numbers are links to their
+    /// results, `[?](m.yaml#name)`. `file_path` may name one too (a `.md` file)
+    pub markdown: Option<String>,
 }
 
 /// Validate response
@@ -222,14 +226,39 @@ pub struct ValidateResponse {
 pub async fn validate(
     State(state): State<Arc<AppState>>,
     Json(req): Json<ValidateRequest>,
-) -> impl IntoResponse {
+) -> axum::response::Response {
+    let model_only = [
+        ("content", req.source.content.is_some()),
+        ("includes", req.source.includes.is_some()),
+    ];
+    match write_up_in(
+        state.root.as_ref(),
+        req.source.file_path.as_deref(),
+        req.markdown.as_deref(),
+        &model_only,
+    ) {
+        Ok(Some(named)) => return write_up_answer(Ok(validated(&named))),
+        Ok(None) => {},
+        Err(e) => return write_up_answer(Err(e)),
+    }
     let file_path = req.source.label();
     let outcome = req
         .source
         .resolve(&state)
         .and_then(|(path, _tmp)| validate_core(&path).map_err(|e| e.to_string()));
 
-    Json(ApiResponse::ok(validate_response(file_path, outcome)))
+    Json(ApiResponse::ok(validate_response(file_path, outcome))).into_response()
+}
+
+/// What a write-up request answers: what the write-up code gives (the
+/// answer MCP's tool gives), or a refusal in `error`, still `ok` as every
+/// answer is.
+fn write_up_answer(answer: Result<String, String>) -> axum::response::Response {
+    let data = match answer {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
+        Err(error) => serde_json::json!({ "write_up": true, "error": error }),
+    };
+    Json(ApiResponse::ok(data)).into_response()
 }
 
 /// What `POST /api/v1/validate` answers: valid when every stored value
@@ -285,6 +314,10 @@ pub struct CalculateRequest {
     /// Each uncertain input at its plan figure (ADR-076); never writes
     #[serde(default)]
     pub plan: bool,
+    /// A write-up, instead of a model: prose whose numbers are links to their
+    /// results, `[?](m.yaml#name)`. Answered `filled`; a `.md` `file_path` is
+    /// written unless `dry_run`
+    pub markdown: Option<String>,
 }
 
 /// Calculate response
@@ -306,7 +339,23 @@ pub struct CalculateResponse {
 pub async fn calculate(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CalculateRequest>,
-) -> impl IntoResponse {
+) -> axum::response::Response {
+    let model_only = [
+        ("content", req.source.content.is_some()),
+        ("includes", req.source.includes.is_some()),
+        ("scenario", req.scenario.is_some()),
+        ("plan", req.plan),
+    ];
+    match write_up_in(
+        state.root.as_ref(),
+        req.source.file_path.as_deref(),
+        req.markdown.as_deref(),
+        &model_only,
+    ) {
+        Ok(Some(named)) => return write_up_answer(calculated(&named, req.dry_run)),
+        Ok(None) => {},
+        Err(e) => return write_up_answer(Err(e)),
+    }
     let file_path = req.source.label();
     let dry_run = req.dry_run || req.plan;
     let is_inline = req.source.content.is_some();
@@ -349,6 +398,7 @@ pub async fn calculate(
             calculated_content: None,
         },
     }))
+    .into_response()
 }
 
 /// Audit request
@@ -828,6 +878,7 @@ mod tests {
         use axum::response::IntoResponse;
 
         let req = ValidateRequest {
+            markdown: None,
             source: ModelSource {
                 file_path: Some("/nonexistent/file.yaml".to_string()),
                 ..Default::default()
@@ -876,6 +927,7 @@ mod tests {
         use axum::response::IntoResponse;
 
         let req = ValidateRequest {
+            markdown: None,
             source: ModelSource {
                 file_path: Some("test-data/budget.yaml".to_string()),
                 ..Default::default()
@@ -893,6 +945,7 @@ mod tests {
         use axum::response::IntoResponse;
 
         let req = CalculateRequest {
+            markdown: None,
             source: ModelSource {
                 file_path: Some("test-data/budget.yaml".to_string()),
                 ..Default::default()
@@ -913,6 +966,7 @@ mod tests {
     async fn the_calculate_handler_calculates_an_uncertain_model_at_plan() {
         use axum::response::IntoResponse;
         let request = |plan: bool| CalculateRequest {
+            markdown: None,
             source: ModelSource {
                 file_path: Some("examples/bagel/bagel_simulate.yaml".to_string()),
                 ..Default::default()
@@ -952,6 +1006,7 @@ mod tests {
         use axum::response::IntoResponse;
 
         let req = CalculateRequest {
+            markdown: None,
             source: ModelSource {
                 file_path: Some("/nonexistent/file.yaml".to_string()),
                 ..Default::default()
@@ -1210,6 +1265,7 @@ mod tests {
             calculate(
                 no_root(),
                 Json(CalculateRequest {
+                    markdown: None,
                     source: ModelSource {
                         file_path: Some(file.to_string_lossy().to_string()),
                         ..Default::default()
@@ -1240,6 +1296,7 @@ mod tests {
             validate(
                 no_root(),
                 Json(ValidateRequest {
+                    markdown: None,
                     source: ModelSource {
                         file_path: Some(file.to_string_lossy().to_string()),
                         ..Default::default()
@@ -1252,5 +1309,151 @@ mod tests {
         assert_eq!(response["success"], true, "{response}");
         assert_eq!(response["data"]["valid"], false, "{response}");
         assert_ne!(response["data"]["message"], "", "{response}");
+    }
+
+    const PRICE_MODEL: &str = "_forge_version: \"5.4.0\"\nplan:\n  price: 40\n  units: 1234\n  revenue:\n    formula: \"=plan.price * plan.units\"\n";
+
+    /// A folder holding the model the write-ups link to, and the state of a
+    /// server whose `--root` it is
+    fn write_up_rig() -> (tempfile::TempDir, State<Arc<AppState>>) {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::write(dir.path().join("m.yaml"), PRICE_MODEL).unwrap();
+        let state = rooted(dir.path());
+        (dir, state)
+    }
+
+    async fn calculate_write_up(
+        state: State<Arc<AppState>>,
+        request: serde_json::Value,
+    ) -> serde_json::Value {
+        let req: CalculateRequest = serde_json::from_value(request).unwrap();
+        answer(calculate(state, Json(req)).await).await
+    }
+
+    async fn validate_write_up(
+        state: State<Arc<AppState>>,
+        request: serde_json::Value,
+    ) -> serde_json::Value {
+        let req: ValidateRequest = serde_json::from_value(request).unwrap();
+        answer(validate(state, Json(req)).await).await
+    }
+
+    /// Markdown with `[?](m.yaml#x)` is answered filled in, as MCP's tool does
+    #[tokio::test]
+    async fn calculate_fills_in_a_write_up() {
+        let (_dir, state) = write_up_rig();
+        let response = calculate_write_up(
+            state,
+            serde_json::json!({"markdown": "Revenue is [?](m.yaml#revenue)."}),
+        )
+        .await;
+        assert_eq!(response["success"], true, "{response}");
+        assert_eq!(
+            response["data"]["filled"], "Revenue is [49,360.00](m.yaml#revenue).",
+            "{response}"
+        );
+        assert_eq!(response["data"]["written"], false, "{response}");
+    }
+
+    /// A stale number fails validation; a right one passes
+    #[tokio::test]
+    async fn validate_checks_a_write_up_numbers() {
+        let (_dir, state) = write_up_rig();
+        let outdated = validate_write_up(
+            state.clone(),
+            serde_json::json!({"markdown": "Revenue is [50,000.00](m.yaml#revenue)."}),
+        )
+        .await;
+        assert_eq!(outdated["data"]["passed"], false, "{outdated}");
+        let right = validate_write_up(
+            state,
+            serde_json::json!({"markdown": "Revenue is [49,360.00](m.yaml#revenue)."}),
+        )
+        .await;
+        assert_eq!(right["data"]["passed"], true, "{right}");
+    }
+
+    /// A `.md` `file_path` is a write-up: written back unless `dry_run`
+    #[tokio::test]
+    async fn a_md_file_path_is_a_write_up_and_is_written() {
+        let (dir, state) = write_up_rig();
+        let file = dir.path().join("answer.md");
+        std::fs::write(&file, "Revenue is [?](m.yaml#revenue).").unwrap();
+        let dry = calculate_write_up(
+            state.clone(),
+            serde_json::json!({"file_path": "answer.md", "dry_run": true}),
+        )
+        .await;
+        assert_eq!(dry["data"]["written"], false, "{dry}");
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "Revenue is [?](m.yaml#revenue)."
+        );
+        let written =
+            calculate_write_up(state, serde_json::json!({"file_path": "answer.md"})).await;
+        assert_eq!(written["data"]["written"], true, "{written}");
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "Revenue is [49,360.00](m.yaml#revenue)."
+        );
+    }
+
+    /// A write-up refuses what only a model takes, and `markdown` beside
+    /// `file_path`; a link outside `--root` and a missing model say why
+    #[tokio::test]
+    async fn a_write_up_refuses_what_is_for_a_model() {
+        let (_dir, state) = write_up_rig();
+        for field in [
+            serde_json::json!({"scenario": "s"}),
+            serde_json::json!({"plan": true}),
+            serde_json::json!({"content": "x: 1"}),
+            serde_json::json!({"includes": {"a": "b"}}),
+        ] {
+            let mut request = serde_json::json!({"markdown": "[?](m.yaml#price)"});
+            request
+                .as_object_mut()
+                .unwrap()
+                .extend(field.as_object().unwrap().clone());
+            let response = calculate_write_up(state.clone(), request).await;
+            assert!(
+                response["data"]["error"]
+                    .as_str()
+                    .unwrap()
+                    .contains("is for a model"),
+                "{response}"
+            );
+        }
+        let content = validate_write_up(
+            state.clone(),
+            serde_json::json!({"markdown": "x", "content": "x: 1"}),
+        )
+        .await;
+        assert!(
+            content["data"]["error"]
+                .as_str()
+                .unwrap()
+                .contains("content is for a model"),
+            "{content}"
+        );
+        let both = validate_write_up(
+            state.clone(),
+            serde_json::json!({"markdown": "x", "file_path": "a.md"}),
+        )
+        .await;
+        assert!(
+            both["data"]["error"]
+                .as_str()
+                .unwrap()
+                .contains("on its own"),
+            "{both}"
+        );
+        let outside = calculate_write_up(
+            state.clone(),
+            serde_json::json!({"markdown": "[?](../m.yaml#price)"}),
+        )
+        .await;
+        assert!(outside["data"]["error"].is_string(), "{outside}");
+        let missing = calculate_write_up(state, serde_json::json!({"file_path": "none.md"})).await;
+        assert!(missing["data"]["error"].is_string(), "{missing}");
     }
 }

@@ -10,12 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: F-RECEIPTS-REST
-    title: "REST's /api/v1/calculate and /api/v1/validate read a write-up, as their MCP tools do"
-    why: "Found 2026-12-02 building F-RECEIPTS (ADR-085, question 6): forge_calculate and forge_validate take markdown or a .md file_path, but REST's /api/v1/calculate and /api/v1/validate are handlers of their own (ADR-081's OWN list in src/api/tools.rs), not the MCP tools, so a request with markdown is refused for want of file_path or content, and a .md file_path is read as a model"
-    how: "Route a write-up in those two handlers to the same code as the MCP tools (src/mcp/server/write_ups.rs), refusing scenario, plan, content and includes beside one and keeping --root's checks; the OpenAPI document shows the field"
-    acceptance: "A REST test posts markdown with [?](m.yaml#x) to /api/v1/calculate and gets it filled in, and a stale number to /api/v1/validate and gets passed false; ADR-085's status no longer lists REST as to come"
-    model: "Sonnet 5.5, medium: two handlers routed to code that exists, with tests"
   - id: T3-TRANSPORT
     title: "MCP over HTTP/SSE via rmcp"
     why: "Needed for hosted or browser clients; nobody has one yet"
@@ -46,6 +40,13 @@ backlog:
     model: "Sonnet 5.5, medium: a small manifest, with one choice (what happens without the binary) that deserves its ADR"
 
 done:
+  - id: F-RECEIPTS-REST
+    title: "REST's /api/v1/calculate and /api/v1/validate read a write-up, as their MCP tools do"
+    why: "Found 2026-12-02 building F-RECEIPTS (ADR-085, question 6): forge_calculate and forge_validate take markdown or a .md file_path, but REST's /api/v1/calculate and /api/v1/validate are handlers of their own (ADR-081's OWN list in src/api/tools.rs), not the MCP tools, so a request with markdown is refused for want of file_path or content, and a .md file_path is read as a model"
+    how: "Route a write-up in those two handlers to the same code as the MCP tools (src/mcp/server/write_ups.rs), refusing scenario, plan, content and includes beside one and keeping --root's checks; the OpenAPI document shows the field"
+    acceptance: "A REST test posts markdown with [?](m.yaml#x) to /api/v1/calculate and gets it filled in, and a stale number to /api/v1/validate and gets passed false; ADR-085's status no longer lists REST as to come"
+    model: "Sonnet 5.5, medium: two handlers routed to code that exists, with tests"
+    built: "2026-12-02. POST /api/v1/calculate and /api/v1/validate take markdown (or a .md file_path) beside the model fields: write_up_in in src/mcp/server/write_ups.rs, now taking the root, serves MCP and REST, and the handlers answer what the MCP tools answer in data (filled, changed, written; passed, not_forges, stale_links), a refusal (scenario, plan, content or includes beside a write-up; markdown with file_path; a model outside --root) in data.error. The OpenAPI schema shows markdown. Tests post markdown with [?](m.yaml#revenue) and get 49,360.00, a stale number and get passed false, a .md file written unless dry_run. ADR-085 lists REST as built."
   - id: F-RECEIPTS
     title: "Every number has a receipt: a write-up names model results, Forge fills them in, and forge validate fails when they disagree"
     why: "Proposed 2026-11-27. The weak link in an AI's financial answer is the prose after the engine: the same session wrote two wrong numbers into its own README about a model Forge had calculated exactly (28,704 written as 23,920, and a recovery that the table did not show). This repository already refuses a number in its guide that no command prints (validation/repo); a user's memo, an agent's answer or a pull request's description has no such check. An agent whose numbers are filled in by Forge cannot invent one, and a reader can reproduce each from a link"

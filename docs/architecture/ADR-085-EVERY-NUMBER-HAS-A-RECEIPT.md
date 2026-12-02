@@ -1,6 +1,6 @@
 # ADR-085: Every Number Has a Receipt: a Write-up Links Each Number to the Result It Is
 
-**Status:** Accepted (2026-12-02) by the maintainer, as proposed. Steps 1 to 3 built (2026-12-02, features lane): `forge calculate memo.md` and `forge validate memo.md`; `--studio-link`, each link kept up to date by calculate and checked by validate, and `studio/tests/receipts.mjs` opens one Forge wrote; and `forge_calculate` and `forge_validate` take a write-up (`markdown`, or a `.md` `file_path`; with `--root`, each model a link names must be inside it; scenario, plan, content and includes are refused beside a write-up). Not yet: REST, whose `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), not the MCP tools, so question 6's "with no work of its own" does not hold for them
+**Status:** Accepted (2026-12-02) by the maintainer, as proposed. Steps 1 to 3 built (2026-12-02, features lane): `forge calculate memo.md` and `forge validate memo.md`; `--studio-link`, each link kept up to date by calculate and checked by validate, and `studio/tests/receipts.mjs` opens one Forge wrote; and `forge_calculate` and `forge_validate` take a write-up (`markdown`, or a `.md` `file_path`; with `--root`, each model a link names must be inside it; scenario, plan, content and includes are refused beside a write-up). Step 4 built (2026-12-02): REST's `/api/v1/calculate` and `/api/v1/validate`, which are handlers of their own (ADR-081's `OWN`), take `markdown` or a `.md` `file_path` and call the same code as the MCP tools (`src/mcp/server/write_ups.rs`), so question 6's "with no work of its own" held for them only after a small routing step
 **Date:** 2026-12-01
 **For:** roadmap F-RECEIPTS. It builds on ADR-074 (`expect:`, what a stated result may name), ADR-076 (a model at plan), ADR-080 (a Studio link carries its model after the #) and ADR-081 (every tool over REST), and changes none of their decisions
 
@@ -111,7 +111,7 @@ _Instead:_ a new command, `forge fill`. It is one more name to learn and one mor
 - **An agent writes prose without typing a number.** It writes `[?](bagel.yaml#year.profit)` where a number goes, sends its answer to `forge_calculate`, and gives the user the text that comes back. Every number in it is Forge's, and each is a link to where it came from.
 - **No new tool.** `the_tool_list_stays_short` holds the tool list under 28,000 bytes. A field on two tools costs less than a tool, and an agent already calls `forge_calculate` for numbers. The added text is paid for by shortening other descriptions.
 - **The instructions say it** in one sentence after "never calculate a result yourself and type it in": write each number as a link to its result, and let `forge_calculate` fill it in.
-- **REST has it with no work of its own** (ADR-081: every tool, by its schema).
+- **REST has it by routing**: `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), so each takes `markdown` and calls the write-up code the MCP tools call; with `--root` the same checks hold, and the answer is the MCP tool's JSON in `data`, a refusal in `data.error`.
 - **Forge Studio and forge-wasm are left out.** Studio has no write-up to fill. The code is under the `cli` feature, so the WebAssembly module does not grow.
 
 ### 7. Where the code lives, and what it costs
