@@ -294,6 +294,52 @@ jobs:
         run: cargo publish --token ${{ secrets.CRATES_IO_TOKEN }}
         continue-on-error: true  # Don't fail if already published
 
+  # This version's entry in the official MCP Registry (server.json, which
+  # validation/repo holds to Cargo.toml's version). The registry reads the
+  # crate's README on crates.io, so it comes after `publish`. The name
+  # io.github.mollendorff-ai/forge belongs to this GitHub organisation, so the
+  # job signs in with its own OIDC token and needs no secret. A failure fails
+  # the job, and not the release that is already out.
+  mcp-registry:
+    name: Publish to the MCP Registry
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # mcp-publisher, by version and by the checksum of its Linux archive
+      # (checked against the release's own Sigstore bundle on 2026-12-02)
+      MCP_PUBLISHER_VERSION: v1.8.1
+      MCP_PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: server.json names this release
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          jq -e --arg v "$VERSION" '.version == $v and (.packages | all(.version == $v))' server.json
+
+      - name: Download mcp-publisher
+        run: |
+          archive=mcp-publisher_linux_amd64.tar.gz
+          curl --fail --location --silent --show-error --output "$archive" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/$archive"
+          echo "$MCP_PUBLISHER_SHA256  $archive" | sha256sum -c
+          tar xzf "$archive" mcp-publisher
+
+      - name: Sign in with this workflow's OIDC token
+        run: ./mcp-publisher login github-oidc
+
+      # crates.io can take a minute to serve a version just published
+      - name: Publish server.json
+        run: |
+          for attempt in 1 2 3 4 5; do
+            ./mcp-publisher publish && exit 0
+            sleep 30
+          done
+          exit 1
+
   # The formula in Formula/ (this repository is the Homebrew tap) installs the
   # binaries of the release, so it is rewritten from this release's checksums.
   homebrew:
