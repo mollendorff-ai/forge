@@ -58,7 +58,7 @@ fn actual_days(start: NaiveDate, end: NaiveDate) -> f64 {
 /// Days between two dates in 30/360, the way Excel's `YEARFRAC` counts them,
 /// or `DAYS360` when `both_february_ends` is false: Excel's `DAYS360` moves a
 /// start on the last day of February to the 30th but never the end, so 28
-/// February 2011 to itself is -2 days (as `LibreOffice` counts it)
+/// February 2011 to itself is -2 days (as Excel and `LibreOffice` count it)
 fn days_30_360(start: NaiveDate, end: NaiveDate, european: bool, both_february_ends: bool) -> f64 {
     let (y1, m1, mut d1) = (
         start.year(),
@@ -309,7 +309,7 @@ mod tests {
         assert!(Basis::from_number(-1.0, "F").is_err());
     }
 
-    /// `LibreOffice`'s answers (2026-12-02); Gnumeric's default method moves
+    /// Excel's and `LibreOffice`'s answers (2026-12-02); Gnumeric's default method moves
     /// a February end too, as `YEARFRAC` does
     #[test]
     fn days360_moves_a_february_start_and_never_the_end() {

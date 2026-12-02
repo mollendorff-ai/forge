@@ -189,7 +189,7 @@ assumptions:
     value: null
     formula: '=SUM(due.to_year_end)'
     expected: 960
-    libreoffice: "Gnumeric's DAYS360 method 0 counts from 28 February as LibreOffice and Excel's documentation do not (962)"
+    libreoffice: "Gnumeric's DAYS360 method 0 counts from 28 February as LibreOffice and Excel do not (962); Excel for iPhone gives 300 for 28 February 2026 to 31 December (2026-12-02)"
   test_edate_column_year:
     value: null
     formula: '=YEAR(INDEX(due.next_month, 3))'

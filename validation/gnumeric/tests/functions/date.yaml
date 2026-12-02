@@ -458,7 +458,8 @@ assumptions:
   # ══════════════════════════════════════════════════════════════════════════
   # DAYS360 - Days on a 360-day year (US method, or European with TRUE)
   # Excel's US method moves a start on the last day of February to the 30th,
-  # never the end, so 28 February to itself is -2 days
+  # never the end, so 28 February to itself is -2 days (Excel for iPhone,
+  # 2026-12-02, gave each expected value below that LibreOffice judges)
   # ══════════════════════════════════════════════════════════════════════════
   test_days360_us:
     value: null
@@ -512,42 +513,42 @@ assumptions:
     value: null
     formula: "=DAYS360(DATE(2011, 2, 28), DATE(2011, 3, 31))"
     expected: 30
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
   test_days360_february_end_start_false:
     value: null
     formula: "=DAYS360(DATE(2011, 2, 28), DATE(2011, 3, 31), FALSE)"
     expected: 30
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
   test_days360_29_february_start:
     value: null
     formula: "=DAYS360(DATE(2012, 2, 29), DATE(2012, 3, 31))"
     expected: 30
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
   test_days360_29_february_to_28th:
     value: null
     formula: "=DAYS360(DATE(2012, 2, 29), DATE(2013, 2, 28))"
     expected: 358
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
   test_days360_february_end_to_29th:
     value: null
     formula: "=DAYS360(DATE(2011, 2, 28), DATE(2012, 2, 29))"
     expected: 359
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
   test_days360_february_end_to_itself:
     value: null
     formula: "=DAYS360(DATE(2011, 2, 28), DATE(2011, 2, 28))"
     expected: -2
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
   test_days360_backwards:
     value: null
     formula: "=DAYS360(DATE(2011, 3, 31), DATE(2011, 1, 29))"
     expected: -61
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
   test_days360_backwards_to_february_end:
     value: null
     formula: "=DAYS360(DATE(2011, 3, 15), DATE(2011, 2, 28))"
     expected: -17
-    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, by the rule Excel's documentation gives (a start on the last day of a month becomes the 30th; the end is moved only when it is a 31st)"
+    libreoffice: "Gnumeric's DAYS360 method 0 moves an end on the last day of February too, and counts a later start as a swap; LibreOffice moves only the start, and Excel for iPhone gives the expected value (2026-12-02)"
 
   # ══════════════════════════════════════════════════════════════════════════
   # YEARFRAC - Fraction of year between dates
