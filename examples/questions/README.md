@@ -25,9 +25,10 @@ forge game examples/questions/price_cut.yaml --plan
 forge game examples/questions/price_cut.yaml --scenario fickle_customers --plan
 forge simulate examples/questions/price_cut.yaml
 forge decision-tree examples/questions/settlement.yaml -o settlement-result.yaml
+forge decision-tree examples/questions/settlement.yaml --vary verdict.win
 ```
 
-Each uncertain model has a plan, the figure a spreadsheet would hold, and `forge simulate` gives the range around it. `forge game --plan` plays the price cut's street with the share who leave at its plan figure, as Forge Studio's game card does. `forge decision-tree` prints the choice at each decision; the value of the branch not taken (33,800) is in the file `-o` writes, and on the tree's card in Studio.
+Each uncertain model has a plan, the figure a spreadsheet would hold, and `forge simulate` gives the range around it. `forge game --plan` plays the price cut's street with the share who leave at its plan figure, as Forge Studio's game card does. `forge decision-tree` prints the choice at each decision; the value of the branch not taken (33,800) is in the file `-o` writes, and on the tree's card in Studio. `--vary verdict.win` gives the chance at which a choice changes, 65.38% for the first choice of the settlement: ask Forge for it, not `forge goal-seek` on the tree written again as scalars, which has given 68%.
 
 Every model opens in Studio from a link with the model after the `#`, and shows the figures above (checked 2026-11-28 in a Studio built from this commit, when `price_cut.yaml` held the share who leave as a plain 28 in 100; the job offer's link is 1,260 characters).
 

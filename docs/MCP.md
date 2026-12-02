@@ -394,6 +394,7 @@ Analyze decision trees using backward induction. Returns optimal path, expected 
 | `file_path` | string | no* | Path to YAML model with `decision_tree` section |
 | `content` | string | no* | Raw YAML model content (alternative to `file_path`) |
 | `includes` | object | no | Inline include content as namespace-to-YAML map |
+| `vary` | string | no | `node.branch` of a chance node: the chance at which each choice changes, as `forge decision-tree --vary` |
 
 *One of `file_path` or `content` is required.
 
