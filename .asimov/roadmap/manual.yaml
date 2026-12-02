@@ -54,6 +54,11 @@ backlog:
     how: "After that release, read https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge: it lists the release's version. If it does, drop the hand publish from any list that has it, and add the registry to where docs/guide/ai.md and the README say Forge can be found, with an install line that works in a fresh container. If the entry is missing, the engine lane's job log says why: tell that lane"
     acceptance: "The pages that say where Forge is listed name the registry, or a note says why they do not; no page asks for a hand publish"
     model: "Sonnet 5.5, low: a listing to read and a line or two of text"
+  - id: M-RECEIPTS-GUIDE
+    title: "The guide, docs/guide/ai.md and the skill show write-ups whose numbers Forge fills in (ADR-085)"
+    why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): forge calculate memo.md fills in a write-up's numbers written as links to results ([?](bagel.yaml#year.profit)), forge validate memo.md fails on a stale one, --studio-link adds a Studio link kept up to date, and forge_calculate and forge_validate take markdown. Nothing in docs/guide/ says so; the server's instructions already tell an agent to write [?](model.yaml#name)"
+    acceptance: "A guide page shows a write-up of examples/bagel filled in by forge calculate and checked by forge validate (its $ forge blocks run); docs/guide/ai.md's What the AI does with it says an answer's numbers can be Forge's; the skill says to write each number as a receipt"
+    model: "Sonnet 5.5, medium: pages that are run, from a feature that exists"
 
 done:
   - id: M-AGENT-INSTALL-SURFACES
