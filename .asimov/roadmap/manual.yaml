@@ -43,6 +43,11 @@ backlog:
     how: "Five fresh sessions, the five questions as a person asks them, never the word Forge, web search allowed, nothing installed; then the same five with a nudge a person might add ('is there a tool for this?'). For each: whether it searched, what it found, whether it found Forge or a question page, and whether its answer agrees with the example's tested figures. Run after M-AGENT-INSTALL-SURFACES, so that what it finds reflects the listings; this is also step 5's round of M-QUESTION-PAGES-TRIAL if run in its window"
     acceptance: "The ten runs recorded in this item's built: line; each place an agent could have found Forge and did not is a backlog item in the lane that owns it, or a written decision that nothing changes"
     model: "Opus 5.5, medium: prompts that do not lead the agent, and judging each answer"
+  - id: M-RECEIPTS-GUIDE
+    title: "The guide, docs/guide/ai.md and the skill show write-ups whose numbers Forge fills in (ADR-085)"
+    why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): forge calculate memo.md fills in a write-up's numbers written as links to results ([?](bagel.yaml#year.profit)), forge validate memo.md fails on a stale one, --studio-link adds a Studio link kept up to date, and forge_calculate and forge_validate take markdown. Nothing in docs/guide/ says so; the server's instructions already tell an agent to write [?](model.yaml#name)"
+    acceptance: "A guide page shows a write-up of examples/bagel filled in by forge calculate and checked by forge validate (its $ forge blocks run); docs/guide/ai.md's What the AI does with it says an answer's numbers can be Forge's; the skill says to write each number as a receipt"
+    model: "Sonnet 5.5, medium: pages that are run, from a feature that exists"
 
 done:
   - id: M-GAME-PLAN-LIST
