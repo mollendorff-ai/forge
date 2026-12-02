@@ -14,6 +14,7 @@
 
 mod links;
 mod number;
+pub mod studio;
 
 use crate::cli::commands::{apply_scenario, expected_name, scalar, set_at_plan};
 use crate::core::ArrayCalculator;
@@ -51,6 +52,25 @@ impl Receipt {
     }
 }
 
+/// A model the receipts name, and its link in Forge Studio (ADR-085,
+/// question 5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ModelLink {
+    /// The model as the receipts write it
+    pub model: String,
+    /// The Markdown link that opens it, and the files it includes, in Studio
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    /// Why there is no link: a file that cannot be read, or one in another
+    /// folder
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The lines of the write-up's links to it in Studio
+    pub in_text: Vec<usize>,
+    /// Whether each of those links carries the model as it is now
+    pub current: bool,
+}
+
 /// A write-up read: its receipts, the models they name, and its text with
 /// Forge's numbers in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -58,7 +78,11 @@ pub struct WriteUp {
     pub receipts: Vec<Receipt>,
     /// How many models the receipts name that open and calculate
     pub models: usize,
-    /// The write-up with each number Forge gives written in
+    /// Each model the receipts name, with its Studio link
+    pub links: Vec<ModelLink>,
+    /// The write-up with each number Forge gives written in, each Studio link
+    /// carrying the model as it is now, and (when asked) one added for each
+    /// model that has none
     pub filled: String,
 }
 
@@ -72,24 +96,34 @@ impl WriteUp {
     pub fn refused(&self) -> impl Iterator<Item = &Receipt> {
         self.receipts.iter().filter(|r| r.reason.is_some())
     }
+
+    /// The models whose Studio link in the write-up is not the model as it is.
+    pub fn stale_links(&self) -> impl Iterator<Item = &ModelLink> {
+        self.links.iter().filter(|l| !l.current)
+    }
 }
 
 /// `markdown`'s receipts, each model they name read from `folder` and
-/// calculated, and the text with Forge's numbers written in.
+/// calculated, and the text with Forge's numbers written in; with
+/// `add_links`, a Studio link added for each model that has none.
 #[must_use]
-pub fn read_write_up(markdown: &str, folder: &Path) -> WriteUp {
-    read_write_up_with(markdown, folder, &|path| Ok(path.to_path_buf()))
+pub fn read_write_up(markdown: &str, folder: &Path, add_links: bool) -> WriteUp {
+    read_write_up_with(markdown, folder, &|path| Ok(path.to_path_buf()), add_links)
 }
 
 /// [`read_write_up`], each model's path (from `folder`) passed through
 /// `locate` before it is read: the MCP server's root refuses one outside it.
 #[must_use]
-pub fn read_write_up_with(markdown: &str, folder: &Path, locate: &Locate<'_>) -> WriteUp {
+pub fn read_write_up_with(
+    markdown: &str,
+    folder: &Path,
+    locate: &Locate<'_>,
+    add_links: bool,
+) -> WriteUp {
     let found = links::receipts(markdown);
     let mut runs: BTreeMap<Named, Result<ParsedModel, String>> = BTreeMap::new();
     let mut receipts = Vec::with_capacity(found.len());
-    let mut filled = String::with_capacity(markdown.len());
-    let mut copied = 0;
+    let mut changes: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     for link in &found {
         let result = link.names.clone().and_then(|named| {
             let run = Named {
@@ -111,9 +145,7 @@ pub fn read_write_up_with(markdown: &str, folder: &Path, locate: &Locate<'_>) ->
             Err(why) => (None, Some(why)),
         };
         if let (Some(text), Some(at)) = (&forge, &link.text_at) {
-            filled.push_str(&markdown[copied..at.start]);
-            filled.push_str(text);
-            copied = at.end;
+            changes.push((at.clone(), text.clone()));
         }
         receipts.push(Receipt {
             line: link.line,
@@ -123,18 +155,110 @@ pub fn read_write_up_with(markdown: &str, folder: &Path, locate: &Locate<'_>) ->
             reason,
         });
     }
-    filled.push_str(&markdown[copied..]);
     let mut opened: Vec<&str> = runs
         .iter()
         .filter(|(_, model)| model.is_ok())
         .map(|(run, _)| run.model.as_str())
         .collect();
     opened.dedup();
+    let models = opened.len();
+    let mut named: Vec<&str> = Vec::new();
+    for link in &found {
+        if let Ok(n) = &link.names {
+            if !named.contains(&n.model.as_str()) {
+                named.push(&n.model);
+            }
+        }
+    }
+    let (links, added) = model_links(markdown, folder, locate, &named, &mut changes, add_links);
+    changes.sort_by_key(|(at, _)| at.start);
+    let mut filled = String::with_capacity(markdown.len());
+    let mut copied = 0;
+    for (at, text) in changes {
+        filled.push_str(&markdown[copied..at.start]);
+        filled.push_str(&text);
+        copied = at.end;
+    }
+    filled.push_str(&markdown[copied..]);
+    if !added.is_empty() {
+        if !filled.ends_with('\n') {
+            filled.push('\n');
+        }
+        filled.push('\n');
+        filled.push_str(&added.join("\n"));
+        filled.push('\n');
+    }
     WriteUp {
         receipts,
-        models: opened.len(),
+        models,
+        links,
         filled,
     }
+}
+
+/// Each model `named`, with its Studio link: each link to it in
+/// `markdown` checked, and rewritten in `changes` when it is not the model
+/// as it is; with `add_links`, the links to add for those that have none.
+fn model_links(
+    markdown: &str,
+    folder: &Path,
+    locate: &Locate<'_>,
+    named: &[&str],
+    changes: &mut Vec<(std::ops::Range<usize>, String)>,
+    add_links: bool,
+) -> (Vec<ModelLink>, Vec<String>) {
+    let in_text = links::studio_links(markdown);
+    let mut added = Vec::new();
+    let links = named
+        .iter()
+        .map(|model| {
+            let files = locate(&folder.join(model))
+                .and_then(|path| studio::files(&path))
+                .map_err(|e| format!("{model}: {e}"));
+            let name = Path::new(model)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string());
+            let mine: Vec<&links::Studio> = in_text
+                .iter()
+                .filter(|l| first_name(&l.fragment) == name)
+                .collect();
+            let link = files.as_ref().ok().map(|f| studio::markdown_link(f));
+            let mut current = true;
+            for l in &mine {
+                let same = files.as_ref().ok() == studio::carried(&l.fragment).ok().as_ref();
+                if !same {
+                    current = false;
+                    if let Some(link) = &link {
+                        changes.push((l.at.clone(), link.clone()));
+                    }
+                }
+            }
+            if add_links && mine.is_empty() {
+                added.extend(link.clone());
+            }
+            ModelLink {
+                model: (*model).to_string(),
+                link,
+                reason: files.err(),
+                in_text: mine.iter().map(|l| l.line).collect(),
+                current,
+            }
+        })
+        .collect();
+    (links, added)
+}
+
+/// The file a Studio link's fragment names first: the model it opens.
+fn first_name(fragment: &str) -> Option<String> {
+    fragment
+        .split('&')
+        .find_map(|part| part.strip_prefix("name="))
+        .and_then(|name| {
+            percent_encoding::percent_decode_str(name)
+                .decode_utf8()
+                .ok()
+        })
+        .map(std::borrow::Cow::into_owned)
 }
 
 /// Write a write-up's filled-in text to `file`.
@@ -217,7 +341,7 @@ mod tests {
 
     fn read(markdown: &str, files: &[(&str, &str)]) -> WriteUp {
         let dir = folder_with(files);
-        read_write_up(markdown, dir.path())
+        read_write_up(markdown, dir.path(), false)
     }
 
     #[test]
@@ -315,9 +439,12 @@ mod tests {
     #[test]
     fn a_model_the_caller_refuses_is_not_read() {
         let dir = folder_with(&[("m.yaml", MODEL)]);
-        let up = read_write_up_with("[40](m.yaml#price)", dir.path(), &|_| {
-            Err("outside the root".to_string())
-        });
+        let up = read_write_up_with(
+            "[40](m.yaml#price)",
+            dir.path(),
+            &|_| Err("outside the root".to_string()),
+            false,
+        );
         assert_eq!(
             up.receipts[0].reason.as_deref(),
             Some("m.yaml: outside the root")
@@ -367,7 +494,7 @@ mod tests {
                     [-71,197](bagel.yaml?scenario=rainy_year#year.profit) in a rainy year. If both \
                     shops cut, each makes [?](price_war.yaml#price_war.equilibrium_1.lune.payoff) a \
                     month, and holding pays only above [?](price_war.yaml#war.matching_holds_above).\n";
-        let up = read_write_up(text, &bagel);
+        let up = read_write_up(text, &bagel, false);
         let forge: Vec<&str> = up
             .receipts
             .iter()
@@ -376,11 +503,38 @@ mod tests {
         assert_eq!(forge, ["786.32", "-71,197", "19,188.94", "0.6403"]);
         assert_eq!(up.models, 2);
         assert!(up.filled.contains("[786.32](bagel.yaml#year.profit)"));
-        let again = read_write_up(&up.filled, &bagel);
+        let again = read_write_up(&up.filled, &bagel, false);
         assert_eq!(
             again.wrong().count(),
             0,
             "filled in, every number is Forge's"
         );
+    }
+
+    /// Studio's test (`studio/tests/receipts.mjs`) opens this write-up's
+    /// Studio link: its numbers and its link must be Forge's
+    #[test]
+    fn the_studio_tests_write_up_is_forges() {
+        let memo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("studio/tests/receipts/memo.md");
+        let text = std::fs::read_to_string(&memo).unwrap_or_default();
+        let up = read_write_up(&text, &memo.with_file_name(""), false);
+        assert_eq!(up.receipts.len(), 5);
+        assert_eq!(up.links.len(), 1);
+        assert!(
+            up.wrong().count() == 0 && up.stale_links().count() == 0,
+            "run forge calculate studio/tests/receipts/memo.md: the model has changed"
+        );
+    }
+
+    #[test]
+    fn a_link_is_added_on_a_line_of_its_own() {
+        let dir = folder_with(&[("m.yaml", MODEL)]);
+        let up = read_write_up("[40](m.yaml#price)", dir.path(), true);
+        assert!(
+            up.filled.starts_with("[40](m.yaml#price)\n\n[Open m.yaml in Forge Studio](https://forge.mollendorff.ai/#"),
+            "{}",
+            up.filled
+        );
+        assert!(up.filled.ends_with(")\n"));
     }
 }

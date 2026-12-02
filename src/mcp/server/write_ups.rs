@@ -68,7 +68,7 @@ impl ForgeMcpServer {
             )
         };
         Ok(Some(Named {
-            up: read_write_up_with(&text, &folder, &locate),
+            up: read_write_up_with(&text, &folder, &locate, false),
             file,
         }))
     }
@@ -79,9 +79,11 @@ impl ForgeMcpServer {
 pub(super) fn validated(named: &Named) -> String {
     let up = &named.up;
     let wrong: Vec<&Receipt> = up.wrong().collect();
+    let stale: Vec<&crate::receipts::ModelLink> = up.stale_links().collect();
     to_json(&json!({
         "write_up": true,
-        "passed": wrong.is_empty(),
+        "passed": wrong.is_empty() && stale.is_empty(),
+        "stale_links": stale,
         "numbers": up.receipts.len(),
         "models": up.models,
         "not_forges": wrong,
@@ -116,7 +118,7 @@ pub(super) fn calculated(named: &Named, dry_run: bool) -> Result<String, String>
     let written = named
         .file
         .as_ref()
-        .filter(|_| !dry_run && !changed.is_empty())
+        .filter(|_| !dry_run && (!changed.is_empty() || up.stale_links().next().is_some()))
         .map_or(Ok(false), |file| {
             write_filled(file, &up.filled).map(|()| true)
         });
@@ -127,6 +129,7 @@ pub(super) fn calculated(named: &Named, dry_run: bool) -> Result<String, String>
             "models": up.models,
             "changed": changed,
             "written": written,
+            "links": up.links,
         }))
     })
 }
@@ -169,6 +172,20 @@ mod tests {
         assert_eq!(filled["models"], 1);
         assert_eq!(filled["changed"][0]["forge"], "49,360.00");
         assert_eq!(filled["written"], false);
+        let link = filled["links"][0]["link"].as_str().unwrap_or_default();
+        assert!(
+            link.starts_with(
+                "[Open m.yaml in Forge Studio](https://forge.mollendorff.ai/#name=m.yaml&gzip="
+            ),
+            "{link}"
+        );
+        assert!(
+            !filled["filled"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("Forge Studio"),
+            "a link is the writer's choice"
+        );
         let checked = call(
             &server,
             "forge_validate",
@@ -201,6 +218,18 @@ mod tests {
         );
         let again = call(&server, "forge_calculate", args!({"file_path": "memo.md"}));
         assert_eq!(again["written"], false, "nothing changed");
+        // A Studio link that is not the model as it is: rewritten, though no
+        // number changed
+        let stale = "[40](m.yaml#price)\n[m](https://forge.mollendorff.ai/#name=m.yaml&yaml=old)\n";
+        std::fs::write(&memo, stale).expect("memo written");
+        let checked = call(&server, "forge_validate", args!({"file_path": "memo.md"}));
+        assert_eq!(checked["passed"], false);
+        assert_eq!(checked["stale_links"][0]["in_text"][0], 2);
+        let relinked = call(&server, "forge_calculate", args!({"file_path": "memo.md"}));
+        assert_eq!(relinked["written"], true);
+        assert!(std::fs::read_to_string(&memo)
+            .unwrap_or_default()
+            .contains("[Open m.yaml in Forge Studio]"));
         let checked = call(&server, "forge_validate", args!({"file_path": "memo.md"}));
         assert_eq!(checked["passed"], true);
     }

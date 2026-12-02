@@ -32,6 +32,20 @@ pub struct CalculateArgs {
     /// `forge simulate` does for its value at plan. Never writes the file
     #[arg(long)]
     pub plan: bool,
+
+    #[command(flatten)]
+    pub studio: StudioLinkArg,
+}
+
+/// `forge calculate memo.md --studio-link`, apart from the other switches of
+/// calculate
+#[derive(Args)]
+pub struct StudioLinkArg {
+    /// For a write-up (.md): add a link that opens each model it names in
+    /// Forge Studio, the model carried after the # (ADR-080); kept up to
+    /// date from then on
+    #[arg(long)]
+    pub studio_link: bool,
 }
 
 #[derive(Args)]

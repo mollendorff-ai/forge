@@ -156,6 +156,8 @@ A WRITE-UP (a .md file, ADR-085): each number is a link to the result it is,
 
   Each number that changes is printed with its line: read the sentences
   around it again. ?plan names an uncertain model's plan figures.
+  --studio-link adds a link that opens each model in Forge Studio, the model
+  carried after the #; calculate keeps it up to date, validate checks it.
 
 Usage: forge calculate [OPTIONS] <FILE>
 
@@ -175,6 +177,9 @@ Options:
 
       --plan
           Calculate an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge simulate` does for its value at plan. Never writes the file
+
+      --studio-link
+          For a write-up (.md): add a link that opens each model it names in Forge Studio, the model carried after the # (ADR-080); kept up to date from then on
 
   -h, --help
           Print help (see a summary with '-h')

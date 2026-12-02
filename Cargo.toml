@@ -75,6 +75,7 @@ cli = [
     "dep:base64",
     "dep:pulldown-cmark",
     "dep:percent-encoding",
+    "dep:flate2",
 ]
 excel = ["dep:rust_xlsxwriter", "dep:calamine", "dep:regex", "dep:zip"]
 
@@ -187,6 +188,9 @@ pulldown-cmark = { version = "0.13.6", optional = true, default-features = false
 # A receipt's model, scenario and result as a Markdown editor writes them
 # (`my%20model.yaml`); already in the tree through axum, rmcp and tower-http
 percent-encoding = { version = "2.3.2", optional = true }
+# A write-up's Studio link gzips each file as Studio does; zip already brings
+# it, with this backend
+flate2 = { version = "1.1.10", optional = true, default-features = false, features = ["zlib-rs"] }
 
 # A closed pipe (`forge functions | head`) ends the CLI quietly
 [target.'cfg(unix)'.dependencies]

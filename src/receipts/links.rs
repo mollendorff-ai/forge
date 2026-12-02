@@ -22,6 +22,35 @@ pub struct Link {
     pub names: Result<Named, String>,
 }
 
+/// A link that opens a model in Forge Studio, as the write-up has it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Studio {
+    /// The line it is on, from 1
+    pub line: usize,
+    /// Where the whole link is in the write-up
+    pub at: Range<usize>,
+    /// What follows Studio's `#`
+    pub fragment: String,
+}
+
+/// Every link of `markdown` to Forge Studio that carries a model.
+#[must_use]
+pub fn studio_links(markdown: &str) -> Vec<Studio> {
+    Parser::new_ext(markdown, Options::empty())
+        .into_offset_iter()
+        .filter_map(|(event, at)| match event {
+            Event::Start(Tag::Link { dest_url, .. }) => dest_url
+                .strip_prefix(super::studio::STUDIO)
+                .map(|fragment| Studio {
+                    line: markdown[..at.start].matches('\n').count() + 1,
+                    at,
+                    fragment: fragment.to_string(),
+                }),
+            _ => None,
+        })
+        .collect()
+}
+
 /// A result of a model, under a scenario or at plan.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Named {
@@ -218,6 +247,21 @@ mod tests {
         assert!(reason("m.yaml?scenario=#x").starts_with("'scenario=' is not read"));
         assert!(reason("m.yaml?seed=1#x").starts_with("'seed=1' is not read"));
         assert!(reason("m.yaml?planned#x").starts_with("'planned' is not read"));
+    }
+
+    #[test]
+    fn studio_links_are_found_whole() {
+        let text = "See [the model](https://forge.mollendorff.ai/#name=m.yaml&yaml=a).\n\
+                    [Studio](https://forge.mollendorff.ai/) `[x](https://forge.mollendorff.ai/#yaml=b)`\n";
+        let found = studio_links(text);
+        // Studio's address alone carries no model, and a link in code is text
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(
+            &text[found[0].at.clone()],
+            "[the model](https://forge.mollendorff.ai/#name=m.yaml&yaml=a)"
+        );
+        assert_eq!(found[0].fragment, "name=m.yaml&yaml=a");
+        assert_eq!(found[0].line, 1);
     }
 
     #[test]

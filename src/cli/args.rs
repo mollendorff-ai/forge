@@ -120,7 +120,9 @@ A WRITE-UP (a .md file, ADR-085): each number is a link to the result it is,
   forge calculate memo.md --dry-run
 
   Each number that changes is printed with its line: read the sentences
-  around it again. ?plan names an uncertain model's plan figures.")]
+  around it again. ?plan names an uncertain model's plan figures.
+  --studio-link adds a link that opens each model in Forge Studio, the model
+  carried after the #; calculate keeps it up to date, validate checks it.")]
     /// Calculate all formulas in a YAML file
     Calculate(CalculateArgs),
 
