@@ -34,6 +34,12 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-EXCEL-DAYS360
+    title: "Three DAYS360 cells for Excel, where Gnumeric and LibreOffice differ"
+    why: "Filed 2026-12-02 by the features lane (F-DAYS360): Forge's DAYS360 counts as LibreOffice and Excel's documentation do (a start on the last day of February becomes the 30th, the end is never moved for it), and Gnumeric's default method moves a February end too and swaps a later start. The 9 cases where they differ are judged by LibreOffice alone; Excel has not been asked"
+    how: "The maintainer types each in Excel and sends a screenshot: =DAYS360(DATE(2011,2,28),DATE(2011,2,28)), Forge and LibreOffice -2, Gnumeric 0; =DAYS360(DATE(2011,2,28),DATE(2011,3,31)), Forge and LibreOffice 30, Gnumeric 31; =DAYS360(DATE(2011,3,31),DATE(2011,1,29)), Forge and LibreOffice -61, Gnumeric -62"
+    acceptance: "The libreoffice: notes of the DAYS360 cases in validation/gnumeric/tests/functions/date.yaml cite Excel's answers; or Forge is fixed where Excel differs, and released at once"
+    model: "Sonnet 5.5, low: three cells from screenshots; Opus 5.5, medium, if Excel disagrees with Forge"
 
 done:
   - id: E-VALIDATE-UNCERTAIN

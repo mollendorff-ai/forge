@@ -8,16 +8,16 @@ pub use options::*;
 
 #[derive(Parser)]
 #[command(name = "forge")]
-#[command(about = "Git-native financial modeling in YAML. 203 functions. Release candidate.")]
+#[command(about = "Git-native financial modeling in YAML. 204 functions. Release candidate.")]
 #[command(long_about = "Forge - Git-native financial modeling
-203 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
+204 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
 
 COMMANDS:
   calculate     - Execute formulas, update values
   edit          - Change values and formulas, comments kept
   validate      - Check model integrity
   audit         - Trace formula dependencies
-  functions     - List all 203 supported functions
+  functions     - List all 204 supported functions
   templates     - Blocks forge edit --insert adds: a game, a tournament
   schema        - Display JSON schema for model validation
   examples      - Show runnable YAML examples

@@ -55,8 +55,11 @@ fn actual_days(start: NaiveDate, end: NaiveDate) -> f64 {
     precision::whole((end - start).num_days())
 }
 
-/// Days between two dates in 30/360, the way Excel's `YEARFRAC` counts them
-fn days_30_360(start: NaiveDate, end: NaiveDate, european: bool) -> f64 {
+/// Days between two dates in 30/360, the way Excel's `YEARFRAC` counts them,
+/// or `DAYS360` when `both_february_ends` is false: Excel's `DAYS360` moves a
+/// start on the last day of February to the 30th but never the end, so 28
+/// February 2011 to itself is -2 days (as `LibreOffice` counts it)
+fn days_30_360(start: NaiveDate, end: NaiveDate, european: bool, both_february_ends: bool) -> f64 {
     let (y1, m1, mut d1) = (
         start.year(),
         start.month().cast_signed(),
@@ -73,7 +76,7 @@ fn days_30_360(start: NaiveDate, end: NaiveDate, european: bool) -> f64 {
     } else {
         // US (NASD) rules, including the end-of-February rules
         let start_feb_end = is_last_day_of_february(start);
-        if start_feb_end && is_last_day_of_february(end) {
+        if both_february_ends && start_feb_end && is_last_day_of_february(end) {
             d2 = 30;
         }
         if start_feb_end {
@@ -89,11 +92,17 @@ fn days_30_360(start: NaiveDate, end: NaiveDate, european: bool) -> f64 {
     f64::from((y2 - y1) * 360 + (m2 - m1) * 30 + (d2 - d1))
 }
 
+/// Excel's `DAYS360`: the days from `start` to `end` on a 360-day year, by
+/// the US method or, when `european`, the European one
+pub fn days360(start: NaiveDate, end: NaiveDate, european: bool) -> f64 {
+    days_30_360(start, end, european, false)
+}
+
 /// Days from `start` to `end` under `basis` (negative when `end` is earlier)
 pub fn days_between(start: NaiveDate, end: NaiveDate, basis: Basis) -> f64 {
     match basis {
-        Basis::Us30360 => days_30_360(start, end, false),
-        Basis::European30360 => days_30_360(start, end, true),
+        Basis::Us30360 => days_30_360(start, end, false, true),
+        Basis::European30360 => days_30_360(start, end, true, true),
         Basis::ActualActual | Basis::Actual360 | Basis::Actual365 => actual_days(start, end),
     }
 }
@@ -298,6 +307,27 @@ mod tests {
         assert_eq!(Basis::from_number(4.0, "F").unwrap(), Basis::European30360);
         assert!(Basis::from_number(5.0, "F").is_err());
         assert!(Basis::from_number(-1.0, "F").is_err());
+    }
+
+    /// `LibreOffice`'s answers (2026-12-02); Gnumeric's default method moves
+    /// a February end too, as `YEARFRAC` does
+    #[test]
+    fn days360_moves_a_february_start_and_never_the_end() {
+        let us = |a, b| days360(a, b, false);
+        assert!(close(us(date(2011, 2, 28), date(2011, 3, 31)), 30.0));
+        assert!(close(us(date(2011, 2, 28), date(2011, 2, 28)), -2.0));
+        assert!(close(us(date(2012, 2, 29), date(2013, 2, 28)), 358.0));
+        assert!(close(us(date(2011, 3, 31), date(2011, 1, 29)), -61.0));
+        assert!(close(us(date(1904, 2, 27), date(1904, 7, 16)), 139.0));
+        // YEARFRAC moves both ends of February
+        assert!(close(
+            days_between(date(2011, 2, 28), date(2011, 2, 28), Basis::Us30360),
+            0.0
+        ));
+        assert!(close(
+            days360(date(2011, 2, 28), date(2011, 3, 31), true),
+            32.0
+        ));
     }
 
     /// Values checked in Excel on 2026-11-06

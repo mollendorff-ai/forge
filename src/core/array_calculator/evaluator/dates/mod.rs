@@ -1,6 +1,6 @@
 //! Date functions: TODAY, NOW, YEAR, MONTH, DAY, WEEKDAY, HOUR, MINUTE, SECOND, DATE, EDATE, EOMONTH, DATEDIF, DAYS, TIME, WORKDAY, etc.
 //!
-//! Functions: TODAY, DATE, YEAR, MONTH, DAY, DATEDIF, EOMONTH, NOW, WEEKDAY, HOUR, MINUTE, SECOND, TIME, DAYS, WORKDAY, EDATE, NETWORKDAYS, YEARFRAC
+//! Functions: TODAY, DATE, YEAR, MONTH, DAY, DATEDIF, DAYS360, EOMONTH, NOW, WEEKDAY, HOUR, MINUTE, SECOND, TIME, DAYS, WORKDAY, EDATE, NETWORKDAYS, YEARFRAC
 
 mod arithmetic;
 mod components;
@@ -30,7 +30,7 @@ pub fn try_evaluate(
         return Ok(Some(result));
     }
 
-    // DATEDIF, YEARFRAC, TIME functions
+    // DATEDIF, DAYS360, YEARFRAC, TIME functions
     if let Some(result) = datedif::try_evaluate(name, args, ctx)? {
         return Ok(Some(result));
     }
