@@ -128,6 +128,26 @@ impl Commands {
 
 impl CalculateArgs {
     fn run(self, c: &mut Console<'_>) -> ForgeResult<()> {
+        if self.studio.studio_link {
+            let write_up = self
+                .file
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("md"));
+            if !write_up {
+                return Err(crate::error::ForgeError::Validation(
+                    "--studio-link adds links to a write-up (.md); for a model, Forge Studio's \
+                     Files tab makes one"
+                        .to_string(),
+                ));
+            }
+            return super::commands::write_up::calculate_adding_links(
+                c,
+                &self.file,
+                self.dry_run,
+                self.scenario.as_deref(),
+                self.plan,
+            );
+        }
         super::calculate(
             c,
             &self.file,

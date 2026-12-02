@@ -129,6 +129,8 @@ pub mod inline_model;
 pub mod mcp;
 #[cfg(feature = "cli")]
 pub mod path_root;
+#[cfg(feature = "cli")]
+pub mod receipts;
 
 /// The version of Forge, as in Cargo.toml (`10.0.0-rc.13`)
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

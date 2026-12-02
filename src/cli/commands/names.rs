@@ -50,7 +50,7 @@ pub fn scalar<'a>(model: &'a ParsedModel, name: &str) -> Option<&'a Variable> {
 /// # Errors
 ///
 /// Returns the reason when a bare name fits several scalars.
-pub(super) fn expected_name(model: &ParsedModel, name: &str) -> Result<String, String> {
+pub fn expected_name(model: &ParsedModel, name: &str) -> Result<String, String> {
     lookup(model, name, true)
 }
 

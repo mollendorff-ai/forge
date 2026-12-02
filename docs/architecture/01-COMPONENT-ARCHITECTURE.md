@@ -128,6 +128,7 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 | `api` | The REST server, its security layer, the handlers of five operations, a route for every other MCP tool run through `ForgeMcpServer::call`, and the OpenAPI document made from the tools' schemas (`tools.rs`) | `src/api/server.rs` (`build_router`) | ADR-001, ADR-081 |
 | `inline_model` | A model sent as text, written to a temporary folder for a core | `src/inline_model.rs` | ADR-049 |
 | `path_root` | The folder `--root` keeps MCP and REST inside | `src/path_root.rs` | |
+| `receipts` | A write-up's numbers as links to model results: found, calculated, filled in and checked (`forge calculate memo.md`, `forge validate memo.md`, their MCP tools) | `src/receipts/` | ADR-085 |
 
 `forge-wasm/src/lib.rs` is a crate of its own, a thin layer like `mcp`: it maps a tool name to a core and returns JSON.
 

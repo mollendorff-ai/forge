@@ -449,6 +449,10 @@ jobs:
         working-directory: studio
         run: node tests/link.mjs ../studio-site ../forge-wasm/expected.json
 
+      - name: A write-up's Studio link opens its model, and its numbers are what Studio shows (ADR-085)
+        working-directory: studio
+        run: node tests/receipts.mjs ../studio-site
+
       - name: Formulas edited on their cards change their one line, and Forge refuses invalid ones
         working-directory: studio
         run: node tests/formulas.mjs ../studio-site

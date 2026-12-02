@@ -1,6 +1,6 @@
 # ADR-085: Every Number Has a Receipt: a Write-up Links Each Number to the Result It Is
 
-**Status:** Proposed (2026-12-01), for the maintainer to accept, or to change any of its seven questions' recommendations. No code is written before it is accepted
+**Status:** Accepted (2026-12-02) by the maintainer, as proposed. Steps 1 to 3 built (2026-12-02, features lane): `forge calculate memo.md` and `forge validate memo.md`; `--studio-link`, each link kept up to date by calculate and checked by validate, and `studio/tests/receipts.mjs` opens one Forge wrote; and `forge_calculate` and `forge_validate` take a write-up (`markdown`, or a `.md` `file_path`; with `--root`, each model a link names must be inside it; scenario, plan, content and includes are refused beside a write-up). Not yet: REST, whose `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), not the MCP tools, so question 6's "with no work of its own" does not hold for them
 **Date:** 2026-12-01
 **For:** roadmap F-RECEIPTS. It builds on ADR-074 (`expect:`, what a stated result may name), ADR-076 (a model at plan), ADR-080 (a Studio link carries its model after the #) and ADR-081 (every tool over REST), and changes none of their decisions
 

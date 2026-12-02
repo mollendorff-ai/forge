@@ -62,7 +62,9 @@ pub fn shown_input(x: f64, shown: String) -> String {
     }
 }
 
-fn with_thousands(whole: &str) -> String {
+/// `whole`'s digits with a `,` between thousands.
+#[must_use]
+pub fn with_thousands(whole: &str) -> String {
     let mut out = String::with_capacity(whole.len() + whole.len() / 3);
     for (i, c) in whole.chars().enumerate() {
         if i > 0 && (whole.len() - i).is_multiple_of(3) {

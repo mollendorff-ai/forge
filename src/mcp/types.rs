@@ -13,6 +13,8 @@ use serde::Deserialize;
 pub struct ValidateRequest {
     /// Path to the YAML model (or `content`)
     pub file_path: Option<String>,
+    /// A write-up (Markdown) to check or fill in
+    pub markdown: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
     /// Included files by namespace, nested too (with `content`)
@@ -27,6 +29,8 @@ pub struct ValidateRequest {
 pub struct CalculateRequest {
     /// Path to the YAML model (or `content`)
     pub file_path: Option<String>,
+    /// A write-up (Markdown) to check or fill in
+    pub markdown: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
     /// Included files by namespace, nested too (with `content`)
@@ -36,7 +40,7 @@ pub struct CalculateRequest {
     pub dry_run: bool,
     /// Scenario name to apply (uses variable overrides from 'scenarios' section)
     pub scenario: Option<String>,
-    /// Calculate an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge_simulate` does for `at_plan`; the answer's `at_plan` lists them. Never writes the file
+    /// An uncertain model at plan: each MC.* input at its plan figure (its value:, or its distribution's likeliest), listed in the answer's `at_plan`. Never writes
     #[serde(default)]
     pub plan: bool,
 }

@@ -38,8 +38,12 @@ mod game;
 mod insights;
 mod names;
 mod plan;
+#[cfg(feature = "cli")]
+pub(crate) use names::expected_name;
 pub(crate) use names::{input_name, scalar};
 pub use plan::calculate_plan_core;
+#[cfg(feature = "cli")]
+pub(crate) use plan::set_at_plan;
 #[cfg(test)]
 pub(crate) use plan::LAUNCH;
 mod prediction;
@@ -57,6 +61,9 @@ mod validate;
 // Watch mode brings the file watcher (feature `cli`)
 #[cfg(feature = "cli")]
 mod watch;
+// A write-up's receipts (ADR-085) are read with pulldown-cmark (feature `cli`)
+#[cfg(feature = "cli")]
+pub mod write_up;
 
 // Re-exports
 pub use analysis::{break_even, goal_seek, sensitivity, sensitivity_in_format, variance};
@@ -105,7 +112,8 @@ pub use prediction::{
 };
 pub use probability_seek::{probability_seek, probability_seek_core, SeekGoal, SeekResult};
 pub use report::{
-    build_report, display_number, render, report_core, Cell, Report, ReportRow, ReportSection,
+    build_report, display_number, render, report_core, with_thousands, Cell, Report, ReportRow,
+    ReportSection,
 };
 pub use schema::schema_core;
 pub use simulate::{simulate_core, SimulateOptions};
@@ -555,6 +563,10 @@ pub fn calculate(
     scenario: Option<&str>,
     plan: bool,
 ) -> ForgeResult<()> {
+    #[cfg(feature = "cli")]
+    if validate::is_write_up(file) {
+        return write_up::calculate(c, file, dry_run, scenario, plan);
+    }
     outln!(c, "{}", "🔥 Forge - Calculating formulas".bold().green());
     outln!(c, "   File: {}", file.display());
     if let Some(s) = scenario {

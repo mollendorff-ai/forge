@@ -127,7 +127,7 @@ Each ADR records one decision: the context, the options, what was decided and wh
 | [ADR-082](ADR-082-FORGE-SAYS-WHAT-IS-SURPRISING.md) | Forge Says What Is Surprising in a Model, with the Command That Shows It | Accepted (2026-11-28); built (2026-11-28): steps 1 to 4, with step 5 filed for the manual and architecture lanes |
 | [ADR-083](ADR-083-WHAT-IT-IS-WORTH-TO-FIND-OUT.md) | What It Is Worth to Find Out: the Best Choice under Uncertainty, and the Value of Knowing Each Input First | Accepted (2026-11-29); steps 1 to 6 built (2026-11-29), with their addenda |
 | [ADR-084](ADR-084-WHERE-A-TREES-CHOICE-CHANGES.md) | Where a Decision Tree's Choice Changes, Found by `--vary` | Accepted (2026-12-01); built: `forge decision-tree --vary node.branch`, and `vary` on `forge_decision_tree`, forge-wasm's `decision_tree` and Studio's tree card |
-| [ADR-085](ADR-085-EVERY-NUMBER-HAS-A-RECEIPT.md) | Every Number Has a Receipt: a Write-up Links Each Number to the Result It Is | Proposed (2026-12-01), for the maintainer to accept; nothing built |
+| [ADR-085](ADR-085-EVERY-NUMBER-HAS-A-RECEIPT.md) | Every Number Has a Receipt: a Write-up Links Each Number to the Result It Is | Accepted (2026-12-02); built (calculate, validate and their MCP tools read a write-up, with its Studio links); REST's own two handlers to come |
 
 ### Numbers not in the list
 

@@ -14,7 +14,7 @@ use crate::cli::{examples_core, functions_core, schema_core, templates_core};
 impl ForgeMcpServer {
     #[tool(
         name = "forge_schema",
-        description = "Get JSON Schema for Forge YAML model formats. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. For a table over time use \"5.2.0\": a period column (month: {start: 2026-12, count: 12, unit: month}) gives the rows, and PREV(value, first_row_value) reads the row above. \"5.3.0\" allows an empty cell (null) in a column of numbers. \"5.4.0\" allows a date as a scalar (last_actual: 2026-10-31) and format: beside unit:, an Excel number format that changes how a number is shown, never its value (price: {value: 16, format: \"$#,##0.00\"}); results then carry a formatted map."
+        description = "JSON Schema of the model formats. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. Over time use \"5.2.0\": a period column (month: {start: 2026-12, count: 12, unit: month}) gives the rows, and PREV(value, first_row_value) reads the row above. \"5.3.0\": an empty cell (null) in a column of numbers. \"5.4.0\": a date scalar (last_actual: 2026-10-31) and format: beside unit:, an Excel number format that changes how a number is shown, never its value (price: {value: 16, format: \"$#,##0.00\"}); results then carry a formatted map."
     )]
     pub(super) fn schema(Parameters(req): Parameters<SchemaRequest>) -> Result<String, String> {
         schema_core(req.version.as_deref()).map_err(|e| format!("Schema error: {e}"))
@@ -30,7 +30,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_templates",
-        description = "The blocks forge_edit's insert adds to a model: a game of two players, a game of many players alike, a tournament, a population whose strategies spread. Use without a name to list them, or specify a name for its YAML. Each is valid in any model of format 5.5.0 or later; insert raises an earlier model to it. Insert it with forge_edit: {op: insert, path: <template>, new_name: <the game's name>}."
+        description = "The blocks forge_edit's insert adds: a game of two players, a game of many players alike, a tournament, a population whose strategies spread. Without a name, lists them; with one, its YAML. Each is valid in format 5.5.0 or later (insert raises an earlier model to it). Insert with forge_edit: {op: insert, path: <template>, new_name: <the game's name>}."
     )]
     pub(super) fn templates(
         Parameters(req): Parameters<TemplatesRequest>,
@@ -224,6 +224,7 @@ mod tests {
         ))));
         assert_eq!(example["command"], "forge calculate");
         let result = json(&ok_text(server.calculate(Parameters(CalculateRequest {
+            markdown: None,
             file_path: None,
             content: example["content"].as_str().map(Into::into),
             includes: None,
@@ -236,6 +237,7 @@ mod tests {
         assert!(close(scalar("totals.revenue"), 11_200.0, 1e-9));
         assert!(close(scalar("totals.best_seller_units"), 200.0, 1e-9));
         let valid = json(&ok_text(server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: None,
             content: example["content"].as_str().map(Into::into),
             includes: None,

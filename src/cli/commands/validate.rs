@@ -265,6 +265,15 @@ pub(super) fn checks(
         .collect()
 }
 
+/// Whether `file` is a write-up (`.md`, ADR-085) rather than a model; a
+/// write-up's receipts need the `cli` feature.
+pub(super) fn is_write_up(file: &Path) -> bool {
+    cfg!(feature = "cli")
+        && file
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("md"))
+}
+
 /// Execute the validate command for one or more files
 ///
 /// # Errors
@@ -289,7 +298,12 @@ pub fn validate(c: &mut Console<'_>, files: &[PathBuf]) -> ForgeResult<()> {
         if is_batch {
             outln!(c, "{}", format!("─── {} ───", file.display()).cyan());
         } else {
-            outln!(c, "{}", "✅ Validating model".bold().green());
+            let what = if is_write_up(file) {
+                "write-up"
+            } else {
+                "model"
+            };
+            outln!(c, "{}", format!("✅ Validating {what}").bold().green());
             outln!(c, "   File: {}\n", file.display());
         }
 
@@ -339,6 +353,10 @@ pub fn validate(c: &mut Console<'_>, files: &[PathBuf]) -> ForgeResult<()> {
 /// Validate a single file, printing what each step of [`validate_core`]
 /// finds.
 fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
+    #[cfg(feature = "cli")]
+    if is_write_up(file) {
+        return super::write_up::validate(c, file);
+    }
     let model = ModelToValidate::read(file)?;
     if model.is_empty() && has_decision_tree(file) {
         return validate_tree(c, file);

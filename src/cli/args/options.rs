@@ -11,7 +11,8 @@ pub const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input 
 
 #[derive(Args)]
 pub struct CalculateArgs {
-    /// Path to YAML file (can include other files via an '_includes' section)
+    /// Path to YAML file (can include other files via an '_includes' section),
+    /// or a Markdown write-up (.md) whose numbers are links to results
     pub file: PathBuf,
 
     /// Preview changes without writing to file
@@ -31,6 +32,20 @@ pub struct CalculateArgs {
     /// `forge simulate` does for its value at plan. Never writes the file
     #[arg(long)]
     pub plan: bool,
+
+    #[command(flatten)]
+    pub studio: StudioLinkArg,
+}
+
+/// `forge calculate memo.md --studio-link`, apart from the other switches of
+/// calculate
+#[derive(Args)]
+pub struct StudioLinkArg {
+    /// For a write-up (.md): add a link that opens each model it names in
+    /// Forge Studio, the model carried after the # (ADR-080); kept up to
+    /// date from then on
+    #[arg(long)]
+    pub studio_link: bool,
 }
 
 #[derive(Args)]
@@ -48,7 +63,7 @@ pub struct AuditArgs {
 
 #[derive(Args)]
 pub struct ValidateArgs {
-    /// Path to YAML file(s) to validate
+    /// Path to YAML file(s) to validate, or Markdown write-ups (.md)
     #[arg(required = true)]
     pub files: Vec<PathBuf>,
 }
