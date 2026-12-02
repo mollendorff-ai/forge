@@ -25,7 +25,7 @@ A release is a version in `Cargo.toml` on `main` that has no tag yet. Nothing el
 | `homebrew` | Downloads the release's `checksums.txt`, writes `Formula/forge.rb` with `scripts/homebrew-formula.sh` and commits it to `main` |
 | `install` | Calls `install.yml`: `brew install` and `cargo binstall` as a user runs them, each of which must print the released version |
 
-`build`, `release`, `studio`, `publish` and `homebrew` each need the job before them (`test`, then `build`, then `release`; `studio`, `publish` and `homebrew` after `release`; `mcp-registry` after `publish`; `install` after `homebrew` and `publish`). A red `test` stops everything, so nothing is built from a commit that does not pass the gate.
+`build`, `release`, `studio`, `publish`, `mcp-registry` and `homebrew` each need the job before them (`test`, then `build`, then `release`; `studio`, `publish` and `homebrew` after `release`; `mcp-registry` after `publish`; `install` after `homebrew` and `publish`). A red `test` stops everything, so nothing is built from a commit that does not pass the gate.
 
 ## Making a release
 
@@ -50,7 +50,7 @@ Do these in one pull request, as the release commits before it did (`git log --g
 - **A job fails downloading an artifact ("No artifacts found").** This is the runner, not the change: re-run the failed jobs once, after the whole run has finished.
 - **The tag exists and the release does not.** Push to `main` (or run `gh workflow run release.yml --ref v<version>`): `Auto Release` starts the Release workflow again when none is queued or running.
 - **`publish` is red.** `crates.io` refuses a version published twice and the job tolerates that; any other failure is the token or the crate, and `cargo publish` can be run by hand with the token.
-- **`mcp-registry` is red.** The release is out: nothing is undone. Read the job's log. A version the registry already has is refused, so a re-run after a success fails; any other failure (the README on crates.io not yet serving `mcp-name:`, the registry down) is cleared by re-running the job once the run has finished.
+- **`mcp-registry` is red.** The release is out: nothing is undone. Read the job's log. A version the registry already has is refused, so a re-run after a success fails; any other failure (the README on crates.io not yet serving `mcp-name:`, the registry down, or a `publish` that failed for another reason than a version already there: its `continue-on-error` hides that, so read `publish`'s log too) is cleared by re-running the job once the run has finished.
 - **`homebrew` cannot push.** It retries three times against `main`'s newest commit; if `main` moved a lot, run the job again.
 
 ## Weekly and on demand

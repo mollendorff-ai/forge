@@ -336,7 +336,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4 5; do
             ./mcp-publisher publish && exit 0
-            sleep 30
+            [ "$attempt" = 5 ] || sleep 30
           done
           exit 1
 

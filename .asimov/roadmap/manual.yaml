@@ -48,6 +48,12 @@ backlog:
     why: "Filed 2026-12-02 by the architecture lane (A-ADR-076-GAME). Since F-GAME-PLAN (2026-12-01) forge game takes --plan (plan: true in forge_game, REST and forge-wasm), and forge insights plays an uncertain model's games at plan. docs/guide/05-how-likely.md (the paragraph on the what-if commands of lesson 4) and docs/FEATURES.md (the MC.* paragraph) list scenarios, compare, goal-seek, break-even, sensitivity, tornado and audit, and not game"
     acceptance: "Both pages name game with the others, or say it where games are taught; the pages' commands still run"
     model: "Sonnet 5.5, low: a word in two lists"
+  - id: M-MCP-REGISTRY-LISTED
+    title: "Say Forge is in the official MCP Registry once a release has put it there"
+    why: "Filed 2026-12-02 by the engine lane (E-MCP-REGISTRY-PUBLISH, #554). Each release now publishes its entry from release.yml (the mcp-registry job), so the publish by hand that M-AGENT-INSTALL-SURFACES left to the maintainer is not needed. The first release after #554 merges is the test"
+    how: "After that release, read https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge: it lists the release's version. If it does, drop the hand publish from any list that has it, and add the registry to where docs/guide/ai.md and the README say Forge can be found, with an install line that works in a fresh container. If the entry is missing, the engine lane's job log says why: tell that lane"
+    acceptance: "The pages that say where Forge is listed name the registry, or a note says why they do not; no page asks for a hand publish"
+    model: "Sonnet 5.5, low: a listing to read and a line or two of text"
 
 done:
   - id: M-AGENT-INSTALL-SURFACES
