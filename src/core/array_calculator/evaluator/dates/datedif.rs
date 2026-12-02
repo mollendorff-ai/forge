@@ -1,4 +1,4 @@
-//! Date difference and fraction functions: DATEDIF, YEARFRAC, TIME
+//! Date difference and fraction functions: DATEDIF, DAYS360, YEARFRAC, TIME
 
 use super::{
     evaluate, parse_date_value, require_args, Datelike, EvalContext, EvalError, Expr, Value,
@@ -17,6 +17,7 @@ pub fn try_evaluate(
 ) -> Result<Option<Value>, EvalError> {
     let result = match name {
         "DATEDIF" => eval_datedif(name, args, ctx)?,
+        "DAYS360" => eval_days360(name, args, ctx)?,
         "YEARFRAC" => eval_yearfrac(name, args, ctx)?,
         "TIME" => eval_time(name, args, ctx)?,
         _ => return Ok(None),
@@ -138,6 +139,26 @@ fn eval_yearfrac(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
     };
     let basis = day_count::Basis::from_number(basis, "YEARFRAC")?;
     Ok(Value::Number(day_count::yearfrac(start, end, basis)))
+}
+
+/// Evaluate `DAYS360(start, end, [method])`: FALSE or left out is the US
+/// method, TRUE the European one.
+fn eval_days360(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
+    require_args_range(name, args, 2, 3)?;
+    let start = parse_date_value(&evaluate(&args[0], ctx)?)?;
+    let end = parse_date_value(&evaluate(&args[1], ctx)?)?;
+    // Left out, or an empty cell (ADR-059), is FALSE: the US method
+    let european = match args
+        .get(2)
+        .map(|method| evaluate(method, ctx))
+        .transpose()?
+    {
+        None | Some(Value::Null) => false,
+        Some(method) => method.as_bool().ok_or_else(|| {
+            EvalError::new("#VALUE!: DAYS360's method must be TRUE (European) or FALSE (US)")
+        })?,
+    };
+    Ok(Value::Number(day_count::days360(start, end, european)))
 }
 
 /// Evaluate `TIME`.
@@ -274,7 +295,39 @@ mod tests {
         let (start, end) = ("\"2024-01-01\"", "\"2024-07-01\"");
         let no_date = Some("Invalid date format");
         each_argument("YEARFRAC", &[(start, no_date), (end, no_date), ("1", None)]);
+        each_argument(
+            "DAYS360",
+            &[(start, no_date), (end, no_date), ("TRUE", None)],
+        );
         each_argument("TIME", &[("1", None), ("2", None), ("3", None)]);
+    }
+
+    #[test]
+    fn days360_takes_the_us_or_the_european_method() {
+        use super::super::super::tests::number;
+        let (start, end) = ("DATE(2011, 2, 28)", "DATE(2011, 3, 31)");
+        for (method, expected) in [
+            ("", 30.0),
+            (", FALSE", 30.0),
+            (", TRUE", 32.0),
+            (", 1", 32.0),
+        ] {
+            let got = number(&format!("DAYS360({start}, {end}{method})"));
+            assert_eq!(got.to_bits(), f64::to_bits(expected), "method{method}");
+        }
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("blank".into(), Value::Null);
+        let empty = eval(&format!("DAYS360({start}, {end}, blank)"), &ctx);
+        assert_eq!(
+            empty.ok(),
+            Some(Value::Number(30.0)),
+            "an empty cell is FALSE"
+        );
+        let refused = eval(
+            &format!("DAYS360({start}, {end}, \"x\")"),
+            &EvalContext::new(),
+        );
+        assert!(refused.unwrap_err().message.contains("DAYS360's method"));
     }
 
     #[test]

@@ -10,7 +10,7 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%2FApache--2.0-blue.svg)](LICENSE-MIT)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/mollendorff-ai/forge/badge)](https://scorecard.dev/viewer/?uri=github.com/mollendorff-ai/forge)
 
-Forge reads a financial model written in YAML (inputs, formulas, tables, scenarios) and calculates it with 203 Excel-style functions, plus what a spreadsheet leaves to plug-ins: Monte Carlo, tornado charts, decision trees, real options, Bayesian networks, game theory. One engine, written in Rust, runs on the command line, as an MCP server for AI agents, and in your browser.
+Forge reads a financial model written in YAML (inputs, formulas, tables, scenarios) and calculates it with 204 Excel-style functions, plus what a spreadsheet leaves to plug-ins: Monte Carlo, tornado charts, decision trees, real options, Bayesian networks, game theory. One engine, written in Rust, runs on the command line, as an MCP server for AI agents, and in your browser.
 
 <p align="center">
   <a href="https://forge.mollendorff.ai/"><img src="https://raw.githubusercontent.com/mollendorff-ai/forge/main/docs/images/studio-phone.png" alt="Forge Studio on a phone: the bagel example's uncertain model, with revenue 386,827.45, profit 786.32 at the plan and its range under it (5th percentile -78.5k, 95th 46.5k), and the formula under each result" width="260"></a>
@@ -18,7 +18,7 @@ Forge reads a financial model written in YAML (inputs, formulas, tables, scenari
   <a href="https://forge.mollendorff.ai/"><img src="https://raw.githubusercontent.com/mollendorff-ai/forge/main/docs/images/studio-desktop.png" alt="Forge Studio on a laptop: the uncertain bagel model's YAML on the left, its scenarios, an Add a game card and its inputs as sliders on the right" width="560"></a>
 </p>
 
-**Checked, not trusted.** 2,186 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit, the axelrod library and egttools, on every pull request that changes the engine: [how we know the numbers are right](#how-we-know-the-numbers-are-right). What does not work yet is [listed](#status-and-known-limitations), not hidden.
+**Checked, not trusted.** 2,207 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit, the axelrod library and egttools, on every pull request that changes the engine: [how we know the numbers are right](#how-we-know-the-numbers-are-right). What does not work yet is [listed](#status-and-known-limitations), not hidden.
 
 ## Where to start
 
@@ -197,7 +197,7 @@ A spreadsheet calculates cells. The questions above need more than that, and For
 
 How each one is set up in YAML, with examples: [docs/FEATURES.md](docs/FEATURES.md). Every command is listed there too, and `forge examples` prints a runnable model for most of them.
 
-### 203 functions
+### 204 functions
 
 Most are Excel's, under Excel's names, so a formula reads as it would in a cell. Some are not in Excel: `VARIANCE`, `VARIANCE_PCT` and `VARIANCE_STATUS` (which knows that a cost under budget is good news), `BREAKEVEN_UNITS`, `BREAKEVEN_REVENUE`, `SCENARIO`, `PREV` for the row above, `COUNTUNIQUE`, and the six `MC.*` distributions `forge simulate` draws. Not every Excel function is covered; `forge functions` lists what is, and [docs/FUNCTIONS.md](docs/FUNCTIONS.md) has them all. A formula can hold a list in braces as in Excel, a row `{1,2,3}` or a column `{1;2;3}`: `=LARGE(x, {1,2,3})` ([ADR-064](docs/architecture/ADR-064-ARRAY-CONSTANTS.md)).
 
@@ -303,7 +303,7 @@ Forge's results are checked against engines it does not control, and none of the
 | Check | What it covers | Checked on every pull request by |
 | --- | --- | --- |
 | Unit tests (this repo) | Black-Scholes and binomial option prices checked against QuantLib reference values, among the rest | CI's Test job, on every pull request and every merge to `main` (the CI badge above) |
-| [forge-e2e-gnumeric](validation/gnumeric) | 2,186 formula cases. A case passes only if `forge calculate`, Gnumeric's recalculation of the exported `.xlsx` (LibreOffice's for the cases Gnumeric cannot read), and Forge after export and import all match the expected value. With them, 2,700 generated cases, arguments drawn from a seed toward the edges, compared with Gnumeric and LibreOffice ([ADR-062](docs/architecture/ADR-062-GENERATED-CASES.md)) | The Validation workflow's Gnumeric job, on every pull request that changes the engine or a suite; every week with 27,000 new generated cases |
+| [forge-e2e-gnumeric](validation/gnumeric) | 2,207 formula cases. A case passes only if `forge calculate`, Gnumeric's recalculation of the exported `.xlsx` (LibreOffice's for the cases Gnumeric cannot read), and Forge after export and import all match the expected value. With them, 2,700 generated cases, arguments drawn from a seed toward the edges, compared with Gnumeric and LibreOffice ([ADR-062](docs/architecture/ADR-062-GENERATED-CASES.md)) | The Validation workflow's Gnumeric job, on every pull request that changes the engine or a suite; every week with 27,000 new generated cases |
 | [forge-e2e-r](validation/r) | Math, date and financial functions, and analytics (Monte Carlo, bootstrap, tornado, sensitivity, decision trees, real options, Bayesian networks) compared with R | The Validation workflow's R job, on the same pull requests and every week |
 | [validation/games](validation/games) | Games: equilibria compared with Gambit, tournaments with the axelrod library, 2 x 2 closed forms with R; games of many players and their dynamics with egttools, and again in R from the payoffs alone | The Validation workflow's games job, on the same pull requests and every week |
 | [validation/repo](validation/repo) | The documentation: every `$ forge` command in this README and in the guide runs and prints what the page shows, and the counts of functions and tools in the docs are the code's | CI's Repository checks job, on every pull request |
@@ -341,7 +341,7 @@ Known problems (what is planned, and in what order, is in each lane's [roadmap](
 | [All the documentation](docs/README.md) | Where to start by who you are, and every page by what it holds |
 | [Guide](docs/guide/README.md) | Lessons on one model, the bagel shop: the first ten minutes, a first model written by hand, keeping a model, what if, how likely, what will they do, and working with an AI |
 | [Features](docs/FEATURES.md) | The model file, every command, every analysis |
-| [Functions](docs/FUNCTIONS.md) | The 203 functions |
+| [Functions](docs/FUNCTIONS.md) | The 204 functions |
 | [MCP](docs/MCP.md) | The MCP server and its 24 tools |
 | [Examples](examples/) | Runnable models, each with a README; [docs/EXAMPLES.md](docs/EXAMPLES.md) walks through them |
 | [Glossary](docs/GLOSSARY.md) | The terms: a model, scenario, equilibrium, plan |

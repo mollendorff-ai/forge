@@ -117,7 +117,7 @@ NUM, TXT = "num", "text"
 CATALOGUE = {
     # dates
     "DATE": (NUM, "i:1899:2101 i:-2:14 i:-1:32"), "EDATE": (NUM, "d i:-25:25"), "EOMONTH": (NUM, "d i:-25:25"),
-    "DATEDIF": (NUM, "d d c:\"Y\"|\"M\"|\"D\"|\"MD\"|\"YM\"|\"YD\""), "DAYS": (NUM, "d d"),
+    "DATEDIF": (NUM, "d d c:\"Y\"|\"M\"|\"D\"|\"MD\"|\"YM\"|\"YD\""), "DAYS": (NUM, "d d"), "DAYS360": (NUM, "d d ?c:TRUE|FALSE"),
     "NETWORKDAYS": (NUM, "d d ?dcol"), "WORKDAY": (NUM, "d i:-40:40 ?dcol"), "YEARFRAC": (NUM, "d d ?i:0:4"),
     "WEEKDAY": (NUM, "d ?c:1|2|3|11|12|13|14|15|16|17"), "WEEKNUM": (NUM, "d ?c:1|2|11|12|13|14|15|16|17|21"),
     "ISOWEEKNUM": (NUM, "d"), "YEAR": (NUM, "d"), "MONTH": (NUM, "d"), "DAY": (NUM, "d"),
