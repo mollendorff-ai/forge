@@ -5,7 +5,7 @@ How an agent's session works on Forge: where it starts, how it commits, what CI 
 ## Starting
 
 1. Your lane is the first line of your handoff. Read `AGENTS.md`, [docs/README.md](README.md) (the documentation's index) and your lane's roadmap, `.asimov/roadmap/<lane>.yaml`.
-2. Start your branch from the newest `main`, which other lanes merge into several times an hour: `git fetch origin main && git checkout -B <your branch> origin/main`.
+2. Start your branch from the newest `main`, which other lanes merge into several times an hour: `git fetch origin main && git checkout -B <your branch> origin/main`. The branch then tracks `origin/main`, so push it the first time with `git push -u origin <your branch>`: a plain `git push` sends nothing to your branch, and a pull request opened then finds no commits.
 3. Read `git log origin/main --oneline -15` and your roadmap on `main` before you start an item: an item another session finished has moved to `done:`.
 
 ## Committing
@@ -37,6 +37,7 @@ How an agent's session works on Forge: where it starts, how it commits, what CI 
 - **Clippy on the newest Rust** (`CARGO_TARGET_DIR=target/clippy100 RUSTUP_TOOLCHAIN=1.100.0 cargo clippy ...`) needs `rustup component add clippy --toolchain 1.100.0` in a fresh container, which installs it without clippy. It has lints the oldest Rust has not, such as `assert_is_empty` (write `assert_eq!(x, Vec::<T>::new())`).
 - **Markdown**: `make validate-docs` lints the Markdown your branch changed since it left `origin/main`, every line of each file it touches. It needs `markdownlint-cli2` (`npm install -g markdownlint-cli2@0.24.2`).
 - **Pages that are run**: `validation/repo` runs every `$ forge` block of `docs/guide/` in a copy of `examples/`, and a number in a `<details>` code span must be printed by a command on the same page. Only "double quotes" join words into one argument. A comment in `examples/*.yaml` does not say `examples/`. In the README, a `text` block after a `$ forge` block is read as more of that command's output (`readme_commands.rs`): a prompt or other text there goes in a `plaintext` block.
+- **An example added to or taken from `examples/`** changes the tests that walk every example. `validation/repo` copies only tracked files, so `git add` a new example before running it. The Excel round trip (`src/cli/commands/excel_io/mod.rs`) lists each model that does not calculate (one with `MC.`) and counts the rest. The tests that edit every game of every example (`src/edit/games/mod.rs` and `cell.rs`) count the games, players and payoffs they change. A `$ forge` block or a Studio link that names the file must follow it (`studio_links.rs` checks that each link carries its example byte for byte).
 - **A model's formula in a block scalar** (`model: |`) fails the VS Code extension's test (`editors/vscode/test/grammar.js`), which reads every YAML file of the repository, as "formula not recognised". A fixture model is a `.yaml` file of its own.
 - **A fixture of many inputs**: a formula nests at most 128 levels deep, and each `+` of a chain counts one, so a sum of 200 inputs is written in parts.
 - **Counts**: the number of Gnumeric cases written in the docs must be exact. The docs give no count of unit tests (roadmap E-DOC-COUNTS).
