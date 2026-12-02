@@ -9,20 +9,22 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: A-ADR-076-GAME
     title: "ADR-076's addendum of 2026-11-26 and the interface pages name forge game among the commands that take --plan"
     why: "Filed 2026-12-01 by the features lane (F-GAME-PLAN): forge game, forge_game and /api/v1/game take plan (plan: true), and forge insights plays an uncertain model's games at plan. The addendum lists the what-if commands without it"
     acceptance: "The addendum and any page that lists the commands taking plan name game"
     model: "Sonnet 5.5, low: a word in a list"
+    built: "2026-12-02: ADR-076's status line and a paragraph after the addendum's reasons say forge game takes --plan (forge_game, /api/v1/game, forge-wasm, Studio's game card), and forge insights plays games at plan; page 09's plan bullet and the ADR index row name game. The guide's lesson 5 and FEATURES.md list the commands without game too: the manual lane's, filed at the end of its backlog (M-GAME-PLAN-LIST)"
   - id: A-TREE-VARY
     title: "Pages 06 and 09 say forge decision-tree --vary and forge_decision_tree's vary"
     why: "Filed 2026-12-01 by the features lane (F-TREE-SEEK, ADR-084, built; its index row is in the ADR index already). The tree engine gained decision_trees/vary.rs, TreeResult.vary, decision_tree_vary_core under the command and the MCP tool, and the vary request field (REST has it through the request type); forge-wasm and Studio do not take it yet"
     how: "Page 09's decision tree entry and page 06's MCP and command list name them"
     acceptance: "The pages name --vary, vary and ADR-084; architecture_docs.rs passes"
     model: "Haiku 5.5, low: ADR-084 says what to write"
-
-done:
+    built: "2026-12-02: page 09's decision tree row names --vary and ADR-084, and the module paragraph vary.rs, TreeResult.vary and decision_tree_vary_core; page 06 says forge_decision_tree's vary, REST and forge-wasm's decision_tree (Studio's tree card took it the same day, F-STUDIO-VARY), and forge_game's plan; the ADR index row names forge-wasm and Studio"
   - id: AR-VALUE-OF-INFORMATION
     title: "The architecture pages say how the decision is made on the draws and where it is shown"
     why: "Filed 2026-11-29 by the features lane (F-VALUE-OF-INFORMATION, ADR-083, built). 09-ANALYSIS-ENGINES.md and the interfaces page (06) say the decision: section and its parts as of the pages' last pass; steps 3 to 5 added --draws, the figures under monte_carlo_results.decision (JSON and YAML), the printed report (decision_print.rs), forge_simulate's and forge-wasm's decision argument (true unless false; a seek and Studio's ranges send false) and Studio's card (studio/decision.js), and the ADR-083 index row names the addenda of steps 1 to 4"

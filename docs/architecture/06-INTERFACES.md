@@ -69,6 +69,8 @@ A tool handler:
 
 `forge_simulate` takes `decision`, true unless sent false (a seek sends none), and gives a model's `decision:` figures under `monte_carlo_results.decision` ([09](09-ANALYSIS-ENGINES.md#a-decision-on-the-draws)).
 
+`forge_decision_tree` takes `vary` (`node.branch`), as `forge decision-tree --vary` does, through `decision_tree_vary_core`; REST has it through the request type, and forge-wasm's `decision_tree`, which Studio's tree card calls, takes it too (ADR-084, [09](09-ANALYSIS-ENGINES.md#section-engines)). `forge_game` takes `plan`, as the what-if tools do (ADR-076, addendum).
+
 An error is returned as the tool's error text, never as a panic or a closed connection. The server's instructions (`INSTRUCTIONS` in `src/mcp/server.rs`) tell an agent how to start a model; a test checks the number of tools it lists, and CI's `mcp-smoke` job runs the built binary over a real stdio session.
 
 ## The browser: forge-wasm and Forge Studio

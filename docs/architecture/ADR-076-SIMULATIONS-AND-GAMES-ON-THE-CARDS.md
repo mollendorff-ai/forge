@@ -1,6 +1,6 @@
 # ADR-076: Simulations and Games on Forge Studio's Cards
 
-**Status:** Accepted (2026-11-22). Steps 1 to 4 built (2026-11-22, roadmap S-UNCERTAIN). Addendum (2026-11-26): the what-if commands take `--plan` (roadmap F-WHAT-IF-PLAN), decided by the maintainer
+**Status:** Accepted (2026-11-22). Steps 1 to 4 built (2026-11-22, roadmap S-UNCERTAIN). Addendum (2026-11-26): the what-if commands take `--plan` (roadmap F-WHAT-IF-PLAN), decided by the maintainer; `forge game` takes it too (2026-12-01, roadmap F-GAME-PLAN)
 **Date:** 2026-11-22
 **Decided by:** the maintainer (2026-11-22), who found that a calculation is edited on its cards while a simulation or a game is changed only in the YAML view, and who left the choice of how an uncertain model behaves on the Model view to Claude (decision 1); the analysis is Claude's
 **For:** roadmap S-UNCERTAIN, S-GAMES-EDIT and S-TEMPLATES. It extends ADR-056 and ADR-068 and builds on ADR-075
@@ -143,6 +143,8 @@ Decision 1 gave `calculate` a `plan`, and left the what-if commands refusing an 
 - `calculate` already refuses without `plan` (decision 1), and a `forge scenarios` that answered the file `forge calculate` refuses would treat one model two ways.
 - A break-even or a tornado that quietly ran at plan would print one confident number for a model whose author wrote that its inputs are ranges: the bagel's plan is +786 over a simulated mean of −15,926. With the flag, the person asked for the plan figure and knows that is what they read.
 - No answer changes. Today these commands cannot run such a file at all. A flag can still become the default later; a default is a breaking change to take back.
+
+**`forge game` too (2026-12-01, roadmap F-GAME-PLAN).** A game whose payoffs read an uncertain input (the share of customers who leave, `MC.PERT`, in `examples/questions/price_cut.yaml`) was refused by `forge game`, so the example was two files, the second with plain numbers. `forge game` now takes `--plan` (`plan: true` in `forge_game`, over REST at `/api/v1/game` and in forge-wasm's `game`), through the same `at_plan_or_refused`, and prints the AT PLAN banner; the scenario is applied after the plan, so a scenario's own number for an input wins. Forge Studio's game card calls the tool with `plan: true`, and `forge insights` plays an uncertain model's games at plan and gives the command it ran with `--plan`. At plan, the uncertain file gave the plain one's three equilibria, and the two are now one, `price_cut.yaml`, run with `--plan`.
 
 **What is left for later.** Forge Studio's Analyze view still shows Forge's refusal for an uncertain model's scenarios, goal seek and tornado. It can now pass `plan: true` as its Model view does (roadmap F-STUDIO-WHAT-IF-PLAN). Merging the examples' pairs where they are the same plan is the manual lane's (M-WHAT-IF-PLAN-EXAMPLES).
 
