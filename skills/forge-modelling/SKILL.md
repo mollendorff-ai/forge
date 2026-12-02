@@ -163,6 +163,7 @@ End your answer with:
 - **A model with `MC.` distributions** (`MC.Normal(100, 10)`) is for `forge simulate`: `forge calculate` refuses it, and `forge calculate --plan` calculates it at its plan. `forge validate` checks it at its plan, each uncertain input at its `value:`, without asking for stored results.
 - **Paths after `install.sh --examples`** are under `forge-examples/` (`forge-examples/bagel/bagel.yaml`), not `examples/`.
 - **A choice between options** (which to do, and what it is worth to know first) is a `decision:` section, model format 5.7.0: `maximize:` or `minimize:` a scalar, and two to twenty `options:` that each set inputs in `scalars:`. `forge simulate` then prints each option's mean, the best, the EVPI and what each uncertain input is worth (`examples/questions/mortgage_or_tfsa_decision.yaml`).
+- **A chance at which a choice changes** (at what chance of winning refusing pays) is `forge decision-tree model.yaml --vary node.branch` on the tree itself, one command: `settlement.yaml --vary verdict.win` gives 65.38%. Do not write the tree again as scalars for `forge goal-seek`; that has given 68%. With the MCP tools it is `forge_decision_tree` with `vary`.
 - **`forge report shop.yaml`** shows a calculated model's scalars side by side; `forge <command> --help` says what each command takes.
 
 ## With the MCP tools
