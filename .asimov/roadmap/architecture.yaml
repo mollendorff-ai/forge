@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-RECEIPTS-INTERFACES
+    title: "The interfaces page shows a write-up as an input of calculate and validate, and the receipts module"
+    why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): a .md file is now a write-up for forge calculate and forge validate and their MCP tools (src/receipts/, ADR-085); the module map has its row (validation/repo requires it), but the interfaces and data-flow pages do not show it"
+    acceptance: "docs/architecture/ names the write-up as an input of calculate and validate (command line and MCP, REST to come), and the flow from a receipt to a calculated model and back"
+    model: "Sonnet 5.5, low: a page brought up to what is built"
 
 done:
   - id: A-ADR-076-GAME

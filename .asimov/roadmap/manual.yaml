@@ -48,6 +48,11 @@ backlog:
     why: "Filed 2026-12-02 by the architecture lane (A-ADR-076-GAME). Since F-GAME-PLAN (2026-12-01) forge game takes --plan (plan: true in forge_game, REST and forge-wasm), and forge insights plays an uncertain model's games at plan. docs/guide/05-how-likely.md (the paragraph on the what-if commands of lesson 4) and docs/FEATURES.md (the MC.* paragraph) list scenarios, compare, goal-seek, break-even, sensitivity, tornado and audit, and not game"
     acceptance: "Both pages name game with the others, or say it where games are taught; the pages' commands still run"
     model: "Sonnet 5.5, low: a word in two lists"
+  - id: M-RECEIPTS-GUIDE
+    title: "The guide, docs/guide/ai.md and the skill show write-ups whose numbers Forge fills in (ADR-085)"
+    why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): forge calculate memo.md fills in a write-up's numbers written as links to results ([?](bagel.yaml#year.profit)), forge validate memo.md fails on a stale one, --studio-link adds a Studio link kept up to date, and forge_calculate and forge_validate take markdown. Nothing in docs/guide/ says so; the server's instructions already tell an agent to write [?](model.yaml#name)"
+    acceptance: "A guide page shows a write-up of examples/bagel filled in by forge calculate and checked by forge validate (its $ forge blocks run); docs/guide/ai.md's What the AI does with it says an answer's numbers can be Forge's; the skill says to write each number as a receipt"
+    model: "Sonnet 5.5, medium: pages that are run, from a feature that exists"
 
 done:
   - id: M-AGENT-INSTALL-SURFACES
