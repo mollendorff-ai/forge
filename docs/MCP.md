@@ -522,7 +522,7 @@ Get JSON Schema for Forge YAML model formats.
 
 #### `forge_functions`
 
-List all 203 supported Excel-compatible functions with descriptions and syntax. Organized by category.
+List all 204 supported Excel-compatible functions with descriptions and syntax. Organized by category.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_functions","arguments":{}}}

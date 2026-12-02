@@ -17,6 +17,7 @@
 #   or_default     2000-01-01  2026-02-28  2026-12-01  2026-02-28
 #   before         2026-01-01  2026-01-31  2026-02-28  2026-12-01
 #   plan.month     2026-11-01  2026-12-01  2027-01-01  2027-02-01
+#   to_year_end    330         300         30          300   (DAYS360, US method)
 #   month_end      2026-11-30  2026-12-31  2027-01-31  2027-02-28 (46446)
 #   loans.maturity n/a         2026-01-31  2026-12-01  none    (text in the workbook)
 #
@@ -46,6 +47,7 @@ due:
   year_text: "=LEFT(d, 4)"
   tag: "=label & \"-\" & d"
   tomorrow: "=d + 1"
+  to_year_end: "=DAYS360(d, DATE(2026, 12, 31))"
   later_of: "=MAX(d, DATE(2026, 6, 1))"
   or_default: "=IF(amount > 15, d, \"2000-01-01\")"
   before: "=PREV(d, \"2026-01-01\")"
@@ -183,6 +185,11 @@ assumptions:
     value: null
     formula: '=MAX(due.next_month)'
     expected: 46388
+  test_days360_of_a_date_column:
+    value: null
+    formula: '=SUM(due.to_year_end)'
+    expected: 960
+    libreoffice: "Gnumeric's DAYS360 method 0 counts from 28 February as LibreOffice and Excel do not (962); Excel for iPhone gives 300 for 28 February 2026 to 31 December (2026-12-02)"
   test_edate_column_year:
     value: null
     formula: '=YEAR(INDEX(due.next_month, 3))'
