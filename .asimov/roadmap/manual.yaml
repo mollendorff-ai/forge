@@ -32,11 +32,7 @@ backlog:
     how: "The settlement question page, the skill and the guide's decision-tree page say to use --vary for the chance at which a choice changes, not forge goal-seek on a tree written as scalars; each command block on a guide page is run by validation/repo"
     acceptance: "The pages and the skill name the command; a fresh-agent trial of 'at what chance of winning does refusing pay' on settlement.yaml answers 65.4%"
     model: "Sonnet 5.5, low: a sentence and a command on pages that exist"
-  - id: M-MCP-WHEN-GUIDE
-    title: "docs/guide/ai.md says what forge mcp's instructions now begin with"
-    why: "Filed 2026-12-01 by the features lane (F-MCP-WHEN). The guide's 'What the AI does with it' says the server's instructions give the tools by name, _forge_version and how a formula is written; they now begin with when to use Forge: whenever an answer rests on figures or assumptions, write it as a model, and never calculate a result yourself and type it in"
-    acceptance: "The paragraph says it, in the guide's words; validation/repo passes"
-    model: "Haiku 5.5, low: one sentence on a page that exists"
+    built_so_far: "2026-12-02: examples/questions/README.md (the settlement's page) runs forge decision-tree settlement.yaml --vary verdict.win (65.38%) and says to use it, not goal-seek on a tree written as scalars (68%); the skill has a step for it, with the forge_decision_tree vary form; docs/MCP.md lists vary. The guide has no decision-tree page, so none was changed. Left: the fresh-agent trial of 'at what chance of winning does refusing pay' on settlement.yaml, which needs a release with --vary (rc.39 has none; a binary on a throwaway branch, as docs/SESSIONS.md says, also works)"
   - id: M-AGENT-COLD-SEARCH
     title: "Asked cold, with web search and nothing installed, does an agent find Forge now?"
     why: "Filed 2026-12-01 by the manual lane. Rounds A and F of M-AGENT-FIRST-USER (2026-11-28) gave agents nothing and found that none searched the web. Since then the question pages went live on mollendorff.ai, llms.txt and the MCP server's instructions changed (F-MCP-WHEN), and Forge may be listed in more places (M-AGENT-INSTALL-SURFACES). The one setup that tests discovery itself has not been run again"
@@ -50,6 +46,12 @@ backlog:
     model: "Sonnet 5.5, low: a word in two lists"
 
 done:
+  - id: M-MCP-WHEN-GUIDE
+    title: "docs/guide/ai.md says what forge mcp's instructions now begin with"
+    why: "Filed 2026-12-01 by the features lane (F-MCP-WHEN). The guide's 'What the AI does with it' says the server's instructions give the tools by name, _forge_version and how a formula is written; they now begin with when to use Forge: whenever an answer rests on figures or assumptions, write it as a model, and never calculate a result yourself and type it in"
+    acceptance: "The paragraph says it, in the guide's words; validation/repo passes"
+    model: "Haiku 5.5, low: one sentence on a page that exists"
+    built: "2026-12-02: docs/guide/ai.md says the server's instructions begin with when to use Forge (whenever an answer rests on figures or assumptions, write it as a model, never work it out and type it in), then the tools, _forge_version and how a formula is written; validation/repo passes"
   - id: M-AGENT-INSTALL-SURFACES
     title: "Where an agent gets its tools, Forge is there and installs in one step"
     why: "Filed 2026-12-01 by the manual lane, at the maintainer's word that Forge's users are agents first. The agent trials (M-AGENT-FIRST-USER) found that what makes an agent use Forge is being installed with instructions that say when (the skill: round D five of five; the MCP server with F-MCP-WHEN's instructions: round W five of five), and that an agent with nothing installed never looks for a tool. So the lever is the places agents and their users get tools. Forge has server.json for the official MCP Registry (A13-MCP-REGISTRY, whose publication was the maintainer's), context7.json, llms.txt, the skill in skills/forge-modelling/ and a setup table per client in docs/guide/ai.md; what is not known is which of these are live, and there is no single install that brings the skill and the MCP server together"
