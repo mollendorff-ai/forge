@@ -56,7 +56,7 @@ fn compact_bootstrap(result: &crate::bootstrap::BootstrapResult) -> serde_json::
 impl ForgeMcpServer {
     #[tool(
         name = "forge_simulate",
-        description = "Run Monte Carlo simulation of a model's MC.* inputs (MC.Normal, MC.PERT, ...). Returns statistics, percentiles, threshold probabilities, drivers (each MC.* input's rank correlation with each output) and a `decision:`'s best option, EVPI and each input's value. An MC.* input may be in an included file. `scenario` applies a scenario's overrides first. An output may be a table column (one result per row). With `seek`, `vary`, `min` and `max`, returns the value of that input at which the probability is first met."
+        description = "Monte Carlo simulation of a model's MC.* inputs (MC.Normal, MC.PERT, ...): statistics, percentiles, threshold probabilities, drivers (each MC.* input's rank correlation with each output) and a `decision:`'s best option, EVPI and each input's value. An MC.* input may be in an included file; `scenario` applies a scenario first; an output may be a table column (one result per row). With `seek`, `vary`, `min` and `max`: the value of that input at which the probability is first met."
     )]
     pub(super) fn simulate(
         &self,
@@ -550,6 +550,7 @@ scalars:
             let calculate = |plan: bool| {
                 let (file_path, content, includes) = simulated(inline);
                 ForgeMcpServer::new().calculate(Parameters(CalculateRequest {
+                    markdown: None,
                     file_path,
                     content,
                     includes,

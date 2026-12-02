@@ -45,7 +45,7 @@ pub fn calculate_plan_core(file: &Path, scenario: Option<&str>) -> ForgeResult<C
 /// # Panics
 ///
 /// Never: every name is one the engine read from this model.
-pub(super) fn set_at_plan(model: &mut ParsedModel) -> ForgeResult<BTreeMap<String, f64>> {
+pub fn set_at_plan(model: &mut ParsedModel) -> ForgeResult<BTreeMap<String, f64>> {
     let plan = crate::monte_carlo::engine::plan_of(model).map_err(ForgeError::Validation)?;
     Ok(plan
         .into_iter()

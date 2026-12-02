@@ -144,11 +144,24 @@ Nothing is written under --scenario (a scenario states its results under its
 expect:, which forge validate checks) or --plan, which calculates an uncertain
 model (MC.* inputs) with each uncertain input at its plan figure.
 
+A WRITE-UP (a .md file, ADR-085): each number is a link to the result it is,
+  and calculate writes Forge's number in the link's own format (decimals, ','
+  between thousands, %); [?] is a number not yet written. Only the write-up is
+  written; its models are calculated in memory:
+
+  The shop makes [?](bagel.yaml#year.profit) a year, and
+  [-71,197](bagel.yaml?scenario=rainy_year#year.profit) in a rainy one.
+
+  forge calculate memo.md --dry-run
+
+  Each number that changes is printed with its line: read the sentences
+  around it again. ?plan names an uncertain model's plan figures.
+
 Usage: forge calculate [OPTIONS] <FILE>
 
 Arguments:
   <FILE>
-          Path to YAML file (can include other files via an '_includes' section)
+          Path to YAML file (can include other files via an '_includes' section), or a Markdown write-up (.md) whose numbers are links to results
 
 Options:
   -n, --dry-run
@@ -305,15 +318,20 @@ EXPECTED RESULTS (format 5.6.0, ADR-074): what the file and each scenario
   with the scenario and both numbers:
   scenarios: {costly: {scalars: {c: 0.5}, expect: {kinship.barrier: =2/11}}}
 
+A WRITE-UP (a .md file, ADR-085): each number written as a link to its
+  result, [786.32](bagel.yaml#year.profit), is checked against the model;
+  validate fails and names each number that differs, to the digits shown:
+  forge validate memo.md
+
 BATCH VALIDATION:
-  forge validate file1.yaml file2.yaml file3.yaml
+  forge validate file1.yaml file2.yaml memo.md
   Validates multiple files in sequence, reporting all errors.
 
 Usage: forge validate <FILES>...
 
 Arguments:
   <FILES>...
-          Path to YAML file(s) to validate
+          Path to YAML file(s) to validate, or Markdown write-ups (.md)
 
 Options:
   -h, --help

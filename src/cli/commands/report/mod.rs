@@ -13,7 +13,7 @@ use crate::parser;
 use crate::types::ParsedModel;
 mod numbers;
 
-pub use numbers::{display_number, display_whole, shown_input};
+pub use numbers::{display_number, display_whole, shown_input, with_thousands};
 
 use std::fmt::Write as _;
 use std::path::Path;

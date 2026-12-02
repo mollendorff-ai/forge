@@ -17,12 +17,23 @@ use crate::cli::{calculate_core, calculate_plan_core};
 impl ForgeMcpServer {
     #[tool(
         name = "forge_validate",
-        description = "Validate a Forge YAML model file for formula errors, circular dependencies, and type mismatches, and check each stored value against its formula. passed is true only when every formula has its result stored (uncalculated names those that do not: run forge_calculate), each matches its formula, and every expectation is met. When the model states its results (expect:, format 5.6.0), it calculates the file and each scenario that has one, and lists every result that differs, with the scenario, the name and both numbers."
+        description = "Check a model: formula errors, and each stored value against its formula. passed is true only when every formula's result is stored (uncalculated names those that are not: run forge_calculate) and matches, and every expect: is met (in the file and each scenario with one; each difference is listed with both numbers). A write-up (markdown, or a .md file_path): passed when each number linked to its result is Forge's."
     )]
     pub(super) fn validate(
         &self,
         Parameters(req): Parameters<ValidateRequest>,
     ) -> Result<String, String> {
+        let model_only = [
+            ("content", req.content.is_some()),
+            ("includes", req.includes.is_some()),
+        ];
+        if let Some(named) = self.write_up(
+            req.file_path.as_deref(),
+            req.markdown.as_deref(),
+            &model_only,
+        )? {
+            return Ok(super::write_ups::validated(&named));
+        }
         let (path, _tmpdir) = resolve_model_input(
             self.root.as_ref(),
             req.file_path.as_deref(),
@@ -36,12 +47,25 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_calculate",
-        description = "Calculate all formulas in a Forge YAML model. Unless dry_run, writes each formula's result next to it in the file, changing nothing else (comments kept). An uncertain model (MC.* inputs) is refused unless plan, which calculates it with each uncertain input at its plan figure and writes nothing."
+        description = "Calculate a model's formulas; unless dry_run, writes each result next to its formula (comments kept). An uncertain model (MC.* inputs) is refused unless plan (each at its plan figure; writes nothing). A write-up (markdown, or a .md file_path) writes each number as a link to its result, [?](m.yaml#name): answers it filled in by Forge (filled), and writes the file unless dry_run."
     )]
     pub(super) fn calculate(
         &self,
         Parameters(req): Parameters<CalculateRequest>,
     ) -> Result<String, String> {
+        let model_only = [
+            ("content", req.content.is_some()),
+            ("includes", req.includes.is_some()),
+            ("scenario", req.scenario.is_some()),
+            ("plan", req.plan),
+        ];
+        if let Some(named) = self.write_up(
+            req.file_path.as_deref(),
+            req.markdown.as_deref(),
+            &model_only,
+        )? {
+            return super::write_ups::calculated(&named, req.dry_run);
+        }
         let is_inline = req.content.is_some();
         let (path, _tmpdir) = resolve_model_input(
             self.root.as_ref(),
@@ -173,6 +197,7 @@ mod tests {
         let mut includes = HashMap::new();
         includes.insert("ext".to_string(), include_content.to_string());
         ForgeMcpServer::new().validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: None,
             content: Some(yaml),
             includes: Some(includes),
@@ -184,6 +209,7 @@ mod tests {
     fn test_call_validate_success() {
         let server = ForgeMcpServer::new();
         let result = server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
@@ -196,6 +222,7 @@ mod tests {
     fn test_call_validate_nonexistent() {
         let server = ForgeMcpServer::new();
         let result = server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: Some("nonexistent.yaml".into()),
             content: None,
             includes: None,
@@ -208,6 +235,7 @@ mod tests {
     fn test_call_calculate_dry_run() {
         let server = ForgeMcpServer::new();
         let result = server.calculate(Parameters(CalculateRequest {
+            markdown: None,
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
@@ -222,6 +250,7 @@ mod tests {
     fn test_call_calculate_nonexistent() {
         let server = ForgeMcpServer::new();
         let result = server.calculate(Parameters(CalculateRequest {
+            markdown: None,
             file_path: Some("nonexistent.yaml".into()),
             content: None,
             includes: None,
@@ -288,6 +317,7 @@ mod tests {
     fn test_validate_returns_structured_json() {
         let server = ForgeMcpServer::new();
         let text = ok_text(server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
@@ -305,6 +335,7 @@ mod tests {
         let server = ForgeMcpServer::new();
         let text = ok_text(
             server.validate(Parameters(ValidateRequest {
+                markdown: None,
                 file_path: None,
                 content: Some(
                     "_forge_version: \"5.6.0\"\nw: 0.6\nout:\n  twice: {formula: \"=w * 2\"}\n\
@@ -331,6 +362,7 @@ mod tests {
     fn test_calculate_returns_structured_json() {
         let server = ForgeMcpServer::new();
         let text = ok_text(server.calculate(Parameters(CalculateRequest {
+            markdown: None,
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
@@ -348,6 +380,7 @@ mod tests {
     fn test_inline_validate() {
         let server = ForgeMcpServer::new();
         let text = ok_text(server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: None,
             content: Some(INLINE_YAML.into()),
             includes: None,
@@ -361,6 +394,7 @@ mod tests {
     fn test_inline_calculate_dry_run() {
         let server = ForgeMcpServer::new();
         let text = ok_text(server.calculate(Parameters(CalculateRequest {
+            markdown: None,
             file_path: None,
             content: Some(INLINE_YAML.into()),
             includes: None,
@@ -379,6 +413,7 @@ mod tests {
     fn test_inline_calculate_write_back() {
         let server = ForgeMcpServer::new();
         let text = ok_text(server.calculate(Parameters(CalculateRequest {
+            markdown: None,
             file_path: None,
             content: Some(INLINE_YAML.into()),
             includes: None,
@@ -456,6 +491,7 @@ scalars:
 
         let server = ForgeMcpServer::new();
         let text = ok_text(server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
@@ -482,6 +518,7 @@ scalars:
 
         let server = ForgeMcpServer::new();
         let result = server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
@@ -504,6 +541,7 @@ scalars:
 "#;
         let server = ForgeMcpServer::new();
         let result = server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: None,
@@ -535,6 +573,7 @@ scalars:
 
         let server = ForgeMcpServer::new();
         let text = ok_text(server.validate(Parameters(ValidateRequest {
+            markdown: None,
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
@@ -653,6 +692,7 @@ scalars:
         let (file_path, content, includes) = plan(inline);
         json(&ok_text(ForgeMcpServer::new().calculate(Parameters(
             CalculateRequest {
+                markdown: None,
                 file_path,
                 content,
                 includes,
@@ -728,6 +768,7 @@ scalars:
                     scenarios:\n  short:\n    scalars: {w: 0.4}\n";
         let answer = |scenario: Option<&str>| {
             json(&ok_text(server.calculate(Parameters(CalculateRequest {
+                markdown: None,
                 file_path: None,
                 content: Some(text.into()),
                 includes: None,
@@ -753,6 +794,7 @@ scalars:
         for inline in [false, true] {
             let (file_path, content, includes) = plan(inline);
             let result = json(&ok_text(server.validate(Parameters(ValidateRequest {
+                markdown: None,
                 file_path,
                 content,
                 includes,
@@ -848,6 +890,7 @@ scalars:
                 serde_json::json!(["costs.yaml"])
             );
             let back = json(&ok_text(server.calculate(Parameters(CalculateRequest {
+                markdown: None,
                 file_path: Some(yaml.to_str().unwrap().into()),
                 content: None,
                 includes: None,
@@ -875,6 +918,7 @@ scalars:
         }))));
         assert_eq!(imported["warnings"].as_array().unwrap().len(), 3);
         let back = json(&ok_text(server.calculate(Parameters(CalculateRequest {
+            markdown: None,
             file_path: Some(yaml.to_str().unwrap().into()),
             content: None,
             includes: None,
@@ -900,6 +944,7 @@ scalars:
             );
             let result = json(&ok_text(ForgeMcpServer::new().calculate(Parameters(
                 CalculateRequest {
+                    markdown: None,
                     file_path,
                     content,
                     includes,

@@ -11,7 +11,8 @@ pub const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input 
 
 #[derive(Args)]
 pub struct CalculateArgs {
-    /// Path to YAML file (can include other files via an '_includes' section)
+    /// Path to YAML file (can include other files via an '_includes' section),
+    /// or a Markdown write-up (.md) whose numbers are links to results
     pub file: PathBuf,
 
     /// Preview changes without writing to file
@@ -48,7 +49,7 @@ pub struct AuditArgs {
 
 #[derive(Args)]
 pub struct ValidateArgs {
-    /// Path to YAML file(s) to validate
+    /// Path to YAML file(s) to validate, or Markdown write-ups (.md)
     #[arg(required = true)]
     pub files: Vec<PathBuf>,
 }
