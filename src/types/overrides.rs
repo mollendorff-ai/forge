@@ -3,6 +3,37 @@
 
 use super::{parse_row_input_name, row_input_name, Column, ColumnValue, ParsedModel, Variable};
 
+/// The include aliases a name starts with (`@a.@b.rest`), and the rest
+fn include_chain(name: &str) -> (Vec<String>, &str) {
+    let mut chain = Vec::new();
+    let mut rest = name;
+    while let Some((alias, inner)) = rest.strip_prefix('@').and_then(|r| r.split_once('.')) {
+        chain.push(alias.to_string());
+        rest = inner;
+    }
+    (chain, rest)
+}
+
+/// Each chain from `model` down to an include of `file`, into `found`
+fn chains_to(
+    model: &ParsedModel,
+    file: &std::path::Path,
+    on: &mut Vec<String>,
+    found: &mut Vec<Vec<String>>,
+) {
+    let mut aliases: Vec<&String> = model.resolved_includes.keys().collect();
+    aliases.sort();
+    for alias in aliases {
+        let included = &model.resolved_includes[alias];
+        on.push(alias.clone());
+        if included.resolved_path == file {
+            found.push(on.clone());
+        }
+        chains_to(&included.model, file, on, found);
+        on.pop();
+    }
+}
+
 impl ParsedModel {
     /// An override of `@namespace.name`, made in the included file the
     /// namespace names; `None` when `name` is not an include's.
@@ -88,7 +119,51 @@ impl ParsedModel {
     ///
     /// Returns an error if the name matches no scalar, no table, no uncertain
     /// column of it or no row of it.
+    ///
+    /// A file that two includes reach is read at both, and its input is one
+    /// input: setting it at one sets it at the other, so that a simulation
+    /// draws it once (roadmap F-UNCERTAIN-NESTED-AND-WRAPPED).
+    ///
+    /// # Panics
+    ///
+    /// Never: a copy of the same file has the same input.
     pub fn set_input(&mut self, name: &str, value: f64) -> Result<(), String> {
+        self.set_input_here(name, value)?;
+        let (chain, inner) = include_chain(name);
+        if let Some(file) = self.included(&chain).map(|r| r.resolved_path.clone()) {
+            for other in self.include_chains(&file) {
+                if other != chain {
+                    let copy = format!("@{}.{inner}", other.join(".@"));
+                    self.set_input_here(&copy, value)
+                        .expect("a copy of the same file has the same input");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The file included by the aliases of `chain`, from this model; `None`
+    /// for no aliases or one the model does not have.
+    pub(crate) fn included(&self, chain: &[String]) -> Option<&super::ResolvedInclude> {
+        let (last, before) = chain.split_last()?;
+        before
+            .iter()
+            .try_fold(self, |model, alias| {
+                model.resolved_includes.get(alias).map(|r| &r.model)
+            })
+            .and_then(|model| model.resolved_includes.get(last))
+    }
+
+    /// Each chain of include aliases by which this model reads `file`, in
+    /// alias order: one, or more when several includes reach it.
+    pub(crate) fn include_chains(&self, file: &std::path::Path) -> Vec<Vec<String>> {
+        let mut found = Vec::new();
+        chains_to(self, file, &mut Vec::new(), &mut found);
+        found
+    }
+
+    /// [`Self::set_input`] at the place `name` names alone.
+    fn set_input_here(&mut self, name: &str, value: f64) -> Result<(), String> {
         let Some((table, column, row)) = parse_row_input_name(name) else {
             return self.override_scalar(name, Some(value), None);
         };
@@ -99,7 +174,7 @@ impl ParsedModel {
             })?;
             return resolved
                 .model
-                .set_input(&row_input_name(table, column, row), value)
+                .set_input_here(&row_input_name(table, column, row), value)
                 .map_err(|e| format!("{e} (in the file included as '{namespace}')"));
         }
         let t = self

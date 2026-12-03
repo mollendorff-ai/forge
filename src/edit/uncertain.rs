@@ -795,7 +795,7 @@ four:
     #[test]
     fn every_input_of_every_example_is_made_uncertain_and_certain_again() {
         let sets = super::super::tests::example_sets();
-        let results: Vec<(usize, usize, Vec<String>)> = std::thread::scope(|scope| {
+        let results: Vec<(usize, Vec<String>)> = std::thread::scope(|scope| {
             // Every folder's thread starts before the first is waited for
             let mut runs = Vec::new();
             for chunk in sets.chunks(sets.len().div_ceil(4)) {
@@ -806,11 +806,11 @@ four:
                 .collect()
         });
         let made: usize = results.iter().map(|r| r.0).sum();
-        let refused: usize = results.iter().map(|r| r.1).sum();
-        let failures: Vec<&String> = results.iter().flat_map(|r| &r.2).collect();
+        let failures: Vec<&String> = results.iter().flat_map(|r| &r.1).collect();
         assert_eq!(failures, Vec::<&String>::new());
-        assert!(made > 450, "{made} made");
-        assert_eq!(refused, 20);
+        // With the inputs of a file that an included file includes too, made
+        // uncertain at both places (roadmap F-UNCERTAIN-NESTED-AND-WRAPPED)
+        assert!(made > 470, "{made} made");
     }
 
     /// `change` made to `main` of `files`, or why not
@@ -818,17 +818,16 @@ four:
         files: &HashMap<String, String>,
         main: &str,
         change: Change,
-    ) -> Result<BTreeMap<String, String>, String> {
-        edit_files(files, main, &[change]).map_err(|e| e.to_string())
+    ) -> crate::error::ForgeResult<BTreeMap<String, String>> {
+        edit_files(files, main, &[change])
     }
 
     /// One folder of examples: how many inputs were made uncertain and
-    /// certain, how many Forge refused (an input two includes deep), and
-    /// what failed, which includes a file that did not come back
+    /// certain, and what failed, which includes a file that did not come back
     fn round_trip_in(
         (dir, files): &(std::path::PathBuf, HashMap<String, String>),
-    ) -> (usize, usize, Vec<String>) {
-        let (mut made, mut refused, mut failures) = (0, 0, Vec::new());
+    ) -> (usize, Vec<String>) {
+        let (mut made, mut failures) = (0, Vec::new());
         let mut mains: Vec<&String> = files.keys().filter(|k| !k.contains('/')).collect();
         mains.sort();
         for main in mains {
@@ -856,17 +855,8 @@ four:
             for path in names {
                 let place = format!("{}/{main} {path}", dir.display());
                 let first = attempt(files, main, uncertain(&path));
-                // An input of a file that an included file includes too: that
-                // file calculates it without a plan figure
-                let plan_refusal = first.as_ref().err().is_some_and(|e| {
-                    e.contains("included file '") && e.contains("Unknown function: MC.")
-                });
                 let note = format!("{place}: {:?}", first.as_ref().err());
-                failures.extend((first.is_err() && !plan_refusal).then_some(note));
-                refused += usize::from(plan_refusal);
-                if first.is_err() {
-                    continue;
-                }
+                failures.extend(first.is_err().then_some(note));
                 let mut now = files.clone();
                 now.extend(first.unwrap_or_default());
                 let back = attempt(&now, main, certain(&path));
@@ -885,6 +875,6 @@ four:
                 failures.extend((!same).then_some(format!("{place} back: not the file it was")));
             }
         }
-        (made, refused, failures)
+        (made, failures)
     }
 }

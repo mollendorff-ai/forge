@@ -42,28 +42,32 @@ pub(super) fn only(
     kind: Kind,
     change: &Change,
 ) -> Result<(), String> {
-    let mut at: Vec<&str> = Vec::new();
-    for alias in &target.aliases {
-        at.extend(["includes", alias.as_str()]);
-    }
-    at.push("model");
+    let chains = copies(before, target);
+    let places = prefixes(&chains);
     let name = target.name.as_str();
     let scalar = |field: Option<&'static str>| {
-        let mut path = at.clone();
-        path.extend(["scalars", name]);
-        path.extend(field);
-        vec![path]
+        places
+            .iter()
+            .map(|at| {
+                let mut path = at.clone();
+                path.extend(["scalars", name]);
+                path.extend(field);
+                path
+            })
+            .collect::<Vec<_>>()
     };
     let column = |fields: &[&'static str]| {
         let (table, column) = name
             .rsplit_once('.')
             .expect("a column is named with its table");
-        fields
+        places
             .iter()
-            .map(|field| {
-                let mut path = at.clone();
-                path.extend(["tables", table, field, column]);
-                path
+            .flat_map(|at| {
+                fields.iter().map(move |field| {
+                    let mut path = at.clone();
+                    path.extend(["tables", table, field, column]);
+                    path
+                })
             })
             .collect::<Vec<_>>()
     };
@@ -129,18 +133,16 @@ pub(super) fn only_uncertainty(
     target: &Target<'_>,
     expect: &Expect,
 ) -> Result<(), String> {
-    let mut at: Vec<&str> = Vec::new();
-    for alias in &target.aliases {
-        at.extend(["includes", alias.as_str()]);
-    }
-    at.push("model");
+    let chains = copies(before, target);
     let name = target.name.as_str();
-    let mut paths: Vec<Vec<&str>> = ["formula", "value"]
-        .iter()
-        .map(|field| {
-            let mut path = at.clone();
-            path.extend(["scalars", name, field]);
-            path
+    let mut paths: Vec<Vec<&str>> = prefixes(&chains)
+        .into_iter()
+        .flat_map(|at| {
+            ["formula", "value"].into_iter().map(move |field| {
+                let mut path = at.clone();
+                path.extend(["scalars", name, field]);
+                path
+            })
         })
         .collect();
     if expect.block {
@@ -169,6 +171,31 @@ pub(super) fn only_uncertainty(
             "Forge reads {name} in the new text differently from what was asked, so it was not made"
         ))
     }
+}
+
+/// Each chain of include aliases by which `model` reads the file of
+/// `target`: its own, and any other, since a file that two includes reach
+/// is read at both, and a change to it changes both
+fn copies(model: &ParsedModel, target: &Target<'_>) -> Vec<Vec<String>> {
+    if target.aliases.is_empty() {
+        return vec![Vec::new()];
+    }
+    model.include_chains(std::path::Path::new(&target.file))
+}
+
+/// The path in a [`snapshot`] to the model at the end of each chain
+fn prefixes(chains: &[Vec<String>]) -> Vec<Vec<&str>> {
+    chains
+        .iter()
+        .map(|chain| {
+            let mut at: Vec<&str> = Vec::new();
+            for alias in chain {
+                at.extend(["includes", alias.as_str()]);
+            }
+            at.push("model");
+            at
+        })
+        .collect()
 }
 
 /// Whether Forge reads at `name` what `change` asked for
