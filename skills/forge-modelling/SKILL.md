@@ -153,6 +153,8 @@ End your answer with:
 2. The verdict: the last `forge validate` passed (or what it said).
 3. The result you checked another way, and how.
 
+Write each number of the answer as a link to its result, never typed: `[?](shop.yaml#year.profit)`, with `?scenario=name` before the `#` for a scenario. Put the answer in a `.md` file beside the model and run `forge calculate answer.md`: Forge writes every number, in the format you wrote it (`[63,600]` stays without decimals, a `?` gets the result's own), and lists each number it changed, so read those sentences again. `forge validate answer.md` fails when a number is not the model's. With the MCP tools, send the answer to `forge_calculate` as `markdown` and give the user the text it returns.
+
 ## Gotchas
 
 - **A bare formula in a group of scalars is refused**: `'plan.revenue' is a formula in a group of scalars; write it as revenue: {formula: "=..."}`. A formula in a table is the bare string. Do not swap the two forms.
