@@ -392,27 +392,17 @@ fn reject_distributions_in(model: &crate::types::ParsedModel, command: &str) -> 
     )
 }
 
-/// `model` refused if it has an uncertain input: `command` cannot evaluate
-/// it, and `forge simulate` or `plan_with` can.
+/// `model` refused if it has an uncertain input, its own or an included
+/// file's (`@namespace.name`, as `plan_of` names it): `command` cannot
+/// evaluate it, and `forge simulate` or `plan_with` can.
 fn refuse_distributions(
     model: &crate::types::ParsedModel,
     command: &str,
     plan_with: &str,
 ) -> ForgeResult<()> {
-    let mut names: Vec<String> = model
-        .scalars
-        .iter()
-        .filter(|(_, v)| v.formula.as_deref().is_some_and(|f| f.contains("MC.")))
-        .map(|(name, _)| name.clone())
-        .collect();
-    for (table_name, table) in &model.tables {
-        names.extend(
-            table
-                .row_formulas
-                .iter()
-                .filter(|(_, f)| f.contains("MC."))
-                .map(|(column, _)| format!("{table_name}.{column}")),
-        );
+    let mut names = uncertain_names(model, "");
+    for (namespace, resolved) in &model.resolved_includes {
+        names.extend(uncertain_names(&resolved.model, &format!("@{namespace}.")));
     }
     if names.is_empty() {
         return Ok(());
@@ -422,6 +412,27 @@ fn refuse_distributions(
         "{} use MC.* distributions, which {command} cannot evaluate. Run `forge simulate` on this file instead, or {plan_with} for its plan.",
         names.join(", ")
     )))
+}
+
+/// Each scalar and table column of `model` whose formula is an `MC.*`
+/// distribution, its name after `prefix`.
+fn uncertain_names(model: &crate::types::ParsedModel, prefix: &str) -> Vec<String> {
+    let mut names: Vec<String> = model
+        .scalars
+        .iter()
+        .filter(|(_, v)| v.formula.as_deref().is_some_and(|f| f.contains("MC.")))
+        .map(|(name, _)| format!("{prefix}{name}"))
+        .collect();
+    for (table_name, table) in &model.tables {
+        names.extend(
+            table
+                .row_formulas
+                .iter()
+                .filter(|(_, f)| f.contains("MC."))
+                .map(|(column, _)| format!("{prefix}{table_name}.{column}")),
+        );
+    }
+    names
 }
 
 /// Print the unit warnings of a calculation, if it has any.

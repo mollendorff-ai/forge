@@ -34,6 +34,11 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-SCENARIO-FORMULA-OVERRIDE
+    title: "A scenario's override that is a formula: remove ScalarOverride::Formula, or let a format take it"
+    why: "Found 2026-12-03 by the features lane (F-SCENARIOS-PLAN-OVERRIDE-DRAW): ScalarOverride::Formula (src/scenarios/config.rs) and its arm in ScenarioEngine::scenario_model are documented as a formula that 'can include MC.* distributions', but the schema of every format refuses a formula: under a scenario's scalars, so no file reaches it; only Rust callers of ScenarioEngine can"
+    how: "Remove the variant and its arm (and their tests), since no format takes it; a format that wants formula overrides is a features item with its ADR"
+    model: "Sonnet 5.5, low: dead code, with its tests"
 
 done:
   - id: E-TIMING-TEST-NOISE
