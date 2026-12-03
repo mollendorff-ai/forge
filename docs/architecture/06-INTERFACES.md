@@ -43,6 +43,7 @@ The parts that make the command line testable without starting a process:
 - **`run_from` is the whole program.** `main.rs` only builds a `Console` on the process's streams and turns `run_from`'s `u8` into the exit code. A test calls `run_from` with buffers (`cli::forge` in tests) and reads exactly what a user would see, colours and exit code included. CLAUDE.md requires this: a test of the command line calls the same code in-process.
 - **`Console` collects write failures.** A command writes with `outln!` and `errln!` as it would with `println!`; a failed write (a full disk, a closed pipe) is kept, later writes are skipped, and `finish` reports it once. So a command's code has no error path per line.
 - **`--help` text is the manual.** Each command's `long_about` in `src/cli/args.rs` holds its examples; `validation/repo` checks that the README's and docs' commands exist and print what they show.
+- **A write-up is an input too.** `forge calculate` and `forge validate` read a file ending `.md` as a write-up and every other file as a model (`src/cli/commands/write_up.rs`, ADR-085); `--scenario` and `--plan` are refused for one. [01](01-COMPONENT-ARCHITECTURE.md#a-write-up-is-an-input-of-calculate-and-validate) shows the flow.
 - **The servers are commands too.** `forge mcp` and `forge serve` are arms of the same `Commands` enum; `starts_a_server` tells `main.rs` not to end quietly when a client disconnects.
 
 ## The MCP server
@@ -68,6 +69,8 @@ A tool handler:
 3. serializes the result with `serde_json`, rounding numbers to 15 digits (`precision::Rounded`), and for inline content with results written back, adds the calculated file's text as `calculated_content`.
 
 `forge_simulate` takes `decision`, true unless sent false (a seek sends none), and gives a model's `decision:` figures under `monte_carlo_results.decision` ([09](09-ANALYSIS-ENGINES.md#a-decision-on-the-draws)).
+
+`forge_calculate` and `forge_validate` take a write-up, as `markdown` or a `.md` `file_path` (`src/mcp/server/write_ups.rs`, ADR-085). Their request type gains one field and no tool is added, so `the_tool_list_stays_short` still holds; with `--root`, each model a link names must be inside it too. REST's `/api/v1/calculate` and `/api/v1/validate` are handlers of their own and call the same function, so they take it too.
 
 `forge_decision_tree` takes `vary` (`node.branch`), as `forge decision-tree --vary` does, through `decision_tree_vary_core`; REST has it through the request type, and forge-wasm's `decision_tree`, which Studio's tree card calls, takes it too (ADR-084, [09](09-ANALYSIS-ENGINES.md#section-engines)). `forge_game` takes `plan`, as the what-if tools do (ADR-076, addendum).
 
