@@ -462,17 +462,23 @@ mod tests {
         assert!(read("Cargo.lock").contains("name = \"wasm-bindgen\""));
     }
 
-    /// MAINTAINING.md names each job of the Release workflow and what a
-    /// release changes.
+    /// MAINTAINING.md names each job of the Release workflow.
     #[test]
-    fn maintaining_names_every_job_secret_script_and_file_a_release_has() {
-        let (path, doc) = page("docs/MAINTAINING.md");
-        assert!(check_links(&path, &doc).is_ok_and(|n| n >= 3));
-        let release = read(".github/workflows/release.yml");
-        let jobs = job_ids(&release);
+    fn maintaining_names_every_job_the_release_has() {
+        let (_, doc) = page("docs/MAINTAINING.md");
+        let jobs = job_ids(&read(".github/workflows/release.yml"));
         assert_eq!(
             jobs,
-            ["test", "build", "release", "studio", "publish", "homebrew", "install"]
+            [
+                "test",
+                "build",
+                "release",
+                "studio",
+                "publish",
+                "mcp-registry",
+                "homebrew",
+                "install"
+            ]
         );
         for job in jobs.iter().chain(&["auto-release".to_string()]) {
             assert!(
@@ -480,6 +486,14 @@ mod tests {
                 "the page does not name the job `{job}`"
             );
         }
+    }
+
+    /// MAINTAINING.md names each secret, script and file a release changes.
+    #[test]
+    fn maintaining_names_every_secret_script_and_file_a_release_has() {
+        let (path, doc) = page("docs/MAINTAINING.md");
+        assert!(check_links(&path, &doc).is_ok_and(|n| n >= 3));
+        let release = read(".github/workflows/release.yml");
         assert!(job_ids(&read(".github/workflows/ci.yml")).contains(&"auto-release".to_string()));
         assert_eq!(
             release.matches("- target: ").count(),
@@ -509,6 +523,9 @@ mod tests {
             ),
             (rel, "continue-on-error", "continue-on-error"),
             (rel, "cosign sign-blob", "cosign sign-blob"),
+            (rel, "mcp-publisher login github-oidc", "OIDC token"),
+            (rel, "MCP_PUBLISHER_SHA256", "checksum"),
+            (rel, "for attempt in 1 2 3 4 5", "five times"),
             (rel, "cargo cyclonedx", "cargo-cyclonedx"),
             (rel, "forge.cdx.json", "forge.cdx.json"),
             (rel, "forge.intoto.jsonl", "forge.intoto.jsonl"),
