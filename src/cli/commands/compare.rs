@@ -447,6 +447,11 @@ pub fn compare_core(
     plan: bool,
 ) -> ForgeResult<crate::cli::commands::results::ComparisonResult> {
     let base_model = parser::parse_model(file)?;
+    // With no scenario to apply, the model is compared as it is: refused if
+    // uncertain, as each scenario's model is below when it leaves an input
+    if scenarios.is_empty() {
+        crate::cli::commands::plan::at_plan_or_refused(&mut base_model.clone(), plan, "compare")?;
+    }
 
     for scenario_name in scenarios {
         if !base_model.scenarios.contains_key(scenario_name) {

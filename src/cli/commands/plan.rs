@@ -779,6 +779,13 @@ scenarios:
             let with_plan: Vec<&str> = args.iter().copied().chain(["--plan"]).collect();
             assert_eq!(crate::cli::forge(&with_plan).code, 0, "{with_plan:?}");
         }
+        // Compared over no scenario, the model is refused as it is
+        let none = crate::cli::compare_core(Path::new(&file), &[], false);
+        assert!(
+            none.is_err_and(|e| e.to_string().contains("assumptions.price use MC.*")),
+            "compare over no scenario"
+        );
+        assert!(crate::cli::compare_core(Path::new(&file), &[], true).is_ok());
         // Without a scenario, the refusal is as it was
         let ran = crate::cli::forge(&["calculate", &file, "--dry-run"]);
         assert!(
