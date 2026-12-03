@@ -1083,19 +1083,44 @@ mod tests {
             );
         }
 
-        /// The time, and the results of `q.r`.
+        /// How many times the calculator is timed.
+        const RUNS: usize = 3;
+
+        /// The fastest of `RUNS` timings. A shared machine has slow stretches: on
+        /// 2026-12-03 one fell on the calculator and not on the loop timed after
+        /// it, and INDEX/MATCH took 10.1 times the loop (the limit is 10) on a
+        /// commit that changed nothing it reads. A slow stretch spoils one run;
+        /// the copies were slow in every run, so the fastest still shows them.
+        fn fastest(mut time: impl FnMut() -> Duration) -> Duration {
+            (0..RUNS).map(|_| time()).min().unwrap_or_default()
+        }
+
+        /// The fastest time of `calculate_core` over the model, and the results of
+        /// `q.r`.
         fn run(formula: &str) -> (Duration, Vec<f64>) {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("lookup.yaml");
             std::fs::write(&path, model(formula)).unwrap();
-            let start = Instant::now();
-            let result = calculate_core(&path, true, None).unwrap();
-            let took = start.elapsed();
-            let values = result.tables["q"].values["r"]
-                .iter()
-                .map(|v| serde_json::to_value(v).unwrap().as_f64().unwrap())
-                .collect();
+            let mut values = Vec::new();
+            let took = fastest(|| {
+                let start = Instant::now();
+                let result = calculate_core(&path, true, None).unwrap();
+                let took = start.elapsed();
+                values = result.tables["q"].values["r"]
+                    .iter()
+                    .map(|v| serde_json::to_value(v).unwrap().as_f64().unwrap())
+                    .collect();
+                took
+            });
             (took, values)
+        }
+
+        #[test]
+        fn the_fastest_run_decides_and_a_run_slow_every_time_is_slow() {
+            let secs = Duration::from_secs;
+            let mut runs = [secs(9), secs(1), secs(5)].into_iter();
+            assert_eq!(fastest(|| runs.next().unwrap()), secs(1));
+            assert_eq!(fastest(|| secs(29)), secs(29));
         }
 
         /// Row i of q looks up key (i * 7919) % ROWS, whose value is twice the key.
