@@ -39,6 +39,12 @@ backlog:
     how: "Five fresh sessions, the five questions as a person asks them, never the word Forge, web search allowed, nothing installed; then the same five with a nudge a person might add ('is there a tool for this?'). For each: whether it searched, what it found, whether it found Forge or a question page, and whether its answer agrees with the example's tested figures. Run after M-AGENT-INSTALL-SURFACES, so that what it finds reflects the listings; this is also step 5's round of M-QUESTION-PAGES-TRIAL if run in its window"
     acceptance: "The ten runs recorded in this item's built: line; each place an agent could have found Forge and did not is a backlog item in the lane that owns it, or a written decision that nothing changes"
     model: "Opus 5.5, medium: prompts that do not lead the agent, and judging each answer"
+  - id: M-MCP-REGISTRY-LISTED
+    title: "Say Forge is in the official MCP Registry once a release has put it there"
+    why: "Filed 2026-12-02 by the engine lane (E-MCP-REGISTRY-PUBLISH, #554). Each release now publishes its entry from release.yml (the mcp-registry job), so the publish by hand that M-AGENT-INSTALL-SURFACES left to the maintainer is not needed. The first release after #554 merges is the test"
+    how: "After that release, read https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge: it lists the release's version. If it does, drop the hand publish from any list that has it, and add the registry to where docs/guide/ai.md and the README say Forge can be found, with an install line that works in a fresh container. If the entry is missing, the engine lane's job log says why: tell that lane"
+    acceptance: "The pages that say where Forge is listed name the registry, or a note says why they do not; no page asks for a hand publish"
+    model: "Sonnet 5.5, low: a listing to read and a line or two of text"
   - id: M-RECEIPTS-GUIDE
     title: "The guide, docs/guide/ai.md and the skill show write-ups whose numbers Forge fills in (ADR-085)"
     why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): forge calculate memo.md fills in a write-up's numbers written as links to results ([?](bagel.yaml#year.profit)), forge validate memo.md fails on a stale one, --studio-link adds a Studio link kept up to date, and forge_calculate and forge_validate take markdown. Nothing in docs/guide/ says so; the server's instructions already tell an agent to write [?](model.yaml#name)"
