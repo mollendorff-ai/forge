@@ -818,8 +818,8 @@ four:
         files: &HashMap<String, String>,
         main: &str,
         change: Change,
-    ) -> Result<BTreeMap<String, String>, String> {
-        edit_files(files, main, &[change]).map_err(|e| e.to_string())
+    ) -> crate::error::ForgeResult<BTreeMap<String, String>> {
+        edit_files(files, main, &[change])
     }
 
     /// One folder of examples: how many inputs were made uncertain and
