@@ -85,6 +85,28 @@ Three mechanisms make a path-based core work from every door:
 | MCP and REST | A path, or the model as text (`content`, `includes`), written to a temporary folder first; a `--root` keeps every path inside one folder | `src/inline_model.rs`, `src/path_root.rs` |
 | Browser | The files as a map, held in a thread-local for the length of the call; `parse_model` and `read_model_text` read from it instead of the disk | `src/parser/memory.rs` (`with_files_in_memory`), ADR-055 |
 
+### A write-up is an input of calculate and validate
+
+A file ending `.md` is not a model but a write-up (ADR-085): its numbers are Markdown links to model results (`[786.32](bagel.yaml#year.profit)`). The same two verbs take it from three doors, and none of them has a core of its own for it.
+
+```mermaid
+flowchart LR
+    cli["forge calculate memo.md<br/>forge validate memo.md<br/>(cli::commands::write_up)"]
+    mcp["forge_calculate, forge_validate<br/>markdown, or a .md file_path<br/>(mcp::server::write_ups)"]
+    rest["POST /api/v1/calculate and /validate<br/>(api handlers)"]
+    read["receipts::read_write_up<br/>find each link, read each model it names,<br/>calculate it in memory"]
+    out["the write-up with Forge's numbers<br/>(calculate writes it, validate compares)"]
+    cli --> read
+    mcp --> read
+    rest -->|"the MCP code"| mcp
+    read --> out
+    out -.->|"stale numbers, stale Studio links"| cli
+```
+
+- **Each model is calculated in memory and never written.** `read_write_up` (`src/receipts/mod.rs`) finds the receipts, reads each model a link names from the write-up's folder (once for each scenario, at plan when the link says `?plan`), and writes each result in the number's own format. Only the write-up's text changes. `calculate` writes it, with `--dry-run` printing the changes only; `validate` fails when a number differs, or when a Studio link no longer carries its model (`src/receipts/studio.rs`).
+- **The MCP tools and REST share one function.** `write_up_in` (`src/mcp/server/write_ups.rs`) takes `markdown` or a `.md` `file_path` and refuses scenario, plan, content and includes beside it, since each link says its own; with `--root`, the write-up and every model a link names must be inside it. REST's `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), so they route a write-up to that function and answer what the MCP tool answers in `data`.
+- **Forge Studio and forge-wasm do not read a write-up.** The code is under the `cli` feature, so the WebAssembly module does not grow; Studio only opens the link a write-up carries.
+
 ## Feature builds
 
 The crate builds three ways. CI builds and lints each (jobs `test`, `core-browser`, `forge-wasm` in `.github/workflows/ci.yml`).
@@ -128,7 +150,7 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 | `api` | The REST server, its security layer, the handlers of five operations, a route for every other MCP tool run through `ForgeMcpServer::call`, and the OpenAPI document made from the tools' schemas (`tools.rs`) | `src/api/server.rs` (`build_router`) | ADR-001, ADR-081 |
 | `inline_model` | A model sent as text, written to a temporary folder for a core | `src/inline_model.rs` | ADR-049 |
 | `path_root` | The folder `--root` keeps MCP and REST inside | `src/path_root.rs` | |
-| `receipts` | A write-up's numbers as links to model results: found, calculated, filled in and checked (`forge calculate memo.md`, `forge validate memo.md`, their MCP tools) | `src/receipts/` | ADR-085 |
+| `receipts` | A write-up's numbers as links to model results: found, calculated, filled in and checked (`forge calculate memo.md`, `forge validate memo.md`, their MCP tools and REST routes) | `src/receipts/` | ADR-085 |
 
 `forge-wasm/src/lib.rs` is a crate of its own, a thin layer like `mcp`: it maps a tool name to a core and returns JSON.
 
