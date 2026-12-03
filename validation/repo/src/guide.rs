@@ -22,6 +22,9 @@
 //!   (`# bagel.yaml, as examples/guide/02-bagel.yaml has it`). A block headed
 //!   `# bagel.yaml, after forge calculate`, or `# examples/….yaml, part of it`,
 //!   is lines of the file, one after another, as the commands above it left it.
+//!   A `markdown` block headed `<!-- memo.md -->` is a write-up the reader
+//!   writes, and `<!-- memo.md, after forge calculate -->` lines of it, in the
+//!   same way.
 //! - **Links.** Every relative link and anchor resolves.
 //! - **Answers.** Every number in a code span inside `<details>` (the answer
 //!   to a lesson's challenge) is a number one of the page's commands printed.
@@ -161,13 +164,29 @@ fn is_example(path: &str) -> bool {
 /// for a block that is not a file.
 #[must_use]
 pub fn shown(header: &str) -> Option<Shown> {
-    let words: Vec<&str> = header
-        .strip_prefix("# ")?
+    shown_by(header.strip_prefix("# ")?, is_yaml)
+}
+
+/// What `header`, the first line of a `markdown` block, says the block is.
+///
+/// A write-up the reader writes (`<!-- memo.md -->`), or lines of one after
+/// the commands above it (`<!-- memo.md, after forge calculate -->`). None for
+/// a block that is not a file.
+#[must_use]
+pub fn shown_markdown(header: &str) -> Option<Shown> {
+    let inside = header.strip_prefix("<!-- ")?.strip_suffix(" -->")?;
+    shown_by(inside, |name| has_extension(name, "md"))
+}
+
+/// What the words of a header say the block is, when its first word is a file
+/// that `is_file` accepts.
+fn shown_by(words: &str, is_file: fn(&str) -> bool) -> Option<Shown> {
+    let words: Vec<&str> = words
         .split_whitespace()
         .map(|w| w.trim_matches(|c: char| matches!(c, ',' | ';' | ':' | '(' | ')')))
         .collect();
     let path = (*words.first()?).to_string();
-    if !is_yaml(&path) {
+    if !is_file(&path) {
         return None;
     }
     if words.contains(&"after") || words.contains(&"part") {
@@ -219,14 +238,16 @@ fn has_lines(text: &str, part: &[String]) -> bool {
 }
 
 /// Write a file the page has the reader write, or compare the lines it shows
-/// of one, in `folder`, where the page's commands run.
-fn check_yaml_block(
+/// of one, in `folder`, where the page's commands run. `header` reads what the
+/// block's first line says it is.
+fn check_file_block(
     page: &str,
     block: &[String],
+    header: fn(&str) -> Option<Shown>,
     folder: &Path,
     checked: &mut Checked,
 ) -> Result<(), String> {
-    match block.first().and_then(|header| shown(header)) {
+    match block.first().and_then(|first| header(first)) {
         Some(Shown::Written(path, _)) => {
             if !stays_inside(&path) {
                 return Err(format!(
@@ -284,7 +305,11 @@ pub fn check_commands(
     let mut label = String::new();
     for (lang, block) in fenced_blocks(doc) {
         if lang == "yaml" {
-            check_yaml_block(page, &block, folder, &mut checked)?;
+            check_file_block(page, &block, shown, folder, &mut checked)?;
+            continue;
+        }
+        if lang == "markdown" {
+            check_file_block(page, &block, shown_markdown, folder, &mut checked)?;
             continue;
         }
         if lang != "text" {
@@ -781,6 +806,52 @@ mod tests {
         assert_eq!(shown("# A comment"), None);
         assert_eq!(shown("plan: 1"), None);
         assert_eq!(shown("# "), None);
+    }
+
+    #[test]
+    fn a_markdown_header_says_what_write_up_the_block_is() {
+        assert_eq!(
+            shown_markdown("<!-- bagel/memo.md -->"),
+            Some(Shown::Written("bagel/memo.md".to_string(), None))
+        );
+        assert_eq!(
+            shown_markdown("<!-- memo.md, after forge calculate -->"),
+            Some(Shown::After("memo.md".to_string()))
+        );
+        assert_eq!(shown_markdown("<!-- bagel.yaml -->"), None);
+        assert_eq!(shown_markdown("<!-- memo.md"), None);
+        assert_eq!(shown_markdown("# memo.md"), None);
+    }
+
+    #[test]
+    fn a_write_up_the_reader_writes_is_there_for_the_commands_after_it() {
+        let dir = sandbox();
+        let doc = "```markdown\n<!-- memo.md -->\nIt makes [?](a.yaml#x).\n```\n\n\
+                   ```text\n$ forge calculate memo.md\n```\n\n\
+                   ```markdown\n<!-- memo.md, after forge calculate -->\nIt makes [?](a.yaml#x).\n```\n\n\
+                   ```markdown\nnot a file\n```\n";
+        let mut seen = Vec::new();
+        let mut run = |args: &[String]| {
+            seen.push(std::fs::read_to_string(dir.path().join(&args[1])).unwrap_or_default());
+            ran(0, "")
+        };
+        let (checked, _) = check_commands("p.md", doc, &mut run, dir.path()).unwrap_or_default();
+        assert_eq!(seen, ["It makes [?](a.yaml#x).\n"]);
+        assert_eq!(
+            (checked.written, checked.files, checked.commands),
+            (1, 1, 1)
+        );
+    }
+
+    #[test]
+    fn a_write_up_outside_the_folder_is_refused() {
+        let dir = sandbox();
+        let doc = "```markdown\n<!-- ../memo.md -->\nIt makes [?](a.yaml#x).\n```\n";
+        let err = check_commands("p.md", doc, &mut quiet, dir.path()).unwrap_err();
+        assert_eq!(
+            err,
+            "p.md writes ../memo.md, outside the folder its commands run in"
+        );
     }
 
     #[test]

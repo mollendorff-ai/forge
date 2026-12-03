@@ -27,6 +27,7 @@ Lessons, read in order, on one model: Bagel Lune, a made-up bagel shop.
 - [Forge with an AI](guide/ai.md): a chat that runs commands, the MCP server in a client, rules for an agent
 - [What it is worth to find out](guide/what-it-is-worth-to-find-out.md): a `decision:`, the best option, EVPI and each input's value
 - [Models checked on every pull request](guide/pipeline.md): `forge validate` as a gate in GitHub Actions
+- [Numbers in a write-up](guide/write-ups.md): a memo whose numbers Forge fills in and checks
 - [Examples](EXAMPLES.md): a longer walk through models, mostly Monte Carlo
 - [The posts](posts/README.md): eight questions, each answered with one command on `examples/`
 - [Prompts for your AI](PROMPTS.md): seven prompts to paste into an AI that can run commands
