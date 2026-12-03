@@ -12,6 +12,12 @@ previous: {}
 backlog: []
 
 done:
+  - id: A-PLAN-INCLUDED-INPUTS
+    title: "Page 09's plan bullet says an included file's MC.* inputs are refused and planned as @namespace.name"
+    why: "Found 2026-12-03 by the architecture lane, reading main after F-REFUSE-INCLUDED-UNCERTAIN (#566): the refusal now reads the included files as plan_of does, and page 09 did not say which inputs count. The ADR-076 row needs nothing: #566 is a fix, with no addendum"
+    acceptance: "Page 09 names the included inputs, refuse_distributions and plan_of"
+    model: "Sonnet 5.5, low: one sentence"
+    built: "2026-12-03: page 09's plan bullet says an included file's MC.* inputs count, named @namespace.name, and that refuse_distributions reads what plan_of plans"
   - id: A-ADR-INDEX-SCENARIO
     title: "The ADR index row of ADR-076 names its addendum of 2026-12-03"
     why: "Found 2026-12-03 by the architecture lane after A-PLAN-SCENARIO-EXCEPTION (#563): page 09 names the addendum, the index row of ADR-076 still ended at the addendum of 2026-11-26"
