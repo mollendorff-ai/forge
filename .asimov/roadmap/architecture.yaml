@@ -12,6 +12,12 @@ previous: {}
 backlog: []
 
 done:
+  - id: A-PLAN-SCENARIO-EXCEPTION
+    title: "Page 09's plan bullet says a scenario that sets every uncertain input needs no --plan"
+    why: "Found 2026-12-03 by the architecture lane, reading main after F-SCENARIO-FIXES-UNCERTAIN (#562): page 09 says the what-if commands and game refuse an uncertain model unless given --plan, and ADR-076's addendum of 2026-12-03 makes an exception the page did not carry"
+    acceptance: "Page 09 names the exception, under_scenario and the ADR-076 addendum"
+    model: "Sonnet 5.5, low: a sentence from the addendum"
+    built: "2026-12-03: page 09's plan bullet says calculate --scenario, game --scenario, compare and scenarios apply the scenario first (under_scenario) and refuse only what it leaves uncertain, naming the scenario"
   - id: A-RECEIPTS-INTERFACES
     title: "The interfaces page shows a write-up as an input of calculate and validate, and the receipts module"
     why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): a .md file is now a write-up for forge calculate and forge validate and their MCP tools (src/receipts/, ADR-085); the module map has its row (validation/repo requires it), but the interfaces and data-flow pages do not show it"
