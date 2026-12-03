@@ -1,82 +1,97 @@
-//! `forge_calculate` and `forge_validate` on a write-up (ADR-085, question
-//! 6): `markdown`, or a `file_path` ending `.md`. With `forge mcp --root`,
-//! the write-up and every model its links name must be inside the root.
+//! `forge_calculate` and `forge_validate` on a write-up (ADR-085).
+//!
+//! A write-up is `markdown`, or a `file_path` ending `.md`. With a root, the
+//! write-up and every model its links name must be inside it. REST reads one
+//! here too.
 
 use super::{to_json, ForgeMcpServer};
+use crate::path_root::Root;
 use crate::receipts::{read_write_up_with, write_filled, Receipt, WriteUp};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
 /// A write-up a request names: the text read, and the file it came from.
-pub(super) struct Named {
+pub struct Named {
     up: WriteUp,
     file: Option<PathBuf>,
 }
 
 impl ForgeMcpServer {
-    /// The write-up `file_path` or `markdown` names, read and resolved;
-    /// `None` when the request is for a model. A field of `model_only` that
-    /// is given is refused with a write-up: its links say their own scenario
-    /// and plan.
+    /// The write-up `file_path` or `markdown` names (see [`write_up_in`]).
     pub(super) fn write_up(
         &self,
         file_path: Option<&str>,
         markdown: Option<&str>,
         model_only: &[(&str, bool)],
     ) -> Result<Option<Named>, String> {
-        let is_md = file_path.is_some_and(|p| {
-            Path::new(p)
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("md"))
-        });
-        if !(is_md || markdown.is_some()) {
-            return Ok(None);
-        }
-        if let Some((field, _)) = model_only.iter().find(|(_, given)| *given) {
-            return Err(format!(
-                "{field} is for a model: a write-up's links say their own scenario (?scenario=<name>) and plan (?plan)"
-            ));
-        }
-        let (text, folder, file) = match (markdown, file_path) {
-            (Some(_), Some(_)) => {
-                return Err(
-                    "markdown is a write-up on its own: give it without file_path".to_string(),
-                )
-            },
-            (Some(text), None) => {
-                let folder = self
-                    .root
-                    .as_ref()
-                    .map_or_else(|| PathBuf::from("."), |r| r.dir().to_path_buf());
-                (text.to_string(), folder, None)
-            },
-            (None, path) => {
-                let path = path.unwrap_or_default();
-                let file = match &self.root {
-                    Some(root) => root.file(path)?,
-                    None => PathBuf::from(path),
-                };
-                let text = std::fs::read_to_string(&file)
-                    .map_err(|e| format!("Cannot read {path}: {e}"))?;
-                (text, file.with_file_name(""), Some(file))
-            },
-        };
-        let locate = |model: &Path| {
-            self.root.as_ref().map_or_else(
-                || Ok(model.to_path_buf()),
-                |root| root.model(&model.to_string_lossy()),
-            )
-        };
-        Ok(Some(Named {
-            up: read_write_up_with(&text, &folder, &locate, false),
-            file,
-        }))
+        write_up_in(self.root.as_ref(), file_path, markdown, model_only)
     }
+}
+
+/// The write-up `file_path` or `markdown` names, within `root`.
+///
+/// `None` when the request is for a model. A field of `model_only` that is
+/// given is refused with a write-up: its links say their own scenario and
+/// plan.
+///
+/// # Errors
+///
+/// A field only a model takes, `markdown` with `file_path`, a file that
+/// cannot be read, or a path outside `root`.
+pub fn write_up_in(
+    root: Option<&Root>,
+    file_path: Option<&str>,
+    markdown: Option<&str>,
+    model_only: &[(&str, bool)],
+) -> Result<Option<Named>, String> {
+    let is_md = file_path.is_some_and(|p| {
+        Path::new(p)
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("md"))
+    });
+    if !(is_md || markdown.is_some()) {
+        return Ok(None);
+    }
+    if let Some((field, _)) = model_only.iter().find(|(_, given)| *given) {
+        return Err(format!(
+            "{field} is for a model: a write-up's links say their own scenario (?scenario=<name>) and plan (?plan)"
+        ));
+    }
+    let (text, folder, file) = match (markdown, file_path) {
+        (Some(_), Some(_)) => {
+            return Err("markdown is a write-up on its own: give it without file_path".to_string())
+        },
+        (Some(text), None) => {
+            let folder = root.map_or_else(|| PathBuf::from("."), |r| r.dir().to_path_buf());
+            (text.to_string(), folder, None)
+        },
+        (None, path) => {
+            let path = path.unwrap_or_default();
+            let file = match root {
+                Some(root) => root.file(path)?,
+                None => PathBuf::from(path),
+            };
+            let text =
+                std::fs::read_to_string(&file).map_err(|e| format!("Cannot read {path}: {e}"))?;
+            (text, file.with_file_name(""), Some(file))
+        },
+    };
+    let locate = |model: &Path| {
+        root.map_or_else(
+            || Ok(model.to_path_buf()),
+            |root| root.model(&model.to_string_lossy()),
+        )
+    };
+    Ok(Some(Named {
+        up: read_write_up_with(&text, &folder, &locate, false),
+        file,
+    }))
 }
 
 /// What `forge_validate` answers for a write-up: `passed` when every number
 /// is what its model gives, and the receipts that are not.
-pub(super) fn validated(named: &Named) -> String {
+#[must_use]
+pub fn validated(named: &Named) -> String {
     let up = &named.up;
     let wrong: Vec<&Receipt> = up.wrong().collect();
     let stale: Vec<&crate::receipts::ModelLink> = up.stale_links().collect();
@@ -93,7 +108,12 @@ pub(super) fn validated(named: &Named) -> String {
 /// What `forge_calculate` answers for a write-up: its text with Forge's
 /// numbers (`filled`), each number that changed, and whether the file was
 /// written. Nothing is written when a receipt names nothing.
-pub(super) fn calculated(named: &Named, dry_run: bool) -> Result<String, String> {
+///
+/// # Errors
+///
+/// A receipt that names nothing Forge can give, or a file that cannot be
+/// written.
+pub fn calculated(named: &Named, dry_run: bool) -> Result<String, String> {
     let up = &named.up;
     let refused: Vec<String> = up
         .refused()
