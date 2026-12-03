@@ -12,6 +12,12 @@ previous: {}
 backlog: []
 
 done:
+  - id: A-ADR-INDEX-SCENARIO
+    title: "The ADR index row of ADR-076 names its addendum of 2026-12-03"
+    why: "Found 2026-12-03 by the architecture lane after A-PLAN-SCENARIO-EXCEPTION (#563): page 09 names the addendum, the index row of ADR-076 still ended at the addendum of 2026-11-26"
+    acceptance: "The row names the addendum of 2026-12-03 and what it decides"
+    model: "Sonnet 5.5, low: one cell of a table"
+    built: "2026-12-03: the ADR-076 row of docs/architecture/README.md adds the addendum of 2026-12-03: a scenario that sets every uncertain input needs no --plan"
   - id: A-PLAN-SCENARIO-EXCEPTION
     title: "Page 09's plan bullet says a scenario that sets every uncertain input needs no --plan"
     why: "Found 2026-12-03 by the architecture lane, reading main after F-SCENARIO-FIXES-UNCERTAIN (#562): page 09 says the what-if commands and game refuse an uncertain model unless given --plan, and ADR-076's addendum of 2026-12-03 makes an exception the page did not carry"
