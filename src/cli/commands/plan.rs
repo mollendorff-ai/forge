@@ -839,4 +839,68 @@ scenarios:
             "compare over no scenario"
         );
     }
+
+    /// An uncertain input two includes down is refused with the name through
+    /// both, planned with --plan, and fixed by a scenario that sets it
+    /// (roadmap F-UNCERTAIN-NESTED-AND-WRAPPED)
+    #[test]
+    fn an_includes_include_uncertain_input_is_refused_planned_or_fixed() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("market.yaml"),
+            "_forge_version: \"5.1.0\"\nprices:\n  flour:\n    value: 2\n    formula: \"=MC.Triangular(1, 2, 4)\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("costs.yaml"),
+            "_forge_version: \"5.1.0\"\n_includes:\n  - file: market.yaml\n    as: market\ningredients:\n  flour:\n    formula: \"=@market.prices.flour\"\n",
+        )
+        .unwrap();
+        let file = dir.path().join("bakery.yaml");
+        std::fs::write(
+            &file,
+            "_forge_version: \"5.1.0\"\n_includes:\n  - file: costs.yaml\n    as: costs\noutputs:\n  cost:\n    formula: \"=10 * @costs.ingredients.flour\"\nscenarios:\n  dear_flour:\n    scalars:\n      \"@costs.@market.prices.flour\": 3\n",
+        )
+        .unwrap();
+        let refused = super::super::calculate_core(&file, true, None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains("@costs.@market.prices.flour use MC.* distributions"),
+            "{refused}"
+        );
+        let plan = calculate_plan_core(&file, None).unwrap();
+        assert_eq!(plan.scalars["outputs.cost"], Some(20.0));
+        let dear = super::super::calculate_core(&file, true, Some("dear_flour")).unwrap();
+        assert_eq!(dear.scalars["outputs.cost"], Some(30.0));
+    }
+
+    /// A distribution inside a formula is refused with and without --plan,
+    /// saying how to write it so that it runs (roadmap
+    /// F-UNCERTAIN-NESTED-AND-WRAPPED)
+    #[test]
+    fn a_distribution_inside_a_formula_is_refused_saying_how_to_write_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("m.yaml");
+        std::fs::write(
+            &file,
+            "_forge_version: \"5.1.0\"\nassumptions:\n  demand:\n    formula: \"=MAX(MC.Normal(2, 1), 0)\"\n",
+        )
+        .unwrap();
+        let said =
+            "assumptions.demand: its formula =MAX(MC.Normal(2, 1), 0) has a distribution inside it";
+        let refused = super::super::calculate_core(&file, true, None)
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains(said), "{refused}");
+        assert!(
+            refused.contains("forge simulate and --plan run it"),
+            "{refused}"
+        );
+        let planned = calculate_plan_core(&file, None)
+            .map(drop)
+            .unwrap_err()
+            .to_string();
+        assert!(planned.contains(said), "{planned}");
+    }
 }

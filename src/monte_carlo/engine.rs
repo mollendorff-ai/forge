@@ -37,6 +37,7 @@ use super::sampler::{Sampler, SamplingMethod};
 use super::statistics::{
     calculate_percentiles, evaluate_threshold, parse_threshold, Histogram, Statistics,
 };
+use super::uncertain::Place;
 use crate::types::{row_input_name, ParsedModel};
 
 /// The value an uncertain input is planned at, which the model is calculated
@@ -301,55 +302,37 @@ impl MonteCarloEngine {
             .insert(variable.to_string(), distribution);
     }
 
-    /// Parse distributions from a model's scalar formulas, and from those of
-    /// the files it includes (named `@namespace.path`).
+    /// Parse the distributions of a model and of the files it includes, at
+    /// any depth (named `@namespace.path`, `@a.@b.path`), as
+    /// [`super::uncertain::uncertain_inputs`] finds them.
     ///
     /// # Errors
     ///
-    /// Returns an error if any `MC.*` formula fails to parse.
+    /// Returns an error if any `MC.*` formula fails to parse, or a formula
+    /// has a distribution inside it.
     pub fn parse_distributions_from_model(&mut self, model: &ParsedModel) -> Result<(), String> {
-        self.add_distributions_of(model, "")?;
-        for (namespace, resolved) in &model.resolved_includes {
-            self.add_distributions_of(&resolved.model, &format!("@{namespace}."))
-                .map_err(|e| format!("{e} (in the file included as '{namespace}')"))?;
-        }
-        Ok(())
-    }
-
-    fn add_distributions_of(&mut self, model: &ParsedModel, prefix: &str) -> Result<(), String> {
-        for (name, scalar) in &model.scalars {
-            if let Some(formula) = &scalar.formula {
-                let formula = formula.trim();
-                // Check if formula starts with =MC. or MC.
-                let formula_content = formula.strip_prefix('=').unwrap_or(formula);
-
-                if formula_content.starts_with("MC.") {
-                    let dist = parse_distribution(formula_content)
-                        .map_err(|e| format!("{prefix}{name}: {e}"))?;
-                    let variable = format!("{prefix}{name}");
-                    if let Some(value) = scalar.value.filter(|v| v.is_finite()) {
-                        self.planned.insert(variable.clone(), value);
+        for input in super::uncertain::uncertain_inputs(model)? {
+            let dist =
+                parse_distribution(&input.formula).map_err(|e| format!("{}: {e}", input.name))?;
+            match input.place {
+                Place::Scalar(value) => {
+                    if let Some(value) = value.filter(|v| v.is_finite()) {
+                        self.planned.insert(input.name.clone(), value);
                     }
-                    self.add_distribution(&variable, dist);
-                }
-            }
-        }
-        // A table column whose formula is a distribution draws each row on
-        // its own: one input per row, named as a row of an output is
-        for (table_name, table) in &model.tables {
-            let rows = table.row_count();
-            for (column, formula) in &table.row_formulas {
-                let formula = formula.trim();
-                let content = formula.strip_prefix('=').unwrap_or(formula);
-                if !content.starts_with("MC.") {
-                    continue;
-                }
-                let table = format!("{prefix}{table_name}");
-                let dist =
-                    parse_distribution(content).map_err(|e| format!("{table}.{column}: {e}"))?;
-                for row in 0..rows {
-                    self.add_distribution(&row_input_name(&table, column, row), dist.clone());
-                }
+                    self.add_distribution(&input.name, dist);
+                },
+                // A table column whose formula is a distribution draws each
+                // row on its own: one input per row, named as a row of an
+                // output is
+                Place::Column {
+                    table,
+                    column,
+                    rows,
+                } => {
+                    for row in 0..rows {
+                        self.add_distribution(&row_input_name(&table, &column, row), dist.clone());
+                    }
+                },
             }
         }
         Ok(())
@@ -1113,10 +1096,7 @@ mod tests {
         let mut engine = MonteCarloEngine::new(config(vec![])).unwrap();
         assert_eq!(
             engine.parse_distributions_from_model(&model).err(),
-            Some(
-                "@ext.growth: Uniform distribution requires min < max (in the file included as 'ext')"
-                    .to_string()
-            )
+            Some("@ext.growth: Uniform distribution requires min < max".to_string())
         );
     }
 

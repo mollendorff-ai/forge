@@ -86,7 +86,11 @@ pub fn scenarios_core(
     let outputs: Vec<String> = model
         .scalars
         .iter()
-        .filter(|(_, v)| v.formula.as_deref().is_some_and(|f| !f.contains("MC.")))
+        .filter(|(_, v)| {
+            v.formula
+                .as_deref()
+                .is_some_and(|f| !crate::monte_carlo::is_distribution(f))
+        })
         .map(|(name, _)| name.clone())
         .collect();
     let engine = ScenarioEngine::new(config, model)

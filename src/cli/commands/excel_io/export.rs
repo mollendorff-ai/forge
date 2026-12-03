@@ -50,7 +50,7 @@ fn load_for_export(input: &Path) -> ForgeResult<(crate::types::ParsedModel, Opti
                 for (table_name, t) in &mut calculated.tables {
                     let source = &model.tables[table_name];
                     for (column, formula) in &source.row_formulas {
-                        if formula.contains("MC.") {
+                        if crate::monte_carlo::is_distribution(formula) {
                             t.row_formulas.insert(column.clone(), formula.clone());
                             t.formula_metadata.extend(
                                 source
