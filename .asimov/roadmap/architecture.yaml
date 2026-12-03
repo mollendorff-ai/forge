@@ -9,14 +9,15 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: A-RECEIPTS-INTERFACES
     title: "The interfaces page shows a write-up as an input of calculate and validate, and the receipts module"
     why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): a .md file is now a write-up for forge calculate and forge validate and their MCP tools (src/receipts/, ADR-085); the module map has its row (validation/repo requires it), but the interfaces and data-flow pages do not show it"
     acceptance: "docs/architecture/ names the write-up as an input of calculate and validate (command line and MCP, REST to come), and the flow from a receipt to a calculated model and back"
     model: "Sonnet 5.5, low: a page brought up to what is built"
-
-done:
+    built: "2026-12-03: page 01 has a section, A write-up is an input of calculate and validate, with a flowchart from the three doors to receipts::read_write_up and what each step does and does not write, and its receipts row names REST; page 06 says it for the command line and for forge_calculate and forge_validate (REST is built, F-RECEIPTS-REST, #556, so it is not to come); the ADR-085 index row said REST was to come and no longer does"
   - id: A-ADR-076-GAME
     title: "ADR-076's addendum of 2026-11-26 and the interface pages name forge game among the commands that take --plan"
     why: "Filed 2026-12-01 by the features lane (F-GAME-PLAN): forge game, forge_game and /api/v1/game take plan (plan: true), and forge insights plays an uncertain model's games at plan. The addendum lists the what-if commands without it"
