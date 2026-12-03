@@ -692,16 +692,11 @@ scenarios:
         path.to_string_lossy().to_string()
     }
 
-    /// What `forge <args>` prints, without the AT PLAN banner, or what it
-    /// says when it fails
+    /// What `forge <args>` prints, without the AT PLAN banner and blank lines
     fn printed(args: &[&str]) -> String {
-        let ran = crate::cli::forge(args);
-        let said = if ran.code == 0 {
-            ran.printed()
-        } else {
-            ran.err
-        };
-        said.lines()
+        crate::cli::forge(args)
+            .printed()
+            .lines()
             .filter(|line| !line.contains("AT PLAN") && !line.trim().is_empty())
             .collect::<Vec<_>>()
             .join("\n")

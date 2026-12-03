@@ -225,6 +225,28 @@ pub fn scenarios(
 
 #[cfg(test)]
 mod tests {
+    /// A scenario whose override names no input: without --plan it is
+    /// named while each scenario is checked for what it leaves uncertain,
+    /// and at plan by the run itself
+    #[test]
+    fn an_override_that_names_nothing_is_an_error_with_and_without_plan() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(
+            &path,
+            crate::cli::commands::LAUNCH.replace("assumptions.units: 50", "assumptions.nope: 50"),
+        )
+        .unwrap();
+        for plan in [false, true] {
+            let err = super::scenarios_core(&path, None, plan)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
+            assert!(err.contains("Scenario 'low'"), "{plan}: {err}");
+            assert!(err.contains("assumptions.nope"), "{plan}: {err}");
+        }
+    }
+
     /// A model with an `MC.*` input is refused with what to run instead
     /// (roadmap E-MC-MESSAGE)
     mod distributions {
