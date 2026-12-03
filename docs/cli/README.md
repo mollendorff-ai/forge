@@ -142,7 +142,9 @@ model.yaml.bak. Use --dry-run to preview changes without modifying files.
 
 Nothing is written under --scenario (a scenario states its results under its
 expect:, which forge validate checks) or --plan, which calculates an uncertain
-model (MC.* inputs) with each uncertain input at its plan figure.
+model (MC.* inputs) with each uncertain input at its plan figure. Without
+--plan an uncertain model is refused, unless the --scenario sets every one
+of its uncertain inputs: nothing is then left to draw.
 
 A WRITE-UP (a .md file, ADR-085): each number is a link to the result it is,
   and calculate writes Forge's number in the link's own format (decimals, ','
@@ -355,7 +357,7 @@ Arguments:
   <VARIABLE>  Variable name to audit
 
 Options:
-      --plan  Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+      --plan  Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
   -h, --help  Print help
 ```
 
@@ -574,7 +576,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -770,7 +772,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -829,7 +831,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -878,7 +880,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1265,7 +1267,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1459,7 +1461,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1535,7 +1537,7 @@ Options:
           Output file (.yaml or .json)
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')

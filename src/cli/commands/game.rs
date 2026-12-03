@@ -46,10 +46,7 @@ pub fn game_core(
             names.join(", ")
         )));
     }
-    super::plan::at_plan_or_refused(&mut model, plan, "game")?;
-    if let Some(name) = scenario {
-        super::apply_scenario(&mut model, name)?;
-    }
+    super::plan::under_scenario(&mut model, scenario, plan, "game")?;
     crate::core::ArrayCalculator::new(model).calculate_games(game)
 }
 

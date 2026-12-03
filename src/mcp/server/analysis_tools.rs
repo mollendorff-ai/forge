@@ -300,9 +300,9 @@ mod tests {
             ),
             (
                 "forge_compare",
-                serde_json::json!({"scenarios": ["dear"]}),
-                "/values/outputs.profit/dear",
-                3000.0,
+                serde_json::json!({"scenarios": ["low"]}),
+                "/values/outputs.profit/low",
+                1000.0,
             ),
             (
                 "forge_tornado",

@@ -44,6 +44,11 @@ backlog:
     why: "Filed 2026-12-02 by the features lane (F-RECEIPTS, #552): forge calculate memo.md fills in a write-up's numbers written as links to results ([?](bagel.yaml#year.profit)), forge validate memo.md fails on a stale one, --studio-link adds a Studio link kept up to date, and forge_calculate and forge_validate take markdown. Nothing in docs/guide/ says so; the server's instructions already tell an agent to write [?](model.yaml#name)"
     acceptance: "A guide page shows a write-up of examples/bagel filled in by forge calculate and checked by forge validate (its $ forge blocks run); docs/guide/ai.md's What the AI does with it says an answer's numbers can be Forge's; the skill says to write each number as a receipt"
     model: "Sonnet 5.5, medium: pages that are run, from a feature that exists"
+  - id: M-SCENARIO-NO-PLAN
+    title: "price_cut.yaml's header and examples/questions/README.md drop --plan from --scenario fickle_customers"
+    why: "Filed 2026-12-03 by the features lane (F-SCENARIO-FIXES-UNCERTAIN): a scenario that sets every uncertain input now runs without --plan, so forge game questions/price_cut.yaml --scenario fickle_customers runs as it is and prints what it printed with --plan. The header (examples/questions/price_cut.yaml line 5) and the README's command (line 25) still add --plan, which is no longer needed"
+    how: "Drop --plan from the two --scenario fickle_customers commands, once a release carries the change; say in the guide's page on --plan that a scenario setting every uncertain input needs none, if it says when --plan is needed"
+    model: "Sonnet 5.5, low: two lines and a sentence"
 
 done:
   - id: M-GAME-PLAN-LIST
