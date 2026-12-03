@@ -844,6 +844,17 @@ mod tests {
     }
 
     #[test]
+    fn a_write_up_outside_the_folder_is_refused() {
+        let dir = sandbox();
+        let doc = "```markdown\n<!-- ../memo.md -->\nIt makes [?](a.yaml#x).\n```\n";
+        let err = check_commands("p.md", doc, &mut quiet, dir.path()).unwrap_err();
+        assert_eq!(
+            err,
+            "p.md writes ../memo.md, outside the folder its commands run in"
+        );
+    }
+
+    #[test]
     fn fenced_blocks_are_read_in_order_with_their_language() {
         let doc = "```yaml\nx: 1\n```\ntext\n```text\n$ forge a\n```\n```\nplain\n```\n";
         assert_eq!(
