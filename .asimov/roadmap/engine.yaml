@@ -34,6 +34,12 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-TIMING-TEST-NOISE
+    title: "The INDEX/MATCH timing test fails once in a while on a busy CI runner, for no change of ours"
+    why: "On 2026-12-03 Validation's 'Formulas vs Gnumeric' job failed on #554's head (a change to release.yml, docs and a repo test): sixteen_thousand_rows_of_index_match_calculate_in_time, src/core/array_calculator/mod.rs: '16,000 rows of INDEX/MATCH took 985.758928ms, more than 10 times the 97.603649ms of one plain search of the column', 1.01 times its limit. The same test passed on that pull request's two earlier heads and on main's runs, and a re-run of the job passed. Its comment says INDEX/MATCH takes about 4 times the plain loop (0.9 to 3.5 in a debug build) and a copy 29 times, so 10 is far from both; the run took 10.1, so the machine was slow for the one stretch the calculator ran and not for the loop timed after it. The test times each once, the calculator first and the loop after, while the other timing tests of the crate run in parallel threads"
+    how: "Make the comparison robust, not looser: time the plain loop before and after the calculator and use the slower, or take the calculator's best of three runs, so one slow stretch of a shared machine cannot decide it; keep the limits (10 and 24), which still fail the copies at 29 and 35 times. The three other timing tests (names.rs: ten_thousand_scalars, ten_thousand_chained_scalars, a_thousand_sections_of_ten) may measure the same way: read them. The Test job's own run of the crate passed the same commit, so the failure is the Validation job's slower, busier run"
+    acceptance: "The test measures against both ends of its own run (or repeats), a test that a slow-then-fast run fails nothing, and one that takes the copies' 29 times still fails; coverage stays 100%"
+    model: "Sonnet 5.5, medium: a measurement to make robust without loosening what it holds"
 
 done:
   - id: E-MCP-REGISTRY-PUBLISH
