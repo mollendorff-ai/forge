@@ -32,6 +32,13 @@ backlog:
     how: "A .claude-plugin/marketplace.json in this repository and a plugin whose skill is skills/forge-modelling itself, not a copy (a plugin source path, or the skill moved under the plugin with the guide's links and the skill test following it). Not an .mcp.json at the repository's root, which every Claude Code session working on Forge would load. Decide what the plugin does when forge is missing (its description and the skill's install line say so; a hook that downloads a binary unasked is what a permission check is there to refuse), its version against Cargo.toml in validation/repo's metadata checks, and an ADR. Then file with the manual lane the guide's two lines (/plugin marketplace add mollendorff-ai/forge, /plugin install), and with the maintainer the submission to Anthropic's plugin directory"
     acceptance: "In an empty HOME with forge installed, claude plugin marketplace add mollendorff-ai/forge and claude plugin install give the skill and a connected forge server; a test holds the plugin's version and skill path"
     model: "Sonnet 5.5, medium: a small manifest, with one choice (what happens without the binary) that deserves its ADR"
+  - id: F-UNCERTAIN-NESTED-AND-WRAPPED
+    title: "The refusal and --plan agree on what is uncertain: an include's include, and a distribution inside a formula"
+    why: "Found 2026-12-03 by the review of F-REFUSE-INCLUDED-UNCERTAIN, both older than it. (1) refuse_distributions and plan_of (parse_distributions_from_model) read the main model's includes one level deep, while the calculator calculates an include's own includes: an MC.* input two includes down is neither refused nor planned, and fails as an unknown function. (2) The refusal flags any formula containing MC., but plan_of plans only one that starts with MC.: =MAX(MC.Normal(2, 1), 0) is refused with 'or --plan', and --plan then fails as an unknown function"
+    how: "One walk of the model and its includes, recursive, naming @a.@b.name or as set_input reads it, shared by the refusal and plan_of; and one test of what is uncertain. For (2) decide: refuse a distribution inside a formula saying --plan cannot plan it (only forge simulate can), or plan it"
+    acceptance: "A model whose include's include has an MC.* input is refused naming it and runs with --plan; =MAX(MC.Normal(2, 1), 0) gets an answer or a refusal that names a command that runs it"
+    model: "Sonnet 5.5, medium: one walk shared by two checks, with a small decision for (2)"
+
 done:
   - id: F-REFUSE-INCLUDED-UNCERTAIN
     title: "The refusal of an uncertain model sees the MC.* inputs of its included files"

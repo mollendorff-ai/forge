@@ -830,5 +830,13 @@ scenarios:
         assert_eq!(plan.scalars["outputs.cost"], Some(20.0));
         let dear = super::super::calculate_core(&file, true, Some("dear_flour")).unwrap();
         assert_eq!(dear.scalars["outputs.cost"], Some(30.0));
+        // compare: the scenario fixes it, and the model as it is is refused
+        let scenario = ["dear_flour".to_string()];
+        assert!(super::super::compare_core(&file, &scenario, false).is_ok());
+        let none = super::super::compare_core(&file, &[], false);
+        assert!(
+            none.is_err_and(|e| e.to_string().contains("@costs.ingredients.flour")),
+            "compare over no scenario"
+        );
     }
 }
