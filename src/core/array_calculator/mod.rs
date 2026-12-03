@@ -1075,8 +1075,11 @@ mod tests {
         /// between. A debug build, where the same loop is slower too, took 0.9
         /// and 3.5 times it (measured 2026-11-20; release 3.4 and 11.8), so
         /// the limits hold in every build, the coverage run's included.
-        fn in_time(took: Duration, times: u32, what: &str) {
-            let one = one_search_per_row();
+        fn in_time(before: Duration, took: Duration, times: u32, what: &str) {
+            // The slower of the loop timed before the runs and after them: a
+            // busy machine that slows the runs and then clears must not tighten
+            // the limit
+            let one = before.max(one_search_per_row());
             assert!(
                 took < one * times,
                 "16,000 rows of {what} took {took:?}, more than {times} times the {one:?} of one plain search of the column"
@@ -1095,9 +1098,10 @@ mod tests {
             (0..RUNS).map(|_| time()).min().unwrap_or_default()
         }
 
-        /// The fastest time of `calculate_core` over the model, and the results of
-        /// `q.r`.
-        fn run(formula: &str) -> (Duration, Vec<f64>) {
+        /// The fastest time of `calculate_core` over the model, the plain loop
+        /// timed before it, and the results of `q.r`.
+        fn run(formula: &str) -> (Duration, Duration, Vec<f64>) {
+            let before = one_search_per_row();
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("lookup.yaml");
             std::fs::write(&path, model(formula)).unwrap();
@@ -1112,14 +1116,15 @@ mod tests {
                     .collect();
                 took
             });
-            (took, values)
+            (before, took, values)
         }
 
         #[test]
         fn the_fastest_run_decides_and_a_run_slow_every_time_is_slow() {
             let secs = Duration::from_secs;
-            let mut runs = [secs(9), secs(1), secs(5)].into_iter();
-            assert_eq!(fastest(|| runs.next().unwrap()), secs(1));
+            // One slow run, then every other run fast
+            let mut runs = std::iter::once(secs(9)).chain(std::iter::repeat(secs(1)));
+            assert_eq!(fastest(|| runs.next().unwrap_or_default()), secs(1));
             assert_eq!(fastest(|| secs(29)), secs(29));
         }
 
@@ -1132,16 +1137,16 @@ mod tests {
 
         #[test]
         fn sixteen_thousand_rows_of_index_match_calculate_in_time() {
-            let (took, values) = run("=INDEX(d.v, MATCH(k, d.k, 0))");
-            in_time(took, 10, "INDEX/MATCH");
+            let (before, took, values) = run("=INDEX(d.v, MATCH(k, d.k, 0))");
+            in_time(before, took, 10, "INDEX/MATCH");
             assert_eq!(values, expected());
         }
 
         #[test]
         fn sixteen_thousand_rows_of_sumif_calculate_in_time() {
             // SUMIF reads its ranges another way (collect_values_as_vec)
-            let (took, values) = run("=SUMIF(d.k, k, d.v)");
-            in_time(took, 24, "SUMIF");
+            let (before, took, values) = run("=SUMIF(d.k, k, d.v)");
+            in_time(before, took, 24, "SUMIF");
             assert_eq!(values, expected());
         }
     }
