@@ -1,0 +1,251 @@
+# Forge's YAML, one kind of model at a time
+
+Read this when you write a model. Each kind of question has a short model below that `forge` calculates as shown, and the command that answers it. Copy the closest one and change it; do not guess at the format. Every model here is run by Forge's own tests, so each one is right for the Forge of the same release.
+
+The rules every model keeps (step 2 of the skill):
+
+- `_forge_version` is the model's format, not Forge's version. Each model below names the lowest format it needs; a later one works too.
+- In a group of scalars a formula is `{formula: "=..."}`; an input is a plain number.
+- In a table every column has the same length, and a column formula is a bare `"=..."` calculated row by row.
+- Write full names, `group.name`. A scalar reduces a column by naming its table: `=SUM(months.cash)`.
+
+With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. `forge_schema` gives a format's JSON Schema, and `forge_functions` the 204 functions.
+
+## Which model for which question
+
+| The question | Write | Run | A full example |
+| --- | --- | --- | --- |
+| How much, what is left, which pays more at plan | [Scalars and a table](#scalars-and-a-table) | `forge calculate` | [starter](https://github.com/mollendorff-ai/forge/blob/main/examples/starter.yaml) |
+| Month by month, a balance carried forward | [A period column](#month-by-month) | `forge calculate` | [monthly_plan.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/periods/monthly_plan.yaml) |
+| How many to break even, what it takes to reach a target | [Any model](#break-even-and-a-target) | `forge break-even`, `forge goal-seek` | [food_truck.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/food_truck.yaml) |
+| How likely, what range, the plan against the average | [Uncertain inputs](#how-likely) | `forge simulate` | [mortgage_or_tfsa.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa.yaml), [job_offer.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/job_offer.yaml) |
+| A few named futures, each with its odds | [Scenarios](#a-few-futures) | `forge scenarios` | [scenarios.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/scenarios.yaml) |
+| Accept or refuse, choices made in turn | [A decision tree](#choices-made-in-turn) | `forge decision-tree` | [settlement.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/settlement.yaml) |
+| Which option, when the inputs are uncertain, and what knowing first is worth | [A decision](#which-option) | `forge simulate` | [mortgage_or_tfsa_decision.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa_decision.yaml) |
+| What a rival does in reply | [A game](#a-rivals-reply) | `forge game` | [price_cut.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/price_cut.yaml) |
+
+After `install.sh --examples` the examples are in `forge-examples/` (`forge-examples/questions/settlement.yaml`); `forge examples <name>` prints the ones it lists.
+
+## Scalars and a table
+
+Step 2 of the skill: a group of scalars (`inputs`, `year`) and a table (`products`), format 5.1.0.
+
+## Month by month
+
+A period column gives the rows (format 5.2.0), and `PREV(column, first)` reads the row above, with `first` for the first row.
+
+```yaml
+# cash.yaml
+_forge_version: "5.2.0"
+
+inputs:
+  opening_cash: 5000
+  monthly_rent: 1200
+
+months:
+  month: {start: 2027-01, count: 6, unit: month}
+  takings: [900, 1100, 1300, 1500, 1700, 1900]
+  net: "=takings - inputs.monthly_rent"
+  cash: "=PREV(cash, inputs.opening_cash) + net"
+
+half_year:
+  lowest_cash: {formula: "=MIN(months.cash)"}
+```
+
+```text
+$ forge calculate cash.yaml --dry-run
+      cash = [4700, 4600, 4700, 5000, 5500, 6200]
+      half_year.lowest_cash = 4600
+```
+
+The unit is `day`, `week`, `month`, `quarter` or `year`. A column of numbers has one value for each period.
+
+## Break-even and a target
+
+No section: the model is any model, and the command names the result and the input to move.
+
+```yaml
+# launch.yaml
+_forge_version: "5.1.0"
+
+inputs:
+  price: 25
+  units: 1000
+  fixed_costs: 20000
+
+year:
+  profit: {formula: "=inputs.units * inputs.price - inputs.fixed_costs"}
+
+scenarios:
+  slow:
+    probability: 0.3
+    scalars: {inputs.units: 600}
+  plan:
+    probability: 0.5
+    scalars: {}
+  fast:
+    probability: 0.2
+    scalars: {inputs.units: 1500}
+```
+
+```text
+$ forge break-even launch.yaml --output year.profit --vary inputs.units --min 0 --max 5000
+   inputs.units = 800.00 (800.000000745058) → year.profit = 0.000019
+```
+
+`forge goal-seek` finds the input that gives a target other than zero (`forge goal-seek --help`). On a model with uncertain inputs, add `--plan` to seek at the plan.
+
+## A few futures
+
+`scenarios:` (format 5.1.0) names each future, its probability and the inputs it changes, as `launch.yaml` above does. The probabilities add up to 1.
+
+```text
+$ forge scenarios launch.yaml
+   slow (p=30%):
+      year.profit: -5,000.00
+   Expected Values (probability-weighted):
+      year.profit: 4,500.00   (range -5,000.00 to 17,500.00, P(>0) = 70%)
+```
+
+## How likely
+
+An uncertain input is a formula of an `MC.` distribution, with its plan figure as `value:`, and `monte_carlo:` names the results to report (format 5.1.0).
+
+```yaml
+# risk.yaml
+_forge_version: "5.1.0"
+
+inputs:
+  units: {formula: "=MC.Triangular(800, 1000, 1300)", value: 1000}
+  price: 25
+  fixed_costs: 24000
+
+year:
+  profit: {formula: "=inputs.units * inputs.price - inputs.fixed_costs"}
+
+monte_carlo:
+  iterations: 10000
+  seed: 42
+  outputs:
+    - variable: year.profit
+      percentiles: [10, 50, 90]
+      threshold: "> 0"
+```
+
+```text
+$ forge simulate risk.yaml
+         Mean:      1,833.33
+         At plan:   1,000.00  (each uncertain input at its plan value)
+         P(year.profit > 0) = 74.40%
+```
+
+The distributions: `MC.Normal(mean, sd)`, `MC.Triangular(min, mode, max)`, `MC.Uniform(min, max)`, `MC.PERT(min, mode, max)`, `MC.Lognormal(mean, sd)` and `MC.Discrete` (`forge functions`). Report the plan and the mean both: they differ. `forge calculate` refuses such a model; `forge calculate --plan` calculates it at its plan.
+
+## Choices made in turn
+
+A `decision_tree:` (format 5.1.0) has a `root` and `nodes`, each a `decision` or a `chance`. A branch ends in a `value:` or goes on with `next:`; a `cost:` is paid on the way. The branches of a chance node have probabilities that add up to 1.
+
+```yaml
+# offer.yaml
+_forge_version: "5.1.0"
+
+decision_tree:
+  name: Settle or go to court
+  root:
+    type: decision
+    name: The offer
+    branches:
+      accept:
+        value: 40000
+      refuse:
+        cost: 10000
+        next: verdict
+  nodes:
+    verdict:
+      type: chance
+      name: The trial
+      branches:
+        win:
+          probability: 0.6
+          value: 80000
+        lose:
+          probability: 0.4
+          value: 0
+```
+
+```text
+$ forge decision-tree offer.yaml --vary verdict.win
+         accept $40,000.00  ← chosen
+         refuse $38,000.00
+      At "root": choose "accept" up to 62.50%, "refuse" above
+```
+
+Forge rolls each choice back at every node. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars.
+
+## Which option
+
+A `decision:` (format 5.7.0) names the result to `maximize:` or `minimize:` and two to twenty `options:`, each setting inputs in `scalars:` (`{}` keeps the model as it is). With uncertain inputs, `forge simulate` gives each option's mean, the best, and what it is worth to know each input before choosing.
+
+```yaml
+# choose.yaml
+_forge_version: "5.7.0"
+
+inputs:
+  demand: {formula: "=MC.Normal(1000, 300)", value: 1000}
+  build_big: 0
+
+year:
+  capacity: {formula: "=IF(inputs.build_big = 1, 1500, 900)"}
+  fixed_costs: {formula: "=IF(inputs.build_big = 1, 18000, 9000)"}
+  sold: {formula: "=MIN(inputs.demand, year.capacity)"}
+  profit: {formula: "=year.sold * 20 - year.fixed_costs"}
+
+monte_carlo:
+  iterations: 10000
+  seed: 42
+  outputs:
+    - variable: year.profit
+      percentiles: [10, 50, 90]
+
+decision:
+  maximize: year.profit
+  options:
+    small:
+      scalars: {}
+    big:
+      scalars: {inputs.build_big: 1}
+```
+
+```text
+$ forge simulate choose.yaml
+         small  7,474.62  best in 87.8% of runs
+         big    1,881.08  best in 12.2% of runs
+         inputs.demand  about 234
+```
+
+## A rival's reply
+
+A game (format 5.5.0) is a payoff table under `games:`: the players, their strategies, and for each strategy of the row's player its payoff against each of the other's. With `symmetric: true` both players have the same table.
+
+```yaml
+# rivals.yaml
+_forge_version: "5.5.0"
+
+games:
+  price_war:
+    players: [us, them]
+    strategies: [hold, cut]
+    symmetric: true
+    payoffs:
+      hold: {hold: 10, cut: 2}
+      cut: {hold: 12, cut: 4}
+```
+
+```text
+$ forge game rivals.yaml
+      us: hold is dominated by cut
+   1 equilibrium:
+         us: cut (payoff 4.00)
+```
+
+A payoff may be a formula of the model's inputs (`=3 - c`). `forge templates` lists the other kinds of game (many players, a tournament, a population), and `forge edit model.yaml --insert game_of_two=duel` adds one.

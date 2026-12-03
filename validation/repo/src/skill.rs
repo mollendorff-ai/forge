@@ -28,6 +28,10 @@ use serde_json::Value;
 /// The skill, by its path from the top
 pub const SKILL: &str = "skills/forge-modelling/SKILL.md";
 
+/// The skill's reference of the model file, a short model for each kind of
+/// question, which an agent reads when it writes one
+pub const YAML_REFERENCE: &str = "skills/forge-modelling/references/yaml.md";
+
 /// The frontmatter fields the specification defines
 pub const FIELDS: [&str; 6] = [
     "name",
@@ -322,6 +326,29 @@ mod tests {
     }
 
     /// A tool's answer as JSON, after checking it did not fail.
+    #[test]
+    fn each_model_of_the_yaml_reference_gives_what_it_shows() {
+        let page = [YAML_REFERENCE.to_string()];
+        assert_eq!(
+            crate::guide::wrong_pages_of(&page, &crate::read),
+            Vec::<String>::new()
+        );
+        let doc = crate::read(YAML_REFERENCE);
+        let (_dir, path) = crate::guide::page_folder();
+        let mut run = |args: &[String]| crate::forge_in(&path, args);
+        let ran = crate::guide::check_commands(YAML_REFERENCE, &doc, &mut run, &path);
+        assert!(ran.is_ok(), "{ran:?}");
+        let (checked, _) = ran.unwrap_or_default();
+        assert_eq!(checked.written, 6);
+        assert_eq!(checked.commands, 7);
+        assert!(checked.lines >= 18, "{checked:?}");
+    }
+
+    #[test]
+    fn the_skill_sends_an_agent_to_the_yaml_reference() {
+        assert!(crate::read(SKILL).contains("(references/yaml.md)"));
+    }
+
     fn answer(s: &mut Session, tool: &str, arguments: &Value) -> Value {
         let answer = s.call(tool, arguments);
         assert!(!answer.failed, "{tool}: {}", answer.text);

@@ -39,6 +39,25 @@ backlog:
     acceptance: "A model whose include's include has an MC.* input is refused naming it and runs with --plan; =MAX(MC.Normal(2, 1), 0) gets an answer or a refusal that names a command that runs it"
     model: "Sonnet 5.5, medium: one walk shared by two checks, with a small decision for (2)"
 
+  - id: F-MCP-REFERENCE
+    title: "forge mcp serves the skill's short models of each kind, for an agent with the server alone"
+    why: "Filed 2026-12-03 by the manual lane (M-YAML-REFERENCE). The skill now has references/yaml.md, a short model for each kind of question with the command that answers it, run by validation/repo; an agent that reaches Forge through the MCP Registry has the server and not the skill, so it has forge_schema (43 KB for 5.7.0) and forge_examples, whose list has no example of examples/questions/. The maintainer saw an agent of another company (Grok) write its YAML by trial and error. The tool list is near its ceiling (the_tool_list_stays_short, 28,000 bytes), and MCP resources and prompts are not counted in it"
+    how: "Decide in an ADR how the server offers it: MCP resources (the reference, each example, each format's schema, read from the files the binary embeds) and a prompt that carries the skill's steps, or forge_examples taking the examples of questions and a reference name. The server's instructions say to read it before writing a first model. The text served is the skill's file itself, not a copy, so validation/repo's check covers both"
+    acceptance: "A client that lists resources (or calls forge_examples) gets the reference and the question examples from forge mcp; a test holds that what it serves is the skill's file byte for byte"
+    model: "Sonnet 5.5, medium: an ADR's choice between resources and a tool's argument, then plumbing"
+  - id: F-SCHEMA-SUMMARY
+    title: "A short view of a model format: each section, its keys and one line on each"
+    why: "Filed 2026-12-03 by the manual lane (M-YAML-REFERENCE). forge schema and forge_schema give the JSON Schema, 43 KB for 5.7.0: too long for an agent to read before writing a first model, and it cannot say that a formula is {formula: \"=...\"} in a group of scalars and a bare \"=...\" in a table"
+    how: "forge schema --summary (and forge_schema with summary), generated from the schema so it cannot drift: the top-level sections, their keys, which are required, and the format each needs; the two forms of a formula said once"
+    acceptance: "The summary of 5.7.0 is under about 4 KB and names every top-level section of the schema; a test generates it from the schema and fails on a section left out"
+    model: "Sonnet 5.5, medium: a generator over the schema with a test"
+  - id: F-ERRORS-SHOW-FIX
+    title: "The commonest errors of a first model show the YAML that is right"
+    why: "Filed 2026-12-03 by the manual lane (M-YAML-REFERENCE). An agent of another company (Grok) trying Forge for the first time worked by trial and error. Errors name the problem ('is a formula in a group of scalars', 'Did you mean'), but the one that shows the right line ends the trial at once"
+    how: "For a bare formula in a group of scalars, {formula:} in a table, a missing _forge_version, columns of different lengths, a section that needs a later format, and an MC. model given to forge calculate: the message gives the line as it should be written, with the model's own name. Find which errors agents meet first from M-AGENT-OTHER-MODEL's runs if it has run"
+    acceptance: "Each of those errors, from forge calculate and from forge_calculate, carries a corrected line that, written in, calculates; a test per error"
+    model: "Sonnet 5.5, medium: several messages, each with its test"
+
 done:
   - id: F-REFUSE-INCLUDED-UNCERTAIN
     title: "The refusal of an uncertain model sees the MC.* inputs of its included files"
