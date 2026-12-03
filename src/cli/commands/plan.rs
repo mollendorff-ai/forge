@@ -793,4 +793,50 @@ scenarios:
         let other = left_by(ForgeError::Validation("no".to_string()), Some("low"));
         assert_eq!(other.to_string(), "Validation error: no");
     }
+
+    /// An uncertain input of an included file is refused by its
+    /// `@namespace.name`, planned with --plan, and fixed by a scenario that
+    /// sets it (roadmap F-REFUSE-INCLUDED-UNCERTAIN): flour at 2, 3 or a draw
+    #[test]
+    fn an_included_uncertain_input_is_refused_planned_or_fixed() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("costs.yaml"),
+            "_forge_version: \"5.1.0\"\ningredients:\n  flour:\n    value: 2\n    formula: \"=MC.Triangular(1, 2, 4)\"\n",
+        )
+        .unwrap();
+        let file = dir.path().join("bakery.yaml");
+        std::fs::write(
+            &file,
+            "_forge_version: \"5.1.0\"\n_includes:\n  - file: costs.yaml\n    as: costs\nassumptions:\n  dozens:\n    value: 10\noutputs:\n  cost:\n    formula: \"=assumptions.dozens * @costs.ingredients.flour\"\nscenarios:\n  dear_flour:\n    scalars:\n      \"@costs.ingredients.flour\": 3\n",
+        )
+        .unwrap();
+        let refused = super::super::calculate_core(&file, true, None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains(
+                "@costs.ingredients.flour use MC.* distributions, which calculate cannot evaluate"
+            ),
+            "{refused}"
+        );
+        assert!(refused.contains("forge calculate --plan"), "{refused}");
+        let what_if = crate::cli::tornado_core(&file, None, false)
+            .map(drop)
+            .unwrap_err()
+            .to_string();
+        assert!(what_if.contains("@costs.ingredients.flour"), "{what_if}");
+        let plan = calculate_plan_core(&file, None).unwrap();
+        assert_eq!(plan.scalars["outputs.cost"], Some(20.0));
+        let dear = super::super::calculate_core(&file, true, Some("dear_flour")).unwrap();
+        assert_eq!(dear.scalars["outputs.cost"], Some(30.0));
+        // compare: the scenario fixes it, and the model as it is is refused
+        let scenario = ["dear_flour".to_string()];
+        assert!(super::super::compare_core(&file, &scenario, false).is_ok());
+        let none = super::super::compare_core(&file, &[], false);
+        assert!(
+            none.is_err_and(|e| e.to_string().contains("@costs.ingredients.flour")),
+            "compare over no scenario"
+        );
+    }
 }
