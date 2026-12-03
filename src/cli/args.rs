@@ -107,7 +107,9 @@ model.yaml.bak. Use --dry-run to preview changes without modifying files.
 
 Nothing is written under --scenario (a scenario states its results under its
 expect:, which forge validate checks) or --plan, which calculates an uncertain
-model (MC.* inputs) with each uncertain input at its plan figure.
+model (MC.* inputs) with each uncertain input at its plan figure. Without
+--plan an uncertain model is refused, unless the --scenario sets every one
+of its uncertain inputs: nothing is then left to draw.
 
 A WRITE-UP (a .md file, ADR-085): each number is a link to the result it is,
   and calculate writes Forge's number in the link's own format (decimals, ','

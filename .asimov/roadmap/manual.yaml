@@ -45,6 +45,11 @@ backlog:
     how: "After that release, read https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge: it lists the release's version. If it does, drop the hand publish from any list that has it, and add the registry to where docs/guide/ai.md and the README say Forge can be found, with an install line that works in a fresh container. If the entry is missing, the engine lane's job log says why: tell that lane"
     acceptance: "The pages that say where Forge is listed name the registry, or a note says why they do not; no page asks for a hand publish"
     model: "Sonnet 5.5, low: a listing to read and a line or two of text"
+  - id: M-SCENARIO-NO-PLAN
+    title: "price_cut.yaml's header and examples/questions/README.md drop --plan from --scenario fickle_customers"
+    why: "Filed 2026-12-03 by the features lane (F-SCENARIO-FIXES-UNCERTAIN): a scenario that sets every uncertain input now runs without --plan, so forge game questions/price_cut.yaml --scenario fickle_customers runs as it is and prints what it printed with --plan. The header (examples/questions/price_cut.yaml line 5) and the README's command (line 25) still add --plan, which is no longer needed"
+    how: "Drop --plan from the two --scenario fickle_customers commands, once a release carries the change; say in the guide's page on --plan that a scenario setting every uncertain input needs none, if it says when --plan is needed"
+    model: "Sonnet 5.5, low: two lines and a sentence"
 
 done:
   - id: M-RECEIPTS-GUIDE

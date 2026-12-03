@@ -137,17 +137,18 @@ impl ScenarioEngine {
         })
     }
 
-    /// Run a single scenario
+    /// The base model with `scenario`'s overrides applied, not yet
+    /// calculated: what [`Self::run_scenario`] calculates, and what
+    /// `forge scenarios` checks for an input left uncertain.
     ///
     /// # Errors
     ///
-    /// Returns an error if the model calculation fails for this scenario.
-    pub fn run_scenario(
+    /// Returns an error if an override names no input or does not apply.
+    pub fn scenario_model(
         &self,
         name: &str,
         scenario: &ScenarioDefinition,
-    ) -> Result<ScenarioResult, String> {
-        // Clone the base model
+    ) -> Result<ParsedModel, String> {
         let mut model = self.base_model.clone();
 
         // Apply scenario overrides (resolving grouped names like "rate" → "assumptions.rate",
@@ -168,6 +169,20 @@ impl ScenarioEngine {
             };
             applied.map_err(|e| format!("Scenario '{name}': {e}"))?;
         }
+        Ok(model)
+    }
+
+    /// Run a single scenario
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the model calculation fails for this scenario.
+    pub fn run_scenario(
+        &self,
+        name: &str,
+        scenario: &ScenarioDefinition,
+    ) -> Result<ScenarioResult, String> {
+        let model = self.scenario_model(name, scenario)?;
 
         // Calculate the model
         let calculator = ArrayCalculator::new(model);

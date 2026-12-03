@@ -7,7 +7,6 @@
 //! row per scenario when that needs fewer blocks (long scenario names). The
 //! numbers follow `forge report`'s rule, and so do the formats.
 
-use super::apply_scenario;
 use super::report::{
     csv_text, display_number, display_whole, markdown_text, shown_input, ReportFormat,
 };
@@ -447,8 +446,12 @@ pub fn compare_core(
     scenarios: &[String],
     plan: bool,
 ) -> ForgeResult<crate::cli::commands::results::ComparisonResult> {
-    let mut base_model = parser::parse_model(file)?;
-    crate::cli::commands::plan::at_plan_or_refused(&mut base_model, plan, "compare")?;
+    let base_model = parser::parse_model(file)?;
+    // With no scenario to apply, the model is compared as it is: refused if
+    // uncertain, as each scenario's model is below when it leaves an input
+    if scenarios.is_empty() {
+        crate::cli::commands::plan::at_plan_or_refused(&mut base_model.clone(), plan, "compare")?;
+    }
 
     for scenario_name in scenarios {
         if !base_model.scenarios.contains_key(scenario_name) {
@@ -463,7 +466,12 @@ pub fn compare_core(
     let mut results: Vec<(String, crate::types::ParsedModel)> = Vec::new();
     for scenario_name in scenarios {
         let mut model = base_model.clone();
-        apply_scenario(&mut model, scenario_name)?;
+        crate::cli::commands::plan::under_scenario(
+            &mut model,
+            Some(scenario_name),
+            plan,
+            "compare",
+        )?;
         let calculator = ArrayCalculator::new(model);
         let calculated = calculator.calculate_all()?;
         results.push((scenario_name.clone(), calculated));

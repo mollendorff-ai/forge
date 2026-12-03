@@ -64,8 +64,9 @@ pub fn set_at_plan(model: &mut ParsedModel) -> ForgeResult<BTreeMap<String, f64>
 /// (ADR-076, addendum of 2026-11-26), and without it, refused if it has an
 /// uncertain input, the refusal naming `--plan`.
 ///
-/// A scenario applied after this sets an uncertain input to its own number,
-/// as [`calculate_plan_core`] lets it, which applies the scenario first.
+/// A command with a scenario calls [`under_scenario`], which applies it
+/// first, as [`calculate_plan_core`] does, so that an uncertain input the
+/// scenario sets is a number and is neither refused nor planned.
 ///
 /// # Errors
 ///
@@ -80,6 +81,42 @@ pub(super) fn at_plan_or_refused(
         set_at_plan(model).map(drop)
     } else {
         super::reject_distributions_in(model, command)
+    }
+}
+
+/// `model` under `scenario`, made ready for `command`: the scenario applied
+/// first, so that an uncertain input it sets is a number and nothing is left
+/// to draw for it, then [`at_plan_or_refused`] for what is still uncertain
+/// (roadmap F-SCENARIO-FIXES-UNCERTAIN). With `plan` the answer is the same,
+/// since a scenario's own number wins over a plan figure either way.
+///
+/// # Errors
+///
+/// Returns an error if the scenario does not exist or does not apply, a
+/// distribution does not parse, or, without `plan`, an input is still
+/// uncertain under the scenario: the refusal then says the scenario leaves it.
+pub(super) fn under_scenario(
+    model: &mut ParsedModel,
+    scenario: Option<&str>,
+    plan: bool,
+    command: &str,
+) -> ForgeResult<()> {
+    if let Some(name) = scenario {
+        apply_scenario(model, name)?;
+    }
+    at_plan_or_refused(model, plan, command).map_err(|e| left_by(e, scenario))
+}
+
+/// A refusal under `scenario` that says the scenario does not set what is
+/// left uncertain; any other error as it is.
+pub(super) fn left_by(error: ForgeError, scenario: Option<&str>) -> ForgeError {
+    match (error, scenario) {
+        (ForgeError::Validation(text), Some(name)) if text.contains("MC.* distributions") => {
+            ForgeError::Validation(format!(
+                "Under scenario '{name}', which does not set them: {text}"
+            ))
+        },
+        (error, _) => error,
     }
 }
 
@@ -632,5 +669,128 @@ scenarios:
         let (result, _) =
             capture(|c| super::super::calculate(c, missing, false, false, None, true));
         assert_eq!(result.unwrap_err().to_string(), core);
+    }
+
+    /// LAUNCH written to a file, with `low` and `high` also setting the
+    /// price when `price_too`, so that every weighted scenario fixes it
+    fn launch_file(dir: &tempfile::TempDir, price_too: bool) -> String {
+        let text = if price_too {
+            LAUNCH
+                .replace(
+                    "      assumptions.units: 50\n",
+                    "      assumptions.units: 50\n      assumptions.price: 18\n",
+                )
+                .replace(
+                    "      assumptions.units: 150\n",
+                    "      assumptions.units: 150\n      assumptions.price: 22\n",
+                )
+        } else {
+            LAUNCH.to_string()
+        };
+        let path = dir.path().join("launch.yaml");
+        std::fs::write(&path, text).expect("model written");
+        path.to_string_lossy().to_string()
+    }
+
+    /// What `forge <args>` prints, without the AT PLAN banner and blank lines
+    fn printed(args: &[&str]) -> String {
+        crate::cli::forge(args)
+            .printed()
+            .lines()
+            .filter(|line| !line.contains("AT PLAN") && !line.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// A scenario that sets every uncertain input leaves nothing to draw:
+    /// calculate, game, compare and scenarios run under it without --plan,
+    /// and give what they give with it (roadmap F-SCENARIO-FIXES-UNCERTAIN)
+    #[test]
+    fn a_scenario_that_sets_every_uncertain_input_needs_no_plan() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = launch_file(&dir, true);
+        let commands: [&[&str]; 2] = [
+            &["compare", &file, "--scenarios", "dear,low"],
+            &["scenarios", &file],
+        ];
+        for args in commands {
+            let ran = crate::cli::forge(args);
+            assert_eq!(ran.code, 0, "{args:?}: {ran:?}");
+            let with_plan: Vec<&str> = args.iter().copied().chain(["--plan"]).collect();
+            assert_eq!(printed(args), printed(&with_plan), "{args:?}");
+        }
+        // The price is 30 under dear: profit 30 x 100, as at plan
+        let dear = crate::cli::calculate_core(Path::new(&file), true, Some("dear")).unwrap();
+        assert_eq!(dear.scalars["outputs.profit"], Some(3000.0), "{dear:?}");
+        let at_plan = calculate_plan_core(Path::new(&file), Some("dear")).unwrap();
+        assert_eq!(dear.scalars, at_plan.scalars);
+        // The weighted scenarios: 18 x 50 and 22 x 150, half each; the
+        // price, a draw in the file, is no output, and all is as at plan
+        let weighed = crate::cli::scenarios_core(Path::new(&file), None, false).unwrap();
+        assert_eq!(
+            weighed.expected_values["outputs.profit"].to_bits(),
+            2100.0_f64.to_bits(),
+            "{weighed:?}"
+        );
+        assert!(
+            !weighed.ranges.contains_key("assumptions.price"),
+            "{weighed:?}"
+        );
+        let at_plan = crate::cli::scenarios_core(Path::new(&file), None, true).unwrap();
+        assert_eq!(weighed.to_json().ok(), at_plan.to_json().ok());
+        // The game of price_cut.yaml under a scenario that sets its one
+        // uncertain input
+        let street = example("questions/price_cut.yaml");
+        let street = street.to_string_lossy();
+        let game = ["game", street.as_ref(), "--scenario", "fickle_customers"];
+        assert_eq!(crate::cli::forge(&game).code, 0);
+        assert_eq!(
+            printed(&game),
+            printed(&[game.as_slice(), &["--plan"]].concat())
+        );
+    }
+
+    /// A scenario that leaves an uncertain input is refused without --plan,
+    /// saying which scenario leaves which input
+    #[test]
+    fn a_scenario_that_leaves_an_uncertain_input_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = launch_file(&dir, false);
+        let commands: [&[&str]; 3] = [
+            &["calculate", &file, "--scenario", "low", "--dry-run"],
+            &["compare", &file, "--scenarios", "dear,low"],
+            &["scenarios", &file],
+        ];
+        for args in commands {
+            let ran = crate::cli::forge(args);
+            assert_eq!(ran.code, 1, "{args:?}: {ran:?}");
+            assert!(
+                ran.err.contains(
+                    "Under scenario 'low', which does not set them: assumptions.price use MC.*"
+                ),
+                "{args:?}: {}",
+                ran.err
+            );
+            let with_plan: Vec<&str> = args.iter().copied().chain(["--plan"]).collect();
+            assert_eq!(crate::cli::forge(&with_plan).code, 0, "{with_plan:?}");
+        }
+        // Compared over no scenario, the model is refused as it is
+        let none = crate::cli::compare_core(Path::new(&file), &[], false);
+        assert!(
+            none.is_err_and(|e| e.to_string().contains("assumptions.price use MC.*")),
+            "compare over no scenario"
+        );
+        assert!(crate::cli::compare_core(Path::new(&file), &[], true).is_ok());
+        // Without a scenario, the refusal is as it was
+        let ran = crate::cli::forge(&["calculate", &file, "--dry-run"]);
+        assert!(
+            ran.err
+                .contains("Error: Validation error: assumptions.price use"),
+            "{}",
+            ran.err
+        );
+        // An error that is not a refusal is passed on as it is
+        let other = left_by(ForgeError::Validation("no".to_string()), Some("low"));
+        assert_eq!(other.to_string(), "Validation error: no");
     }
 }

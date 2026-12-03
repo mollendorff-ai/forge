@@ -47,7 +47,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_calculate",
-        description = "Calculate a model's formulas; unless dry_run, writes each result next to its formula (comments kept). An uncertain model (MC.* inputs) is refused unless plan (each at its plan figure; writes nothing). A write-up (markdown, or a .md file_path) writes each number as a link to its result, [?](m.yaml#name): answers it filled in by Forge (filled), and writes the file unless dry_run."
+        description = "Calculate a model's formulas; unless dry_run, writes each result next to its formula (comments kept). An uncertain model (MC.* inputs a scenario leaves) is refused unless plan (at plan figures; writes nothing). A write-up (markdown, or a .md file_path) writes each number as a link to its result, [?](m.yaml#name): answers it filled in by Forge (filled), and writes the file unless dry_run."
     )]
     pub(super) fn calculate(
         &self,

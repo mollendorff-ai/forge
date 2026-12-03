@@ -244,12 +244,11 @@ pub fn calculate_core(
 ) -> ForgeResult<results::CalculationResult> {
     let mut model = parser::parse_model(file)?;
     let read = model_read(&model);
-    reject_distributions(&model)?;
-
-    // Apply scenario overrides if specified
+    // The scenario first: an uncertain input it sets is no longer uncertain
     if let Some(scenario_name) = scenario {
         apply_scenario(&mut model, scenario_name)?;
     }
+    reject_distributions(&model).map_err(|e| plan::left_by(e, scenario))?;
     calculated(
         file,
         model,

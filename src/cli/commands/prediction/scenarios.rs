@@ -71,30 +71,53 @@ pub fn scenarios_core(
     }
 
     let mut model = parser::parse_model(file)?;
-    // Said after the scenarios are checked: a model with no scenario to weigh
-    // is told that first, as Studio's Analyze card explains it (ADR-076).
-    // At plan, an uncertain input is no output: it is set, not calculated
-    let distributions =
-        crate::cli::commands::plan::at_plan_or_refused(&mut model, plan, "scenarios");
+    // At plan, an uncertain input is set, not calculated: no output. Without
+    // plan, each scenario must set every uncertain input (checked below), and
+    // an input that is a draw in the file is no output either, so that the
+    // answer is the one at plan.
+    let distributions = if plan {
+        crate::cli::commands::plan::at_plan_or_refused(&mut model, plan, "scenarios")
+    } else {
+        Ok(())
+    };
 
     // Report every calculated scalar (the ones with a formula) as an output,
     // so the probability of a positive result and the range are filled in.
     let outputs: Vec<String> = model
         .scalars
         .iter()
-        .filter(|(_, v)| v.formula.is_some())
+        .filter(|(_, v)| v.formula.as_deref().is_some_and(|f| !f.contains("MC.")))
         .map(|(name, _)| name.clone())
         .collect();
     let engine = ScenarioEngine::new(config, model)
         .map_err(ForgeError::Validation)?
         .with_outputs(outputs);
+    // Said after the scenarios are checked: a model with no scenario to weigh
+    // is told that first, as Studio's Analyze card explains it (ADR-076).
     distributions?;
+    if !plan {
+        left_uncertain(&engine)?;
+    }
     let mut results = engine.run().map_err(ForgeError::Eval)?;
     // The expected values and ranges still cover every scenario.
     if let Some(name) = scenario_filter {
         results.scenarios.retain(|s| s.name == name);
     }
     Ok(results)
+}
+
+/// An error naming the first scenario that leaves an input uncertain, and the
+/// inputs it leaves (roadmap F-SCENARIO-FIXES-UNCERTAIN): a scenario that sets
+/// every uncertain input runs without `--plan`.
+fn left_uncertain(engine: &ScenarioEngine) -> ForgeResult<()> {
+    for (name, scenario) in &engine.config().scenarios {
+        let mut model = engine
+            .scenario_model(name, scenario)
+            .map_err(ForgeError::Validation)?;
+        crate::cli::commands::plan::at_plan_or_refused(&mut model, false, "scenarios")
+            .map_err(|e| crate::cli::commands::plan::left_by(e, Some(name)))?;
+    }
+    Ok(())
 }
 
 /// Execute the scenarios command - probability-weighted scenario analysis
@@ -202,6 +225,28 @@ pub fn scenarios(
 
 #[cfg(test)]
 mod tests {
+    /// A scenario whose override names no input: without --plan it is
+    /// named while each scenario is checked for what it leaves uncertain,
+    /// and at plan by the run itself
+    #[test]
+    fn an_override_that_names_nothing_is_an_error_with_and_without_plan() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(
+            &path,
+            crate::cli::commands::LAUNCH.replace("assumptions.units: 50", "assumptions.nope: 50"),
+        )
+        .unwrap();
+        for plan in [false, true] {
+            let err = super::scenarios_core(&path, None, plan)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
+            assert!(err.contains("Scenario 'low'"), "{plan}: {err}");
+            assert!(err.contains("assumptions.nope"), "{plan}: {err}");
+        }
+    }
+
     /// A model with an `MC.*` input is refused with what to run instead
     /// (roadmap E-MC-MESSAGE)
     mod distributions {
