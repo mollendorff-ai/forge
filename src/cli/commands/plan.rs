@@ -873,6 +873,9 @@ scenarios:
         assert_eq!(plan.scalars["outputs.cost"], Some(20.0));
         let dear = super::super::calculate_core(&file, true, Some("dear_flour")).unwrap();
         assert_eq!(dear.scalars["outputs.cost"], Some(30.0));
+        // Export reads its formula two includes down, for the workbook's note
+        let exported = crate::cli::export_core(&file, &dir.path().join("bakery.xlsx"));
+        assert!(exported.is_ok(), "{exported:?}");
     }
 
     /// A distribution inside a formula is refused with and without --plan,
@@ -902,5 +905,42 @@ scenarios:
             .unwrap_err()
             .to_string();
         assert!(planned.contains(said), "{planned}");
+    }
+
+    /// A file that two includes reach is one file: its uncertain input is
+    /// named once, refused once, and drawn once, so both copies agree in
+    /// every simulated future (roadmap F-UNCERTAIN-NESTED-AND-WRAPPED)
+    #[test]
+    fn a_file_two_includes_reach_is_drawn_once() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("market.yaml"),
+            "_forge_version: \"5.1.0\"\nprices:\n  flour:\n    value: 2\n    formula: \"=MC.Triangular(1, 2, 4)\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("costs.yaml"),
+            "_forge_version: \"5.1.0\"\n_includes:\n  - file: market.yaml\n    as: market\ningredients:\n  flour:\n    formula: \"=@market.prices.flour\"\n",
+        )
+        .unwrap();
+        let file = dir.path().join("bakery.yaml");
+        std::fs::write(
+            &file,
+            "_forge_version: \"5.1.0\"\n_includes:\n  - file: costs.yaml\n    as: costs\n  - file: market.yaml\n    as: market\noutputs:\n  gap:\n    formula: \"=@market.prices.flour - @costs.ingredients.flour\"\n  cost:\n    formula: \"=10 * @market.prices.flour\"\nmonte_carlo:\n  iterations: 200\n  seed: 7\n  outputs:\n    - variable: outputs.gap\n",
+        )
+        .unwrap();
+        let refused = super::super::calculate_core(&file, true, None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains(": @market.prices.flour use MC.* distributions"),
+            "{refused}"
+        );
+        let result =
+            crate::cli::simulate_core(&file, crate::cli::SimulateOptions::default()).unwrap();
+        let names: Vec<&String> = result.input_samples.keys().collect();
+        assert_eq!(names, ["@market.prices.flour"]);
+        let gap = &result.outputs["outputs.gap"].statistics;
+        assert_eq!((gap.min, gap.max), (0.0, 0.0));
     }
 }

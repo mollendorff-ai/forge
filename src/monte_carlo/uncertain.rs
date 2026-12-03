@@ -7,6 +7,8 @@
 
 use super::is_distribution;
 use crate::types::ParsedModel;
+use std::collections::HashMap;
+use std::path::PathBuf;
 
 /// Where an uncertain input is.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,11 +51,48 @@ pub struct Uncertain {
 /// refused before it fails as an unknown function.
 pub fn uncertain_inputs(model: &ParsedModel) -> Result<Vec<Uncertain>, String> {
     let mut found = Vec::new();
-    walk(model, "", &mut found)?;
+    walk(model, &read_at(model), &mut Vec::new(), &mut found)?;
     Ok(found)
 }
 
-fn walk(model: &ParsedModel, prefix: &str, found: &mut Vec<Uncertain>) -> Result<(), String> {
+/// Where each included file is read from: the shortest chain of aliases
+/// that reaches it, the first in name order among the shortest. A file that
+/// two includes reach is one file, and its inputs are named once, there
+/// ([`ParsedModel::set_input`] sets them at every copy).
+fn read_at(model: &ParsedModel) -> HashMap<PathBuf, Vec<String>> {
+    let mut chosen = HashMap::new();
+    let mut level: Vec<(Vec<String>, &ParsedModel)> = vec![(Vec::new(), model)];
+    while !level.is_empty() {
+        let mut next = Vec::new();
+        for (chain, model) in level {
+            let mut aliases: Vec<&String> = model.resolved_includes.keys().collect();
+            aliases.sort();
+            for alias in aliases {
+                let included = &model.resolved_includes[alias];
+                let mut on = chain.clone();
+                on.push(alias.clone());
+                chosen
+                    .entry(included.resolved_path.clone())
+                    .or_insert_with(|| on.clone());
+                next.push((on, &included.model));
+            }
+        }
+        level = next;
+    }
+    chosen
+}
+
+fn walk(
+    model: &ParsedModel,
+    read_at: &HashMap<PathBuf, Vec<String>>,
+    chain: &mut Vec<String>,
+    found: &mut Vec<Uncertain>,
+) -> Result<(), String> {
+    let prefix = if chain.is_empty() {
+        String::new()
+    } else {
+        format!("@{}.", chain.join(".@"))
+    };
     for (name, scalar) in &model.scalars {
         if let Some(formula) = &scalar.formula {
             if let Some(formula) = distribution(formula, &format!("{prefix}{name}"))? {
@@ -84,11 +123,13 @@ fn walk(model: &ParsedModel, prefix: &str, found: &mut Vec<Uncertain>) -> Result
     let mut namespaces: Vec<&String> = model.resolved_includes.keys().collect();
     namespaces.sort();
     for namespace in namespaces {
-        walk(
-            &model.resolved_includes[namespace].model,
-            &format!("{prefix}@{namespace}."),
-            found,
-        )?;
+        let included = &model.resolved_includes[namespace];
+        chain.push(namespace.clone());
+        // Another copy of a file read elsewhere: the same inputs
+        if read_at[&included.resolved_path] == *chain {
+            walk(&included.model, read_at, chain, found)?;
+        }
+        chain.pop();
     }
     Ok(())
 }
@@ -97,8 +138,8 @@ fn walk(model: &ParsedModel, prefix: &str, found: &mut Vec<Uncertain>) -> Result
 /// formula; an error for one with a distribution inside it.
 fn distribution(formula: &str, name: &str) -> Result<Option<String>, String> {
     let trimmed = formula.trim();
-    if is_distribution(trimmed) {
-        let content = trimmed.strip_prefix('=').unwrap_or(trimmed).trim_start();
+    let content = trimmed.strip_prefix('=').unwrap_or(trimmed).trim_start();
+    if is_distribution(trimmed) && ends_at_its_call(content) {
         return Ok(Some(content.to_string()));
     }
     if wraps_distribution(trimmed) {
@@ -109,6 +150,24 @@ fn distribution(formula: &str, name: &str) -> Result<Option<String>, String> {
         ));
     }
     Ok(None)
+}
+
+/// Whether nothing follows the call `content` begins with
+/// (`MC.Normal(1, 2)`, not `MC.Normal(1, 2) + 1`): true too when its
+/// parentheses do not close, which the distribution's parser then says.
+fn ends_at_its_call(content: &str) -> bool {
+    let mut depth = 0_usize;
+    let mut quoted = false;
+    for (at, c) in content.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted && depth == 1 => return content[at + 1..].trim().is_empty(),
+            ')' if !quoted => depth = depth.saturating_sub(1),
+            _ => {},
+        }
+    }
+    true
 }
 
 /// Whether `formula` calls an `MC.*` function anywhere outside a text in
@@ -230,6 +289,41 @@ mod tests {
         assert!(uncertain_inputs(&model)
             .unwrap_err()
             .starts_with("t.x: its formula =1 + MC.Uniform(0, 1)"));
+    }
+
+    /// A distribution with more after it is inside a formula; one whose
+    /// parentheses do not close is left to its parser
+    #[test]
+    fn a_distribution_with_more_after_it_is_inside_a_formula() {
+        for formula in ["=MC.Normal(1, 2) + 1", "=MC.Normal(1, 2) * MC.Normal(0, 1)"] {
+            let err = uncertain_inputs(&with_scalar("x", formula)).unwrap_err();
+            assert!(
+                err.starts_with(&format!(
+                    "x: its formula {formula} has a distribution inside it"
+                )),
+                "{err}"
+            );
+        }
+        assert!(ends_at_its_call("MC.Discrete(\"(\", 1)"));
+        assert!(ends_at_its_call("MC.Normal(MAX(1, 2), 3) "));
+        assert!(ends_at_its_call("MC.Normal(1, 2"));
+        assert!(!ends_at_its_call("MC.Normal(1, 2))"));
+    }
+
+    /// A file that two includes reach is walked once, where the shortest
+    /// chain reads it
+    #[test]
+    fn a_file_two_includes_reach_is_walked_once() {
+        let market = || with_scalar("rate", "=MC.Normal(2, 1)");
+        let costs = including(ParsedModel::new(), "market", market());
+        let model = including(
+            including(ParsedModel::new(), "costs", costs),
+            "market",
+            market(),
+        );
+        let found = uncertain_inputs(&model).unwrap_or_default();
+        let names: Vec<&str> = found.iter().map(|u| u.name.as_str()).collect();
+        assert_eq!(names, ["@market.rate"]);
     }
 
     /// `MC.` in a text or in a longer name is no distribution

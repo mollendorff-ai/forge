@@ -177,24 +177,10 @@ pub(super) fn only_uncertainty(
 /// `target`: its own, and any other, since a file that two includes reach
 /// is read at both, and a change to it changes both
 fn copies(model: &ParsedModel, target: &Target<'_>) -> Vec<Vec<String>> {
-    let mut found = vec![target.aliases.clone()];
-    if !target.aliases.is_empty() {
-        chains_to(model, &target.file, &mut Vec::new(), &mut found);
+    if target.aliases.is_empty() {
+        return vec![Vec::new()];
     }
-    found
-}
-
-/// Each chain from `model` down to an include of `file`, but those already
-/// in `found`
-fn chains_to(model: &ParsedModel, file: &str, on: &mut Vec<String>, found: &mut Vec<Vec<String>>) {
-    for (alias, included) in &model.resolved_includes {
-        on.push(alias.clone());
-        if included.resolved_path.to_string_lossy() == file && !found.contains(on) {
-            found.push(on.clone());
-        }
-        chains_to(&included.model, file, on, found);
-        on.pop();
-    }
+    model.include_chains(std::path::Path::new(&target.file))
 }
 
 /// The path in a [`snapshot`] to the model at the end of each chain

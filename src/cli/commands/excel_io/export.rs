@@ -84,16 +84,10 @@ fn plan_values(
     crate::monte_carlo::engine::plan_of(model).unwrap_or_default()
 }
 
-/// The formula of scalar `name`, of the model or of an included file
-/// (`@namespace.name`)
+/// The formula of scalar `name`, of the model or of an included file at
+/// any depth (`@namespace.name`, `@a.@b.name`)
 fn formula_of(model: &crate::types::ParsedModel, name: &str) -> Option<String> {
-    let (scalars, key) = name
-        .strip_prefix('@')
-        .and_then(|rest| rest.split_once('.'))
-        .map_or((&model.scalars, name), |(namespace, key)| {
-            (&model.resolved_includes[namespace].model.scalars, key)
-        });
-    scalars[key].formula.clone()
+    crate::cli::commands::names::scalar(model, name).and_then(|v| v.formula.clone())
 }
 
 /// Export YAML to Excel and return structured results (no printing).
