@@ -1,6 +1,6 @@
 # 07 - Testing architecture
 
-What checks a change to Forge, where each check lives, and which ones run on a pull request. The rules themselves are in [CLAUDE.md](../../CLAUDE.md); what has been compared with which outside engine, and the results, is in [VALIDATION.md](../../VALIDATION.md). This page is the map between them.
+What checks a change to Forge, where each check lives, and which ones run on a pull request. The rules themselves are in [AGENTS.md](../../AGENTS.md); what has been compared with which outside engine, and the results, is in [VALIDATION.md](../../VALIDATION.md). This page is the map between them.
 
 ## The layers of checks
 
@@ -31,7 +31,7 @@ flowchart TB
     code --> browser
 ```
 
-Everything in the code, the claims and the browser runs on every pull request; the suites against other engines run on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly.
+Everything in the code, the claims and the browser runs on every pull request that touches what `ci.yml` lists (the code, `validation/`, the examples, the docs and every Markdown file, the roadmaps, the workflows; not `scripts/`, the `Makefile`, `clippy.toml`, `rustfmt.toml`, `.cargo-husky/` or the metadata files at the root); the suites against other engines run on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly.
 
 ## Unit tests
 
@@ -56,13 +56,13 @@ CI fixes the seed (`PROPTEST_RNG_SEED=1`), so a pull request sees the same cases
 
 | Gate | Enforced by | Notes |
 | --- | --- | --- |
-| 100% coverage: lines, functions, regions | CI job `coverage` (floors in `.github/workflows/ci.yml`, which only rise), `make coverage` (fails below 100) | Measured by `scripts/coverage.sh`: the tests, then the built program for `main` and MCP. Measured with Rust 1.100 or later, as CI's stable is (older toolchains count fewer regions inside macros and read 100% where CI does not): the script refuses an older `rustc`, and `RUSTUP_TOOLCHAIN=1.100.0 make coverage` picks one. No `cfg(coverage)` code, no `coverage(off)` |
+| 100% coverage: lines, functions, regions | CI job `coverage` (floors in `.github/workflows/ci.yml`, which only rise), `make coverage` (fails below 100); for `validation/repo`, `validation/r` and `validation/gnumeric`, CI job `repo-checks`, at 100 | Measured by `scripts/coverage.sh`: the tests, then the built program for `main` and MCP. Measured with Rust 1.100 or later, as CI's stable is (older toolchains count fewer regions inside macros and read 100% where CI does not): the script refuses an older `rustc`, and `RUSTUP_TOOLCHAIN=1.100.0 make coverage` picks one. No `cfg(coverage)` code, no `coverage(off)` |
 | Pedantic clippy on stable and on the oldest supported Rust | CI jobs `lint`, `msrv`, `core-browser`, `forge-wasm` | `pedantic`, `nursery` and `cargo` groups in every crate; no `allow` or `expect` attributes (a budget that only falls) |
 | Formatting | CI job `lint`, the pre-commit hook (`.cargo-husky/hooks/pre-commit`) | No `rustfmt::skip` |
-| No file over 1,500 lines, tests included | `no_skipping.rs` | Split by what the code does |
+| No file over 1,500 lines, tests included | `conventions.rs` (`no_source_file_is_longer_than_1500_lines`) | Split by what the code does |
 | No crate in two versions | `clippy.toml` (`allowed-duplicate-crates`), counted in `no_skipping.rs` | Only the maintainer may allow one, for a core library with no fix on our side |
 
-`no_skipping.rs` keeps a budget for each way round these rules (lint attributes, lints allowed in a `Cargo.toml`, coverage-only code, ignored tests, formatting skips, test files outside the code, allowed duplicate crates). A count that rises fails the test; a count that falls fails it too until the budget is lowered in the same change, so the budgets only fall.
+`no_skipping.rs` keeps a budget for each way round these rules (lint attributes, lints allowed in a `Cargo.toml`, lint groups a crate does not enable, coverage-only code, ignored tests, formatting skips, test files outside the code, allowed duplicate crates). A count that rises fails the test; a count that falls fails it too until the budget is lowered in the same change, so the budgets only fall.
 
 ## Against other engines
 
@@ -98,7 +98,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | --- | --- |
 | `readme_commands.rs` | Every `$ forge ...` block in the README runs and prints what the README shows |
 | `help_examples.rs` | Every example in `forge <command> --help` uses a command and flags Forge has; the whole models the help shows (bayesian, bootstrap, decision-tree, real-options) run with their examples |
-| `doc_counts.rs` | Function counts, test counts and stale wording in the README and docs |
+| `doc_counts.rs` | Function and MCP tool counts, and stale wording (a unit-test count among it) in the README and docs |
 | `doc_examples.rs` | Every model in `docs/EXAMPLES.md` runs and gives the numbers shown |
 | `posts.rs` | The numbers in `docs/posts/` are what Forge prints |
 | `workflows_doc.rs` | `docs/WORKFLOWS.md` names only commands the binary has, and links only to pages that exist |
@@ -111,6 +111,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `lanes.rs` | Each lane in `.asimov/project.yaml` has its roadmap, and a change's changelog entry is a fragment in `changelog.d/` |
 | `function_cases.rs` | Every function Forge lists has a case that checks it against another engine |
 | `metadata.rs` | `CITATION.cff`, `.well-known/security.txt` and `server.json` (the MCP Registry's entry) agree with `Cargo.toml`, `SECURITY.md` and the binary |
+| `studio_links.rs` | Each Forge Studio link in the docs carries its model byte for byte (ADR-080) |
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |
 | `no_skipping.rs` | The budgets above |
 
@@ -118,7 +119,8 @@ An expected value is never changed silently: a pull request that changes or remo
 
 ```mermaid
 flowchart LR
-    cases["forge-wasm/tests/cases.json<br/>and every example"] --> native["cargo run -p forge-wasm<br/>--example expected<br/>(native answers)"]
+    cases["forge-wasm/tests/cases.json"] --> native["cargo run -p forge-wasm<br/>--example expected<br/>(native answers)"]
+    uncertain["seven uncertain examples<br/>(UNCERTAIN in expected.rs),<br/>at plan and simulated"] --> native
     cases --> wasm["compare.mjs in Node<br/>(WebAssembly answers)"]
     native --> eq{"equal?"}
     wasm --> eq
@@ -131,11 +133,13 @@ CI's `forge-wasm` job lints and tests forge-wasm natively, builds the module, ch
 
 ```mermaid
 flowchart TB
-    pr(["pull request or push"]) --> ci["ci.yml"]
+    pr(["pull request or push"]) --> ci["ci.yml<br/>(the paths it lists)"]
     pr --> val["validation.yml<br/>(src, validation, Cargo.toml changed)"]
-    pr --> ev["expected-values.yml"]
+    pr --> ev["expected-values.yml<br/>(validation changed)"]
+    pr --> cq["codeql.yml<br/>(also on main and weekly)"]
+    pr --> inst["install.yml<br/>(Formula, Cargo.toml changed)"]
     ci --> j1["test: cargo test"]
-    ci --> jb["build: the release binary"] --> jr["repo-checks: validation/repo<br/>against the binary"]
+    ci --> jb["build: the release binary"] --> jr["repo-checks: validation/repo<br/>against the binary, and coverage<br/>of the three validation crates"]
     ci --> j2["lint: fmt, clippy on every crate"]
     ci --> j3["msrv: build and clippy<br/>on the oldest Rust"]
     ci --> j4["core-browser: the core<br/>for wasm32, without default features"]
@@ -154,6 +158,7 @@ flowchart TB
     val --> v3["games"]
     week(["weekly"]) --> wk["weekly.yml: cargo audit,<br/>tests on stable and beta,<br/>more property cases"]
     week --> val
+    week --> sc["scorecard.yml<br/>(also on main)"]
     tag(["release"]) --> rel["release.yml: test, build every target,<br/>publish, Homebrew, Studio"] --> pages["pages.yml: Studio on GitHub Pages,<br/>then checks the live page"]
 ```
 

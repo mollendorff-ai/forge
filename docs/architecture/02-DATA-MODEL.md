@@ -62,7 +62,7 @@ flowchart TB
 | Finite numbers | `src/parser/finite.rs` | `.nan`, `.inf` |
 | Schema | `src/parser/schema.rs`, `schema_reader.rs`, `schema_errors.rs` | an unknown version; a key or a value the format does not allow, with its path and a suggestion (`'formla': did you mean 'formula'?`) |
 | Sections | `src/parser/model.rs` (`read_model`), `variables.rs`, `arrays.rs`, `periods.rs`, `expect.rs`, `decision.rs` | a mixed array, a bad date, a game named like a table |
-| Includes | `src/parser/includes.rs` | a missing file, a circular include, an `as` used twice |
+| Includes | `src/parser/includes.rs` | a missing file, a circular include (an `as` used twice is not refused: the second file replaces the first, filed for the engine lane) |
 
 The schemas are embedded in the binary (`include_str!` in `src/parser/schema_reader.rs`) and compiled once. They check the shape of a file. Whether a formula's names exist, and whether its stored results are current, is checked later, by the calculator and `forge validate`.
 
@@ -186,7 +186,7 @@ Points that are easy to miss:
 
 - **A value is an `f64`.** A date is its day number with `is_date` set (ADR-054, ADR-060); a text or a boolean exists only in a table column or inside a formula. A scalar holds one number.
 - **A formula scalar's stored `value` is never read.** The calculator clears it before calculating (`calculate_cells` in `src/core/array_calculator/mod.rs`): a stored result is a cache for people and `git diff`, not an input.
-- **`Blanks` is data only.** A `null` in a column of numbers (5.3.0, ADR-059); a formula never produces an empty cell, and a formula reads one as 0.
+- **`Blanks` is data only.** A `null` in a column of numbers (5.3.0, ADR-059); a formula never produces an empty cell. Arithmetic and comparison read one as 0; aggregates skip it, so the average of 10, an empty cell and 30 is 20, `COUNTA` leaves it out and `COUNTBLANK` counts it.
 - **An included file is a whole `ParsedModel`**, kept in `resolved_includes` by its `as` name and calculated first. A formula reads it as `@costs.ingredients.flour_per_kg`; a scenario can override it under the same name.
 - **`ParsedModel` derives `Serialize`.** forge-wasm's `model` tool and several MCP answers return parts of it as JSON.
 
@@ -245,7 +245,7 @@ sequenceDiagram
     end
 ```
 
-Table columns are never written back: a row formula's results are recalculated each time. Under a scenario (`--scenario`) nothing is written, since the file holds the base case.
+Table columns are never written back: a row formula's results are recalculated each time. Under a scenario (`--scenario`) nothing is written, since the file holds the base case; nor at plan (`--plan`), whose figures are not the model's.
 
 ## Changing the model's text
 
@@ -253,7 +253,7 @@ Results are one kind of write; a change to the model itself (a new input value, 
 
 ```mermaid
 flowchart LR
-    req["changes, each named and typed:<br/>set_value, set_formula, add, delete,<br/>rename, make_uncertain, make_certain,<br/>add_strategy, delete_strategy,<br/>set_habit,<br/>add_player, delete_player<br/>(in the model, or @alias.name in an include)"] --> text["edit/text.rs<br/>find the place in yaml-edit's<br/>lossless tree, write in the file's style"]
+    req["changes, each named and typed:<br/>set_value, set_formula, add, delete,<br/>rename, make_uncertain, make_certain,<br/>add_strategy, delete_strategy,<br/>set_habit,<br/>add_player, delete_player, insert<br/>(in the model, or @alias.name in an include)"] --> text["edit/text.rs<br/>find the place in yaml-edit's<br/>lossless tree, write in the file's style"]
     text --> check["edit/check.rs<br/>read the model back: valid, with<br/>that change and nothing else?"]
     check -- yes --> out["the new text of each changed file<br/>(forge edit writes it, with a .bak)"]
     check -- no --> none["no file changes; the message says why"]
@@ -266,4 +266,6 @@ Every byte outside a change stays as it was, comments included. `edit` never wri
 - **`add_strategy`, `delete_strategy`, `add_player` and `delete_player`** (`edit/games/`) change a game's lists, each level of `payoffs:` that is the player's, the count form and `dynamics.start`, in the style the file writes each (`games/write.rs`); a new cell is 0, a new player comes last with the last player's strategies, and a deleted player leaves the payoffs of its first strategy. The model read back must be the game as asked (`games/mod.rs`, `after`), and nothing else changed.
 - **`set_habit`** (`edit/games/habit.rs`) changes the habit a tournament's player plays, where the file writes it (`copycat: tit_for_tat`, or the `plays:` of `{plays: random, cooperate: 0.5}`), in the file's quotes. The model is read back with exactly that player's habit changed; a chance the player was given stays, so Forge refuses a habit that does not take it, and a roster two tournaments share (`players: *roster`).
 
-Forge Studio changes a value, a formula, an added or a deleted element, and makes an input uncertain or certain, through forge-wasm's `edit` (ADR-075).
+- **`insert`** (`edit/insert.rs`, ADR-075 step 6, ADR-076) adds a template's game block to the model's `games:`, after the last game and indented as the file's games are.
+
+Forge Studio makes its changes through forge-wasm's `edit` (ADR-075): a value, a formula, an added or a deleted element, an input made uncertain or certain, a game's strategies, players and habits, and a template inserted.
