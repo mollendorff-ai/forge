@@ -226,6 +226,13 @@ pub fn adr_title(doc: &str) -> Option<&str> {
     Some(heading.split_once(": ")?.1.trim())
 }
 
+/// What is wrong with the index's title of the ADR `file`, whose own title is
+/// `own`: `None` when they are the same, word for word.
+#[must_use]
+pub fn title_mismatch(file: &str, index: &str, own: &str) -> Option<String> {
+    (index != own).then(|| format!("{file}: the index says \"{index}\", the ADR \"{own}\""))
+}
+
 /// The rows of the ADR index: each ADR's file and the title the index gives.
 #[must_use]
 pub fn index_titles(index: &str) -> Vec<(String, String)> {
@@ -508,6 +515,15 @@ mod tests {
     }
 
     #[test]
+    fn the_index_and_the_adr_disagree_on_a_title() {
+        assert_eq!(title_mismatch("x.md", "No LSP", "No LSP"), None);
+        assert_eq!(
+            title_mismatch("x.md", "No LSP", "No Language Server Protocol").as_deref(),
+            Some("x.md: the index says \"No LSP\", the ADR \"No Language Server Protocol\"")
+        );
+    }
+
+    #[test]
     fn the_index_gives_each_adr_its_title() {
         let index = "| ADR | Title | Status |\n| [ADR-001](ADR-001-NO-GRPC.md) | HTTP REST Over gRPC | Accepted |\n| [ADR-3] | no link |\n| [ADR-4](open | A |\n| [ADR-5](x.md) | no status |\n";
         assert_eq!(
@@ -529,8 +545,7 @@ mod tests {
             .filter_map(|(file, title)| {
                 let doc = read(&format!("docs/architecture/{file}"));
                 let own = adr_title(&doc).unwrap_or_default();
-                (own != title)
-                    .then(|| format!("{file}: the index says \"{title}\", the ADR \"{own}\""))
+                title_mismatch(file, title, own)
             })
             .collect();
         assert_eq!(wrong, Vec::<String>::new());
