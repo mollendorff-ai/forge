@@ -518,7 +518,7 @@ pub struct SchemaArgs {
     pub list: bool,
 
     /// Print each section of the format, its keys and one line on it (about 2 KB, not the whole schema)
-    #[arg(long)]
+    #[arg(long, conflicts_with = "list")]
     pub summary: bool,
 }
 

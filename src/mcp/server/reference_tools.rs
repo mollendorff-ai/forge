@@ -14,7 +14,7 @@ use crate::cli::{examples_core, functions_core, schema_core, schema_summary_core
 impl ForgeMcpServer {
     #[tool(
         name = "forge_schema",
-        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. Later formats add a period column (5.2.0), an empty cell, null (5.3.0), a date scalar and format: beside unit: (5.4.0); version omitted lists them."
+        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. Later formats add a period column (5.2.0), an empty cell, null (5.3.0), a date scalar and format: beside unit: (5.4.0); with no summary, version omitted lists them."
     )]
     pub(super) fn schema(Parameters(req): Parameters<SchemaRequest>) -> Result<String, String> {
         let version = req.version.as_deref();

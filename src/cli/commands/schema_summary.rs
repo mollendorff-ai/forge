@@ -10,7 +10,6 @@ use serde_json::Value;
 /// How a formula is written, which the schema cannot say in one place: a
 /// group of scalars and a table read it differently (ADR-051).
 const FORMULAS: &str = "\
-Any other top-level name is an input (a number or a date), a group of scalars or a table.
 A formula is written two ways:
   in a group of scalars: {formula: \"=price * quantity\"}, or {value: 16} for an input; a bare \"=price * quantity\" is refused
   in a table, whose columns are lists of the same length: profit: \"=revenue - cost\" (one string, applied to each row)";
@@ -78,7 +77,8 @@ fn shape(schema: &Value, node: &Value) -> String {
     String::new()
 }
 
-/// The summary of a format's JSON Schema.
+/// The summary of a format's JSON Schema. Sections and keys are in
+/// alphabetical order, as `serde_json` keeps them.
 #[must_use]
 pub fn summarize(schema: &Value) -> String {
     let version = schema["properties"]["_forge_version"]["enum"][0]
@@ -96,8 +96,18 @@ pub fn summarize(schema: &Value) -> String {
             lines.push(format!("  {shape}"));
         }
     }
-    if schema["definitions"]["Table"].is_object() {
+    // 1.0.0 has no tables, and 5.0.0 writes a scalar as value and formula
+    // (null), which the short form of 5.1.0 replaced
+    if schema["definitions"]["Table"].is_object() && version != "5.0.0" {
+        let date = if schema["definitions"]["ScalarDate"].is_object() {
+            " or a date"
+        } else {
+            ""
+        };
         lines.push(String::new());
+        lines.push(format!(
+            "Any other top-level name is an input (a number{date}), a group of scalars or a table."
+        ));
         lines.push(FORMULAS.to_string());
     }
     lines.push(String::new());
@@ -162,10 +172,27 @@ mod tests {
     }
 
     #[test]
-    fn the_first_format_has_no_tables_and_so_no_formula_forms() {
-        let summary = schema_summary_core(Some("v1")).unwrap_or_default();
-        assert!(summary.starts_with("Model format 1.0.0: "), "{summary}");
-        assert!(!summary.contains("A formula is written"), "{summary}");
+    fn the_first_formats_have_no_formula_forms_and_a_date_needs_5_4() {
+        for version in ["v1", "v5"] {
+            let summary = schema_summary_core(Some(version)).unwrap_or_default();
+            assert!(!summary.contains("A formula is written"), "{summary}");
+        }
+        let v1 = schema_summary_core(Some("v1")).unwrap_or_default();
+        assert!(v1.starts_with("Model format 1.0.0: "), "{v1}");
+        for (version, date) in [
+            ("v5.1", false),
+            ("v5.3", false),
+            ("v5.4", true),
+            ("v5.7", true),
+        ] {
+            let summary = schema_summary_core(Some(version)).unwrap_or_default();
+            assert!(
+                summary.contains("A formula is written two ways:"),
+                "{version}"
+            );
+            assert_eq!(summary.contains("(a number or a date)"), date, "{version}");
+            assert_eq!(summary.contains("(a number)"), !date, "{version}");
+        }
         assert!(schema_summary_core(Some("v9")).is_err());
     }
 
@@ -206,33 +233,45 @@ mod tests {
         );
     }
 
-    /// The two forms the summary names are the ones the parser reads.
+    /// The two forms the summary names are the ones the parser reads, in
+    /// each format that is given them.
     #[test]
     fn the_formula_forms_it_says_calculate() {
         let files = std::collections::HashMap::new();
-        let text = "_forge_version: 5.1.0\n\
-                    g:\n  price: 16\n  quantity: 3\n  total: {formula: \"=price * quantity\"}\n\
-                    t:\n  revenue: [10, 20]\n  cost: [4, 5]\n  profit: \"=revenue - cost\"\n";
-        let parsed = crate::parser::parse_model_text("m.yaml", text, &files);
-        assert!(parsed.is_ok_and(|m| m.scalars.contains_key("g.total")
-            && m.tables
-                .get("t")
-                .is_some_and(|t| t.row_formulas.contains_key("profit"))));
-        let dir = tempfile::tempdir();
-        assert!(dir.is_ok());
-        let dir = dir.map(tempfile::TempDir::keep).unwrap_or_default();
-        let file = dir.join("bare.yaml");
-        let written = std::fs::write(
-            &file,
-            "_forge_version: 5.1.0\ng:\n  price: 16\n  total: \"=price * 2\"\n",
-        );
-        assert!(written.is_ok());
-        let refusal = crate::parser::parse_model(&file)
-            .map(|_| ())
-            .map_err(|e| e.to_string());
-        assert!(
-            refusal.is_err_and(|e| e.contains("is a formula in a group of scalars")),
-            "a bare formula in a group of scalars is refused"
-        );
+        let dir = tempfile::tempdir().ok();
+        let folder = dir
+            .as_ref()
+            .map_or_else(std::path::PathBuf::new, |d| d.path().to_path_buf());
+        {
+            for version in [
+                "5.1.0", "5.2.0", "5.3.0", "5.4.0", "5.5.0", "5.6.0", "5.7.0",
+            ] {
+                let text = format!(
+                    "_forge_version: {version}\n\
+                     g:\n  price: 16\n  quantity: 3\n  total: {{formula: \"=price * quantity\"}}\n\
+                     t:\n  revenue: [10, 20]\n  cost: [4, 5]\n  profit: \"=revenue - cost\"\n"
+                );
+                let parsed = crate::parser::parse_model_text("m.yaml", &text, &files);
+                assert!(
+                    parsed.is_ok_and(|m| m.scalars.contains_key("g.total")
+                        && m.tables
+                            .get("t")
+                            .is_some_and(|t| t.row_formulas.contains_key("profit"))),
+                    "{version}"
+                );
+                let file = folder.join("bare.yaml");
+                let bare = format!(
+                    "_forge_version: {version}\ng:\n  price: 16\n  total: \"=price * 2\"\n"
+                );
+                assert!(std::fs::write(&file, bare).is_ok());
+                let refusal = crate::parser::parse_model(&file)
+                    .map(|_| ())
+                    .map_err(|e| e.to_string());
+                assert!(
+                    refusal.is_err_and(|e| e.contains("is a formula in a group of scalars")),
+                    "{version}: a bare formula in a group of scalars is refused"
+                );
+            }
+        }
     }
 }

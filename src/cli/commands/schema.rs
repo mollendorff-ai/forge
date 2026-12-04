@@ -347,4 +347,16 @@ mod tests {
         let (bad, _) = capture(|c| schema(c, Some("v9"), false, true));
         assert!(bad.is_err());
     }
+
+    #[test]
+    fn the_list_and_the_summary_are_refused_together() {
+        let (code, printed) =
+            capture(|c| crate::cli::run_from(["forge", "schema", "--list", "--summary"], c));
+        assert_eq!(code, 2);
+        assert!(
+            printed.err.contains("cannot be used with"),
+            "{}",
+            printed.err
+        );
+    }
 }
