@@ -49,7 +49,7 @@ C4Container
     System_Boundary(b, "This repository") {
         Container(cli, "forge binary", "Rust, clap", "Every command; also starts the two servers")
         Container(mcp, "forge mcp", "Rust, rmcp, stdio", "The MCP tools, each a JSON answer")
-        Container(rest, "forge serve", "Rust, axum", "HTTP: validate, calculate, audit, export, import")
+        Container(rest, "forge serve", "Rust, axum", "HTTP: every MCP tool at /api/v1/<name>, and an OpenAPI document")
         Container(engine, "Engine library", "Rust crate mollendorff-forge", "Parser, calculator, analyses, Excel; the *_core functions")
         Container(wasm, "forge-wasm", "Rust to WebAssembly", "call(tool, request) on models held in memory")
         Container(studio, "Forge Studio", "HTML and JavaScript, a worker", "Cards, grid, editor; every number from forge-wasm")
@@ -97,7 +97,7 @@ flowchart LR
     subgraph checks["Checks"]
         validation["validation/<br/>gnumeric, r, games, sweep,<br/>repo, mermaid"]
         testdata["test-data/<br/>models the tests read"]
-        workflows[".github/workflows/<br/>CI, validation, weekly, release,<br/>pages, diagrams, install, expected values"]
+        workflows[".github/workflows/<br/>CI, validation, weekly, release,<br/>pages, diagrams, install, expected values,<br/>CodeQL, Scorecard"]
     end
     docs["docs/<br/>this documentation"]
     src --> wasm --> studio
@@ -129,12 +129,12 @@ Each of these is a decision someone made, with the record of why.
 | Principle | What it means in the code | Decided in |
 | --- | --- | --- |
 | The model is text in git | YAML, not a binary format; results are written back into the file so a diff shows them; comments and layout are kept byte for byte | ADR-009, ADR-010, ADR-051 |
-| One engine, many doors | Every command is a `*_core` function that returns a value and prints nothing; the CLI prints it, MCP and REST serialize it, forge-wasm returns it as JSON | ADR-047, ADR-055 |
+| One engine, many doors | Every command on a model is a `*_core` function that returns a value and prints nothing; the CLI prints it, MCP and REST serialize it, forge-wasm returns it as JSON | ADR-047, ADR-055 |
 | Excel's meaning, checked | Functions have Excel's names and results; every function is compared with Gnumeric or LibreOffice, the analytics with R, the games with Gambit | ADR-007, ADR-037, ADR-057, ADR-062 |
 | Deterministic | The same model gives the same numbers: seeded simulations, a fixed calculation order, results rounded to Excel's 15 digits when written | ADR-016, ADR-065, ADR-066, [STABILITY.md](../STABILITY.md) |
 | Fail loudly, and all at once | An unknown name, a cycle or a bad formula is an error that names the cell; every cell that does not depend on it is still calculated, so all errors come in one report | [03](03-FORMULA-EVALUATION.md), [04](04-DEPENDENCY-RESOLUTION.md) |
-| Nothing hidden from the gates | 100% coverage, pedantic clippy, inline tests, no file over 1,500 lines, no way round any of them | [CLAUDE.md](../../CLAUDE.md), ADR-004 |
-| Libraries before our own code | A stable library wins unless our own code is more correct, simpler, or does what the library cannot | [CLAUDE.md](../../CLAUDE.md), ADR-072 |
+| Nothing hidden from the gates | 100% coverage, pedantic clippy, inline tests, no file over 1,500 lines, no way round any of them | [AGENTS.md](../../AGENTS.md), ADR-004 |
+| Libraries before our own code | A stable library wins unless our own code is more correct, simpler, or does what the library cannot | [AGENTS.md](../../AGENTS.md), ADR-072 |
 | A small browser download | Forge Studio's WebAssembly stays under 3,000,000 bytes gzipped | ADR-070 |
 
 ## Where to go next

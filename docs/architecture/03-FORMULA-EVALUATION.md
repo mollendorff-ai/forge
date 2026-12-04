@@ -13,7 +13,7 @@ sequenceDiagram
     participant AC as ArrayCalculator<br/>(mod.rs)
     participant Plan as CalcPlan<br/>(plan.rs)
     participant Inc as includes.rs
-    participant Ord as order.rs + graph.rs
+    participant Ord as recursive.rs (calculation_order)<br/>with order.rs, graph.rs
     participant Ev as evaluator/
 
     Caller->>AC: new(model) or with_plan(model, plan)
@@ -160,7 +160,7 @@ The engine calculates in `f64` and keeps full precision between formulas. At its
 
 | Rule | Where | Decision |
 | --- | --- | --- |
-| A number written to a file or printed is rounded to 15 significant digits (`418.3299999999999` is stored as `418.33`) | `precision::to_15_digits`, the writer, the cores' results | ADR-051 |
+| A number written to a file or printed is rounded to 15 significant digits (`418.3299999999999` is stored as `418.33`) | `precision::to_15_digits`, the writer, the cores' results | No ADR of its own; ADR-065 builds on it |
 | Two numbers compare as equal when they agree to 15 digits | `evaluator/operators.rs` (`values_equal`) | ADR-065 |
 | A formula's last `+` or `-`, and the last addition of `SUM`, are 0 when they nearly cancel | `precision::final_sum`, `evaluate_cell` | ADR-066 |
 | A test states the exact bits a result must have (`assert_exact!`), or compares with a stated tolerance | `src/lib.rs` | |

@@ -45,8 +45,8 @@ flowchart TB
 
 Arrows point from caller to callee. Every layer also uses `error` (`ForgeError`) and `core::precision`; MCP and REST use `inline_model` and `path_root`. The rules that keep this shape:
 
-- **Each command has a core.** `calculate_core`, `simulate_core`, `game_core` and the others in `src/cli/commands/` take arguments and return a value (`CalculationResult`, `SimulationResult`, ...) that derives `Serialize`. A core prints nothing.
-- **MCP, REST and forge-wasm call the core, never the engine directly.** They turn a request into arguments, call the `*_core` function, and turn its result into JSON, so the three give the same answer for the same model.
+- **Each command on a model has a core.** `calculate_core`, `simulate_core`, `game_core` and the others in `src/cli/commands/` take arguments and return a value (`CalculationResult`, `SimulationResult`, ...) that derives `Serialize`. A core prints nothing. The commands that serve no other door have none: `upgrade`, `update` and `watch` print as they work.
+- **MCP, REST and forge-wasm call the core, never the engine directly.** They turn a request into arguments, call the `*_core` function, and turn its result into JSON, so the three give the same answer for the same model. Two exceptions, both in forge-wasm: `edit` calls `edit_files` (`src/edit/`), which `edit_core` wraps for the other doors, and Studio's `model` reads the model with `parse_model` and gives its structure, which no other door has.
 - **The command line prints from the core.** Each printing function calls its command's core once and formats the result on a `Console`; what it prints that a client could use is in the result, so MCP, REST and forge-wasm have it too. `validate` calls its core's steps (`ModelToValidate`: read, check the lengths, check), so it can say what it found before a step fails. A fix made in a core reaches every door.
 - **The engine knows nothing about the front ends.** `parser`, `types`, `core`, `functions`, `writer` and the analysis modules build without the `cli` feature and without a file system (see [below](#feature-builds)).
 - **The analysis engines reuse the calculator.** An engine that moves an input (simulation, tornado, scenarios, goal seek) changes the `ParsedModel` and calculates it again with `ArrayCalculator`; it has no formula logic of its own. [09](09-ANALYSIS-ENGINES.md) explains the two kinds of engine.
@@ -94,7 +94,7 @@ flowchart LR
     cli["forge calculate memo.md<br/>forge validate memo.md<br/>(cli::commands::write_up)"]
     mcp["forge_calculate, forge_validate<br/>markdown, or a .md file_path<br/>(mcp::server::write_ups)"]
     rest["POST /api/v1/calculate and /validate<br/>(api handlers)"]
-    read["receipts::read_write_up<br/>find each link, read each model it names,<br/>calculate it in memory"]
+    read["receipts::read_write_up_with<br/>(read_write_up from the command line)<br/>find each link, read each model it names,<br/>calculate it in memory"]
     out["the write-up with Forge's numbers<br/>(calculate writes it, validate compares)"]
     cli --> read
     mcp --> read
@@ -103,13 +103,13 @@ flowchart LR
     out -.->|"stale numbers, stale Studio links"| cli
 ```
 
-- **Each model is calculated in memory and never written.** `read_write_up` (`src/receipts/mod.rs`) finds the receipts, reads each model a link names from the write-up's folder (once for each scenario, at plan when the link says `?plan`), and writes each result in the number's own format. Only the write-up's text changes. `calculate` writes it, with `--dry-run` printing the changes only; `validate` fails when a number differs, or when a Studio link no longer carries its model (`src/receipts/studio.rs`).
-- **The MCP tools and REST share one function.** `write_up_in` (`src/mcp/server/write_ups.rs`) takes `markdown` or a `.md` `file_path` and refuses scenario, plan, content and includes beside it, since each link says its own; with `--root`, the write-up and every model a link names must be inside it. REST's `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), so they route a write-up to that function and answer what the MCP tool answers in `data`.
+- **Each model is calculated in memory and never written.** `read_write_up_with` (`src/receipts/mod.rs`), given how to find each model (inside `--root` for MCP and REST; `read_write_up` is it with no limit, for the command line), finds the receipts, reads each model a link names from the write-up's folder (once for each scenario, at plan when the link says `?plan`), and writes each result in the number's own format. Only the write-up's text changes. `calculate` writes it, with `--dry-run` printing the changes only, and `--studio-link` adds Forge Studio links to it (`write_up::calculate_adding_links`, refused for a model); `validate` fails when a number differs, or when a Studio link no longer carries its model (`src/receipts/studio.rs`).
+- **The MCP tools and REST share one function.** `write_up_in` (`src/mcp/server/write_ups.rs`) takes `markdown` or a `.md` `file_path` and refuses whatever else the request carries for a model beside it (`content` and `includes`, and calculate's `scenario` and `plan`), since each link says its own; with `--root`, the write-up and every model a link names must be inside it. REST's `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), so they route a write-up to that function and answer what the MCP tool answers in `data`.
 - **Forge Studio and forge-wasm do not read a write-up.** The code is under the `cli` feature, so the WebAssembly module does not grow; Studio only opens the link a write-up carries.
 
 ## Feature builds
 
-The crate builds three ways. CI builds and lints each (jobs `test`, `core-browser`, `forge-wasm` in `.github/workflows/ci.yml`).
+The crate builds three ways. CI builds and lints each (`.github/workflows/ci.yml`): the default in jobs `lint` and `test`, the two without `cli` in `core-browser`, and the crate as forge-wasm uses it in `forge-wasm`.
 
 ```mermaid
 flowchart LR
@@ -145,7 +145,7 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 | `bayesian` | Networks of discrete nodes, inference with evidence; a probability may be a formula over the model's scalars, and named queries give posteriors as scalars (`written.rs`) | `src/bayesian/engine.rs` | ADR-023, ADR-074 |
 | `games` | Games read from `games:`, dominance, pure and mixed equilibria, the count form, dynamics, tournaments | `src/games/model.rs` | ADR-068, ADR-073 |
 | `excel` | Export to and import from `.xlsx`; formula translation both ways (`workbook_refs`) | `src/excel/workbook_refs.rs` | ADR-033, ADR-034, ADR-054 |
-| `cli` | Commands and their help (`cli/args.rs`), their options (`cli/args/options.rs`), running a command in-process (`cli/run.rs`), the `Console`, and every command with its core (`cli/commands/`, among them `insights/`, ADR-082, and `simulate/decision.rs` with `draws.rs`, ADR-083) | `src/cli/run.rs` (`run_from`) | ADR-032, ADR-047, ADR-082, ADR-083 |
+| `cli` | Commands and their help (`cli/args.rs`; `edit`, `game` and `insights` carry theirs in their own modules), their options (`cli/args/options.rs`), running a command in-process (`cli/run.rs`), the `Console`, and every command with its core (`cli/commands/`, among them `insights/`, ADR-082, and `simulate/decision.rs` with `draws.rs`, ADR-083) | `src/cli/run.rs` (`run_from`) | ADR-032, ADR-047, ADR-082, ADR-083 |
 | `mcp` | The MCP server over stdio and its tools, grouped in `mcp/server/` | `src/mcp/server.rs` | ADR-047, ADR-048, ADR-049 |
 | `api` | The REST server, its security layer, the handlers of five operations, a route for every other MCP tool run through `ForgeMcpServer::call`, and the OpenAPI document made from the tools' schemas (`tools.rs`) | `src/api/server.rs` (`build_router`) | ADR-001, ADR-081 |
 | `inline_model` | A model sent as text, written to a temporary folder for a core | `src/inline_model.rs` | ADR-049 |
@@ -217,6 +217,6 @@ There is no global cache, no database and no configuration file. Two calls with 
 | How `forge edit` writes a change | `src/edit/` (`text.rs` writes, `check.rs` reads back) | [02](02-DATA-MODEL.md#changing-the-models-text) |
 | A workbook's layout or a translated formula | `src/excel/` | [05](05-EXCEL-INTEGRATION.md) |
 | A command's output or arguments | `src/cli/commands/<command>`, `src/cli/args.rs` | [06](06-INTERFACES.md) |
-| An MCP tool | `src/mcp/server/*_tools.rs`, `src/mcp/types.rs` | [06](06-INTERFACES.md#the-mcp-server) |
+| An MCP tool | `src/mcp/server/*_tools.rs`, `src/mcp/types.rs`, and `ForgeMcpServer::call` in `src/mcp/server.rs`, through which REST runs it | [06](06-INTERFACES.md#the-mcp-server), [10](10-EXTENDING-FORGE.md#add-a-command) |
 | A simulation, a game or another analysis | the analysis module and its command in `src/cli/commands/` | [09](09-ANALYSIS-ENGINES.md) |
 | Anything new | | [10 - Extending Forge](10-EXTENDING-FORGE.md) |
