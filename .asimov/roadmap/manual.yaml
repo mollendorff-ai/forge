@@ -67,6 +67,12 @@ backlog:
     why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the help (src/cli/args.rs:220-221) says one file, or one document, per sheet; import writes one per table and one scalars.yaml (or document) for all the scalars (src/cli/commands/excel_io/import.rs:551-560, 650-658), so the bagel's assumptions and year sheets become one. Page 05 now says so"
     acceptance: "The help says one per table and one for the scalars; docs/cli/README.md rebuilt"
     model: "Sonnet 5.5, low: two lines of help"
+  - id: M-INSIGHTS-GUIDE-AGAIN
+    title: "A page of the guide runs forge insights, as M-INSIGHTS-GUIDE asked"
+    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-ADRS): M-INSIGHTS-GUIDE, step 5 of ADR-082, is under done: in this roadmap with no built: line, and no page of docs/guide/ runs forge insights (git grep -il insights docs/guide finds none). ADR-082's status line and its index row now say the guide page is not yet built, naming M-INSIGHTS-GUIDE"
+    how: "As M-INSIGHTS-GUIDE says (its how and acceptance stand); once built, give it its built: line, and say so in ADR-082's status line and index row (the architecture lane's, or file it there)"
+    acceptance: "M-INSIGHTS-GUIDE's acceptance holds and it has a built: line; this item moves to done: with it"
+    model: "Sonnet 5.5, medium: the command exists and its output is the page's"
 
 done:
   - id: M-AGENT-WEAK-MODEL

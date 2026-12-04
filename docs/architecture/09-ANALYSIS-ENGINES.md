@@ -87,7 +87,7 @@ The other recalculating engines are simpler versions of the same loop:
 | `forge tornado` | Each input at its low and its high value, alone | `src/tornado/` | ADR-021 |
 | `forge sensitivity` | An output for each value of one input, or a table for two | `src/cli/commands/analysis/sensitivity.rs` | |
 | `forge goal-seek`, `break-even` | Bisection on one input until the output reaches the target (`calculate_scalar`) | `src/cli/commands/analysis/goal_seek.rs` | |
-| `forge simulate --seek` | Bisection on one input, a whole simulation per step, the same draws each time | `src/cli/commands/probability_seek.rs` | ADR-076 |
+| `forge simulate --seek` | Bisection on one input, a whole simulation per step, the same draws each time | `src/cli/commands/probability_seek.rs` | |
 | `forge simulate` of a model with `decision:` | Each option calculated at every draw the simulation made; the best by mean, EVPI, and each input's value of information | `src/monte_carlo/decision.rs`, `src/cli/commands/simulate/decision.rs`, `draws.rs` | ADR-083 |
 | `forge variance` | Two models calculated, compared line by line, with `better:` saying which way is good | `src/cli/commands/analysis/variance.rs` | ADR-002 |
 

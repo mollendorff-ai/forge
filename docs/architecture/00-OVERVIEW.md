@@ -134,7 +134,7 @@ Each of these is a decision someone made, with the record of why.
 | Deterministic | The same model gives the same numbers: seeded simulations, a fixed calculation order, results rounded to Excel's 15 digits when written | ADR-016, ADR-065, ADR-066, [STABILITY.md](../STABILITY.md) |
 | Fail loudly, and all at once | An unknown name, a cycle or a bad formula is an error that names the cell; every cell that does not depend on it is still calculated, so all errors come in one report | [03](03-FORMULA-EVALUATION.md), [04](04-DEPENDENCY-RESOLUTION.md) |
 | Nothing hidden from the gates | 100% coverage, pedantic clippy, inline tests, no file over 1,500 lines, no way round any of them | [AGENTS.md](../../AGENTS.md), ADR-004 |
-| Libraries before our own code | A stable library wins unless our own code is more correct, simpler, or does what the library cannot | [AGENTS.md](../../AGENTS.md), ADR-072 |
+| Libraries before our own code | A stable library wins unless our own code is more correct, simpler, or does what the library cannot | [AGENTS.md](../../AGENTS.md), ADR-070, ADR-072 |
 | A small browser download | Forge Studio's WebAssembly stays under 3,000,000 bytes gzipped | ADR-070 |
 
 ## Where to go next

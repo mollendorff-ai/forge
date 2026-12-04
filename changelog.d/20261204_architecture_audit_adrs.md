@@ -1,0 +1,3 @@
+### Changed
+
+- **The ADR index gives each ADR its own title and status.** Every ADR's status line, addenda and supersessions were read against the index and against the architecture pages that cite it. ADR-083 no longer says steps 4 to 6 are not built, ADR-079 is accepted rather than proposed, ADR-056 is published, ADR-076 and ADR-082 name their later decisions, and ADR-081 has an addendum for its 24th tool. The index now uses each ADR's full title, and says that the "ADR-011" on closing the source, cited by ADR-012 and ADR-063, was another repository's. `validation/repo` now fails when a title differs, or when an ADR says something is not yet built and the index does not.
