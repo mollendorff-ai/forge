@@ -79,6 +79,11 @@ backlog:
     how: "Decide: forge_calculate (and forge_edit) say in their answer and description that they wrote a .bak, or take a backup: false, or write none when the file is tracked by git; the command line keeps its backup"
     acceptance: "An agent through the MCP server is told of the backup or gets none, held by a test of the tool"
     model: "Sonnet 5.5, medium: a small decision, then a change on one surface"
+  - id: F-MCP-TYPES-COUNT
+    title: "src/mcp/types.rs says how many MCP tools there are, or no number"
+    why: "Found 2026-12-04 by the architecture lane (A-C4-DESIGN): the module's doc comment (src/mcp/types.rs:3) says each struct is one of the 21 MCP tools; there are 24 (test_tool_count in src/mcp/server.rs)"
+    acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
+    model: "Sonnet 5.5, low: one doc comment"
 
 done:
   - id: F-CLAUDE-PLUGIN
