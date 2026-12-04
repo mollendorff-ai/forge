@@ -1,6 +1,6 @@
 # ADR-081: Every Tool over REST, Described by an OpenAPI Document Made from It
 
-**Status:** Accepted (2026-11-25); built: `POST /api/v1/<tool>` for every MCP tool and `GET /api/v1/openapi.json` (roadmap T3-API)
+**Status:** Accepted (2026-11-25); built: `POST /api/v1/<tool>` for every MCP tool and `GET /api/v1/openapi.json` (roadmap T3-API); an addendum of 2026-12-04 on the counts
 **Date:** 2026-11-25
 **Decided by:** the maintainer (2026-11-25), who accepted the five decisions as written, the 422 for a tool's failure and the five endpoints left as they are among them; the design and the analysis are Claude's
 **For:** ADR-047 (one core function under every surface), ADR-049 (inline content). It changes none of their decisions
@@ -40,3 +40,7 @@ Two things were already in place. Each MCP tool reads a request type that derive
 - A system that speaks HTTP has every analysis Forge has, with the same answers as an agent over MCP.
 - A new MCP tool needs no REST work and no document work; the tests that compare the two surfaces and check the document include it at once.
 - The architecture pages that describe the API server (08, 01, `EMBEDDING.md`) and the guide's FEATURES page still say five operations: they are filed for the architecture and manual lanes.
+
+## Addendum (2026-12-04): the counts, a tool later
+
+The counts above are those of 2026-11-25. `forge_insights` became the 24th MCP tool on 2026-11-28 (ADR-082), and its endpoint, `/api/v1/insights`, came with it, with no REST work, as the consequences say: `ForgeMcpServer::call` matches 24 names, and one route for every tool would have 19 bodies, the five endpoints of their own aside. The pages the last consequence names (08, 01 and `EMBEDDING.md`) and the guide's FEATURES page now say every tool.
