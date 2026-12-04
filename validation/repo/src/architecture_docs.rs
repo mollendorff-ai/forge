@@ -4,7 +4,9 @@
 //! pages that describe today's code exists, every ADR is in the index, and
 //! every module of `src/lib.rs` is in the module map (roadmap T1-CLAIMS).
 //! Every ADR states its status, and the index gives the same one: the index
-//! once said ADR-076's step 4 was not built when the ADR said it was.
+//! once said ADR-076's step 4 was not built when the ADR said it was, and
+//! ADR-083 said its steps 4 to 6 were not built when the index said they were.
+//! The index gives each ADR the title of its first heading.
 //!
 //! The ADRs are records of a decision at their date, so a path an ADR names
 //! is not checked; their links are.
@@ -189,9 +191,10 @@ pub fn index_statuses(index: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// What is wrong with the index's status of the ADR `file`, whose own
-/// status is `own`: `None` when both start with the same status, and the index says
-/// something is "not yet" built only if the ADR does.
+/// What is wrong with the index's status of the ADR `file`, if anything.
+///
+/// `own` is the ADR's own status. `None` when both start with the same status,
+/// and the index says something is "not yet" built exactly when the ADR does.
 #[must_use]
 pub fn status_mismatch(file: &str, index: &str, own: &str) -> Option<String> {
     let Some(word) = status_word(own) else {
@@ -205,9 +208,36 @@ pub fn status_mismatch(file: &str, index: &str, own: &str) -> Option<String> {
         ));
     }
     let not_yet = |s: &str| s.to_lowercase().contains("not yet");
-    (not_yet(index) && !not_yet(own)).then(|| {
-        format!("the index says \"{index}\", but the ADR has nothing not yet built: \"{own}\"")
-    })
+    match (not_yet(index), not_yet(own)) {
+        (true, false) => Some(format!(
+            "the index says \"{index}\", but the ADR has nothing not yet built: \"{own}\""
+        )),
+        (false, true) => Some(format!(
+            "{file}: the ADR says \"{own}\", but the index has nothing not yet built: \"{index}\""
+        )),
+        _ => None,
+    }
+}
+
+/// An ADR's title: its first heading, after `# ADR-NNN: `.
+#[must_use]
+pub fn adr_title(doc: &str) -> Option<&str> {
+    let heading = doc.lines().next()?.strip_prefix("# ADR-")?;
+    Some(heading.split_once(": ")?.1.trim())
+}
+
+/// The rows of the ADR index: each ADR's file and the title the index gives.
+#[must_use]
+pub fn index_titles(index: &str) -> Vec<(String, String)> {
+    index
+        .lines()
+        .filter_map(|line| {
+            let (_, link) = line.strip_prefix("| [ADR-")?.split_once("](")?;
+            let (file, rest) = link.split_once(") | ")?;
+            let (title, _) = rest.split_once(" | ")?;
+            Some((file.to_string(), title.trim().to_string()))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -457,6 +487,53 @@ mod tests {
         )
         .unwrap()
         .contains("nothing not yet built"));
+        assert!(status_mismatch(
+            "x.md",
+            "Accepted; steps 1 to 6 built",
+            "Accepted; steps 4 to 6 not yet built"
+        )
+        .unwrap()
+        .contains("x.md: the ADR says \"Accepted; steps 4 to 6 not yet built\""));
+    }
+
+    #[test]
+    fn an_adr_title_is_its_first_heading_after_the_number() {
+        assert_eq!(
+            adr_title("# ADR-001: HTTP REST Over gRPC\n**Status:**"),
+            Some("HTTP REST Over gRPC")
+        );
+        assert_eq!(adr_title("# Forge architecture\n"), None);
+        assert_eq!(adr_title("# ADR-001 without a colon\n"), None);
+        assert_eq!(adr_title(""), None);
+    }
+
+    #[test]
+    fn the_index_gives_each_adr_its_title() {
+        let index = "| ADR | Title | Status |\n| [ADR-001](ADR-001-NO-GRPC.md) | HTTP REST Over gRPC | Accepted |\n| [ADR-3] | no link |\n| [ADR-4](open | A |\n| [ADR-5](x.md) | no status |\n";
+        assert_eq!(
+            index_titles(index),
+            [(
+                "ADR-001-NO-GRPC.md".to_string(),
+                "HTTP REST Over gRPC".to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn every_adr_has_the_title_the_index_gives() {
+        let index = read("docs/architecture/README.md");
+        let rows = index_titles(&index);
+        assert!(rows.len() >= 70, "only {} ADRs in the index", rows.len());
+        let wrong: Vec<String> = rows
+            .iter()
+            .filter_map(|(file, title)| {
+                let doc = read(&format!("docs/architecture/{file}"));
+                let own = adr_title(&doc).unwrap_or_default();
+                (own != title)
+                    .then(|| format!("{file}: the index says \"{title}\", the ADR \"{own}\""))
+            })
+            .collect();
+        assert_eq!(wrong, Vec::<String>::new());
     }
 
     #[test]

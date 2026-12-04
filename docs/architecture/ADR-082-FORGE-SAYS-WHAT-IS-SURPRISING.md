@@ -1,6 +1,6 @@
 # ADR-082: Forge Says What Is Surprising in a Model, with the Command That Shows It
 
-**Status:** Accepted (2026-11-28); built (2026-11-28): steps 1 to 4 of "What is built, in order", with the choices of the addenda, and step 5 filed for the manual and architecture lanes
+**Status:** Accepted (2026-11-28); built (2026-11-28): steps 1 to 4 of "What is built, in order", with the choices of the addenda, and step 5 filed for the manual and architecture lanes: the architecture pages built (2026-11-28, page 09), the guide page not yet built (roadmap M-INSIGHTS-GUIDE)
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-28), who accepted the seven decisions as written, with the recommendation of each of the five questions. The design is Claude's, in a session configured for Opus 5.5
 **For:** roadmap F-INSIGHTS. It builds on ADR-047 (one core function under every surface), ADR-068 (games), ADR-076 and its addendum (a plan and `--plan`) and ADR-081 (every tool over REST), and changes none of their decisions
