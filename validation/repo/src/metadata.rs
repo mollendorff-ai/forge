@@ -95,4 +95,24 @@ mod tests {
             .out
             .contains(entry["version"].as_str().unwrap_or_default()));
     }
+
+    /// The Claude Code plugin (ADR-086) is at the crate's version, its skill
+    /// is the repository's own, and its server is the command the binary has.
+    #[test]
+    fn plugin_marketplace_names_this_version_skill_and_server() {
+        let entry: serde_json::Value =
+            serde_json::from_str(&read(".claude-plugin/marketplace.json")).unwrap();
+        let version = field(&read("Cargo.toml"), "version");
+        let plugin = &entry["plugins"][0];
+        assert_eq!(entry["plugins"].as_array().map(Vec::len), Some(1));
+        assert_eq!(plugin["name"], "forge");
+        assert_eq!(plugin["version"], version.as_str());
+        assert_eq!(plugin["source"], "./");
+        let skill = plugin["skills"][0].as_str().unwrap_or_default();
+        assert_eq!(skill, "./skills/forge-modelling");
+        assert!(crate::root().join(skill).join("SKILL.md").is_file());
+        assert_eq!(plugin["mcpServers"]["forge"]["command"], "forge");
+        assert_eq!(plugin["mcpServers"]["forge"]["args"][0], "mcp");
+        assert!(!crate::root().join(".mcp.json").exists());
+    }
 }
