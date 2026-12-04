@@ -41,7 +41,7 @@ backlog:
     model: "Opus 5.5, medium: prompts that do not lead the agent, and judging each answer"
   - id: M-MCP-REGISTRY-LISTED
     title: "Say Forge is in the official MCP Registry once a release has put it there"
-    why: "Filed 2026-12-02 by the engine lane (E-MCP-REGISTRY-PUBLISH, #554). Each release now publishes its entry from release.yml (the mcp-registry job), so the publish by hand that M-AGENT-INSTALL-SURFACES left to the maintainer is not needed. The first release after #554 merges is the test"
+    why: "Filed 2026-12-02 by the engine lane (E-MCP-REGISTRY-PUBLISH, #554). Each release now publishes its entry from release.yml (the mcp-registry job), so the publish by hand that M-AGENT-INSTALL-SURFACES left to the maintainer is not needed. The first release after #554 merges is the test. Ready 2026-12-04 (engine lane): 10.0.0-rc.40 was released that day, its mcp-registry job passed, and the registry lists io.github.mollendorff-ai/forge 10.0.0-rc.40 as active and latest (published 2026-12-04T03:52:57Z)"
     how: "After that release, read https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge: it lists the release's version. If it does, drop the hand publish from any list that has it, and add the registry to where docs/guide/ai.md and the README say Forge can be found, with an install line that works in a fresh container. If the entry is missing, the engine lane's job log says why: tell that lane"
     acceptance: "The pages that say where Forge is listed name the registry, or a note says why they do not; no page asks for a hand publish"
     model: "Sonnet 5.5, low: a listing to read and a line or two of text"
