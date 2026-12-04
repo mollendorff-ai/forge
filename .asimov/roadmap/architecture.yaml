@@ -35,6 +35,12 @@ backlog:
     how: "The code-review skill, or a fresh agent, over the diff of A-AUDIT-SURFACES to A-C4-PAGES, reading each claim and diagram against the code"
     acceptance: "What it finds is fixed or filed"
     model: "Opus 5.5, medium"
+  - id: A-MAINTAINING-PLUGIN-VERSION
+    title: "MAINTAINING.md lists .claude-plugin/marketplace.json among the places that write the version"
+    why: "Filed 2026-12-04 by the features lane (F-CLAUDE-PLUGIN, ADR-086). metadata.rs holds the plugin entry's version to Cargo.toml, so a release that leaves it at the old one fails validation/repo; the page's step 2 does not name it yet, and roles.rs checks the page names CITATION.cff and server.json but not this"
+    how: "Add the file to step 2 of docs/MAINTAINING.md and to the list in roles.rs's maintaining_lists_the_places_that_write_the_version (validation/repo is shared)"
+    acceptance: "The page names the file and the test fails when it does not"
+    model: "Sonnet 5.5, low: one line and one assertion"
 
 done:
   - id: A-AUDIT-SURFACES
