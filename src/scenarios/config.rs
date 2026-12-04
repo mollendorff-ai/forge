@@ -23,14 +23,13 @@ pub struct ScenarioDefinition {
     pub expect: serde::de::IgnoredAny,
 }
 
-/// A scalar override can be a fixed value or a Monte Carlo distribution
+/// A scalar override: a number, or a date for a date input. No format takes
+/// a formula as a scenario's override, so none is read here.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ScalarOverride {
     /// Fixed numeric value
     Value(f64),
-    /// Formula (can include MC.* distributions)
-    Formula { formula: String },
     /// A date, for a date input (ADR-060)
     Date(String),
 }
@@ -41,16 +40,7 @@ impl ScalarOverride {
     pub const fn as_value(&self) -> Option<f64> {
         match self {
             Self::Value(v) => Some(*v),
-            Self::Formula { .. } | Self::Date(_) => None,
-        }
-    }
-
-    /// Get the formula if this is a formula
-    #[must_use]
-    pub fn as_formula(&self) -> Option<&str> {
-        match self {
-            Self::Value(_) | Self::Date(_) => None,
-            Self::Formula { formula } => Some(formula),
+            Self::Date(_) => None,
         }
     }
 }
@@ -180,18 +170,6 @@ impl ScenarioDefinition {
             .insert(name.to_string(), ScalarOverride::Value(value));
         self
     }
-
-    /// Add a scalar override with a formula
-    #[must_use]
-    pub fn with_formula(mut self, name: &str, formula: &str) -> Self {
-        self.scalars.insert(
-            name.to_string(),
-            ScalarOverride::Formula {
-                formula: formula.to_string(),
-            },
-        );
-        self
-    }
 }
 
 #[cfg(test)]
@@ -242,38 +220,37 @@ mod config_tests {
 
     #[test]
     fn test_scalar_override_types() {
-        let scenario = ScenarioDefinition::new(0.5)
-            .with_scalar("fixed", 100.0)
-            .with_formula("distribution", "=MC.Normal(1000, 100)");
+        let scenario = ScenarioDefinition::new(0.5).with_scalar("fixed", 100.0);
 
         assert_eq!(
             scenario.scalars.get("fixed").unwrap().as_value(),
             Some(100.0)
-        );
-        assert_eq!(
-            scenario.scalars.get("distribution").unwrap().as_formula(),
-            Some("=MC.Normal(1000, 100)")
         );
     }
 }
 
 #[cfg(test)]
 mod tests {
-    /// Each kind of override gives what it is, and nothing else.
+    /// A value override gives its number; a date override gives none.
     #[test]
-    fn an_override_is_a_value_a_formula_or_a_date() {
+    fn an_override_is_a_value_or_a_date() {
         use super::ScalarOverride;
         let value = ScalarOverride::Value(2.5);
-        let formula = ScalarOverride::Formula {
-            formula: "=1 + 1".to_string(),
-        };
         let date = ScalarOverride::Date("2026-01-31".to_string());
         assert_eq!(value.as_value(), Some(2.5));
-        assert_eq!(formula.as_value(), None);
         assert_eq!(date.as_value(), None);
-        assert_eq!(value.as_formula(), None);
-        assert_eq!(formula.as_formula(), Some("=1 + 1"));
-        assert_eq!(date.as_formula(), None);
+    }
+
+    /// An override written as a formula is not read: no format takes one.
+    #[test]
+    fn an_override_written_as_a_formula_is_not_read() {
+        let read = |rate: &str| {
+            yaml_serde::from_str::<super::ScenarioDefinition>(&format!(
+                "probability: 1\nscalars:\n  rate: {rate}\n"
+            ))
+        };
+        assert!(read("0.5").is_ok());
+        assert!(read("{formula: =1 + 1}").is_err());
     }
 
     /// A configuration lists its scenarios in the order they were added (the
