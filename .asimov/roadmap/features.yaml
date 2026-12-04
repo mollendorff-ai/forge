@@ -51,6 +51,24 @@ backlog:
     how: "For a bare formula in a group of scalars, {formula:} in a table, a missing _forge_version, columns of different lengths, a section that needs a later format, and an MC. model given to forge calculate: the message gives the line as it should be written, with the model's own name. Find which errors agents meet first from M-AGENT-OTHER-MODEL's runs if it has run"
     acceptance: "Each of those errors, from forge calculate and from forge_calculate, carries a corrected line that, written in, calculates; a test per error"
     model: "Sonnet 5.5, medium: several messages, each with its test"
+  - id: F-REST-CALCULATE-SCENARIO
+    title: "REST calculate under a scenario answers no calculated_content and does not say the file was updated"
+    why: "Filed 2026-12-04 by the architecture lane (A-AUDIT-SURFACES), read in the code and not run. calculate_core never writes under a scenario (src/cli/commands/mod.rs:356-357), but the REST handler (src/api/handlers.rs:368-387) returns calculated_content whenever the input is inline and not dry_run, the unchanged input, and says 'Calculation completed and file updated' for a file_path that was not written. The MCP tool leaves calculated_content out under a scenario (src/mcp/server/model_tools.rs:84-88)"
+    how: "Make the REST handler follow the MCP tool: no calculated_content and no 'updated' under a scenario or plan. Reproduce first with a test through build_router"
+    acceptance: "A test of POST /api/v1/calculate with a scenario, inline and by file_path: no calculated_content, a message that says nothing was written"
+    model: "Sonnet 5.5, low: the MCP tool is the model to copy"
+  - id: F-REST-EXPORT-INLINE
+    title: "Export over REST takes inline content and answers the workbook as base64, as forge_export does"
+    why: "Filed 2026-12-04 by the architecture lane (A-AUDIT-SURFACES). forge_export takes content and includes and, with no excel_path, answers excel_base64 (export_buffer_core, src/mcp/server/model_tools.rs:138-160). It is one of the five own endpoints, so REST's /api/v1/export needs yaml_path and excel_path (src/api/handlers.rs:459-465): a client without a shared folder cannot export. ADR-081 says every tool is served over REST"
+    how: "Decide first whether the REST export takes the tool's arguments, as the other 19 do; an ADR addendum if it changes the answer's shape"
+    acceptance: "POST /api/v1/export with content answers excel_base64, and the OpenAPI document says so"
+    model: "Sonnet 5.5, medium: a small decision and its tests"
+  - id: F-WRITE-UP-REFUSAL-ALIKE
+    title: "A refused write-up is answered the same way over MCP and REST"
+    why: "Filed 2026-12-04 by the architecture lane (A-AUDIT-SURFACES). A refused write-up (a scenario or plan beside it, a markdown with a file_path) is an isError answer from the MCP tool (src/mcp/server/model_tools.rs:30-35) and a 200 with data {write_up: true, error} from REST (src/api/handlers.rs:256-261). ADR-081 and page 01 say the doors answer alike. Also: ValidateRequest.verbose (src/mcp/types.rs:23-24) is read by no handler and costs bytes in tools/list"
+    how: "Pick one (the refusal as an error on both is the likelier), by an ADR-085 addendum, then make the other follow; drop verbose or make it do something"
+    acceptance: "The same refusal gives an error on both doors, tested in-process on each"
+    model: "Sonnet 5.5, medium: a decision for the maintainer, then two small changes"
 
 done:
   - id: F-UNCERTAIN-NESTED-AND-WRAPPED
