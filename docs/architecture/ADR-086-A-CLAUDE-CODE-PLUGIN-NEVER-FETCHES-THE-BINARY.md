@@ -1,0 +1,28 @@
+# ADR-086: The Claude Code Plugin Brings the Skill and the Server, and Never Fetches the Binary
+
+**Status:** Accepted (2026-12-04) and built, by the features lane; the maintainer may revise it
+**Date:** 2026-12-04
+**For:** roadmap F-CLAUDE-PLUGIN. It builds on ADR-081 (`forge mcp`) and the skill `skills/forge-modelling`, and changes none of their decisions
+
+---
+
+## Context
+
+The agent trials (F-MCP-WHEN) found that an agent uses Forge when it is installed with instructions that say when. Today the skill and the MCP server are two installs. A Claude Code plugin is one: `claude plugin marketplace add` and `claude plugin install`.
+
+A trial plugin in an empty HOME showed that the skill lands and that `forge mcp` connects when `forge` is on the PATH. With no `forge` on the PATH, `claude mcp list` reports the server as failed (`Executable not found`), and nothing else breaks: the skill is still there.
+
+## Decision
+
+1. **`.claude-plugin/marketplace.json`** at the repository's root lists one plugin, `forge`, with `source: "./"` and `strict: false`, so the manifest is the marketplace entry. Its skill is `./skills/forge-modelling` itself, not a copy, and its MCP server is `forge mcp`. The server is declared in the entry and not in an `.mcp.json` at the root, which every Claude Code session working on Forge would load.
+2. **The plugin never fetches or installs the binary.** It has no hook, no script and no download. When `forge` is not on the PATH the server shows as not connected, the plugin's description says that the binary comes first, and the skill's first step (read the installer, then run it) installs it. A hook that downloads a program unasked is what a permission check is there to refuse, and a plugin that does it on install would do it without the person having read anything.
+3. **The plugin's version is Cargo.toml's.** `validation/repo` holds the entry's `version` to it and checks that the skill path exists, so a release that does not change the entry fails the test (`docs/MAINTAINING.md` lists it among the places that write the version).
+
+## Why this and not a hook that installs forge
+
+A `SessionStart` hook could run the installer when `forge` is missing, so one install gives a working server. It runs a download from the network at the start of a session, unasked, in every project, and the agent that is then told to use the tools has had no chance to read what ran. The skill already installs the binary after reading the installer, which is the same result with a person's consent in the loop. The cost is a second step for a person who installed the plugin first: the server is not connected until `forge` is installed and Claude Code restarted or the server reconnected.
+
+## Limits
+
+- A plugin served from this repository is a clone of it, so its cache holds the whole repository at the tag or branch the marketplace names. A smaller plugin would need its own repository.
+- Anthropic's plugin directory is a submission by the maintainer, not something the build does.
