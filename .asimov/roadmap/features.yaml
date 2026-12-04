@@ -69,6 +69,11 @@ backlog:
     how: "Pick one (the refusal as an error on both is the likelier), by an ADR-085 addendum, then make the other follow; drop verbose or make it do something"
     acceptance: "The same refusal gives an error on both doors, tested in-process on each"
     model: "Sonnet 5.5, medium: a decision for the maintainer, then two small changes"
+  - id: F-WASM-TOOLS-COMMENT
+    title: "forge-wasm's TOOLS says which two are not MCP tools"
+    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the doc comment of TOOLS (forge-wasm/src/lib.rs:36) says 'The tools, by the names of the MCP tools without forge_', but two of its 26 are not MCP tools: probability_seek (forge_simulate's seek) and report (report_core, which Studio shows). Page 06 now says so"
+    acceptance: "The comment names the two"
+    model: "Sonnet 5.5, low: one comment"
 
 done:
   - id: F-UNCERTAIN-NESTED-AND-WRAPPED
