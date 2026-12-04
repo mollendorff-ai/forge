@@ -9,13 +9,15 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: A-PLAN-NESTED-AND-WRAPPED
     title: "Page 09 says what is uncertain at any include depth, once per file, and that a distribution inside a formula is refused"
     why: "Filed 2026-12-03 by the features lane (F-UNCERTAIN-NESTED-AND-WRAPPED): uncertain_inputs (src/monte_carlo/uncertain.rs) is now the one walk that refuse_distributions and plan_of read. It reaches includes at any depth (@a.@b.name), names a file that two includes reach once, where the shortest chain reads it, and set_input sets that input at every copy, so a simulation draws it once. A formula with a distribution inside it (=MAX(MC.Normal(2, 1), 0)) is refused by every command. Page 09's plan bullet says @namespace.name only"
     acceptance: "Page 09 names uncertain_inputs, the depth, one input per file, and the refusal of a wrapped distribution"
-
-done:
+    model: "Sonnet 5.5, low: one sentence made three"
+    built: "2026-12-04: page 09's plan bullet names uncertain_inputs, which the refusal and plan_of read; includes at any depth named @a.@b.name; a file two includes reach named once, set_input setting every copy; and a distribution inside a formula refused by every command"
   - id: A-PLAN-INCLUDED-INPUTS
     title: "Page 09's plan bullet says an included file's MC.* inputs are refused and planned as @namespace.name"
     why: "Found 2026-12-03 by the architecture lane, reading main after F-REFUSE-INCLUDED-UNCERTAIN (#566): the refusal now reads the included files as plan_of does, and page 09 did not say which inputs count. The ADR-076 row needs nothing: #566 is a fix, with no addendum"
