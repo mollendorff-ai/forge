@@ -67,6 +67,11 @@ backlog:
     why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the doc comment of TOOLS (forge-wasm/src/lib.rs:36) says 'The tools, by the names of the MCP tools without forge_', but two of its 26 are not MCP tools: probability_seek (forge_simulate's seek) and report (report_core, which Studio shows). Page 06 now says so"
     acceptance: "The comment names the two"
     model: "Sonnet 5.5, low: one comment"
+  - id: F-MCP-TYPES-COUNT
+    title: "src/mcp/types.rs says how many MCP tools there are, or no number"
+    why: "Found 2026-12-04 by the architecture lane (A-C4-DESIGN): the module's doc comment (src/mcp/types.rs:3) says each struct is one of the 21 MCP tools; there are 24 (test_tool_count in src/mcp/server.rs)"
+    acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
+    model: "Sonnet 5.5, low: one doc comment"
 
 done:
   - id: F-CLAUDE-PLUGIN

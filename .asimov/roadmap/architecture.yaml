@@ -10,16 +10,10 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-C4-DESIGN
-    title: "Decide the C4 set: level 1, the surfaces at level 2, a level 3 for each surface"
-    why: "Asked by the maintainer 2026-12-04: page 00 has a C4 level 1 (system context) and level 2 (containers), page 01 the components, and no level 3 for each surface. Level 1 is Forge among its users and the systems it reads and writes; level 2 the surfaces (command line, MCP, REST, forge-wasm and Studio) around the one engine they share; level 3 what each surface adds (its commands, tools, routes or bindings) and the engine's components"
-    how: "Fix the boundaries against the crates and modules (src/cli, src/mcp, src/api, forge-wasm, studio/, the engine's modules) before any drawing: what is a container, what a component, what the shared core is, so the engine is drawn once. Mermaid flowcharts with the C4 legend rather than Mermaid's C4 diagrams, whose layout is poor; a short note on the choice in page 00 or an ADR"
-    acceptance: "A written outline of the diagrams (elements and relations for each) that A-C4-PAGES draws from"
-    model: "Opus 5.5, high: the boundaries are a design decision that must match the code"
   - id: A-C4-PAGES
     title: "Draw the C4 diagrams, and workflow and activity diagrams beside the sequence diagrams"
     why: "Asked by the maintainer 2026-12-04, after A-C4-DESIGN. The pages show flows mostly as sequence diagrams; how a model is calculated, simulated, refused for its uncertain inputs (the plan), how includes are read and a write-up is taken in are better shown as activity (flowchart) and state diagrams"
-    how: "Draw what A-C4-DESIGN outlined, each diagram checked once against its code; the activity diagrams for calculate, simulate, the plan and its refusal, include resolution and the write-up input"
+    how: "Draw what A-C4-DESIGN outlined in ADR-087 (its decisions 1 to 6: notation, levels 1 to 3, where each diagram goes, the legend), each diagram checked once against its code, then mark ADR-087 and its index row built; the activity diagrams for calculate, simulate, the plan and its refusal, include resolution and the write-up input"
     acceptance: "The C4 levels 1 to 3 and the activity diagrams are on the pages; make validate-docs and architecture_docs.rs pass"
     model: "Sonnet 5.5, medium: writing, once the structure is decided"
   - id: A-AUDIT-REREAD
@@ -41,6 +35,13 @@ backlog:
     model: "Sonnet 5.5, low: a few sentences"
 
 done:
+  - id: A-C4-DESIGN
+    title: "Decide the C4 set: level 1, the surfaces at level 2, a level 3 for each surface"
+    why: "Asked by the maintainer 2026-12-04: page 00 has a C4 level 1 (system context) and level 2 (containers), page 01 the components, and no level 3 for each surface. Level 1 is Forge among its users and the systems it reads and writes; level 2 the surfaces (command line, MCP, REST, forge-wasm and Studio) around the one engine they share; level 3 what each surface adds (its commands, tools, routes or bindings) and the engine's components"
+    how: "Fix the boundaries against the crates and modules (src/cli, src/mcp, src/api, forge-wasm, studio/, the engine's modules) before any drawing: what is a container, what a component, what the shared core is, so the engine is drawn once. Mermaid flowcharts with the C4 legend rather than Mermaid's C4 diagrams, whose layout is poor; a short note on the choice in page 00 or an ADR"
+    acceptance: "A written outline of the diagrams (elements and relations for each) that A-C4-PAGES draws from"
+    model: "Opus 5.5, high: the boundaries are a design decision that must match the code"
+    built: "2026-12-04: ADR-087 is the outline A-C4-PAGES draws from. Notation: Mermaid flowcharts with C4's element kinds as classDefs (person, system, container, component, external, boundary), three-line labels and labelled arrows, a legend once in page 00; not C4Context/C4Container, which Mermaid marks experimental and lays out poorly (a sample renders in Mermaid 12.3.0, the version check.mjs pins). Level 1: Forge among the modeller, the agent, a program, a Rust developer, the model files, a spreadsheet, GitHub Releases and Pages, crates.io. Level 2: forge, forge mcp and forge serve (one binary, three containers), Studio's page, its worker (forge-wasm), the offline cache (sw.js), Studio's storage, and the engine library as a container, since it ships on crates.io and must be drawn once. Level 3: a diagram for the command line, MCP, REST and the browser (page and worker together), each with the engine as one box, and the engine's own in 01, replacing the layers flowchart. Two boundaries the folders hide: the *_core functions in src/cli/commands/ are the engine's, and REST runs MCP's tools through ForgeMcpServer::call, drawn in REST's view as one box owned by forge mcp. Every path and name in the outline checked against the code. Filed for features: F-MCP-TYPES-COUNT"
   - id: A-AUDIT-ADRS
     title: "The ADRs agree with each other and with the index"
     why: "Asked by the maintainer 2026-12-04, with A-AUDIT-SURFACES. 80 ADRs, many with addenda: their status lines, which supersede which, the index rows in docs/architecture/README.md and the ADRs pages 00 to 10 cite may have drifted. architecture_docs.rs checks some of it"
