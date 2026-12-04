@@ -156,9 +156,6 @@ impl ScenarioEngine {
         for (var_name, override_val) in &scenario.scalars {
             let applied = match override_val {
                 ScalarOverride::Value(v) => model.override_scalar(var_name, Some(*v), None),
-                ScalarOverride::Formula { formula } => {
-                    model.override_scalar(var_name, None, Some(formula.clone()))
-                },
                 ScalarOverride::Date(text) => match crate::parser::scalar_date(text, var_name) {
                     Ok(Some(serial)) => model.override_date(var_name, serial),
                     Ok(None) => Err(format!(
@@ -445,10 +442,10 @@ mod engine_tests {
         })
     }
 
-    /// A formula is an override too, and a scenario's result reads it.
+    /// A scenario's result reads its override, and outputs are added one by one.
     #[test]
-    fn a_formula_override_is_calculated_and_outputs_are_added_one_by_one() {
-        let scenario = ScenarioDefinition::new(1.0).with_formula("revenue_growth", "=0.5 * 0.2");
+    fn an_override_is_calculated_and_outputs_are_added_one_by_one() {
+        let scenario = ScenarioDefinition::new(1.0).with_scalar("revenue_growth", 0.1);
         let engine = engine_of(&scenario, &["projected_revenue"]);
         assert_eq!(engine.config().scenario_names(), ["only"]);
         let result = engine.run_scenario("only", &scenario).unwrap();
@@ -506,11 +503,22 @@ mod engine_tests {
             date("2026-02-30"),
             "Scenario 'only': Parse error: 'revenue_growth' is not a date: 2026-02-30 is no day of the calendar (a date is written 2026-10-31)"
         );
-        let zero = ScenarioDefinition::new(1.0)
-            .with_scalar("base_revenue", 0.0)
-            .with_formula("revenue_growth", "=1 / base_revenue");
+        let mut model = create_test_model();
+        model.scalars.insert(
+            "revenue_growth".to_string(),
+            Variable::new(
+                "revenue_growth".to_string(),
+                None,
+                Some("=1 / base_revenue".to_string()),
+            ),
+        );
+        let mut config = ScenarioConfig::new();
+        config.add_scenario(
+            "only",
+            ScenarioDefinition::new(1.0).with_scalar("base_revenue", 0.0),
+        );
         assert_eq!(
-            engine_of(&zero, &[]).run().unwrap_err(),
+            ScenarioEngine::new(config, model).unwrap().run().unwrap_err(),
             "Formula evaluation error: 1 formula failed:\n  - revenue_growth: Division by zero (formula: =1 / base_revenue)\n  Not calculated, because they use a failed formula:\n  - projected_revenue (uses revenue_growth)"
         );
     }
