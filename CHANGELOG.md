@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <a id='changelog-10.0.0-rc.40'></a>
 ## [10.0.0-rc.40] - 2026-12-04
 
-Write-ups whose numbers Forge fills in and checks (`forge calculate memo.md`, `forge validate memo.md`, ADR-085), `forge decision-tree --vary` for the chance at which a choice changes (ADR-084), `DAYS360`, and uncertain inputs found and refused at any include depth. The first release with the `mcp-registry` job, which lists this version in the official MCP Registry. No wrong answer was fixed (the Fixed entries were errors, never a number), so the two weeks in docs/STABILITY.md still run from rc.37: no earlier than 2026-12-12.
+Write-ups whose numbers Forge fills in and checks (`forge calculate memo.md`, `forge validate memo.md`, ADR-085), `forge decision-tree --vary` for the chance at which a choice changes (ADR-084), `DAYS360`, and uncertain inputs found and refused at any include depth. calamine 0.39 fixes RUSTSEC-2026-0628, a crash on a crafted workbook. The first release with the `mcp-registry` job, which lists this version in the official MCP Registry. No wrong answer was fixed (the Fixed entries were errors, never a number), so the two weeks in docs/STABILITY.md still run from rc.37: no earlier than 2026-12-12.
 
 ### Added
 
@@ -65,6 +65,8 @@ Write-ups whose numbers Forge fills in and checks (`forge calculate memo.md`, `f
 - **Page 09 of the architecture pages says what is uncertain in a model.** One walk, `uncertain_inputs`, finds the `MC.*` inputs at any include depth, names a file that two includes reach once, and refuses a distribution inside a formula; the refusal and `--plan` both read it.
 
 ### Fixed
+
+- **A crafted `.xls`, `.xlsb` or `.ods` file no longer crashes `forge import` or makes it allocate without bound.** Forge reads workbooks with calamine 0.39, which fixes RUSTSEC-2026-0628 in calamine 0.38. It affects only importing a workbook, and changes no number.
 
 - **An uncertain input of an included file is refused by its `@namespace.name`.** `forge calculate` and the what-if commands used to miss an `MC.*` input of a file under `_includes:` and fail later with an unknown function; they now say which input it is and that `--plan` (or a scenario that sets it) runs the model.
 

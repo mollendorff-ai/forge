@@ -141,7 +141,7 @@ rust_xlsxwriter = { version = "0.104", optional = true }
 zip = { version = "9", optional = true, default-features = false, features = ["deflate"] }
 
 # Excel import (v1.0.0 array model)
-calamine = { version = "0.38", optional = true }
+calamine = { version = "0.39", optional = true }
 
 # File watching (v1.4.0 watch mode)
 notify = { version = "9.0", optional = true }
