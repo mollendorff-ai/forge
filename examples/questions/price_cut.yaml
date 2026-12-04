@@ -2,7 +2,7 @@ _forge_version: "5.5.0"
 # A competitor cut prices: should I match?
 # Run in the examples folder:
 #   forge game questions/price_cut.yaml --plan
-#   forge game questions/price_cut.yaml --scenario fickle_customers --plan
+#   forge game questions/price_cut.yaml --scenario fickle_customers
 #   forge calculate questions/price_cut.yaml --plan
 #   forge simulate questions/price_cut.yaml
 #
