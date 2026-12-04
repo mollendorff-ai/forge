@@ -89,6 +89,7 @@ pub(super) fn parse_multi_document_from(
     let mut defined_in: std::collections::HashMap<String, String> =
         std::collections::HashMap::new();
     let mut network_in: Option<String> = None;
+    let mut decision_in: Option<String> = None;
     let mut doc_index = 0;
 
     for doc_content in split_yaml_documents(content) {
@@ -148,6 +149,20 @@ pub(super) fn parse_multi_document_from(
             }
             network_in = Some(doc_name.clone());
             merged_model.network = Some(network);
+        }
+        for expected in doc_model.expect {
+            claim("Expected value", &expected.name)?;
+            merged_model.expect.push(expected);
+        }
+        if let Some(decision) = doc_model.decision {
+            if let Some(first) = &decision_in {
+                return Err(ForgeError::Validation(format!(
+                    "A file has one decision, and documents '{first}' and '{doc_name}' each \
+                     have one. Put one of them in a file of its own"
+                )));
+            }
+            decision_in = Some(doc_name.clone());
+            merged_model.decision = Some(decision);
         }
         for analysis in doc_model.analyses {
             if !merged_model.analyses.contains(&analysis) {
@@ -609,6 +624,75 @@ sales:
         assert_eq!(
             refused("t:\n  x: [1]\n", "t:\n  a: {value: 1}\n"),
             "Validation error: 't' is both a table and the group of scalar 't.a'; rename one"
+        );
+    }
+
+    /// A file in two documents keeps the `expect:` of each, so `forge
+    /// validate` fails it as it fails the same model in one document
+    #[test]
+    fn every_documents_expectations_are_kept_and_checked() {
+        let head = "---\n_forge_version: \"5.7.0\"\n";
+        let text = |expected: &str| {
+            format!(
+                "{head}_name: inputs\nbase:\n  value: 100\nexpect:\n  base: 100\n\
+                 {head}_name: outputs\nout:\n  total:\n    value: 200\n    formula: \"=base * 2\"\n\
+                 expect:\n  out.total: {expected}\n"
+            )
+        };
+        let model = parse_str(&text("200")).unwrap();
+        let names: Vec<&str> = model.expect.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["base", "out.total"]);
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("m.yaml");
+        std::fs::write(&file, text("200")).unwrap();
+        let met = crate::cli::commands::validate_core(&file).unwrap();
+        assert!(met.passed && met.expectations_checked == 2, "{met:?}");
+        std::fs::write(&file, text("500")).unwrap();
+        let unmet = crate::cli::commands::validate_core(&file).unwrap();
+        assert!(!unmet.passed && !unmet.expectations_met, "{unmet:?}");
+        let twice = format!("{}{head}_name: again\nexpect:\n  base: 100\n", text("200"));
+        let err = parse_multi_document_yaml(&twice, Path::new("m.yaml"))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains(
+                "Expected value 'base' is defined in document 'inputs' and again in 'again'"
+            ),
+            "{err}"
+        );
+    }
+
+    /// A file has one decision, in any of its documents (ADR-083)
+    #[test]
+    fn a_file_has_one_decision() {
+        let decision = "monte_carlo:\n  iterations: 100\ndecision:\n  maximize: profit\n  \
+                        options:\n    low: {scalars: {price: 1}}\n    high: {scalars: {price: 2}}\n";
+        let doc = |name: &str, extra: &str| {
+            format!("---\n_forge_version: \"5.7.0\"\n_name: {name}\n{extra}")
+        };
+        let one = format!(
+            "{}{}",
+            doc(
+                "inputs",
+                "price: 1\nprofit:\n  value: 1\n  formula: \"=price\"\n"
+            ),
+            doc("choice", decision)
+        );
+        let model = parse_multi_document_yaml(&one, Path::new("m.yaml")).unwrap();
+        assert_eq!(
+            model.decision.map(|d| d.objective),
+            Some("profit".to_string())
+        );
+        let two = format!("{}{}", doc("one", decision), doc("two", decision));
+        let err = parse_multi_document_yaml(&two, Path::new("m.yaml"))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains(
+                "A file has one decision, and documents 'one' and 'two' each have one. \
+                 Put one of them in a file of its own"
+            ),
+            "{err}"
         );
     }
 }

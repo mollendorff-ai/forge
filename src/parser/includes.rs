@@ -140,6 +140,18 @@ pub(super) fn resolve_includes_from<S: BuildHasher>(
     }
     visited.insert(canonical);
 
+    // One namespace reads one file: a second would replace the first
+    let mut named: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+    for include in &model.includes {
+        if let Some(first) = named.insert(&include.namespace, &include.file) {
+            return Err(ForgeError::Parse(format!(
+                "Include namespace '{}' names two files, '{first}' and '{}'. Each `as` \
+                 names one included file: give the other its own",
+                include.namespace, include.file
+            )));
+        }
+    }
+
     // Process each include
     for include in model.includes.clone() {
         let include_path = base_dir.join(&include.file);
@@ -364,6 +376,33 @@ data:
     fn model_of(text: &str) -> ParsedModel {
         let versioned = format!("_forge_version: \"5.0.0\"\n{text}");
         parse_v1_model(&yaml_serde::from_str::<Value>(&versioned).unwrap()).unwrap()
+    }
+
+    /// Two includes `as` one name are refused, not the first replaced by
+    /// the second, in one document or across a file's documents
+    #[test]
+    fn one_namespace_cannot_be_two_files() {
+        let dir = TempDir::new().unwrap();
+        for (name, n) in [("a.yaml", 1), ("b.yaml", 2)] {
+            std::fs::write(
+                dir.path().join(name),
+                format!("_forge_version: \"5.0.0\"\nn: {n}\n"),
+            )
+            .unwrap();
+        }
+        let expected = "Parse error: Include namespace 'x' names two files, 'a.yaml' and \
+                        'b.yaml'. Each `as` names one included file: give the other its own";
+        let main = dir.path().join("main.yaml");
+        let one = "_forge_version: \"5.0.0\"\n_includes:\n  - file: a.yaml\n    as: x\n  \
+                   - file: b.yaml\n    as: x\nout:\n  value: 0\n  formula: \"=@x.n\"\n";
+        std::fs::write(&main, one).unwrap();
+        let err = crate::parser::parse_model(&main).unwrap_err().to_string();
+        assert_eq!(err, expected);
+        let two = "---\n_forge_version: \"5.0.0\"\n_includes:\n  - file: a.yaml\n    as: x\n\
+                   ---\n_forge_version: \"5.0.0\"\n_includes:\n  - file: b.yaml\n    as: x\n";
+        std::fs::write(&main, two).unwrap();
+        let err = crate::parser::parse_model(&main).unwrap_err().to_string();
+        assert_eq!(err, expected);
     }
 
     #[test]
