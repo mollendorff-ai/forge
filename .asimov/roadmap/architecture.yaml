@@ -35,6 +35,12 @@ backlog:
     how: "The code-review skill, or a fresh agent, over the diff of A-AUDIT-SURFACES to A-C4-PAGES, reading each claim and diagram against the code"
     acceptance: "What it finds is fixed or filed"
     model: "Opus 5.5, medium"
+  - id: A-MAINTAINING-PLUGIN-VERSION
+    title: "MAINTAINING.md lists .claude-plugin/marketplace.json among the places that write the version"
+    why: "Filed 2026-12-04 by the features lane (F-CLAUDE-PLUGIN, ADR-086). metadata.rs holds the plugin entry's version to Cargo.toml, so a release that leaves it at the old one fails validation/repo; the page's step 2 does not name it yet, and roles.rs checks the page names CITATION.cff and server.json but not this"
+    how: "Add the file to step 2 of docs/MAINTAINING.md and to the list in roles.rs's maintaining_lists_the_places_that_write_the_version (validation/repo is shared)"
+    acceptance: "The page names the file and the test fails when it does not"
+    model: "Sonnet 5.5, low: one line and one assertion"
   - id: A-INCLUDE-MULTIDOC-PAGES
     title: "Pages 02 and 07 follow the engine's fixes of 2026-12-04"
     why: "Filed 2026-12-04 by the engine lane, which built E-INCLUDE-NAME-TWICE, E-MULTIDOC-EXPECT-DECISION and E-CI-PR-PATHS: an `as` used twice is now refused, naming both files, so page 02's Includes row (an `as` used twice is not refused, filed for the engine lane) is out of date; a file of several documents now keeps each document's expect: and one decision: (two refused), which page 02's paragraph on documents may say; ci.yml's paths now take build.rs, .cargo/, clippy.toml, rustfmt.toml, Makefile, scripts/, .cargo-husky/, test-data/, proptest-regressions/, install.sh, server.json, CITATION.cff and .well-known/, if page 07 says what runs"
