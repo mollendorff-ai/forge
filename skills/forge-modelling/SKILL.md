@@ -28,7 +28,7 @@ With no shell and no tools, write the YAML all the same, say that you could not 
 
 ## 2. Write the model
 
-Start from `forge examples starter`, which prints a first model with comments. A model has two kinds of group, and each writes a formula its own way:
+Start from `forge examples starter`, which prints a first model with comments. For a question over time, how likely, a few futures, choices made in turn, which option, or a rival's reply, read [references/yaml.md](references/yaml.md) first: a short model for each, the command that answers it, and the example closest to the question. Copy the closest model and change it, rather than guess at the format. A model has two kinds of group, and each writes a formula its own way:
 
 ```yaml
 # shop.yaml
@@ -188,6 +188,7 @@ The server reads and writes files only in the folder it was started with (`forge
 
 Read these only when a step needs them:
 
+- A short model of each kind, the one to copy: [references/yaml.md](references/yaml.md), also at <https://github.com/mollendorff-ai/forge/blob/main/skills/forge-modelling/references/yaml.md>
 - The lessons, from a first model to simulations and games: <https://github.com/mollendorff-ai/forge/tree/main/docs/guide>
 - The model file and every command: <https://github.com/mollendorff-ai/forge/blob/main/docs/FEATURES.md>
 - Every MCP tool and its arguments: <https://github.com/mollendorff-ai/forge/blob/main/docs/MCP.md>
