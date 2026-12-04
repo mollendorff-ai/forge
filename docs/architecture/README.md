@@ -38,7 +38,7 @@ New to the code: 00, 01 and 07, then the page for what you are changing. Changin
 | [09 - Analysis engines](09-ANALYSIS-ENGINES.md) | Recalculating and section engines, Monte Carlo step by step, the others, games |
 | [10 - Extending Forge](10-EXTENDING-FORGE.md) | Checklists: a function, a command, a key or format version, an analysis engine, a library, an ADR |
 
-Other documents this folder relies on: [CLAUDE.md](../../CLAUDE.md) (the rules), [VALIDATION.md](../../VALIDATION.md) (what is checked against what, with results), [schema/README.md](../../schema/README.md) (the model formats), [studio/README.md](../../studio/README.md) (Forge Studio), [forge-wasm/README.md](../../forge-wasm/README.md), [docs/MCP.md](../MCP.md), [docs/STABILITY.md](../STABILITY.md) and [docs/GLOSSARY.md](../GLOSSARY.md).
+Other documents this folder relies on: [AGENTS.md](../../AGENTS.md) (the rules), [VALIDATION.md](../../VALIDATION.md) (what is checked against what, with results), [schema/README.md](../../schema/README.md) (the model formats), [studio/README.md](../../studio/README.md) (Forge Studio), [forge-wasm/README.md](../../forge-wasm/README.md), [docs/MCP.md](../MCP.md), [docs/STABILITY.md](../STABILITY.md) and [docs/GLOSSARY.md](../GLOSSARY.md).
 
 The diagrams are [Mermaid](https://mermaid.js.org/), which GitHub draws in place; the overview's are in Mermaid's C4 notation. Edit them as text, like the code.
 
@@ -49,50 +49,50 @@ Each ADR records one decision: the context, the options, what was decided and wh
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-001](ADR-001-NO-GRPC.md) | HTTP REST Over gRPC | Accepted |
-| [ADR-002](ADR-002-VARIANCE-YAML-ONLY.md) | Variance YAML Only | Accepted |
+| [ADR-002](ADR-002-VARIANCE-YAML-ONLY.md) | Variance Analysis Accepts YAML Only | Accepted |
 | [ADR-004](ADR-004-100-PERCENT-TEST-COVERAGE.md) | 100% Test Coverage Requirement | Accepted; enforced since 2026-11-16: CI fails below coverage floors that only rise to 100, and `make coverage` fails below 100 |
-| [ADR-005](ADR-005-NO-LSP.md) | No Language Server Protocol | Accepted |
+| [ADR-005](ADR-005-NO-LSP.md) | No Language Server Protocol (LSP) | Accepted |
 | [ADR-006](ADR-006-COVERAGE-EXCLUSIONS.md) | Coverage Exclusions | Superseded (2026-11-22): no coverage exclusions remain |
 | [ADR-007](ADR-007-E2E-GNUMERIC-VALIDATION.md) | E2E Validation via Gnumeric | Accepted |
 | [ADR-008](ADR-008-FPA-NATIVE-FUNCTIONS.md) | FP&A-Native Functions | Accepted |
 | [ADR-009](ADR-009-YAML-FOR-AI-EFFICIENCY.md) | YAML for AI Token Efficiency | Accepted |
 | [ADR-010](ADR-010-GIT-NATIVE-FINANCIAL-MODELING.md) | Git-Native Financial Modeling | Accepted |
-| [ADR-011](ADR-011-XLFORMULA-EQUIVALENCE.md) | xlformula_engine Equivalence Testing | Superseded |
-| [ADR-012](ADR-012-FEATURE-FLAGS.md) | Feature Flags for Demo/Enterprise | Superseded |
-| [ADR-013](ADR-013-FUNCTION-REGISTRY.md) | Function Registry | Implemented |
-| [ADR-014](ADR-014-schema-versioning.md) | Schema Versioning | Partly superseded |
-| [ADR-015](ADR-015-FUNCTION-SCALAR-CLASSIFICATION.md) | Function Scalar Classification | Partly superseded |
-| [ADR-016](ADR-016-monte-carlo-architecture.md) | Monte Carlo Architecture | Accepted (§7 superseded) |
-| [ADR-017](ADR-017-MONTE-CARLO-SEQUENTIAL.md) | Monte Carlo Sequential | Accepted |
+| [ADR-011](ADR-011-XLFORMULA-EQUIVALENCE.md) | xlformula_engine Functional Equivalence Testing | Superseded |
+| [ADR-012](ADR-012-FEATURE-FLAGS.md) | Feature Flags for Demo/Enterprise Binary Split | Superseded |
+| [ADR-013](ADR-013-FUNCTION-REGISTRY.md) | Function Registry - Single Source of Truth | Implemented |
+| [ADR-014](ADR-014-schema-versioning.md) | Schema Versioning and Edition Enforcement | Partly superseded |
+| [ADR-015](ADR-015-FUNCTION-SCALAR-CLASSIFICATION.md) | Function Scalar/Array Classification | Partly superseded |
+| [ADR-016](ADR-016-monte-carlo-architecture.md) | Monte Carlo Simulation Architecture | Accepted (§7 superseded) |
+| [ADR-017](ADR-017-MONTE-CARLO-SEQUENTIAL.md) | Monte Carlo Sequential Execution | Accepted |
 | [ADR-018](ADR-018-SCENARIO-ANALYSIS.md) | Scenario Analysis | Implemented |
 | [ADR-019](ADR-019-DECISION-TREES.md) | Decision Trees | Implemented |
-| [ADR-020](ADR-020-REAL-OPTIONS.md) | Real Options | Implemented |
-| [ADR-021](ADR-021-TORNADO-DIAGRAMS.md) | Tornado Diagrams | Implemented |
+| [ADR-020](ADR-020-REAL-OPTIONS.md) | Real Options Analysis | Implemented |
+| [ADR-021](ADR-021-TORNADO-DIAGRAMS.md) | Tornado Diagrams (Sensitivity Analysis) | Implemented |
 | [ADR-022](ADR-022-BOOTSTRAP-RESAMPLING.md) | Bootstrap Resampling | Implemented |
 | [ADR-023](ADR-023-BAYESIAN-NETWORKS.md) | Bayesian Networks | Implemented |
-| [ADR-024](ADR-024-SELF-UPDATE.md) | Self-Update | Restored |
+| [ADR-024](ADR-024-SELF-UPDATE.md) | Self-Update Command | Restored |
 | [ADR-025](ADR-025-FEATURE-GATE-INVERSION.md) | Feature Gate Inversion | Superseded |
-| [ADR-027](ADR-027-E2E-TEST-MIGRATION.md) | E2E Test Migration | Partly superseded |
-| [ADR-031](ADR-031-LICENSE-ELASTIC-2.0.md) | License: MIT OR Apache-2.0 | Accepted |
-| [ADR-032](ADR-032-CLI-SCHEMA-EXAMPLES.md) | CLI Schema Examples | Accepted |
-| [ADR-033](ADR-033-EXCEL-EXPORT.md) | Excel Export | Implemented |
-| [ADR-034](ADR-034-EXCEL-IMPORT.md) | Excel Import | Implemented |
-| [ADR-035](ADR-035-RICH-METADATA.md) | Rich Metadata | Implemented |
-| [ADR-036](ADR-036-TESTING-PHILOSOPHY.md) | E2E Testing Philosophy | Accepted |
+| [ADR-027](ADR-027-E2E-TEST-MIGRATION.md) | E2E Test Migration to forge-e2e | Partly superseded |
+| [ADR-031](ADR-031-LICENSE-ELASTIC-2.0.md) | License Change - Elastic-2.0 to MIT OR Apache-2.0 | Accepted |
+| [ADR-032](ADR-032-CLI-SCHEMA-EXAMPLES.md) | CLI Schema and Examples Commands | Accepted |
+| [ADR-033](ADR-033-EXCEL-EXPORT.md) | Excel Export Design | Implemented |
+| [ADR-034](ADR-034-EXCEL-IMPORT.md) | Excel Import Design | Implemented |
+| [ADR-035](ADR-035-RICH-METADATA.md) | Rich Metadata Schema | Implemented |
+| [ADR-036](ADR-036-TESTING-PHILOSOPHY.md) | Testing Philosophy | Accepted |
 | [ADR-037](ADR-037-EXTERNAL-VALIDATION-ENGINES.md) | External Validation Engines | Accepted |
 | [ADR-038](ADR-038-EDGE-CASE-DISCOVERY.md) | Edge Case Discovery | Accepted |
 | [ADR-039](ADR-039-STATISTICAL-VALIDATION.md) | Statistical Validation | Accepted |
 | [ADR-040](ADR-040-FINANCIAL-ANALYTICS-VALIDATION.md) | Financial Analytics Validation | Accepted |
 | [ADR-041](ADR-041-AUTO-GENERATED-EXPECTED.md) | Auto-Generated Expected Values | Superseded by ADR-057 and ADR-062 (2026-11-23); its design was not built |
 | [ADR-042](ADR-042-FUZZING-STRATEGY.md) | Property-Based Fuzzing Strategy | Superseded by ADR-062 and the property tests (2026-11-22); its design was not built |
-| [ADR-043](ADR-043-REGRESSION-DETECTION.md) | Regression Detection | Superseded by ADR-057 (2026-11-23); its design was not built |
+| [ADR-043](ADR-043-REGRESSION-DETECTION.md) | Regression Detection Strategy | Superseded by ADR-057 (2026-11-23); its design was not built |
 | [ADR-044](ADR-044-SMART-ROUTING.md) | Smart Test Routing | Superseded |
 | [ADR-045](ADR-045-COVERAGE-TRACKING.md) | Function-Level Coverage Tracking | Superseded by a test, `validation/repo/src/function_cases.rs` (2026-11-23); its scripts were not built |
 | [ADR-046](ADR-046-R-VALIDATED-ANALYTICS.md) | R-Validated Analytics E2E Tests | Accepted |
-| [ADR-047](ADR-047-MCP-CORE-EXTRACTION.md) | Dual CLI/MCP Output (Core Extraction) | Accepted |
-| [ADR-048](ADR-048-RMCP-MIGRATION.md) | rmcp Migration | Accepted |
+| [ADR-047](ADR-047-MCP-CORE-EXTRACTION.md) | Dual CLI/MCP Output Architecture (Core Extraction Pattern) | Accepted |
+| [ADR-048](ADR-048-RMCP-MIGRATION.md) | Migrate MCP Server to rmcp SDK | Accepted |
 | [ADR-049](ADR-049-MCP-INLINE-CONTENT.md) | MCP Inline Content for Sandboxed Clients | Accepted |
-| [ADR-050](ADR-050-KEEP-ALL-ANALYSIS-ENGINES.md) | Keep All Analysis Engines Supported | Accepted |
+| [ADR-050](ADR-050-KEEP-ALL-ANALYSIS-ENGINES.md) | Keep All Ten Analysis Engines Supported | Accepted |
 | [ADR-051](ADR-051-SCALAR-SHORT-FORM.md) | Scalar Short Form, No Nulls, Results Written Back in Place | Accepted |
 | [ADR-052](ADR-052-MULTI-DOCUMENT-ONE-NAMESPACE.md) | The Documents of a File Share One Namespace | Accepted |
 | [ADR-053](ADR-053-PERIODS-AND-THE-ROW-ABOVE.md) | Periods and the Row Above | Accepted |
@@ -121,10 +121,10 @@ Each ADR records one decision: the context, the options, what was decided and wh
 | [ADR-076](ADR-076-SIMULATIONS-AND-GAMES-ON-THE-CARDS.md) | Simulations and Games on Forge Studio's Cards | Accepted; steps 1 to 4 built (2026-11-22); addendum of 2026-11-26: the what-if commands take `--plan`, and `forge game` since 2026-12-01; addendum of 2026-12-03: a scenario that sets every uncertain input needs no `--plan` |
 | [ADR-077](ADR-077-WHAT-STUDIO-SHOWS-FIRST-AND-HOW-IT-HELPS.md) | What Forge Studio Shows First, and How It Helps | Accepted; built (the docs, Tools' whole answer, a set's questions, every model's Model view, the help) |
 | [ADR-078](ADR-078-A-WAY-IN-FOR-EACH-READER.md) | A Way In for Each Reader | Accepted by merging (2026-11-23): five readers, the guide in `docs/guide/`, each page tested from its first commit |
-| [ADR-079](ADR-079-THE-SUMMARY-OF-HUGE-VALUES.md) | The Summary of a Simulation of Huge Values Is a Number | Proposed (2026-11-24), built: figures worked out again on scaled samples when the plain arithmetic overflows; the variance `None` past the largest `f64` |
+| [ADR-079](ADR-079-THE-SUMMARY-OF-HUGE-VALUES.md) | The Summary of a Simulation of Huge Values Is a Number | Accepted (2026-11-24, by merging #414); built: figures worked out again on scaled samples when the plain arithmetic overflows; the variance `None` past the largest `f64` |
 | [ADR-080](ADR-080-A-STUDIO-LINK-CARRIES-ITS-MODEL-AFTER-THE-HASH.md) | A Studio Link Carries Its Model After the #, and Nowhere Else | Accepted (2026-11-24); built: `#name=…&gzip=…` and `#yaml=…` read and written by `studio/link.js`, asking before a link replaces your files, and a Content Security Policy on the page |
-| [ADR-081](ADR-081-EVERY-TOOL-OVER-REST.md) | Every Tool over REST, Described by an OpenAPI Document Made from It | Accepted (2026-11-25); built: `POST /api/v1/<tool>` for every MCP tool, running the tool itself, and `GET /api/v1/openapi.json` made from the tools' schemas |
-| [ADR-082](ADR-082-FORGE-SAYS-WHAT-IS-SURPRISING.md) | Forge Says What Is Surprising in a Model, with the Command That Shows It | Accepted (2026-11-28); built (2026-11-28): steps 1 to 4, with step 5 filed for the manual and architecture lanes |
+| [ADR-081](ADR-081-EVERY-TOOL-OVER-REST.md) | Every Tool over REST, Described by an OpenAPI Document Made from It | Accepted (2026-11-25); built: `POST /api/v1/<tool>` for every MCP tool, running the tool itself, and `GET /api/v1/openapi.json` made from the tools' schemas; addendum of 2026-12-04: 24 tools since `forge_insights` |
+| [ADR-082](ADR-082-FORGE-SAYS-WHAT-IS-SURPRISING.md) | Forge Says What Is Surprising in a Model, with the Command That Shows It | Accepted (2026-11-28); built (2026-11-28): steps 1 to 4, and of step 5 the architecture pages; the guide page not yet built (roadmap M-INSIGHTS-GUIDE) |
 | [ADR-083](ADR-083-WHAT-IT-IS-WORTH-TO-FIND-OUT.md) | What It Is Worth to Find Out: the Best Choice under Uncertainty, and the Value of Knowing Each Input First | Accepted (2026-11-29); steps 1 to 6 built (2026-11-29), with their addenda |
 | [ADR-084](ADR-084-WHERE-A-TREES-CHOICE-CHANGES.md) | Where a Decision Tree's Choice Changes, Found by `--vary` | Accepted (2026-12-01); built: `forge decision-tree --vary node.branch`, and `vary` on `forge_decision_tree`, forge-wasm's `decision_tree` and Studio's tree card |
 | [ADR-085](ADR-085-EVERY-NUMBER-HAS-A-RECEIPT.md) | Every Number Has a Receipt: a Write-up Links Each Number to the Result It Is | Accepted (2026-12-02); built: `forge calculate memo.md` and `forge validate memo.md`, their MCP tools and REST's two handlers read a write-up, with its Studio links |
@@ -137,3 +137,7 @@ Each ADR records one decision: the context, the options, what was decided and wh
 - **ADR-029**: no record says what it was.
 
 A number is never reused.
+
+### A number that named another record
+
+ADR-012 and ADR-063 cite an "ADR-011" on closing the source (2025-11-29). That was ADR-011 of the forge-protocol repository, never a file here. This folder's ADR-011 is the `xlformula_engine` record, renumbered on 2026-01-24 from ADR-004, a number the coverage ADR also had since 2025-12-04.
