@@ -66,6 +66,12 @@ backlog:
     why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the help (src/cli/args.rs:220-221) says one file, or one document, per sheet; import writes one per table and one scalars.yaml (or document) for all the scalars (src/cli/commands/excel_io/import.rs:551-560, 650-658), so the bagel's assumptions and year sheets become one. Page 05 now says so"
     acceptance: "The help says one per table and one for the scalars; docs/cli/README.md rebuilt"
     model: "Sonnet 5.5, low: two lines of help"
+  - id: M-SCHEMA-SUMMARY-DOCS
+    title: "The skill, the guide and the MCP page point to forge schema --summary"
+    why: "Filed 2026-12-04 by the features lane (F-SCHEMA-SUMMARY). forge schema gives 43 KB; forge schema --summary and forge_schema with summary: true give about 2 KB (sections, keys, the two forms of a formula), the page an agent can read before its first model"
+    how: "Name it in skills/forge-modelling (references/yaml.md), docs/guide/ai.md, docs/MCP.md and the README's agent section, as the first read before writing a model; docs/cli/README.md is already regenerated"
+    acceptance: "Each page that tells an agent to read the schema says to read the summary first; validation/repo passes"
+    model: "Sonnet 5.5, low: a sentence in a few pages"
 
 done:
   - id: M-AGENT-WEAK-MODEL

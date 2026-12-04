@@ -51,6 +51,7 @@ mod probability_seek;
 mod report;
 pub mod results;
 mod schema;
+mod schema_summary;
 mod simulate;
 mod templates;
 // Self-update downloads releases (feature `cli`)
@@ -115,7 +116,7 @@ pub use report::{
     build_report, display_number, render, report_core, with_thousands, Cell, Report, ReportRow,
     ReportSection,
 };
-pub use schema::schema_core;
+pub use schema::{schema_core, schema_summary_core};
 pub use simulate::{simulate_core, SimulateOptions};
 pub use templates::templates_core;
 

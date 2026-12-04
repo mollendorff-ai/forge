@@ -1,5 +1,6 @@
 //! Schema command - display JSON schemas for Forge model formats
 
+use super::schema_summary::summarize;
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::error::{ForgeError, ForgeResult};
@@ -56,12 +57,34 @@ pub fn schema_core(version: Option<&str>) -> ForgeResult<String> {
     }
 }
 
+/// The short view of a model format (the newest without a version): each
+/// section of its schema, its keys and one line on it.
+///
+/// # Errors
+///
+/// Returns an error if an unsupported schema version is requested.
+pub fn schema_summary_core(version: Option<&str>) -> ForgeResult<String> {
+    let newest = FORMATS[FORMATS.len() - 1].0;
+    let text = schema_core(Some(version.unwrap_or(newest)))?;
+    let schema: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    Ok(summarize(&schema))
+}
+
 /// Display JSON schema for Forge model formats.
 ///
 /// # Errors
 ///
 /// Returns an error if an unsupported schema version is requested.
-pub fn schema(c: &mut Console<'_>, version: Option<&str>, list: bool) -> ForgeResult<()> {
+pub fn schema(
+    c: &mut Console<'_>,
+    version: Option<&str>,
+    list: bool,
+    summary: bool,
+) -> ForgeResult<()> {
+    if summary && !list {
+        outln!(c, "{}", schema_summary_core(version)?.trim_end());
+        return Ok(());
+    }
     let Some(version) = version.filter(|_| !list) else {
         print_schema_list(c);
         return Ok(());
@@ -240,7 +263,7 @@ mod tests {
     #[test]
     fn the_list_names_every_format() {
         for (version, list) in [(None, false), (None, true), (Some("v1"), true)] {
-            let (result, printed) = capture(|c| schema(c, version, list));
+            let (result, printed) = capture(|c| schema(c, version, list, false));
             result.unwrap();
             assert!(
                 printed
@@ -281,7 +304,7 @@ mod tests {
         }
         for (names, expected) in formats {
             for name in names {
-                let (result, printed) = capture(|c| schema(c, Some(name), false));
+                let (result, printed) = capture(|c| schema(c, Some(name), false, false));
                 result.unwrap();
                 assert_eq!(printed.out, format!("{expected}\n"), "{name}");
             }
@@ -290,7 +313,7 @@ mod tests {
 
     #[test]
     fn an_unknown_format_is_refused_with_the_known_ones() {
-        let (result, printed) = capture(|c| schema(c, Some("v9"), false));
+        let (result, printed) = capture(|c| schema(c, Some("v9"), false, false));
         let err = result.unwrap_err().to_string();
         assert!(err.contains("Unknown model format 'v9'"), "{err}");
         assert!(err.contains("'v5.7'"), "{err}");
@@ -299,5 +322,29 @@ mod tests {
         assert!(schema_core(None).unwrap().contains("v5.7.0"));
         assert!(err.contains("forge schema --list"), "{err}");
         assert_eq!(printed.both(), "");
+    }
+
+    #[test]
+    fn summary_prints_the_short_view_and_the_list_wins_over_it() {
+        let (result, printed) = capture(|c| schema(c, Some("v5.7"), false, true));
+        result.unwrap();
+        assert!(
+            printed.out.starts_with("Model format 5.7.0: "),
+            "{}",
+            printed.out
+        );
+        assert!(
+            printed.out.ends_with("(one string, applied to each row)\n"),
+            "{}",
+            printed.out
+        );
+        let (none, newest) = capture(|c| schema(c, None, false, true));
+        none.unwrap();
+        assert_eq!(newest.out, printed.out);
+        let (listed, list) = capture(|c| schema(c, None, true, true));
+        listed.unwrap();
+        assert!(list.out.starts_with("Forge Model Formats"), "{}", list.out);
+        let (bad, _) = capture(|c| schema(c, Some("v9"), false, true));
+        assert!(bad.is_err());
     }
 }
