@@ -67,6 +67,11 @@ backlog:
     how: "In docs/guide/ai.md, the README's agent section and the skill's install line: /plugin marketplace add mollendorff-ai/forge, then /plugin install forge@forge, and that forge is installed first (the plugin never downloads it; without it the server shows as not connected)"
     acceptance: "Each page that lists the ways to install the skill or the server names the plugin; make validate-docs and validation/repo pass"
     model: "Sonnet 5.5, low: two lines in a few pages"
+  - id: M-IMPORT-PARTS-HELP
+    title: "forge import --help says what --split-files and --multi-doc write"
+    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the help (src/cli/args.rs:220-221) says one file, or one document, per sheet; import writes one per table and one scalars.yaml (or document) for all the scalars (src/cli/commands/excel_io/import.rs:551-560, 650-658), so the bagel's assumptions and year sheets become one. Page 05 now says so"
+    acceptance: "The help says one per table and one for the scalars; docs/cli/README.md rebuilt"
+    model: "Sonnet 5.5, low: two lines of help"
 
 done:
   - id: M-TREE-VARY

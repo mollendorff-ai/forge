@@ -100,15 +100,15 @@ sequenceDiagram
     X-->>Core: .xlsx bytes, and what was written as values
 ```
 
-`export_core` writes a file (the command, the REST API, the MCP tool given an `excel_path`); `export_buffer_core` returns the workbook in base64 (the MCP tool's inline answer); `export_bytes_core` returns its bytes (forge-wasm). All three write the same workbook. `export_core` and `export_buffer_core` also read the YAML file for the parts only it holds (analysis sections, `better:`, comments: `carried.rs`) and list them as not exported; `export_bytes_core` does not.
+`export_core` writes a file (the command, the REST API, the MCP tool given an `excel_path`); `export_buffer_core` returns the workbook in base64 (the MCP tool's inline answer); `export_bytes_core` returns its bytes (forge-wasm). All three write the same workbook, and all three also read the YAML file for the parts only it holds (analysis sections, `better:`, comments: `carried.rs`) and list them as not exported.
 
 ## Import
 
 `ExcelImporter` (`src/excel/importer/`) reads each sheet: a sheet whose header is `Name`, `Value` holds scalars, any other sheet is a table (`importer/table.rs`, `importer/layout.rs` find where a table starts and ends). Formulas are translated with every sheet's layout known, so a reference to another sheet becomes the right Forge name. The result is a `ParsedModel`, written as:
 
 - by default, one YAML file in the format the model needs (the bagel comes back as 5.4.0, for its `format:`), with each `{namespace}.Scalars` sheet written as an included file beside it;
-- with `--multi-doc`, one file with a document per sheet (ADR-052);
-- with `--split-files`, one file per sheet (refused when sheets refer to each other).
+- with `--multi-doc`, one file with a document per table and one for all the scalars (ADR-052);
+- with `--split-files`, a folder with one file per table and `scalars.yaml` for all the scalars (refused when they refer to each other).
 
 The output ends with whether every formula came in as a formula (`carried.rs`).
 

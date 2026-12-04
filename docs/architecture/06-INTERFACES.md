@@ -5,7 +5,7 @@ The four ways into the engine: the command line, the MCP server, the REST API an
 | Door | Started by | Transport | Code | User docs |
 | --- | --- | --- | --- | --- |
 | Command line | `forge <command>` | arguments, stdout and stderr, exit code | `src/main.rs`, `src/cli/` | `forge --help`, [FEATURES.md](../FEATURES.md) |
-| MCP server | `forge mcp [--root DIR]` | MCP (JSON-RPC) over stdio, rmcp | `src/mcp/` | [docs/MCP.md](../MCP.md) |
+| MCP server | `forge mcp [--root DIR \| --any-path]` | MCP (JSON-RPC) over stdio, rmcp | `src/mcp/` | [docs/MCP.md](../MCP.md) |
 | REST API | `forge serve [--root DIR] [--token ...]` | HTTP and JSON, axum | `src/api/` | [08](08-API-SERVER-ARCHITECTURE.md) |
 | Browser | Forge Studio loads forge-wasm in a worker | `call(tool, request)`, JSON text both ways | `forge-wasm/src/lib.rs`, `studio/` | [studio/README.md](../../studio/README.md) |
 
@@ -42,13 +42,15 @@ The parts that make the command line testable without starting a process:
 
 - **`run_from` is the whole program.** `main.rs` only builds a `Console` on the process's streams and turns `run_from`'s `u8` into the exit code. A test calls `run_from` with buffers (`cli::forge` in tests) and reads exactly what a user would see, colours and exit code included. CLAUDE.md requires this: a test of the command line calls the same code in-process.
 - **`Console` collects write failures.** A command writes with `outln!` and `errln!` as it would with `println!`; a failed write (a full disk, a closed pipe) is kept, later writes are skipped, and `finish` reports it once. So a command's code has no error path per line.
-- **`--help` text is the manual.** Each command's `long_about` in `src/cli/args.rs` holds its examples; `validation/repo` checks that the README's and docs' commands exist and print what they show.
-- **A write-up is an input too.** `forge calculate` and `forge validate` read a file ending `.md` as a write-up and every other file as a model (`src/cli/commands/write_up.rs`, ADR-085); `--scenario` and `--plan` are refused for one. [01](01-COMPONENT-ARCHITECTURE.md#a-write-up-is-an-input-of-calculate-and-validate) shows the flow.
+- **`--help` text is the manual.** Each command's `long_about` holds its examples: in `src/cli/args.rs`, but for `edit`, `game` and `insights`, whose argument types carry their own help (`src/cli/commands/edit.rs`, `game.rs`, `insights/print.rs`); `validation/repo` checks that the README's and docs' commands exist and print what they show.
+- **A write-up is an input too.** `forge calculate` and `forge validate` read a file ending `.md` as a write-up and every other file as a model (`src/cli/commands/write_up.rs`, ADR-085); `--scenario` and `--plan` are refused for one, and `forge calculate --studio-link`, which adds Forge Studio links to a write-up, is refused for a model (`src/cli/run.rs`). [01](01-COMPONENT-ARCHITECTURE.md#a-write-up-is-an-input-of-calculate-and-validate) shows the flow.
 - **The servers are commands too.** `forge mcp` and `forge serve` are arms of the same `Commands` enum; `starts_a_server` tells `main.rs` not to end quietly when a client disconnects.
 
 ## The MCP server
 
-`forge mcp` serves the Model Context Protocol over stdin and stdout with the rmcp SDK (ADR-048). Each tool is a method with `#[tool(name = "forge_...", description = "...")]`; rmcp builds the tool list, the JSON schema of each request type (`src/mcp/types.rs`, `schemars`) and the routing.
+`forge mcp` serves the Model Context Protocol over stdin and stdout with the rmcp SDK (ADR-048). Each tool is a method with `#[tool(name = "forge_...", description = "...")]`; rmcp builds the tool list, the JSON schema of each request type (`src/mcp/types.rs`, `schemars`) and the routing. `ForgeMcpServer::call` (`src/mcp/server.rs`) is a second routing table, a `match` over the 24 names, through which REST runs every tool it serves ([08](08-API-SERVER-ARCHITECTURE.md)); a served tool missing from it fails REST's parity test.
+
+Every path stays in one folder: `--root DIR`, or, without it, the folder the server starts in (`McpArgs::root`, `src/cli/run.rs`); `--any-path` lifts the limit. `tools/list` adds cache hints (`ttlMs`, `cacheScope`) for a client that asks with protocol 2026-07-28 or later.
 
 ```mermaid
 flowchart LR
@@ -58,15 +60,17 @@ flowchart LR
     server --> a["analysis_tools.rs<br/>sensitivity, goal_seek, break_even,<br/>variance, compare, scenarios,<br/>tornado, game, insights"]
     server --> u["uncertainty_tools.rs<br/>simulate, decision_tree,<br/>real_options, bootstrap, bayesian"]
     server --> r["reference_tools.rs<br/>schema, functions, examples,<br/>templates"]
-    m & a & u & r --> resolve["resolve_model_input<br/>file_path, or content + includes<br/>(inline_model.rs, path_root.rs)"]
+    m & a & u --> resolve["resolve_model_input<br/>file_path, or content + includes<br/>(inline_model.rs, path_root.rs)"]
     resolve --> cores["*_core functions"]
+    m -- "import: two paths,<br/>each checked against the root" --> cores
+    r -- "no model" --> cores
 ```
 
-A tool handler:
+A tool that reads a model:
 
-1. turns its request into a path: `file_path` as given (checked against `--root` when there is one), or `content` and `includes` written to a temporary folder (`inline_model.rs`, ADR-049: a sandboxed client cannot share files with the server);
-2. calls the command's core;
-3. serializes the result with `serde_json`, rounding numbers to 15 digits (`precision::Rounded`), and for inline content with results written back, adds the calculated file's text as `calculated_content`.
+1. turns its request into a path with `resolve_model_input`: `file_path`, which with a root is resolved against it when relative and refused, with every file it includes, when outside it (`Root::model`, `src/path_root.rs`); or `content` and `includes` written to a temporary folder (`inline_model.rs`, ADR-049: a sandboxed client cannot share files with the server), where an include must be a plain relative path, with no `..`, drive or absolute path. Most tools call the field `file_path`; `forge_export` calls it `yaml_path`, and `forge_variance` takes two models, `budget_path` or `budget_content` and `actual_path` or `actual_content`. `forge_import` takes two paths and no model text; the reference tools read no model;
+2. calls the command's core (`forge_break_even` is `goal_seek_core` with a target of 0);
+3. serializes the result with `serde_json`, rounding numbers to 15 digits (`precision::Rounded`), and for inline content with results written back, adds the calculated file's text as `calculated_content`. Some tools reshape the result first: `forge_bootstrap` gives nine percentiles in place of every resample, `forge_scenarios` and `forge_compare` their own JSON (`scenarios_json`, `comparison_json`), and `forge_insights` takes the temporary folder out of the commands it names.
 
 `forge_simulate` takes `decision`, true unless sent false (a seek sends none), and gives a model's `decision:` figures under `monte_carlo_results.decision` ([09](09-ANALYSIS-ENGINES.md#a-decision-on-the-draws)).
 
@@ -74,7 +78,7 @@ A tool handler:
 
 `forge_decision_tree` takes `vary` (`node.branch`), as `forge decision-tree --vary` does, through `decision_tree_vary_core`; REST has it through the request type, and forge-wasm's `decision_tree`, which Studio's tree card calls, takes it too (ADR-084, [09](09-ANALYSIS-ENGINES.md#section-engines)). `forge_game` takes `plan`, as the what-if tools do (ADR-076, addendum).
 
-An error is returned as the tool's error text, never as a panic or a closed connection. The server's instructions (`INSTRUCTIONS` in `src/mcp/server.rs`) tell an agent how to start a model; a test checks the number of tools it lists, and CI's `mcp-smoke` job runs the built binary over a real stdio session.
+A tool that fails answers its error text (`isError`), never a panic or a closed connection; arguments that are not the tool's request, or a name that is no tool, are a JSON-RPC `invalid_params` error from rmcp. The server's instructions (`INSTRUCTIONS` in `src/mcp/server.rs`) tell an agent how to start a model; a test checks the number of tools it lists, and CI's `mcp-smoke` job runs the built binary over a real stdio session.
 
 ## The browser: forge-wasm and Forge Studio
 
@@ -102,7 +106,7 @@ sequenceDiagram
     F-->>Page: Promise resolved with result, or rejected with Forge's message
 ```
 
-- **One function.** `call(tool, request)` takes the tool's name (the MCP tool's without `forge_`) and JSON text, and returns JSON text. `TOOLS` in `forge-wasm/src/lib.rs` lists them; `STUDIO_TOOLS` adds `model`, the parsed structure Studio draws its cards from.
+- **One function.** `call(tool, request)` takes the tool's name and JSON text, and returns JSON text. `TOOLS` in `forge-wasm/src/lib.rs` lists them: the MCP tools' names without `forge_`, and two that are not MCP tools, `probability_seek` (MCP's `forge_simulate` with `seek`) and `report` (`report_core`, which Studio shows); `STUDIO_TOOLS` adds `model`, the parsed structure Studio draws its cards from, which reads the model with `parse_model` and no core.
 - **The decision.** `simulate` takes the same `decision` argument (true unless false; a value that is not true or false is refused). Studio's ranges send `decision: false`, and its simulate card draws the figures (`studio/decision.js`).
 - **Files in memory, not on disk.** The request's `files` map (the main model and every file it includes, by the path written in `_includes`) is held in a thread-local for the length of the call (`src/parser/memory.rs`). `parse_model` and `read_model_text` read from it, so every core runs unchanged. Nothing is written back: Studio's changes to the YAML text are forge-wasm's `edit` (ADR-075) and calls `calculate` again.
 - **A worker.** A long simulation runs off the page's thread; `forge.js` matches answers to requests by `id`.
@@ -122,7 +126,7 @@ A change to a command touches each door that exposes it. The table says what eac
 | --- | --- | --- | --- | --- | --- |
 | Arguments | `src/cli/args.rs` | `src/mcp/types.rs` | `src/api/handlers.rs` for the five own endpoints; the other 19 take the tool's arguments, made in `src/api/tools.rs` (ADR-081) | `run_on_files` in `forge-wasm/src/lib.rs` | `studio/tools.js` (Tools view) |
 | Model from text | no | `content`, `includes` | `content`, `includes` | `files` | the open set |
-| Writes the file | yes, unless `--dry-run` | yes, unless `dry_run` | yes, unless `dry_run` | never | never (edits text) |
+| Writes the file | `calculate`: yes, unless `--dry-run`, `--scenario` or `--plan`; `edit`: unless `--dry-run` | as the command line for a `file_path`; never for `content`; `export` only with `excel_path`; `import` always | as MCP | never | never (edits text) |
 | Listed in | `forge --help` | the tool count test, [MCP.md](../MCP.md) | [08](08-API-SERVER-ARCHITECTURE.md) | `TOOLS` | [studio/README.md](../../studio/README.md) |
 
 [10](10-EXTENDING-FORGE.md#add-a-command) is the checklist.
