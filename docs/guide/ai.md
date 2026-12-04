@@ -32,7 +32,7 @@ Claude Code's row is from [its skills page](https://code.claude.com/docs/en/skil
 
 ## The MCP server in an AI client
 
-`forge mcp` is a server for the [Model Context Protocol](https://modelcontextprotocol.io/): an AI client starts it, lists its 24 tools, and calls them. Nothing is typed in a terminal; the AI validates, edits, calculates, simulates and plays games on your files, and each answer is JSON it can read. [MCP.md](../MCP.md) documents every tool. Install Forge first ([lesson 1](01-first-ten-minutes.md#install-forge)), so that `forge` is on your `PATH`.
+`forge mcp` is a server for the [Model Context Protocol](https://modelcontextprotocol.io/): an AI client starts it, lists its 24 tools, and calls them. Nothing is typed in a terminal; the AI validates, edits, calculates, simulates and plays games on your files, and each answer is JSON it can read. [MCP.md](../MCP.md) documents every tool. Install Forge first ([lesson 1](01-first-ten-minutes.md#install-forge)), so that `forge` is on your `PATH`. Forge is also listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge) as `io.github.mollendorff-ai/forge`; a client that reads the registry finds the server there, and still needs the binary installed.
 
 | Client | How to add it |
 | --- | --- |

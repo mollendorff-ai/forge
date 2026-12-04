@@ -22,7 +22,7 @@ forge simulate examples/questions/food_truck.yaml --seek "P(season.profit > 0) =
 forge simulate examples/questions/food_truck_decision.yaml
 forge calculate examples/questions/price_cut.yaml --plan
 forge game examples/questions/price_cut.yaml --plan
-forge game examples/questions/price_cut.yaml --scenario fickle_customers --plan
+forge game examples/questions/price_cut.yaml --scenario fickle_customers
 forge simulate examples/questions/price_cut.yaml
 forge decision-tree examples/questions/settlement.yaml -o settlement-result.yaml
 forge decision-tree examples/questions/settlement.yaml --vary verdict.win
