@@ -50,7 +50,7 @@ fn load_for_export(input: &Path) -> ForgeResult<(crate::types::ParsedModel, Opti
                 for (table_name, t) in &mut calculated.tables {
                     let source = &model.tables[table_name];
                     for (column, formula) in &source.row_formulas {
-                        if formula.contains("MC.") {
+                        if crate::monte_carlo::is_distribution(formula) {
                             t.row_formulas.insert(column.clone(), formula.clone());
                             t.formula_metadata.extend(
                                 source
@@ -84,16 +84,10 @@ fn plan_values(
     crate::monte_carlo::engine::plan_of(model).unwrap_or_default()
 }
 
-/// The formula of scalar `name`, of the model or of an included file
-/// (`@namespace.name`)
+/// The formula of scalar `name`, of the model or of an included file at
+/// any depth (`@namespace.name`, `@a.@b.name`)
 fn formula_of(model: &crate::types::ParsedModel, name: &str) -> Option<String> {
-    let (scalars, key) = name
-        .strip_prefix('@')
-        .and_then(|rest| rest.split_once('.'))
-        .map_or((&model.scalars, name), |(namespace, key)| {
-            (&model.resolved_includes[namespace].model.scalars, key)
-        });
-    scalars[key].formula.clone()
+    crate::cli::commands::names::scalar(model, name).and_then(|v| v.formula.clone())
 }
 
 /// Export YAML to Excel and return structured results (no printing).

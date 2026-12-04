@@ -36,6 +36,7 @@ pub mod excel_export;
 pub mod sampler;
 pub mod sensitivity;
 pub mod statistics;
+pub mod uncertain;
 
 // Re-exports
 pub use config::MonteCarloConfig;
@@ -54,6 +55,7 @@ pub fn is_distribution(formula: &str) -> bool {
     formula
         .strip_prefix('=')
         .unwrap_or(formula)
+        .trim_start()
         .starts_with("MC.")
 }
 
