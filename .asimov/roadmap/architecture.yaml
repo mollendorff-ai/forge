@@ -9,7 +9,37 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-AUDIT-SURFACES
+    title: "Audit docs/architecture/ against Forge as it is, on every surface"
+    why: "Asked by the maintainer 2026-12-04: a review of the architecture pages and the ADRs for consistency with what is built. The pages were brought up item by item as features landed; nobody has read them whole against the code of the command line, MCP, REST, forge-wasm and Studio"
+    how: "One fresh read-only agent per surface (command line, MCP, REST, forge-wasm and Studio, and the engine pages 02 to 05 and 09) compares what pages 00 to 10 say with the code. Each finding names the page, the line, what the page says, what the code does (file:line) and whether it is wrong, missing or stale. The author re-checks each one before filing it"
+    acceptance: "Every finding that survives the re-check is a backlog item of this lane (or of the lane whose paths it is in); a surface with no finding is written in the built: line"
+    model: "Opus 5.5, high: a wrong claim is silent, and it takes code read against prose across many files"
+  - id: A-AUDIT-ADRS
+    title: "The ADRs agree with each other and with the index"
+    why: "Asked by the maintainer 2026-12-04, with A-AUDIT-SURFACES. 80 ADRs, many with addenda: their status lines, which supersede which, the index rows in docs/architecture/README.md and the ADRs pages 00 to 10 cite may have drifted. architecture_docs.rs checks some of it"
+    how: "Read each ADR's status, addenda and supersessions against its index row and the pages that cite it; an ADR is a dated record, so only its status, its addenda and the index are corrected, not what it said at its date"
+    acceptance: "Each mismatch is fixed or filed; architecture_docs.rs passes"
+    model: "Sonnet 5.5, medium: mostly comparison across many files"
+  - id: A-C4-DESIGN
+    title: "Decide the C4 set: level 1, the surfaces at level 2, a level 3 for each surface"
+    why: "Asked by the maintainer 2026-12-04: page 00 has a C4 level 1 (system context) and level 2 (containers), page 01 the components, and no level 3 for each surface. Level 1 is Forge among its users and the systems it reads and writes; level 2 the surfaces (command line, MCP, REST, forge-wasm and Studio) around the one engine they share; level 3 what each surface adds (its commands, tools, routes or bindings) and the engine's components"
+    how: "Fix the boundaries against the crates and modules (src/cli, src/mcp, src/api, forge-wasm, studio/, the engine's modules) before any drawing: what is a container, what a component, what the shared core is, so the engine is drawn once. Mermaid flowcharts with the C4 legend rather than Mermaid's C4 diagrams, whose layout is poor; a short note on the choice in page 00 or an ADR"
+    acceptance: "A written outline of the diagrams (elements and relations for each) that A-C4-PAGES draws from"
+    model: "Opus 5.5, high: the boundaries are a design decision that must match the code"
+  - id: A-C4-PAGES
+    title: "Draw the C4 diagrams, and workflow and activity diagrams beside the sequence diagrams"
+    why: "Asked by the maintainer 2026-12-04, after A-C4-DESIGN. The pages show flows mostly as sequence diagrams; how a model is calculated, simulated, refused for its uncertain inputs (the plan), how includes are read and a write-up is taken in are better shown as activity (flowchart) and state diagrams"
+    how: "Draw what A-C4-DESIGN outlined, each diagram checked once against its code; the activity diagrams for calculate, simulate, the plan and its refusal, include resolution and the write-up input"
+    acceptance: "The C4 levels 1 to 3 and the activity diagrams are on the pages; make validate-docs and architecture_docs.rs pass"
+    model: "Sonnet 5.5, medium: writing, once the structure is decided"
+  - id: A-AUDIT-REREAD
+    title: "A fresh agent reads the finished pages against the code"
+    why: "Asked by the maintainer 2026-12-04, last of the review: a second reader finds what the author missed"
+    how: "The code-review skill, or a fresh agent, over the diff of A-AUDIT-SURFACES to A-C4-PAGES, reading each claim and diagram against the code"
+    acceptance: "What it finds is fixed or filed"
+    model: "Opus 5.5, medium"
 
 done:
   - id: A-PLAN-NESTED-AND-WRAPPED
