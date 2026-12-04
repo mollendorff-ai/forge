@@ -10,6 +10,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.40'></a>
+## [10.0.0-rc.40] - 2026-12-04
+
+Write-ups whose numbers Forge fills in and checks (`forge calculate memo.md`, `forge validate memo.md`, ADR-085), `forge decision-tree --vary` for the chance at which a choice changes (ADR-084), `DAYS360`, and uncertain inputs found and refused at any include depth. The first release with the `mcp-registry` job, which lists this version in the official MCP Registry. No wrong answer was fixed (the Fixed entries were errors, never a number), so the two weeks in docs/STABILITY.md still run from rc.37: no earlier than 2026-12-12.
+
+### Added
+
+- **Forge Studio's decision tree card says where each choice changes.** Tap a chance of the tree and Forge moves it from 0 to 1 and lists, for each decision, the choice below and above the point where it changes: the settlement example refuses above 65.38%. forge-wasm's `decision_tree` takes `vary` as the command line and the MCP server do (ADR-084).
+
+- **`forge decision-tree --vary node.branch` finds the chance at which each choice changes.** For the settlement example it says the claimant should refuse above 65.38% (85 / 130), where the same tree written as scalars for `forge goal-seek` gave 68%. `forge_decision_tree` takes `vary` as well (ADR-084).
+
+- **The page on what it is worth to find out opens its models in Forge Studio, and shows several uncertain inputs** (M-DECISION-PAGE-FOLLOW-UPS). `docs/guide/what-it-is-worth-to-find-out.md` links the mortgage and the food truck in Studio, each model carried after the `#`. A new section reads `examples/questions/food_truck_decision.yaml`, where knowing the street's demand first is worth about 678 and knowing the weather is worth 0, since even the best weather never changes the choice. `validation/repo` now checks that every Studio link of the docs that carries a model carries the example it is named after, byte for byte.
+
+- **Each release publishes its entry in the official MCP Registry.** `release.yml` has a `mcp-registry` job that publishes `server.json` as `io.github.mollendorff-ai/forge` for the released version, signed in with the workflow's own OIDC token, so an agent that searches the registry finds the version that is out and not an old one.
+
+- **`DAYS360`, the days between two dates on a 360-day year.** `=DAYS360(start, end)` counts by the US method, `=DAYS360(start, end, TRUE)` by the European one, as Excel does: a workbook that uses it now imports, and a model that uses it exports with the formula. The US method moves a start on the last day of February to the 30th and never the end, so 28 February 2011 to 31 March is 30 days and 28 February to itself is -2, as Excel and LibreOffice count (checked in Excel for iPhone); Gnumeric's default method differs there, so those cases are judged by LibreOffice. 21 new cases check it, and the generated cases draw it. Forge has 204 functions.
+
+- **A write-up's numbers come from Forge, and are checked against it (ADR-085).** In a Markdown file, write each number as a link to the result it is: `[786.32](bagel.yaml#year.profit)`, `[-71,197](bagel.yaml?scenario=rainy_year#year.profit)`, or `[?](bagel.yaml#year.margin)` for one not yet written. `forge calculate memo.md` writes Forge's number into each link, in the link's own format (its decimals, `,` between thousands, `%`), and prints each one that changed with its line; the models are calculated in memory and never written. `forge validate memo.md` fails, naming each number that is not what its model gives, to the digits shown, so a memo can be checked in CI like a model. A result is named as `expect:` names it (a game's result too), `?scenario=` names a scenario and `?plan` an uncertain model's plan figures. A link in a code span or a code block is text. An agent does the same over MCP: `forge_calculate` with `markdown` (its answer, each number written `[?](model.yaml#name)`) answers the text filled in by Forge, and `forge_validate` says whether each number is Forge's; the server's instructions say so. With `forge mcp --root`, each model a link names must be inside the root. `forge calculate memo.md --studio-link` adds a link that opens each model, and the files it includes, in Forge Studio, carried after the `#` (ADR-080) so that a reader needs nothing installed; from then on `forge calculate` rewrites a link whose model has changed and `forge validate` fails on it. The MCP tools answer each model's link without adding it. REST's `/api/v1/calculate` and `/api/v1/validate` are to come.
+
+- **REST takes a write-up.** `POST /api/v1/calculate` and `POST /api/v1/validate` accept `markdown` (or a `.md` `file_path`) as `forge_calculate` and `forge_validate` do: calculate fills in each `[?](model.yaml#name)`, validate says whether each number is Forge's.
+
+- **The guide has a page on write-ups whose numbers Forge fills in** (`docs/guide/write-ups.md`): a memo on the bagel shop with each number a link to its result, filled in by `forge calculate memo.md`, failed by `forge validate memo.md` once the price changes, and filled in again. `docs/guide/ai.md` says the AI writes its answer's numbers that way, and the skill tells an agent to write each number of its answer as a link and let Forge fill it in.
+
+- **The skill has a short model of each kind to copy.** `skills/forge-modelling/references/yaml.md` gives, for each kind of question (month by month, a break-even, a few futures, how likely, choices made in turn, which option, a rival's reply), a short model, the lowest format it needs, the command that answers it and the lines it prints, and the example closest to the question. An agent writing its first model copies one rather than finding the format by trial and error. Each model is run by a test.
+
+### Changed
+
+- **`forge watch` runs on notify 9 and notify-debouncer-mini 0.8.** The debouncer now says when the operating system missed events (a rescan); `forge watch` treats that as a change to the model and runs again, where before it could not tell.
+
+- **The Excel export runs on rust_xlsxwriter 0.104,** in the command line's build and in forge-wasm's. Both entries of `Cargo.toml` are bumped, so no second version of the crate comes in.
+
+- **`forge mcp` tells the agent when to use Forge, not only what its tools are.** Its instructions now begin: use Forge whenever an answer rests on figures or assumptions (which option pays more, a break-even, the odds a plan works, a choice made in turn, a rival's reply), write the question as a model rather than working it out in your head or a one-off script, and never calculate a result yourself and type it in. With the old instructions, five agents of five with the server connected answered such questions without it.
+
+- **The skill, `docs/MCP.md` and lesson 5 say `forge validate` checks an uncertain model at its plan** (M-VALIDATE-AT-PLAN-DOCS). The skill said `forge validate` refuses a model with `MC.` distributions, as it did before 10.0.0-rc.39. `docs/MCP.md` names `forge_validate`'s `at_plan`, and lesson 5 runs `forge validate` on the uncertain bagel shop.
+- **The price cut is one file** (M-PRICE-CUT-ONE-FILE). `examples/questions/price_cut.yaml` now holds the share of customers who leave as a range, with 28 in 100 at plan, and is played with `forge game --plan` and simulated. `price_cut_unsure.yaml`, kept only because `forge game` could not play an uncertain street at its plan, is gone.
+
+- **The architecture pages say that `forge game` takes `--plan` and `forge decision-tree` takes `--vary`.** ADR-076 adds `game` to the commands that run an uncertain model at plan, and pages 06 and 09 and the ADR index name `--vary` and `vary` on the command line, the MCP tool, REST, forge-wasm and Studio's tree card (ADR-084).
+
+- **The guide's lesson 5 and FEATURES.md name `forge game` among the commands that take `--plan`.** Both lists left it out since `forge game --plan` was added.
+
+- **The guide's page on Forge with an AI installs the skill in one line.** `npx skills add mollendorff-ai/forge --skill forge-modelling -a <agent>` copies it into the folder the agent reads. The Gemini CLI row now says that `gemini mcp add` writes a project's settings only in a folder Gemini CLI trusts, and that `-s user` adds Forge for every folder. The page says which of its install lines were run, and its paragraph on `llms.txt` gives what roadmap item A14 found.
+
+- **The settlement page, the skill and the MCP guide say how to find the chance at which a choice changes.** `forge decision-tree settlement.yaml --vary verdict.win` gives 65.38%, where a tree written again as scalars for `forge goal-seek` gave 68%; `docs/MCP.md` lists `vary` for `forge_decision_tree`. The guide's page on an AI says the server's instructions begin with when to use Forge.
+
+- **Page 09 of the architecture pages says an included file's uncertain inputs count.** The refusal of an uncertain model and `--plan` read the same `MC.*` inputs, an included file's named `@namespace.name`.
+
+- **Page 09 of the architecture pages says a scenario that sets every uncertain input needs no `--plan`.** It names the commands that apply the scenario first and the ADR-076 addendum that decided it, and the ADR index's row of ADR-076 names that addendum.
+
+- **The architecture pages show a write-up as an input of `forge calculate` and `forge validate`.** Page 01 has the flow from the command line, the MCP tools and REST to the receipts module, and page 06 says it for each door (ADR-085).
+
+- **A scenario that sets every uncertain input needs no `--plan`.** `forge game`, `calculate`, `compare` and `scenarios` used to refuse a model with `MC.*` inputs even under a scenario that set each of them to a number; they now run it, and give what `--plan` gives. A scenario that leaves an input uncertain is still refused, and the message names the scenario.
+
+- **Page 09 of the architecture pages says what is uncertain in a model.** One walk, `uncertain_inputs`, finds the `MC.*` inputs at any include depth, names a file that two includes reach once, and refuses a distribution inside a formula; the refusal and `--plan` both read it.
+
+### Fixed
+
+- **An uncertain input of an included file is refused by its `@namespace.name`.** `forge calculate` and the what-if commands used to miss an `MC.*` input of a file under `_includes:` and fail later with an unknown function; they now say which input it is and that `--plan` (or a scenario that sets it) runs the model.
+
+- **An uncertain input two includes down is found.** `forge calculate` and the what-if commands refuse it by its full name (`@costs.@market.flour`), and `--plan` and `forge simulate` draw and plan it, where they used to fail on an unknown function. An uncertain file that two includes reach is one input, drawn once, so the two copies agree in every simulated future, and `forge edit` makes an input of such a file uncertain.
+- **A distribution inside a formula is refused, saying how to write it.** `=MAX(MC.Normal(2, 1), 0)` or `=MC.Normal(2, 1) + 1` failed as an unknown function in every command; each now names the input and says to give the distribution an input of its own, which `forge simulate` and `--plan` run.
+
+### Removed
+
+- **A scenario's override can no longer be a formula in Forge's library.** `ScalarOverride::Formula` and `ScenarioDefinition::with_formula` are gone. No model format accepted a formula there, so models and the command line are unchanged. An override is a number or a date.
+
 <a id='changelog-10.0.0-rc.39'></a>
 ## [10.0.0-rc.39] - 2026-12-01
 

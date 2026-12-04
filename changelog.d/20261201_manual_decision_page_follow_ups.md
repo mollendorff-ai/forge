@@ -1,3 +1,0 @@
-### Added
-
-- **The page on what it is worth to find out opens its models in Forge Studio, and shows several uncertain inputs** (M-DECISION-PAGE-FOLLOW-UPS). `docs/guide/what-it-is-worth-to-find-out.md` links the mortgage and the food truck in Studio, each model carried after the `#`. A new section reads `examples/questions/food_truck_decision.yaml`, where knowing the street's demand first is worth about 678 and knowing the weather is worth 0, since even the best weather never changes the choice. `validation/repo` now checks that every Studio link of the docs that carries a model carries the example it is named after, byte for byte.

@@ -1,3 +1,0 @@
-### Added
-
-- **`DAYS360`, the days between two dates on a 360-day year.** `=DAYS360(start, end)` counts by the US method, `=DAYS360(start, end, TRUE)` by the European one, as Excel does: a workbook that uses it now imports, and a model that uses it exports with the formula. The US method moves a start on the last day of February to the 30th and never the end, so 28 February 2011 to 31 March is 30 days and 28 February to itself is -2, as Excel and LibreOffice count (checked in Excel for iPhone); Gnumeric's default method differs there, so those cases are judged by LibreOffice. 21 new cases check it, and the generated cases draw it. Forge has 204 functions.
