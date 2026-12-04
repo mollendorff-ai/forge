@@ -108,10 +108,9 @@ mod tests {
         assert_eq!(plugin["name"], "forge");
         assert_eq!(plugin["version"], version.as_str());
         assert_eq!(plugin["source"], "./");
-        assert_eq!(plugin["skills"][0], "./skills/forge-modelling");
-        assert!(crate::root()
-            .join("skills/forge-modelling/SKILL.md")
-            .is_file());
+        let skill = plugin["skills"][0].as_str().unwrap_or_default();
+        assert_eq!(skill, "./skills/forge-modelling");
+        assert!(crate::root().join(skill).join("SKILL.md").is_file());
         assert_eq!(plugin["mcpServers"]["forge"]["command"], "forge");
         assert_eq!(plugin["mcpServers"]["forge"]["args"][0], "mcp");
         assert!(!crate::root().join(".mcp.json").exists());
