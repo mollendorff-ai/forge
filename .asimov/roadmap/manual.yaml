@@ -74,6 +74,11 @@ backlog:
     why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): docs/FEATURES.md (line 442) says the export endpoint names files on the machine that runs Forge, and the other endpoints that take a model also take its text. Since F-REST-EXPORT-INLINE it takes content and includes too, and with no excel_path answers the workbook in excel_base64 (ADR-081, addendum of 2026-12-05); a request naming both files is answered as before"
     acceptance: "The page says what the endpoint takes and answers, once the change is in a release"
     model: "Sonnet 5.5, low: a sentence"
+  - id: M-VALIDATE-VERBOSE-GONE
+    title: "docs/MCP.md no longer lists forge_validate's verbose"
+    why: "Filed 2026-12-05 by the features lane (F-WRITE-UP-REFUSAL-ALIKE): forge_validate's verbose argument did nothing and is removed (ADR-085, addendum of 2026-12-05); docs/MCP.md (line 135) still lists it. The same change makes a refused write-up over REST a 422 {success: false, error}, if a page of the guide shows that answer"
+    acceptance: "docs/MCP.md lists forge_validate's arguments as tools/list gives them, once the change is in a release"
+    model: "Sonnet 5.5, low: a line"
 
 done:
   - id: M-TRIAL-FRESH-QUESTIONS
