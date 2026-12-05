@@ -34,13 +34,13 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+done:
   - id: E-MULTIDOC-UPGRADE
     title: "forge upgrade raises a file of several YAML documents"
     why: "Found 2026-12-05 by the review of E-MULTIDOC-SIMULATE: forge upgrade (src/cli/commands/upgrade.rs:140) reads the whole file with read_yaml, which refuses more than one document, so every multi-document file is refused. It rewrites the file, so read_sections (which merges the documents) is not the fix: each document is upgraded and the file written back with its separators and each document's _name"
     acceptance: "forge upgrade raises each document of a multi-document file to the target format and keeps the documents apart; a test that the upgraded file parses and calculates as before"
     model: "Sonnet 5.5, medium: a loop over documents, and writing them back"
-
-done:
+    built: "2026-12-05. upgrade_file_recursive (src/cli/commands/upgrade.rs) splits a multi-document file where the parse splits it (documents_of keeps each separator line), upgrades each document with content on its own (upgrade_document: its includes, its format, the refusal of a group that becomes a section), names it on screen as the file and the document's _name (or docN, counted as the parse counts), and writes the file once, with its separators and comments, only when a document changed; a document that is not YAML or cannot be upgraded leaves the file unchanged. Tests: a two-document file (a 5.0.0 document and one already 5.7.0) is upgraded to 5.7.0, keeps its separators and _name and calculates as before; one at the target is left alone; a bad document is named by its number; a refused document leaves the file as it was"
   - id: E-SESSIONS-CLOSURE-COVERAGE
     title: "docs/SESSIONS.md says that an error message built in a closure inside a test's loop is a missed region"
     why: "Learned 2026-12-04 by the architecture lane, writing architecture_docs.rs's checks: a validation/repo test that loops over the repository's rows and builds its error message in a closure leaves that closure uncovered while every row agrees, and validation/repo's floor is 100%. docs/SESSIONS.md is the engine lane's"
