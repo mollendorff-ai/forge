@@ -51,6 +51,7 @@ This is the example of the crate's own documentation, which `cargo test --doc` r
 - `parse_model(path)` reads a file, and its `_includes` from the disk. `parse_model_text` takes the text of each included file in the map, by the path the model writes.
 - `ParsedModel` holds `scalars` and `tables`; after `calculate_all` each `Variable` has its `value`. A table's columns are in `tables`.
 - Each command's core function (`calculate_core`, `simulate_core`, ...) in `mollendorff_forge::cli` takes a path or text and returns a result that is `Serialize`, and prints nothing. Use these, not the printing functions, to get what a command prints as data. [10 - Extending Forge](architecture/10-EXTENDING-FORGE.md#add-a-command) explains why each command has one.
+- The engine catches no panic (ADR-089): a bug panics where it is met. A server of your own that calls the cores catches at its edge, once for each request, as `forge serve` and `forge mcp` do (`catch_unwind` around the call, with `panic = "unwind"` in your release profile), and answers that request with an error.
 - [STABILITY.md](STABILITY.md) promises the model format and the commands, not the library's Rust API: pin the version.
 
 ## The REST API
@@ -73,7 +74,7 @@ The answer, here without its `request_id`:
 {"success": true, "data": {"calculated": true, "dry_run": true, "result": {"scalars": {"plan.price": 40.0, "plan.revenue": 4800.0, "plan.units": 120.0}}}}
 ```
 
-Every answer of the five has HTTP status 200 and `success: true` when the request was handled, also when the model could not be calculated: `data.calculated` says whether it was, and `data.message` why not. A tool endpoint answers `200` with the tool's JSON in `data`, `422` with `success: false` and `error` when the tool fails or its arguments are not its request, and `400` when the body is not JSON. By default the server listens only on `127.0.0.1` and rejects other `Host` headers; to listen elsewhere set `FORGE_API_TOKEN` and send `Authorization: Bearer <token>`; `--root DIR` keeps file paths inside one folder, and `content` needs no file at all. [FEATURES.md](FEATURES.md#http-rest-api-server) has the security rules.
+Every answer of the five has HTTP status 200 and `success: true` when the request was handled, also when the model could not be calculated: `data.calculated` says whether it was, and `data.message` why not. A tool endpoint answers `200` with the tool's JSON in `data`, `422` with `success: false` and `error` when the tool fails or its arguments are not its request, and `400` when the body is not JSON. By default the server listens only on `127.0.0.1` and rejects other `Host` headers; to listen elsewhere set `FORGE_API_TOKEN` and send `Authorization: Bearer <token>`; `--root DIR` keeps file paths inside one folder, and `content` needs no file at all. A request that meets a bug in Forge answers `500` with `success: false` and an `error` that says so, and the server goes on serving the others (ADR-089). [FEATURES.md](FEATURES.md#http-rest-api-server) has the security rules.
 
 ## In a browser
 
@@ -87,4 +88,4 @@ cargo build -p forge-wasm --profile wasm --target wasm32-unknown-unknown
 
 ## An AI agent
 
-`forge mcp` speaks the Model Context Protocol over standard input and output and offers every tool of the [MCP reference](MCP.md); [the guide's AI page](guide/ai.md) shows it in each client. To build an agent that calls Forge from code, start `forge mcp --root DIR` as a child process, so the agent can reach only the models in `DIR`, and speak MCP to it with a client library.
+`forge mcp` speaks the Model Context Protocol over standard input and output and offers every tool of the [MCP reference](MCP.md); [the guide's AI page](guide/ai.md) shows it in each client. To build an agent that calls Forge from code, start `forge mcp --root DIR` as a child process, so the agent can reach only the models in `DIR`, and speak MCP to it with a client library. A tool's call that meets a bug in Forge answers a JSON-RPC `internal_error` that says so, and the server goes on serving (ADR-089).
