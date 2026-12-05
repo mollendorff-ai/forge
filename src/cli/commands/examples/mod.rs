@@ -1,16 +1,19 @@
 //! Examples command - display runnable YAML examples for Forge capabilities
 
-use crate::error::{ForgeError, ForgeResult};
 // Printing the examples and running one belong to the command line
 #[cfg(feature = "cli")]
 use {
-    crate::cli::console::outln, crate::cli::Console, colored::Colorize, std::ffi::OsStr,
+    crate::cli::console::outln,
+    crate::cli::Console,
+    crate::error::{ForgeError, ForgeResult},
+    catalog::EXAMPLES,
+    colored::Colorize,
+    std::ffi::OsStr,
     std::io::Write,
 };
 
 mod catalog;
 mod structured;
-use catalog::EXAMPLES;
 pub use structured::examples_core;
 
 /// Display example YAML models for Forge capabilities.
