@@ -1,6 +1,6 @@
 # ADR-079: The Summary of a Simulation of Huge Values Is a Number
 
-**Status:** Proposed (2026-11-24), built with it; accepted by merging it
+**Status:** Accepted (2026-11-24, by merging #414, which built it)
 **Date:** 2026-11-24
 **Decided by:** the maintainer, who asked for the item to be built (2026-11-24) and accepts this by merging it; the analysis is Claude's, in a session configured for Opus 5.5
 **Closes:** roadmap T1-HUGE-STATS

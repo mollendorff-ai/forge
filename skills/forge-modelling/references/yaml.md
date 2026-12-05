@@ -13,18 +13,18 @@ With the MCP tools, each command below is the tool of the same name (`forge deci
 
 ## Which model for which question
 
-| The question | Write | Run | A full example |
-| --- | --- | --- | --- |
-| How much, what is left, which pays more at plan | [Scalars and a table](#scalars-and-a-table) | `forge calculate` | [starter](https://github.com/mollendorff-ai/forge/blob/main/examples/starter.yaml) |
-| Month by month, a balance carried forward | [A period column](#month-by-month) | `forge calculate` | [monthly_plan.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/periods/monthly_plan.yaml) |
-| How many to break even, what it takes to reach a target | [Any model](#break-even-and-a-target) | `forge break-even`, `forge goal-seek` | [food_truck.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/food_truck.yaml) |
-| How likely, what range, the plan against the average | [Uncertain inputs](#how-likely) | `forge simulate` | [mortgage_or_tfsa.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa.yaml), [job_offer.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/job_offer.yaml) |
-| A few named futures, each with its odds | [Scenarios](#a-few-futures) | `forge scenarios` | [scenarios.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/scenarios.yaml) |
-| Accept or refuse, choices made in turn | [A decision tree](#choices-made-in-turn) | `forge decision-tree` | [settlement.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/settlement.yaml) |
-| Which option, when the inputs are uncertain, and what knowing first is worth | [A decision](#which-option) | `forge simulate` | [mortgage_or_tfsa_decision.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa_decision.yaml) |
-| What a rival does in reply | [A game](#a-rivals-reply) | `forge game` | [price_cut.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/price_cut.yaml) |
+| The question | Write | Run | `forge examples` | A full example, on GitHub |
+| --- | --- | --- | --- | --- |
+| How much, what is left, which pays more at plan | [Scalars and a table](#scalars-and-a-table) | `forge calculate` | `starter` | [starter](https://github.com/mollendorff-ai/forge/blob/main/examples/starter.yaml) |
+| Month by month, a balance carried forward | [A period column](#month-by-month) | `forge calculate` | none | [monthly_plan.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/periods/monthly_plan.yaml) |
+| How many to break even, what it takes to reach a target | [Any model](#break-even-and-a-target) | `forge break-even`, `forge goal-seek` | `breakeven` | [food_truck.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/food_truck.yaml) |
+| How likely, what range, the plan against the average | [Uncertain inputs](#how-likely) | `forge simulate` | `monte-carlo` | [mortgage_or_tfsa.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa.yaml), [job_offer.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/job_offer.yaml) |
+| A few named futures, each with its odds | [Scenarios](#a-few-futures) | `forge scenarios` | `scenarios` | [scenarios.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/scenarios.yaml) |
+| Accept or refuse, choices made in turn | [A decision tree](#choices-made-in-turn) | `forge decision-tree` | `decision-tree` | [settlement.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/settlement.yaml) |
+| Which option, when the inputs are uncertain, and what knowing first is worth | [A decision](#which-option) | `forge simulate` | none | [mortgage_or_tfsa_decision.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa_decision.yaml) |
+| What a rival does in reply | [A game](#a-rivals-reply) | `forge game` | `chicken` | [price_cut.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/price_cut.yaml) |
 
-After `install.sh --examples` the examples are in `forge-examples/` (`forge-examples/questions/settlement.yaml`); `forge examples <name>` prints the ones it lists.
+`forge examples <name>` (with the MCP tools, `forge_examples` with `name`) prints the example named in the fourth column, and only those: a file of the last column, such as `settlement.yaml`, is not a name it knows. After `install.sh --examples` those files are in `forge-examples/` (`forge-examples/questions/settlement.yaml`).
 
 ## Scalars and a table
 

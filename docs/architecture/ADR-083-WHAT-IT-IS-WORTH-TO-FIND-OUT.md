@@ -1,6 +1,6 @@
 # ADR-083: What It Is Worth to Find Out: the Best Choice under Uncertainty, and the Value of Knowing Each Input First
 
-**Status:** Accepted (2026-11-29); steps 1 to 3 of "What is built, in order" built (2026-11-29), with the choices of their addenda; steps 4 to 6 not yet built
+**Status:** Accepted (2026-11-29); steps 1 to 6 of "What is built, in order" built (2026-11-29), with the choices of their addenda; an addendum of 2026-11-30 on the standard error
 **Date:** 2026-11-28
 **Decided by:** the maintainer (2026-11-29), who accepted the eight decisions as revised after the review, with the recommendation of each of the six questions. The design and the studies of the estimators are Claude's, in a session configured for Opus 5.5, and the review in one configured for Fable 5.2
 **For:** roadmap F-VALUE-OF-INFORMATION. It builds on ADR-047 (one core function under every surface), ADR-074 (a section that a format version adds), ADR-076 and its addendum (a plan and its uncertainty in one file) and ADR-081 (every tool over REST), and changes none of their decisions

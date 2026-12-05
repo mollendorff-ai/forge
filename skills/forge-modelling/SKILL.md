@@ -28,7 +28,14 @@ With no shell and no tools, write the YAML all the same, say that you could not 
 
 ## 2. Write the model
 
-Start from `forge examples starter`, which prints a first model with comments. For a question over time, how likely, a few futures, choices made in turn, which option, or a rival's reply, read [references/yaml.md](references/yaml.md) first: a short model for each, the command that answers it, and the example closest to the question. Copy the closest model and change it, rather than guess at the format. A model has two kinds of group, and each writes a formula its own way:
+First find each of these in the question. Each one left out of the model gives a wrong answer, not a shorter one:
+
+- **An input given as a range or as chances** ("between 20% and 50%, most likely 28%", "worth nothing 60% of the time"): an `MC.` distribution, and `forge simulate`. Never hold it at its likely value. Answer with the plan and how often it comes out well ("in 66 futures of 100").
+- **A rival who answers your move** (match a price cut, or start a price war): a game, and `forge game`. Model both sides, not yours alone.
+- **A choice, then chance, then another choice** (refuse, perhaps a better offer, then trial): a decision tree, and `forge decision-tree`. The chance at which the choice changes is `--vary node.branch`.
+- **How many to break even, with uncertain inputs**: `forge break-even` at the plan, then `forge simulate --seek` for the level that comes out well most of the time (nine seasons in ten).
+
+If the question has any of them, read [references/yaml.md](references/yaml.md) now, before writing: a short model of each kind, the command that answers it, and the example closest to the question. Copy that model and change its numbers, rather than guess at the format. Otherwise start from `forge examples starter`, which prints a first model with comments. A model has two kinds of group, and each writes a formula its own way:
 
 ```yaml
 # shop.yaml

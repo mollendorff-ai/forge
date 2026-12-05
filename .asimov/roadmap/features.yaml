@@ -61,6 +61,23 @@ backlog:
     why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the doc comment of TOOLS (forge-wasm/src/lib.rs:36) says 'The tools, by the names of the MCP tools without forge_', but two of its 26 are not MCP tools: probability_seek (forge_simulate's seek) and report (report_core, which Studio shows). Page 06 now says so"
     acceptance: "The comment names the two"
     model: "Sonnet 5.5, low: one comment"
+  - id: F-MCP-WHEN-PARTS
+    title: "The MCP server's instructions say what a model must not leave out: a range, a rival, a choice made in turn"
+    why: "Found 2026-12-04 by the manual lane (M-AGENT-WEAK-MODEL, M-AGENT-WEAK-FIXES). Ten Haiku 5.5 runs of round W: with the MCP server alone, an agent reads only the server's instructions, and it wrote a model that calculated every time, but left part of the question out: an input given as a range held at its likely value, with no forge_simulate (W1 job offer, W4 price match: no 15 in 100, no 66 in 100); the rival's reply not modelled (W4: no forge_game, no price war above a third); the settlement's tree written as scalars (W5: 67.95% where forge_decision_tree with vary gives 65.4%). The instructions (src/mcp/server.rs, INSTRUCTIONS) name these as a list of uses (the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game)), which a weak model read as a menu, not as parts of the question it must model. The skill now says it in its step 2 (M-AGENT-WEAK-FIXES), and the skill's run of W5 used forge_decision_tree with vary and got 65.38%"
+    how: "A sentence in INSTRUCTIONS after the list of uses, for example: 'Model every part of the question: an input given as a range or as chances is an MC. distribution for forge_simulate, never its likely value; a rival who answers your move is a game; a choice, then chance, then another choice is a decision tree, and the chance at which it changes is forge_decision_tree with vary.' Then the manual lane runs round W again with the server alone on Haiku 5.5 (forge-agent-trial, branch weak-server is the setup)"
+    acceptance: "The instructions say it, held by a test of get_info; the server-alone round on Haiku 5.5 run again by the manual lane and recorded in M-AGENT-WEAK-FIXES. Round 2 (2026-12-04) adds a reason: with the revised skill installed, W5's agent did not load the skill, wrote the tree as scalars and gave 67.9%, so the instructions are what reaches an agent that skips the skill"
+    model: "Sonnet 5.5, low: a sentence, and its test"
+  - id: F-MCP-CALC-BAK
+    title: "forge_calculate on a file leaves a .yaml.bak that agents commit"
+    why: "Found 2026-12-04 by the manual lane (M-AGENT-WEAK-MODEL, M-AGENT-WEAK-FIXES): in four of fifteen Haiku 5.5 runs forge_calculate with file_path left model.yaml.bak beside the model; two agents kept it out of their commit by hand, one left it untracked and one committed it. Through the MCP server the agent never sees a backup mentioned in the tool's description, and the file it calls is already in git"
+    how: "Decide: forge_calculate (and forge_edit) say in their answer and description that they wrote a .bak, or take a backup: false, or write none when the file is tracked by git; the command line keeps its backup"
+    acceptance: "An agent through the MCP server is told of the backup or gets none, held by a test of the tool"
+    model: "Sonnet 5.5, medium: a small decision, then a change on one surface"
+  - id: F-MCP-TYPES-COUNT
+    title: "src/mcp/types.rs says how many MCP tools there are, or no number"
+    why: "Found 2026-12-04 by the architecture lane (A-C4-DESIGN): the module's doc comment (src/mcp/types.rs:3) says each struct is one of the 21 MCP tools; there are 24 (test_tool_count in src/mcp/server.rs)"
+    acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
+    model: "Sonnet 5.5, low: one doc comment"
 
 done:
   - id: F-SCHEMA-SUMMARY
