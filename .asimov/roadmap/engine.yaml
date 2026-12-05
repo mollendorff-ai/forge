@@ -46,6 +46,12 @@ backlog:
     model: "Sonnet 5.5, low: one sentence"
 
 done:
+  - id: E-MINIMATCH-11-0-10
+    title: "The VS Code extension's minimatch override follows its advisory to 11.0.10"
+    why: "Dependabot alert 30, opened 2026-12-05: GHSA-3924-r96c-gp9w (CVE-2026-141514, low), minimatch 11.0.6 to 11.0.9, fixed in 11.0.10. editors/vscode/package.json pins minimatch to 11.0.9 by an override (alert 29, 2026-11-28), so Dependabot cannot bump it"
+    acceptance: "The override and the lock file name 11.0.10; npm test and npx vsce package pass"
+    model: "Sonnet 5.5, low: one version"
+    built: "2026-12-05. The override is 11.0.10 and package-lock.json follows; npm ci, npm test (grammar and schema ok) and npx vsce package pass as ci.yml runs them"
   - id: E-INCLUDE-DIAMOND
     title: "A file two includes reach is not refused as circular when it includes a file of its own"
     why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES), and run: m.yaml includes costs.yaml and market.yaml, costs.yaml includes market.yaml, and market.yaml includes leaf.yaml; forge validate m.yaml fails with 'Circular dependency detected: market.yaml is already included', though there is no cycle. resolve_includes_from (src/parser/includes.rs) adds each file to visited and never takes it out, so visited is every file read, not the chain being read; a shared file with no includes of its own is never checked, which is why the same diamond passes without leaf.yaml. Page 02 draws this and names the item"
