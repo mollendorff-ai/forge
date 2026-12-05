@@ -33,7 +33,7 @@ Every C4 diagram is a `flowchart` with C4's element kinds as `classDef`s, the sa
 | Outside Forge (a system, a store, a person's tool) | rectangle or cylinder | `external`: `#999999`, white |
 | Boundary (Forge, a container) | `subgraph` | `boundary`: no fill, dashed grey border |
 
-Each element's label is C4's three lines: `<b>Name</b><br/>[Kind: technology]<br/>what it does`. Each arrow's label is what passes and, in brackets, how: `"calls calculate_core<br/>[in process]"`. Arrows point from the caller to what it calls, as in 01.
+Each element's label is C4's three lines: `<b>Name</b><br/>[Kind: technology]<br/>what it does`. Each arrow's label is what passes and, in brackets, how: `"calls calculate_core<br/>[in process]"`. An arrow between two components of one container may leave out the brackets: it is in process. Arrows point from the caller to what it calls, as in 01.
 
 **Why not `C4Context` and `C4Container`.** Mermaid marks its C4 diagrams experimental; their layout is fixed (`UpdateLayoutConfig` only sets how many shapes a row holds), relations cross elements, and page 00 already leaves Studio's arrow out "to keep them readable". A flowchart lays out by its edges, takes `subgraph` boundaries, and is the notation of every other diagram in these pages, so one reader and one checker (`validation/mermaid/check.mjs`) cover them all. The cost is that the kinds are a convention rather than syntax: the legend says it once (decision 6). A sample in this notation renders in Mermaid 12.3.0, the version the checker pins.
 
@@ -82,13 +82,13 @@ Each surface's level 3 draws its own components inside its container's boundary 
 | Printing functions | `src/cli/commands/` (`calculate`, `simulate`, `game`, ...) | Call their command's core once and format its result on the console |
 | Commands with no core | `upgrade.rs`, `update.rs`, `watch.rs` in `src/cli/commands/` | Print as they work; `update` asks GitHub Releases, `watch` watches the files (notify) |
 
-Outside the boundary: the engine (the cores; `read_write_up_with` of `receipts` for a `.md`); `forge mcp` and `forge serve` (started by `run_from`); the model files; GitHub Releases. The person is the modeller, the agent or the program.
+Outside the boundary: the engine (the cores; `read_write_up` of `receipts` for a `.md`); `forge mcp` and `forge serve` (started by `run_from`); the model files; GitHub Releases. The person is the modeller, the agent or the program.
 
 #### 4b. The MCP server (page 06)
 
 | Component | Code | What it does |
 | --- | --- | --- |
-| Transport | `src/mcp/mod.rs` (`run_stdio`, `serve_on`) | rmcp's stdio transport on a tokio runtime; the root (`--root`, the starting folder, or none with `--any-path`) |
+| Transport | `src/mcp/mod.rs` (`run_stdio`, `serve_on`) | rmcp's stdio transport on a tokio runtime; the root that `McpArgs::root` (`src/cli/run.rs`) chose: `--root`, the starting folder, or none with `--any-path` |
 | `ForgeMcpServer` | `src/mcp/server.rs` | rmcp's `ServerHandler`: `get_info` (what `initialize` answers) with `INSTRUCTIONS` and the root, `tools/list` from the tool router (with cache hints from protocol 2026-07-28), `tools/call` |
 | Tool groups | `src/mcp/server/model_tools.rs`, `analysis_tools.rs`, `uncertainty_tools.rs`, `reference_tools.rs` | Each tool a `#[tool]` method: arguments to a core's, the core's result to JSON text, a failure as tool text |
 | Request types | `src/mcp/types.rs` | One struct per tool, `serde` and `schemars`: what `tools/list` gives as each input schema |
@@ -101,9 +101,9 @@ Outside: the AI client (JSON-RPC over stdin and stdout); the engine (the cores; 
 
 | Component | Code | What it does |
 | --- | --- | --- |
-| `serve` | `src/api/mod.rs` | The tokio runtime; binds the address |
-| Configuration | `ApiConfig` in `src/api/server.rs` | Refuses to start on an empty token, CORS `*`, a bad origin, or a root that is not a folder |
-| Router and guards | `src/api/server.rs` | The routes; the Host check, the token on `/api/` only, CORS outside the guard, axum's 2 MB body limit |
+| `serve` | `src/api/mod.rs` | The tokio runtime; calls `run_api_server` |
+| Configuration | `ApiConfig` in `src/api/server.rs` | Refuses to start on an empty token, a host other than this machine without a token, CORS `*`, a bad origin, or a root that is not a folder; `build_router` checks it |
+| Router and guards | `src/api/server.rs` | The routes; the Host check, the token on `/api/` only, CORS outside the guard, axum's 2 MB body limit; `serve_until` binds the address |
 | Own handlers | `src/api/handlers.rs` | `/`, `/health`, `/version`; `validate`, `calculate`, `audit`, `export`, `import` with requests of their own (ADR-081 decision 4) |
 | Tool routes | `src/api/tools.rs` (`routes`, `answer`) | `POST /api/v1/<tool>` for every other tool: the raw body on a blocking thread to the routing table |
 | OpenAPI document | `src/api/tools.rs` (`openapi`) | `GET /api/v1/openapi.json`, built at start from the tools' schemas |
@@ -120,7 +120,7 @@ Studio page:
 | --- | --- | --- |
 | Page | `studio/app.js`, `studio/index.html` | State, views (Model, Analyze, Tools, Files, the grid, the YAML editor) and events |
 | Forge client | `studio/forge.js` | The page's only way to a number: one promise per call to the worker |
-| Cards | `uncertain.js`, `games.js`, `gameedit.js`, `analyses.js`, `bayesscenario.js`, `insights.js`, `decision.js`, `drivers.js`, `templates.js` | Draw a tool's answer; send edits as `edit` calls |
+| Cards | `uncertain.js`, `games.js`, `gameedit.js`, `analyses.js`, `bayesscenario.js`, `insights.js`, `decision.js`, `drivers.js`, `templates.js` | Draw a tool's answer; call Forge through the `call` the page passes them (the page alone imports `forge.js`, and sends the edits) |
 | Tools view | `studio/tools.js` | The MCP tools, run on the open files with the same arguments |
 | Links | `studio/link.js` | A model after the `#` (ADR-080): read on load, written to share |
 | Guidance | `sets.js`, `help.js`, `suggest.js` | A set's questions, the help sheets, suggestions while typing |
@@ -132,7 +132,7 @@ Worker:
 | --- | --- | --- |
 | Worker | `studio/worker.js` | Loads forge-wasm; messages `{id, tool, request}` in, the JSON text of `call` out |
 | `call` | `forge-wasm/src/lib.rs` (`call`, `run`, `run_on_files`) | The tool by its name (`TOOLS`); the files of the request held in memory (`with_files_in_memory`) for the length of the call |
-| Browser-only tools | `forge-wasm/src/lib.rs` (`structure`, `edit`, `probability_seek`, `report`) | Studio's `model`, which reads `parse_model`; `edit` through `edit_files`; the two tools that are not MCP's |
+| Tools run their own way | `forge-wasm/src/lib.rs` (`model`, `edit`, `import`, `probability_seek`, `report`) | Studio's `model`, the one browser-only tool, which reads `parse_model` (`STUDIO_TOOLS`); `edit` through `edit_files` and `import`, both before the request's files are put in memory; the two tools that are not MCP's |
 
 Outside: the modeller; Studio's storage; the offline cache; GitHub Pages; the engine (built with `--no-default-features` and `excel`: no `receipts`, `inline_model` or `path_root`); the spreadsheet (a workbook downloaded or opened).
 
@@ -169,7 +169,7 @@ Page 00's opening paragraph names where levels 1 to 3 are; the README's sentence
 
 ### 6. The legend, once
 
-Page 00 has a short section before level 1, "Reading the diagrams", with a legend diagram (one element of each kind and one labelled arrow) and the rule of the labels and the arrows. The other diagrams link to it rather than repeat it. Sequence and activity diagrams (A-C4-PAGES's second half) are not C4 and use no classes.
+Page 00 has a short section before level 1, "Reading the diagrams", with a legend diagram (one element of each kind and labelled arrows) and the rule of the labels and the arrows. The other diagrams link to it rather than repeat it. Sequence and activity diagrams (A-C4-PAGES's second half) are not C4 and use no classes.
 
 ## What is left out
 

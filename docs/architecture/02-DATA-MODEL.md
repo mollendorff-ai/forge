@@ -66,7 +66,7 @@ flowchart TB
 
 ### Resolving the includes
 
-`resolve_includes_from` (`src/parser/includes.rs`) reads each file of `_includes`, depth first, from one of three sources: the disk (`FileSource`), the disk behind the root's check (`CheckedFileSource`, for `forge mcp` and `forge serve` with a root, which keeps the first refusal to report), or the request's files in memory (`MemorySource`, the browser), where a path is normalized (`./a/../costs.yaml` is `costs.yaml`).
+`resolve_includes_from` (`src/parser/includes.rs`) reads each file of `_includes`, depth first, from one of three sources: the disk (`FileSource`); the disk behind the root's check (`CheckedFileSource`), which only checks first: `check_included_files` (`src/parser/mod.rs`) reads the model through it for `forge mcp` and `forge serve` with a root (`Root::model`) and for Studio's link to a write-up, keeps the first refusal and drops the model, and the command then reads it from the disk; or the request's files in memory (`MemorySource`, the browser), where a path is normalized (`./a/../costs.yaml` is `costs.yaml`).
 
 ```mermaid
 flowchart TB

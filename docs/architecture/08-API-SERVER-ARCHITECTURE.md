@@ -21,9 +21,9 @@
 flowchart TB
     program(["<b>Program</b><br/>[Person: a job, a service]"]):::person
     subgraph restb["forge serve [Container: Rust, axum, tokio]"]
-        serve["<b>serve</b><br/>[Component: src/api/mod.rs]<br/>the tokio runtime; binds the address"]:::component
-        config["<b>Configuration</b><br/>[Component: ApiConfig in src/api/server.rs]<br/>refuses an empty token, CORS *, a bad origin,<br/>a root that is not a folder"]:::component
-        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit"]:::component
+        serve["<b>serve</b><br/>[Component: src/api/mod.rs]<br/>the tokio runtime; run_api_server"]:::component
+        config["<b>Configuration</b><br/>[Component: ApiConfig in src/api/server.rs]<br/>refuses an empty token, a host other than this<br/>machine without a token, CORS *, a bad origin,<br/>a root that is not a folder"]:::component
+        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit;<br/>serve_until binds the address"]:::component
         handlers["<b>Own handlers</b><br/>[Component: src/api/handlers.rs]<br/>/, /health, /version; validate, calculate,<br/>audit, export, import (ADR-081)"]:::component
         toolroutes["<b>Tool routes</b><br/>[Component: src/api/tools.rs, routes, answer]<br/>POST /api/v1/&lt;tool&gt; for every other tool:<br/>the raw body on a blocking thread"]:::component
         openapi["<b>OpenAPI document</b><br/>[Component: src/api/tools.rs, openapi]<br/>GET /api/v1/openapi.json,<br/>built at start from the tools' schemas"]:::component
@@ -33,8 +33,8 @@ flowchart TB
     files[("<b>Model files</b><br/>[External]")]:::external
 
     program -- "requests, JSON answers<br/>[HTTP]" --> router
-    serve -- "checks" --> config
-    serve -- "serves<br/>[tokio, axum]" --> router
+    serve -- "run_api_server<br/>[tokio, axum]" --> router
+    router -- "build_router checks it<br/>[in process]" --> config
     router -- "an own endpoint" --> handlers
     router -- "a tool's endpoint" --> toolroutes
     router -- "the document" --> openapi
