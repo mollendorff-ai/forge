@@ -21,6 +21,11 @@ backlog:
     how: "06-INTERFACES.md: the panic path of each server, with its answer; EMBEDDING.md: an embedder's own server catches at its edge as ours does, the engine never"
     acceptance: "Both pages say what a client gets after a panic"
     model: "Sonnet 5.5, low: a paragraph on two pages"
+  - id: A-REST-EXPORT-INLINE
+    title: "Page 08 and the ADR index say what POST /api/v1/export takes since ADR-081's addendum of 2026-12-05"
+    why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): page 08's table (docs/architecture/08-API-SERVER-ARCHITECTURE.md:93) gives the export endpoint yaml_path and excel_path, export_core, and exported, the paths and message. It now takes yaml_path or content (with includes) and excel_path or none, calls export_buffer_core when there is none and answers excel_base64, byte_count, table_count, scalar_count and warnings too (src/api/export.rs). ADR-081 has an addendum of 2026-12-05 that its status line and the index's row do not name"
+    acceptance: "Page 08's row, ADR-081's status line and its index row name the addendum"
+    model: "Sonnet 5.5, low: a row and two lines"
 
 done:
   - id: A-INCLUDE-DIAMOND-PAGE

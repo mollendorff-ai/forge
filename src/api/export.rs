@@ -1,0 +1,261 @@
+//! `POST /api/v1/export`: a model as an Excel workbook.
+//!
+//! It takes what `forge_export` takes: the model as a file (`yaml_path`) or
+//! as text (`content`, with `includes`), and writes the workbook at
+//! `excel_path` or, with none, answers it as base64 in `excel_base64`, so a
+//! client with no folder shared with the server can export too (ADR-081,
+//! addendum of 2026-12-05). A request that names both files is answered as
+//! before.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::{extract::State, response::IntoResponse, Json};
+use rmcp::schemars::{self, JsonSchema};
+use serde::{Deserialize, Serialize};
+
+use crate::cli::commands::results::ExportBufferResult;
+use crate::cli::{export_buffer_core, export_core};
+use crate::error::ForgeError;
+use crate::inline_model::resolve_model_input;
+
+use super::handlers::ApiResponse;
+use super::server::AppState;
+
+/// Export request
+#[derive(Deserialize, JsonSchema)]
+pub struct ExportRequest {
+    /// The model to export (or `content`)
+    pub yaml_path: Option<String>,
+    /// The model as YAML text, instead of `yaml_path`
+    pub content: Option<String>,
+    /// Text for each `_includes` entry of inline content, keyed by its `as` name
+    pub includes: Option<HashMap<String, String>>,
+    /// The workbook to write. Without it, the workbook is answered as base64
+    /// in `excel_base64`
+    pub excel_path: Option<String>,
+}
+
+/// Export response
+#[derive(Serialize, Default)]
+pub struct ExportResponse {
+    pub exported: bool,
+    /// The model's path: empty for inline content
+    pub yaml_path: String,
+    /// The workbook's path: empty when it is answered inline
+    pub excel_path: String,
+    pub message: String,
+    /// The workbook and its counts, when no `excel_path` was given
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub workbook: Option<ExportBufferResult>,
+}
+
+/// POST /api/v1/export - Export YAML to Excel
+pub async fn export(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<ExportRequest>,
+) -> impl IntoResponse {
+    let yaml_path = req.yaml_path.clone().unwrap_or_default();
+    let excel_path = req.excel_path.clone().unwrap_or_default();
+    let answer = match exported(&state, &req) {
+        Ok(workbook) => ExportResponse {
+            exported: true,
+            yaml_path,
+            excel_path,
+            message: "Export completed".to_string(),
+            workbook,
+        },
+        Err(e) => ExportResponse {
+            exported: false,
+            yaml_path,
+            excel_path,
+            message: format!("Error: {e}"),
+            workbook: None,
+        },
+    };
+    Json(ApiResponse::ok(answer))
+}
+
+/// The export itself: the workbook written at `excel_path` (`None`), or
+/// made in memory when there is none
+fn exported(
+    state: &AppState,
+    req: &ExportRequest,
+) -> Result<Option<ExportBufferResult>, ForgeError> {
+    let (model, _tmp) = resolve_model_input(
+        state.root.as_ref(),
+        req.yaml_path.as_deref(),
+        req.content.as_deref(),
+        req.includes.as_ref(),
+    )
+    .map_err(ForgeError::Validation)?;
+    match &req.excel_path {
+        Some(excel_path) => {
+            let excel_path = state.root.as_ref().map_or_else(
+                || Ok(PathBuf::from(excel_path)),
+                |root| root.file(excel_path),
+            );
+            export_core(&model, &excel_path.map_err(ForgeError::Validation)?).map(|_| None)
+        },
+        None => export_buffer_core(&model).map(Some),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+
+    fn state(root: Option<&std::path::Path>) -> State<Arc<AppState>> {
+        State(Arc::new(AppState {
+            version: "5.0.0".to_string(),
+            token: None,
+            loopback_only: true,
+            root: root.map(|dir| crate::path_root::Root::new(dir).unwrap()),
+        }))
+    }
+
+    /// The answer's `data`
+    async fn data_of(response: impl IntoResponse) -> serde_json::Value {
+        let bytes = axum::body::to_bytes(response.into_response().into_body(), usize::MAX)
+            .await
+            .unwrap_or_default();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+        assert_eq!(json["success"], true, "{json}");
+        json["data"].clone()
+    }
+
+    fn request(body: serde_json::Value) -> Json<ExportRequest> {
+        Json(serde_json::from_value(body).unwrap())
+    }
+
+    /// Inline content with no `excel_path` answers the workbook as base64:
+    /// the bytes `forge_export` answers for the same model, which open as a
+    /// workbook
+    #[tokio::test]
+    async fn inline_content_is_answered_as_a_workbook_in_base64() {
+        let content = std::fs::read_to_string("test-data/budget.yaml").unwrap_or_default();
+        let data = data_of(
+            export(
+                state(None),
+                request(serde_json::json!({ "content": content })),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(data["exported"], true, "{data}");
+        assert_eq!(data["yaml_path"], "");
+        assert_eq!(data["excel_path"], "");
+        assert_eq!(data["message"], "Export completed");
+        let bytes = STANDARD
+            .decode(data["excel_base64"].as_str().unwrap_or_default())
+            .unwrap_or_default();
+        assert_eq!(data["byte_count"], bytes.len());
+        assert!(bytes.starts_with(b"PK"), "an .xlsx is a zip");
+        assert!(data["scalar_count"].as_u64() > Some(0), "{data}");
+        assert!(data["warnings"].is_array());
+
+        let tool = crate::mcp::ForgeMcpServer::new()
+            .call("forge_export", serde_json::json!({ "content": content }))
+            .unwrap_or_default();
+        let tool: serde_json::Value = serde_json::from_str(&tool).unwrap_or_default();
+        assert_eq!(tool["byte_count"], data["byte_count"]);
+        assert_eq!(tool["scalar_count"], data["scalar_count"]);
+    }
+
+    /// A model on disk with no `excel_path` is answered inline too, and
+    /// writes nothing
+    #[tokio::test]
+    async fn a_file_with_no_workbook_path_is_answered_inline() {
+        let data = data_of(
+            export(
+                state(None),
+                request(serde_json::json!({ "yaml_path": "test-data/budget.yaml" })),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(data["exported"], true, "{data}");
+        assert_eq!(data["yaml_path"], "test-data/budget.yaml");
+        assert!(data["excel_base64"].as_str().is_some_and(|b| !b.is_empty()));
+    }
+
+    /// Content with `excel_path` writes the workbook, and the answer has no
+    /// base64 in it
+    #[tokio::test]
+    async fn inline_content_with_a_workbook_path_writes_it() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let excel = dir.path().join("out.xlsx").to_string_lossy().to_string();
+        let content = std::fs::read_to_string("test-data/budget.yaml").unwrap_or_default();
+        let data = data_of(
+            export(
+                state(None),
+                request(serde_json::json!({ "content": content, "excel_path": excel })),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(data["exported"], true, "{data}");
+        assert_eq!(data["excel_path"], excel);
+        assert_eq!(data.get("excel_base64"), None);
+        assert!(dir.path().join("out.xlsx").exists());
+    }
+
+    /// Neither or both of `yaml_path` and `content`, or content that is not
+    /// a model, is a failure in `data`, as every failure of this endpoint is
+    #[tokio::test]
+    async fn a_request_with_no_model_or_a_bad_one_says_why() {
+        for (body, says) in [
+            (serde_json::json!({}), "required"),
+            (
+                serde_json::json!({ "yaml_path": "a.yaml", "content": "x: 1" }),
+                "not both",
+            ),
+            (serde_json::json!({ "content": "a: [unclosed" }), "Error: "),
+        ] {
+            let data = data_of(export(state(None), request(body)).await).await;
+            assert_eq!(data["exported"], false, "{data}");
+            assert_eq!(data.get("excel_base64"), None);
+            let message = data["message"].as_str().unwrap_or_default();
+            assert!(
+                message.starts_with("Error: ") && message.contains(says),
+                "{message}"
+            );
+        }
+    }
+
+    /// With `--root`, inline content may still be exported, but its workbook
+    /// may not be written outside the root
+    #[tokio::test]
+    async fn inline_content_under_a_root_writes_only_inside_it() {
+        let root = tempfile::TempDir::new().unwrap();
+        let outside = tempfile::TempDir::new().unwrap();
+        let content = std::fs::read_to_string("test-data/budget.yaml").unwrap_or_default();
+        let outside_xlsx = outside
+            .path()
+            .join("out.xlsx")
+            .to_string_lossy()
+            .to_string();
+        let refused = data_of(
+            export(
+                state(Some(root.path())),
+                request(serde_json::json!({ "content": content, "excel_path": outside_xlsx })),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(refused["exported"], false, "{refused}");
+        assert!(!outside.path().join("out.xlsx").exists());
+
+        let inline = data_of(
+            export(
+                state(Some(root.path())),
+                request(serde_json::json!({ "content": content })),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(inline["exported"], true, "{inline}");
+    }
+}
