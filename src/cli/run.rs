@@ -393,7 +393,7 @@ impl TemplatesArgs {
 
 impl SchemaArgs {
     fn run(self, c: &mut Console<'_>) -> ForgeResult<()> {
-        super::schema(c, self.version.as_deref(), self.list)
+        super::schema(c, self.version.as_deref(), self.list, self.summary)
     }
 }
 

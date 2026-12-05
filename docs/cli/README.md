@@ -982,6 +982,9 @@ Options:
   -l, --list
           List available schema versions
 
+      --summary
+          Print each section of the format, its keys and one line on it (about 2 KB, not the whole schema)
+
   -h, --help
           Print help (see a summary with '-h')
 ```

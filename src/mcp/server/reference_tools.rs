@@ -8,16 +8,22 @@ use crate::mcp::types::{ExamplesRequest, FunctionsRequest, SchemaRequest, Templa
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::{tool, tool_router};
 
-use crate::cli::{examples_core, functions_core, schema_core, templates_core};
+use crate::cli::{examples_core, functions_core, schema_core, schema_summary_core, templates_core};
 
 #[tool_router(router = reference_tools, vis = "pub(super)")]
 impl ForgeMcpServer {
     #[tool(
         name = "forge_schema",
-        description = "JSON Schema of the model formats. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. Over time use \"5.2.0\": a period column (month: {start: 2026-12, count: 12, unit: month}) gives the rows, and PREV(value, first_row_value) reads the row above. \"5.3.0\": an empty cell (null) in a column of numbers. \"5.4.0\": a date scalar (last_actual: 2026-10-31) and format: beside unit:, an Excel number format that changes how a number is shown, never its value (price: {value: 16, format: \"$#,##0.00\"}); results then carry a formatted map."
+        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. Later formats add a period column (5.2.0), an empty cell, null (5.3.0), a date scalar and format: beside unit: (5.4.0); with no summary, version omitted lists them."
     )]
     pub(super) fn schema(Parameters(req): Parameters<SchemaRequest>) -> Result<String, String> {
-        schema_core(req.version.as_deref()).map_err(|e| format!("Schema error: {e}"))
+        let version = req.version.as_deref();
+        if req.summary {
+            schema_summary_core(version)
+        } else {
+            schema_core(version)
+        }
+        .map_err(|e| format!("Schema error: {e}"))
     }
 
     #[tool(
@@ -62,14 +68,31 @@ mod tests {
     fn test_call_schema_v5() {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5".into()),
+            summary: false,
         })));
         assert!(text.contains("$schema"));
+    }
+
+    #[test]
+    fn test_call_schema_summary() {
+        let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: Some("v5.7".into()),
+            summary: true,
+        })));
+        assert!(text.starts_with("Model format 5.7.0: "), "{text}");
+        assert!(text.len() < 4096);
+        assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: Some("v99".into()),
+            summary: true,
+        }))
+        .is_err());
     }
 
     #[test]
     fn test_call_schema_v1() {
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v1".into()),
+            summary: false,
         }))
         .is_ok());
     }
@@ -78,6 +101,7 @@ mod tests {
     fn test_call_schema_list() {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: None,
+            summary: false,
         })));
         assert!(text.contains("available_versions"));
     }
@@ -86,6 +110,7 @@ mod tests {
     fn test_call_schema_invalid() {
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v99".into()),
+            summary: false,
         }))
         .is_err());
     }
@@ -165,6 +190,7 @@ mod tests {
     fn the_schema_the_tool_serves_accepts_the_bagel_plan() {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5.4".into()),
+            summary: false,
         })));
         let validator = jsonschema::validator_for(&json(&text)).unwrap();
         let plan = example("bagel", "bagel.yaml");
@@ -182,6 +208,7 @@ mod tests {
     fn the_formats_the_tool_lists_include_the_bagel_plans() {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: None,
+            summary: false,
         })));
         let versions = json(&text)["available_versions"].clone();
         assert!(versions
