@@ -243,6 +243,20 @@ pub fn calculate_core(
     dry_run: bool,
     scenario: Option<&str>,
 ) -> ForgeResult<results::CalculationResult> {
+    calculate_core_with(file, dry_run, scenario, writer::Backup::Kept)
+}
+
+/// [`calculate_core`], the file kept as it was in a `.bak` or not (`backup`).
+///
+/// # Errors
+///
+/// As [`calculate_core`].
+pub fn calculate_core_with(
+    file: &Path,
+    dry_run: bool,
+    scenario: Option<&str>,
+    backup: writer::Backup,
+) -> ForgeResult<results::CalculationResult> {
     let mut model = parser::parse_model(file)?;
     let read = model_read(&model);
     // The scenario first: an uncertain input it sets is no longer uncertain
@@ -250,14 +264,8 @@ pub fn calculate_core(
         apply_scenario(&mut model, scenario_name)?;
     }
     reject_distributions(&model).map_err(|e| plan::left_by(e, scenario))?;
-    calculated(
-        file,
-        model,
-        dry_run,
-        scenario,
-        read,
-        std::collections::BTreeMap::new(),
-    )
+    let at_plan = std::collections::BTreeMap::new();
+    calculated(file, model, (dry_run, backup), scenario, read, at_plan)
 }
 
 /// What `model` holds as read from its file, before a scenario or the plan
@@ -279,12 +287,13 @@ fn unit_warnings(model: &ParsedModel) -> Vec<String> {
         .collect()
 }
 
-/// `model` calculated, as [`calculate_core`] answers it: `read` is the file
-/// as read, and `at_plan` the plan figures it was set to, if any.
+/// `model` calculated, as [`calculate_core`] answers it, `write` its dry run
+/// and backup: `read` is the file as read, and `at_plan` the plan figures it
+/// was set to, if any.
 pub(super) fn calculated(
     file: &Path,
     model: crate::types::ParsedModel,
-    dry_run: bool,
+    (dry_run, backup): (bool, writer::Backup),
     scenario: Option<&str>,
     read: results::ModelRead,
     at_plan: std::collections::BTreeMap<String, f64>,
@@ -357,7 +366,7 @@ pub(super) fn calculated(
     let values_updated = if dry_run || scenario.is_some() {
         0
     } else {
-        writer::write_calculated_results(file, &result)?
+        writer::write_calculated_results(file, &result, backup)?
     };
 
     Ok(results::CalculationResult {

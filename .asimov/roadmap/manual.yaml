@@ -86,6 +86,11 @@ backlog:
     how: "A Forge built from main after this item's merge on branch weak-server, the same five prompts, five or ten fresh Haiku 5.5 sessions"
     acceptance: "The round recorded in M-AGENT-WEAK-FIXES: how many runs simulate the ranges, play the rival and use decision-tree with vary, against the round of 2026-12-04"
     model: "Opus 5.5, medium: judging what weak agents left out"
+  - id: M-MCP-NO-BAK
+    title: "docs/MCP.md says forge_edit and forge_calculate over MCP keep no .bak"
+    why: "Filed 2026-12-05 by the features lane (F-MCP-CALC-BAK, ADR-051 addendum of 2026-12-05): the MCP tools and REST's /api/v1/calculate write a file in place with no .bak, since agents committed it; the command line keeps it. docs/MCP.md's forge_edit section says the files are written each kept as it was in a .bak next to it"
+    acceptance: "docs/MCP.md's forge_edit (and forge_calculate, if it says) name no .bak over MCP; the pages about the command line (WORKFLOWS.md, FEATURES.md, the README) keep theirs"
+    model: "Haiku 5.5, low: a sentence"
 done:
   - id: M-TRIAL-FRESH-QUESTIONS
     title: "Trial questions that no file of examples/ answers"

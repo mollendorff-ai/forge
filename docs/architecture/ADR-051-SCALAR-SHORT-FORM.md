@@ -76,3 +76,7 @@ In a scalar group, a bare formula string (`profit: "=revenue - costs"`) is an er
 - Models in `examples/` are converted to 5.1.0 with `forge upgrade`, and each one must calculate to the same results as before (checked byte for byte in the PR). `test-data/` and the two validation repositories stay at 5.0.0, so the long form keeps being tested.
 - A formula scalar's stored `value` can be stale after an input changes, as with any stored result; `forge validate` reports values that do not match their formulas, and `forge calculate` says how many it updated.
 - Supersedes the edition framing of ADR-014 for `_forge_version`: the versions are formats, not editions.
+
+## Addendum (2026-12-05): the servers keep no `.bak`
+
+Decided by the maintainer (F-MCP-CALC-BAK). Through the MCP server an agent calls `forge_calculate` or `forge_edit` on a file it already keeps in git, is never told of a backup, and in four of fifteen runs of a weaker model left `model.yaml.bak` beside the model; one committed it. So the MCP tools, and REST's `/api/v1/calculate`, write the file in place with no `.bak`: git, or the caller's own copy, is the way back. The command line keeps its `.bak` as before, where a person runs it on a file that may be in no repository. The writer takes the choice (`writer::Backup`), and `calculate_core_with` and `edit_core` pass it on.

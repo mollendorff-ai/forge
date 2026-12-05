@@ -12,10 +12,13 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::cli::commands::results::{AuditResult, CalculationResult, ValidationResult};
-use crate::cli::{audit_core, calculate_core, calculate_plan_core, import_core, validate_core};
+use crate::cli::{
+    audit_core, calculate_core_with, calculate_plan_core, import_core, validate_core,
+};
 use crate::error::ForgeError;
 use crate::inline_model::resolve_model_input;
 use crate::mcp::server::write_ups::{calculated, validated, write_up_in};
+use crate::writer::Backup;
 
 use super::server::AppState;
 
@@ -366,7 +369,7 @@ pub async fn calculate(
         let result = if req.plan {
             calculate_plan_core(&path, req.scenario.as_deref())
         } else {
-            calculate_core(&path, dry_run, req.scenario.as_deref())
+            calculate_core_with(&path, dry_run, req.scenario.as_deref(), Backup::None)
         }
         .map_err(|e| format!("Error: {e}"))?;
         // Under a scenario nothing is written (ADR-074), as forge_calculate
@@ -1212,31 +1215,35 @@ mod tests {
     /// A model named by `file_path` is calculated and written back, and the
     /// answer says so; inline content is not (its text comes back instead)
     #[tokio::test]
-    async fn calculating_a_file_whose_values_are_current_says_so() {
+    async fn calculating_a_file_writes_no_bak_and_then_says_it_is_current() {
         let dir = tempfile::TempDir::new().unwrap();
-        let file = dir.path().join("budget.yaml");
-        std::fs::copy("test-data/budget.yaml", &file).unwrap();
-        let response = answer(
-            calculate(
-                no_root(),
-                Json(CalculateRequest {
-                    markdown: None,
-                    source: ModelSource {
-                        file_path: Some(file.to_string_lossy().to_string()),
-                        ..Default::default()
-                    },
-                    dry_run: false,
-                    scenario: None,
-                    plan: false,
-                }),
-            )
-            .await,
+        let file = dir.path().join("m.yaml");
+        std::fs::write(
+            &file,
+            "_forge_version: \"5.1.0\"\nout:\n  total:\n    formula: \"=1 + 1\"\n",
         )
-        .await;
-        assert_eq!(response["data"]["calculated"], true, "{response}");
-        // budget.yaml's stored results are current: nothing is written
+        .unwrap();
+        let request = || CalculateRequest {
+            markdown: None,
+            source: ModelSource {
+                file_path: Some(file.to_string_lossy().to_string()),
+                ..Default::default()
+            },
+            dry_run: false,
+            scenario: None,
+            plan: false,
+        };
+        let first = answer(calculate(no_root(), Json(request())).await).await;
         assert_eq!(
-            response["data"]["message"],
+            first["data"]["message"],
+            "Calculation completed and file updated"
+        );
+        // A server keeps no .bak, which agents committed (F-MCP-CALC-BAK)
+        assert!(!dir.path().join("m.yaml.bak").exists());
+        let again = answer(calculate(no_root(), Json(request())).await).await;
+        assert_eq!(again["data"]["calculated"], true, "{again}");
+        assert_eq!(
+            again["data"]["message"],
             "Calculation completed; the file's values were already current"
         );
     }

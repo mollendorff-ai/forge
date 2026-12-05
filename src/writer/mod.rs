@@ -7,6 +7,19 @@
 
 pub mod in_place;
 
+/// Whether a rewritten file is first kept as it was (`model.yaml.bak`).
+///
+/// The command line keeps it; the MCP and REST servers
+/// do not, since their agents committed it with the model (F-MCP-CALC-BAK,
+/// ADR-051, addendum of 2026-12-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Backup {
+    /// `model.yaml.bak` holds the file as it was
+    Kept,
+    /// No `.bak` is written
+    None,
+}
+
 use crate::core::precision::to_15_digits;
 use crate::error::{ForgeError, ForgeResult};
 use crate::types::ParsedModel;
@@ -20,21 +33,27 @@ use std::path::Path;
 ///
 /// Returns the number of values that changed. Multi-document files are
 /// written document by document (ADR-052). The file is rewritten,
-/// and a `.yaml.bak` made, only if at least one value changed.
+/// and with [`Backup::Kept`] a `.yaml.bak` made, only if at least one value
+/// changed.
 ///
 /// # Errors
 ///
 /// Returns an error if the file cannot be read or written, or if the results
 /// cannot be written without changing anything else in the file (then the
 /// file is left as it was).
-pub fn write_calculated_results(path: &Path, result: &ParsedModel) -> ForgeResult<usize> {
-    write_results_with(path, result, &|path, text| fs::write(path, text))
+pub fn write_calculated_results(
+    path: &Path,
+    result: &ParsedModel,
+    backup: Backup,
+) -> ForgeResult<usize> {
+    write_results_with(path, result, backup, &|path, text| fs::write(path, text))
 }
 
 /// [`write_calculated_results`], with the edited text saved by `save`.
 fn write_results_with(
     path: &Path,
     result: &ParsedModel,
+    backup: Backup,
     save: &dyn Fn(&Path, &str) -> std::io::Result<()>,
 ) -> ForgeResult<usize> {
     let content = fs::read_to_string(path)?;
@@ -79,8 +98,9 @@ fn write_results_with(
         return Ok(0);
     }
 
-    let backup_path = path.with_extension("yaml.bak");
-    fs::copy(path, &backup_path)?;
+    if backup == Backup::Kept {
+        fs::copy(path, path.with_extension("yaml.bak"))?;
+    }
     save(path, &edited)?;
     Ok(changed)
 }
@@ -137,7 +157,10 @@ mod tests {
             ("inputs.price", Some(16.0), None),
             ("out.revenue", Some(1600.0), Some("=inputs.price * 100")),
         ]);
-        assert_eq!(write_calculated_results(f.path(), &model).unwrap(), 1);
+        assert_eq!(
+            write_calculated_results(f.path(), &model, Backup::Kept).unwrap(),
+            1
+        );
         let after = fs::read_to_string(f.path()).unwrap();
         assert_eq!(
             after,
@@ -148,11 +171,26 @@ mod tests {
     }
 
     #[test]
+    fn without_a_backup_the_file_is_written_and_no_bak() {
+        let f = file_with("out:\n  total:\n    formula: \"=1 + 1\"\n    value: 3\n");
+        let model = model_with(&[("out.total", Some(2.0), Some("=1 + 1"))]);
+        assert_eq!(
+            write_calculated_results(f.path(), &model, Backup::None).unwrap(),
+            1
+        );
+        assert!(fs::read_to_string(f.path()).unwrap().contains("value: 2\n"));
+        assert!(!f.path().with_extension("yaml.bak").exists());
+    }
+
+    #[test]
     fn unchanged_results_leave_the_file_alone() {
         let text = "out:\n  total:\n    formula: \"=1 + 1\"\n    value: 2\n";
         let f = file_with(text);
         let model = model_with(&[("out.total", Some(2.0), Some("=1 + 1"))]);
-        assert_eq!(write_calculated_results(f.path(), &model).unwrap(), 0);
+        assert_eq!(
+            write_calculated_results(f.path(), &model, Backup::Kept).unwrap(),
+            0
+        );
         assert_eq!(fs::read_to_string(f.path()).unwrap(), text);
         assert!(!f.path().with_extension("yaml.bak").exists());
     }
@@ -165,7 +203,10 @@ mod tests {
             ("x.n", Some(2.0), None),
             ("y.m", Some(6.0), Some("=x.n * 3")),
         ]);
-        assert_eq!(write_calculated_results(f.path(), &model).unwrap(), 1);
+        assert_eq!(
+            write_calculated_results(f.path(), &model, Backup::Kept).unwrap(),
+            1
+        );
         assert_eq!(
             fs::read_to_string(f.path()).unwrap(),
             format!("{text}    value: 6\n")
@@ -188,7 +229,10 @@ mod tests {
             let f = file_with(&text);
             let mut model = model_with(&[("end", Some(46326.0), Some("=DATE(2026, 10, 31)"))]);
             model.scalars.get_mut("end").unwrap().is_date = true;
-            assert_eq!(write_calculated_results(f.path(), &model).unwrap(), 1);
+            assert_eq!(
+                write_calculated_results(f.path(), &model, Backup::Kept).unwrap(),
+                1
+            );
             let after = fs::read_to_string(f.path()).unwrap();
             assert!(
                 after.contains(&format!("  value: {written}\n")),
@@ -211,7 +255,7 @@ mod tests {
         let text = "out:\n  total:\n    formula: \"=1 + 1\"\n";
         let f = file_with(text);
         let model = model_with(&[("zz", Some(2.0), Some("=1 + 1"))]);
-        let err = write_calculated_results(f.path(), &model)
+        let err = write_calculated_results(f.path(), &model, Backup::Kept)
             .unwrap_err()
             .to_string();
         assert_eq!(
@@ -229,7 +273,7 @@ mod tests {
         let model = model_with(&[("out.total", Some(2.0), Some("=1 + 1"))]);
         let gone = tempfile::tempdir().unwrap().path().join("gone.yaml");
         assert_eq!(
-            write_calculated_results(&gone, &model)
+            write_calculated_results(&gone, &model, Backup::Kept)
                 .unwrap_err()
                 .to_string(),
             "IO error: No such file or directory (os error 2)"
@@ -238,7 +282,7 @@ mod tests {
         let f = file_with(text);
         let refuse = |_: &Path, _: &str| Err(std::io::Error::other("the disk is full"));
         assert_eq!(
-            write_results_with(f.path(), &model, &refuse)
+            write_results_with(f.path(), &model, Backup::Kept, &refuse)
                 .unwrap_err()
                 .to_string(),
             "IO error: the disk is full"
@@ -253,7 +297,10 @@ mod tests {
         let text = "out:\n  total:\n    formula: \"=1 + 1\"\n";
         let f = file_with(text);
         let model = model_with(&[("out.total", None, Some("=1 + 1"))]);
-        assert_eq!(write_calculated_results(f.path(), &model).unwrap(), 0);
+        assert_eq!(
+            write_calculated_results(f.path(), &model, Backup::Kept).unwrap(),
+            0
+        );
         assert_eq!(fs::read_to_string(f.path()).unwrap(), text);
     }
 }
