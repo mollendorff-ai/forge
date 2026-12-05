@@ -23,7 +23,7 @@ fn load(
     crate::cli::commands::plan::at_plan_or_refused(&mut model, plan, "tornado")?;
 
     // The text is YAML: the model was just read from it
-    let value: yaml_serde::Value = parser::read_yaml(&yaml_content).unwrap_or_default();
+    let value: yaml_serde::Value = parser::read_sections(&yaml_content).unwrap_or_default();
 
     let mut config: TornadoConfig = if let Some(tornado_value) = value.get("tornado") {
         yaml_serde::from_value(tornado_value.clone())
