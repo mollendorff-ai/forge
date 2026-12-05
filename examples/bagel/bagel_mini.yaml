@@ -1,0 +1,11 @@
+_forge_version: "5.1.0"
+# Bagel Lune's month in a few lines; the whole shop is bagel.yaml
+month:
+  price_per_dozen: 16
+  dozens_per_day: 55
+  food_per_dozen: 2.56     # flour, sesame, honey water (costs.yaml)
+  staff_per_day: 680.80    # 32 hours at 21.275, payroll included
+  rent_and_wood: 5750
+  revenue: {formula: "=price_per_dozen * dozens_per_day * 30", value: 26400}
+  costs: {formula: "=food_per_dozen * dozens_per_day * 30 + staff_per_day * 30 + rent_and_wood", value: 30398}
+  profit: {formula: "=revenue - costs", value: -3998}

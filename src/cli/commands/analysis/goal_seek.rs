@@ -345,6 +345,37 @@ pub const BREAK_EVEN_TOLERANCE: f64 = 0.0001;
 
 #[cfg(test)]
 mod tests {
+    /// The README's month (`examples/bagel/bagel_mini.yaml`), by hand: 16 a
+    /// dozen less 2.56 of food on 55 dozen a day for 30 days, less 680.80 of
+    /// staff a day and 5,750 of rent and wood, is -3,998; it breaks even at
+    /// 26,174 / 403.2 dozen a day.
+    #[test]
+    fn the_readmes_month_loses_3998_and_breaks_even_at_64_92_dozen() {
+        let model = std::path::Path::new("examples/bagel/bagel_mini.yaml");
+        let result = crate::cli::calculate_core(model, true, None).unwrap();
+        let margin = (16.0 - 2.56) * 55.0 * 30.0;
+        let by_hand = margin - 680.80f64.mul_add(30.0, 5750.0);
+        let profit = result.scalars["month.profit"].unwrap_or_default();
+        assert!((profit - by_hand).abs() < 1e-9, "{profit}");
+        assert!((by_hand + 3998.0).abs() < 1e-9);
+        let seek = super::goal_seek_core(
+            model,
+            "month.profit",
+            0.0,
+            "month.dozens_per_day",
+            (None, None),
+            0.0001,
+            false,
+        )
+        .unwrap();
+        assert!(seek.converged);
+        assert!(
+            (seek.solution - 26_174.0 / 403.2).abs() < 1e-3,
+            "{}",
+            seek.solution
+        );
+    }
+
     /// A model with an `MC.*` input is refused with what to run instead
     /// (roadmap E-MC-MESSAGE)
     mod distributions {

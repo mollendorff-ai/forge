@@ -18,7 +18,33 @@ On Linux or macOS, this puts the `forge` binary in `~/.local/bin` and the exampl
 curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh -s -- --examples examples
 ```
 
-It downloads the latest release for your system, checks it against the release's checksums, and builds nothing. If it says that `~/.local/bin` is not on your `PATH`, run Forge as `~/.local/bin/forge` or add that folder to your `PATH`. On Windows, take the zip from the [release page](https://github.com/mollendorff-ai/forge/releases). The [README](../../README.md#quick-start) has Homebrew and Cargo too.
+It downloads the latest release for your system, checks it against the release's checksums, and builds nothing. If it says that `~/.local/bin` is not on your `PATH`, run Forge as `~/.local/bin/forge` or add that folder to your `PATH`. On Windows, take the zip from the [release page](https://github.com/mollendorff-ai/forge/releases), or use cargo-binstall below.
+
+### Other ways to install
+
+```bash
+# With Homebrew (macOS, Linux); this repository is the tap
+brew tap mollendorff-ai/forge https://github.com/mollendorff-ai/forge
+brew install mollendorff-ai/forge/forge
+
+# With cargo-binstall (Windows too). The version range is needed while
+# Forge has only release candidates, and --disable-strategies compile stops it
+# from quietly building from source when it cannot reach GitHub (a sandbox
+# whose GitHub token cannot use GitHub's GraphQL API, for one)
+cargo binstall mollendorff-forge --version '>=10.0.0-rc.1' --disable-strategies compile
+
+# The archive yourself, checked (on macOS: shasum -a 256 -c; on ARM Linux:
+# forge-aarch64-unknown-linux-musl; on Windows: the .zip)
+url=https://github.com/mollendorff-ai/forge/releases/latest/download
+curl -LO "$url/forge-x86_64-unknown-linux-musl.tar.gz" -LO "$url/checksums.txt"
+sha256sum -c --ignore-missing checksums.txt
+gh attestation verify forge-x86_64-unknown-linux-musl.tar.gz --repo mollendorff-ai/forge  # built by this repo's workflow (from rc.28; SECURITY.md)
+tar -xzf forge-x86_64-unknown-linux-musl.tar.gz    # the forge binary, here
+
+# Or build it: from crates.io (several minutes), or from a copy of this repository
+cargo install mollendorff-forge --version '>=10.0.0-rc.1'
+cargo install --path .
+```
 
 Every command in this guide runs in the folder that holds `examples/`. In a clone of this repository, that is its top folder.
 

@@ -34,7 +34,7 @@ Lessons, read in order, on one model: Bagel Lune, a made-up bagel shop.
 
 ## Look things up
 
-- [Features](FEATURES.md): the model file, every command, every analysis
+- [Features](FEATURES.md): the model file, every command, every analysis; [which command answers which question](FEATURES.md#which-command-answers-which-question), [editors](FEATURES.md#editors) and [what does not work yet](FEATURES.md#known-limitations)
 - [Functions](FUNCTIONS.md): every function, with an example
 - [The command line reference](cli/README.md): every command's `--help`
 - [The MCP server](MCP.md): its tools and how to configure a client

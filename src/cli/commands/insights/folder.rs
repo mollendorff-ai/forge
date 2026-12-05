@@ -85,6 +85,8 @@ mod tests {
         let expected: Vec<String> = [
             "actual",
             "bagel",
+            "bagel_mini",
+            "bagel_mini_simulate",
             "bagel_simulate",
             "first_month",
             "price_war",

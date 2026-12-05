@@ -9,7 +9,7 @@ The rules every model keeps (step 2 of the skill):
 - In a table every column has the same length, and a column formula is a bare `"=..."` calculated row by row.
 - Write full names, `group.name`. A scalar reduces a column by naming its table: `=SUM(months.cash)`.
 
-With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. `forge_schema` gives a format's JSON Schema, and `forge_functions` the 204 functions.
+With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. Before a first model, `forge schema --summary` (`forge_schema` with `summary: true`) gives a format's sections and keys in about 2 KB; without it, the full JSON Schema. `forge_functions` gives the 204 functions.
 
 ## Which model for which question
 
