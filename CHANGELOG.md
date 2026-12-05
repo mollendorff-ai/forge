@@ -10,6 +10,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.42'></a>
+## [10.0.0-rc.42] - 2026-12-05
+
+A wrong answer fixed: `POST /api/v1/calculate` under a scenario answered the unchanged model as `calculated_content`, and said a file was updated that it had not written. `forge schema --summary`, which the README now tells an agent to read first, is in a release for the first time, with `forge_examples name=reference` and the models of `examples/questions/`. A file of several YAML documents is read by `forge simulate` and the other analysis commands and raised by `forge upgrade`; a file that two includes reach is no longer refused as circular; a bug in Forge ends one request of `forge mcp` or `forge serve`, not the server. Because a wrong answer was fixed, the two weeks in docs/STABILITY.md start again from this candidate: no stable release before 2026-12-19.
+
+### Added
+
+- **`forge schema --summary` (and `forge_schema` with `summary: true`) gives a short view of a model format.** About 2 KB, against 43 KB for the schema: each top-level section, its keys (`*` marks a required one), one line on it, and how a formula is written in a group of scalars and in a table. It is made from the schema, so a section added to a format appears in it.
+
+- **The architecture pages draw Forge in C4, levels 1 to 3, with one legend.** Page 00 explains how to read the diagrams and has the system context and the containers, now with Forge Studio's page, worker, offline cache and storage. Page 01 draws the engine's components, page 06 those of the command line, the MCP server and the browser, and page 08 those of the REST server (ADR-087).
+- **Activity diagrams show the steps of what Forge does.** Pages 01, 02 and 09 now show what `calculate` does, how a write-up's links are read, how includes are resolved, a simulation step by step, and how a command treats an uncertain model, at plan or refused.
+
+- **`forge_examples` serves the skill's reference, and the models of the questions.** `forge_examples` with `name: "reference"` (over MCP, REST and the browser module) answers `skills/forge-modelling/references/yaml.md`: a short model for each kind of question, the command that answers it and the example nearest to it, for an agent that has the server and not the skill. The server's instructions say to read it, with `forge_schema` `summary: true`, before a first model. The seven models of `examples/questions/` (`job-offer`, `mortgage-or-tfsa`, `food-truck`, `price-cut`, `settlement` and the two `-decision` ones) are examples too, on the command line as well (`forge examples job-offer`; `reference` is MCP, REST and the browser module only, the file being the skill's) (ADR-088).
+
+- **`POST /api/v1/export` takes the model inline and answers the workbook.** It takes `content` (with `includes`) instead of `yaml_path`, and with no `excel_path` answers the workbook as base64 in `excel_base64`, as the MCP tool `forge_export` does, so a client with no folder shared with `forge serve` can export. A request that names both files is answered as before.
+
+- **A guide page for `forge insights`.** `docs/guide/insights.md` runs it on the bagel shop: the price within 0.21% of break-even, the mean year 16,712.26 below the plan, and the price war both shops would leave together, each finding followed by the command that prints its figure.
+
+### Changed
+
+- **The forge-modelling skill says what a model must not leave out.** Its step 2 now opens with four things to find in the question: an input given as a range, a rival's reply, a choice made in turn, and a break-even that must be safe. Each comes with the command that answers it, and the agent is told to read `references/yaml.md` before writing. A weaker model (Haiku 5.5) had held ranges at their likely value and left out the rival.
+- **`references/yaml.md` gives the names `forge examples` serves**, beside the files on GitHub. An agent had passed a GitHub file name to `forge_examples`, which refused it.
+
+- **ADR-082 and the ADR index say the insights guide page is built.** The status line and the index row used to say it was not yet written.
+
+- **`docs/MAINTAINING.md` names `.claude-plugin/marketplace.json` among the places a release writes the version.** `validation/repo` already held the plugin's version to `Cargo.toml`; the page now says so, and a test fails when it does not.
+
+- **The architecture pages and EMBEDDING.md say what a client gets when Forge meets a bug.** `forge serve` answers that request with `500` and `success: false`, `forge mcp` answers that call with a JSON-RPC `internal_error`, and both go on serving (ADR-089).
+
+- **A model reads at most 1,000 included files**, counting a file once for each include that reaches it. A file included under several names at several depths is read for each, so a few files could ask for millions of reads; past 1,000 the model is refused, naming the include where it stopped.
+
+- **An analysis section in two documents of one file is refused**, naming both documents, as a second Bayesian network already was. Before, which one a command read was not said.
+
+- **The commonest errors of a first model show the line that is right.** A model with no `_forge_version` is told to add `_forge_version: "5.1.0"` as its first line; a table whose columns differ in length is given the short column as it should be written (`b: [1, 2, 0]`, the 0 to be replaced by the value it should have); and `forge calculate` of a model with `MC.*` inputs names the file in the `forge simulate` and `forge calculate --plan` commands it suggests. A bare formula in a group of scalars and a section that needs a later format already said the line; both are now held by a test that writes it in and calculates.
+
+- **Forge Studio's help for "what is surprising" opens the guide's page on `forge insights`**, not ADR-082.
+- **forge-wasm's README lists the `insights` tool** with the others.
+
+- **The MCP tools and REST write a model with no `.bak`.** `forge_calculate`, `forge_edit` and `/api/v1/calculate` on a file write it in place, as before, but no longer leave `model.yaml.bak` beside it, which agents committed with the model. `forge calculate` and `forge edit` on the command line keep the `.bak`.
+
+- **`forge mcp`'s instructions say what a model must not leave out.** An input given as a range or as chances is a distribution for `forge_simulate`, never its likely value; a rival who answers is a game; a choice, then chance, then a choice is a decision tree, with `vary` for the chance at which the choice changes.
+
+- **A bug in Forge ends one request of `forge mcp` or `forge serve`, not the server.** The release build ended the whole process on a panic, so `forge mcp` was gone for the rest of the agent's session and `forge serve` dropped every request in flight. Now `forge mcp` answers that `tools/call` with an error that says it is a bug, what went wrong and where to report it, and `forge serve` answers 500 with the same message; each goes on serving. A command still exits on a bug. The download is about 1 MB larger (ADR-089).
+
+- **A refused write-up is an error over REST, as over MCP.** `POST /api/v1/calculate` and `/api/v1/validate` answer a write-up they refuse (a `scenario` beside it, a link outside `--root`, ...) with `422` and `{success: false, error}`, the words `forge_calculate` and `forge_validate` give, instead of `200` with `data: {write_up: true, error}`.
+
+- **The skill's model reference shows how `MC.Discrete` is written.** `references/yaml.md` gives `MC.Discrete({0, 50, 300}, {0.6, 0.3, 0.1})`, each list in braces as an Excel array is: an agent given only the function's name wrote square brackets, which Forge refuses.
+
+- **The guide, the README and the MCP page give the Claude Code plugin's two lines.** `/plugin marketplace add mollendorff-ai/forge`, then `/plugin install forge@forge`, installs the skill and the server together. The pages also say to install the `forge` binary first, since the plugin never downloads it.
+- **`forge import --help` says what `--split-files` and `--multi-doc` write:** one file (or document) per table, and one for all the scalars. It used to say one per sheet, but two sheets of scalars become one file.
+
+- **The README shows the idea first.** It opens on a bagel shop's month in eleven lines of YAML (`examples/bagel/bagel_mini.yaml`), what `forge calculate` and `forge break-even` print for it, and the same month with the dozens a day uncertain (`bagel_mini_simulate.yaml`), where `forge simulate` shows a month that loses 3,998 at plan makes money one time in three. Then the install, the prompt and the MCP server for an AI, and links. The tour of the whole shop, the list of commands by question, the function table, editors and the known limitations moved to the pages that hold them: `examples/bagel/README.md`, `docs/FEATURES.md`, the guide's first lesson (other ways to install) and `docs/guide/ai.md` (why YAML and not a workbook).
+- **The pages for an agent name `forge schema --summary`.** The README, `docs/guide/ai.md`, `docs/MCP.md` (`forge_schema`'s `summary` parameter) and the skill's `references/yaml.md` say to read the 2 KB summary before a first model, rather than the 43 KB schema.
+
+### Fixed
+
+- **The architecture pages agree with the code in more than 50 further places.** A third reading, six readers over pages 00 to 10, the ADR index, `MAINTAINING.md`, `CONTRIBUTING.md` and `EMBEDDING.md`, found what two readings had left. Among them: a circular reference stops the calculation before any cell, where an unknown name or a bad formula fails only the cells that read it; the calculation plan is shared only across a simulation's iterations; the Bayesian network is a cell of the calculation, as a game is, so page 09 has three kinds of engine; an included file's tables are exported to sheets of their own and written back by every import mode; and `CONTRIBUTING.md` gives the 184 cases LibreOffice judges.
+
+- **The architecture pages' C4 diagrams say what the code does.** A second reading against the code found arrows missing or misdrawn: the command cores call the calculator directly, only Studio's page calls the Forge client, `model` is Studio's one browser-only tool, `watch` and `upgrade` use the engine, `forge serve`'s router checks its configuration and binds the address, and the offline cache fetches from GitHub Pages rather than being served by it. The activity diagrams now show the error paths they had left out.
+
+- **Page 02 of the architecture says how includes are resolved now.** Its diagram takes a file off the chain being read after its includes, and its text says a file that two includes reach is read for each and is no cycle.
+
+- **A file that two includes reach is no longer refused as circular when it includes a file of its own.** A model that includes `costs.yaml` and `market.yaml`, where `costs.yaml` also includes `market.yaml` and `market.yaml` includes `leaf.yaml`, stopped with "Circular dependency detected: market.yaml is already included", though nothing included itself. It now calculates; a file that includes itself through its includes is still refused.
+
+- **The VS Code extension is packaged with minimatch 11.0.10.** 11.0.9, which `editors/vscode/package.json` overrides `@vscode/vsce`'s minimatch to, has a low-severity advisory (GHSA-3924-r96c-gp9w, Dependabot alert 30), fixed in 11.0.10. Nothing in the extension changes.
+
+- **`forge simulate` and the other analysis commands read a file of several YAML documents.** `simulate`, `tornado`, `bootstrap`, `decision-tree`, `real-options`, `scenarios` and `insights` stopped on such a file with "deserializing from YAML containing more than one document is not supported". Each now reads its section from whichever document has it, so a decision in one document is made on a model laid out in several.
+
+- **`forge upgrade` raises a file of several YAML documents.** It refused every one, saying that YAML with more than one document is not supported. Each document is now upgraded to the target format on its own, and the file is written back with its separators and each document's `_name`; a document already in the target format is left as it is. Comments are kept as they are in a single-document file: when a document is converted as text, and not when it needs the 1.0.0 restructuring. Every document is checked before anything is written, so a document that cannot be upgraded leaves the file and the files it includes as they were.
+
+- **A `---` line inside a block of text no longer splits a model into documents.** A description written with `|` that held an indented `---` line was cut there, and the halves failed to parse as documents no one wrote. Only `---` at the start of a line separates documents, in every command that reads a file of several, in `forge upgrade`, and when `forge calculate` writes its results back. A separator written with leading spaces (`  ---`) was accepted before and is text now, as YAML defines it.
+
+- **A file's `expect:` in a model below format 5.6.0 says it needs 5.6.0.** A top-level `expect:` with a formula such as `kinship.swerve_share: =1/3`, in a file whose `_forge_version` is earlier, was told to write the formula as `{formula: ...}`, which did not make it calculate; it now says to set `_forge_version: "5.6.0"`. A group named `expect` that the model reads, or that holds only numbers, is a group as before (ADR-074).
+- **`forge upgrade --to 5.6.0` upgrades a file whose `expect:` is written as format 5.6.0's.** It refused it as a group named `expect`.
+
+- **`POST /api/v1/calculate` under a scenario says nothing was written.** It answered the unchanged model as `calculated_content` for inline content, and said "Calculation completed and file updated" for a `file_path` it had not written. Under a scenario it now answers no `calculated_content` and the message `Calculated under scenario <name>; nothing was written`, as `forge_calculate` does (ADR-074). With a `file_path` whose values were already current it says so, rather than that the file was updated.
+
+- **forge-wasm's README lists `plan` for the `game` tool,** which it reads, as the other tools' rows do.
+
+- **A write-up's link under a scenario that sets every uncertain input needs no `?plan`.** The link's scenario is now applied first, as `forge calculate --scenario` does, and only what it leaves uncertain needs `?plan`; the link was refused before.
+
+### Removed
+
+- **`forge_validate` no longer lists a `verbose` argument**, which did nothing. A client that sends it is not refused.
+
 <a id='changelog-10.0.0-rc.41'></a>
 ## [10.0.0-rc.41] - 2026-12-05
 
