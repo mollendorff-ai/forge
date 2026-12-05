@@ -37,6 +37,7 @@ flowchart TB
     run -- "starts<br/>[in process]" --> servers
     print & nocore -- "outln!, errln!" --> console
     print -- "calls the core<br/>[in process]" --> engine
+    nocore -- "watch: parse_model, ArrayCalculator;<br/>upgrade: writer::in_place<br/>[in process]" --> engine
     nocore -- "upgrade, watch read and write<br/>[file system, notify]" --> files
     nocore -- "update asks<br/>[HTTPS]" --> releases
     classDef person fill:#08427b,stroke:#052e56,color:#fff
@@ -95,7 +96,7 @@ Every path stays in one folder: `--root DIR`, or, without it, the folder the ser
 flowchart TB
     client(["<b>AI agent</b><br/>[Person: through its client, Claude Code, ...]"]):::person
     subgraph mcpb["forge mcp [Container: Rust, rmcp, tokio]"]
-        transport["<b>Transport</b><br/>[Component: src/mcp/mod.rs, run_stdio, serve_on]<br/>rmcp's stdio on a tokio runtime;<br/>the root: --root, the starting folder, or --any-path"]:::component
+        transport["<b>Transport</b><br/>[Component: src/mcp/mod.rs, run_stdio, serve_on]<br/>rmcp's stdio on a tokio runtime;<br/>the root McpArgs::root chose (src/cli/run.rs)"]:::component
         server["<b>ForgeMcpServer</b><br/>[Component: src/mcp/server.rs; rmcp ServerHandler]<br/>initialize with INSTRUCTIONS and the root,<br/>tools/list with cache hints, tools/call"]:::component
         model["<b>Model tools</b><br/>[Component: model_tools.rs]<br/>validate, calculate, edit,<br/>audit, export, import"]:::component
         analysis["<b>Analysis tools</b><br/>[Component: analysis_tools.rs]<br/>sensitivity, goal_seek, break_even, variance,<br/>compare, scenarios, tornado, game, insights"]:::component
@@ -113,7 +114,7 @@ flowchart TB
     transport -- "requests" --> server
     server -- "tools/call<br/>[rmcp's tool router]" --> model & analysis & uncertainty & reference
     model -- "a write-up" --> writeups
-    model & analysis & uncertainty -- "read their arguments as" --> types
+    model & analysis & uncertainty & reference -- "read their arguments as" --> types
     rest -- "a tool by name<br/>[in process, a blocking thread]" --> table
     table -- "calls the tool's method" --> model & analysis & uncertainty & reference
     model & analysis & uncertainty -- "resolve_model_input, then the core;<br/>the result as JSON text<br/>[in process]" --> engine
@@ -152,7 +153,7 @@ flowchart TB
     modeller(["<b>Modeller</b><br/>[Person]"]):::person
     subgraph pageb["Studio page [Container: HTML, JavaScript modules]"]
         app["<b>Page</b><br/>[Component: studio/app.js, index.html]<br/>state, views, the grid,<br/>the YAML editor, events"]:::component
-        cards["<b>Cards</b><br/>[Component: uncertain.js, games.js, gameedit.js, analyses.js,<br/>bayesscenario.js, insights.js, decision.js, drivers.js, templates.js]<br/>draw a tool's answer; send edits as edit calls"]:::component
+        cards["<b>Cards</b><br/>[Component: uncertain.js, games.js, gameedit.js, analyses.js,<br/>bayesscenario.js, insights.js, decision.js, drivers.js, templates.js]<br/>draw a tool's answer; call Forge through<br/>the call the page passes them"]:::component
         tools["<b>Tools view</b><br/>[Component: studio/tools.js]<br/>the MCP tools on the open files"]:::component
         link["<b>Links</b><br/>[Component: studio/link.js]<br/>a model after the # (ADR-080)"]:::component
         guide["<b>Guidance</b><br/>[Component: sets.js, help.js, suggest.js]<br/>a set's questions, help, suggestions"]:::component
@@ -162,7 +163,7 @@ flowchart TB
     subgraph workerb["Forge worker [Container: forge-wasm in a Web Worker]"]
         worker["<b>Worker</b><br/>[Component: studio/worker.js]<br/>loads forge-wasm; {id, tool, request} in,<br/>the JSON text of call out"]:::component
         wcall["<b>call</b><br/>[Component: forge-wasm/src/lib.rs, call, run, run_on_files]<br/>the tool by its name (TOOLS); the request's files<br/>in memory for the call (with_files_in_memory)"]:::component
-        own["<b>Browser-only tools</b><br/>[Component: structure, edit, probability_seek, report]<br/>Studio's model from parse_model; edit_files;<br/>two tools that are not MCP's"]:::component
+        own["<b>Tools run their own way</b><br/>[Component: model, edit, import, probability_seek, report]<br/>model, the one browser-only tool (parse_model);<br/>edit and import before the files in memory;<br/>two tools that are not MCP's"]:::component
     end
     engine["<b>Engine library</b><br/>[Container, see 01]<br/>built without cli, with excel"]:::container
     store[("<b>Studio's storage</b><br/>[Container: localStorage]")]:::container
@@ -171,14 +172,14 @@ flowchart TB
     sheet["<b>Spreadsheet</b><br/>[External]"]:::external
 
     modeller -- "views, edits, opens a link<br/>[browser]" --> app
-    pages -- "serves the page's files<br/>[HTTPS]" --> sw
-    sw -- "serves them, offline too<br/>[Cache API]" --> app
-    app --> cards & tools & link & guide & display
+    app -- "loads its files, offline too<br/>[fetch, Cache API]" --> sw
+    sw -- "fetches the page's files<br/>[HTTPS]" --> pages
+    app -- "shows, passes call<br/>[in process]" --> cards & tools & link & guide & display
     app -- "keeps the open files" --> store
-    app & cards & tools -- "call(tool, request)" --> client
+    app -- "call(tool, request)" --> client
     client -- "{id, tool, request}<br/>[postMessage]" --> worker
     worker -- "call(tool, request)<br/>[WebAssembly]" --> wcall
-    wcall -- "model, edit, probability_seek, report" --> own
+    wcall -- "model, edit, import,<br/>probability_seek, report" --> own
     wcall -- "the cores, files in memory<br/>[in process]" --> engine
     own -- "parse_model, edit_files, the cores<br/>[in process]" --> engine
     app -- "downloads a workbook, opens one<br/>[.xlsx]" --> sheet

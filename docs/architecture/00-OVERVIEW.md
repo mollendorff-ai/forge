@@ -25,10 +25,9 @@ flowchart LR
     end
     x["<b>Outside Forge</b><br/>[External]<br/>a system, a store, a tool"]:::external
     p -- "what passes<br/>[how]" --> c
-    c --> k
-    k --> d
-    c --> s
-    s --> x
+    c -- "calls" --> k
+    k -- "reads, writes<br/>[how]" --> d
+    s -- "asks<br/>[how]" --> x
     classDef person fill:#08427b,stroke:#052e56,color:#fff
     classDef system fill:#1168bd,stroke:#0b4884,color:#fff
     classDef container fill:#438dd5,stroke:#2e6295,color:#fff
@@ -39,7 +38,7 @@ flowchart LR
 ```
 
 - **A box** says three things: its name in bold, its kind and technology in brackets, and what it does. A cylinder holds data.
-- **An arrow** points from the caller to what it calls, and says what passes and, in brackets, how (`[in process]`, `[HTTP]`).
+- **An arrow** points from the caller to what it calls, and says what passes and, in brackets, how (`[in process]`, `[HTTP]`). Between two components of one container the brackets may be left out: the call is in process.
 - **A dashed boundary** is Forge, or a container with its components inside. At level 3, a component another container owns is a box outside the boundary, named with its owner and drawn without its insides; the engine is one box, `Engine library`, drawn whole only in [01](01-COMPONENT-ARCHITECTURE.md#the-layers).
 
 Sequence diagrams and activity diagrams (flowcharts of steps) are not C4, and use none of these colours.
@@ -123,8 +122,8 @@ flowchart TB
     page -- "posts {tool, request}<br/>[postMessage]" --> worker
     worker -- "compiled in; calls the cores,<br/>files in memory<br/>[WebAssembly]" --> engine
     page -- "keeps the open files<br/>[localStorage]" --> store
-    sw -- "serves the page's files<br/>[Cache API]" --> page
-    pages -- "serves Studio<br/>[HTTPS]" --> sw
+    page -- "loads its files, offline too<br/>[fetch, Cache API]" --> sw
+    sw -- "fetches Studio's files<br/>[HTTPS]" --> pages
     engine -- "reads models, writes results<br/>[file system, native builds]" --> files
     engine -- "exports, imports<br/>[.xlsx]" --> sheet
     cli -- "forge update asks<br/>[HTTPS]" --> releases

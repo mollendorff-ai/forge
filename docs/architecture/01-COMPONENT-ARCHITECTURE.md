@@ -35,7 +35,8 @@ flowchart TB
     cores -- "exports, imports" --> excel
     cores -- "lists the functions" --> functions
     cores -- "runs an analysis" --> analyses
-    analyses -- "calculates again,<br/>an input moved" --> calc
+    cores -- "calculates the model" --> calc
+    analyses -- "calculates again, an input moved<br/>(scenarios, tornado; a simulation<br/>through the core's evaluator)" --> calc
     excel -- "calculates" --> calc
     writer -- "reads the file back" --> parser
     editm -- "reads the edit back" --> parser
@@ -178,8 +179,10 @@ flowchart TB
     run -- no --> locate --> parse --> uncertain
     uncertain -- yes --> refuse --> reason
     uncertain -- no --> scen --> calc --> result
-    locate & parse & calc -- fails --> reason
+    links -- "a link that does not parse" --> reason
+    locate & parse & scen & calc -- fails --> reason
     result --> format --> next
+    format -- "not a number a receipt can hold" --> reason
     result -- "no such number" --> reason
     reason --> next
     next -- no --> studio --> out

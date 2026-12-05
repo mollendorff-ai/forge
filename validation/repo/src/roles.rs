@@ -609,8 +609,12 @@ mod tests {
         assert!(read("Cargo.lock").contains(&format!(
             "name = \"mollendorff-forge\"\nversion = \"{version}\""
         )));
-        // metadata.rs holds these two to the version, so a release changes them
-        for file in ["CITATION.cff", "server.json"] {
+        // metadata.rs holds these to the version, so a release changes them
+        for file in [
+            "CITATION.cff",
+            "server.json",
+            ".claude-plugin/marketplace.json",
+        ] {
             assert!(read(file).contains(&version), "{file} has no {version}");
             assert!(
                 doc.contains(&format!("`{file}`")),

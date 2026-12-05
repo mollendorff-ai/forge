@@ -9,20 +9,22 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+done:
   - id: A-AUDIT-REREAD
     title: "A fresh agent reads the finished pages against the code"
     why: "Asked by the maintainer 2026-12-04, last of the review: a second reader finds what the author missed"
     how: "The code-review skill, or a fresh agent, over the diff of A-AUDIT-SURFACES to A-C4-PAGES, reading each claim and diagram against the code"
     acceptance: "What it finds is fixed or filed"
     model: "Opus 5.5, medium"
+    built: "2026-12-05: a fresh agent read the diff of #581, #585 and #586 against the code; each finding was checked and fixed. 01: the cores call the calculator (the analyses only for scenarios and tornado, a simulation through the core's evaluator); the write-up diagram has a link that does not parse, a scenario that fails and a number a receipt cannot hold. 06: only the page calls the Forge client and passes call to the cards; the box of the worker's own tools names model as the one browser-only tool and edit and import as run before the files in memory; watch and upgrade reach the engine; the MCP transport takes the root McpArgs::root chose; the reference tools read request types. 08: serve calls run_api_server, the router checks the configuration and binds the address, the configuration refuses a host other than this machine without a token. 00 and 06: the page loads through the offline cache, which fetches from Pages. 02: CheckedFileSource only checks first. 09: the simulation's model and correlation refusals; forge scenarios --plan sets the plan before the scenarios. The legend's arrows are labelled and the legend and ADR-087 say an arrow between components of one container may leave out its brackets. ADR-087's tables follow. Every diagram renders with check.mjs"
   - id: A-MAINTAINING-PLUGIN-VERSION
     title: "MAINTAINING.md lists .claude-plugin/marketplace.json among the places that write the version"
     why: "Filed 2026-12-04 by the features lane (F-CLAUDE-PLUGIN, ADR-086). metadata.rs holds the plugin entry's version to Cargo.toml, so a release that leaves it at the old one fails validation/repo; the page's step 2 does not name it yet, and roles.rs checks the page names CITATION.cff and server.json but not this"
     how: "Add the file to step 2 of docs/MAINTAINING.md and to the list in roles.rs's maintaining_lists_the_places_that_write_the_version (validation/repo is shared)"
     acceptance: "The page names the file and the test fails when it does not"
     model: "Sonnet 5.5, low: one line and one assertion"
-done:
+    built: "2026-12-05: step 2 of docs/MAINTAINING.md names .claude-plugin/marketplace.json (the plugin's entry), and roles.rs's maintaining_lists_the_places_that_write_the_version checks the page names it and the file holds the version; the test was seen to fail with the name taken out"
   - id: A-INCLUDE-MULTIDOC-PAGES
     title: "Pages 02 and 07 follow the engine's fixes of 2026-12-04"
     why: "Filed 2026-12-04 by the engine lane, which built E-INCLUDE-NAME-TWICE, E-MULTIDOC-EXPECT-DECISION and E-CI-PR-PATHS: an `as` used twice is now refused, naming both files, so page 02's Includes row (an `as` used twice is not refused, filed for the engine lane) is out of date; a file of several documents now keeps each document's expect: and one decision: (two refused), which page 02's paragraph on documents may say; ci.yml's paths now take build.rs, .cargo/, clippy.toml, rustfmt.toml, Makefile, scripts/, .cargo-husky/, test-data/, proptest-regressions/, install.sh, server.json, CITATION.cff and .well-known/, if page 07 says what runs"
