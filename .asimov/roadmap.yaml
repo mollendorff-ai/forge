@@ -30,7 +30,14 @@
 
 state:
   version: >-
-    10.0.0-rc.41, released 2026-12-05: a file of several YAML documents
+    10.0.0-rc.42, released 2026-12-05: forge schema --summary and
+    forge_examples name=reference; multi-document files in forge simulate
+    and the analysis commands and in forge upgrade; a file two includes
+    reach is not circular; the servers survive a bug (ADR-089). Wrong
+    answer fixed: POST /api/v1/calculate under a scenario returned the
+    unchanged model as calculated_content. The two weeks in
+    docs/STABILITY.md start again from rc.42: no earlier than 2026-12-19.
+    rc.41 (2026-12-05): a file of several YAML documents
     keeps its expect: and decision:, and two includes under one as are
     refused; a Claude Code plugin (ADR-086). Wrong answer fixed: forge
     validate passed a multi-document model that did not give what its

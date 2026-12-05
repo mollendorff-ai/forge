@@ -3,7 +3,7 @@ message: "If you use Forge in your work, please cite it as below."
 title: "Forge"
 abstract: "YAML financial modeling engine with Excel-style formulas, Monte Carlo, decision trees, real options and an MCP server for AI agents."
 type: software
-version: "10.0.0-rc.41"
+version: "10.0.0-rc.42"
 date-released: "2026-12-05"
 license:
   - MIT

@@ -1,3 +1,0 @@
-### Fixed
-
-- **The architecture pages agree with the code in more than 50 further places.** A third reading, six readers over pages 00 to 10, the ADR index, `MAINTAINING.md`, `CONTRIBUTING.md` and `EMBEDDING.md`, found what two readings had left. Among them: a circular reference stops the calculation before any cell, where an unknown name or a bad formula fails only the cells that read it; the calculation plan is shared only across a simulation's iterations; the Bayesian network is a cell of the calculation, as a game is, so page 09 has three kinds of engine; an included file's tables are exported to sheets of their own and written back by every import mode; and `CONTRIBUTING.md` gives the 184 cases LibreOffice judges.
