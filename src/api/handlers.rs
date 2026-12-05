@@ -330,7 +330,8 @@ pub struct CalculateResponse {
     /// The calculated tables and scalars
     #[serde(skip_serializing_if = "Option::is_none")]
     pub result: Option<CalculationResult>,
-    /// For inline content: the model with its calculated values
+    /// For inline content written back (not a dry run, a plan or a
+    /// scenario): the model with its calculated values
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calculated_content: Option<String>,
 }
@@ -366,7 +367,8 @@ pub async fn calculate(
             calculate_core(&path, dry_run, req.scenario.as_deref())
         }
         .map_err(|e| format!("Error: {e}"))?;
-        let content = if is_inline && !dry_run {
+        // Under a scenario nothing is written (ADR-074), as forge_calculate
+        let content = if is_inline && !dry_run && req.scenario.is_none() {
             std::fs::read_to_string(&path).ok()
         } else {
             None
@@ -381,10 +383,14 @@ pub async fn calculate(
             dry_run,
             message: if dry_run {
                 "Dry run completed".to_string()
+            } else if let Some(name) = &req.scenario {
+                format!("Calculated under scenario {name}; nothing was written")
             } else if is_inline {
                 "Calculation completed".to_string()
-            } else {
+            } else if result.file_updated {
                 "Calculation completed and file updated".to_string()
+            } else {
+                "Calculation completed; the file's values were already current".to_string()
             },
             result: Some(result),
             calculated_content,
@@ -1257,7 +1263,7 @@ mod tests {
     /// A model named by `file_path` is calculated and written back, and the
     /// answer says so; inline content is not (its text comes back instead)
     #[tokio::test]
-    async fn calculating_a_file_says_the_file_was_updated() {
+    async fn calculating_a_file_whose_values_are_current_says_so() {
         let dir = tempfile::TempDir::new().unwrap();
         let file = dir.path().join("budget.yaml");
         std::fs::copy("test-data/budget.yaml", &file).unwrap();
@@ -1279,9 +1285,10 @@ mod tests {
         )
         .await;
         assert_eq!(response["data"]["calculated"], true, "{response}");
+        // budget.yaml's stored results are current: nothing is written
         assert_eq!(
             response["data"]["message"],
-            "Calculation completed and file updated"
+            "Calculation completed; the file's values were already current"
         );
     }
 

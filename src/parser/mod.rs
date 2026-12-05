@@ -42,7 +42,8 @@ pub use multi_doc::{
     read_sections, split_yaml_documents,
 };
 pub use schema::{
-    format_at_least, is_written_decision, validate_against_schema, validate_v1_0_0_no_tables,
+    format_at_least, is_written_decision, is_written_expect, validate_against_schema,
+    validate_v1_0_0_no_tables,
 };
 pub use variables::{
     is_nested_scalar_section, looks_like_date, parse_metadata, parse_scalar_variable, parse_table,
