@@ -12,14 +12,14 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::cli::commands::results::{AuditResult, CalculationResult, ValidationResult};
-use crate::cli::{
-    audit_core, calculate_core, calculate_plan_core, export_core, import_core, validate_core,
-};
+use crate::cli::{audit_core, calculate_core, calculate_plan_core, import_core, validate_core};
 use crate::error::ForgeError;
 use crate::inline_model::resolve_model_input;
 use crate::mcp::server::write_ups::{calculated, validated, write_up_in};
 
 use super::server::AppState;
+
+pub use super::export::{export, ExportRequest, ExportResponse};
 
 /// Standard API response wrapper. Every answer is `ok`: a model that fails
 /// says so in `data` (`valid: false`, `exported: false`, ...), as MCP's tools
@@ -460,57 +460,6 @@ pub async fn audit(
     }))
 }
 
-/// Export request
-#[derive(Deserialize, JsonSchema)]
-pub struct ExportRequest {
-    /// The model to export
-    pub yaml_path: String,
-    /// The workbook to write
-    pub excel_path: String,
-}
-
-/// Export response
-#[derive(Serialize, Default)]
-pub struct ExportResponse {
-    pub exported: bool,
-    pub yaml_path: String,
-    pub excel_path: String,
-    pub message: String,
-}
-
-/// POST /api/v1/export - Export YAML to Excel
-pub async fn export(
-    State(state): State<Arc<AppState>>,
-    Json(req): Json<ExportRequest>,
-) -> impl IntoResponse {
-    let outcome = state.root.as_ref().map_or_else(
-        || {
-            Ok((
-                PathBuf::from(&req.yaml_path),
-                PathBuf::from(&req.excel_path),
-            ))
-        },
-        |root| Ok((root.model(&req.yaml_path)?, root.file(&req.excel_path)?)),
-    );
-    let outcome = outcome
-        .map_err(ForgeError::Validation)
-        .and_then(|(yaml_path, excel_path)| export_core(&yaml_path, &excel_path).map(drop));
-    match outcome {
-        Ok(()) => Json(ApiResponse::ok(ExportResponse {
-            exported: true,
-            yaml_path: req.yaml_path,
-            excel_path: req.excel_path,
-            message: "Export completed".to_string(),
-        })),
-        Err(e) => Json(ApiResponse::ok(ExportResponse {
-            exported: false,
-            yaml_path: req.yaml_path,
-            excel_path: req.excel_path,
-            message: format!("Error: {e}"),
-        })),
-    }
-}
-
 /// Import request
 #[derive(Deserialize, JsonSchema)]
 pub struct ImportRequest {
@@ -696,8 +645,9 @@ mod tests {
         let json = r#"{"yaml_path": "model.yaml", "excel_path": "output.xlsx"}"#;
         let req: ExportRequest = serde_json::from_str(json).unwrap();
 
-        assert_eq!(req.yaml_path, "model.yaml");
-        assert_eq!(req.excel_path, "output.xlsx");
+        assert_eq!(req.yaml_path.as_deref(), Some("model.yaml"));
+        assert_eq!(req.excel_path.as_deref(), Some("output.xlsx"));
+        assert!(req.content.is_none() && req.includes.is_none());
     }
 
     #[test]
@@ -1066,6 +1016,16 @@ mod tests {
         assert_eq!(response.status(), axum::http::StatusCode::OK);
     }
 
+    /// An export of the model at `yaml_path` to the workbook at `excel_path`
+    fn files(yaml_path: String, excel_path: String) -> Json<ExportRequest> {
+        Json(ExportRequest {
+            yaml_path: Some(yaml_path),
+            content: None,
+            includes: None,
+            excel_path: Some(excel_path),
+        })
+    }
+
     /// An answer's JSON with its `request_id`, a fresh UUID, left out
     async fn answer(response: impl IntoResponse) -> serde_json::Value {
         let bytes = axum::body::to_bytes(response.into_response().into_body(), usize::MAX)
@@ -1088,10 +1048,7 @@ mod tests {
         let exported = answer(
             export(
                 no_root(),
-                Json(ExportRequest {
-                    yaml_path: "test-data/budget.yaml".to_string(),
-                    excel_path: excel.clone(),
-                }),
+                files("test-data/budget.yaml".to_string(), excel.clone()),
             )
             .await,
         )
@@ -1140,10 +1097,10 @@ mod tests {
         let exported = answer(
             export(
                 no_root(),
-                Json(ExportRequest {
-                    yaml_path: "/nonexistent/file.yaml".to_string(),
-                    excel_path: "/nonexistent/test.xlsx".to_string(),
-                }),
+                files(
+                    "/nonexistent/file.yaml".to_string(),
+                    "/nonexistent/test.xlsx".to_string(),
+                ),
             )
             .await,
         )
@@ -1200,17 +1157,7 @@ mod tests {
             .to_string();
 
         let export_of = |yaml_path: String, excel_path: String| async {
-            answer(
-                export(
-                    rooted(root.path()),
-                    Json(ExportRequest {
-                        yaml_path,
-                        excel_path,
-                    }),
-                )
-                .await,
-            )
-            .await
+            answer(export(rooted(root.path()), files(yaml_path, excel_path)).await).await
         };
         let import_of = |excel_path: String, yaml_path: String| async {
             answer(

@@ -148,7 +148,7 @@ pub fn openapi(server: &ForgeMcpServer) -> Value {
         ),
         (
             "export",
-            "Write the model as an Excel workbook at `excel_path`",
+            "Write the model as an Excel workbook at `excel_path`, or answer it as base64 in `excel_base64` when there is none",
             schema::<handlers::ExportRequest>(),
         ),
         (
@@ -696,6 +696,17 @@ mod tests {
             "{fields}"
         );
         assert!(audit["responses"].get("422").is_none());
+        // Export takes the model inline, and says it answers it as base64
+        let export = &paths["/api/v1/export"]["post"];
+        let fields = &export["requestBody"]["content"]["application/json"]["schema"];
+        assert!(fields["properties"]["content"].is_object(), "{fields}");
+        assert_eq!(fields.get("required"), None, "{fields}");
+        assert!(export["description"]
+            .as_str()
+            .is_some_and(|d| d.contains("excel_base64")));
+        assert!(fields["properties"]["excel_path"]["description"]
+            .as_str()
+            .is_some_and(|d| d.contains("excel_base64")));
         // Every reference resolves, and every schema is JSON Schema 2020-12
         let mut refs = 0;
         references_resolve(&document, &document, &mut refs);

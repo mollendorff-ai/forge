@@ -3,6 +3,7 @@
 //! Provides an HTTP REST API for integration with other systems.
 //! Run with `forge serve`.
 
+mod export;
 pub mod handlers;
 pub mod server;
 pub mod tools;

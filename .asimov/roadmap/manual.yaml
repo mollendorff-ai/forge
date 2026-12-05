@@ -69,6 +69,11 @@ backlog:
     how: "One line where the README describes forge mcp and forge serve, after the release that carries it"
     acceptance: "The line is in the README, and make validate-docs passes"
     model: "Sonnet 5.5, low: a sentence"
+  - id: M-REST-EXPORT-INLINE-DOCS
+    title: "docs/FEATURES.md says POST /api/v1/export takes the model inline and answers the workbook as base64"
+    why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): docs/FEATURES.md (line 442) says the export endpoint names files on the machine that runs Forge, and the other endpoints that take a model also take its text. Since F-REST-EXPORT-INLINE it takes content and includes too, and with no excel_path answers the workbook in excel_base64 (ADR-081, addendum of 2026-12-05); a request naming both files is answered as before"
+    acceptance: "The page says what the endpoint takes and answers, once the change is in a release"
+    model: "Sonnet 5.5, low: a sentence"
 
 done:
   - id: M-TRIAL-FRESH-QUESTIONS
