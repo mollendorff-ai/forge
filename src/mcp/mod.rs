@@ -85,12 +85,32 @@ where
     W: tokio::io::AsyncWrite + Send + Unpin + 'static,
 {
     use crate::error::ForgeError;
-    use rmcp::ServiceExt;
     let mut server = ForgeMcpServer::new();
     if let Some(dir) = root {
         server =
             server.with_root(crate::path_root::Root::new(dir).map_err(ForgeError::Validation)?);
     }
+    serve(server, transport)
+}
+
+/// Serve `server` on `transport` until the client disconnects ([`serve_on`]).
+///
+/// # Errors
+///
+/// Returns an error if the connection fails.
+///
+/// # Panics
+///
+/// Panics if the machine cannot start a runtime, or the task serving the
+/// connection panics. A tool that panics does not: its call fails alone
+/// (ADR-089).
+pub fn serve<R, W>(server: ForgeMcpServer, transport: (R, W)) -> crate::error::ForgeResult<()>
+where
+    R: tokio::io::AsyncRead + Send + Unpin + 'static,
+    W: tokio::io::AsyncWrite + Send + Unpin + 'static,
+{
+    use crate::error::ForgeError;
+    use rmcp::ServiceExt;
     let failed =
         |e: &dyn std::fmt::Display| ForgeError::Validation(format!("MCP server error: {e}"));
     let runtime = tokio::runtime::Runtime::new().expect("a runtime starts");
@@ -130,10 +150,34 @@ impl Session {
     /// Panics if the runtime cannot start or the server does not answer.
     #[must_use]
     pub fn start(root: Option<&std::path::Path>) -> Self {
-        let (client, server_side) = tokio::io::duplex(1 << 20);
         let root = root.map(std::path::Path::to_path_buf);
-        let server =
-            std::thread::spawn(move || serve_on(root.as_deref(), tokio::io::split(server_side)));
+        Self::serving(move |io| serve_on(root.as_deref(), io))
+    }
+
+    /// A session with `server`, once it has answered `initialize`.
+    ///
+    /// # Panics
+    ///
+    /// As [`Session::start`].
+    #[must_use]
+    pub fn start_with(server: ForgeMcpServer) -> Self {
+        Self::serving(move |io| serve(server, io))
+    }
+
+    /// A session with the server that `run` serves on its connection.
+    fn serving<F>(run: F) -> Self
+    where
+        F: FnOnce(
+                (
+                    tokio::io::ReadHalf<tokio::io::DuplexStream>,
+                    tokio::io::WriteHalf<tokio::io::DuplexStream>,
+                ),
+            ) -> crate::error::ForgeResult<()>
+            + Send
+            + 'static,
+    {
+        let (client, server_side) = tokio::io::duplex(1 << 20);
+        let server = std::thread::spawn(move || run(tokio::io::split(server_side)));
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

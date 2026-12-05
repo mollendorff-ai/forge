@@ -4,10 +4,11 @@
 //! Uses the rmcp SDK for Model Context Protocol over stdin/stdout.
 
 use rmcp::handler::server::router::tool::ToolRouter;
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{
-    CacheScope, ListToolsResult, PaginatedRequestParams, ProtocolVersion, ResultType,
-    ServerCapabilities, ServerConfig,
+    CacheScope, CallToolRequestParams, CallToolResponse, ListToolsResult, PaginatedRequestParams,
+    ProtocolVersion, ResultType, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{MaybeSendFuture, RequestContext};
 use rmcp::{tool_handler, ErrorData, RoleServer, ServerHandler};
@@ -127,11 +128,48 @@ pub(super) fn to_json<T: serde::Serialize>(result: &T) -> String {
     serde_json::to_string(&crate::core::precision::Rounded(result)).unwrap_or_default()
 }
 
+/// What a client is told when `what` stopped on `panic`: a bug in Forge,
+/// which the server has survived (ADR-089), with what the panic said.
+#[must_use]
+pub fn stopped(what: &str, panic: Box<dyn std::any::Any + Send>) -> String {
+    let said = panic.downcast::<String>().map_or_else(
+        |panic| {
+            panic
+                .downcast_ref::<&str>()
+                .copied()
+                .unwrap_or("a panic")
+                .to_string()
+        },
+        |said| *said,
+    );
+    format!(
+        "{what} stopped on a bug in Forge ({said}). The server goes on serving; please \
+         report the request at https://github.com/mollendorff-ai/forge/issues"
+    )
+}
+
 /// What the server tells the agent it serves.
 const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. Forge does the arithmetic; never calculate a result yourself and type it in. In an answer, write each number as a link to its result, [?](model.yaml#name), and let forge_calculate (markdown) fill it in. 24 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare. Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 204 Excel-compatible functions. All tools return structured JSON. A first model: read forge_examples name=reference (a short model for each kind of question, with the command that answers it) and forge_schema summary=true, then start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ForgeMcpServer {
+    /// A panic in a call ends that call alone: the server answers it with an
+    /// error and goes on (ADR-089). The engine catches nothing; this is the
+    /// server's edge.
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        use futures_util::FutureExt;
+        let name = request.name.to_string();
+        let call = ToolCallContext::new(self, request, context);
+        std::panic::AssertUnwindSafe(self.tool_router.call(call))
+            .catch_unwind()
+            .await
+            .unwrap_or_else(|panic| Err(ErrorData::internal_error(stopped(&name, panic), None)))
+    }
+
     /// The tools, as `#[tool_handler]` would list them, but as a future that
     /// is ready at once: the list awaits nothing. A client from protocol
     /// 2026-07-28 on is told it may keep the list (no expiry, the same for
@@ -653,5 +691,40 @@ mod root_tests {
         )
         .unwrap();
         refused(validate(&server(&f), "multi.yaml"));
+    }
+
+    /// A tool that panics, the way a bug in the engine would, fails its call
+    /// with an error that says so, and the server answers the next call
+    /// (ADR-089). Before, the panic ended the task and the client waited
+    /// for an answer that never came.
+    #[test]
+    fn a_tool_that_panics_fails_its_call_and_the_server_answers_the_next() {
+        let mut server = ForgeMcpServer::new();
+        server
+            .tool_router
+            .add_route(rmcp::handler::server::router::tool::ToolRoute::new_dyn(
+                rmcp::model::Tool::new("forge_boom", "Panics", serde_json::Map::new()),
+                |_call| {
+                    panic!(
+                        "the engine met a bug in {}",
+                        std::hint::black_box("model.yaml")
+                    )
+                },
+            ));
+        let mut session = crate::mcp::Session::start_with(server);
+        let answer: serde_json::Value =
+            serde_json::from_str(&session.call(1, "forge_boom", &serde_json::json!({}))).unwrap();
+        assert_eq!(
+            answer["error"]["message"],
+            "forge_boom stopped on a bug in Forge (the engine met a bug in model.yaml). The \
+             server goes on serving; please report the request at \
+             https://github.com/mollendorff-ai/forge/issues",
+            "{answer}"
+        );
+        let next: serde_json::Value =
+            serde_json::from_str(&session.call(2, "forge_functions", &serde_json::json!({})))
+                .unwrap();
+        assert!(next["result"].is_object(), "{next}");
+        assert!(session.is_serving());
     }
 }
