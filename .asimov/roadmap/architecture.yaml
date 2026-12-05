@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: AR-INSIGHTS-ADR-STATUS
+    title: "ADR-082's status line and index row say the guide page is built"
+    why: "Filed 2026-12-05 by the manual lane (M-INSIGHTS-GUIDE-AGAIN): docs/guide/insights.md is built; ADR-082's status line and its index row say the guide page is not yet built"
+    acceptance: "Both say the page is built (docs/guide/insights.md); architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a clause in two places"
 done:
   - id: A-INCLUDE-DIAMOND-PAGE
     title: "Page 02 says visited is the chain being read, and a file two includes reach is no cycle"

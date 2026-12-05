@@ -185,7 +185,8 @@ pub(super) fn parse_multi_document_from(
 
 /// Whether a document holds more than comments and blank lines: one that
 /// does not is skipped and not counted
-fn has_content(doc: &str) -> bool {
+#[must_use]
+pub fn has_content(doc: &str) -> bool {
     doc.lines()
         .any(|line| !line.trim().starts_with('#') && !line.trim().is_empty())
 }

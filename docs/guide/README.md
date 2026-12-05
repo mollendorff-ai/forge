@@ -18,6 +18,7 @@ And for the other ways in:
 | Page | What it is for |
 | --- | --- |
 | [Forge Studio, a tour](studio.md) | Forge in a browser tab: open a model, change a number, the six views, the help on each heading, saving and links; with pictures taken from the page |
+| [What Forge finds surprising](insights.md) | `forge insights`: the plan near break-even, the mean below the plan, a game's equilibrium both would leave, each with the command that shows it |
 | [Forge with an AI](ai.md) | A chat that runs commands, the MCP server in an AI client, rules to put in `AGENTS.md` or `CLAUDE.md` for an agent that works on your models, and an agent called from a program |
 | [What it is worth to find out](what-it-is-worth-to-find-out.md) | A `decision:` section, and from `forge simulate` the best option, what knowing everything first is worth (EVPI), and what each uncertain input is worth |
 | [Models checked on every pull request](pipeline.md) | A GitHub Actions workflow: `forge validate` as the gate, the exit codes, the results as JSON, and what a pull request shows; run green and red |

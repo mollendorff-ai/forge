@@ -104,6 +104,11 @@ fn upgrade_includes(
 
 /// Recursively upgrade a file and its includes.
 ///
+/// Each document of a multi-document file is upgraded on its own, and the
+/// file is written back with its separators and each document's `_name` as
+/// they were (ADR-052). Every document is checked and converted before any
+/// file is written; the files it includes are upgraded next, then the file.
+///
 /// # Errors
 ///
 /// Returns an error if any file cannot be read, parsed, or written during upgrade.
@@ -132,56 +137,144 @@ pub fn upgrade_file_recursive(
     }
     upgraded_files.insert(canonical);
 
-    // Read and parse the file
     let content = fs::read_to_string(file)
         .map_err(|e| ForgeError::IO(format!("Failed to read {}: {}", file.display(), e)))?;
 
-    // Parse as YAML Value to manipulate
-    let mut yaml: yaml_serde::Value = crate::parser::read_yaml(&content)
-        .map_err(|e| ForgeError::Parse(format!("Failed to parse {}: {}", file.display(), e)))?;
+    let several = crate::parser::detect_multi_document(&content);
+    let documents = if several {
+        documents_of(&content)
+    } else {
+        vec![("", content.as_str())]
+    };
+    // Every document is read and converted before anything is written, so
+    // a document that is refused leaves its includes as they were too
+    let mut upgraded = String::with_capacity(content.len());
+    let mut read = Vec::new();
+    let mut rewritten = false;
+    for (separator, text) in documents {
+        upgraded.push_str(separator);
+        // The text before the first separator, and comments alone: kept,
+        // and not counted, as the model's parse reads and counts documents
+        if several && (separator.is_empty() || !crate::parser::has_content(text)) {
+            upgraded.push_str(text);
+            continue;
+        }
+        let index = read.len() + 1;
+        let yaml: yaml_serde::Value = crate::parser::read_yaml(text).map_err(|e| {
+            let which = if several {
+                format!(", document {index}")
+            } else {
+                String::new()
+            };
+            ForgeError::Parse(format!("Failed to parse {}{which}: {e}", file.display()))
+        })?;
+        let label = if several {
+            let name = yaml
+                .get("_name")
+                .and_then(yaml_serde::Value::as_str)
+                .map_or_else(|| format!("doc{index}"), str::to_string);
+            format!("{} (document '{name}')", file.display())
+        } else {
+            file.display().to_string()
+        };
+        let document = Document {
+            label: &label,
+            text,
+            yaml: &yaml,
+        };
+        if let Some(text) = upgrade_document(c, &document, target_version, dry_run, verbose)? {
+            upgraded.push_str(&text);
+            rewritten = true;
+        } else {
+            upgraded.push_str(text);
+        }
+        read.push(yaml);
+    }
 
-    // First, recursively upgrade any included files
-    let changes = upgrade_includes(
-        c,
-        file,
-        &yaml,
-        target_version,
-        dry_run,
-        verbose,
-        upgraded_files,
-    )?;
+    let mut changes = 0;
+    for yaml in &read {
+        changes += upgrade_includes(
+            c,
+            file,
+            yaml,
+            target_version,
+            dry_run,
+            verbose,
+            upgraded_files,
+        )?;
+    }
 
-    // Get current version
+    if rewritten && !dry_run {
+        let backup_path = back_up_and_write(file, &upgraded)?;
+        if verbose {
+            outln!(
+                c,
+                "      {} Backup: {}",
+                "📋".dimmed(),
+                backup_path.display()
+            );
+        }
+    }
+    Ok(changes + usize::from(rewritten))
+}
+
+/// The documents of a model's text, each as its separator line (empty for
+/// the text before the first) and its text up to the next separator, split
+/// where the model's parse splits them. Put back together they are the text.
+fn documents_of(text: &str) -> Vec<(&str, &str)> {
+    let mut documents = Vec::new();
+    let (mut separator, mut body, mut at) = (0, 0, 0);
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim();
+        if trimmed == "---" || trimmed.starts_with("--- ") {
+            documents.push((&text[separator..body], &text[body..at]));
+            separator = at;
+            body = at + line.len();
+        }
+        at += line.len();
+    }
+    documents.push((&text[separator..body], &text[body..]));
+    documents
+}
+
+/// One document of a file, as the upgrade reads it: what it is called on
+/// screen, its text, and that text read as YAML.
+struct Document<'a> {
+    label: &'a str,
+    text: &'a str,
+    yaml: &'a yaml_serde::Value,
+}
+
+/// One document's text in `target_version`, or `None` when it is already
+/// written in that format.
+fn upgrade_document(
+    c: &mut Console<'_>,
+    document: &Document<'_>,
+    target_version: &str,
+    dry_run: bool,
+    verbose: bool,
+) -> ForgeResult<Option<String>> {
+    let Document { label, text, yaml } = *document;
     let current_version = yaml
         .get("_forge_version")
         .and_then(|v| v.as_str())
         .unwrap_or("1.0.0");
 
-    // Check if upgrade needed
     if current_version == target_version {
         if verbose {
-            outln!(
-                c,
-                "   {} {} (already v{})",
-                "✓".green(),
-                file.display(),
-                target_version
-            );
+            outln!(c, "   {} {label} (already v{target_version})", "✓".green());
         }
-        return Ok(changes);
+        return Ok(None);
     }
 
     outln!(
         c,
-        "   {} {} (v{} → v{})",
+        "   {} {label} (v{current_version} → v{target_version})",
         if dry_run {
             "→".yellow()
         } else {
             "↑".cyan()
-        },
-        file.display(),
-        current_version,
-        target_version
+        }
     );
 
     // 5.0.0 -> 5.1.0: the short form, edited in place (ADR-051), comments kept
@@ -195,10 +288,9 @@ pub fn upgrade_file_recursive(
         target_version,
         "5.1.0" | "5.2.0" | "5.3.0" | "5.4.0" | "5.5.0" | "5.6.0" | "5.7.0"
     ) {
-        refuse_a_group_that_becomes_a_section(file, &yaml, current_version, target_version)?;
+        refuse_a_group_that_becomes_a_section(label, yaml, current_version, target_version)?;
         let versions = (current_version, target_version);
-        upgrade_to_short_form(c, file, &content, &yaml, versions, dry_run, verbose)?;
-        return Ok(changes + 1);
+        return upgrade_to_short_form(c, label, text, yaml, versions, verbose).map(Some);
     }
     if target_version != "5.0.0" {
         return Err(ForgeError::Validation(format!(
@@ -206,38 +298,19 @@ pub fn upgrade_file_recursive(
         )));
     }
 
-    // Perform transformations
-    let yaml_map = yaml
-        .as_mapping_mut()
-        .ok_or_else(|| ForgeError::Parse("Root must be a YAML mapping".to_string()))?;
-
-    // 1. Update _forge_version
+    let mut yaml = yaml.clone();
+    let yaml_map = yaml.as_mapping_mut().ok_or_else(|| not_a_mapping(label))?;
     yaml_map.insert(
         yaml_serde::Value::String("_forge_version".to_string()),
         yaml_serde::Value::String(target_version.to_string()),
     );
-
-    // 2. Split scalars into inputs/outputs (the target is 5.0.0 here)
+    // Split scalars into inputs/outputs (the target is 5.0.0 here)
     split_scalars_to_inputs_outputs(c, yaml_map, verbose);
-
-    if !dry_run {
-        // Preserve comments by writing a header
-        let final_content = format!(
-            "# Upgraded to Forge v{target_version} by 'forge upgrade'\n{}",
-            yaml_text(&yaml)
-        );
-        let backup_path = back_up_and_write(file, &final_content)?;
-        if verbose {
-            outln!(
-                c,
-                "      {} Backup: {}",
-                "📋".dimmed(),
-                backup_path.display()
-            );
-        }
-    }
-
-    Ok(changes + 1)
+    // Comments cannot be kept: a header says where the file came from
+    Ok(Some(format!(
+        "# Upgraded to Forge v{target_version} by 'forge upgrade'\n{}",
+        yaml_text(&yaml)
+    )))
 }
 
 /// The top-level names that are a group before a format and a section from
@@ -262,46 +335,46 @@ const BECOME_SECTIONS: [(&str, &str, &str, &str); 2] = [
 /// change what the file means: refused, with the group named. A formula may
 /// read the group, so it is not renamed for the reader.
 fn refuse_a_group_that_becomes_a_section(
-    file: &Path,
+    label: &str,
     yaml: &yaml_serde::Value,
     current_version: &str,
     target_version: &str,
 ) -> ForgeResult<()> {
     let at_least = crate::parser::format_at_least;
     for (name, format, adr, section) in BECOME_SECTIONS {
-        // A decision already written as one is what the format reads (the
-        // parser asks for 5.7.0): upgraded, not refused as a group
-        let written = yaml
-            .get(name)
-            .filter(|v| name != "decision" || !crate::parser::is_written_decision(v));
+        // A decision or an expect already written as one is what the format
+        // reads (the parser asks for 5.7.0 or 5.6.0): upgraded, not refused
+        // as a group
+        let written = yaml.get(name).filter(|v| match name {
+            "decision" => !crate::parser::is_written_decision(v),
+            _ => !crate::parser::is_written_expect(yaml),
+        });
         if written.is_some()
             && !at_least(current_version, format)
             && at_least(target_version, format)
         {
             return Err(ForgeError::Validation(format!(
-                "{}: '{name}' is a group in format {current_version}, and from {format} a \
-                 top-level {section} ({adr}). Rename the group, then upgrade",
-                file.display()
+                "{label}: '{name}' is a group in format {current_version}, and from {format} a \
+                 top-level {section} ({adr}). Rename the group, then upgrade"
             )));
         }
     }
     Ok(())
 }
 
-/// Convert one file to model format 5.1.0, in place (ADR-051).
+/// One document's text in model format 5.1.0 or later (ADR-051).
 ///
 /// A 5.0.0 file, or a 1.0.0 file that is valid 5.x as written, is converted
 /// as text so its comments are kept. Other 1.0.0 files go through the 5.0.0
 /// restructuring first, which cannot keep comments; that is said on screen.
 fn upgrade_to_short_form(
     c: &mut Console<'_>,
-    file: &Path,
+    label: &str,
     content: &str,
     yaml: &yaml_serde::Value,
     (current_version, target_version): (&str, &str),
-    dry_run: bool,
     verbose: bool,
-) -> ForgeResult<()> {
+) -> ForgeResult<String> {
     let rank = |v: &str| {
         [
             "5.1.0", "5.2.0", "5.3.0", "5.4.0", "5.5.0", "5.6.0", "5.7.0",
@@ -312,9 +385,8 @@ fn upgrade_to_short_form(
     if let (Some(from), Some(to)) = (rank(current_version), rank(target_version)) {
         if from > to {
             return Err(ForgeError::Validation(format!(
-                "{}: format {current_version} is not converted back to {target_version} (a period \
-                 column, an empty cell, a date as a scalar, a format: or a game has no form in the earlier format)",
-                file.display()
+                "{label}: format {current_version} is not converted back to {target_version} (a period \
+                 column, an empty cell, a date as a scalar, a format: or a game has no form in the earlier format)"
             )));
         }
     }
@@ -327,14 +399,11 @@ fn upgrade_to_short_form(
         Err(_) if current_version != "5.0.0" => {
             outln!(
                 c,
-                "      {} comments in {} cannot be kept: it needs the 1.0.0 to 5.0.0 restructuring",
-                "⚠️".yellow(),
-                file.display()
+                "      {} comments in {label} cannot be kept: it needs the 1.0.0 to 5.0.0 restructuring",
+                "⚠️".yellow()
             );
             let mut yaml50 = yaml.clone();
-            let map = yaml50
-                .as_mapping_mut()
-                .ok_or_else(|| ForgeError::Parse("Root must be a YAML mapping".to_string()))?;
+            let map = yaml50.as_mapping_mut().ok_or_else(|| not_a_mapping(label))?;
             map.insert(
                 yaml_serde::Value::String("_forge_version".to_string()),
                 yaml_serde::Value::String("5.0.0".to_string()),
@@ -345,16 +414,17 @@ fn upgrade_to_short_form(
         Err(e) => Err(e),
     }
     .map_err(|e| {
-        ForgeError::Validation(format!(
-            "{}: not converted, the file is unchanged: {e}",
-            file.display()
-        ))
+        ForgeError::Validation(format!("{label}: not converted, the file is unchanged: {e}"))
     })?;
-    let converted = crate::writer::in_place::set_format_version(&converted, target_version);
-    if !dry_run {
-        back_up_and_write(file, &converted)?;
-    }
-    Ok(())
+    Ok(crate::writer::in_place::set_format_version(
+        &converted,
+        target_version,
+    ))
+}
+
+/// The error for a file or document that is not a mapping of names
+fn not_a_mapping(label: &str) -> ForgeError {
+    ForgeError::Parse(format!("{label}: the root must be a YAML mapping"))
 }
 
 /// A YAML value as text. A value read from a file always serializes.
@@ -602,7 +672,7 @@ no_value:
         for target in ["5.0.0", "5.1.0"] {
             let (result, _) = run(&file, false, target, false);
             assert!(
-                message(result).contains("Root must be a YAML mapping"),
+                message(result).contains("m.yaml: the root must be a YAML mapping"),
                 "{target}"
             );
         }
@@ -699,6 +769,16 @@ no_value:
             "_forge_version: \"5.6.0\"\ngrowth: 0.05\nexpect:\n  growth: 0.05\n",
         );
         run(&stated, true, "5.6.0", false).0.unwrap();
+        // A group written as the file's `expect:` (a bare formula, read by
+        // nothing), which the parser asks to set at 5.6.0, is upgraded
+        let written = write(
+            dir.path(),
+            "w.yaml",
+            "_forge_version: \"5.5.0\"\ng: 1\nexpect:\n  g: =2/2\n  h: 1\n",
+        );
+        run(&written, false, "5.6.0", false).0.unwrap();
+        let text = fs::read_to_string(&written).unwrap();
+        assert!(text.contains("5.6.0") && text.contains("=2/2"), "{text}");
     }
 
     /// The real-estate example's group `decision` (the year the owner
@@ -901,5 +981,164 @@ no_value:
         assert!(out.contains("1 file(s) would be upgraded"), "{out}");
         assert_eq!(fs::read_to_string(&file).unwrap(), text);
         assert!(!file.with_extension("yaml.bak").exists());
+    }
+
+    /// The calculated scalars of a model file, by name
+    fn calculated(file: &Path) -> Vec<(String, Option<f64>)> {
+        let model = crate::parser::parse_model(file).unwrap();
+        let model = crate::core::ArrayCalculator::new(model)
+            .calculate_all()
+            .unwrap();
+        model
+            .scalars
+            .into_iter()
+            .map(|(name, scalar)| (name, scalar.value))
+            .collect()
+    }
+
+    /// Two documents and a comment before them: the first, named, in 5.0.0;
+    /// the second, unnamed, already in 5.7.0 and reading the first's input
+    const TWO_DOCUMENTS: &str = "\
+# assumptions, then results
+---
+_forge_version: \"5.0.0\"
+_name: assumptions
+inputs:
+  price:
+    value: 10
+    formula: null # per unit
+---
+_forge_version: \"5.7.0\"
+revenue:
+  value: null
+  formula: \"=inputs.price * 3\"
+";
+
+    #[test]
+    fn each_document_of_a_file_is_upgraded_and_kept_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = write(dir.path(), "m.yaml", TWO_DOCUMENTS);
+        let before = calculated(&file);
+        let (result, out) = run(&file, false, "5.7.0", true);
+        assert!(result.is_ok(), "{out}");
+        assert!(
+            out.contains("m.yaml (document 'assumptions') (v5.0.0 → v5.7.0)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("m.yaml (document 'doc2') (already v5.7.0)"),
+            "{out}"
+        );
+        assert!(out.contains("1 file(s) upgraded to v5.7.0"), "{out}");
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            TWO_DOCUMENTS.replace("\"5.0.0\"", "\"5.7.0\"").replace(
+                "  price:\n    value: 10\n    formula: null # per unit\n",
+                "  price: 10\n"
+            )
+        );
+        assert_eq!(calculated(&file), before);
+        assert_eq!(before.len(), 2);
+        assert_eq!(
+            fs::read_to_string(file.with_extension("yaml.bak")).unwrap(),
+            TWO_DOCUMENTS
+        );
+    }
+
+    #[test]
+    fn a_file_whose_documents_are_all_at_the_target_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = TWO_DOCUMENTS.replace("\"5.0.0\"", "\"5.7.0\"");
+        let file = write(dir.path(), "m.yaml", &text);
+        let (result, out) = run(&file, false, "5.7.0", false);
+        assert!(result.is_ok(), "{out}");
+        assert!(out.contains("0 file(s) upgraded"), "{out}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+        assert!(!file.with_extension("yaml.bak").exists());
+    }
+
+    #[test]
+    fn a_document_that_is_not_yaml_is_named_and_nothing_is_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = format!("{TWO_DOCUMENTS}---\na: [1, 2\n");
+        let file = write(dir.path(), "m.yaml", &text);
+        let (result, _) = run(&file, false, "5.7.0", false);
+        assert!(message(result).contains("m.yaml, document 3"));
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    }
+
+    #[test]
+    fn a_document_that_cannot_be_upgraded_leaves_the_file_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = TWO_DOCUMENTS.replace(
+            "_name: assumptions\n",
+            "_name: assumptions\nexpect:\n  x: 1\n",
+        );
+        let file = write(dir.path(), "m.yaml", &text);
+        let (result, _) = run(&file, false, "5.7.0", false);
+        assert!(message(result).contains("m.yaml (document 'assumptions'): 'expect' is a group"));
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    }
+
+    #[test]
+    fn a_document_refused_after_an_include_leaves_the_include_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let included =
+            "_forge_version: \"5.0.0\"\ninputs:\n  rate:\n    value: 2\n    formula: null\n";
+        let inc = write(dir.path(), "inc.yaml", included);
+        let text = TWO_DOCUMENTS
+            .replace(
+                "_name: assumptions\n",
+                "_name: assumptions\n_includes:\n  - file: inc.yaml\n    as: inc\n",
+            )
+            .replace("revenue:", "expect:\n  x: 1\nrevenue:")
+            .replace("\"5.7.0\"", "\"5.0.0\"");
+        let file = write(dir.path(), "m.yaml", &text);
+        let (result, _) = run(&file, false, "5.7.0", false);
+        assert!(message(result).contains("m.yaml (document 'doc2'): 'expect' is a group"));
+        assert_eq!(fs::read_to_string(&inc).unwrap(), included);
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+        // Without the refusal, the include is upgraded with the file
+        let text = text.replace("expect:\n  x: 1\n", "");
+        fs::write(&file, &text).unwrap();
+        let (result, out) = run(&file, false, "5.7.0", false);
+        assert!(result.is_ok(), "{out}");
+        assert!(out.contains("2 file(s) upgraded to v5.7.0"), "{out}");
+        assert!(fs::read_to_string(&inc).unwrap().contains("\"5.7.0\""));
+    }
+
+    #[test]
+    fn the_text_before_the_first_separator_is_neither_read_nor_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        let before = "x:\n  value: 1\n  formula: null\n";
+        let text = format!("{before}{TWO_DOCUMENTS}---\na: [1, 2\n");
+        let file = write(dir.path(), "m.yaml", &text);
+        let (result, _) = run(&file, false, "5.7.0", false);
+        assert!(message(result).contains("m.yaml, document 3"));
+        let text = text.replace("---\na: [1, 2\n", "");
+        fs::write(&file, &text).unwrap();
+        let (result, out) = run(&file, false, "5.7.0", false);
+        assert!(result.is_ok(), "{out}");
+        assert!(fs::read_to_string(&file).unwrap().starts_with(before));
+    }
+
+    #[test]
+    fn a_document_that_is_not_a_mapping_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = format!("{TWO_DOCUMENTS}---\n- a\n");
+        let file = write(dir.path(), "m.yaml", &text);
+        let (result, _) = run(&file, false, "5.0.0", false);
+        assert!(
+            message(result).contains("m.yaml (document 'doc3'): the root must be a YAML mapping")
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    }
+
+    #[test]
+    fn documents_are_split_where_the_parse_splits_them() {
+        assert_eq!(
+            documents_of("# c\n--- \na: 1\n---\nb: 2"),
+            vec![("", "# c\n"), ("--- \n", "a: 1\n"), ("---\n", "b: 2")]
+        );
     }
 }

@@ -70,6 +70,26 @@ mod tests {
             assert!(data["result"].is_object(), "{out}");
         }
 
+        /// A scenario's results are never written (ADR-074): no
+        /// `calculated_content`, and a message that says so
+        #[tokio::test]
+        async fn test_calculate_under_a_scenario_writes_nothing() {
+            let model = "_forge_version: \"5.1.0\"\nw: 2\nx: {formula: \"=w * 3\", value: 6}\nscenarios:\n  big: {w: 5}\n";
+            let out = post(
+                "/api/v1/calculate",
+                serde_json::json!({ "content": model, "scenario": "big" }),
+            )
+            .await;
+            let data = &out["data"];
+            assert_eq!(data["calculated"], true, "{out}");
+            assert_eq!(data["calculated_content"], serde_json::Value::Null, "{out}");
+            assert_eq!(
+                data["message"], "Calculated under scenario big; nothing was written",
+                "{out}"
+            );
+            assert_eq!(data["result"]["scalars"]["x"], 15.0, "{out}");
+        }
+
         #[tokio::test]
         async fn test_validate_inline() {
             let out = post("/api/v1/validate", serde_json::json!({ "content": MODEL })).await;
@@ -332,6 +352,42 @@ mod tests {
             assert!(fs::read_to_string(root.join("m.yaml"))
                 .unwrap()
                 .contains("value: 6"));
+            // Once its values are current, nothing more is written
+            let out = post(
+                &root,
+                "/api/v1/calculate",
+                serde_json::json!({"file_path": "m.yaml"}),
+            )
+            .await;
+            assert_eq!(
+                out["data"]["message"],
+                "Calculation completed; the file's values were already current",
+                "{out}"
+            );
+        }
+
+        #[tokio::test]
+        async fn calculate_under_a_scenario_leaves_the_file_as_it_was() {
+            let (_base, root, _secret) = folders();
+            let before = fs::read_to_string(root.join("m.yaml")).unwrap();
+            let with_scenario = format!("{before}scenarios:\n  other: {{a.x: 5}}\n");
+            fs::write(root.join("m.yaml"), &with_scenario).unwrap();
+            let out = post(
+                &root,
+                "/api/v1/calculate",
+                serde_json::json!({"file_path": "m.yaml", "scenario": "other"}),
+            )
+            .await;
+            assert_eq!(
+                out["data"]["message"], "Calculated under scenario other; nothing was written",
+                "{out}"
+            );
+            assert_eq!(out["data"]["calculated_content"], serde_json::Value::Null);
+            assert_eq!(out["data"]["result"]["scalars"]["a.y"], 15.0, "{out}");
+            assert_eq!(
+                fs::read_to_string(root.join("m.yaml")).unwrap(),
+                with_scenario
+            );
         }
 
         #[test]
