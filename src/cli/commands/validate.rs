@@ -404,7 +404,7 @@ fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
 fn has_decision_tree(file: &Path) -> bool {
     parser::read_model_text(file)
         .ok()
-        .and_then(|text| parser::read_yaml(&text).ok())
+        .and_then(|text| parser::read_sections(&text).ok())
         .is_some_and(|value| value.get("decision_tree").is_some())
 }
 

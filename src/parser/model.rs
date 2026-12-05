@@ -25,7 +25,7 @@ pub fn parse_v1_model(yaml: &Value) -> ForgeResult<ParsedModel> {
 }
 
 /// The top-level sections that are analyses, read by their own commands
-const ANALYSES: [&str; 6] = [
+pub(super) const ANALYSES: [&str; 6] = [
     "monte_carlo",
     "tornado",
     "decision_tree",

@@ -6,10 +6,10 @@ use crate::error::{ForgeError, ForgeResult};
 use crate::types::ParsedModel;
 use std::collections::HashSet;
 use std::path::Path;
-use yaml_serde::Value;
+use yaml_serde::{Mapping, Value};
 
 use super::includes::{resolve_includes_from, FileSource, IncludeSource};
-use super::model::parse_v1_model;
+use super::model::{parse_v1_model, ANALYSES};
 
 /// Detect if content is a multi-document YAML file
 /// A multi-document file has at least two document separators (---) on their own lines
@@ -90,14 +90,13 @@ pub(super) fn parse_multi_document_from(
         std::collections::HashMap::new();
     let mut network_in: Option<String> = None;
     let mut decision_in: Option<String> = None;
+    let mut analysis_in: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
     let mut doc_index = 0;
 
     for doc_content in split_yaml_documents(content) {
         let doc_content = doc_content.trim();
-        let has_content = doc_content
-            .lines()
-            .any(|line| !line.trim().starts_with('#') && !line.trim().is_empty());
-        if !has_content {
+        if !has_content(doc_content) {
             continue;
         }
         doc_index += 1;
@@ -165,34 +164,120 @@ pub(super) fn parse_multi_document_from(
             merged_model.decision = Some(decision);
         }
         for analysis in doc_model.analyses {
-            if !merged_model.analyses.contains(&analysis) {
-                merged_model.analyses.push(analysis);
+            if let Some(first) = analysis_in.insert(analysis.clone(), doc_name.clone()) {
+                return Err(ForgeError::Validation(one_section(
+                    &analysis, &first, &doc_name,
+                )));
             }
+            merged_model.analyses.push(analysis);
         }
         merged_model.includes.extend(doc_model.includes);
         merged_model.documents.push(doc_name);
     }
-    // A game in one document and a group of the same name in another
-    super::model::check_game_names(&merged_model)?;
-
-    // A group of scalars and a table with the same name would read the same
-    // `name.x` two ways
-    for table in merged_model.tables.keys() {
-        let prefix = format!("{table}.");
-        if let Some(scalar) = merged_model.scalars.keys().find(|s| s.starts_with(&prefix)) {
-            return Err(ForgeError::Validation(format!(
-                "'{table}' is both a table and the group of scalar '{scalar}'; rename one"
-            )));
-        }
-    }
-
-    check_document_labels_in_formulas(&merged_model)?;
+    check_merged_names(&merged_model)?;
 
     if !merged_model.includes.is_empty() {
         resolve_includes_from(source, &mut merged_model, path, &mut HashSet::new())?;
     }
 
     Ok(merged_model)
+}
+
+/// Whether a document holds more than comments and blank lines: one that
+/// does not is skipped and not counted
+fn has_content(doc: &str) -> bool {
+    doc.lines()
+        .any(|line| !line.trim().starts_with('#') && !line.trim().is_empty())
+}
+
+/// The message for an analysis section that two documents each have
+fn one_section(section: &str, first: &str, again: &str) -> String {
+    format!(
+        "A file has one `{section}:` section, and documents '{first}' and '{again}' each have \
+         one. Put one of them in a file of its own"
+    )
+}
+
+/// The top-level sections of a model's text, as one YAML mapping.
+///
+/// A command that reads its own section (`monte_carlo:`, `tornado:`,
+/// `scenarios:` and the others) reads it from here, so that it finds it in
+/// whichever document of a multi-document file has it (ADR-052). The
+/// documents' sections are put together as their names are: a group or
+/// `scenarios:` in several documents is one, with the members of each. A
+/// single document is read as it is.
+///
+/// # Errors
+///
+/// Returns the YAML error of a document that is not YAML (or has a merge
+/// key), or an error naming both documents when two have the same analysis
+/// section.
+pub fn read_sections(text: &str) -> Result<Value, yaml_serde::Error> {
+    use serde::de::Error as _;
+    if !detect_multi_document(text) {
+        return super::read_yaml(text);
+    }
+    let mut merged = Mapping::new();
+    let mut section_in: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    let mut doc_index = 0;
+    for doc in split_yaml_documents(text) {
+        // Counted as the model's parse counts them, so that both name a
+        // document alike
+        if !has_content(&doc) {
+            continue;
+        }
+        doc_index += 1;
+        let Value::Mapping(map) = super::read_yaml(&doc)? else {
+            continue;
+        };
+        let doc_name = match map.get("_name") {
+            Some(Value::String(name)) => name.clone(),
+            _ => format!("doc{doc_index}"),
+        };
+        for (key, value) in map {
+            let name = key.as_str().unwrap_or_default();
+            if ANALYSES.contains(&name) {
+                if let Some(first) = section_in.insert(name.to_string(), doc_name.clone()) {
+                    return Err(yaml_serde::Error::custom(one_section(
+                        name, &first, &doc_name,
+                    )));
+                }
+            }
+            match (merged.get_mut(&key), value) {
+                (Some(Value::Mapping(into)), Value::Mapping(more)) => {
+                    for (inner, item) in more {
+                        if !into.contains_key(&inner) {
+                            into.insert(inner, item);
+                        }
+                    }
+                },
+                // `_forge_version` and the others each document repeats
+                (Some(_), _) => {},
+                (None, value) => {
+                    merged.insert(key, value);
+                },
+            }
+        }
+    }
+    Ok(Value::Mapping(merged))
+}
+
+/// The names of the documents put together: a game in one document and a
+/// group of the same name in another, a table and a group of scalars of one
+/// name (which would read `name.x` two ways), and a document's label in a
+/// formula are each refused.
+fn check_merged_names(model: &ParsedModel) -> ForgeResult<()> {
+    super::model::check_game_names(model)?;
+    for table in model.tables.keys() {
+        let prefix = format!("{table}.");
+        if let Some(scalar) = model.scalars.keys().find(|s| s.starts_with(&prefix)) {
+            return Err(ForgeError::Validation(format!(
+                "'{table}' is both a table and the group of scalar '{scalar}'; rename one"
+            )));
+        }
+    }
+    check_document_labels_in_formulas(model)
 }
 
 /// Before ADR-052 names were stored as `document.name`. A formula written that
@@ -345,14 +430,23 @@ expenses:
         assert!(result.documents.contains(&"costs".to_string()));
     }
 
-    /// A file's analysis sections, over all its documents, each once
-    /// (ADR-077)
+    /// A file's analysis sections, over all its documents (ADR-077), each
+    /// in one document: two of one are refused, as two networks are
     #[test]
     fn the_analysis_sections_of_every_document_are_noted_once() {
-        let content = "---\n_forge_version: \"5.1.0\"\nprice: 16\nbootstrap:\n  data: [1, 2, 3]\n---\n_forge_version: \"5.1.0\"\nunits: 3\nbootstrap:\n  data: [4, 5, 6]\nmonte_carlo:\n  iterations: 100\n";
+        let content = "---\n_forge_version: \"5.1.0\"\nprice: 16\nbootstrap:\n  data: [1, 2, 3]\n---\n_forge_version: \"5.1.0\"\nunits: 3\nmonte_carlo:\n  iterations: 100\n";
         let model = parse_multi_document_yaml(content, Path::new("m.yaml")).unwrap();
         assert_eq!(model.analyses, ["bootstrap", "monte_carlo"]);
         assert_eq!(model.documents.len(), 2);
+        let twice = format!("{content}bootstrap:\n  data: [4, 5, 6]\n");
+        let err = parse_multi_document_yaml(&twice, Path::new("m.yaml"))
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            err,
+            "Validation error: A file has one `bootstrap:` section, and documents 'doc1' and \
+             'doc2' each have one. Put one of them in a file of its own"
+        );
     }
 
     /// A file has one network, in any of its documents (ADR-074)
@@ -694,5 +788,86 @@ sales:
             ),
             "{err}"
         );
+    }
+
+    /// The sections a command reads for itself are read from every
+    /// document, put together as the model's names are
+    #[test]
+    fn the_documents_sections_are_read_as_one() {
+        let text = "---\n_forge_version: \"5.1.0\"\n_name: a\ng:\n  x: 1\nscenarios:\n  s: {probability: 1, scalars: {g.x: 2}}\n\
+                    ---\n# only a comment\n\
+                    ---\n_forge_version: \"5.1.0\"\ng:\n  y: 2\nscenarios:\n  s: {probability: 0.5}\n  t: {probability: 0.5}\nmonte_carlo:\n  iterations: 10\n";
+        let read = read_sections(text).unwrap();
+        let keys = |v: &Value| -> Vec<String> {
+            v.as_mapping()
+                .map(|m| {
+                    m.keys()
+                        .filter_map(|k| k.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        assert_eq!(
+            keys(&read),
+            ["_forge_version", "_name", "g", "scenarios", "monte_carlo"]
+        );
+        assert_eq!(keys(&read["g"]), ["x", "y"]);
+        assert_eq!(keys(&read["scenarios"]), ["s", "t"]);
+        assert_eq!(read["scenarios"]["s"]["probability"], Value::from(1));
+        // One document is read as it is
+        let one = "_forge_version: \"5.1.0\"\ng:\n  x: 1\n";
+        assert_eq!(
+            read_sections(one).unwrap(),
+            super::super::read_yaml(one).unwrap()
+        );
+        // A document that is not YAML, and a section in two documents
+        let message = |text: &str| read_sections(text).map(|_| ()).unwrap_err().to_string();
+        assert!(message("---\na: 1\n---\nb: [1\n").contains("did not find expected"));
+        // A document that is not a mapping is counted, as the model's parse
+        // counts it
+        assert_eq!(
+            message(
+                "---\n~\n---\nmonte_carlo: {iterations: 1}\n---\nmonte_carlo: {iterations: 2}\n"
+            ),
+            "A file has one `monte_carlo:` section, and documents 'doc2' and 'doc3' each have \
+             one. Put one of them in a file of its own"
+        );
+        assert_eq!(
+            message(&format!(
+                "{text}---\n_name: again\nmonte_carlo:\n  iterations: 5\n"
+            )),
+            "A file has one `monte_carlo:` section, and documents 'doc2' and 'again' each have \
+             one. Put one of them in a file of its own"
+        );
+    }
+
+    /// `forge simulate`, `forge scenarios` and `forge bootstrap` read a file
+    /// of several documents, each its section from the document that has it
+    #[test]
+    fn the_analysis_commands_read_a_file_of_several_documents() {
+        use crate::cli::commands::{
+            bootstrap_core, scenarios_core, simulate_core, SimulateOptions,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("m.yaml");
+        std::fs::write(
+            &file,
+            "---\n_forge_version: \"5.7.0\"\n_name: inputs\nprice: 1\nprofit:\n  value: 1\n  formula: \"=price\"\n\
+             scenarios:\n  dear: {probability: 1, scalars: {price: 3}}\n\
+             ---\n_forge_version: \"5.7.0\"\n_name: choice\nmonte_carlo:\n  iterations: 100\n\
+             decision:\n  maximize: profit\n  options:\n    low: {scalars: {price: 1}}\n    high: {scalars: {price: 2}}\n\
+             bootstrap:\n  data: [1, 2, 3, 4]\n  iterations: 100\n  seed: 1\n",
+        )
+        .unwrap();
+        let options = SimulateOptions {
+            decision: true,
+            ..SimulateOptions::default()
+        };
+        let simulated = simulate_core(&file, options).map(|r| r.decision.map(|d| d.best));
+        assert_eq!(simulated.unwrap_or_default(), Some("high".to_string()));
+        let scenarios = scenarios_core(&file, None, false).map(|r| r.scenarios.len());
+        assert_eq!(scenarios.unwrap_or_default(), 1);
+        let bootstrap = bootstrap_core(&file, None, None, None).map(|r| r.original_estimate);
+        assert_eq!(bootstrap.unwrap_or_default().to_bits(), 2.5_f64.to_bits());
     }
 }

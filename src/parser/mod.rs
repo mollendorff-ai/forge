@@ -38,7 +38,7 @@ pub use memory::{files_in_memory, read_model_text, with_files_in_memory};
 pub use merge_keys::read_yaml;
 pub use model::{parse_nested_scalars, parse_scenarios, parse_v1_model};
 pub use multi_doc::{
-    detect_multi_document, parse_multi_document_yaml, parse_single_document_yaml,
+    detect_multi_document, parse_multi_document_yaml, parse_single_document_yaml, read_sections,
     split_yaml_documents,
 };
 pub use schema::{
