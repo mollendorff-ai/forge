@@ -83,9 +83,7 @@ async fn answer(server: Arc<ForgeMcpServer>, name: String, body: Bytes) -> Respo
         );
     };
     // A tool reads files and calculates: it runs off the server's threads
-    let outcome = tokio::task::spawn_blocking(move || server.call(&name, arguments))
-        .await
-        .expect("a tool answers or fails, it does not panic");
+    let outcome = off_thread(Box::new(move || server.call(&name, arguments))).await;
     match outcome {
         Ok(text) => {
             let data: Value = serde_json::from_str(&text)
@@ -94,6 +92,19 @@ async fn answer(server: Arc<ForgeMcpServer>, name: String, body: Bytes) -> Respo
         },
         Err(message) => failed(StatusCode::UNPROCESSABLE_ENTITY, &message),
     }
+}
+
+/// Run `work` on a blocking thread. A panic there goes on as the same panic,
+/// its message whole, to the server's `CatchPanicLayer` (ADR-089).
+///
+/// One type of work, not a generic one, so the coverage of its one copy is
+/// that of every call.
+async fn off_thread(
+    work: Box<dyn FnOnce() -> Result<String, String> + Send>,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|failure| std::panic::resume_unwind(failure.into_panic()))
 }
 
 /// An answer that says why nothing was done
@@ -737,5 +748,25 @@ mod tests {
         let features = version["data"]["features"].as_array().expect("features");
         assert_eq!(features.len(), ForgeMcpServer::new().tools().len());
         assert!(features.iter().any(|f| f == "decision-tree"));
+    }
+
+    /// A tool that panics on its blocking thread panics on with its own
+    /// message, which the server's layer then answers (ADR-089), not with a
+    /// second panic that wraps it
+    #[tokio::test]
+    async fn a_panic_off_the_thread_goes_on_with_its_own_message() {
+        use futures_util::FutureExt;
+        let ok = off_thread(Box::new(|| Ok("{}".to_string()))).await;
+        assert_eq!(ok, Ok("{}".to_string()));
+        let panic = std::panic::AssertUnwindSafe(off_thread(Box::new(|| {
+            panic!("the engine met a bug in {}", std::hint::black_box("m"))
+        })))
+        .catch_unwind()
+        .await
+        .expect_err("it panics");
+        assert_eq!(
+            panic.downcast_ref::<String>().map(String::as_str),
+            Some("the engine met a bug in m")
+        );
     }
 }

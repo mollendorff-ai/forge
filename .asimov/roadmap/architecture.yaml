@@ -23,7 +23,7 @@ backlog:
   - id: A-SERVERS-SURVIVE-PANIC
     title: "The servers' page and EMBEDDING.md say a panic ends one request (ADR-089)"
     why: "Filed 2026-12-05 by the features lane (F-SERVERS-SURVIVE-PANIC). The release profile now unwinds; forge serve answers a request that panicked with 500 and {success: false, error} (tower-http's CatchPanicLayer, in build_router), and forge mcp answers a tools/call that panicked with a JSON-RPC internal_error (ForgeMcpServer::call_tool, under futures-util's catch_unwind), and both go on serving. docs/architecture/06-INTERFACES.md says a tool that fails answers its error text, never a panic or a closed connection, and says nothing of a bug's panic; ADR-089 is Proposed until the maintainer accepts it"
-    how: "06-INTERFACES.md: the panic path of each server, with its answer; EMBEDDING.md: an embedder's own server catches at its edge as ours does, the engine never; the ADR index row once the maintainer has accepted ADR-089"
+    how: "06-INTERFACES.md: the panic path of each server, with its answer; EMBEDDING.md: an embedder's own server catches at its edge as ours does, the engine never; the ADR index row's status (added as Proposed with the ADR) once the maintainer has accepted ADR-089"
     acceptance: "Both pages say what a client gets after a panic, and the index row matches ADR-089's status"
     model: "Sonnet 5.5, low: a paragraph on two pages"
 
