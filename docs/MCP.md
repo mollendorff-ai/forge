@@ -132,7 +132,6 @@ Validate a Forge YAML model file for formula errors, circular dependencies, and 
 | `file_path` | string | no* | Path to the YAML model file to validate |
 | `content` | string | no* | Raw YAML model content (alternative to `file_path`) |
 | `includes` | object | no | Inline include content as namespace-to-YAML map (use with `content`) |
-| `verbose` | boolean | no | Show verbose output (default: false) |
 
 *One of `file_path` or `content` is required.
 
@@ -153,7 +152,7 @@ Calculate all formulas in a Forge YAML model and optionally update the file.
 | `scenario` | string | no | Scenario name to apply |
 | `plan` | boolean | no | Calculate an uncertain model at plan: each `MC.*` input at its plan figure, as `forge_simulate` does for `at_plan`; the answer's `at_plan` lists the inputs and their figures, and nothing is written (default: false, which refuses an uncertain model) |
 
-*One of `file_path` or `content` is required. When using `content` with `dry_run: false`, the response includes a `calculated_content` field. Under a `scenario` nothing is written, and there is no `calculated_content`: a scenario's results are not the file's (ADR-074). When the run has an `expect:` (the file's, or the scenario's), `expectations` lists each, checked as `forge_validate` checks it, with its full name (`path`) and `met`.
+*One of `file_path` or `content` is required. With `file_path` and `dry_run: false`, the results are written into the file in place, with no `.bak` (the command line's `forge calculate` keeps one). When using `content` with `dry_run: false`, the response includes a `calculated_content` field. Under a `scenario` nothing is written, and there is no `calculated_content`: a scenario's results are not the file's (ADR-074). When the run has an `expect:` (the file's, or the scenario's), `expectations` lists each, checked as `forge_validate` checks it, with its full name (`path`) and `met`.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_calculate","arguments":{"file_path":"/path/to/model.yaml","dry_run":true}}}
@@ -161,7 +160,7 @@ Calculate all formulas in a Forge YAML model and optionally update the file.
 
 #### `forge_edit`
 
-Change a model's text, comments and layout kept (ADR-075): set an input's value or a formula, add an input, a formula or a table's column, delete one, rename a name and every name that reads it, make an input uncertain and certain again, add or delete a game's strategy or player, or insert a template's game, in the model or in a file it includes. Every byte outside a change stays as it was. A change is made only when Forge reads the model back valid, with that change and nothing else; when one of the changes cannot be made, none is, and the message names it and says why. The answer is `files`, the new text of each file that changed by its path from the model's folder (`model.yaml`, `data/costs.yaml`), and `written`. With `file_path` the files are written, each kept as it was in a `.bak` next to it, unless `dry_run`; with `content` nothing is written (the main file is `model.yaml`). Results are not written: `forge_calculate` does that.
+Change a model's text, comments and layout kept (ADR-075): set an input's value or a formula, add an input, a formula or a table's column, delete one, rename a name and every name that reads it, make an input uncertain and certain again, add or delete a game's strategy or player, or insert a template's game, in the model or in a file it includes. Every byte outside a change stays as it was. A change is made only when Forge reads the model back valid, with that change and nothing else; when one of the changes cannot be made, none is, and the message names it and says why. The answer is `files`, the new text of each file that changed by its path from the model's folder (`model.yaml`, `data/costs.yaml`), and `written`. With `file_path` the files are written in place, with no `.bak` (the command line's `forge edit` keeps one), unless `dry_run`; with `content` nothing is written (the main file is `model.yaml`). Results are not written: `forge_calculate` does that.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -550,7 +549,7 @@ Get runnable YAML examples for all Forge capabilities.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `name` | string | no | Example name (e.g., `monte-carlo`, `scenarios`, `decision-tree`). Omit to list all. `reference` (from the release after 10.0.0-rc.41): a short model of each kind of question with the command that answers it, to read before a first model; `starter`: a first model. |
+| `name` | string | no | Example name (e.g., `monte-carlo`, `scenarios`, `decision-tree`). Omit to list all. `reference`: a short model of each kind of question with the command that answers it, to read before a first model; `starter`: a first model. |
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_examples","arguments":{"name":"monte-carlo"}}}
@@ -571,7 +570,7 @@ Standard model development cycle:
 When the client has no filesystem access:
 
 1. `forge_schema` with `summary: true` -- the YAML model's sections and keys, in about 2 KB
-2. `forge_examples` -- `name: "reference"` (from the release after 10.0.0-rc.41) for a short model of each kind of question, then a template
+2. `forge_examples` -- `name: "reference"` for a short model of each kind of question, then a template
 3. `forge_validate` with `content` -- validate the generated YAML
 4. `forge_calculate` with `content` + `dry_run: true` -- compute results
 5. Use `calculated_content` from the response for follow-up calls
@@ -595,7 +594,7 @@ Compare alternative futures:
 When building a new model from scratch:
 
 1. `forge_schema` with `summary: true` -- the YAML model's sections and keys, in about 2 KB (without it, the full JSON Schema)
-2. `forge_examples` -- `name: "reference"` (from the release after 10.0.0-rc.41) for a short model of each kind of question, then a runnable template
+2. `forge_examples` -- `name: "reference"` for a short model of each kind of question, then a runnable template
 3. `forge_functions` -- look up available functions
 4. `forge_validate` -- verify the model
 5. `forge_calculate` -- compute results
