@@ -19,6 +19,22 @@ on:
       - '**/*.md'
       - 'skills/**'
       - '.asimov/**'
+      # What the checks read or run, though no source changes with it: the
+      # build and its settings, lint and format settings, the scripts and
+      # hook CI runs, test data, and the files validation/repo checks
+      - 'build.rs'
+      - '.cargo/**'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
+      - 'Makefile'
+      - 'scripts/**'
+      - '.cargo-husky/**'
+      - 'test-data/**'
+      - 'proptest-regressions/**'
+      - 'install.sh'
+      - 'server.json'
+      - 'CITATION.cff'
+      - '.well-known/**'
   pull_request:
     branches: [ main ]
     paths:
@@ -37,6 +53,22 @@ on:
       - '**/*.md'
       - 'skills/**'
       - '.asimov/**'
+      # What the checks read or run, though no source changes with it: the
+      # build and its settings, lint and format settings, the scripts and
+      # hook CI runs, test data, and the files validation/repo checks
+      - 'build.rs'
+      - '.cargo/**'
+      - 'clippy.toml'
+      - 'rustfmt.toml'
+      - 'Makefile'
+      - 'scripts/**'
+      - '.cargo-husky/**'
+      - 'test-data/**'
+      - 'proptest-regressions/**'
+      - 'install.sh'
+      - 'server.json'
+      - 'CITATION.cff'
+      - '.well-known/**'
 
 # A pull request's newer push cancels its older run. Every other run (a push
 # to main) has a group of its own, so that one that hangs cannot hold up the
