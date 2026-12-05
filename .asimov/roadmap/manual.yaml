@@ -50,30 +50,13 @@ backlog:
     depends: "M-AGENT-WEAK-MODEL"
     model: "Opus 5.5, medium: judging where a weak agent went wrong"
     built_so_far: "2026-12-04. Fixed in the manual lane: the skill's step 2 opens with four parts to find in the question, each with its command (a range or chances: an MC. distribution and forge simulate, never the likely value; a rival: forge game; a choice, then chance, then a choice: forge decision-tree and --vary node.branch; a break-even with uncertain inputs: forge break-even, then forge simulate --seek) and sends the agent to references/yaml.md before it writes; yaml.md's table gives the names forge_examples serves beside the GitHub files. skill.rs holds both (the_skills_second_step_names_what_a_model_must_not_leave_out, the_yaml_references_example_names_are_ones_forge_examples_prints). Filed for the features lane: F-MCP-WHEN-PARTS (the server's instructions, all an agent with the server alone reads), F-MCP-CALC-BAK. The skill's round again (branch weak-skill2 of forge-agent-trial, HAIKU-5-5-ROUND2.md; the same binary, five fresh Haiku 5.5 sessions, 26 to 79 seconds each): W1 116,812.50 and 15% right, dilution still held at 35% (yaml.md not read); W2 2,792.60 and 59% right; W3 55.19 right, now seeks nine seasons in ten, 65.06 against 68.5; W4 the quarter right, now simulated (a decision:, matching better in 69 futures of 100 against 66), still no game and no price war, which it said its model did not cover; W5 did not load the skill, wrote the tree as scalars and gave 67.9% (the first round's skill run gave 65.38%). Runs that held a range fixed or left out the rival: two before (W1, W4), two after (W1, W4); the list worked where it was read (W3, W4) and cannot where the skill is not loaded (W5) or yaml.md is skipped (W1). One error, once: a model of format 5.1.0 with MC.PERT in inputs and monte_carlo.outputs as a mapping. The gaps of W3 and W4 from the example come from the distribution chosen: the examples write 'between a and b, most likely c' as MC.PERT in one input and MC.Triangular in another, and the question does not say which, so neither figure is wrong. Left: the server-alone round again once F-MCP-WHEN-PARTS is built; whether W1's and W4's misses need the skill's description or a model to copy on its first screen"
-  - id: M-MCP-REFERENCE-DOCS
-    title: "docs/MCP.md, the guide and the skill name forge_examples reference and the question models"
-    why: "Filed 2026-12-05 by the features lane (F-MCP-REFERENCE, ADR-088). forge_examples name=reference serves the skill's references/yaml.md to an agent that has the server and not the skill, and forge examples lists the seven models of examples/questions/ (forge examples job-offer)"
-    how: "In docs/MCP.md (the forge_examples row and the first-model steps), docs/guide/ai.md, the README's agent section and llms.txt: say to read forge_examples name=reference and forge_schema summary=true before a first model, over MCP; and the skill's step 2 that the same text is served by the server"
-    acceptance: "Each page that tells an agent how to start with the MCP tools names the reference; make validate-docs and validation/repo pass"
-    model: "Sonnet 5.5, low: a sentence in a few pages"
+  - id: M-RELEASE-AFTER-RC41-WORDING
+    title: "Drop 'from the release after 10.0.0-rc.41' once that release is out"
+    why: "Filed 2026-12-05 by the manual lane. M-MCP-REFERENCE-DOCS, M-REST-CALCULATE-SCENARIO-DOCS, M-SERVERS-SURVIVE-PANIC and M-REST-EXPORT-INLINE-DOCS were written before their features were released, each with that phrase (docs/SESSIONS.md: a page names only what the newest release has)"
+    how: "After the release, git grep -n 'release after 10.0.0-rc.41' and remove the phrase from each sentence"
+    acceptance: "git grep finds the phrase nowhere outside the roadmap; make validate-docs passes"
+    model: "Sonnet 5.5, low: mechanical"
 
-  - id: M-REST-CALCULATE-SCENARIO-DOCS
-    title: "docs/FEATURES.md says REST calculate writes nothing under a scenario"
-    why: "Filed 2026-12-05 by the features lane (F-REST-CALCULATE-SCENARIO). POST /api/v1/calculate under a scenario now answers no calculated_content and the message 'Calculated under scenario <name>; nothing was written', as forge_calculate (docs/MCP.md says it for the tool); with a file_path whose values are already current it says 'Calculation completed; the file's values were already current'. docs/FEATURES.md's paragraph on POST /api/v1/calculate says the values are written without dry_run, then that scenario applies its overrides, and not that a scenario's results are never written (ADR-074)"
-    how: "One sentence in that paragraph of docs/FEATURES.md"
-    acceptance: "The paragraph says a scenario's results are never written, and make validate-docs passes"
-    model: "Sonnet 5.5, low: a sentence"
-  - id: M-SERVERS-SURVIVE-PANIC
-    title: "The README says a bug ends one request of forge mcp or forge serve, not the server"
-    why: "Filed 2026-12-05 by the features lane (F-SERVERS-SURVIVE-PANIC, ADR-089). Accepted by the maintainer 2026-12-05; once it is released: a panic in forge mcp answers that tools/call with an error that says it is a bug and where to report it, and the server goes on; forge serve answers 500. Before, either server ended"
-    how: "One line where the README describes forge mcp and forge serve, after the release that carries it"
-    acceptance: "The line is in the README, and make validate-docs passes"
-    model: "Sonnet 5.5, low: a sentence"
-  - id: M-REST-EXPORT-INLINE-DOCS
-    title: "docs/FEATURES.md says POST /api/v1/export takes the model inline and answers the workbook as base64"
-    why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): docs/FEATURES.md (line 442) says the export endpoint names files on the machine that runs Forge, and the other endpoints that take a model also take its text. Since F-REST-EXPORT-INLINE it takes content and includes too, and with no excel_path answers the workbook in excel_base64 (ADR-081, addendum of 2026-12-05); a request naming both files is answered as before"
-    acceptance: "The page says what the endpoint takes and answers, once the change is in a release"
-    model: "Sonnet 5.5, low: a sentence"
   - id: M-VALIDATE-VERBOSE-GONE
     title: "docs/MCP.md no longer lists forge_validate's verbose"
     why: "Filed 2026-12-05 by the features lane (F-WRITE-UP-REFUSAL-ALIKE): forge_validate's verbose argument did nothing and is removed (ADR-085, addendum of 2026-12-05); docs/MCP.md (line 135) still lists it. The same change makes a refused write-up over REST a 422 {success: false, error}, if a page of the guide shows that answer"
@@ -91,7 +74,35 @@ backlog:
     why: "Filed 2026-12-05 by the features lane (F-MCP-CALC-BAK, ADR-051 addendum of 2026-12-05): the MCP tools and REST's /api/v1/calculate write a file in place with no .bak, since agents committed it; the command line keeps it. docs/MCP.md's forge_edit section says the files are written each kept as it was in a .bak next to it"
     acceptance: "docs/MCP.md's forge_edit (and forge_calculate, if it says) name no .bak over MCP; the pages about the command line (WORKFLOWS.md, FEATURES.md, the README) keep theirs"
     model: "Haiku 5.5, low: a sentence"
+
 done:
+  - id: M-MCP-REFERENCE-DOCS
+    title: "docs/MCP.md, the guide and the skill name forge_examples reference and the question models"
+    why: "Filed 2026-12-05 by the features lane (F-MCP-REFERENCE, ADR-088). forge_examples name=reference serves the skill's references/yaml.md to an agent that has the server and not the skill, and forge examples lists the seven models of examples/questions/ (forge examples job-offer)"
+    how: "In docs/MCP.md (the forge_examples row and the first-model steps), docs/guide/ai.md, the README's agent section and llms.txt: say to read forge_examples name=reference and forge_schema summary=true before a first model, over MCP; and the skill's step 2 that the same text is served by the server"
+    acceptance: "Each page that tells an agent how to start with the MCP tools names the reference; make validate-docs and validation/repo pass"
+    model: "Sonnet 5.5, low: a sentence in a few pages"
+    built: "2026-12-05. docs/MCP.md (forge_examples' name, both first-model workflows), docs/guide/ai.md, the README's MCP paragraph, llms.txt and the skill's step 2 name forge_examples name=reference, each saying it is from the release after 10.0.0-rc.41"
+  - id: M-REST-CALCULATE-SCENARIO-DOCS
+    title: "docs/FEATURES.md says REST calculate writes nothing under a scenario"
+    why: "Filed 2026-12-05 by the features lane (F-REST-CALCULATE-SCENARIO). POST /api/v1/calculate under a scenario now answers no calculated_content and the message 'Calculated under scenario <name>; nothing was written', as forge_calculate (docs/MCP.md says it for the tool); with a file_path whose values are already current it says 'Calculation completed; the file's values were already current'. docs/FEATURES.md's paragraph on POST /api/v1/calculate says the values are written without dry_run, then that scenario applies its overrides, and not that a scenario's results are never written (ADR-074)"
+    how: "One sentence in that paragraph of docs/FEATURES.md"
+    acceptance: "The paragraph says a scenario's results are never written, and make validate-docs passes"
+    model: "Sonnet 5.5, low: a sentence"
+    built: "2026-12-05. docs/FEATURES.md's paragraph on POST /api/v1/calculate says a scenario's results are never written (ADR-074), and the answer from the release after 10.0.0-rc.41"
+  - id: M-SERVERS-SURVIVE-PANIC
+    title: "The README says a bug ends one request of forge mcp or forge serve, not the server"
+    why: "Filed 2026-12-05 by the features lane (F-SERVERS-SURVIVE-PANIC, ADR-089). Accepted by the maintainer 2026-12-05; once it is released: a panic in forge mcp answers that tools/call with an error that says it is a bug and where to report it, and the server goes on; forge serve answers 500. Before, either server ended"
+    how: "One line where the README describes forge mcp and forge serve, after the release that carries it"
+    acceptance: "The line is in the README, and make validate-docs passes"
+    model: "Sonnet 5.5, low: a sentence"
+    built: "2026-12-05. Written before the release, as from the release after 10.0.0-rc.41, in the README's MCP paragraph: a bug ends the one call or request, with an error saying where to report it"
+  - id: M-REST-EXPORT-INLINE-DOCS
+    title: "docs/FEATURES.md says POST /api/v1/export takes the model inline and answers the workbook as base64"
+    why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): docs/FEATURES.md (line 442) says the export endpoint names files on the machine that runs Forge, and the other endpoints that take a model also take its text. Since F-REST-EXPORT-INLINE it takes content and includes too, and with no excel_path answers the workbook in excel_base64 (ADR-081, addendum of 2026-12-05); a request naming both files is answered as before"
+    acceptance: "The page says what the endpoint takes and answers, once the change is in a release"
+    model: "Sonnet 5.5, low: a sentence"
+    built: "2026-12-05. Written before the release, as from the release after 10.0.0-rc.41: docs/FEATURES.md says the endpoint takes content and includes, and with no excel_path answers excel_base64"
   - id: M-TRIAL-FRESH-QUESTIONS
     title: "Trial questions that no file of examples/ answers"
     why: "Found 2026-12-05 by M-AGENT-OTHER-MODEL: given round W's prompts, a Grok agent with Forge installed ran forge examples, found the very question in examples/questions/ and used its file (W2, W3, W4), so the run said nothing of its modelling. Since F-MCP-REFERENCE, forge examples and forge_examples list those seven models, so any agent with Forge, Claude too, can find round W's answers"

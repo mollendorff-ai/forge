@@ -35,7 +35,7 @@ First find each of these in the question. Each one left out of the model gives a
 - **A choice, then chance, then another choice** (refuse, perhaps a better offer, then trial): a decision tree, and `forge decision-tree`. The chance at which the choice changes is `--vary node.branch`.
 - **How many to break even, with uncertain inputs**: `forge break-even` at the plan, then `forge simulate --seek` for the level that comes out well most of the time (nine seasons in ten).
 
-If the question has any of them, read [references/yaml.md](references/yaml.md) now, before writing: a short model of each kind, the command that answers it, and the example closest to the question. Copy that model and change its numbers, rather than guess at the format. Otherwise start from `forge examples starter`, which prints a first model with comments. A model has two kinds of group, and each writes a formula its own way:
+If the question has any of them, read [references/yaml.md](references/yaml.md) now, before writing: a short model of each kind, the command that answers it, and the example closest to the question. With the MCP server and not this skill, `forge_examples` with `name: "reference"` serves the same page (from the release after 10.0.0-rc.41). Copy that model and change its numbers, rather than guess at the format. Otherwise start from `forge examples starter`, which prints a first model with comments. A model has two kinds of group, and each writes a formula its own way:
 
 ```yaml
 # shop.yaml

@@ -10,7 +10,7 @@ Install: `curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main
 - [What Forge finds surprising](https://raw.githubusercontent.com/mollendorff-ai/forge/main/docs/guide/insights.md): `forge insights`: the plan near break-even, the mean below the plan, a game's equilibrium both would leave
 - [Forge with an AI](https://raw.githubusercontent.com/mollendorff-ai/forge/main/docs/guide/ai.md): the MCP server in a client, rules for an agent, and an agent called from a pipeline (install Forge where it runs, one line of system prompt)
 - [The agent skill](https://raw.githubusercontent.com/mollendorff-ai/forge/main/skills/forge-modelling/SKILL.md): how to build, change and check a model, step by step
-- [Models to copy](https://raw.githubusercontent.com/mollendorff-ai/forge/main/skills/forge-modelling/references/yaml.md): a short model of each kind (month by month, how likely, scenarios, a decision tree, a choice between options, a game), the command that answers it, and the closest example
+- [Models to copy](https://raw.githubusercontent.com/mollendorff-ai/forge/main/skills/forge-modelling/references/yaml.md): a short model of each kind (month by month, how likely, scenarios, a decision tree, a choice between options, a game), the command that answers it, and the closest example; over MCP, from the release after 10.0.0-rc.41, `forge_examples name=reference` serves the same page
 - [The MCP server](https://raw.githubusercontent.com/mollendorff-ai/forge/main/docs/MCP.md): its tools and how to configure a client
 - [Models checked on every pull request](https://raw.githubusercontent.com/mollendorff-ai/forge/main/docs/guide/pipeline.md): `forge validate` as a gate in GitHub Actions
 
