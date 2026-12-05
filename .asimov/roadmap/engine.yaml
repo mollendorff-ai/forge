@@ -39,13 +39,14 @@ backlog:
     why: "Found 2026-12-05 by the review of E-MULTIDOC-SIMULATE: forge upgrade (src/cli/commands/upgrade.rs:140) reads the whole file with read_yaml, which refuses more than one document, so every multi-document file is refused. It rewrites the file, so read_sections (which merges the documents) is not the fix: each document is upgraded and the file written back with its separators and each document's _name"
     acceptance: "forge upgrade raises each document of a multi-document file to the target format and keeps the documents apart; a test that the upgraded file parses and calculates as before"
     model: "Sonnet 5.5, medium: a loop over documents, and writing them back"
+
+done:
   - id: E-SESSIONS-CLOSURE-COVERAGE
     title: "docs/SESSIONS.md says that an error message built in a closure inside a test's loop is a missed region"
     why: "Learned 2026-12-04 by the architecture lane, writing architecture_docs.rs's checks: a validation/repo test that loops over the repository's rows and builds its error message in a closure leaves that closure uncovered while every row agrees, and validation/repo's floor is 100%. docs/SESSIONS.md is the engine lane's"
     acceptance: "The Missed regions bullet says: put the message in a function and test it on a made-up mismatch (as status_mismatch and title_mismatch in architecture_docs.rs do)"
     model: "Sonnet 5.5, low: one sentence"
-
-done:
+    built: "2026-12-05. The Missed regions bullet of docs/SESSIONS.md says that a check's error message built in a closure inside its loop is a miss while every row agrees, and to put it in a function tested on a made-up mismatch, as status_mismatch and title_mismatch do"
   - id: E-MINIMATCH-11-0-10
     title: "The VS Code extension's minimatch override follows its advisory to 11.0.10"
     why: "Dependabot alert 30, opened 2026-12-05: GHSA-3924-r96c-gp9w (CVE-2026-141514, low), minimatch 11.0.6 to 11.0.9, fixed in 11.0.10. editors/vscode/package.json pins minimatch to 11.0.9 by an override (alert 29, 2026-11-28), so Dependabot cannot bump it"
