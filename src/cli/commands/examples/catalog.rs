@@ -28,6 +28,19 @@ const EXAMPLE_VOLUNTEERS_DILEMMA: &str =
     include_str!("../../../../examples/games/volunteers-dilemma.yaml");
 const EXAMPLE_HAWK_DOVE: &str = include_str!("../../../../examples/games/hawk-dove.yaml");
 
+// Questions people ask (examples/questions/), each where a single number is
+// the wrong answer
+const EXAMPLE_JOB_OFFER: &str = include_str!("../../../../examples/questions/job_offer.yaml");
+const EXAMPLE_MORTGAGE_OR_TFSA: &str =
+    include_str!("../../../../examples/questions/mortgage_or_tfsa.yaml");
+const EXAMPLE_MORTGAGE_OR_TFSA_DECISION: &str =
+    include_str!("../../../../examples/questions/mortgage_or_tfsa_decision.yaml");
+const EXAMPLE_FOOD_TRUCK: &str = include_str!("../../../../examples/questions/food_truck.yaml");
+const EXAMPLE_FOOD_TRUCK_DECISION: &str =
+    include_str!("../../../../examples/questions/food_truck_decision.yaml");
+const EXAMPLE_PRICE_CUT: &str = include_str!("../../../../examples/questions/price_cut.yaml");
+const EXAMPLE_SETTLEMENT: &str = include_str!("../../../../examples/questions/settlement.yaml");
+
 /// Example metadata
 pub(super) struct Example {
     pub(super) name: &'static str,
@@ -163,5 +176,48 @@ pub(super) const EXAMPLES: &[Example] = &[
         description: "Hawks and doves: the share of each, generation by generation",
         command: "forge game",
         content: EXAMPLE_HAWK_DOVE,
+    },
+    Example {
+        name: "job-offer",
+        description: "Salary or stock options: which job offer pays more, and how likely",
+        command: "forge simulate",
+        content: EXAMPLE_JOB_OFFER,
+    },
+    Example {
+        name: "mortgage-or-tfsa",
+        description: "Pay down the mortgage or invest: the odds the fund comes out ahead",
+        command: "forge simulate",
+        content: EXAMPLE_MORTGAGE_OR_TFSA,
+    },
+    Example {
+        name: "mortgage-or-tfsa-decision",
+        description: "The same, a decision: what it is worth to know the return first",
+        command: "forge simulate",
+        content: EXAMPLE_MORTGAGE_OR_TFSA_DECISION,
+    },
+    Example {
+        name: "food-truck",
+        description: "Meals a day to break even, and the chance a season makes money",
+        command: "forge simulate",
+        content: EXAMPLE_FOOD_TRUCK,
+    },
+    Example {
+        name: "food-truck-decision",
+        description: "The same, a decision: run the season or stay home, what to find out first",
+        command: "forge simulate",
+        content: EXAMPLE_FOOD_TRUCK_DECISION,
+    },
+    Example {
+        name: "price-cut",
+        description: "A rival cut prices: match or hold, a game with the share who leave unknown",
+        command: "forge game --plan",
+        content: EXAMPLE_PRICE_CUT,
+    },
+    Example {
+        name: "settlement",
+        description:
+            "Settle or go to court: a decision tree, and the chance of winning that flips it",
+        command: "forge decision-tree",
+        content: EXAMPLE_SETTLEMENT,
     },
 ];
