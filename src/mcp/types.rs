@@ -19,9 +19,6 @@ pub struct ValidateRequest {
     pub content: Option<String>,
     /// Included files by namespace, nested too (with `content`)
     pub includes: Option<HashMap<String, String>>,
-    /// Whether to show verbose output
-    #[serde(default)]
-    pub verbose: bool,
 }
 
 /// Parameters for the `forge_calculate` tool.

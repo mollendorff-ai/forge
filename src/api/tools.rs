@@ -158,7 +158,11 @@ pub fn openapi(server: &ForgeMcpServer) -> Value {
         ),
     ];
     for (name, description, body) in own {
-        let operation = operation(name, description, body, &mut schemas, false);
+        let mut operation = operation(name, description, body, &mut schemas, false);
+        // A refused write-up (ADR-085, addendum of 2026-12-05)
+        if name == "validate" || name == "calculate" {
+            operation["responses"]["422"] = failure("A write-up was refused: `error` says why");
+        }
         paths.insert(format!("/api/v1/{name}"), json!({ "post": operation }));
     }
     for tool in served(server) {
@@ -696,6 +700,14 @@ mod tests {
             "{fields}"
         );
         assert!(audit["responses"].get("422").is_none());
+        for refuses in ["validate", "calculate"] {
+            let failure = &paths[&format!("/api/v1/{refuses}")]["post"]["responses"]["422"];
+            assert_eq!(
+                failure["content"]["application/json"]["schema"]["$ref"],
+                "#/components/schemas/Failure",
+                "{refuses}"
+            );
+        }
         // Export takes the model inline, and says it answers it as base64
         let export = &paths["/api/v1/export"]["post"];
         let fields = &export["requestBody"]["content"]["application/json"]["schema"];
