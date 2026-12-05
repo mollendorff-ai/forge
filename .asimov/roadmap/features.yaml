@@ -78,6 +78,11 @@ backlog:
     why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES): calculated in src/receipts/mod.rs calls set_at_plan before apply_scenario, and refuses an uncertain model without ?plan before the scenario is applied, so a link with ?scenario=x is refused even when x sets every uncertain input. forge calculate --scenario x accepts that model (ADR-076, addendum of 2026-12-03: the scenario first, then what is left). Page 01 draws the order and names the item"
     acceptance: "A link's scenario is applied first and only what it leaves uncertain needs ?plan, as calculate_core does; a test with such a model and link; page 01's sentence follows (architecture lane)"
     model: "Sonnet 5.5, medium: an order of two calls, and the refusal's test"
+  - id: F-INSIGHTS-HELP-LINK
+    title: "studio/help.json's insights entry links to the guide page, not ADR-082"
+    why: "Filed 2026-12-05 by the manual lane (M-INSIGHTS-GUIDE-AGAIN): docs/guide/insights.md exists; the Analyze card's help links to ADR-082 until it did"
+    acceptance: "The help links to docs/guide/insights.md; Studio's tests pass"
+    model: "Sonnet 5.5, low: one link"
 done:
   - id: F-MCP-REFERENCE
     title: "forge mcp serves the skill's short models of each kind, for an agent with the server alone"
