@@ -10,12 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-C4-PAGES
-    title: "Draw the C4 diagrams, and workflow and activity diagrams beside the sequence diagrams"
-    why: "Asked by the maintainer 2026-12-04, after A-C4-DESIGN. The pages show flows mostly as sequence diagrams; how a model is calculated, simulated, refused for its uncertain inputs (the plan), how includes are read and a write-up is taken in are better shown as activity (flowchart) and state diagrams"
-    how: "Draw what A-C4-DESIGN outlined in ADR-087 (its decisions 1 to 6: notation, levels 1 to 3, where each diagram goes, the legend), each diagram checked once against its code, then mark ADR-087 and its index row built; the activity diagrams for calculate, simulate, the plan and its refusal, include resolution and the write-up input"
-    acceptance: "The C4 levels 1 to 3 and the activity diagrams are on the pages; make validate-docs and architecture_docs.rs pass"
-    model: "Sonnet 5.5, medium: writing, once the structure is decided"
   - id: A-AUDIT-REREAD
     title: "A fresh agent reads the finished pages against the code"
     why: "Asked by the maintainer 2026-12-04, last of the review: a second reader finds what the author missed"
@@ -30,6 +24,13 @@ backlog:
     model: "Sonnet 5.5, low: one line and one assertion"
 
 done:
+  - id: A-C4-PAGES
+    title: "Draw the C4 diagrams, and workflow and activity diagrams beside the sequence diagrams"
+    why: "Asked by the maintainer 2026-12-04, after A-C4-DESIGN. The pages show flows mostly as sequence diagrams; how a model is calculated, simulated, refused for its uncertain inputs (the plan), how includes are read and a write-up is taken in are better shown as activity (flowchart) and state diagrams"
+    how: "Draw what A-C4-DESIGN outlined in ADR-087 (its decisions 1 to 6: notation, levels 1 to 3, where each diagram goes, the legend), each diagram checked once against its code, then mark ADR-087 and its index row built; the activity diagrams for calculate, simulate, the plan and its refusal, include resolution and the write-up input"
+    acceptance: "The C4 levels 1 to 3 and the activity diagrams are on the pages; make validate-docs and architecture_docs.rs pass"
+    model: "Sonnet 5.5, medium: writing, once the structure is decided"
+    built: "2026-12-05: the seven C4 diagrams of ADR-087 as flowcharts in its classDefs, each rendered with check.mjs and read as a PNG: the legend (Reading the diagrams), level 1 and level 2 on page 00, replacing C4Context and C4Container (level 2 now has Studio's page, worker, offline cache and storage, and the one binary as a boundary); the engine on 01, replacing the layers flowchart; the command line, MCP (replacing its flowchart) and the browser on 06; REST on 08, a section of its own (Its components). Activity diagrams: what calculate does (01), how a write-up's links are read (01), how includes are resolved (02), a simulation step by step and the plan with its refusal (09). ADR-087's status and its index row say built; the README says the C4 diagrams are flowcharts with the legend in 00. Each element checked against the code. Filed: E-INCLUDE-DIAMOND (a file two includes reach is refused as circular when it includes a file of its own, run), F-WRITE-UP-SCENARIO-PLAN (a write-up's link sets the plan before its scenario), E-SESSIONS-CLOSURE-COVERAGE (the lesson for docs/SESSIONS.md, which is the engine lane's)"
   - id: A-C4-DESIGN
     title: "Decide the C4 set: level 1, the surfaces at level 2, a level 3 for each surface"
     why: "Asked by the maintainer 2026-12-04: page 00 has a C4 level 1 (system context) and level 2 (containers), page 01 the components, and no level 3 for each surface. Level 1 is Forge among its users and the systems it reads and writes; level 2 the surfaces (command line, MCP, REST, forge-wasm and Studio) around the one engine they share; level 3 what each surface adds (its commands, tools, routes or bindings) and the engine's components"

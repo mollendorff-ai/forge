@@ -1,49 +1,59 @@
 # 01 - Components
 
-The modules inside the engine crate (`mollendorff-forge`, in `src/`), what each owns, which may call which, and the one pattern that ties the four front ends to them. This is level 3 of the C4 model; [00 - Overview](00-OVERVIEW.md) has levels 1 and 2.
+The modules inside the engine crate (`mollendorff-forge`, in `src/`), what each owns, which may call which, and the one pattern that ties the four front ends to them. This is the engine's level 3 of the C4 model, drawn once; [00 - Overview](00-OVERVIEW.md) has levels 1 and 2 and the legend, and each surface's level 3, with the engine as one box, is in [06](06-INTERFACES.md) and [08](08-API-SERVER-ARCHITECTURE.md#its-components) (ADR-087).
 
 ## The layers
 
 ```mermaid
 flowchart TB
-    subgraph doors["Front ends"]
-        direction LR
-        cli["cli<br/>args, run, console"]
-        mcp["mcp<br/>server, tools"]
-        api["api<br/>server, handlers"]
-        wasm["forge-wasm<br/>(its own crate)"]
+    surfaces["<b>forge, forge mcp, forge serve, Forge worker</b><br/>[Containers, see 06 and 08]<br/>the four surfaces"]:::container
+    embed(["<b>Rust developer's program</b><br/>[Person]<br/>embeds the crate"]):::person
+
+    subgraph engineb["Engine library [Container: Rust crate mollendorff-forge]"]
+        cores["<b>Cores</b><br/>[Component: *_core in src/cli/commands/]<br/>one per command on a model;<br/>a result that derives Serialize, nothing printed"]:::component
+        support["<b>Surface support</b><br/>[Component: receipts, inline_model, path_root; feature cli]<br/>a write-up's links, a model sent as text,<br/>a root to stay inside; not in the worker"]:::component
+        analyses["<b>Analysis engines</b><br/>[Component: monte_carlo, scenarios, tornado, decision_trees,<br/>real_options, bootstrap, bayesian, games]<br/>recalculate the model, or work on a section of their own"]:::component
+        excel["<b>Excel</b><br/>[Component: src/excel/, feature excel]<br/>export and import"]:::component
+        writer["<b>Writer</b><br/>[Component: src/writer/]<br/>results back into the file, comments kept"]:::component
+        editm["<b>Edit</b><br/>[Component: src/edit/]<br/>changes to the model's text (edit_files)"]:::component
+        parser["<b>Parser</b><br/>[Component: src/parser/, parse_model; memory.rs]<br/>YAML to ParsedModel: schema, includes, documents,<br/>periods, expect:, decision:; from disk or memory"]:::component
+        calc["<b>Calculator</b><br/>[Component: src/core/, ArrayCalculator]<br/>the order, each formula, Excel's rounding"]:::component
+        functions["<b>Functions</b><br/>[Component: src/functions/]<br/>the registry: name, kind, evaluation"]:::component
+        types["<b>Types</b><br/>[Component: src/types/]<br/>ParsedModel, tables, variables"]:::component
     end
 
-    cores["cli::commands<br/>one *_core function per command:<br/>calculate_core, simulate_core, game_core, ..."]
+    files[("<b>Model files</b><br/>[External]")]:::external
 
-    analyses["Analysis engines<br/>monte_carlo · scenarios · tornado · decision_trees<br/>real_options · bootstrap · bayesian · games"]
-
-    subgraph engine["Model engine"]
-        parser["parser<br/>YAML to ParsedModel"]
-        writer["writer<br/>results into the file"]
-        editm["edit<br/>changes to the model text"]
-        excel["excel<br/>export, import"]
-        calc["core::array_calculator<br/>order, formulas, evaluator"]
-        functions["functions<br/>the registry"]
-        types["types<br/>ParsedModel, Table, Variable"]
-    end
-
-    doors --> cores
-    cores --> analyses
-    cores --> parser
-    cores --> writer
-    cores --> editm
-    editm --> parser
-    cores --> excel
-    cores --> functions
-    analyses --> calc
-    excel --> calc
-    writer --> parser
-    parser --> types
-    calc --> types
+    surfaces -- "calls the cores<br/>[in process]" --> cores
+    surfaces -- "write-ups, inline models, the root<br/>[in process; not the worker]" --> support
+    embed -- "calls the cores<br/>[Rust]" --> cores
+    support -- "reads each model<br/>a link names" --> parser
+    support -- "calculates it<br/>in memory" --> calc
+    cores -- "reads the model" --> parser
+    cores -- "writes the results" --> writer
+    cores -- "edits the text" --> editm
+    cores -- "exports, imports" --> excel
+    cores -- "lists the functions" --> functions
+    cores -- "runs an analysis" --> analyses
+    analyses -- "calculates again,<br/>an input moved" --> calc
+    excel -- "calculates" --> calc
+    writer -- "reads the file back" --> parser
+    editm -- "reads the edit back" --> parser
+    parser -- "builds" --> types
+    calc -- "reads, fills" --> types
+    parser -- "reads<br/>[file system, or memory in the worker]" --> files
+    writer -- "writes the results<br/>[file system]" --> files
+    cores -- "writes an edit's text<br/>[file system]" --> files
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+    classDef boundary fill:none,stroke:#888,stroke-dasharray:5 5
+    class engineb boundary
 ```
 
-Arrows point from caller to callee. Every layer also uses `error` (`ForgeError`) and `core::precision`; MCP and REST use `inline_model` and `path_root`. The rules that keep this shape:
+Arrows point from caller to callee. Every component also uses `error` (`ForgeError`) and `core::precision`, drawn by none; the command line, MCP and REST use the surface support (`receipts`, `inline_model`, `path_root`), which is under the `cli` feature, so the worker has none of it. The rules that keep this shape:
 
 - **Each command on a model has a core.** `calculate_core`, `simulate_core`, `game_core` and the others in `src/cli/commands/` take arguments and return a value (`CalculationResult`, `SimulationResult`, ...) that derives `Serialize`. A core prints nothing. The commands that serve no other door have none: `upgrade`, `update` and `watch` print as they work.
 - **MCP, REST and forge-wasm call the core, never the engine directly.** They turn a request into arguments, call the `*_core` function, and turn its result into JSON, so the three give the same answer for the same model. Two exceptions, both in forge-wasm: `edit` calls `edit_files` (`src/edit/`), which `edit_core` wraps for the other doors, and Studio's `model` reads the model with `parse_model` and gives its structure, which no other door has.
@@ -77,6 +87,45 @@ sequenceDiagram
     Core-->>WASM: CalculationResult, as {"ok": ...}
 ```
 
+What `calculate_core` and `calculate_plan_core` do (`src/cli/commands/mod.rs`, `plan.rs`), whichever door called them:
+
+```mermaid
+flowchart TB
+    start(["calculate(path, dry_run, scenario, plan)"])
+    parse["parse_model<br/>(02: the file, its documents, its includes)"]
+    perr(["the parser's error"])
+    read["model_read: what the file holds,<br/>before anything changes it"]
+    hasscen{"a scenario?"}
+    scen["apply_scenario: its overrides,<br/>an uncertain input it sets fixed"]
+    serr(["refused: no such scenario"])
+    hasplan{"plan?"}
+    atplan["set_at_plan: each MC.* input left<br/>at its plan figure (09); dry run"]
+    uncertain{"an MC.* input left?<br/>(uncertain_inputs)"}
+    refused(["refused: run forge simulate,<br/>or calculate --plan;<br/>under a scenario, it names it"])
+    calc["ArrayCalculator::calculate_all (03)<br/>with the unit warnings"]
+    cerr(["one report of every cell that failed"])
+    expect["the expectations checked:<br/>the scenario's expect:, or the file's (ADR-074)"]
+    summary["each table and scalar, to 15 digits,<br/>with its format:"]
+    write{"dry run, a scenario,<br/>or the plan?"}
+    writer["write_calculated_results:<br/>the results into the file (02)"]
+    done(["CalculationResult"])
+
+    start --> parse
+    parse -- fails --> perr
+    parse --> read --> hasscen
+    hasscen -- yes --> scen --> hasplan
+    scen -- fails --> serr
+    hasscen -- no --> hasplan
+    hasplan -- yes --> atplan --> calc
+    hasplan -- no --> uncertain
+    uncertain -- yes --> refused
+    uncertain -- no --> calc
+    calc -- a cell fails --> cerr
+    calc --> expect --> summary --> write
+    write -- no --> writer --> done
+    write -- yes --> done
+```
+
 Three mechanisms make a path-based core work from every door:
 
 | Door | How the model reaches the core | Code |
@@ -102,6 +151,41 @@ flowchart LR
     read --> out
     out -.->|"stale numbers, stale Studio links"| cli
 ```
+
+Each link, in `read_write_up_with` (`src/receipts/mod.rs`):
+
+```mermaid
+flowchart TB
+    start(["a write-up: markdown, or a .md file"])
+    links["receipts: every link [number](model.yaml#name),<br/>with ?scenario= and ?plan"]
+    next{"another link?"}
+    run{"this model, scenario and plan<br/>already calculated?"}
+    locate["locate the model from the write-up's folder<br/>(inside --root for MCP and REST)"]
+    parse["parse_model, then set_at_plan"]
+    uncertain{"an uncertain input,<br/>and no ?plan?"}
+    refuse["this link: refused, add ?plan"]
+    scen["apply the link's scenario"]
+    calc["ArrayCalculator::calculate_all,<br/>in memory"]
+    result["the result the link names,<br/>found as expect: finds it"]
+    format["written in the number's own shape<br/>(digits, thousands, %), or its format: for ?"]
+    reason["this link: the reason it has no number"]
+    studio["each model's Studio link checked against<br/>the model as it is; added with --studio-link"]
+    out(["WriteUp: each receipt, Forge's number or a reason;<br/>the text with Forge's numbers"])
+
+    start --> links --> next
+    next -- yes --> run
+    run -- yes --> result
+    run -- no --> locate --> parse --> uncertain
+    uncertain -- yes --> refuse --> reason
+    uncertain -- no --> scen --> calc --> result
+    locate & parse & calc -- fails --> reason
+    result --> format --> next
+    result -- "no such number" --> reason
+    reason --> next
+    next -- no --> studio --> out
+```
+
+A link's model is set at plan before its scenario is applied, so an uncertain model is refused without `?plan` even under a scenario that sets every uncertain input, which `calculate --scenario` accepts (ADR-076, addendum of 2026-12-03; filed for the features lane, F-WRITE-UP-SCENARIO-PLAN).
 
 - **Each model is calculated in memory and never written.** `read_write_up_with` (`src/receipts/mod.rs`), given how to find each model (inside `--root` for MCP and REST; `read_write_up` is it with no limit, for the command line), finds the receipts, reads each model a link names from the write-up's folder (once for each scenario, at plan when the link says `?plan`), and writes each result in the number's own format. Only the write-up's text changes. `calculate` writes it, with `--dry-run` printing the changes only, and `--studio-link` adds Forge Studio links to it (`write_up::calculate_adding_links`, refused for a model); `validate` fails when a number differs, or when a Studio link no longer carries its model (`src/receipts/studio.rs`).
 - **The MCP tools and REST share one function.** `write_up_in` (`src/mcp/server/write_ups.rs`) takes `markdown` or a `.md` `file_path` and refuses whatever else the request carries for a model beside it (`content` and `includes`, and calculate's `scenario` and `plan`), since each link says its own; with `--root`, the write-up and every model a link names must be inside it. REST's `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), so they route a write-up to that function and answer what the MCP tool answers in `data`.

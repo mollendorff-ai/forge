@@ -1,6 +1,6 @@
 # ADR-087: The C4 Diagrams: Four Surfaces Around One Engine, Each Drawn to Level 3
 
-**Status:** Accepted (2026-12-04) by the architecture lane, as the design roadmap A-C4-PAGES draws from; the maintainer may revise it. The diagrams are not yet built (A-C4-PAGES)
+**Status:** Accepted (2026-12-04) by the architecture lane, as the design roadmap A-C4-PAGES draws from; the maintainer may revise it. Built 2026-12-05 (A-C4-PAGES): the seven diagrams of section 5 and the legend are on pages 00, 01, 06 and 08
 **Date:** 2026-12-04
 **Decided by:** the maintainer asked for the C4 levels 1 to 3, with a level 3 for each surface and the engine drawn once (roadmap A-C4-DESIGN, 2026-12-04); the boundaries and the notation are Claude's, in a session configured for Opus 5.5
 **For:** roadmap A-C4-DESIGN and A-C4-PAGES. It changes no decision of ADR-047 (one core under every surface), ADR-055 (forge-wasm) or ADR-081 (every tool over REST): it draws them
