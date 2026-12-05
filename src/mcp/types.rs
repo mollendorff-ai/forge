@@ -367,6 +367,9 @@ pub struct BayesianRequest {
 pub struct SchemaRequest {
     /// Schema version: 'v1' (scalar-only) or 'v5' (full). Omit to list available versions.
     pub version: Option<String>,
+    /// true: a 2 KB summary (sections, keys, how a formula is written), not the schema
+    #[serde(default)]
+    pub summary: bool,
 }
 
 /// Parameters for the `forge_functions` tool.
