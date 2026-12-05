@@ -1,0 +1,3 @@
+### Changed
+
+- **The commonest errors of a first model show the line that is right.** A model with no `_forge_version` is told to add `_forge_version: "5.1.0"` as its first line; a table whose columns differ in length is given the short column as it should be written (`b: [1, 2, 0]`, the 0 to be replaced by the value it should have); and `forge calculate` of a model with `MC.*` inputs names the file in the `forge simulate` and `forge calculate --plan` commands it suggests. A bare formula in a group of scalars and a section that needs a later format already said the line; both are now held by a test that writes it in and calculates.

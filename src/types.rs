@@ -28,6 +28,36 @@ pub enum ColumnValue {
 }
 
 impl ColumnValue {
+    /// How to give this column `rows` values, as the message of a table whose
+    /// columns differ in length says it: the numbers it has, cut or filled up
+    /// with 0 (a place for the value not yet given), written as it goes in
+    /// the file; or the other columns given as many as it has.
+    #[must_use]
+    pub fn same_length_as(&self, name: &str, rows: usize) -> String {
+        let own = self.len();
+        let others = format!("give the other columns {own} values");
+        let Self::Number(values) = self else {
+            return format!("Give `{name}` {rows} values, or {others}");
+        };
+        let key = if name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            name.to_string()
+        } else {
+            format!("\"{name}\"")
+        };
+        let shown: Vec<String> = (0..rows)
+            .map(|row| values.get(row).copied().unwrap_or(0.0).to_string())
+            .collect();
+        let zero = if own < rows {
+            " (replace the 0 with the value it should have)"
+        } else {
+            ""
+        };
+        format!(
+            "Write it as `{key}: [{}]`{zero}, or {others}",
+            shown.join(", ")
+        )
+    }
+
     /// Get the length of the array
     #[must_use]
     pub const fn len(&self) -> usize {
@@ -214,10 +244,11 @@ impl Table {
         for (name, column) in &self.columns {
             if column.len() != row_count {
                 return Err(format!(
-                    "Column '{}' has {} rows, expected {} rows",
+                    "Column '{}' has {} rows, expected {} rows. {}",
                     name,
                     column.len(),
-                    row_count
+                    row_count,
+                    column.values.same_length_as(name, row_count)
                 ));
             }
         }
@@ -679,6 +710,28 @@ pub fn parse_row_input_name(name: &str) -> Option<(&str, &str, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A column of numbers is shown cut or filled up with 0; any other, in words
+    #[test]
+    fn a_column_says_how_to_give_it_as_many_values_as_the_others() {
+        let numbers = ColumnValue::Number(vec![1.0, 2.5]);
+        assert_eq!(
+            numbers.same_length_as("b", 3),
+            "Write it as `b: [1, 2.5, 0]` (replace the 0 with the value it should have), or give the other columns 2 values"
+        );
+        assert_eq!(
+            ColumnValue::Number(vec![1.0, 2.0, 3.0]).same_length_as("b", 2),
+            "Write it as `b: [1, 2]`, or give the other columns 3 values"
+        );
+        assert_eq!(
+            ColumnValue::Number(vec![1.0]).same_length_as("unit cost", 2),
+            "Write it as `\"unit cost\": [1, 0]` (replace the 0 with the value it should have), or give the other columns 1 values"
+        );
+        assert_eq!(
+            ColumnValue::Text(vec!["x".to_string()]).same_length_as("name", 2),
+            "Give `name` 2 values, or give the other columns 1 values"
+        );
+    }
 
     /// The texts of a column of text, and none of a column of numbers
     #[test]
