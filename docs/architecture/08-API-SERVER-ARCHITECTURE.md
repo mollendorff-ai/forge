@@ -23,7 +23,7 @@ flowchart TB
     subgraph restb["forge serve [Container: Rust, axum, tokio]"]
         serve["<b>serve</b><br/>[Component: src/api/mod.rs]<br/>the tokio runtime; run_api_server"]:::component
         config["<b>Configuration</b><br/>[Component: ApiConfig in src/api/server.rs]<br/>refuses an empty token, a host other than this<br/>machine without a token, CORS *, a bad origin,<br/>a root that is not a folder"]:::component
-        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit;<br/>serve_until binds the address"]:::component
+        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit,<br/>a panic answered 500;<br/>serve_until binds the address"]:::component
         handlers["<b>Own handlers</b><br/>[Component: src/api/handlers.rs]<br/>/, /health, /version; validate, calculate,<br/>audit, export, import (ADR-081)"]:::component
         toolroutes["<b>Tool routes</b><br/>[Component: src/api/tools.rs, routes, answer]<br/>POST /api/v1/&lt;tool&gt; for every other tool:<br/>the raw body on a blocking thread"]:::component
         openapi["<b>OpenAPI document</b><br/>[Component: src/api/tools.rs, openapi]<br/>GET /api/v1/openapi.json,<br/>built at start from the tools' schemas"]:::component
@@ -114,6 +114,8 @@ For the five own endpoints, a model that fails to validate, calculate, export or
 | `415`, `400`, `422` | axum's `Json`: no `Content-Type: application/json`, JSON that does not parse, JSON that is not the request's shape | axum's message, as text |
 | `413` | axum's default body limit, 2 MB, on every endpoint that reads a body (`Json` and the tools' `Bytes` alike) | axum's message, as text |
 | `404`, `405` | axum's router: no such path, or not its method | empty |
+
+A request that panics, at any endpoint, ends alone and the server goes on serving (ADR-089): tower-http's `CatchPanicLayer`, the outermost layer but CORS, answers **`500`** with the envelope, `success: false` and `error` that says the request stopped on a bug in Forge, with the panic's message and where to report it (`stopped` in `src/api/server.rs`). A tool runs on a blocking thread (`off_thread` in `src/api/tools.rs`), and its panic is resumed on the request's task, so the layer reads the panic's own message.
 
 ## The OpenAPI document
 
