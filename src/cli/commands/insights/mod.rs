@@ -323,7 +323,7 @@ impl<'a> Run<'a> {
 fn file_insights(file: &Path, mut model: ParsedModel) -> Insights {
     let mut run = Run::new(file);
     let text = parser::read_model_text(file).unwrap_or_default();
-    let yaml: yaml_serde::Value = parser::read_yaml(&text).unwrap_or_default();
+    let yaml: yaml_serde::Value = parser::read_sections(&text).unwrap_or_default();
     run.ranges = sweep::written(&yaml, &model);
     let mut findings = Vec::new();
     match super::plan::set_at_plan(&mut model) {

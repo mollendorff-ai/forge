@@ -91,6 +91,8 @@ flowchart TB
     model["parse_model, the scenario applied,<br/>the outputs expanded (a column's rows)"]
     dists["parse_distributions_from_model:<br/>each MC.* input of the model and its includes"]
     derr(["refused: a distribution that does not parse"])
+    merr(["refused: a model that does not parse,<br/>no such scenario, an output that names nothing"])
+    correrr(["refused: a correlation that is not one"])
     draw["sample_inputs, in name order:<br/>uniform draws (Latin hypercube or Monte Carlo, seeded),<br/>correlated by a Gaussian copula, through each inverse CDF"]
     iter{"another iteration?"}
     eval["evaluate_iteration: a copy of the model,<br/>set_input for each draw, calculate_all<br/>with one CalcPlan"]
@@ -104,8 +106,10 @@ flowchart TB
     start --> config
     config -- fails --> cfgerr
     config --> model --> dists
+    model -- fails --> merr
     dists -- fails --> derr
     dists --> draw --> iter
+    draw -- fails --> correrr
     iter -- yes --> eval
     eval -- fails --> ierr
     eval --> iter
@@ -143,6 +147,8 @@ flowchart TB
     plan -- yes --> planof --> set --> atplan
     plan -- no --> refused
 ```
+
+`forge scenarios --plan` is the one command that takes the other order: it sets the plan first (`at_plan_or_refused`, `src/cli/commands/prediction/scenarios.rs`), then the scenario engine applies each scenario over it; a scenario's number replaces the plan's, so the answer is the same.
 
 `forge simulate` reads the same walk and draws each input instead; its value at plan is `plan_of`'s figures, so the plan is one rule everywhere.
 

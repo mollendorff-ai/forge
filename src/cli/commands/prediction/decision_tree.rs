@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 fn read_tree(file: &Path) -> ForgeResult<DecisionTreeConfig> {
     let yaml_content = parser::read_model_text(file)?;
 
-    let value: yaml_serde::Value = parser::read_yaml(&yaml_content)
+    let value: yaml_serde::Value = parser::read_sections(&yaml_content)
         .map_err(|e| ForgeError::Validation(format!("YAML parse error: {e}")))?;
 
     value.get("decision_tree").map_or_else(

@@ -35,8 +35,10 @@ exclude = [
     "Makefile",
     "*.md",
     "!README.md",
+    "!skills/forge-modelling/references/yaml.md",
 ]
-# Note: examples/ is included because src/cli/commands/examples.rs uses include_str!()
+# Note: examples/ is included because src/cli/commands/examples.rs uses include_str!(),
+# and so is the skill's reference (forge_examples name=reference)
 
 # Main binary (204 functions, all features)
 # Build: cargo build --release
