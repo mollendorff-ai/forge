@@ -545,7 +545,12 @@ fn print_model_read(c: &mut Console<'_>, read: &results::ModelRead) {
 fn name_the_file(error: ForgeError, file: &Path) -> ForgeError {
     match error {
         ForgeError::Validation(text) if text.contains("MC.* distributions") => {
-            let file = file.display();
+            let shown = file.display().to_string();
+            let file = if shown.contains(char::is_whitespace) {
+                format!("\"{shown}\"")
+            } else {
+                shown
+            };
             ForgeError::Validation(
                 text.replace("`forge simulate`", &format!("`forge simulate {file}`"))
                     .replace(
@@ -744,6 +749,17 @@ mod calculate_tests {
         assert!(
             err.contains(&format!("`forge calculate --plan {name}`")),
             "{err}"
+        );
+    }
+
+    #[test]
+    fn a_path_with_a_space_is_quoted_in_the_commands_it_is_given_to() {
+        let refused =
+            ForgeError::Validation("x use MC.* distributions: run `forge simulate`".into());
+        let named = name_the_file(refused, Path::new("my models/a.yaml")).to_string();
+        assert!(
+            named.contains("`forge simulate \"my models/a.yaml\"`"),
+            "{named}"
         );
     }
 

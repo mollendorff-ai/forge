@@ -371,7 +371,7 @@ mod tests {
             valid(&unequal),
             Err(
                 "Table 't': Column 'b' has 1 rows, expected 2 rows. Write it as `b: [1, 0]` \
-                 (a 0 is a value not yet given), or cut the other columns to 1 values"
+                 (replace the 0 with the value it should have), or give the other columns 1 values"
                     .to_string()
             )
         );

@@ -130,7 +130,7 @@ months:
 
 ```text
 $ forge calculate bagel.yaml --dry-run
-Error: Formula evaluation error: Table 'months': Column 'season' has 11 rows, expected 12 rows. Write it as `season: [0.85, 1.25, 0.8, 0.8, 0.9, 0.95, 1.05, 1.15, 1.25, 1.25, 1.05, 0]` (a 0 is a value not yet given), or cut the other columns to 11 values
+Error: Formula evaluation error: Table 'months': Column 'season' has 11 rows, expected 12 rows. Write it as `season: [0.85, 1.25, 0.8, 0.8, 0.9, 0.95, 1.05, 1.15, 1.25, 1.25, 1.05, 0]` (replace the 0 with the value it should have), or give the other columns 11 values
 ```
 
 Put it back before you go on.
