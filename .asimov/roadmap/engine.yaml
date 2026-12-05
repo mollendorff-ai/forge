@@ -39,6 +39,12 @@ backlog:
     why: "Found 2026-12-05 by the review of E-MULTIDOC-UPGRADE: split_yaml_documents and detect_multi_document (src/parser/multi_doc.rs), and documents_of in forge upgrade, trim each line and split on ---, so a description written `notes: |` with a line `  ---` in it is split there, and the halves fail to parse as documents no one wrote. YAML's document marker is --- at column 0"
     acceptance: "Only an unindented --- (or --- followed by a space) separates documents, in the parse and in forge upgrade; a test with --- inside a block scalar"
     model: "Sonnet 5.5, low: one rule in two places, and a test"
+  - id: E-RELEASE-SCHEMA-SUMMARY
+    title: "Release forge schema --summary: the README tells every new user to run it, and the released binary refuses it"
+    why: "Found 2026-12-05 by the manual lane (M-AGENT-OTHER-MODEL): a Grok agent that installed Forge with install.sh got v10.0.0-rc.41, and forge schema --summary answered error: unexpected argument '--summary' found. F-SCHEMA-SUMMARY was merged after rc.41 was built, and M-SCHEMA-SUMMARY-DOCS (README.md, docs/guide/ai.md, docs/MCP.md, skills/forge-modelling/references/yaml.md) already says to read it first, before a first model. The same is likely of forge_examples name=reference (F-MCP-REFERENCE) and forge examples listing examples/questions"
+    how: "Make the next release candidate (docs/MAINTAINING.md); then install.sh gives a forge whose schema --summary runs"
+    acceptance: "The newest release's forge schema --summary prints the summary"
+    model: "Sonnet 5.5, low: a release by its checklist"
 done:
   - id: E-MULTIDOC-UPGRADE
     title: "forge upgrade raises a file of several YAML documents"
