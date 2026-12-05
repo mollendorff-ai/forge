@@ -48,7 +48,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_examples",
-        description = "Get runnable YAML examples for all Forge capabilities. Use without a name to list available examples, or specify a name to get the full YAML content. `starter` is a first model to start from."
+        description = "Runnable YAML examples of every Forge capability: no name lists them, a name gives its YAML. `reference`: a short model of each kind of question, to read before a first model; `starter`: a first model."
     )]
     pub(super) fn examples(Parameters(req): Parameters<ExamplesRequest>) -> Result<String, String> {
         examples_core(req.name.as_deref())
@@ -167,6 +167,23 @@ mod tests {
         assert!(parsed["content"]
             .as_str()
             .is_some_and(|c| c.contains("monte_carlo")));
+    }
+
+    /// An agent with the server alone reads the skill's reference over the tool
+    #[test]
+    fn forge_examples_serves_the_reference_and_the_instructions_say_to_read_it() {
+        let text = ok_text(ForgeMcpServer::examples(Parameters(ExamplesRequest {
+            name: Some("reference".into()),
+        })));
+        let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let file = std::fs::read_to_string("skills/forge-modelling/references/yaml.md").unwrap();
+        assert_eq!(parsed["content"], file.as_str());
+        let info = rmcp::ServerHandler::get_info(&ForgeMcpServer::new());
+        let instructions = info.instructions.unwrap_or_default();
+        assert!(
+            instructions.contains("forge_examples name=reference"),
+            "{instructions}"
+        );
     }
 
     #[test]
