@@ -156,7 +156,8 @@ case ":$PATH:" in
     *":$install_dir:"*) run="forge" ;;
     *)
         run="$install_dir/forge"
-        say "$install_dir is not on your PATH: run $run, or add it to PATH"
+        say "$install_dir is not on your PATH. Run it as $run, or put it on the PATH of this shell:"
+        say "  export PATH=\"$install_dir:\$PATH\""
         ;;
 esac
 if [ -n "$examples" ]; then
