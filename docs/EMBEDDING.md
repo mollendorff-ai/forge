@@ -50,7 +50,7 @@ This is the example of the crate's own documentation, which `cargo test --doc` r
 
 - `parse_model(path)` reads a file, and its `_includes` from the disk. `parse_model_text` takes the text of each included file in the map, by the path the model writes.
 - `ParsedModel` holds `scalars` and `tables`; after `calculate_all` each `Variable` has its `value`. A table's columns are in `tables`.
-- Each command's core function (`calculate_core`, `simulate_core`, ...) in `mollendorff_forge::cli` takes a path or text and returns a result that is `Serialize`, and prints nothing. Use these, not the printing functions, to get what a command prints as data. [10 - Extending Forge](architecture/10-EXTENDING-FORGE.md#add-a-command) explains why each command has one.
+- Each command's core function (`calculate_core`, `simulate_core`, ...) in `mollendorff_forge::cli` takes a path and returns a result that is `Serialize`, and prints nothing; inside `parser::with_files_in_memory` the path names a file held in memory, and `parse_model_text` reads a model from text. Use these, not the printing functions, to get what a command prints as data. [10 - Extending Forge](architecture/10-EXTENDING-FORGE.md#add-a-command) explains why each command has one.
 - The engine catches no panic (ADR-089): a bug panics where it is met. A server of your own that calls the cores catches at its edge, once for each request, as `forge serve` and `forge mcp` do (`catch_unwind` around the call, with `panic = "unwind"` in your release profile), and answers that request with an error.
 - [STABILITY.md](STABILITY.md) promises the model format and the commands, not the library's Rust API: pin the version.
 
@@ -68,7 +68,7 @@ curl -X POST http://127.0.0.1:8080/api/v1/calculate \
   -d '{"content": "_forge_version: \"5.1.0\"\nplan:\n  price: 40\n  units: 120\n  revenue: {formula: \"=plan.price * plan.units\"}\n", "dry_run": true}'
 ```
 
-The answer, here without its `request_id`:
+The answer's main fields (it also has `request_id`, `file_path` and `message`, and `result` its `tables`, `unit_warnings`, `file_updated` and `dry_run`):
 
 ```json
 {"success": true, "data": {"calculated": true, "dry_run": true, "result": {"scalars": {"plan.price": 40.0, "plan.revenue": 4800.0, "plan.units": 120.0}}}}
@@ -78,7 +78,7 @@ Every answer of the five has HTTP status 200 and `success: true` when the reques
 
 ## In a browser
 
-`forge-wasm` is the engine built for `wasm32-unknown-unknown`, with one function, `call(tool, request)`, that takes and returns JSON text; it runs inside the page's tab and sends nothing anywhere. [forge-wasm/README.md](../forge-wasm/README.md) lists every tool with its arguments and says how to build it:
+`forge-wasm` is the engine built for `wasm32-unknown-unknown`, with one function, `call(tool, request)`, that takes and returns JSON text; it runs inside the page's tab and sends nothing anywhere. [forge-wasm/README.md](../forge-wasm/README.md) lists its tools with their arguments and says how to build it:
 
 ```bash
 cargo build -p forge-wasm --profile wasm --target wasm32-unknown-unknown

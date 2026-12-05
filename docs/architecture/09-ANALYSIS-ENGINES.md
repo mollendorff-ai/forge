@@ -2,7 +2,7 @@
 
 What Forge does beyond calculating a model once: simulation, scenarios, sensitivity, searches, decision trees, real options, bootstrap, Bayesian networks and games. Each has a module (or a command) of its own, and the decision behind it is an ADR. ADR-050 keeps all of them supported.
 
-## Two kinds of engine
+## Three kinds of engine
 
 ```mermaid
 flowchart TB
@@ -16,13 +16,13 @@ flowchart TB
     end
     subgraph inside["Inside the calculation"]
         game["games: a game is a cell<br/>of the order (forge game,<br/>and every calculate)"]
+        bn["bayesian_network: a cell<br/>of the order (forge bayesian,<br/>and every calculate)"]
     end
     subgraph section["Section engines"]
         direction LR
         dt["forge decision-tree<br/>decision_trees"]
         ro["forge real-options<br/>real_options"]
         bs["forge bootstrap<br/>bootstrap"]
-        bn["forge bayesian<br/>bayesian"]
     end
     calc[["ArrayCalculator"]]
     recalc --> calc
@@ -33,10 +33,10 @@ flowchart TB
 | Kind | Reads | Numbers come from | Example |
 | --- | --- | --- | --- |
 | **Recalculating** | The whole model, through `parse_model`, and its own section (`monte_carlo:`, `tornado:`, `scenarios:`) | Calculating the model with some inputs changed: `ParsedModel::override_scalar` or `set_input`, then `ArrayCalculator` | `forge tornado` moves each input to its low and high value and calculates `year.profit` each time |
-| **Inside the calculation** | `games:`, whose payoff cells are formulas over the model | The game is one cell of the order; its results are scalars later formulas read ([04](04-DEPENDENCY-RESOLUTION.md#games)) | `price_war.equilibrium_1.lune.payoff` |
+| **Inside the calculation** | `games:`, whose payoff cells are formulas over the model, and `bayesian_network:`, whose probabilities may be | The game, or the network, is one cell of the order; its results are scalars later formulas read ([04](04-DEPENDENCY-RESOLUTION.md#games)) | `price_war.equilibrium_1.lune.payoff` |
 | **Section** | Only its own top-level section, deserialized into a config struct | The numbers written in that section | `forge decision-tree` reads `decision_tree:`'s nodes and values |
 
-Most section engines do not read the model's formulas: a value in a decision tree is a number, not `=year.profit`. The Bayesian network is the exception (ADR-074): a prior or a table entry may be a formula over the model's scalars, and its named queries' posteriors are scalars later formulas read, so it is a cell of the calculation as a game is ([04](04-DEPENDENCY-RESOLUTION.md#bayesian-networks)); `forge bayesian --scenario` works it out under a scenario. For the other section engines, a test can tie the two: `decision_tree.rs`'s tests calculate the model and check that the tree's written values are its results.
+A section engine does not read the model's formulas: a value in a decision tree is a number, not `=year.profit`. The Bayesian network has a section and an engine of its own too (`src/bayesian/`), but is not one of them (ADR-074): a prior or a table entry may be a formula over the model's scalars, and its named queries' posteriors are scalars later formulas read, so it is a cell of the calculation as a game is ([04](04-DEPENDENCY-RESOLUTION.md#bayesian-networks)); `forge bayesian --scenario` works it out under a scenario. For the other section engines, a test can tie the two: `decision_tree.rs`'s tests calculate the model and check that the tree's written values are its results.
 
 ## A recalculating engine: Monte Carlo
 
@@ -156,7 +156,7 @@ The other recalculating engines are simpler versions of the same loop:
 
 | Command | Loop | Module | Decision |
 | --- | --- | --- | --- |
-| `forge scenarios`, `compare`, `calculate --scenario` | Each scenario's overrides applied, the model calculated; probabilities weigh the results | `src/scenarios/`, `src/cli/commands/prediction/scenarios.rs`, `compare.rs` | ADR-018, ADR-067, ADR-074 |
+| `forge scenarios`, `compare`, `calculate --scenario` | Each scenario's overrides applied, the model calculated; probabilities weigh the results | `src/scenarios/`, `src/cli/commands/prediction/scenarios.rs`, `src/cli/commands/compare.rs` | ADR-018, ADR-067, ADR-074 |
 | `forge tornado` | Each input at its low and its high value, alone | `src/tornado/` | ADR-021 |
 | `forge sensitivity` | An output for each value of one input, or a table for two | `src/cli/commands/analysis/sensitivity.rs` | |
 | `forge goal-seek`, `break-even` | Bisection on one input until the output reaches the target (`calculate_scalar`) | `src/cli/commands/analysis/goal_seek.rs` | |
@@ -170,7 +170,7 @@ A model with a `decision:` section (format 5.7.0, ADR-083) names two to twenty o
 
 - **The options share their draws.** `on_draws` (`src/cli/commands/simulate/decision.rs`) does not sample again: it calculates each option at every draw the simulation made, from `SimulationResult::input_samples`, through `evaluate_iteration` with `ParsedModel::with_option` (`set_choice` refuses an uncertain input as an option's). An option that sets nothing reuses the simulation's own samples. Every option, and a run with correlations, sees the same draws, so a difference between options is not sampling noise. These calculations use `calculate_outputs` ([03](03-FORMULA-EVALUATION.md#one-calculation)), so a formula the objective does not read cannot fail an option.
 - **The arithmetic is apart from the model.** `decide` in `src/monte_carlo/decision.rs` takes the objective's draws for each option and each input's draws, and gives `DecisionFigures`: each option's mean and share, the best (a tie goes to the option written first), the runner-up's difference with its standard error, EVPI, and each input's value (`InputValue`) by cross-fitted groups: in 20 blocks of the ranked draws, or grouped by value when an input takes at most 20 values. Like the engine, it does not know the calculator.
-- **Which inputs are valued.** `uncertain_inputs` sorts them into those valued, those worth 0 without being valued (the objective does not read them and no `correlations:` chain joins them to one it does: `not_read`) and the uncertain columns, which are not valued (`not_checked`).
+- **Which inputs are valued.** `uncertain_inputs` of `simulate/decision.rs` (not the walk of the same name in `src/monte_carlo/uncertain.rs`) sorts them into those valued, those worth 0 without being valued (the objective does not read them and no `correlations:` chain joins them to one it does: `not_read`) and the uncertain columns, which are not valued (`not_checked`).
 - **`forge simulate --draws FILE`** (`simulate/draws.rs`) writes the draws as CSV: a column for each uncertain input, then `objective[option]` for each option. It is how `validation/r` checks the figures against R's `voi` package.
 - **Surfaces.** `SimulateOptions::decision` asks for the figures, and as of ADR-083's step 6 every surface does. The command line sets it and prints the report (`decision_print.rs`: the options, the best and whether the runner-up is told apart, the EVPI, each input's value largest first as an "about" figure, and a note below 5,000 runs); `--draws FILE` writes the draws. `-o` gives the figures under `monte_carlo_results.decision`, in JSON and in YAML alike. The MCP tool `forge_simulate` and forge-wasm's `simulate` take a `decision` argument that is true unless sent false (`src/mcp/server/uncertainty_tools.rs`, `forge-wasm/src/lib.rs`), and REST, which serves the tool, gives the same figures. A seek, which simulates again and again, and Studio's ranges (`bandScheduler`) send false. Studio's simulate card draws the figures in `studio/decision.js`, in JavaScript, since Studio holds no calculation code; a test compares each with the tool's answer.
 
@@ -179,29 +179,31 @@ A model with a `decision:` section (format 5.7.0, ADR-083) names two to twenty o
 | Command | Section | Module | What it does | Decision |
 | --- | --- | --- | --- | --- |
 | `forge decision-tree` | `decision_tree:` | `src/decision_trees/` | Backward induction over decision and chance nodes; the policy, the expected value and the risk profile; with `--vary node.branch`, where a decision's best choice changes as one branch's probability goes from 0 to 1 | ADR-019, ADR-084 |
-| `forge real-options` | `real_options:` | `src/real_options/` | Black-Scholes and binomial trees for defer, expand, contract, abandon and switch options | ADR-020 |
+| `forge real-options` | `real_options:` | `src/real_options/` | Black-Scholes and binomial trees for defer, expand, contract, abandon, switch and compound options (the last two a simplification on the tree; `method: monte_carlo` is a tree of 200 steps, not yet a simulation) | ADR-020 |
 | `forge bootstrap` | `bootstrap:` | `src/bootstrap/` | Resampling with replacement, seeded; percentile, basic and BCa intervals | ADR-022 |
 | `forge bayesian` | `bayesian_network:` | `src/bayesian/` | Discrete networks, exact inference with evidence by variable elimination | ADR-023 |
 
-Each module has the same parts: `config.rs` (the section's struct, deserialized with serde, and its `validate`), `engine.rs` (the algorithm and its result types), and `mod.rs` (the public names, and tests of the whole engine). `decision_trees` adds `vary.rs`, which rolls the tree back at each step of one branch's probability (0.001), the other branches of its chance node keeping their proportions, and bisects each change of a decision's best choice to 15 digits; its answer is `TreeResult.vary` (the branch's probability as written and the `switches`), absent without `--vary` (ADR-084). `real_options` adds `black_scholes.rs` and `binomial.rs`; `bayesian` adds `inference.rs` (variable elimination). The command in `src/cli/commands/prediction/` (`decision_tree_vary_core` under `forge decision-tree`, with `decision_tree_core` as the call without `vary`) reads the section, builds the engine, and prints or returns the result.
+Each module has the same parts: `config.rs` (the section's struct, deserialized with serde, and its `validate`), `engine.rs` (the algorithm and its result types), and `mod.rs` (the public names, and tests of the whole engine). `decision_trees` adds `vary.rs`, which rolls the tree back at each step of one branch's probability (0.001), the other branches of its chance node keeping their proportions, and bisects each change of a decision's best choice to 15 digits; its answer is `TreeResult.vary` (the branch's probability as written and the `switches`), absent without `--vary` (ADR-084). `real_options` adds `black_scholes.rs` and `binomial.rs`; `bayesian` adds `inference.rs` (variable elimination) and `written.rs` (the network as a model writes it, each probability a number or a formula, ADR-074). The command in `src/cli/commands/prediction/` (`decision_tree_vary_core` under `forge decision-tree`, with `decision_tree_core` as the call without `vary`) reads the section, builds the engine, and prints or returns the result.
 
 ## Games
 
-Games are the newest engine and sit between the two kinds: their payoffs are formulas over the model, and their results are values the model reads (ADR-068, ADR-073).
+Games are a kind of their own, inside the calculation: their payoffs are formulas over the model, and their results are values the model reads (ADR-068, ADR-073).
 
 ```mermaid
 flowchart LR
-    yaml["games:<br/>players, strategies,<br/>payoff cells (formulas)"] --> model["games/model.rs<br/>parse_games"]
+    yaml["games:<br/>players, strategies,<br/>payoff cells (formulas)"] --> model["games/model.rs, counts.rs<br/>parse_games, the count form<br/>written out as the whole table"]
     model --> cell["Cell::Game in the order<br/>(core/array_calculator/games.rs)"]
     cell --> table["games/table.rs<br/>payoffs as numbers"]
     table --> pure["pure.rs, mixed.rs<br/>dominance, equilibria"]
-    table --> counts["counts.rs, population.rs<br/>games of many players"]
+    table --> counts["population.rs<br/>symmetric games of many players"]
     table --> dyn["dynamics.rs<br/>replicator equation"]
     table --> tour["tournament.rs, repeated.rs,<br/>strategy.rs, standings.rs"]
-    pure --> results["results as scalars:<br/>name.equilibria, ..."]
-    results --> later["later formulas"]
-    tour --> report["games/report.rs<br/>forge game, forge_game, Studio"]
+    pure --> report["games/report.rs<br/>the report: forge game,<br/>forge_game, Studio"]
+    counts --> report
     dyn --> report
+    tour --> report
+    report --> results["its results as scalars:<br/>name.equilibria, ..."]
+    results --> later["later formulas"]
 ```
 
 The game theory is checked against Gambit (equilibria), the axelrod library (tournaments), egttools (dynamics) and R (closed forms, games of many players) in `validation/games/`.

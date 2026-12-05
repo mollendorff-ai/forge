@@ -31,7 +31,7 @@ Arrows point from a cell to the cells that read it. `months.share` reads the sca
 | --- | --- | --- |
 | `Cell::Column { table, column }` | One row-formula column, all its rows | `ArrayCalculator::calculate_column` |
 | `Cell::Scalar(name)` | One scalar with a formula | `calculate_scalar_cell` |
-| `Cell::Columns { table, columns }` | Columns of one table that read each other through `PREV`, calculated together row by row | `recursive.rs` |
+| `Cell::Columns { table, columns }` | Columns of one table that read each other through `PREV`, or one column that reads itself, calculated together row by row | `recursive.rs` |
 | `Cell::Game(name)` | A game: its payoffs worked out, its equilibria found, its results stored as scalars under its name | `games.rs` |
 | `Cell::Network` | The Bayesian network: its probabilities worked out and its queries answered, each posterior stored as a scalar under its name (ADR-074) | `network.rs` |
 
@@ -49,8 +49,8 @@ flowchart TB
     own -- yes --> dcol2["depends on that Column"]
     own -- no --> inp{"an input column<br/>of the same table?"}
     inp -- yes --> none["no edge"]
-    inp -- no --> game{"a game's result<br/>(name.equilibria, ...)?"}
-    game -- yes --> dgame["depends on that Game"]
+    inp -- no --> game{"a game's result (name.equilibria, ...)<br/>or the network's (bayesian_network.q.state)?"}
+    game -- yes --> dgame["depends on that Game,<br/>or on the Network"]
     game -- no --> sc{"resolves to a scalar<br/>with a formula?<br/>(names.rs)"}
     sc -- yes --> dsc["depends on that Scalar"]
     sc -- no --> none2["no edge: a function name,<br/>a number, an input, or unknown"]
@@ -70,7 +70,7 @@ flowchart TB
     lagged --> topo{"graph.rs: topological order<br/>without the lagged edges"}
     topo -- "a cycle" --> cyc["error: formulas A, B depend on each other<br/>(members found with strongly connected components)"]
     topo -- ok --> scc["graph.rs: strongly connected components<br/>with the lagged edges"]
-    scc --> groups{"each component of<br/>more than one cell"}
+    scc --> groups{"each component of more than<br/>one cell, or one column<br/>that reads itself"}
     groups -- "columns of one table" --> grp["one Cell::Columns step"]
     groups -- "through a scalar or another table" --> cyc2["error: a whole column is needed<br/>before its first row exists"]
     grp --> order["the order: Vec of (cell, its dependencies)"]
@@ -109,7 +109,7 @@ flowchart LR
 
 1. A dependency is _lagged_ when a column of the same table is read only inside `PREV`'s first argument (`names_by_row` walks the syntax tree).
 2. Without the lagged edges the cells must still have an order; a cycle there is an ordinary circular reference.
-3. With them, cells that reach each other form a group. The group is one step, `Cell::Columns`, calculated row by row, its columns in the order of step 2 within each row. While it runs, `EvalContext.growing_table` says the table's columns are shorter than the table, and `lag` tells a reference inside `PREV` how many rows back to read.
+3. With them, cells that reach each other form a group, and so does one column that reads itself through `PREV` (`running: "=PREV(running, 0) + x"`). The group is one step, `Cell::Columns`, calculated row by row, its columns in the order of step 2 within each row. While it runs, `EvalContext.growing_table` says the table's columns are shorter than the table, and `lag` tells a reference inside `PREV` how many rows back to read.
 
 A model without `PREV` has no lagged edge and no group.
 
@@ -125,7 +125,7 @@ Each included file is a whole model, calculated on its own before the model that
 
 ## Games
 
-A game's payoff cells are formulas over the model (ADR-068). The game is one cell, `Cell::Game`, whose dependencies are every cell its payoffs read (`game_dependencies`). Its results (`price_war.equilibria`, `price_war.equilibrium_1.lune.payoff`, `price_war.dominated.lune.hold`, ...) become scalars named under it, and a formula that reads one depends on the game. So a model can calculate a payoff from its inputs, find the equilibrium, and use the equilibrium's payoff in a later formula, in one order.
+A game's payoff cells are formulas over the model (ADR-068). The game is one cell, `Cell::Game`, whose dependencies are every cell its formulas read and, for a tournament, the game it plays (`game_dependencies`). Its results (`price_war.equilibria`, `price_war.equilibrium_1.lune.payoff`, `price_war.dominated.lune.hold`, ...) become scalars named under it, and a formula that reads one depends on the game. So a model can calculate a payoff from its inputs, find the equilibrium, and use the equilibrium's payoff in a later formula, in one order.
 
 ## Bayesian networks
 

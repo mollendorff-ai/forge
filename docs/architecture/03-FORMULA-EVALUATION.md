@@ -25,8 +25,9 @@ sequenceDiagram
     AC->>AC: check tables with row formulas have even columns
     AC->>Plan: the order for this fingerprint?
     alt not planned yet
-        Plan->>Ord: cells, what each reads, topological order
-        Ord-->>Plan: order, or the cycle's members
+        AC->>Ord: cells, what each reads, topological order
+        Ord-->>AC: order, or the cycle's members
+        AC->>Plan: keep the order
     end
     loop each cell in order
         alt it reads a failed cell
@@ -34,11 +35,11 @@ sequenceDiagram
         else
             AC->>Plan: the formula's syntax tree (parsed once)
             AC->>Ev: evaluate in the cell's context
-            Ev-->>AC: a value, or an error naming the cell
+            Ev-->>AC: a value, or an error<br/>(the calculator adds the cell's name)
         end
     end
     opt no cell failed
-        AC->>AC: check format: against each value (formats.rs)
+        AC->>AC: check each formula's format:<br/>against its value (formats.rs)
     end
     AC-->>Caller: the model with its results, or one report of every failure
 ```
@@ -48,10 +49,10 @@ The three entry points differ only in which failures fail the answer:
 | Method | Fails when | Used by |
 | --- | --- | --- |
 | `calculate_all` | Any cell fails | `calculate`, `validate`, export, most commands |
-| `calculate_scalar(name)` | `name` failed or reads a failed cell | goal seek, break-even, sensitivity, tornado: a search can pass through inputs where an output it does not ask for has no answer |
+| `calculate_scalar(name)` | `name` failed or reads a failed cell | goal seek, break-even, sensitivity, tornado, the sweeps of `forge insights`: a search can pass through inputs where an output it does not ask for has no answer |
 | `calculate_outputs(scalars, columns)` | One of the outputs failed or reads a failed cell | each iteration of `forge simulate --seek`, and each option's calculation at each draw when a model has a `decision:` (`simulate/decision.rs`, through `evaluate_iteration`); a simulation's own iterations use `calculate_all` |
 
-Every method still calculates every cell: the difference is only in what is reported. When no cell failed, each also checks every `format:` against its value, and a mismatch fails the answer.
+Every method still calculates every cell: the difference is only in what is reported. When no cell failed, each also checks every formula's `format:` against its value (an input's is checked when the model is read, `parser/variables.rs`), and a mismatch fails the answer.
 
 ## From text to a syntax tree
 
@@ -79,6 +80,7 @@ The evaluator walks the tree with an `EvalContext` (`evaluator/mod.rs`) that hol
 | `lag`, `growing_table` | `PREV`: how many rows back a reference is read, and the table growing row by row ([04](04-DEPENDENCY-RESOLUTION.md#prev-columns-that-read-the-row-above)) |
 | `whole_args`, `hidden_row` | The arguments read as whole columns in a row formula (ADR-058): while one is evaluated, the row is hidden |
 | `scenarios` | Each scenario's overrides, for `SCENARIO()` |
+| `column_numbers`, `formula_table`, `formula_column` | Each table's column numbers as the export lays them out, and the formula's own table and column: what `COLUMN` answers |
 
 A value is `evaluator::Value`: `Number`, `Text`, `Boolean`, `Array` (a shared vector), `Lambda` or `Null`.
 
@@ -149,7 +151,7 @@ Error: Formula evaluation error: 1 formula failed:
   - year.total (uses months.interest)
 ```
 
-- `errors.rs` (`locate_error`) adds the cell's name, the row (one-based) and the formula to an evaluation error. The formula is quoted to its first 200 characters, counted in characters, and the error says how many it left out (`... (100 more characters)`), so a formula nested 100,000 deep does not make an error of 196 KB.
+- `evaluate_rows` puts the row (one-based) before a row formula's error, and `errors.rs` (`locate_error`) adds the cell's name and the formula. The formula is quoted to its first 200 characters, counted in characters, and the error says how many it left out (`... (100 more characters)`), so a formula nested 100,000 deep does not make an error of 196 KB.
 - A failed or skipped cell gets no value, so nothing can read a stale number from it.
 - `Outcome::report` sorts the failures and the skipped cells by name, so the report is the same on every run.
 - A cycle, uneven columns in a table with row formulas, and an included file that fails stop the calculation before any cell is evaluated: there is no order to follow.
@@ -176,4 +178,4 @@ A Monte Carlo simulation calculates the same formulas thousands of times with di
 
 A model with any other name or formula gets its own entry, so a cached plan never changes a result: `ArrayCalculator::with_plan` gives the same answers as `ArrayCalculator::new`, only faster. Values are never cached.
 
-`forge simulate` shares one plan across its iterations, and `forge simulate --seek` one across all its simulations. The other searches (goal seek, break-even, sensitivity, tornado) call `ArrayCalculator::new` at each step, so each step parses and orders the model afresh.
+`forge simulate` shares one plan across its iterations, and `forge simulate --seek` one across all its simulations. The other searches (goal seek, break-even, sensitivity, tornado, the sweeps of `forge insights`) call `ArrayCalculator::new` at each step, so each step parses and orders the model afresh.

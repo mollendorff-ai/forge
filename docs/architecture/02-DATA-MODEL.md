@@ -39,14 +39,14 @@ Besides tables, groups and scenarios, a file can hold analysis sections (`monte_
 ```mermaid
 flowchart TB
     start(["parse_model(path)<br/>or parse_model_text(name, text, files)"])
-    text["read_model_text<br/>from disk, or from files in memory"]
+    text["parse_model: read_model_text, from disk<br/>or from the files of with_files_in_memory;<br/>parse_model_text is given its text"]
     multi{"two or more<br/>--- lines?"}
     split["split into documents,<br/>each read as below,<br/>merged into one namespace"]
     yaml["read_yaml<br/>YAML to a value; a merge key<br/>(&lt;&lt;) is refused (ADR-071)"]
     finite["check_finite<br/>no .nan or .inf anywhere"]
     schema["validate_against_schema<br/>jsonschema, against the schema of<br/>the file's _forge_version (ADR-072)"]
     read["read_model<br/>each top-level key to a table,<br/>a group, a scalar, scenarios,<br/>games, expect, decision or an analysis"]
-    includes["resolve_includes<br/>each included file parsed the same way,<br/>a circular include refused"]
+    includes["resolve_includes<br/>each included file read as one document<br/>(below), a circular include refused"]
     model(["ParsedModel"])
 
     start --> text --> multi
@@ -56,8 +56,8 @@ flowchart TB
 
 | Step | Code | Fails with |
 | --- | --- | --- |
-| Read the text | `src/parser/memory.rs` (`read_model_text`) | the file cannot be read, or is not among the files in memory |
-| Split documents | `src/parser/multi_doc.rs` | a name defined in two documents, naming both; a `decision:` in two |
+| Read the text | `src/parser/memory.rs` (`read_model_text`) | the file cannot be read, or is not among the files in memory (`parse_model_text` is given its text and skips this step) |
+| Split documents | `src/parser/multi_doc.rs` | a name defined in two documents, naming both; a `decision:`, a network or one analysis section in two; a table and a group of one name; a document's label in a formula |
 | YAML | `src/parser/merge_keys.rs` (`read_yaml`) | invalid YAML; a `<<` merge key |
 | Finite numbers | `src/parser/finite.rs` | `.nan`, `.inf` |
 | Schema | `src/parser/schema.rs`, `schema_reader.rs`, `schema_errors.rs` | an unknown version; a key or a value the format does not allow, with its path and a suggestion (`'formla': did you mean 'formula'?`) |
@@ -121,7 +121,7 @@ flowchart TB
     key["a top-level key"] --> special{"_forge_version<br/>or _name?"}
     special -- yes --> skip["skipped"]
     special -- no --> analysis{"monte_carlo, tornado, decision_tree,<br/>real_options, bootstrap,<br/>bayesian_network?"}
-    analysis -- yes --> noted["noted in model.analyses;<br/>its command reads the section"]
+    analysis -- yes --> noted["noted in model.analyses;<br/>its command reads the section<br/>(bayesian_network is also read<br/>into model.network)"]
     analysis -- no --> games{"games, from 5.5.0?"}
     games -- yes --> parsegames["games::parse_games"]
     games -- no --> expect{"expect, from 5.6.0?"}
@@ -285,7 +285,7 @@ sequenceDiagram
     IP->>V: read the edited text back
     V-->>IP: only the values changed?
     alt nothing else changed
-        W->>F: write model.yaml.bak, then the new text
+        W->>F: write model.yaml.bak, then the new text<br/>(only if a value changed)
     else a layout the editor does not handle
         W-->>Core: error, the file left as it was
     end
@@ -307,7 +307,7 @@ flowchart LR
 
 Every byte outside a change stays as it was, comments included. `edit` never writes results; `forge calculate` does.
 
-- **`rename`** (`edit/rename/`) renames a scalar, a group, a table or a column, a game, a player or a strategy (`rename/game.rs`), and every name that reads it, in every file of the model, a game's results included (`price_war.dominated.lune.hold`). What a name in a formula reads is found by the calculator's own reader, so a short name is written again short unless, renamed, it would read something else. Names outside formulas (a scenario's, an expectation's, a simulation's output, a tornado's input, a network's prior formula, a decision's `maximize:` or `minimize:` objective and the inputs its options set) are renamed too. `decision` is not among the section names, so a group called `decision` in a file before 5.7.0 is renamed as any group is; from 5.7.0 `check_decision` (`parser/schema.rs`) refuses such a group. The model read back must read the same things, renamed.
+- **`rename`** (`edit/rename/`) renames a scalar, a group, a table or a column, a game, a player or a strategy (`rename/game.rs`), and every name that reads it, in every file of the model, a game's results included (`price_war.dominated.lune.hold`). What a name in a formula reads is found by the calculator's own reader, so a short name is written again short unless, renamed, it would read something else. Names outside formulas (a scenario's, an expectation's, a simulation's output and correlated inputs, a tornado's output and inputs, a network's prior formula, a decision's `maximize:` or `minimize:` objective and the inputs its options set) are renamed too. `decision` is not among the section names, so a group called `decision` in a file before 5.7.0 is renamed as any group is; from 5.7.0 `check_decision` (`parser/schema.rs`) refuses such a group. The model read back must read the same things, renamed.
 - **`make_uncertain` and `make_certain`** (`edit/uncertain.rs`, ADR-076) turn an input into a distribution, its value kept as the plan, and back. A model with no `monte_carlo:` block gets one, with the model's results as its outputs.
 - **`add_strategy`, `delete_strategy`, `add_player` and `delete_player`** (`edit/games/`) change a game's lists, each level of `payoffs:` that is the player's, the count form and `dynamics.start`, in the style the file writes each (`games/write.rs`); a new cell is 0, a new player comes last with the last player's strategies, and a deleted player leaves the payoffs of its first strategy. The model read back must be the game as asked (`games/mod.rs`, `after`), and nothing else changed.
 - **`set_habit`** (`edit/games/habit.rs`) changes the habit a tournament's player plays, where the file writes it (`copycat: tit_for_tat`, or the `plays:` of `{plays: random, cooperate: 0.5}`), in the file's quotes. The model is read back with exactly that player's habit changed; a chance the player was given stays, so Forge refuses a habit that does not take it, and a roster two tournaments share (`players: *roster`).
