@@ -24,6 +24,7 @@ Lessons, read in order, on one model: Bagel Lune, a made-up bagel shop.
 - [5. How likely](guide/05-how-likely.md): uncertain inputs and `forge simulate`
 - [6. What will they do](guide/06-what-will-they-do.md): a price war, as a game
 - [Forge Studio, a tour](guide/studio.md): the browser app, with pictures
+- [What Forge finds surprising](guide/insights.md): `forge insights`, each finding with its command
 - [Forge with an AI](guide/ai.md): a chat that runs commands, the MCP server in a client, rules for an agent
 - [What it is worth to find out](guide/what-it-is-worth-to-find-out.md): a `decision:`, the best option, EVPI and each input's value
 - [Models checked on every pull request](guide/pipeline.md): `forge validate` as a gate in GitHub Actions

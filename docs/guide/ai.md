@@ -114,6 +114,8 @@ Each rule is something the server does, not a hope, and a test in `validation/re
 | 8 | A path outside the folder is refused, naming the folder | `forge_calculate` |
 | 9 | With `content`, `forge_edit` answers with the whole new file, and `forge_calculate` with `calculated_content` | `forge_edit`, `forge_calculate` |
 
+An agent asked to calculate a model reports the plan and stops, and the plan can sit near break-even or far from the mean. Add a rule of your own to run `forge insights` on a model, or call `forge_insights`, and to say what it finds ([what it finds](insights.md)).
+
 The rules are short on purpose: the server tells a client most of them when it connects, and a long file is a file an agent reads less of. Add your own, such as which folder a model lives in, which currency it is in, and who reviews a change; keep them about your models, not about Forge.
 
 ## An agent called from a program
