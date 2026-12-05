@@ -373,6 +373,36 @@ mod tests {
         }
     }
 
+    /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the
+    /// reference named the function and not how its lists are written: the
+    /// reference's own `MC.Discrete` is a model Forge accepts, and the same
+    /// with square brackets is not.
+    #[test]
+    fn the_yaml_references_discrete_distribution_is_written_as_forge_reads_it() {
+        let doc = crate::read(YAML_REFERENCE);
+        let call = doc
+            .split("`MC.Discrete(")
+            .nth(1)
+            .and_then(|rest| rest.split('`').next())
+            .unwrap_or_default();
+        assert!(call.starts_with('{'), "{call}");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let model = |formula: &str| {
+            format!("_forge_version: \"5.1.0\"\nx:\n  exit: {{formula: \"=MC.Discrete({formula}\", value: 0}}\n")
+        };
+        std::fs::write(dir.path().join("braces.yaml"), model(call)).expect("a model");
+        let squared = call.replace('{', "[").replace('}', "]");
+        std::fs::write(dir.path().join("squared.yaml"), model(&squared)).expect("a model");
+        assert!(crate::forge_in(dir.path(), &["validate", "braces.yaml"]).success());
+        let refused = crate::forge_in(dir.path(), &["validate", "squared.yaml"]);
+        assert!(!refused.success());
+        assert!(
+            refused.err.contains("MC.Discrete takes two arrays"),
+            "{}",
+            refused.err
+        );
+    }
+
     /// An agent passed a file of the reference's table to `forge_examples`,
     /// which knows only its own names: the table gives those too.
     #[test]
