@@ -8,7 +8,7 @@
       "name": "forge",
       "source": "./",
       "strict": false,
-      "version": "10.0.0-rc.40",
+      "version": "10.0.0-rc.41",
       "description": "Works out questions that need numbers with Forge: the forge-modelling skill and the forge mcp server. Needs the forge binary on the PATH (the skill's first step installs it); without it the server shows as not connected and the skill installs the binary before it models.",
       "homepage": "https://github.com/mollendorff-ai/forge",
       "repository": "https://github.com/mollendorff-ai/forge",

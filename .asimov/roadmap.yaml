@@ -30,7 +30,16 @@
 
 state:
   version: >-
-    10.0.0-rc.39, released 2026-12-01: model format 5.7.0 adds decision:,
+    10.0.0-rc.41, released 2026-12-05: a file of several YAML documents
+    keeps its expect: and decision:, and two includes under one as are
+    refused; a Claude Code plugin (ADR-086). Wrong answer fixed: forge
+    validate passed a multi-document model that did not give what its
+    expect: said. The two weeks in docs/STABILITY.md start again from
+    rc.41: no earlier than 2026-12-19.
+    rc.40 (2026-12-04): write-ups whose numbers Forge fills in and checks
+    (ADR-085), forge decision-tree --vary (ADR-084), DAYS360, calamine
+    0.39 for RUSTSEC-2026-0628. No wrong answer fixed.
+    rc.39, released 2026-12-01: model format 5.7.0 adds decision:,
     a choice between named options, made on the simulation's draws with
     its EVPI and each input's value (ADR-083), in every surface and checked
     against R's voi; forge validate checks an uncertain model at its plan;
