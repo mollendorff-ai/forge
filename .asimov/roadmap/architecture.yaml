@@ -15,6 +15,12 @@ backlog:
     why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): page 08's table (docs/architecture/08-API-SERVER-ARCHITECTURE.md:93) gives the export endpoint yaml_path and excel_path, export_core, and exported, the paths and message. It now takes yaml_path or content (with includes) and excel_path or none, calls export_buffer_core when there is none and answers excel_base64, byte_count, table_count, scalar_count and warnings too (src/api/export.rs). ADR-081 has an addendum of 2026-12-05 that its status line and the index's row do not name"
     acceptance: "Page 08's row, ADR-081's status line and its index row name the addendum"
     model: "Sonnet 5.5, low: a row and two lines"
+  - id: A-WRITE-UP-REFUSAL-ALIKE
+    title: "Pages 08 and 01 say a refused write-up is 422 over REST, as an error over MCP"
+    why: "Filed 2026-12-05 by the features lane (F-WRITE-UP-REFUSAL-ALIKE): page 08 (docs/architecture/08-API-SERVER-ARCHITECTURE.md:108) says a refused write-up is data: {write_up: true, error} and that ApiResponse has only ok, and page 01 (line 198) that REST answers what the MCP tool answers in data. Since ADR-085's addendum of 2026-12-05, /api/v1/calculate and /api/v1/validate answer a refusal 422 {success: false, error} with the tool's words (write_up_answer in src/api/handlers.rs), and the OpenAPI document gives them a 422; ADR-085's status line and index row do not name the addendum"
+    acceptance: "Both pages and docs/EMBEDDING.md (line 77, which says the five endpoints always answer 200 with success: true) say it; ADR-085's status line and its index row name the addendum"
+    model: "Sonnet 5.5, low: two sentences and two lines"
+
 done:
   - id: A-AUDIT-FABLE
     title: "A third reading of the architecture pages against the code, on a stronger model"

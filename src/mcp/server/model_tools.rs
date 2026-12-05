@@ -201,7 +201,6 @@ mod tests {
             file_path: None,
             content: Some(yaml),
             includes: Some(includes),
-            verbose: false,
         }))
     }
 
@@ -213,7 +212,6 @@ mod tests {
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
-            verbose: false,
         }));
         assert!(result.is_ok());
     }
@@ -226,7 +224,6 @@ mod tests {
             file_path: Some("nonexistent.yaml".into()),
             content: None,
             includes: None,
-            verbose: false,
         }));
         assert!(result.is_err());
     }
@@ -349,7 +346,6 @@ mod tests {
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("passed").is_some());
@@ -372,7 +368,6 @@ mod tests {
                         .into(),
                 ),
                 includes: None,
-                verbose: false,
             })),
         );
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
@@ -412,7 +407,6 @@ mod tests {
             file_path: None,
             content: Some(INLINE_YAML.into()),
             includes: None,
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("scalars_valid").is_some());
@@ -523,7 +517,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("scalars_valid").is_some());
@@ -550,7 +543,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
-            verbose: false,
         }));
         let err = err_text(result);
         assert!(err.contains("pricing"));
@@ -573,7 +565,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: None,
-            verbose: false,
         }));
         let err = err_text(result);
         assert!(err.contains("includes"));
@@ -605,7 +596,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("scalars_valid").is_some());
@@ -826,7 +816,6 @@ scalars:
                 file_path,
                 content,
                 includes,
-                verbose: false,
             }))));
             assert_eq!(result["passed"], true, "inline {inline}");
             assert_eq!(result["scalars_valid"], true, "inline {inline}");

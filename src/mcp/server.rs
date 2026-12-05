@@ -518,7 +518,6 @@ mod root_tests {
             file_path: Some(path.to_string()),
             content: None,
             includes: None,
-            verbose: false,
         }))
     }
 
@@ -643,7 +642,6 @@ mod root_tests {
                 file_path: None,
                 content: Some(MODEL.into()),
                 includes: None,
-                verbose: false,
             }))
             .unwrap();
     }
