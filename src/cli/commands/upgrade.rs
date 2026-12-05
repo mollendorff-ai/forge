@@ -225,8 +225,7 @@ fn documents_of(text: &str) -> Vec<(&str, &str)> {
     let mut documents = Vec::new();
     let (mut separator, mut body, mut at) = (0, 0, 0);
     for line in text.split_inclusive('\n') {
-        let trimmed = line.trim();
-        if trimmed == "---" || trimmed.starts_with("--- ") {
+        if crate::parser::is_document_separator(line) {
             documents.push((&text[separator..body], &text[body..at]));
             separator = at;
             body = at + line.len();
@@ -1132,6 +1131,25 @@ revenue:
             message(result).contains("m.yaml (document 'doc3'): the root must be a YAML mapping")
         );
         assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    }
+
+    #[test]
+    fn a_dashed_line_inside_a_block_scalar_does_not_split_a_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = TWO_DOCUMENTS.replace(
+            "    formula: null # per unit\n",
+            "    formula: null # per unit\n    notes: |\n      part one\n      ---\n      part two\n",
+        );
+        let file = write(dir.path(), "m.yaml", &text);
+        let (result, out) = run(&file, false, "5.7.0", false);
+        assert!(result.is_ok(), "{result:?} {out}");
+        let upgraded = fs::read_to_string(&file).unwrap();
+        assert!(
+            upgraded.contains("      part one\n      ---\n      part two\n"),
+            "{upgraded}"
+        );
+        assert!(upgraded.contains("\"5.7.0\""), "{upgraded}");
+        assert!(!upgraded.contains("\"5.0.0\""), "{upgraded}");
     }
 
     #[test]
