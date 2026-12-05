@@ -26,21 +26,21 @@ New to the code: 00, 01 and 07, then the page for what you are changing. Changin
 
 | Page | What it covers |
 | --- | --- |
-| [00 - Overview](00-OVERVIEW.md) | What Forge does, the C4 system context and containers, the repository's folders, the principles |
-| [01 - Components](01-COMPONENT-ARCHITECTURE.md) | The modules of the engine crate, the layers and their rules, one core behind four doors, feature builds, where state lives |
-| [02 - Data model](02-DATA-MODEL.md) | A model file, how it is read and checked, the types it becomes, names, format versions, writing results back |
+| [00 - Overview](00-OVERVIEW.md) | What Forge does, how to read the C4 diagrams, the C4 system context and containers, the repository's folders, the principles |
+| [01 - Components](01-COMPONENT-ARCHITECTURE.md) | The engine's C4 level 3 and its rules, the modules of the engine crate, one core behind four doors, what calculate does and how a write-up is read, feature builds, where state lives |
+| [02 - Data model](02-DATA-MODEL.md) | A model file, how it is read and checked, how its includes are resolved, the types it becomes, names, format versions, writing results back |
 | [03 - Formula evaluation](03-FORMULA-EVALUATION.md) | One calculation step by step, formulas to syntax trees, the evaluation context, finding a function, errors, precision, caching |
 | [04 - Dependency resolution](04-DEPENDENCY-RESOLUTION.md) | One graph for the whole model, what a formula reads, the order, cycles, `PREV`, includes, games |
 | [05 - Excel integration](05-EXCEL-INTEGRATION.md) | The workbook layout, formula translation both ways, what Excel cannot hold, export, import |
-| [06 - Interfaces](06-INTERFACES.md) | The command line, the MCP server, forge-wasm and Forge Studio, and keeping the doors in step |
+| [06 - Interfaces](06-INTERFACES.md) | The command line, the MCP server, forge-wasm and Forge Studio, each at C4 level 3, and keeping the doors in step |
 | [07 - Testing architecture](07-TESTING-ARCHITECTURE.md) | Unit and property tests, the gates, the suites against other engines, the repository checks, the browser checks, which workflow runs what |
-| [08 - REST API](08-API-SERVER-ARCHITECTURE.md) | `forge serve`: endpoints, requests and answers, security |
-| [09 - Analysis engines](09-ANALYSIS-ENGINES.md) | Recalculating and section engines, Monte Carlo step by step, the others, games |
+| [08 - REST API](08-API-SERVER-ARCHITECTURE.md) | `forge serve`: its C4 level 3, endpoints, requests and answers, security |
+| [09 - Analysis engines](09-ANALYSIS-ENGINES.md) | Recalculating and section engines, Monte Carlo step by step, the plan and the refusal of an uncertain model, the others, games |
 | [10 - Extending Forge](10-EXTENDING-FORGE.md) | Checklists: a function, a command, a key or format version, an analysis engine, a library, an ADR |
 
 Other documents this folder relies on: [AGENTS.md](../../AGENTS.md) (the rules), [VALIDATION.md](../../VALIDATION.md) (what is checked against what, with results), [schema/README.md](../../schema/README.md) (the model formats), [studio/README.md](../../studio/README.md) (Forge Studio), [forge-wasm/README.md](../../forge-wasm/README.md), [docs/MCP.md](../MCP.md), [docs/STABILITY.md](../STABILITY.md) and [docs/GLOSSARY.md](../GLOSSARY.md).
 
-The diagrams are [Mermaid](https://mermaid.js.org/), which GitHub draws in place; the overview's are in Mermaid's C4 notation. Edit them as text, like the code.
+The diagrams are [Mermaid](https://mermaid.js.org/), which GitHub draws in place; the C4 diagrams are flowcharts in C4's shapes, with the legend in [00](00-OVERVIEW.md#reading-the-diagrams) (ADR-087). Edit them as text, like the code.
 
 ## Architecture Decision Records
 
@@ -129,7 +129,7 @@ Each ADR records one decision: the context, the options, what was decided and wh
 | [ADR-084](ADR-084-WHERE-A-TREES-CHOICE-CHANGES.md) | Where a Decision Tree's Choice Changes, Found by `--vary` | Accepted (2026-12-01); built: `forge decision-tree --vary node.branch`, and `vary` on `forge_decision_tree`, forge-wasm's `decision_tree` and Studio's tree card |
 | [ADR-085](ADR-085-EVERY-NUMBER-HAS-A-RECEIPT.md) | Every Number Has a Receipt: a Write-up Links Each Number to the Result It Is | Accepted (2026-12-02); built: `forge calculate memo.md` and `forge validate memo.md`, their MCP tools and REST's two handlers read a write-up, with its Studio links |
 | [ADR-086](ADR-086-A-CLAUDE-CODE-PLUGIN-NEVER-FETCHES-THE-BINARY.md) | The Claude Code Plugin Brings the Skill and the Server, and Never Fetches the Binary | Accepted (2026-12-04); built: `.claude-plugin/marketplace.json`, one plugin whose skill is `skills/forge-modelling` and whose server is `forge mcp`, at Cargo.toml's version |
-| [ADR-087](ADR-087-THE-C4-DIAGRAMS.md) | The C4 Diagrams: Four Surfaces Around One Engine, Each Drawn to Level 3 | Accepted (2026-12-04) by the architecture lane: flowcharts in C4's shapes, the engine a container drawn once, a level 3 for each surface; the diagrams not yet built (roadmap A-C4-PAGES) |
+| [ADR-087](ADR-087-THE-C4-DIAGRAMS.md) | The C4 Diagrams: Four Surfaces Around One Engine, Each Drawn to Level 3 | Accepted (2026-12-04) by the architecture lane: flowcharts in C4's shapes, the engine a container drawn once, a level 3 for each surface; built 2026-12-05 on pages 00, 01, 06 and 08 (roadmap A-C4-PAGES) |
 
 ### Numbers not in the list
 

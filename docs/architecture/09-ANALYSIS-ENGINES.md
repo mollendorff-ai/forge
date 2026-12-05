@@ -79,6 +79,73 @@ sequenceDiagram
 - **A summary that is always a number.** `Statistics::from_samples` works each figure out the plain way and, only when that overflows although every sample is finite, again on samples divided by a power of two. The mean (`monte_carlo::statistics::mean`) is that one wherever it is used (statistics, expected shortfall, each input's mean); the variance is `None` when it exceeds the largest `f64`, and a histogram wider than that is cut in halves (ADR-079). The spreadsheet functions are unchanged: `=STDEV(-1E+307, 1E+307)` is `#NUM!`, as in Excel.
 - **The plan value.** Each `MC.*` input has a `value:`, its plan figure; `forge simulate` prints each output at plan beside its mean, and `forge calculate --plan` (`calculate_plan_core`) calculates the whole model at plan (ADR-076). The what-if commands (`scenarios`, `compare`, `goal-seek`, `break-even`, `sensitivity`, `tornado`, `audit`) and `game` refuse a model with `MC.*` inputs unless given `--plan` (`plan: true` in their MCP tools, over REST and in forge-wasm), which sets each such input at its plan figure by one rule, `at_plan_or_refused` in `src/cli/commands/plan.rs`, the figures `forge simulate` gives for `at_plan` (ADR-076, addendum of 2026-11-26; `game` since 2026-12-01). `forge insights` plays an uncertain model's games at plan. A scenario that sets every uncertain input needs no `--plan`: `calculate --scenario`, `game --scenario`, `compare` and `scenarios` apply the scenario first (`game` and `compare` through `under_scenario` in `src/cli/commands/plan.rs`; `calculate_core` and `scenarios_core` each in their own code, so a change to one is made in the three places) and refuse only what it leaves uncertain, naming the scenario (ADR-076, addendum of 2026-12-03). What is uncertain is one walk, `uncertain_inputs` (`src/monte_carlo/uncertain.rs`), which the refusal (`refuse_distributions`, `src/cli/commands/mod.rs`) and the plan (`plan_of`, `src/monte_carlo/engine.rs`) both read: the `MC.*` inputs of the model and of its includes at any depth, named `@a.@b.name`. A file that two includes reach is one file: its inputs are named once, where the shortest chain reads it, and `set_input` (`src/types/overrides.rs`) sets each at every copy, so a simulation draws it once. A distribution inside a formula (`=MAX(MC.Normal(2, 1), 0)`) is refused by every command, `forge simulate` included: it needs an input of its own.
 
+### A simulation, step by step
+
+`simulate_core` (`src/cli/commands/simulate/mod.rs`) and `MonteCarloEngine::run_with_evaluator`, as an activity:
+
+```mermaid
+flowchart TB
+    start(["simulate(path, options)"])
+    config["monte_carlo: settings from the file's text;<br/>iterations, seed, sampling from the options"]
+    cfgerr(["refused: invalid settings, or an output that names nothing"])
+    model["parse_model, the scenario applied,<br/>the outputs expanded (a column's rows)"]
+    dists["parse_distributions_from_model:<br/>each MC.* input of the model and its includes"]
+    derr(["refused: a distribution that does not parse"])
+    draw["sample_inputs, in name order:<br/>uniform draws (Latin hypercube or Monte Carlo, seeded),<br/>correlated by a Gaussian copula, through each inverse CDF"]
+    iter{"another iteration?"}
+    eval["evaluate_iteration: a copy of the model,<br/>set_input for each draw, calculate_all<br/>with one CalcPlan"]
+    ierr(["Iteration n: what failed"])
+    plan["once more at plan: each input at its plan figure<br/>(a model that fails there has no value at plan)"]
+    stats["summarize each output: statistics, percentiles,<br/>thresholds, each input's rank correlation"]
+    dec{"a decision:, and decision asked?"}
+    ondraws["decision::on_draws: each option at each draw,<br/>the best by mean, EVPI, the value of information"]
+    done(["SimulationResult"])
+
+    start --> config
+    config -- fails --> cfgerr
+    config --> model --> dists
+    dists -- fails --> derr
+    dists --> draw --> iter
+    iter -- yes --> eval
+    eval -- fails --> ierr
+    eval --> iter
+    iter -- no --> plan --> stats --> dec
+    dec -- yes --> ondraws --> done
+    dec -- no --> done
+```
+
+### The plan, and the refusal
+
+How a command that cannot draw treats an uncertain model: `calculate` (`calculate_core`, `calculate_plan_core`), the what-if commands and `game` (`at_plan_or_refused` and `under_scenario`, `src/cli/commands/plan.rs`).
+
+```mermaid
+flowchart TB
+    start(["a command that calculates the model once,<br/>with or without --plan and a scenario"])
+    scen{"a scenario?"}
+    apply["apply it first: an uncertain input<br/>it sets is a number now"]
+    walk["uncertain_inputs: the MC.* inputs of the model<br/>and of its includes at any depth (@a.@b.name),<br/>a file two includes reach named once"]
+    wrapped(["refused by every command:<br/>a distribution inside a formula"])
+    any{"an input left uncertain?"}
+    asis["calculate the model as it is"]
+    plan{"--plan<br/>(plan: true over MCP, REST, forge-wasm)?"}
+    planof["plan_of: each input's plan figure,<br/>its value: beside the formula, or else<br/>the distribution's likeliest value"]
+    set["set_input at every copy of the input"]
+    atplan["calculate at plan<br/>(calculate writes nothing)"]
+    refused(["refused: the inputs named, run forge simulate,<br/>or the command with --plan;<br/>under a scenario: which does not set them"])
+
+    start --> scen
+    scen -- yes --> apply --> walk
+    scen -- no --> walk
+    walk -- "MC.* wrapped" --> wrapped
+    walk --> any
+    any -- no --> asis
+    any -- yes --> plan
+    plan -- yes --> planof --> set --> atplan
+    plan -- no --> refused
+```
+
+`forge simulate` reads the same walk and draws each input instead; its value at plan is `plan_of`'s figures, so the plan is one rule everywhere.
+
 The other recalculating engines are simpler versions of the same loop:
 
 | Command | Loop | Module | Decision |

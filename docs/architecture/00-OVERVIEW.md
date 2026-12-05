@@ -2,7 +2,7 @@
 
 What Forge is, who and what it talks to, the parts it is built from, and where each part lives in this repository. Start here; the [README](README.md) lists the other pages and the decisions (ADRs).
 
-The diagrams follow the [C4 model](https://c4model.com/): this page has level 1 (the system and its surroundings) and level 2 (the deployable parts). [01 - Components](01-COMPONENT-ARCHITECTURE.md) has level 3, the modules inside the engine.
+The diagrams follow the [C4 model](https://c4model.com/): this page has level 1 (the system and its surroundings) and level 2 (the parts that run or ship on their own), and the legend of all of them. Level 3, the components inside each part, is in [01 - Components](01-COMPONENT-ARCHITECTURE.md#the-layers) for the engine, [06 - Interfaces](06-INTERFACES.md) for the command line, the MCP server and the browser, and [08 - REST API](08-API-SERVER-ARCHITECTURE.md#its-components) for the REST server (ADR-087).
 
 ## What Forge does
 
@@ -10,66 +10,134 @@ Forge reads a financial model written in YAML (inputs, formulas, tables, scenari
 
 One engine, written in Rust, answers through four doors: the command line, an MCP server for AI agents, a REST API, and a WebAssembly module that Forge Studio runs in a browser tab. They all call the same functions, so a model gives the same numbers whichever door it came through.
 
+## Reading the diagrams
+
+Every C4 diagram here is a Mermaid flowchart in C4's shapes and colours, not Mermaid's own C4 diagrams, which are experimental and lay out poorly (ADR-087):
+
+```mermaid
+flowchart LR
+    p(["<b>Person</b><br/>[Person]<br/>who uses Forge"]):::person
+    subgraph b["A boundary: Forge, or a container"]
+        s["<b>Software system</b><br/>[Software system]<br/>Forge, at level 1"]:::system
+        c["<b>Container</b><br/>[Container: technology]<br/>runs or ships on its own"]:::container
+        k["<b>Component</b><br/>[Component: code]<br/>a part of a container"]:::component
+        d[("<b>Store</b><br/>[Container: technology]<br/>holds data")]:::container
+    end
+    x["<b>Outside Forge</b><br/>[External]<br/>a system, a store, a tool"]:::external
+    p -- "what passes<br/>[how]" --> c
+    c --> k
+    k --> d
+    c --> s
+    s --> x
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+    classDef boundary fill:none,stroke:#888,stroke-dasharray:5 5
+    class b boundary
+```
+
+- **A box** says three things: its name in bold, its kind and technology in brackets, and what it does. A cylinder holds data.
+- **An arrow** points from the caller to what it calls, and says what passes and, in brackets, how (`[in process]`, `[HTTP]`).
+- **A dashed boundary** is Forge, or a container with its components inside. At level 3, a component another container owns is a box outside the boundary, named with its owner and drawn without its insides; the engine is one box, `Engine library`, drawn whole only in [01](01-COMPONENT-ARCHITECTURE.md#the-layers).
+
+Sequence diagrams and activity diagrams (flowcharts of steps) are not C4, and use none of these colours.
+
 ## Level 1: system context
 
 ```mermaid
-C4Context
-    title Forge: system context
+flowchart TB
+    modeller(["<b>Modeller</b><br/>[Person]<br/>writes and reads models,<br/>at a terminal or in Studio"]):::person
+    agent(["<b>AI agent</b><br/>[Person]<br/>writes models and asks questions,<br/>through MCP or commands"]):::person
+    program(["<b>Program</b><br/>[Person: a scheduled job, CI, a service]<br/>runs commands, or calls over HTTP"]):::person
+    dev(["<b>Rust developer</b><br/>[Person]<br/>embeds the crate in a program"]):::person
 
-    Person(modeller, "Modeller", "Writes and reads models, in an editor or in Forge Studio")
-    Person(agent, "AI agent", "Writes models and asks what-ifs, through MCP or the command line")
-    System_Ext(job, "Scheduled job or CI", "Runs forge calculate and forge validate, reads JSON or CSV")
+    forge["<b>Forge</b><br/>[Software system]<br/>parses, checks and calculates YAML models;<br/>runs the analyses"]:::system
 
-    System(forge, "Forge", "Parses, checks and calculates YAML financial models; runs the analyses")
+    files[("<b>Model files</b><br/>[External: a git working tree]<br/>YAML models, Markdown write-ups,<br/>.xlsx workbooks")]:::external
+    sheet["<b>Spreadsheet</b><br/>[External: Excel, LibreOffice, ...]<br/>opens what Forge exports,<br/>gives what it imports"]:::external
+    releases["<b>GitHub Releases</b><br/>[External]<br/>the binaries, install.sh"]:::external
+    pages["<b>GitHub Pages</b><br/>[External]<br/>Forge Studio, forge.mollendorff.ai"]:::external
+    crates["<b>crates.io</b><br/>[External]<br/>the crate mollendorff-forge"]:::external
 
-    System_Ext(git, "Git repository", "Holds the models as text: the source of truth")
-    System_Ext(excel, "Excel or another spreadsheet", "Opens the workbooks Forge exports; gives workbooks to import")
-    System_Ext(github, "GitHub Releases and Pages", "Serves the binaries, install.sh and Forge Studio")
-
-    Rel(modeller, forge, "forge commands, Studio")
-    Rel(agent, forge, "MCP tools over stdio, or commands")
-    Rel(job, forge, "commands, REST")
-    Rel(forge, git, "reads and writes model files")
-    Rel(forge, excel, "exports and imports .xlsx")
-    Rel(github, forge, "delivers")
+    modeller -- "runs commands, opens Studio<br/>[terminal, browser]" --> forge
+    agent -- "calls tools, runs commands<br/>[MCP over stdio, shell]" --> forge
+    program -- "runs commands, calls endpoints<br/>[process, HTTP and JSON]" --> forge
+    dev -- "calls the cores<br/>[Rust, in process]" --> forge
+    forge -- "reads models, writes results<br/>[file system]" --> files
+    forge -- "exports, imports<br/>[.xlsx]" --> sheet
+    forge -- "forge update asks for a release<br/>[HTTPS]" --> releases
+    modeller -- "installs forge<br/>[HTTPS]" --> releases
+    modeller -- "loads Studio<br/>[HTTPS]" --> pages
+    dev -- "adds the crate<br/>[cargo]" --> crates
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+    classDef boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
-Forge holds no state of its own: no database, no account, no server-side session. Everything it knows is in the model files it is given, and everything it works out is either printed, returned as JSON, or written back into those files.
+Forge holds no state of its own: no database, no account, no server-side session. Everything it knows is in the model files it is given, and everything it works out is either printed, returned as JSON, or written back into those files. Studio keeps the files a person opens in their own browser.
 
 ## Level 2: containers
 
-A _container_ in C4 is something that runs or is deployed on its own. Forge has one engine, compiled two ways, and four ways in.
+A _container_ in C4 is something that runs or ships on its own. Forge has one engine, compiled two ways, and four ways in: three of them are one binary, and the fourth is Forge Studio, a page and a worker in a browser tab.
 
 ```mermaid
-C4Container
-    title Forge: containers
+flowchart TB
+    modeller(["<b>Modeller</b><br/>[Person]"]):::person
+    agent(["<b>AI agent</b><br/>[Person]"]):::person
+    program(["<b>Program</b><br/>[Person]"]):::person
+    dev(["<b>Rust developer</b><br/>[Person]"]):::person
 
-    Person(user, "Modeller or agent")
+    subgraph forgeb["Forge [Software system]"]
+        subgraph binary["One binary, forge"]
+            cli["<b>forge</b><br/>[Container: Rust, clap]<br/>every command,<br/>one process each"]:::container
+            mcp["<b>forge mcp</b><br/>[Container: Rust, rmcp, tokio]<br/>the MCP tools,<br/>until the client ends"]:::container
+            rest["<b>forge serve</b><br/>[Container: Rust, axum, tokio]<br/>every tool over HTTP,<br/>until stopped"]:::container
+        end
+        engine["<b>Engine library</b><br/>[Container: Rust crate mollendorff-forge]<br/>parser, calculator, analyses, Excel;<br/>the *_core functions"]:::container
+        subgraph studio["Forge Studio, in a browser tab"]
+            page["<b>Studio page</b><br/>[Container: HTML, JavaScript modules]<br/>cards, grid, editor;<br/>no number of its own"]:::container
+            worker["<b>Forge worker</b><br/>[Container: forge-wasm in a Web Worker]<br/>call(tool, request)<br/>on files held in memory"]:::container
+            sw["<b>Offline cache</b><br/>[Container: service worker]<br/>the page's files between visits"]:::container
+            store[("<b>Studio's storage</b><br/>[Container: localStorage]<br/>the open files")]:::container
+        end
+    end
 
-    System_Boundary(b, "This repository") {
-        Container(cli, "forge binary", "Rust, clap", "Every command; also starts the two servers")
-        Container(mcp, "forge mcp", "Rust, rmcp, stdio", "The MCP tools, each a JSON answer")
-        Container(rest, "forge serve", "Rust, axum", "HTTP: every MCP tool at /api/v1/<name>, and an OpenAPI document")
-        Container(engine, "Engine library", "Rust crate mollendorff-forge", "Parser, calculator, analyses, Excel; the *_core functions")
-        Container(wasm, "forge-wasm", "Rust to WebAssembly", "call(tool, request) on models held in memory")
-        Container(studio, "Forge Studio", "HTML and JavaScript, a worker", "Cards, grid, editor; every number from forge-wasm")
-        ContainerDb(files, "Model files", "YAML, xlsx", "On disk, or in the browser's storage for Studio")
-    }
+    files[("<b>Model files</b><br/>[External]")]:::external
+    sheet["<b>Spreadsheet</b><br/>[External]"]:::external
+    releases["<b>GitHub Releases</b><br/>[External]"]:::external
+    pages["<b>GitHub Pages</b><br/>[External]"]:::external
 
-    Rel(user, cli, "runs")
-    Rel(user, mcp, "an AI client starts it")
-    Rel(user, rest, "HTTP")
-    Rel(cli, engine, "calls")
-    Rel(mcp, engine, "calls")
-    Rel(rest, engine, "calls")
-    Rel(studio, wasm, "worker message")
-    Rel(wasm, engine, "calls, files in memory")
-    Rel(engine, files, "reads, writes")
-
-    UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+    modeller -- "runs<br/>[terminal]" --> cli
+    modeller -- "opens<br/>[browser]" --> page
+    agent -- "its client starts it, calls tools<br/>[JSON-RPC over stdio]" --> mcp
+    agent -- "runs<br/>[shell]" --> cli
+    program -- "runs<br/>[process]" --> cli
+    program -- "calls<br/>[HTTP, JSON]" --> rest
+    dev -- "calls the cores<br/>[Rust, in process]" --> engine
+    cli & mcp & rest -- "compiled in; calls the cores<br/>[in process]" --> engine
+    page -- "posts {tool, request}<br/>[postMessage]" --> worker
+    worker -- "compiled in; calls the cores,<br/>files in memory<br/>[WebAssembly]" --> engine
+    page -- "keeps the open files<br/>[localStorage]" --> store
+    sw -- "serves the page's files<br/>[Cache API]" --> page
+    pages -- "serves Studio<br/>[HTTPS]" --> sw
+    engine -- "reads models, writes results<br/>[file system, native builds]" --> files
+    engine -- "exports, imports<br/>[.xlsx]" --> sheet
+    cli -- "forge update asks<br/>[HTTPS]" --> releases
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+    classDef boundary fill:none,stroke:#888,stroke-dasharray:5 5
+    class forgeb,binary,studio boundary
 ```
 
-Forge Studio is opened in a browser by the same person; it is left out of the arrows above to keep them readable.
+`run_from` (`src/cli/run.rs`) starts the server of `forge mcp` and of `forge serve`, so the three are one binary; they are three containers because each runs on its own, for a different user, over a different channel. The engine is drawn as a container, though C4 calls a library a component, because it ships on its own on crates.io and an embedding program runs it in its own process (`docs/EMBEDDING.md`); drawing it once here lets each level 3 draw it as one box. In the worker, the engine reads the files the page sent, held in memory for the length of a call; it never touches a disk.
 
 | Container | Code | Built with | Ships as | More |
 | --- | --- | --- | --- | --- |

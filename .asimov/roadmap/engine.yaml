@@ -40,6 +40,16 @@ backlog:
     acceptance: "simulate (and each analysis command that reads its section from the text) reads its section from whichever document has it, or refuses a multi-document file with a message that says so; tests"
     model: "Opus 5.5, medium: several readers, and a refusal that is no answer today"
 
+  - id: E-INCLUDE-DIAMOND
+    title: "A file two includes reach is not refused as circular when it includes a file of its own"
+    why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES), and run: m.yaml includes costs.yaml and market.yaml, costs.yaml includes market.yaml, and market.yaml includes leaf.yaml; forge validate m.yaml fails with 'Circular dependency detected: market.yaml is already included', though there is no cycle. resolve_includes_from (src/parser/includes.rs) adds each file to visited and never takes it out, so visited is every file read, not the chain being read; a shared file with no includes of its own is never checked, which is why the same diamond passes without leaf.yaml. Page 02 draws this and names the item"
+    acceptance: "Only a file on the chain being read is a cycle; the diamond above validates, with leaf.yaml's inputs once (uncertain_inputs already names a file two includes reach once); a real cycle is still refused; tests; page 02's sentence on visited follows (architecture lane)"
+    model: "Opus 5.5, medium: a wrong refusal in the parser, and a model's names that depend on it"
+  - id: E-SESSIONS-CLOSURE-COVERAGE
+    title: "docs/SESSIONS.md says that an error message built in a closure inside a test's loop is a missed region"
+    why: "Learned 2026-12-04 by the architecture lane, writing architecture_docs.rs's checks: a validation/repo test that loops over the repository's rows and builds its error message in a closure leaves that closure uncovered while every row agrees, and validation/repo's floor is 100%. docs/SESSIONS.md is the engine lane's"
+    acceptance: "The Missed regions bullet says: put the message in a function and test it on a made-up mismatch (as status_mismatch and title_mismatch in architecture_docs.rs do)"
+    model: "Sonnet 5.5, low: one sentence"
 done:
   - id: E-INCLUDE-NAME-TWICE
     title: "Two includes with the same as are refused, not one silently dropped"

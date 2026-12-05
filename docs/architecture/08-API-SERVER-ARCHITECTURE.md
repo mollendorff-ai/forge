@@ -13,6 +13,46 @@
 | `--root` | `src/path_root.rs` |
 | Arguments of `forge serve` | `ServeArgs` in `src/cli/args/options.rs` |
 
+## Its components
+
+`forge serve` at C4 level 3 (the legend is in [00](00-OVERVIEW.md#reading-the-diagrams)). The MCP server's tools run in this process, through their routing table: they are one box here, drawn whole in [06](06-INTERFACES.md#the-mcp-server).
+
+```mermaid
+flowchart TB
+    program(["<b>Program</b><br/>[Person: a job, a service]"]):::person
+    subgraph restb["forge serve [Container: Rust, axum, tokio]"]
+        serve["<b>serve</b><br/>[Component: src/api/mod.rs]<br/>the tokio runtime; binds the address"]:::component
+        config["<b>Configuration</b><br/>[Component: ApiConfig in src/api/server.rs]<br/>refuses an empty token, CORS *, a bad origin,<br/>a root that is not a folder"]:::component
+        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit"]:::component
+        handlers["<b>Own handlers</b><br/>[Component: src/api/handlers.rs]<br/>/, /health, /version; validate, calculate,<br/>audit, export, import (ADR-081)"]:::component
+        toolroutes["<b>Tool routes</b><br/>[Component: src/api/tools.rs, routes, answer]<br/>POST /api/v1/&lt;tool&gt; for every other tool:<br/>the raw body on a blocking thread"]:::component
+        openapi["<b>OpenAPI document</b><br/>[Component: src/api/tools.rs, openapi]<br/>GET /api/v1/openapi.json,<br/>built at start from the tools' schemas"]:::component
+    end
+    mcp["<b>ForgeMcpServer::call</b><br/>[Component of forge mcp, see 06]<br/>forge mcp's tools, and write_ups;<br/>run in this process"]:::component
+    engine["<b>Engine library</b><br/>[Container, see 01]<br/>the five cores, inline_model, path_root"]:::container
+    files[("<b>Model files</b><br/>[External]")]:::external
+
+    program -- "requests, JSON answers<br/>[HTTP]" --> router
+    serve -- "checks" --> config
+    serve -- "serves<br/>[tokio, axum]" --> router
+    router -- "an own endpoint" --> handlers
+    router -- "a tool's endpoint" --> toolroutes
+    router -- "the document" --> openapi
+    toolroutes -- "call(name, arguments)<br/>[in process, spawn_blocking]" --> mcp
+    openapi -- "the tools' input schemas" --> mcp
+    handlers -- "a write-up: write_up_in<br/>[in process]" --> mcp
+    handlers -- "resolve_model_input, the core<br/>[in process]" --> engine
+    mcp -- "the cores<br/>[in process]" --> engine
+    engine -- "reads, writes<br/>[file system]" --> files
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+    classDef boundary fill:none,stroke:#888,stroke-dasharray:5 5
+    class restb boundary
+```
+
 ## A request
 
 ```mermaid

@@ -79,6 +79,11 @@ backlog:
     acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
     model: "Sonnet 5.5, low: one doc comment"
 
+  - id: F-WRITE-UP-SCENARIO-PLAN
+    title: "A write-up's link under a scenario that sets every uncertain input needs no ?plan"
+    why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES): calculated in src/receipts/mod.rs calls set_at_plan before apply_scenario, and refuses an uncertain model without ?plan before the scenario is applied, so a link with ?scenario=x is refused even when x sets every uncertain input. forge calculate --scenario x accepts that model (ADR-076, addendum of 2026-12-03: the scenario first, then what is left). Page 01 draws the order and names the item"
+    acceptance: "A link's scenario is applied first and only what it leaves uncertain needs ?plan, as calculate_core does; a test with such a model and link; page 01's sentence follows (architecture lane)"
+    model: "Sonnet 5.5, medium: an order of two calls, and the refusal's test"
 done:
   - id: F-SCHEMA-SUMMARY
     title: "A short view of a model format: each section, its keys and one line on each"
