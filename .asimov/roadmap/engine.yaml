@@ -39,11 +39,6 @@ backlog:
     why: "Found 2026-12-05 by the review of E-MULTIDOC-SIMULATE: forge upgrade (src/cli/commands/upgrade.rs:140) reads the whole file with read_yaml, which refuses more than one document, so every multi-document file is refused. It rewrites the file, so read_sections (which merges the documents) is not the fix: each document is upgraded and the file written back with its separators and each document's _name"
     acceptance: "forge upgrade raises each document of a multi-document file to the target format and keeps the documents apart; a test that the upgraded file parses and calculates as before"
     model: "Sonnet 5.5, medium: a loop over documents, and writing them back"
-  - id: E-INCLUDE-DIAMOND
-    title: "A file two includes reach is not refused as circular when it includes a file of its own"
-    why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES), and run: m.yaml includes costs.yaml and market.yaml, costs.yaml includes market.yaml, and market.yaml includes leaf.yaml; forge validate m.yaml fails with 'Circular dependency detected: market.yaml is already included', though there is no cycle. resolve_includes_from (src/parser/includes.rs) adds each file to visited and never takes it out, so visited is every file read, not the chain being read; a shared file with no includes of its own is never checked, which is why the same diamond passes without leaf.yaml. Page 02 draws this and names the item"
-    acceptance: "Only a file on the chain being read is a cycle; the diamond above validates, with leaf.yaml's inputs once (uncertain_inputs already names a file two includes reach once); a real cycle is still refused; tests; page 02's sentence on visited follows (architecture lane)"
-    model: "Opus 5.5, medium: a wrong refusal in the parser, and a model's names that depend on it"
   - id: E-SESSIONS-CLOSURE-COVERAGE
     title: "docs/SESSIONS.md says that an error message built in a closure inside a test's loop is a missed region"
     why: "Learned 2026-12-04 by the architecture lane, writing architecture_docs.rs's checks: a validation/repo test that loops over the repository's rows and builds its error message in a closure leaves that closure uncovered while every row agrees, and validation/repo's floor is 100%. docs/SESSIONS.md is the engine lane's"
@@ -51,6 +46,12 @@ backlog:
     model: "Sonnet 5.5, low: one sentence"
 
 done:
+  - id: E-INCLUDE-DIAMOND
+    title: "A file two includes reach is not refused as circular when it includes a file of its own"
+    why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES), and run: m.yaml includes costs.yaml and market.yaml, costs.yaml includes market.yaml, and market.yaml includes leaf.yaml; forge validate m.yaml fails with 'Circular dependency detected: market.yaml is already included', though there is no cycle. resolve_includes_from (src/parser/includes.rs) adds each file to visited and never takes it out, so visited is every file read, not the chain being read; a shared file with no includes of its own is never checked, which is why the same diamond passes without leaf.yaml. Page 02 draws this and names the item"
+    acceptance: "Only a file on the chain being read is a cycle; the diamond above validates, with leaf.yaml's inputs once (uncertain_inputs already names a file two includes reach once); a real cycle is still refused; tests; page 02's sentence on visited follows (architecture lane)"
+    model: "Opus 5.5, medium: a wrong refusal in the parser, and a model's names that depend on it"
+    built: "2026-12-05. resolve_includes_from (src/parser/includes.rs) takes a file off visited once its includes are read, so visited is the chain being read: a file two includes reach is read for each and is no cycle, whatever it includes, and a file that includes itself through its includes is still refused. Test (a_file_two_includes_reach_is_no_cycle, src/parser/mod.rs): the diamond calculates, its uncertain input is named once, and a leaf that includes market.yaml back is refused. Page 02 is filed for the architecture lane (A-INCLUDE-DIAMOND-PAGE)"
   - id: E-MULTIDOC-SIMULATE
     title: "forge simulate reads a file of several YAML documents"
     why: "Found 2026-12-04 by the review of E-MULTIDOC-EXPECT-DECISION: forge simulate on a two-document file (one document with the inputs, one with monte_carlo: and decision:) stops with 'YAML parse error: deserializing from YAML containing more than one document is not supported'. prepare (src/cli/commands/simulate/mod.rs:77-78) reads the settings with parse_monte_carlo_config, which reads the whole text as one document; the MCP simulate tool goes through the same prepare. The model parses (the decision is now kept), only the settings reader refuses. Other readers of analysis sections from the raw text (tornado, bootstrap, real_options, decision_tree, bayesian) may do the same: read them"

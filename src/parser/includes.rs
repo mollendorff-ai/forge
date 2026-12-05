@@ -107,7 +107,10 @@ pub fn normalize(path: &Path) -> String {
 }
 
 /// Resolve all includes in a model, loading and parsing referenced files.
-/// Detects circular dependencies.
+///
+/// Detects circular dependencies: `visited` is the chain of files being
+/// read, each taken off once its includes are, so a file two includes reach
+/// is read twice and is no cycle.
 ///
 /// # Errors
 ///
@@ -130,7 +133,8 @@ pub(super) fn resolve_includes_from<S: BuildHasher>(
 ) -> ForgeResult<()> {
     let base_dir = base_path.parent().unwrap_or_else(|| Path::new("."));
 
-    // Check for circular dependency
+    // A cycle is a file that includes, through its includes, itself: one on
+    // the chain being read. A file two includes reach is no cycle
     let canonical = source.identity(base_path);
     if visited.contains(&canonical) {
         return Err(ForgeError::Parse(format!(
@@ -138,8 +142,20 @@ pub(super) fn resolve_includes_from<S: BuildHasher>(
             base_path.display()
         )));
     }
-    visited.insert(canonical);
+    visited.insert(canonical.clone());
+    let resolved = resolve_each_include(source, model, base_dir, visited);
+    visited.remove(&canonical);
+    resolved
+}
 
+/// Read each include of `model`, and theirs, while `visited` holds the chain
+/// that reached it.
+fn resolve_each_include<S: BuildHasher>(
+    source: &dyn IncludeSource,
+    model: &mut ParsedModel,
+    base_dir: &Path,
+    visited: &mut HashSet<PathBuf, S>,
+) -> ForgeResult<()> {
     // One namespace reads one file: a second would replace the first. The
     // same file named again (in each document of a file, or spelt another
     // way) is the same include

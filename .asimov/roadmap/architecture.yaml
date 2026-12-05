@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-INCLUDE-DIAMOND-PAGE
+    title: "Page 02 says visited is the chain being read, and a file two includes reach is no cycle"
+    why: "Filed 2026-12-05 by the engine lane, which built E-INCLUDE-DIAMOND: resolve_includes_from (src/parser/includes.rs) now takes a file off visited once its includes are read. Page 02's diagram of how includes are resolved, and its sentence after it (02-DATA-MODEL.md:110), say visited holds every file read and that the diamond is refused"
+    acceptance: "The diagram takes the file off visited after its includes; the sentence says a file two includes reach is read for each and only a file on the chain is a cycle"
+    model: "Sonnet 5.5, low: a diagram's step and a sentence"
 done:
   - id: A-AUDIT-REREAD
     title: "A fresh agent reads the finished pages against the code"

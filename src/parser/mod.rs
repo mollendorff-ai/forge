@@ -400,6 +400,57 @@ data:
                 .to_string();
             assert!(error.contains("Circular dependency detected"), "{error}");
         }
+
+        /// A file two includes reach, with includes of its own, is no cycle
+        /// (m includes costs and market, costs includes market, market
+        /// includes leaf); its uncertain inputs are named once. A cycle
+        /// below the first file is still one
+        #[test]
+        fn a_file_two_includes_reach_is_no_cycle() {
+            let head = "_forge_version: \"5.1.0\"\n_includes:\n";
+            let m = format!(
+                "{head}  - file: costs.yaml\n    as: costs\n  - file: market.yaml\n    \
+                 as: market\nout:\n  value: 0\n  formula: \"=@costs.c + @market.size\"\n"
+            );
+            let costs = format!(
+                "{head}  - file: market.yaml\n    as: market\nc:\n  value: 0\n  \
+                 formula: \"=@market.size * 2\"\n"
+            );
+            let market = format!(
+                "{head}  - file: leaf.yaml\n    as: leaf\nsize:\n  value: 0\n  \
+                 formula: \"=@leaf.n + 1\"\n"
+            );
+            let leaf = "_forge_version: \"5.1.0\"\nn: 10\n";
+            let mut files = HashMap::from([
+                ("costs.yaml".to_string(), costs),
+                ("market.yaml".to_string(), market),
+                ("leaf.yaml".to_string(), leaf.to_string()),
+            ]);
+            let model = parse_model_text("m.yaml", &m, &files).unwrap();
+            let result = ArrayCalculator::new(model).calculate_all().unwrap();
+            assert_eq!(result.scalars["out"].value, Some(33.0));
+
+            let uncertain =
+                "_forge_version: \"5.1.0\"\nn:\n  value: 10\n  formula: \"=MC.Normal(10, 1)\"\n";
+            files.insert("leaf.yaml".to_string(), uncertain.to_string());
+            let model = parse_model_text("m.yaml", &m, &files).unwrap();
+            let names: Vec<String> = crate::monte_carlo::uncertain::uncertain_inputs(&model)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|input| input.name)
+                .collect();
+            assert_eq!(names, ["@market.@leaf.n"]);
+
+            let back = format!("{head}  - file: market.yaml\n    as: market\n");
+            files.insert("leaf.yaml".to_string(), back);
+            let error = parse_model_text("m.yaml", &m, &files)
+                .unwrap_err()
+                .to_string();
+            assert_eq!(
+                error,
+                "Parse error: Circular dependency detected: market.yaml is already included"
+            );
+        }
     }
 
     #[cfg(feature = "cli")]
