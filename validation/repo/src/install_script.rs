@@ -178,6 +178,77 @@ exit 22
         assert!(!printed.contains("rc."), "{printed}");
     }
 
+    /// A `curl` that serves a made-up release from `$FAKE_RELEASE`: its one
+    /// archive under whatever name is asked, and a checksums.txt for that name.
+    const FAKE_CURL_RELEASE: &str = r#"#!/bin/sh
+out=""; prev=""; url=""
+for a; do
+    [ "$prev" = "-o" ] && out="$a"
+    prev="$a"; url="$a"
+done
+case "$url" in
+*/checksums.txt) printf '%s  %s\n' "$( (sha256sum "$FAKE_RELEASE/archive" || shasum -a 256 "$FAKE_RELEASE/archive") 2>/dev/null | cut -d ' ' -f 1)" "$(cat "$FAKE_RELEASE/name")" >"$out" ;;
+*) printf '%s' "${url##*/}" >"$FAKE_RELEASE/name"; cp "$FAKE_RELEASE/archive" "$out" ;;
+esac
+"#;
+
+    #[test]
+    fn install_sh_prints_the_line_that_puts_forge_on_the_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a folder");
+        let (bin, release, install) = (
+            dir.path().join("bin"),
+            dir.path().join("release"),
+            dir.path().join("install"),
+        );
+        for folder in [&bin, &release] {
+            std::fs::create_dir(folder).expect("a folder");
+        }
+        let curl = bin.join("curl");
+        std::fs::write(&curl, FAKE_CURL_RELEASE).expect("the fake curl");
+        std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        // A made-up release for this system: a forge that says its version
+        let made = dir.path().join("made");
+        std::fs::create_dir(&made).expect("a folder");
+        let forge = made.join("forge");
+        std::fs::write(&forge, "#!/bin/sh\necho forge 0.0.0\n").expect("the fake forge");
+        let tar = std::process::Command::new("tar")
+            .args(["-czf"])
+            .arg(release.join("archive"))
+            .arg("-C")
+            .arg(&made)
+            .arg("forge")
+            .status()
+            .expect("tar runs");
+        assert!(tar.success());
+        let run = |path: String| {
+            let out = std::process::Command::new("sh")
+                .arg(root().join("install.sh"))
+                .env("PATH", path)
+                .env("FAKE_RELEASE", &release)
+                .env("FORGE_VERSION", "v0.0.0")
+                .env("FORGE_INSTALL_DIR", &install)
+                .output()
+                .expect("sh runs install.sh");
+            assert_eq!(out.status.code(), Some(0), "{out:?}");
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        let system = std::env::var("PATH").unwrap_or_default();
+        // Off the PATH: the line to copy, and the full path to run at once
+        let off = run(format!("{}:{system}", bin.display()));
+        let shown = install.display();
+        assert!(
+            off.contains(&format!("export PATH=\"{shown}:$PATH\"")),
+            "{off}"
+        );
+        assert!(off.contains(&format!("Run it as {shown}/forge")), "{off}");
+        assert!(off.contains(&format!("Try: {shown}/forge --help")), "{off}");
+        // On it: nothing to add, and `forge` is the command
+        let on = run(format!("{}:{shown}:{system}", bin.display()));
+        assert!(!on.contains("export PATH"), "{on}");
+        assert!(on.contains("Try: forge --help"), "{on}");
+    }
+
     #[test]
     fn the_readme_installs_and_runs_what_exists() {
         let readme = read("README.md");
