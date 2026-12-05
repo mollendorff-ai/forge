@@ -11,8 +11,9 @@ previous: {}
 
 backlog:
   - id: T3-TRANSPORT
-    title: "MCP over HTTP/SSE via rmcp"
-    why: "Needed for hosted or browser clients; nobody has one yet"
+    title: "A hosted Forge MCP endpoint, which a chat with nothing installed adds by its URL"
+    why: "Decided by the maintainer 2026-12-05: not now, since no one pays for hosting. The transport alone gains no agent: every client the guide names (Claude Code and its plugin, Claude Desktop, Cursor, Codex, Gemini CLI, Copilot) starts forge mcp over standard input and output. The clients that need HTTP are hosted ones (claude.ai and Claude on a phone with custom connectors, ChatGPT's connectors, agents built on the API), and they need a public URL that someone runs and pays for. Until then a chat with a code sandbox runs the command line from one prompt, claude.ai with code execution takes the skill, and a chat with nothing gets a Studio link (docs/guide/ai.md)"
+    how: "Only once someone will host it: an ADR first, saying where it runs and who pays; MCP's streamable HTTP transport (the older HTTP and SSE transport is deprecated); every tool inline, with no file_path and no folder; limits on each request (a simulation's iterations, a model's size, time); OAuth for claude.ai's connectors or no sign-in; and that every model leaves the user's device, which ADR-055 refused for Studio. Then the server"
 done:
   - id: F-MCP-WHEN
     title: "forge mcp's instructions say when an agent should reach for Forge, not only what its tools are"
