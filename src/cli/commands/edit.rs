@@ -8,6 +8,7 @@ use crate::edit::{edit_files, Change, Op, Value};
 use crate::error::{ForgeError, ForgeResult};
 use crate::parser;
 use crate::types::ParsedModel;
+use crate::writer::Backup;
 use colored::Colorize;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -30,14 +31,19 @@ fn folder_of(path: &Path) -> &Path {
 }
 
 /// Make `changes` to the model at `file` and the files it includes, and,
-/// unless `dry_run`, write each file that changed, keeping the file as it was
-/// next to it (`model.yaml.bak`).
+/// unless `dry_run`, write each file that changed, with [`Backup::Kept`]
+/// keeping the file as it was next to it (`model.yaml.bak`).
 ///
 /// # Errors
 ///
 /// Returns why when the model cannot be read, a change cannot be made (then
 /// no file is written), or a file cannot be written.
-pub fn edit_core(file: &Path, changes: &[Change], dry_run: bool) -> ForgeResult<EditResult> {
+pub fn edit_core(
+    file: &Path,
+    changes: &[Change],
+    dry_run: bool,
+    backup: Backup,
+) -> ForgeResult<EditResult> {
     let dir = folder_of(file);
     let main = file
         .file_name()
@@ -51,8 +57,11 @@ pub fn edit_core(file: &Path, changes: &[Change], dry_run: bool) -> ForgeResult<
     if !dry_run {
         for (name, text) in &new_texts {
             let path = dir.join(name);
-            std::fs::copy(&path, path.with_extension("yaml.bak"))
-                .and_then(|_| std::fs::write(&path, text))?;
+            let kept = match backup {
+                Backup::Kept => std::fs::copy(&path, path.with_extension("yaml.bak")).map(drop),
+                Backup::None => Ok(()),
+            };
+            kept.and_then(|()| std::fs::write(&path, text))?;
         }
     }
     Ok(EditResult {
@@ -102,7 +111,7 @@ pub fn edit(
         outln!(c, "   {} {}", change.op.name(), change.path.bold());
     }
     outln!(c);
-    let result = edit_core(file, changes, dry_run)?;
+    let result = edit_core(file, changes, dry_run, Backup::Kept)?;
     if result.files.is_empty() {
         outln!(
             c,
