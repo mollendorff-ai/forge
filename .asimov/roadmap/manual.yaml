@@ -57,6 +57,24 @@ backlog:
     acceptance: "git grep finds the phrase nowhere outside the roadmap; make validate-docs passes"
     model: "Sonnet 5.5, low: mechanical"
 
+  - id: M-VALIDATE-VERBOSE-GONE
+    title: "docs/MCP.md no longer lists forge_validate's verbose"
+    why: "Filed 2026-12-05 by the features lane (F-WRITE-UP-REFUSAL-ALIKE): forge_validate's verbose argument did nothing and is removed (ADR-085, addendum of 2026-12-05); docs/MCP.md (line 135) still lists it. The same change makes a refused write-up over REST a 422 {success: false, error}, if a page of the guide shows that answer"
+    acceptance: "docs/MCP.md lists forge_validate's arguments as tools/list gives them, once the change is in a release"
+    model: "Sonnet 5.5, low: a line"
+
+  - id: M-WEAK-SERVER-AGAIN
+    title: "Run round W with the MCP server alone on Haiku 5.5 again, on the new instructions"
+    why: "Filed 2026-12-05 by the features lane (F-MCP-WHEN-PARTS, done): the server's instructions now say to model every part of the question (a range or chances as an MC. distribution for simulate, a rival as a game, a choice in turn as a decision tree with vary). The round of M-AGENT-WEAK-FIXES with the server alone (forge-agent-trial, branch weak-server) is what judges it"
+    how: "A Forge built from main after this item's merge on branch weak-server, the same five prompts, five or ten fresh Haiku 5.5 sessions"
+    acceptance: "The round recorded in M-AGENT-WEAK-FIXES: how many runs simulate the ranges, play the rival and use decision-tree with vary, against the round of 2026-12-04"
+    model: "Opus 5.5, medium: judging what weak agents left out"
+  - id: M-MCP-NO-BAK
+    title: "docs/MCP.md says forge_edit and forge_calculate over MCP keep no .bak"
+    why: "Filed 2026-12-05 by the features lane (F-MCP-CALC-BAK, ADR-051 addendum of 2026-12-05): the MCP tools and REST's /api/v1/calculate write a file in place with no .bak, since agents committed it; the command line keeps it. docs/MCP.md's forge_edit section says the files are written each kept as it was in a .bak next to it"
+    acceptance: "docs/MCP.md's forge_edit (and forge_calculate, if it says) name no .bak over MCP; the pages about the command line (WORKFLOWS.md, FEATURES.md, the README) keep theirs"
+    model: "Haiku 5.5, low: a sentence"
+
 done:
   - id: M-MCP-REFERENCE-DOCS
     title: "docs/MCP.md, the guide and the skill name forge_examples reference and the question models"

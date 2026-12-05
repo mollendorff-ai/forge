@@ -11,7 +11,8 @@ use rmcp::{tool, tool_router};
 
 use crate::cli::commands::edit_core;
 use crate::cli::{audit_core, export_buffer_core, export_core, import_core, validate_core};
-use crate::cli::{calculate_core, calculate_plan_core};
+use crate::cli::{calculate_core_with, calculate_plan_core};
+use crate::writer::Backup;
 
 #[tool_router(router = model_tools, vis = "pub(super)")]
 impl ForgeMcpServer {
@@ -77,7 +78,12 @@ impl ForgeMcpServer {
         let result = if req.plan {
             calculate_plan_core(path.as_path(), req.scenario.as_deref())
         } else {
-            calculate_core(path.as_path(), dry_run, req.scenario.as_deref())
+            calculate_core_with(
+                path.as_path(),
+                dry_run,
+                req.scenario.as_deref(),
+                Backup::None,
+            )
         }
         .map_err(|e| format!("Calculation failed: {e}"))?;
 
@@ -95,7 +101,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_edit",
-        description = "Change a model's text: set an input or a formula, add, delete or rename a name (and every name that reads it, a game's results included, in every file), make an input a distribution and back, or add or delete a game's strategy or player and set a tournament player's habit (each op is described in the schema), in the model or in a file it includes (@alias.name). Every byte outside the change stays as it was, comments and layout included. A change is made only when Forge reads the model back valid with that change and nothing else; if one cannot be made, none is. Answers the new text of each file that changed, by its path from the model's folder; with file_path it also writes them, each kept as it was in a .bak, unless dry_run. Results are not written: forge_calculate does."
+        description = "Change a model's text: set an input or a formula, add, delete or rename a name (and every name that reads it, a game's results included, in every file), make an input a distribution and back, or add or delete a game's strategy or player and set a tournament player's habit (each op is described in the schema), in the model or in a file it includes (@alias.name). Every byte outside the change stays as it was, comments and layout included. A change is made only when Forge reads the model back valid with that change and nothing else; if one cannot be made, none is. Answers the new text of each file that changed, by its path from the model's folder; with file_path it also writes them, unless dry_run. Results are not written: forge_calculate does."
     )]
     pub(super) fn edit(&self, Parameters(req): Parameters<EditRequest>) -> Result<String, String> {
         let inline = req.content.is_some();
@@ -105,7 +111,7 @@ impl ForgeMcpServer {
             req.content.as_deref(),
             req.includes.as_ref(),
         )?;
-        edit_core(&path, &req.changes, req.dry_run || inline)
+        edit_core(&path, &req.changes, req.dry_run || inline, Backup::None)
             .map(|r| to_json(&r))
             .map_err(|e| format!("Edit failed: {e}"))
     }
@@ -201,7 +207,6 @@ mod tests {
             file_path: None,
             content: Some(yaml),
             includes: Some(includes),
-            verbose: false,
         }))
     }
 
@@ -213,7 +218,6 @@ mod tests {
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
-            verbose: false,
         }));
         assert!(result.is_ok());
     }
@@ -226,7 +230,6 @@ mod tests {
             file_path: Some("nonexistent.yaml".into()),
             content: None,
             includes: None,
-            verbose: false,
         }));
         assert!(result.is_err());
     }
@@ -349,7 +352,6 @@ mod tests {
             file_path: Some("test-data/budget.yaml".into()),
             content: None,
             includes: None,
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("passed").is_some());
@@ -372,7 +374,6 @@ mod tests {
                         .into(),
                 ),
                 includes: None,
-                verbose: false,
             })),
         );
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
@@ -412,7 +413,6 @@ mod tests {
             file_path: None,
             content: Some(INLINE_YAML.into()),
             includes: None,
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("scalars_valid").is_some());
@@ -523,7 +523,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("scalars_valid").is_some());
@@ -550,7 +549,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
-            verbose: false,
         }));
         let err = err_text(result);
         assert!(err.contains("pricing"));
@@ -573,7 +571,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: None,
-            verbose: false,
         }));
         let err = err_text(result);
         assert!(err.contains("includes"));
@@ -605,7 +602,6 @@ scalars:
             file_path: None,
             content: Some(yaml_with_includes.into()),
             includes: Some(includes),
-            verbose: false,
         })));
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(parsed.get("scalars_valid").is_some());
@@ -826,7 +822,6 @@ scalars:
                 file_path,
                 content,
                 includes,
-                verbose: false,
             }))));
             assert_eq!(result["passed"], true, "inline {inline}");
             assert_eq!(result["scalars_valid"], true, "inline {inline}");
@@ -1054,6 +1049,19 @@ scalars:
         assert_eq!(wrote["files"]["m.yaml"], want);
         assert_eq!(wrote["written"], true);
         assert_eq!(std::fs::read_to_string(&file).unwrap(), want);
+        // Over MCP no .bak is kept: agents committed it (F-MCP-CALC-BAK)
+        assert!(!dir.path().join("m.yaml.bak").exists());
+        let calculated = json(&ok_text(server.calculate(Parameters(CalculateRequest {
+            markdown: None,
+            file_path: Some(file.to_string_lossy().into_owned()),
+            content: None,
+            includes: None,
+            dry_run: false,
+            scenario: None,
+            plan: false,
+        }))));
+        assert_eq!(calculated["file_updated"], true, "{calculated}");
+        assert!(!dir.path().join("m.yaml.bak").exists());
 
         let refused = err_text(
             server.edit(Parameters(EditRequest {

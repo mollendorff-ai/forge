@@ -12,10 +12,13 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::cli::commands::results::{AuditResult, CalculationResult, ValidationResult};
-use crate::cli::{audit_core, calculate_core, calculate_plan_core, import_core, validate_core};
+use crate::cli::{
+    audit_core, calculate_core_with, calculate_plan_core, import_core, validate_core,
+};
 use crate::error::ForgeError;
 use crate::inline_model::resolve_model_input;
 use crate::mcp::server::write_ups::{calculated, validated, write_up_in};
+use crate::writer::Backup;
 
 use super::server::AppState;
 
@@ -251,14 +254,16 @@ pub async fn validate(
 }
 
 /// What a write-up request answers: what the write-up code gives (the
-/// answer MCP's tool gives), or a refusal in `error`, still `ok` as every
-/// answer is.
+/// answer MCP's tool gives), or a refusal as `422 {success: false, error}`,
+/// as MCP's tool answers it with an error (ADR-085, addendum of 2026-12-05).
 fn write_up_answer(answer: Result<String, String>) -> axum::response::Response {
-    let data = match answer {
-        Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
-        Err(error) => serde_json::json!({ "write_up": true, "error": error }),
-    };
-    Json(ApiResponse::ok(data)).into_response()
+    match answer {
+        Ok(text) => Json(ApiResponse::ok(
+            serde_json::from_str::<serde_json::Value>(&text).unwrap_or_default(),
+        ))
+        .into_response(),
+        Err(error) => super::tools::failed(axum::http::StatusCode::UNPROCESSABLE_ENTITY, &error),
+    }
 }
 
 /// What `POST /api/v1/validate` answers: valid when every stored value
@@ -364,7 +369,7 @@ pub async fn calculate(
         let result = if req.plan {
             calculate_plan_core(&path, req.scenario.as_deref())
         } else {
-            calculate_core(&path, dry_run, req.scenario.as_deref())
+            calculate_core_with(&path, dry_run, req.scenario.as_deref(), Backup::None)
         }
         .map_err(|e| format!("Error: {e}"))?;
         // Under a scenario nothing is written (ADR-074), as forge_calculate
@@ -1210,31 +1215,35 @@ mod tests {
     /// A model named by `file_path` is calculated and written back, and the
     /// answer says so; inline content is not (its text comes back instead)
     #[tokio::test]
-    async fn calculating_a_file_whose_values_are_current_says_so() {
+    async fn calculating_a_file_writes_no_bak_and_then_says_it_is_current() {
         let dir = tempfile::TempDir::new().unwrap();
-        let file = dir.path().join("budget.yaml");
-        std::fs::copy("test-data/budget.yaml", &file).unwrap();
-        let response = answer(
-            calculate(
-                no_root(),
-                Json(CalculateRequest {
-                    markdown: None,
-                    source: ModelSource {
-                        file_path: Some(file.to_string_lossy().to_string()),
-                        ..Default::default()
-                    },
-                    dry_run: false,
-                    scenario: None,
-                    plan: false,
-                }),
-            )
-            .await,
+        let file = dir.path().join("m.yaml");
+        std::fs::write(
+            &file,
+            "_forge_version: \"5.1.0\"\nout:\n  total:\n    formula: \"=1 + 1\"\n",
         )
-        .await;
-        assert_eq!(response["data"]["calculated"], true, "{response}");
-        // budget.yaml's stored results are current: nothing is written
+        .unwrap();
+        let request = || CalculateRequest {
+            markdown: None,
+            source: ModelSource {
+                file_path: Some(file.to_string_lossy().to_string()),
+                ..Default::default()
+            },
+            dry_run: false,
+            scenario: None,
+            plan: false,
+        };
+        let first = answer(calculate(no_root(), Json(request())).await).await;
         assert_eq!(
-            response["data"]["message"],
+            first["data"]["message"],
+            "Calculation completed and file updated"
+        );
+        // A server keeps no .bak, which agents committed (F-MCP-CALC-BAK)
+        assert!(!dir.path().join("m.yaml.bak").exists());
+        let again = answer(calculate(no_root(), Json(request())).await).await;
+        assert_eq!(again["data"]["calculated"], true, "{again}");
+        assert_eq!(
+            again["data"]["message"],
             "Calculation completed; the file's values were already current"
         );
     }
@@ -1281,7 +1290,7 @@ mod tests {
         request: serde_json::Value,
     ) -> serde_json::Value {
         let req: CalculateRequest = serde_json::from_value(request).unwrap();
-        answer(calculate(state, Json(req)).await).await
+        with_status(calculate(state, Json(req)).await).await
     }
 
     async fn validate_write_up(
@@ -1289,7 +1298,17 @@ mod tests {
         request: serde_json::Value,
     ) -> serde_json::Value {
         let req: ValidateRequest = serde_json::from_value(request).unwrap();
-        answer(validate(state, Json(req)).await).await
+        with_status(validate(state, Json(req)).await).await
+    }
+
+    /// An answer's JSON, as `answer` gives it, with its HTTP status in
+    /// `status`: 200, or 422 for a refusal, which says `success: false`
+    async fn with_status(response: axum::response::Response) -> serde_json::Value {
+        let status = response.status().as_u16();
+        let mut json = answer(response).await;
+        assert_eq!(json["success"] == true, status == 200, "{status} {json}");
+        json["status"] = status.into();
+        json
     }
 
     /// Markdown with `[?](m.yaml#x)` is answered filled in, as MCP's tool does
@@ -1370,7 +1389,7 @@ mod tests {
                 .extend(field.as_object().unwrap().clone());
             let response = calculate_write_up(state.clone(), request).await;
             assert!(
-                response["data"]["error"]
+                response["error"]
                     .as_str()
                     .unwrap()
                     .contains("is for a model"),
@@ -1383,7 +1402,7 @@ mod tests {
         )
         .await;
         assert!(
-            content["data"]["error"]
+            content["error"]
                 .as_str()
                 .unwrap()
                 .contains("content is for a model"),
@@ -1395,10 +1414,7 @@ mod tests {
         )
         .await;
         assert!(
-            both["data"]["error"]
-                .as_str()
-                .unwrap()
-                .contains("on its own"),
+            both["error"].as_str().unwrap().contains("on its own"),
             "{both}"
         );
         let outside = calculate_write_up(
@@ -1406,9 +1422,34 @@ mod tests {
             serde_json::json!({"markdown": "[?](../m.yaml#price)"}),
         )
         .await;
-        assert!(outside["data"]["error"].is_string(), "{outside}");
+        assert!(outside["error"].is_string(), "{outside}");
         let missing = calculate_write_up(state, serde_json::json!({"file_path": "none.md"})).await;
-        assert!(missing["data"]["error"].is_string(), "{missing}");
+        assert!(missing["error"].is_string(), "{missing}");
+    }
+
+    /// A refused write-up is an error on both doors, with the same words:
+    /// 422 over REST, the tool's error over MCP (ADR-085, addendum of
+    /// 2026-12-05)
+    #[tokio::test]
+    async fn a_refused_write_up_is_an_error_over_rest_and_mcp_alike() {
+        let (_dir, state) = write_up_rig();
+        let request = serde_json::json!({"markdown": "[?](m.yaml#price)", "content": "x: 1"});
+        let rest = [
+            calculate_write_up(state.clone(), request.clone()).await,
+            validate_write_up(state, request.clone()).await,
+        ];
+        let server = crate::mcp::ForgeMcpServer::new();
+        for (rest, tool) in rest.iter().zip(["forge_calculate", "forge_validate"]) {
+            assert_eq!(rest["status"], 422, "{rest}");
+            assert_eq!(rest["success"], false, "{rest}");
+            assert_eq!(rest.get("data"), None, "{rest}");
+            let mcp = server.call(tool, request.clone());
+            assert_eq!(
+                mcp.as_ref().err().map(String::as_str),
+                rest["error"].as_str(),
+                "{tool}"
+            );
+        }
     }
 
     /// A receipt that names nothing Forge can give is refused, naming it
@@ -1420,7 +1461,7 @@ mod tests {
             serde_json::json!({"markdown": "[?](m.yaml#nonexistent)"}),
         )
         .await;
-        let error = response["data"]["error"].as_str().unwrap_or_default();
+        let error = response["error"].as_str().unwrap_or_default();
         assert!(
             error.starts_with("Calculation failed: 1 of 1 receipts name nothing"),
             "{response}"

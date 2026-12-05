@@ -285,7 +285,6 @@ mod tests {
             file_path: None,
             content: example["content"].as_str().map(Into::into),
             includes: None,
-            verbose: false,
         }))));
         assert_eq!(valid["mismatches"], serde_json::json!([]));
     }
