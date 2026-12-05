@@ -187,7 +187,7 @@ for a; do
     prev="$a"; url="$a"
 done
 case "$url" in
-*/checksums.txt) printf '%s  %s\n' "$(sha256sum "$FAKE_RELEASE/archive" | cut -d ' ' -f 1)" "$(cat "$FAKE_RELEASE/name")" >"$out" ;;
+*/checksums.txt) printf '%s  %s\n' "$( (sha256sum "$FAKE_RELEASE/archive" || shasum -a 256 "$FAKE_RELEASE/archive") 2>/dev/null | cut -d ' ' -f 1)" "$(cat "$FAKE_RELEASE/name")" >"$out" ;;
 *) printf '%s' "${url##*/}" >"$FAKE_RELEASE/name"; cp "$FAKE_RELEASE/archive" "$out" ;;
 esac
 "#;
@@ -236,15 +236,15 @@ esac
         let system = std::env::var("PATH").unwrap_or_default();
         // Off the PATH: the line to copy, and the full path to run at once
         let off = run(format!("{}:{system}", bin.display()));
-        let dir = install.display();
+        let shown = install.display();
         assert!(
-            off.contains(&format!("export PATH=\"{dir}:$PATH\"")),
+            off.contains(&format!("export PATH=\"{shown}:$PATH\"")),
             "{off}"
         );
-        assert!(off.contains(&format!("Run it as {dir}/forge")), "{off}");
-        assert!(off.contains(&format!("Try: {dir}/forge --help")), "{off}");
+        assert!(off.contains(&format!("Run it as {shown}/forge")), "{off}");
+        assert!(off.contains(&format!("Try: {shown}/forge --help")), "{off}");
         // On it: nothing to add, and `forge` is the command
-        let on = run(format!("{}:{dir}:{system}", bin.display()));
+        let on = run(format!("{}:{shown}:{system}", bin.display()));
         assert!(!on.contains("export PATH"), "{on}");
         assert!(on.contains("Try: forge --help"), "{on}");
     }
