@@ -1,0 +1,20 @@
+_forge_version: "5.1.0"
+# bagel_mini.yaml with the input nobody knows yet: the dozens sold a day,
+# 40 at worst, 90 at best, 55 most likely. value: is the plan's figure
+month:
+  price_per_dozen: 16
+  dozens_per_day: {formula: "=MC.Triangular(40, 55, 90)", value: 55}
+  food_per_dozen: 2.56
+  staff_per_day: 680.80
+  rent_and_wood: 5750
+  revenue: {formula: "=price_per_dozen * dozens_per_day * 30"}
+  costs: {formula: "=food_per_dozen * dozens_per_day * 30 + staff_per_day * 30 + rent_and_wood"}
+  profit: {formula: "=revenue - costs"}
+
+monte_carlo:
+  iterations: 10000
+  seed: 42
+  outputs:
+    - variable: month.profit
+      percentiles: [5, 50, 95]
+      thresholds: ["> 0"]

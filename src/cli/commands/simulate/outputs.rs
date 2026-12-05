@@ -129,6 +129,34 @@ mod tests {
         path
     }
 
+    /// The README's uncertain month (`examples/bagel/bagel_mini_simulate.yaml`),
+    /// worked out without Forge. Its profit is linear in the dozens a day `d`:
+    /// 403.2 d - 26,174 (a margin of 16 - 2.56 on 30 days, staff of 680.80 a
+    /// day and 5,750 of rent). `d` is triangular on 40, 55 and 90, whose
+    /// distribution and its inverse are closed forms: P(d > x) is
+    /// (90 - x)^2 / (50 * 35) above 55, the p-quantile is 40 + sqrt(p * 50 * 15)
+    /// below 0.3 and 90 - sqrt((1 - p) * 50 * 35) above, and the mean is
+    /// 185 / 3. The 10,000 draws land within sampling error of each.
+    #[test]
+    fn the_readmes_uncertain_month_is_the_triangulars_closed_form() {
+        let result = simulate_core(
+            std::path::Path::new("examples/bagel/bagel_mini_simulate.yaml"),
+            SimulateOptions::default(),
+        )
+        .unwrap();
+        let profit = &result.outputs["month.profit"];
+        let at = |d: f64| 403.2f64.mul_add(d, -26_174.0);
+        let break_even: f64 = 26_174.0 / 403.2;
+        let chance = (90.0 - break_even).powi(2) / 1750.0;
+        assert!((profit.threshold_probabilities["> 0"] - chance).abs() < 0.002);
+        assert!((profit.statistics.mean - at(185.0 / 3.0)).abs() < 5.0);
+        let p5 = at(40.0 + (0.05f64 * 750.0).sqrt());
+        let p95 = at(90.0 - (0.05f64 * 1750.0).sqrt());
+        assert!((profit.statistics.percentiles[&5] - p5).abs() < 5.0);
+        assert!((profit.statistics.percentiles[&95] - p95).abs() < 5.0);
+        assert!(profit.at_plan.is_some_and(|v| (v - at(55.0)).abs() < 1e-9));
+    }
+
     /// A network's posterior is an output, and a prior that reads an MC.*
     /// input moves with it (ADR-074, step 6): in each run, by Bayes' rule,
     /// the partner is a defector after one defection with
