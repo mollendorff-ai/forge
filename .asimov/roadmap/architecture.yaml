@@ -10,11 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: AR-INSIGHTS-ADR-STATUS
-    title: "ADR-082's status line and index row say the guide page is built"
-    why: "Filed 2026-12-05 by the manual lane (M-INSIGHTS-GUIDE-AGAIN): docs/guide/insights.md is built; ADR-082's status line and its index row say the guide page is not yet built"
-    acceptance: "Both say the page is built (docs/guide/insights.md); architecture_docs.rs passes"
-    model: "Haiku 5.5, low: a clause in two places"
   - id: A-SERVERS-SURVIVE-PANIC
     title: "The servers' page and EMBEDDING.md say a panic ends one request (ADR-089)"
     why: "Filed 2026-12-05 by the features lane (F-SERVERS-SURVIVE-PANIC). The release profile now unwinds; forge serve answers a request that panicked with 500 and {success: false, error} (tower-http's CatchPanicLayer, in build_router), and forge mcp answers a tools/call that panicked with a JSON-RPC internal_error (ForgeMcpServer::call_tool, under futures-util's catch_unwind), and both go on serving. docs/architecture/06-INTERFACES.md says a tool that fails answers its error text, never a panic or a closed connection, and says nothing of a bug's panic; the maintainer accepted ADR-089 on 2026-12-05"
@@ -23,6 +18,12 @@ backlog:
     model: "Sonnet 5.5, low: a paragraph on two pages"
 
 done:
+  - id: AR-INSIGHTS-ADR-STATUS
+    title: "ADR-082's status line and index row say the guide page is built"
+    why: "Filed 2026-12-05 by the manual lane (M-INSIGHTS-GUIDE-AGAIN): docs/guide/insights.md is built; ADR-082's status line and its index row say the guide page is not yet built"
+    acceptance: "Both say the page is built (docs/guide/insights.md); architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a clause in two places"
+    built: "2026-12-05: ADR-082's status line and its index row in docs/architecture/README.md say the guide page is built (docs/guide/insights.md)"
   - id: A-INCLUDE-DIAMOND-PAGE
     title: "Page 02 says visited is the chain being read, and a file two includes reach is no cycle"
     why: "Filed 2026-12-05 by the engine lane, which built E-INCLUDE-DIAMOND: resolve_includes_from (src/parser/includes.rs) now takes a file off visited once its includes are read. Page 02's diagram of how includes are resolved, and its sentence after it (02-DATA-MODEL.md:110), say visited holds every file read and that the diamond is refused"
