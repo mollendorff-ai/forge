@@ -166,10 +166,11 @@ flowchart TB
     next{"another link?"}
     run{"this model, scenario and plan<br/>already calculated?"}
     locate["locate the model from the write-up's folder<br/>(inside --root for MCP and REST)"]
-    parse["parse_model, then set_at_plan"]
+    parse["parse_model"]
     uncertain{"an uncertain input,<br/>and no ?plan?"}
     refuse["this link: refused, add ?plan"]
-    scen["apply the link's scenario"]
+    scen["apply the link's scenario, if it names one"]
+    atplan["set_at_plan: each MC.* input<br/>the scenario left uncertain"]
     calc["ArrayCalculator::calculate_all,<br/>in memory"]
     result["the result the link names,<br/>found as expect: finds it"]
     format["written in the number's own shape<br/>(digits, thousands, %), or its format: for ?"]
@@ -180,11 +181,11 @@ flowchart TB
     start --> links --> next
     next -- yes --> run
     run -- yes --> result
-    run -- no --> locate --> parse --> uncertain
+    run -- no --> locate --> parse --> scen --> atplan --> uncertain
     uncertain -- yes --> refuse --> reason
-    uncertain -- no --> scen --> calc --> result
+    uncertain -- no --> calc --> result
     links -- "a link that does not parse" --> reason
-    locate & parse & scen & calc -- fails --> reason
+    locate & parse & scen & atplan & calc -- fails --> reason
     result --> format --> next
     format -- "not a number a receipt can hold" --> reason
     result -- "no such number" --> reason
@@ -192,10 +193,10 @@ flowchart TB
     next -- no --> studio --> out
 ```
 
-A link's model is set at plan before its scenario is applied, so an uncertain model is refused without `?plan` even under a scenario that sets every uncertain input, which `calculate --scenario` accepts (ADR-076, addendum of 2026-12-03; filed for the features lane, F-WRITE-UP-SCENARIO-PLAN).
+A link's scenario is applied before its model is set at plan, as `calculate_core` does: an uncertain input the scenario sets is no longer uncertain, so a link whose scenario sets every uncertain input needs no `?plan`, as `calculate --scenario` needs no `--plan` (ADR-076, addendum of 2026-12-03; `calculated` in `src/receipts/mod.rs`).
 
 - **Each model is calculated in memory and never written.** `read_write_up_with` (`src/receipts/mod.rs`), given how to find each model (inside `--root` for MCP and REST; `read_write_up` is it with no limit, for the command line), finds the receipts, reads each model a link names from the write-up's folder (once for each scenario, at plan when the link says `?plan`), and writes each result in the number's own format. Only the write-up's text changes. `calculate` writes it, with `--dry-run` printing the changes only, and `--studio-link` adds Forge Studio links to it (`write_up::calculate_adding_links`, refused for a model); `validate` fails when a number differs, or when a Studio link no longer carries its model (`src/receipts/studio.rs`).
-- **The MCP tools and REST share one function.** `write_up_in` (`src/mcp/server/write_ups.rs`) takes `markdown` or a `.md` `file_path` and refuses whatever else the request carries for a model beside it (`content` and `includes`, and calculate's `scenario` and `plan`), since each link says its own; with `--root`, the write-up and every model a link names must be inside it. REST's `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), so they route a write-up to that function and answer what the MCP tool answers in `data`.
+- **The MCP tools and REST share one function.** `write_up_in` (`src/mcp/server/write_ups.rs`) takes `markdown` or a `.md` `file_path` and refuses whatever else the request carries for a model beside it (`content` and `includes`, and calculate's `scenario` and `plan`), since each link says its own; with `--root`, the write-up and every model a link names must be inside it. REST's `/api/v1/calculate` and `/api/v1/validate` are handlers of their own (ADR-081's `OWN`), so they route a write-up to that function and answer what the MCP tool answers in `data`; a write-up it refuses is `422` with `success: false` and the tool's error in `error`, as MCP answers it with an error (`write_up_answer` in `src/api/handlers.rs`; ADR-085, addendum of 2026-12-05).
 - **Forge Studio and forge-wasm do not read a write-up.** The code is under the `cli` feature, so the WebAssembly module does not grow; Studio only opens the link a write-up carries.
 
 ## Feature builds
@@ -293,7 +294,7 @@ Forge has very little state, on purpose:
 | Calculated values | Inside `ParsedModel` (scalar `value`, table columns) and the calculator's `EvalContext` | One calculation |
 | What does not depend on values | `CalcPlan` (`core/array_calculator/plan.rs`): parsed formulas, the order, name resolution, keyed by a fingerprint of names and formulas | Shared across the iterations of a simulation, and across the simulations of `forge simulate --seek`; every other command makes a fresh one for each calculation |
 | Files held in memory | A thread-local in `parser/memory.rs` | One `with_files_in_memory` call |
-| Results on disk | The model file (`writer`), `.yaml.bak` beside it | Until the next calculation |
+| Results on disk | The model file (`writer`); from the command line, `.yaml.bak` beside it, and none from the MCP tools or REST (`writer::Backup`, ADR-051, addendum of 2026-12-05) | Until the next calculation |
 
 There is no global cache, no database and no configuration file. Two calls with the same files give the same answer.
 
