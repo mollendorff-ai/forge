@@ -31,7 +31,7 @@ flowchart TB
     code --> browser
 ```
 
-Everything in the code, the claims and the browser runs on every pull request that touches what `ci.yml` lists (the code, `validation/`, the examples, the docs and every Markdown file, the roadmaps, the workflows; not `scripts/`, the `Makefile`, `clippy.toml`, `rustfmt.toml`, `.cargo-husky/` or the metadata files at the root); the suites against other engines run on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly.
+Everything in the code, the claims and the browser runs on every pull request that touches what `ci.yml` lists (the code, `validation/`, the examples, the docs and every Markdown file, the roadmaps, the workflows, and what the checks read or run: `build.rs`, `clippy.toml`, `rustfmt.toml`, the `Makefile`, `scripts/`, `.cargo-husky/`, `test-data/` and the metadata files at the root); the suites against other engines run on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly.
 
 ## Unit tests
 
@@ -50,7 +50,7 @@ Everything in the code, the claims and the browser runs on every pull request th
 3. Calculating gives the same output every time, and calculating the file it wrote changes nothing.
 4. A seeded simulation gives the same numbers every time.
 
-CI fixes the seed (`PROPTEST_RNG_SEED=1`), so a pull request sees the same cases; the weekly workflow draws many more from a new seed it prints. A failure found by proptest becomes an ordinary unit test. Saved failing cases are in `src/lib.proptest-regressions`.
+CI fixes the seed (`PROPTEST_RNG_SEED=1`), so a pull request sees the same cases; the weekly workflow draws many more from a new seed it prints. A failure found by proptest becomes an ordinary unit test. Saved failing cases are in `proptest-regressions/lib.txt`, and an older one in `src/lib.proptest-regressions`.
 
 ## Gates that cannot be switched off
 
@@ -110,7 +110,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `agent_rules.rs`, `agents_md.rs`, `skill.rs` | The rules the guide gives an agent hold against `forge mcp`; `AGENTS.md` holds the rules and `CLAUDE.md` only imports them; the modelling skill's steps happen |
 | `lanes.rs` | Each lane in `.asimov/project.yaml` has its roadmap, and a change's changelog entry is a fragment in `changelog.d/` |
 | `function_cases.rs` | Every function Forge lists has a case that checks it against another engine |
-| `metadata.rs` | `CITATION.cff`, `.well-known/security.txt` and `server.json` (the MCP Registry's entry) agree with `Cargo.toml`, `SECURITY.md` and the binary |
+| `metadata.rs` | `CITATION.cff`, `.well-known/security.txt`, `server.json` (the MCP Registry's entry) and `.claude-plugin/marketplace.json` (the Claude Code plugin, ADR-086) agree with `Cargo.toml`, `SECURITY.md` and the binary |
 | `studio_links.rs` | Each Forge Studio link in the docs carries its model byte for byte (ADR-080) |
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |
 | `no_skipping.rs` | The budgets above |
@@ -137,10 +137,11 @@ flowchart TB
     pr --> val["validation.yml<br/>(src, validation, Cargo.toml changed)"]
     pr --> ev["expected-values.yml<br/>(validation changed)"]
     pr --> cq["codeql.yml<br/>(also on main and weekly)"]
-    pr --> inst["install.yml<br/>(Formula, Cargo.toml changed)"]
+    pr --> inst["install.yml<br/>(Formula, Cargo.toml changed;<br/>and after each release)"]
+    pr --> dg["diagrams.yml<br/>(a Markdown file changed)"]
     ci --> j1["test: cargo test"]
     ci --> jb["build: the release binary"] --> jr["repo-checks: validation/repo<br/>against the binary, and coverage<br/>of the three validation crates"]
-    ci --> j2["lint: fmt, clippy on every crate"]
+    ci --> j2["lint: fmt, clippy on the crate<br/>and the validation crates"]
     ci --> j3["msrv: build and clippy<br/>on the oldest Rust"]
     ci --> j4["core-browser: the core<br/>for wasm32, without default features"]
     ci --> j5["forge-wasm: module, cases, Studio"]
@@ -159,7 +160,9 @@ flowchart TB
     week(["weekly"]) --> wk["weekly.yml: cargo audit,<br/>tests on stable and beta,<br/>more property cases"]
     week --> val
     week --> sc["scorecard.yml<br/>(also on main)"]
-    tag(["release"]) --> rel["release.yml: test, build every target,<br/>publish, Homebrew, Studio"] --> pages["pages.yml: Studio on GitHub Pages,<br/>then checks the live page"]
+    tag(["release"]) --> rel["release.yml: test, build every target,<br/>publish, Homebrew, Studio"]
+    rel --> inst
+    rel --> pages["pages.yml: Studio on GitHub Pages,<br/>then checks the live page"]
 ```
 
 ## Running it locally

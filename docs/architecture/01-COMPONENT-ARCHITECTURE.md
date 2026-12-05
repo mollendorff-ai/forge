@@ -18,7 +18,7 @@ flowchart TB
         editm["<b>Edit</b><br/>[Component: src/edit/]<br/>changes to the model's text (edit_files)"]:::component
         parser["<b>Parser</b><br/>[Component: src/parser/, parse_model; memory.rs]<br/>YAML to ParsedModel: schema, includes, documents,<br/>periods, expect:, decision:; from disk or memory"]:::component
         calc["<b>Calculator</b><br/>[Component: src/core/, ArrayCalculator]<br/>the order, each formula, Excel's rounding"]:::component
-        functions["<b>Functions</b><br/>[Component: src/functions/]<br/>the registry: name, kind, evaluation"]:::component
+        functions["<b>Functions</b><br/>[Component: src/functions/]<br/>the registry: each function's name,<br/>category, syntax, description"]:::component
         types["<b>Types</b><br/>[Component: src/types/]<br/>ParsedModel, tables, variables"]:::component
     end
 
@@ -40,6 +40,10 @@ flowchart TB
     excel -- "calculates" --> calc
     writer -- "reads the file back" --> parser
     editm -- "reads the edit back" --> parser
+    editm -- "calculates the edited model,<br/>uncertain inputs at plan" --> calc
+    editm -- "the plan figures" --> analyses
+    parser -- "an expect: formula,<br/>a date, a number format" --> calc
+    support -- "sets the plan,<br/>applies a scenario" --> cores
     parser -- "builds" --> types
     calc -- "reads, fills" --> types
     parser -- "reads<br/>[file system, or memory in the worker]" --> files
@@ -54,13 +58,13 @@ flowchart TB
     class engineb boundary
 ```
 
-Arrows point from caller to callee. Every component also uses `error` (`ForgeError`) and `core::precision`, drawn by none; the command line, MCP and REST use the surface support (`receipts`, `inline_model`, `path_root`), which is under the `cli` feature, so the worker has none of it. The rules that keep this shape:
+Arrows point from caller to callee. Most components also use `error` (`ForgeError`) or `core::precision`, drawn by none; the command line, MCP and REST use the surface support (`receipts`, `inline_model`, `path_root`), which is under the `cli` feature, so the worker has none of it. The rules that keep this shape:
 
 - **Each command on a model has a core.** `calculate_core`, `simulate_core`, `game_core` and the others in `src/cli/commands/` take arguments and return a value (`CalculationResult`, `SimulationResult`, ...) that derives `Serialize`. A core prints nothing. The commands that serve no other door have none: `upgrade`, `update` and `watch` print as they work.
-- **MCP, REST and forge-wasm call the core, never the engine directly.** They turn a request into arguments, call the `*_core` function, and turn its result into JSON, so the three give the same answer for the same model. Two exceptions, both in forge-wasm: `edit` calls `edit_files` (`src/edit/`), which `edit_core` wraps for the other doors, and Studio's `model` reads the model with `parse_model` and gives its structure, which no other door has.
+- **MCP, REST and forge-wasm call the core, never the engine directly.** They turn a request into arguments, call the `*_core` function, and turn its result into JSON, so the three give the same answer for the same model. The exceptions: forge-wasm's `edit` calls `edit_files` (`src/edit/`), which `edit_core` wraps for the other doors; Studio's `model` reads the model with `parse_model` and gives its structure, which no other door has; MCP's `forge_scenarios` reads the model again after its core, to write its dates as text; and a write-up is read by the surface support, with no core ([below](#a-write-up-is-an-input-of-calculate-and-validate)).
 - **The command line prints from the core.** Each printing function calls its command's core once and formats the result on a `Console`; what it prints that a client could use is in the result, so MCP, REST and forge-wasm have it too. `validate` calls its core's steps (`ModelToValidate`: read, check the lengths, check), so it can say what it found before a step fails. A fix made in a core reaches every door.
 - **The engine knows nothing about the front ends.** `parser`, `types`, `core`, `functions`, `writer` and the analysis modules build without the `cli` feature and without a file system (see [below](#feature-builds)).
-- **The analysis engines reuse the calculator.** An engine that moves an input (simulation, tornado, scenarios, goal seek) changes the `ParsedModel` and calculates it again with `ArrayCalculator`; it has no formula logic of its own. [09](09-ANALYSIS-ENGINES.md) explains the two kinds of engine.
+- **The analysis engines reuse the calculator.** An engine that moves an input (simulation, tornado, scenarios, goal seek) changes the `ParsedModel` and calculates it again with `ArrayCalculator`; it has no formula logic of its own. [09](09-ANALYSIS-ENGINES.md) explains the three kinds of engine.
 
 ## One core, four doors
 
@@ -248,9 +252,9 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 ```mermaid
 flowchart LR
     subgraph prepare["Prepare, kept in CalcPlan"]
-        order["order.rs<br/>cells and what each reads"]
+        order["order.rs<br/>cells, what each reads,<br/>the order kept in the plan"]
         graphrs["graph.rs<br/>topological order, SCC"]
-        recursive["recursive.rs<br/>PREV groups"]
+        recursive["recursive.rs<br/>the order, PREV groups"]
         names["names.rs<br/>short names"]
         tokenizer["tokenizer.rs"]
         fparser["parser.rs<br/>formula to Expr"]
@@ -259,23 +263,22 @@ flowchart LR
     subgraph run["Run"]
         calcmod["mod.rs<br/>ArrayCalculator,<br/>calculate_cells"]
         includes["includes.rs<br/>@namespace values"]
-        gamecell["games.rs<br/>a game as a cell"]
+        gamecell["games.rs, network.rs<br/>a game, the Bayesian network,<br/>each as a cell"]
         evaluator["evaluator/<br/>one module per family"]
         whole["whole_column.rs"]
         formats["formats.rs"]
         errors["errors.rs"]
     end
     calcmod --> plan
-    plan --> order --> graphrs
-    order --> recursive
+    calcmod --> order --> recursive --> graphrs
     calcmod --> names
-    plan --> fparser --> tokenizer
+    calcmod --> fparser --> tokenizer
     calcmod --> includes
     calcmod --> gamecell
     calcmod --> evaluator
     evaluator --> whole
     calcmod --> formats
-    calcmod --> errors
+    calcmod --> errors --> graphrs
 ```
 
 The evaluator has one module per family of functions (`math`, `aggregation`, `logical`, `text`, `dates`, `lookup`, `financial`, `statistical`, `trig`, `conditional`, `array`, `info`, `forge`, `advanced`, and a few smaller ones). `evaluator/mod.rs` (`evaluate_function`) asks each family in turn whether it knows the name.
@@ -288,7 +291,7 @@ Forge has very little state, on purpose:
 | --- | --- | --- |
 | The model | `ParsedModel`, owned by the caller | One command |
 | Calculated values | Inside `ParsedModel` (scalar `value`, table columns) and the calculator's `EvalContext` | One calculation |
-| What does not depend on values | `CalcPlan` (`core/array_calculator/plan.rs`): parsed formulas, the order, name resolution, keyed by a fingerprint of names and formulas | Shared across the many calculations of a simulation, a sensitivity table or a goal seek |
+| What does not depend on values | `CalcPlan` (`core/array_calculator/plan.rs`): parsed formulas, the order, name resolution, keyed by a fingerprint of names and formulas | Shared across the iterations of a simulation, and across the simulations of `forge simulate --seek`; every other command makes a fresh one for each calculation |
 | Files held in memory | A thread-local in `parser/memory.rs` | One `with_files_in_memory` call |
 | Results on disk | The model file (`writer`), `.yaml.bak` beside it | Until the next calculation |
 
@@ -300,7 +303,7 @@ There is no global cache, no database and no configuration file. Two calls with 
 | --- | --- | --- |
 | How a YAML key is read | `src/parser/model.rs`, `src/parser/variables.rs`, `schema/` | [02](02-DATA-MODEL.md) |
 | A function's result | `src/core/array_calculator/evaluator/<family>` | [03](03-FORMULA-EVALUATION.md) |
-| Which cell is calculated first, a cycle message | `src/core/array_calculator/order.rs`, `graph.rs`, `recursive.rs` | [04](04-DEPENDENCY-RESOLUTION.md) |
+| Which cell is calculated first, a cycle message | `src/core/array_calculator/order.rs`, `graph.rs`, `recursive.rs`, `errors.rs` (`describe_cycle`) | [04](04-DEPENDENCY-RESOLUTION.md) |
 | How `forge edit` writes a change | `src/edit/` (`text.rs` writes, `check.rs` reads back) | [02](02-DATA-MODEL.md#changing-the-models-text) |
 | A workbook's layout or a translated formula | `src/excel/` | [05](05-EXCEL-INTEGRATION.md) |
 | A command's output or arguments | `src/cli/commands/<command>`, `src/cli/args.rs` | [06](06-INTERFACES.md) |

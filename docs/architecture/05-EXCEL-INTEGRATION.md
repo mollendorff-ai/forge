@@ -29,7 +29,7 @@ flowchart LR
         s1["sheet months<br/>header in row 1, one column per column,<br/>values or formulas from row 2"]
         s2["sheet assumptions<br/>A: Name, B: Value"]
         s3["sheet year<br/>A: Name, B: Value (a live formula)"]
-        s4["sheet costs.Scalars<br/>the included file's scalars"]
+        s4["sheet costs.Scalars<br/>the included file's scalars;<br/>a sheet costs.table for<br/>each of its tables"]
     end
     t --> s1
     g1 --> s2
@@ -38,7 +38,7 @@ flowchart LR
 ```
 
 - A **table** is a sheet named after it, columns in the model's order.
-- A **group** `g` is a sheet `g` with `Name` and `Value`; scalars outside any group go on a sheet `Scalars`; an included file's on `{namespace}.Scalars`.
+- A **group** `g` is a sheet `g` with `Name` and `Value`; scalars outside any group go on a sheet `Scalars`; an included file's go on `{namespace}.Scalars`, and each of its tables on `{namespace}.{table}`. An included file with tables has its `{namespace}.Scalars` sheet even with no scalar: that sheet is how import knows the others are an included file's.
 - A formula cell holds the formula and Forge's calculated result as its cached value, so a viewer that does not recalculate (Quick Look, iOS Files) shows Forge's number.
 - `unit:`, `notes:` and the other metadata go into cell notes; `format:` becomes the cell's number format.
 
@@ -67,7 +67,7 @@ flowchart TB
     can -- no --> which{"what is it?"}
     which -- "an uncertain input, MC.*" --> plan["its plan value,<br/>the distribution in a note"]
     which -- "a Forge-only function,<br/>array indexing, IRR over<br/>separate flows, ..." --> val["its calculated value,<br/>the formula in a note"]
-    val --> warn["listed under Not exported"]
+    val --> warn["listed under Not exported,<br/>or not as Excel formulas"]
     plan --> warn
 ```
 
@@ -92,6 +92,7 @@ sequenceDiagram
         AC-->>Core: error, kept as a warning, export goes on without results
     end
     Core->>X: new(model)
+    X->>AC: calculate_all for each included file
     loop each table, group and include
         X->>W: translate each formula
         W-->>X: an Excel formula, or a reason it cannot be one
@@ -104,11 +105,13 @@ sequenceDiagram
 
 ## Import
 
-`ExcelImporter` (`src/excel/importer/`) reads each sheet: a sheet whose header is `Name`, `Value` holds scalars, any other sheet is a table (`importer/table.rs`, `importer/layout.rs` find where a table starts and ends). Formulas are translated with every sheet's layout known, so a reference to another sheet becomes the right Forge name. The result is a `ParsedModel`, written as:
+`ExcelImporter` (`src/excel/importer/`) reads each sheet: a sheet whose header is `Name`, `Value` (and `Formula`, when there is a third column), or a sheet of labels and values that other sheets read one cell at a time (`importer/layout.rs`, `importer/cells_read.rs`), holds scalars; any other sheet is a table (`importer/table.rs`, `importer/layout.rs` find where a table starts and ends), and a `{namespace}.{table}` sheet is a table of that included file. Formulas are translated with every sheet's layout known, so a reference to another sheet becomes the right Forge name. The result is a `ParsedModel`, written as:
 
-- by default, one YAML file in the format the model needs (the bagel comes back as 5.4.0, for its `format:`), with each `{namespace}.Scalars` sheet written as an included file beside it;
+- by default, one YAML file in the format the model needs (the bagel comes back as 5.4.0, for its `format:`);
 - with `--multi-doc`, one file with a document per table and one for all the scalars (ADR-052);
 - with `--split-files`, a folder with one file per table and `scalars.yaml` for all the scalars (refused when they refer to each other).
+
+In every mode, each included file's sheets are written as that file beside the output (`include_files`). A file already there is kept as it is when it calculates to the sheets' values, and the import is refused, nothing written, when it holds other values.
 
 The output ends with whether every formula came in as a formula (`carried.rs`).
 

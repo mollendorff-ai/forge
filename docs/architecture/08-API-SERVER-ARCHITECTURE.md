@@ -22,8 +22,8 @@ flowchart TB
     program(["<b>Program</b><br/>[Person: a job, a service]"]):::person
     subgraph restb["forge serve [Container: Rust, axum, tokio]"]
         serve["<b>serve</b><br/>[Component: src/api/mod.rs]<br/>the tokio runtime; run_api_server"]:::component
-        config["<b>Configuration</b><br/>[Component: ApiConfig in src/api/server.rs]<br/>refuses an empty token, a host other than this<br/>machine without a token, CORS *, a bad origin,<br/>a root that is not a folder"]:::component
-        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit,<br/>a panic answered 500;<br/>serve_until binds the address"]:::component
+        config["<b>Configuration</b><br/>[Component: ApiConfig in src/api/server.rs]<br/>refuses an empty token, a host other than this<br/>machine without a token, CORS *, a bad origin"]:::component
+        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; a root that is not a folder refused<br/>(Root::new); the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit,<br/>a panic answered 500;<br/>serve_until binds the address"]:::component
         handlers["<b>Own handlers</b><br/>[Component: src/api/handlers.rs]<br/>/, /health, /version; validate, calculate,<br/>audit, export, import (ADR-081)"]:::component
         toolroutes["<b>Tool routes</b><br/>[Component: src/api/tools.rs, routes, answer]<br/>POST /api/v1/&lt;tool&gt; for every other tool:<br/>the raw body on a blocking thread"]:::component
         openapi["<b>OpenAPI document</b><br/>[Component: src/api/tools.rs, openapi]<br/>GET /api/v1/openapi.json,<br/>built at start from the tools' schemas"]:::component
@@ -105,7 +105,7 @@ A **model source** is flattened into the request: either `file_path` (a path on 
 
 Every answer from a handler has the same envelope (`ApiResponse`): `success`, a `request_id` (a UUID), and `data`. A tool endpoint's failure has the same envelope with `success: false` and `error`, in place of `data`: **`422`** when the tool fails or its arguments are not its request (the message is the one MCP answers as `isError`), and **`400`** when the body is not JSON. Numbers in `data` are rounded to 15 significant digits, as everywhere Forge writes a number.
 
-For the five own endpoints, a model that fails to validate, calculate, export or import is not an HTTP error: the answer is `200` with `success: true`, and `data` says so (`valid: false`, `calculated: false`, `exported: false`, ...) with Forge's message in `message`; a write-up refused (a link outside `--root`, a `scenario` beside it) is `data: {write_up: true, error}`. So `ApiResponse` has only `ok`. For these five, every other status comes before a handler, and none of them is in the envelope:
+For the five own endpoints, a model that fails to validate, calculate, export or import is not an HTTP error: the answer is `200` with `success: true`, and `data` says so (`valid: false`, `calculated: false`, `exported: false`, ...) with Forge's message in `message`; a write-up refused (the `.md` file outside `--root`, a `scenario` beside it; for calculate, a link to a model outside `--root`) is `data: {write_up: true, error}`, and validate answers such a link `passed: false` with its reason among `not_forges`. So `ApiResponse` has only `ok`. For these five, every other status comes before a handler, and none of them is in the envelope:
 
 | Status | From | Body |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ For the five own endpoints, a model that fails to validate, calculate, export or
 | `413` | axum's default body limit, 2 MB, on every endpoint that reads a body (`Json` and the tools' `Bytes` alike) | axum's message, as text |
 | `404`, `405` | axum's router: no such path, or not its method | empty |
 
-A request that panics, at any endpoint, ends alone and the server goes on serving (ADR-089): tower-http's `CatchPanicLayer`, the outermost layer but CORS, answers **`500`** with the envelope, `success: false` and `error` that says the request stopped on a bug in Forge, with the panic's message and where to report it (`stopped` in `src/api/server.rs`). A tool runs on a blocking thread (`off_thread` in `src/api/tools.rs`), and its panic is resumed on the request's task, so the layer reads the panic's own message.
+A request that panics, at any endpoint, ends alone and the server goes on serving (ADR-089): tower-http's `CatchPanicLayer`, the outermost layer of `build_router` but CORS (`serve_until` adds the request log, `TraceLayer`, outside both), answers **`500`** with the envelope, `success: false` and `error` that says the request stopped on a bug in Forge, with the panic's message and where to report it (`stopped` in `src/api/server.rs`). A tool runs on a blocking thread (`off_thread` in `src/api/tools.rs`), and its panic is resumed on the request's task, so the layer reads the panic's own message.
 
 ## The OpenAPI document
 
@@ -158,7 +158,7 @@ The token holds for every path under `/api/`, the tools' and the OpenAPI documen
 
 ## Running and tests
 
-`run_api_server` binds, serves until Ctrl+C or SIGTERM, and shuts down gracefully. Its tests run in-process: `build_router` is exercised with axum's `oneshot` for the endpoints and every refusal of the guard and of `ApiConfig::check` (a few older tests, the `404` one among them, build a router of one route), and one test serves on a free port until told to stop, so the whole server is covered without a separate process.
+`run_api_server` binds, serves until Ctrl+C or SIGTERM, and shuts down gracefully. Its tests run in-process: `build_router` is exercised with axum's `oneshot` for the endpoints and every refusal of the guard and of `ApiConfig::check` (a few older tests, the `404` one among them, build a router of one route), and a few tests serve on a free port until told to stop, by Ctrl+C and SIGTERM too, so the whole server is covered without a separate process.
 
 ```bash
 forge serve                                   # 127.0.0.1:8080, no token needed

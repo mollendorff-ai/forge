@@ -23,7 +23,7 @@ An AI agent working in this repository reads [AGENTS.md](AGENTS.md) first (`CLAU
 | Rust 1.100.0 with `llvm-tools-preview`, and `cargo-llvm-cov` | `rustup toolchain install 1.100.0 --component llvm-tools-preview`, `cargo install cargo-llvm-cov` | `make coverage` |
 | The `wasm32-unknown-unknown` target and `wasm-bindgen-cli` | `rustup target add wasm32-unknown-unknown`, `cargo install wasm-bindgen-cli --version <the version> --locked`, the `version` under `name = "wasm-bindgen"` in `Cargo.lock` | `forge-wasm` and Forge Studio |
 | Gnumeric | `sudo apt-get install -y gnumeric` (`brew install gnumeric` on macOS): `ssconvert` must be in `PATH` | `validation/gnumeric` |
-| LibreOffice 24.8 or later | `sudo apt-get install -y -t noble-backports libreoffice-calc-nogui` on Ubuntu 24.04, whose own LibreOffice is 24.2 and lacks `LET`; `soffice` in `PATH` | The 175 cases of `validation/gnumeric` that Gnumeric cannot judge |
+| LibreOffice 24.8 or later | `sudo apt-get install -y -t noble-backports libreoffice-calc-nogui` on Ubuntu 24.04, whose own LibreOffice is 24.2 and lacks `LET`; `soffice` in `PATH` | The 184 cases of `validation/gnumeric` that Gnumeric cannot judge |
 | R | `r-base-core`, `r-base-dev` and the packages [validation/r/README.md](validation/r/README.md) lists | `validation/r` |
 | Python 3.12 | `pip install -r validation/games/requirements.txt` | `validation/games`; `validation/sweep` needs Python alone |
 

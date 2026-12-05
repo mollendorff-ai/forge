@@ -58,6 +58,11 @@ backlog:
     why: "Filed 2026-12-05 by the manual lane (M-INSIGHTS-GUIDE-AGAIN): docs/guide/insights.md exists; the Analyze card's help links to ADR-082 until it did"
     acceptance: "The help links to docs/guide/insights.md; Studio's tests pass"
     model: "Sonnet 5.5, low: one link"
+  - id: F-WASM-README-INSIGHTS
+    title: "forge-wasm/README.md has a row for the insights tool"
+    why: "Filed 2026-12-05 by the architecture lane (A-AUDIT-FABLE): TOOLS in forge-wasm/src/lib.rs has insights (run in run_on_files), and the table of tools in forge-wasm/README.md has no row for it; docs/EMBEDDING.md points a reader there for the tools and their arguments"
+    acceptance: "The README's table has every tool of TOOLS; a check in validation/repo holds the two together, if one is cheap"
+    model: "Haiku 5.5, low: one table row"
 done:
   - id: F-REST-EXPORT-INLINE
     title: "Export over REST takes inline content and answers the workbook as base64, as forge_export does"

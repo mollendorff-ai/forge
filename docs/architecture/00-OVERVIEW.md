@@ -185,7 +185,7 @@ flowchart LR
 | `examples/` | Example models. Some are built into the binary (`forge examples`) and into Studio's sets; tests run every one. |
 | `validation/` | Suites that check Forge against other engines (Gnumeric, LibreOffice, R, Gambit, axelrod, egttools), checks of the repository itself (`repo`), and the check that every Mermaid diagram renders (`mermaid`). [07](07-TESTING-ARCHITECTURE.md). |
 | `editors/vscode/` | A VS Code extension: syntax colours (also used by Studio's editor) and the schemas. |
-| `test-data/` | Models and workbooks the unit tests read. |
+| `test-data/` | Models the unit tests read. |
 | `docs/` | User documentation, the architecture (this folder) and posts. |
 | `.asimov/` | The project conventions and lanes (`project.yaml`), each lane's roadmap (`roadmap/<lane>.yaml`) and the record of what was done (`roadmap.yaml`); roadmap ids such as `T1-COVERAGE-GATE` refer to them. |
 
@@ -199,7 +199,7 @@ Each of these is a decision someone made, with the record of why.
 | One engine, many doors | Every command on a model is a `*_core` function that returns a value and prints nothing; the CLI prints it, MCP and REST serialize it, forge-wasm returns it as JSON | ADR-047, ADR-055 |
 | Excel's meaning, checked | Functions have Excel's names and results; every function is compared with Gnumeric or LibreOffice, the analytics with R, the games with Gambit | ADR-007, ADR-037, ADR-057, ADR-062 |
 | Deterministic | The same model gives the same numbers: seeded simulations, a fixed calculation order, results rounded to Excel's 15 digits when written | ADR-016, ADR-065, ADR-066, [STABILITY.md](../STABILITY.md) |
-| Fail loudly, and all at once | An unknown name, a cycle or a bad formula is an error that names the cell; every cell that does not depend on it is still calculated, so all errors come in one report | [03](03-FORMULA-EVALUATION.md), [04](04-DEPENDENCY-RESOLUTION.md) |
+| Fail loudly, and all at once | An unknown name or a bad formula is an error that names the cell; every cell that does not depend on it is still calculated, so those errors come in one report. A cycle names its members and stops the calculation before any cell | [03](03-FORMULA-EVALUATION.md), [04](04-DEPENDENCY-RESOLUTION.md) |
 | Nothing hidden from the gates | 100% coverage, pedantic clippy, inline tests, no file over 1,500 lines, no way round any of them | [AGENTS.md](../../AGENTS.md), ADR-004 |
 | Libraries before our own code | A stable library wins unless our own code is more correct, simpler, or does what the library cannot | [AGENTS.md](../../AGENTS.md), ADR-070, ADR-072 |
 | A small browser download | Forge Studio's WebAssembly stays under 3,000,000 bytes gzipped | ADR-070 |
