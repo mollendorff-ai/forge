@@ -45,6 +45,12 @@ backlog:
     how: "Make the next release candidate (docs/MAINTAINING.md); then install.sh gives a forge whose schema --summary runs"
     acceptance: "The newest release's forge schema --summary prints the summary"
     model: "Sonnet 5.5, low: a release by its checklist"
+  - id: E-INSTALL-PATH-LINE
+    title: "install.sh prints the export line that puts forge on the PATH"
+    why: "Found 2026-12-05 by the manual lane (M-AGENT-OTHER-MODEL, round F): in each of ten Grok runs forge was not found after install.sh, since ~/.local/bin was not on the PATH of the sandbox's next shell. The installer says /root/.local/bin is not on your PATH: run /root/.local/bin/forge, or add it to PATH; every agent worked it out, at a try each, and an agent whose each command is a new shell must repeat it"
+    how: "When the folder is not on the PATH, print the line to copy, export PATH=\"$HOME/.local/bin:$PATH\", and the full path to run at once; install_script.rs checks the message"
+    acceptance: "install.sh, run where ~/.local/bin is not on the PATH, prints the export line; validation/repo passes"
+    model: "Sonnet 5.5, low: one message and its check"
 done:
   - id: E-MULTIDOC-UPGRADE
     title: "forge upgrade raises a file of several YAML documents"
