@@ -285,7 +285,7 @@ sequenceDiagram
     IP->>V: read the edited text back
     V-->>IP: only the values changed?
     alt nothing else changed
-        W->>F: write model.yaml.bak, then the new text<br/>(only if a value changed)
+        W->>F: write model.yaml.bak (the command line only),<br/>then the new text (only if a value changed)
     else a layout the editor does not handle
         W-->>Core: error, the file left as it was
     end
@@ -301,7 +301,7 @@ Results are one kind of write; a change to the model itself (a new input value, 
 flowchart LR
     req["changes, each named and typed:<br/>set_value, set_formula, add, delete,<br/>rename, make_uncertain, make_certain,<br/>add_strategy, delete_strategy,<br/>set_habit,<br/>add_player, delete_player, insert<br/>(in the model, or @alias.name in an include)"] --> text["edit/text.rs<br/>find the place in yaml-edit's<br/>lossless tree, write in the file's style"]
     text --> check["edit/check.rs<br/>read the model back: valid, with<br/>that change and nothing else?"]
-    check -- yes --> out["the new text of each changed file<br/>(forge edit writes it, with a .bak)"]
+    check -- yes --> out["the new text of each changed file<br/>(forge edit writes it, with a .bak;<br/>forge_edit with none)"]
     check -- no --> none["no file changes; the message says why"]
 ```
 

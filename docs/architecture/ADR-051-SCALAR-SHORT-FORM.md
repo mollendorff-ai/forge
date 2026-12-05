@@ -1,6 +1,6 @@
 # ADR-051: Scalar Short Form, No Nulls, Results Written Back in Place
 
-**Status:** Accepted
+**Status:** Accepted; an addendum of 2026-12-05: the MCP tools and REST write with no `.bak`, the command line keeps it (roadmap F-MCP-CALC-BAK)
 **Date:** 2026-11-08
 **Decided by:** the maintainer (format and write-back); details by Claude Opus 5.5
 
