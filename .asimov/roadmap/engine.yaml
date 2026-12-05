@@ -34,6 +34,11 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: E-MULTIDOC-UPGRADE
+    title: "forge upgrade raises a file of several YAML documents"
+    why: "Found 2026-12-05 by the review of E-MULTIDOC-SIMULATE: forge upgrade (src/cli/commands/upgrade.rs:140) reads the whole file with read_yaml, which refuses more than one document, so every multi-document file is refused. It rewrites the file, so read_sections (which merges the documents) is not the fix: each document is upgraded and the file written back with its separators and each document's _name"
+    acceptance: "forge upgrade raises each document of a multi-document file to the target format and keeps the documents apart; a test that the upgraded file parses and calculates as before"
+    model: "Sonnet 5.5, medium: a loop over documents, and writing them back"
 
 done:
   - id: E-MULTIDOC-SIMULATE

@@ -96,10 +96,7 @@ pub(super) fn parse_multi_document_from(
 
     for doc_content in split_yaml_documents(content) {
         let doc_content = doc_content.trim();
-        let has_content = doc_content
-            .lines()
-            .any(|line| !line.trim().starts_with('#') && !line.trim().is_empty());
-        if !has_content {
+        if !has_content(doc_content) {
             continue;
         }
         doc_index += 1;
@@ -186,6 +183,13 @@ pub(super) fn parse_multi_document_from(
     Ok(merged_model)
 }
 
+/// Whether a document holds more than comments and blank lines: one that
+/// does not is skipped and not counted
+fn has_content(doc: &str) -> bool {
+    doc.lines()
+        .any(|line| !line.trim().starts_with('#') && !line.trim().is_empty())
+}
+
 /// The message for an analysis section that two documents each have
 fn one_section(section: &str, first: &str, again: &str) -> String {
     format!(
@@ -218,11 +222,15 @@ pub fn read_sections(text: &str) -> Result<Value, yaml_serde::Error> {
         std::collections::HashMap::new();
     let mut doc_index = 0;
     for doc in split_yaml_documents(text) {
-        // A document of comments alone is nothing, and is not counted
+        // Counted as the model's parse counts them, so that both name a
+        // document alike
+        if !has_content(&doc) {
+            continue;
+        }
+        doc_index += 1;
         let Value::Mapping(map) = super::read_yaml(&doc)? else {
             continue;
         };
-        doc_index += 1;
         let doc_name = match map.get("_name") {
             Some(Value::String(name)) => name.clone(),
             _ => format!("doc{doc_index}"),
@@ -815,6 +823,15 @@ sales:
         // A document that is not YAML, and a section in two documents
         let message = |text: &str| read_sections(text).map(|_| ()).unwrap_err().to_string();
         assert!(message("---\na: 1\n---\nb: [1\n").contains("did not find expected"));
+        // A document that is not a mapping is counted, as the model's parse
+        // counts it
+        assert_eq!(
+            message(
+                "---\n~\n---\nmonte_carlo: {iterations: 1}\n---\nmonte_carlo: {iterations: 2}\n"
+            ),
+            "A file has one `monte_carlo:` section, and documents 'doc2' and 'doc3' each have \
+             one. Put one of them in a file of its own"
+        );
         assert_eq!(
             message(&format!(
                 "{text}---\n_name: again\nmonte_carlo:\n  iterations: 5\n"
