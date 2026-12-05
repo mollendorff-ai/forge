@@ -69,6 +69,7 @@ cli = [
     "dep:axum",
     "dep:tower",
     "dep:tower-http",
+    "dep:futures-util",
     "dep:tracing",
     "dep:tracing-subscriber",
     "dep:uuid",
@@ -161,7 +162,10 @@ rmcp = { version = "3.8", features = ["server", "transport-io"], optional = true
 # test can reach the same way on every toolchain
 axum = { version = "0.8", default-features = false, features = ["form", "http1", "json", "matched-path", "original-uri", "query", "tokio", "tracing"], optional = true }
 tower = { version = "0.5", features = ["util"], optional = true }
-tower-http = { version = "0.7", features = ["cors", "trace"], optional = true }
+tower-http = { version = "0.7", features = ["catch-panic", "cors", "trace"], optional = true }
+# A tool's call that panics fails alone (ADR-089); already in the tree
+# through tower-http's catch-panic
+futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
 tracing = { version = "0.1", optional = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
 uuid = { version = "1.0", features = ["v4"], optional = true }
@@ -244,7 +248,9 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
-panic = "abort"
+# A panic unwinds, so that it ends the one request of forge mcp or forge serve
+# that met it and not the server (ADR-089); a command still exits on one
+panic = "unwind"
 
 # Forge in the browser (forge-wasm, ADR-055, Studio): built for size, since
 # there the download is what a person waits for. Measured on 2026-11-11 against
@@ -255,3 +261,5 @@ panic = "abort"
 [profile.wasm]
 inherits = "release"
 opt-level = "s"
+# The browser's module has no server to keep (ADR-089)
+panic = "abort"

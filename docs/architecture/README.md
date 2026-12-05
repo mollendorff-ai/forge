@@ -131,6 +131,7 @@ Each ADR records one decision: the context, the options, what was decided and wh
 | [ADR-086](ADR-086-A-CLAUDE-CODE-PLUGIN-NEVER-FETCHES-THE-BINARY.md) | The Claude Code Plugin Brings the Skill and the Server, and Never Fetches the Binary | Accepted (2026-12-04); built: `.claude-plugin/marketplace.json`, one plugin whose skill is `skills/forge-modelling` and whose server is `forge mcp`, at Cargo.toml's version |
 | [ADR-088](ADR-088-THE-SKILLS-REFERENCE-OVER-FORGE-EXAMPLES.md) | The Skill's Reference and the Questions' Models Are Served by `forge_examples` | Accepted (2026-12-05); built: `forge_examples name=reference` serves the skill's `references/yaml.md`, the seven models of `examples/questions/` are examples, and the server's instructions say to read it |
 | [ADR-087](ADR-087-THE-C4-DIAGRAMS.md) | The C4 Diagrams: Four Surfaces Around One Engine, Each Drawn to Level 3 | Accepted (2026-12-04) by the architecture lane: flowcharts in C4's shapes, the engine a container drawn once, a level 3 for each surface; built 2026-12-05 on pages 00, 01, 06 and 08 (roadmap A-C4-PAGES) |
+| [ADR-089](ADR-089-A-PANIC-ENDS-ONE-REQUEST.md) | A Panic Ends One Request, Not the Server | Proposed (2026-12-05) by the features lane, built in the same pull request: the release profile unwinds, `forge serve` answers a panic with 500 (tower-http's `CatchPanicLayer`) and `forge mcp` with a JSON-RPC error; waits for the maintainer's acceptance |
 
 ### Numbers not in the list
 

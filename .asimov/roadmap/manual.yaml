@@ -62,6 +62,13 @@ backlog:
     how: "One sentence in that paragraph of docs/FEATURES.md"
     acceptance: "The paragraph says a scenario's results are never written, and make validate-docs passes"
     model: "Sonnet 5.5, low: a sentence"
+  - id: M-SERVERS-SURVIVE-PANIC
+    title: "The README says a bug ends one request of forge mcp or forge serve, not the server"
+    why: "Filed 2026-12-05 by the features lane (F-SERVERS-SURVIVE-PANIC, ADR-089). Once the maintainer accepts ADR-089 and it is released: a panic in forge mcp answers that tools/call with an error that says it is a bug and where to report it, and the server goes on; forge serve answers 500. Before, either server ended"
+    how: "One line where the README describes forge mcp and forge serve, after the release that carries it"
+    acceptance: "The line is in the README, and make validate-docs passes"
+    model: "Sonnet 5.5, low: a sentence"
+
 done:
   - id: M-INSIGHTS-GUIDE-AGAIN
     title: "A page of the guide runs forge insights, as M-INSIGHTS-GUIDE asked"

@@ -14,6 +14,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::info;
@@ -184,6 +185,11 @@ async fn guard(State(state): State<Arc<AppState>>, request: Request, next: Next)
 ///
 /// Returns an error if [`ApiConfig::check`] rejects the configuration.
 pub fn build_router(config: &ApiConfig) -> Result<Router, String> {
+    routed(config, Router::new())
+}
+
+/// [`build_router`], with `extra` routes behind the same layers (a test's).
+fn routed(config: &ApiConfig, extra: Router<Arc<AppState>>) -> Result<Router, String> {
     let origins = config.check()?;
     let root = config
         .root
@@ -204,7 +210,7 @@ pub fn build_router(config: &ApiConfig) -> Result<Router, String> {
         root,
     });
 
-    let router = Router::new()
+    let router = extra
         // Health and info endpoints
         .route("/", get(handlers::root))
         .route("/health", get(handlers::health))
@@ -222,7 +228,9 @@ pub fn build_router(config: &ApiConfig) -> Result<Router, String> {
             get(move || std::future::ready(Json(Arc::clone(&document)))),
         )
         .layer(middleware::from_fn_with_state(state.clone(), guard))
-        .with_state(state);
+        .with_state(state)
+        // A panic ends its request with a 500, not the server (ADR-089)
+        .layer(CatchPanicLayer::custom(stopped));
 
     // Without a CORS layer, browsers refuse cross-origin JSON requests
     if origins.is_empty() {
@@ -234,6 +242,15 @@ pub fn build_router(config: &ApiConfig) -> Result<Router, String> {
             .allow_methods([Method::GET, Method::POST])
             .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]),
     ))
+}
+
+/// The answer to a request that stopped on a panic: 500, with what the
+/// panic said (ADR-089).
+fn stopped(panic: Box<dyn std::any::Any + Send>) -> Response {
+    super::tools::failed(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        &crate::mcp::server::stopped("The request", panic),
+    )
 }
 
 /// Run the API server
@@ -1054,5 +1071,63 @@ mod tests {
             !text.contains("s3cret"),
             "the token is never logged: {text}"
         );
+    }
+
+    /// Each handler panics, the way a bug in the engine would, with a
+    /// formatted message, a literal one, and something else.
+    fn formatted() -> std::future::Ready<StatusCode> {
+        panic!("the engine met a bug in {}", "model.yaml")
+    }
+    fn literal() -> std::future::Ready<StatusCode> {
+        panic!("a literal bug")
+    }
+    fn other() -> std::future::Ready<StatusCode> {
+        std::panic::panic_any(7_u8)
+    }
+
+    /// A panic ends its request with a 500 that says what it said, and the
+    /// same server answers the next request (ADR-089)
+    #[tokio::test]
+    async fn a_panic_ends_its_request_and_the_server_answers_the_next() {
+        use axum::body::Body;
+        use tower::ServiceExt;
+        let extra = Router::new()
+            .route("/formatted", get(formatted))
+            .route("/literal", get(literal))
+            .route("/other", get(other));
+        let app = routed(&ApiConfig::default(), extra).unwrap();
+        let get = |path: &str| {
+            Request::get(path)
+                .header(header::HOST, "localhost:8080")
+                .body(Body::empty())
+                .unwrap()
+        };
+        for (path, said) in [
+            ("/formatted", "the engine met a bug in model.yaml"),
+            ("/literal", "a literal bug"),
+            ("/other", "a panic"),
+        ] {
+            let response = app.clone().oneshot(get(path)).await.unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "{path}"
+            );
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["success"], false, "{body}");
+            assert_eq!(
+                body["error"],
+                format!(
+                    "The request stopped on a bug in Forge ({said}). The server goes on \
+                     serving; please report the request at \
+                     https://github.com/mollendorff-ai/forge/issues"
+                ),
+            );
+        }
+        let response = app.oneshot(get("/health")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     }
 }

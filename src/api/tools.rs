@@ -97,7 +97,7 @@ async fn answer(server: Arc<ForgeMcpServer>, name: String, body: Bytes) -> Respo
 }
 
 /// An answer that says why nothing was done
-fn failed(status: StatusCode, error: &str) -> Response {
+pub(super) fn failed(status: StatusCode, error: &str) -> Response {
     (
         status,
         Json(json!({
