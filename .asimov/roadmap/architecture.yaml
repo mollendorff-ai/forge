@@ -10,19 +10,19 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-REST-EXPORT-INLINE
+    title: "Page 08 and the ADR index say what POST /api/v1/export takes since ADR-081's addendum of 2026-12-05"
+    why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): page 08's table (docs/architecture/08-API-SERVER-ARCHITECTURE.md:93) gives the export endpoint yaml_path and excel_path, export_core, and exported, the paths and message. It now takes yaml_path or content (with includes) and excel_path or none, calls export_buffer_core when there is none and answers excel_base64, byte_count, table_count, scalar_count and warnings too (src/api/export.rs). ADR-081 has an addendum of 2026-12-05 that its status line and the index's row do not name"
+    acceptance: "Page 08's row, ADR-081's status line and its index row name the addendum"
+    model: "Sonnet 5.5, low: a row and two lines"
+done:
   - id: A-SERVERS-SURVIVE-PANIC
     title: "The servers' page and EMBEDDING.md say a panic ends one request (ADR-089)"
     why: "Filed 2026-12-05 by the features lane (F-SERVERS-SURVIVE-PANIC). The release profile now unwinds; forge serve answers a request that panicked with 500 and {success: false, error} (tower-http's CatchPanicLayer, in build_router), and forge mcp answers a tools/call that panicked with a JSON-RPC internal_error (ForgeMcpServer::call_tool, under futures-util's catch_unwind), and both go on serving. docs/architecture/06-INTERFACES.md says a tool that fails answers its error text, never a panic or a closed connection, and says nothing of a bug's panic; the maintainer accepted ADR-089 on 2026-12-05"
     how: "06-INTERFACES.md: the panic path of each server, with its answer; EMBEDDING.md: an embedder's own server catches at its edge as ours does, the engine never"
     acceptance: "Both pages say what a client gets after a panic"
     model: "Sonnet 5.5, low: a paragraph on two pages"
-  - id: A-REST-EXPORT-INLINE
-    title: "Page 08 and the ADR index say what POST /api/v1/export takes since ADR-081's addendum of 2026-12-05"
-    why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): page 08's table (docs/architecture/08-API-SERVER-ARCHITECTURE.md:93) gives the export endpoint yaml_path and excel_path, export_core, and exported, the paths and message. It now takes yaml_path or content (with includes) and excel_path or none, calls export_buffer_core when there is none and answers excel_base64, byte_count, table_count, scalar_count and warnings too (src/api/export.rs). ADR-081 has an addendum of 2026-12-05 that its status line and the index's row do not name"
-    acceptance: "Page 08's row, ADR-081's status line and its index row name the addendum"
-    model: "Sonnet 5.5, low: a row and two lines"
-
-done:
+    built: "2026-12-05: page 06 says a panic in an MCP call ends that call alone, answered with internal_error by call_tool's catch_unwind, and that forge serve answers 500; page 08 says CatchPanicLayer answers 500 with the envelope at any endpoint, and its router box names it; EMBEDDING.md says what a REST and an MCP client get, and that an embedder's own server catches at its edge, the engine never"
   - id: AR-INSIGHTS-ADR-STATUS
     title: "ADR-082's status line and index row say the guide page is built"
     why: "Filed 2026-12-05 by the manual lane (M-INSIGHTS-GUIDE-AGAIN): docs/guide/insights.md is built; ADR-082's status line and its index row say the guide page is not yet built"
