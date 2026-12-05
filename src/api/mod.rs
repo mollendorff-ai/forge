@@ -352,6 +352,18 @@ mod tests {
             assert!(fs::read_to_string(root.join("m.yaml"))
                 .unwrap()
                 .contains("value: 6"));
+            // Once its values are current, nothing more is written
+            let out = post(
+                &root,
+                "/api/v1/calculate",
+                serde_json::json!({"file_path": "m.yaml"}),
+            )
+            .await;
+            assert_eq!(
+                out["data"]["message"],
+                "Calculation completed; the file's values were already current",
+                "{out}"
+            );
         }
 
         #[tokio::test]

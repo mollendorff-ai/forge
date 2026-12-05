@@ -37,6 +37,9 @@ pub fn validate_against_schema(yaml: &Value) -> ForgeResult<()> {
 
 /// `validate_against_schema` once the model format's schema is chosen.
 fn validate_with(yaml: &Value, version: &str, schema: &Schema) -> ForgeResult<()> {
+    // A section of a later format first, the latest first, so the message
+    // names the format the file needs rather than the advice for a group
+    check_decision(yaml, version)?;
     check_expect(yaml, version)?;
     check_short_form(yaml, version)?;
     check_period_columns(yaml, version)?;
@@ -44,7 +47,6 @@ fn validate_with(yaml: &Value, version: &str, schema: &Schema) -> ForgeResult<()
     check_date_scalars(yaml, version)?;
     check_formats(yaml, version)?;
     check_games(yaml, version)?;
-    check_decision(yaml, version)?;
     // Tables in a 1.0.0 model: say so before the schema reports the shapes
     if version == "1.0.0" {
         validate_v1_0_0_no_tables(yaml)?;
@@ -129,30 +131,39 @@ fn check_decision(yaml: &Value, version: &str) -> ForgeResult<()> {
     Err(ForgeError::Validation(why))
 }
 
+/// Whether a model's top-level `expect` is written as the file's `expect:`
+/// of format 5.6.0 (ADR-074) and could not be read as a group.
+///
+/// Each entry a number or an `=formula`, at least one of each (a group of
+/// scalars with a bare formula, which `check_short_form` refuses; formulas
+/// alone are a table), and no formula of the model reading it.
+#[must_use]
+pub fn is_written_expect(yaml: &Value) -> bool {
+    let Some(Value::Mapping(top)) = yaml.get("expect") else {
+        return false;
+    };
+    let formula = |v: &Value| v.as_str().is_some_and(|f| f.starts_with('='));
+    let number = |v: &Value| matches!(v, Value::Number(_));
+    top.values().all(|v| number(v) || formula(v))
+        && top.values().any(number)
+        && top.values().any(formula)
+        && !reads_expect(yaml)
+}
+
 /// A scenario's `expect:`, or the file's, in a model of an earlier format:
 /// say which format has it (ADR-074).
 ///
-/// A top-level group named `expect` before 5.6.0 is a group, as it was. It
-/// is taken for the file's `expect:` only when it could not be read as a
-/// group: each entry a number or an `=formula`, at least one a bare formula
-/// (refused in a group of scalars), and no formula of the model reading it.
+/// A top-level group named `expect` before 5.6.0 is a group, as it was,
+/// unless it is written as the file's `expect:` ([`is_written_expect`]).
 fn check_expect(yaml: &Value, version: &str) -> ForgeResult<()> {
     if format_at_least(version, "5.6.0") {
         return Ok(());
     }
-    if let Some(Value::Mapping(top)) = yaml.get("expect") {
-        let formula = |v: &Value| v.as_str().is_some_and(|f| f.starts_with('='));
-        let stated = top
-            .values()
-            .all(|v| matches!(v, Value::Number(_)) || formula(v))
-            && top.values().any(formula)
-            && !reads_expect(yaml);
-        if stated {
-            return Err(ForgeError::Validation(format!(
-                "'expect' states what the file should give, which model format 5.6.0 adds \
-                 (ADR-074). Set `_forge_version: \"5.6.0\"` (this file says {version})"
-            )));
-        }
+    if is_written_expect(yaml) {
+        return Err(ForgeError::Validation(format!(
+            "'expect' states what the file should give, which model format 5.6.0 adds \
+             (ADR-074). Set `_forge_version: \"5.6.0\"` (this file says {version})"
+        )));
     }
     let Some(Value::Mapping(scenarios)) = yaml.get("scenarios") else {
         return Ok(());
@@ -173,11 +184,12 @@ fn check_expect(yaml: &Value, version: &str) -> ForgeResult<()> {
 }
 
 /// Whether a formula of the model, outside a top-level `expect`, names an
-/// entry of it (`expect.growth`).
+/// entry of it (`expect.growth`, in any case).
 fn reads_expect(yaml: &Value) -> bool {
     fn names(value: &Value) -> bool {
         match value {
             Value::String(f) => {
+                let f = f.to_lowercase();
                 f.starts_with('=')
                     && f.match_indices("expect.").any(|(at, _)| {
                         !f[..at]

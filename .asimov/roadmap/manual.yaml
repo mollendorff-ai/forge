@@ -62,6 +62,12 @@ backlog:
     acceptance: "Each page that tells an agent how to start with the MCP tools names the reference; make validate-docs and validation/repo pass"
     model: "Sonnet 5.5, low: a sentence in a few pages"
 
+  - id: M-REST-CALCULATE-SCENARIO-DOCS
+    title: "docs/FEATURES.md says REST calculate writes nothing under a scenario"
+    why: "Filed 2026-12-05 by the features lane (F-REST-CALCULATE-SCENARIO). POST /api/v1/calculate under a scenario now answers no calculated_content and the message 'Calculated under scenario <name>; nothing was written', as forge_calculate (docs/MCP.md says it for the tool); with a file_path whose values are already current it says 'Calculation completed; the file's values were already current'. docs/FEATURES.md's paragraph on POST /api/v1/calculate says the values are written without dry_run, then that scenario applies its overrides, and not that a scenario's results are never written (ADR-074)"
+    how: "One sentence in that paragraph of docs/FEATURES.md"
+    acceptance: "The paragraph says a scenario's results are never written, and make validate-docs passes"
+    model: "Sonnet 5.5, low: a sentence"
 done:
   - id: M-README-CORE
     title: "The README shows the core idea first and sends the rest to the pages that hold it"

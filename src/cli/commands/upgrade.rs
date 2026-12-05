@@ -269,11 +269,13 @@ fn refuse_a_group_that_becomes_a_section(
 ) -> ForgeResult<()> {
     let at_least = crate::parser::format_at_least;
     for (name, format, adr, section) in BECOME_SECTIONS {
-        // A decision already written as one is what the format reads (the
-        // parser asks for 5.7.0): upgraded, not refused as a group
-        let written = yaml
-            .get(name)
-            .filter(|v| name != "decision" || !crate::parser::is_written_decision(v));
+        // A decision or an expect already written as one is what the format
+        // reads (the parser asks for 5.7.0 or 5.6.0): upgraded, not refused
+        // as a group
+        let written = yaml.get(name).filter(|v| match name {
+            "decision" => !crate::parser::is_written_decision(v),
+            _ => !crate::parser::is_written_expect(yaml),
+        });
         if written.is_some()
             && !at_least(current_version, format)
             && at_least(target_version, format)
@@ -699,6 +701,16 @@ no_value:
             "_forge_version: \"5.6.0\"\ngrowth: 0.05\nexpect:\n  growth: 0.05\n",
         );
         run(&stated, true, "5.6.0", false).0.unwrap();
+        // A group written as the file's `expect:` (a bare formula, read by
+        // nothing), which the parser asks to set at 5.6.0, is upgraded
+        let written = write(
+            dir.path(),
+            "w.yaml",
+            "_forge_version: \"5.5.0\"\ng: 1\nexpect:\n  g: =2/2\n  h: 1\n",
+        );
+        run(&written, false, "5.6.0", false).0.unwrap();
+        let text = fs::read_to_string(&written).unwrap();
+        assert!(text.contains("5.6.0") && text.contains("=2/2"), "{text}");
     }
 
     /// The real-estate example's group `decision` (the year the owner

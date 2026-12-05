@@ -249,6 +249,9 @@ mod tests {
             ),
             "{err}"
         );
+        // Formulas alone are a table, as before
+        let m = model("_forge_version: \"5.1.0\"\nexpect:\n  g: =1/3\n").unwrap();
+        assert!(m.tables.contains_key("expect"));
         // A group of numbers, even under names with a dot, is a group
         let m = model("_forge_version: \"5.1.0\"\nc: 2\nexpect:\n  k.a: 4\n  c: 2\n").unwrap();
         assert_eq!(m.expect, Vec::new());
@@ -266,12 +269,30 @@ mod tests {
         );
         // A name that only ends in expect, and a value in a list, read no group
         let err = model(
-            "_forge_version: \"5.1.0\"\nexpect:\n  g: =1/3\n\
+            "_forge_version: \"5.1.0\"\nexpect:\n  g: =1/3\n  h: 2\n\
              t:\n  x: [\"=myexpect.g\", \"=1\"]\n",
         )
         .unwrap_err()
         .to_string();
         assert!(err.contains("which model format 5.6.0 adds"), "{err}");
+        // A name in another case reads the group too
+        let err = model(
+            "_forge_version: \"5.1.0\"\nexpect:\n  g: =1/3\n  h: 2\nk:\n  a: {formula: \"=Expect.h\"}\n",
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.contains("'expect.g' is a formula in a group of scalars"),
+            "{err}"
+        );
+        // With a decision of 5.7.0 as well, the file is told the later format
+        let err = model(
+            "_forge_version: \"5.1.0\"\nexpect:\n  g: =1/3\n  h: 2\n\
+             decision:\n  maximize: g\n  options: {a: {}}\n",
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("Set `_forge_version: \"5.7.0\"`"), "{err}");
     }
 
     #[test]
