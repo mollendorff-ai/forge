@@ -271,13 +271,18 @@ pub fn write_filled(file: &Path, text: &str) -> Result<(), String> {
 }
 
 /// The model `named` names, read from `folder` and calculated as the link
-/// says: under its scenario, at plan with `?plan`. An uncertain model is
-/// refused without `?plan`: a result at plan is not the model's mean, and the
+/// says: under its scenario, then at plan with `?plan`. A model its scenario
+/// leaves uncertain is refused without `?plan`: a result at plan is not the model's mean, and the
 /// link saying so makes the writer choose it.
 fn calculated(folder: &Path, named: &Named, locate: &Locate<'_>) -> Result<ParsedModel, String> {
     let path = locate(&folder.join(&named.model)).map_err(|e| format!("{}: {e}", named.model))?;
     let mut model =
         crate::parser::parse_model(&path).map_err(|e| format!("{}: {e}", named.model))?;
+    // The scenario first, as calculate_core: an uncertain input it sets is
+    // no longer uncertain, and needs no ?plan (ADR-076, addendum of 2026-12-03)
+    if let Some(scenario) = &named.scenario {
+        apply_scenario(&mut model, scenario).map_err(|e| format!("{}: {e}", named.model))?;
+    }
     let at_plan = set_at_plan(&mut model).map_err(|e| format!("{}: {e}", named.model))?;
     if !named.plan && !at_plan.is_empty() {
         let inputs: Vec<&str> = at_plan.keys().map(String::as_str).collect();
@@ -286,9 +291,6 @@ fn calculated(folder: &Path, named: &Named, locate: &Locate<'_>) -> Result<Parse
             named.model,
             inputs.join(", "),
         ));
-    }
-    if let Some(scenario) = &named.scenario {
-        apply_scenario(&mut model, scenario).map_err(|e| format!("{}: {e}", named.model))?;
     }
     ArrayCalculator::new(model)
         .calculate_all()
@@ -375,6 +377,31 @@ mod tests {
             "[0.2%](m.yaml#margin) of [49,360.00](m.yaml#revenue), [40.00][r]\n\n[r]: m.yaml#price\n"
         );
         assert_eq!(up.wrong().count(), 3, "a ? is not yet a number");
+    }
+
+    #[test]
+    fn a_scenario_that_sets_every_uncertain_input_needs_no_plan() {
+        let uncertain = "_forge_version: \"5.1.0\"\nplan:\n  units:\n    value: 10\n    formula: \"=MC.Triangular(5, 10, 20)\"\n  price:\n    value: 3\n    formula: \"=MC.Triangular(2, 3, 4)\"\n  revenue:\n    formula: \"=plan.units * plan.price\"\nscenarios:\n  known:\n    scalars:\n      plan.units: 8\n      plan.price: 2\n  half:\n    scalars:\n      plan.units: 8\n";
+        let text = "[16](u.yaml?scenario=known#revenue) [24](u.yaml?scenario=half#revenue) \
+                    [24](u.yaml?scenario=half&plan#revenue)\n";
+        let up = read(text, &[("u.yaml", uncertain)]);
+        assert!(
+            up.receipts[0].is_right(),
+            "the scenario sets both: {:?}",
+            up.receipts[0].reason
+        );
+        assert_eq!(
+            up.receipts[1].reason.as_deref(),
+            Some(
+                "u.yaml is uncertain (plan.price drawn from MC.*): add ?plan to the link to name its plan figures"
+            ),
+            "only what the scenario leaves is named"
+        );
+        assert!(
+            up.receipts[2].is_right(),
+            "the scenario's units, the plan's price: {:?}",
+            up.receipts[2].reason
+        );
     }
 
     #[test]

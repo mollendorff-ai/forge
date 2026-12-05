@@ -21,6 +21,11 @@ backlog:
     acceptance: "Both pages and docs/EMBEDDING.md (line 77, which says the five endpoints always answer 200 with success: true) say it; ADR-085's status line and its index row name the addendum"
     model: "Sonnet 5.5, low: two sentences and two lines"
 
+  - id: A-WRITE-UP-SCENARIO-PLAN
+    title: "Page 01's write-up diagram applies a link's scenario before the plan"
+    why: "Filed 2026-12-05 by the features lane (F-WRITE-UP-SCENARIO-PLAN, done): calculated in src/receipts/mod.rs now applies the link's scenario first and sets at plan only what it leaves uncertain, as calculate_core does. Page 01's activity diagram of a write-up's links (parse_model, then set_at_plan, before apply the link's scenario) and the sentence under it, which names the item as filed, describe the old order"
+    acceptance: "The diagram and the sentence follow the code"
+    model: "Sonnet 5.5, low: a diagram's order and a sentence"
 done:
   - id: A-AUDIT-FABLE
     title: "A third reading of the architecture pages against the code, on a stronger model"
