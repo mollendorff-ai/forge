@@ -37,13 +37,13 @@ pub fn validate_against_schema(yaml: &Value) -> ForgeResult<()> {
 
 /// `validate_against_schema` once the model format's schema is chosen.
 fn validate_with(yaml: &Value, version: &str, schema: &Schema) -> ForgeResult<()> {
+    check_expect(yaml, version)?;
     check_short_form(yaml, version)?;
     check_period_columns(yaml, version)?;
     check_empty_cells(yaml, version)?;
     check_date_scalars(yaml, version)?;
     check_formats(yaml, version)?;
     check_games(yaml, version)?;
-    check_expect(yaml, version)?;
     check_decision(yaml, version)?;
     // Tables in a 1.0.0 model: say so before the schema reports the shapes
     if version == "1.0.0" {
@@ -129,12 +129,30 @@ fn check_decision(yaml: &Value, version: &str) -> ForgeResult<()> {
     Err(ForgeError::Validation(why))
 }
 
-/// A scenario's `expect:` in a model of an earlier format: say which format
-/// has it (ADR-074). A top-level group named `expect` before 5.6.0 is a
-/// group, as it was.
+/// A scenario's `expect:`, or the file's, in a model of an earlier format:
+/// say which format has it (ADR-074).
+///
+/// A top-level group named `expect` before 5.6.0 is a group, as it was. It
+/// is taken for the file's `expect:` only when it could not be read as a
+/// group: each entry a number or an `=formula`, at least one a bare formula
+/// (refused in a group of scalars), and no formula of the model reading it.
 fn check_expect(yaml: &Value, version: &str) -> ForgeResult<()> {
     if format_at_least(version, "5.6.0") {
         return Ok(());
+    }
+    if let Some(Value::Mapping(top)) = yaml.get("expect") {
+        let formula = |v: &Value| v.as_str().is_some_and(|f| f.starts_with('='));
+        let stated = top
+            .values()
+            .all(|v| matches!(v, Value::Number(_)) || formula(v))
+            && top.values().any(formula)
+            && !reads_expect(yaml);
+        if stated {
+            return Err(ForgeError::Validation(format!(
+                "'expect' states what the file should give, which model format 5.6.0 adds \
+                 (ADR-074). Set `_forge_version: \"5.6.0\"` (this file says {version})"
+            )));
+        }
     }
     let Some(Value::Mapping(scenarios)) = yaml.get("scenarios") else {
         return Ok(());
@@ -151,6 +169,31 @@ fn check_expect(yaml: &Value, version: &str) -> ForgeResult<()> {
              format 5.6.0 adds (ADR-074). Set `_forge_version: \"5.6.0\"` (this file says \
              {version})"
         )))
+    })
+}
+
+/// Whether a formula of the model, outside a top-level `expect`, names an
+/// entry of it (`expect.growth`).
+fn reads_expect(yaml: &Value) -> bool {
+    fn names(value: &Value) -> bool {
+        match value {
+            Value::String(f) => {
+                f.starts_with('=')
+                    && f.match_indices("expect.").any(|(at, _)| {
+                        !f[..at]
+                            .chars()
+                            .next_back()
+                            .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                    })
+            },
+            Value::Sequence(items) => items.iter().any(names),
+            Value::Mapping(m) => m.values().any(names),
+            _ => false,
+        }
+    }
+    yaml.as_mapping().is_some_and(|root| {
+        root.iter()
+            .any(|(k, v)| k.as_str() != Some("expect") && names(v))
     })
 }
 

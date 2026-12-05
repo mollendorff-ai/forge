@@ -66,19 +66,19 @@ backlog:
     why: "Found 2026-12-04 by the architecture lane (A-C4-DESIGN): the module's doc comment (src/mcp/types.rs:3) says each struct is one of the 21 MCP tools; there are 24 (test_tool_count in src/mcp/server.rs)"
     acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
     model: "Sonnet 5.5, low: one doc comment"
-  - id: F-EXPECT-OLD-FORMAT-ERROR
-    title: "A file with a top-level expect: below 5.6.0 says what it needs"
-    why: "Found 2026-12-05 by F-ERRORS-SHOW-FIX: examples/games/chicken.yaml with _forge_version 5.1.0 fails with 'expect.kinship.swerve_share is a formula in a group of scalars; write it as {formula: ...}', advice that does not make the file calculate, because a top-level group named expect before 5.6.0 is a group as it was (ADR-074)"
-    how: "In check_short_form (src/parser/schema.rs), a top-level expect whose entries are all names with a number or an =formula, in a model below 5.6.0, says that expect: is a section of format 5.6.0 and gives _forge_version: \"5.6.0\" (as check_games does with looks_like_games), unless it is a group of scalars that the model itself reads"
-    acceptance: "That file at 5.1.0 says to set 5.6.0, and a genuine group named expect with plain numbers still reads as a group; a test of each"
-    model: "Sonnet 5.5, medium: a rule that must not break a group named expect"
-
   - id: F-WRITE-UP-SCENARIO-PLAN
     title: "A write-up's link under a scenario that sets every uncertain input needs no ?plan"
     why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES): calculated in src/receipts/mod.rs calls set_at_plan before apply_scenario, and refuses an uncertain model without ?plan before the scenario is applied, so a link with ?scenario=x is refused even when x sets every uncertain input. forge calculate --scenario x accepts that model (ADR-076, addendum of 2026-12-03: the scenario first, then what is left). Page 01 draws the order and names the item"
     acceptance: "A link's scenario is applied first and only what it leaves uncertain needs ?plan, as calculate_core does; a test with such a model and link; page 01's sentence follows (architecture lane)"
     model: "Sonnet 5.5, medium: an order of two calls, and the refusal's test"
 done:
+  - id: F-EXPECT-OLD-FORMAT-ERROR
+    title: "A file with a top-level expect: below 5.6.0 says what it needs"
+    why: "Found 2026-12-05 by F-ERRORS-SHOW-FIX: examples/games/chicken.yaml with _forge_version 5.1.0 fails with 'expect.kinship.swerve_share is a formula in a group of scalars; write it as {formula: ...}', advice that does not make the file calculate, because a top-level group named expect before 5.6.0 is a group as it was (ADR-074)"
+    how: "In check_short_form (src/parser/schema.rs), a top-level expect whose entries are all names with a number or an =formula, in a model below 5.6.0, says that expect: is a section of format 5.6.0 and gives _forge_version: \"5.6.0\" (as check_games does with looks_like_games), unless it is a group of scalars that the model itself reads"
+    acceptance: "That file at 5.1.0 says to set 5.6.0, and a genuine group named expect with plain numbers still reads as a group; a test of each"
+    model: "Sonnet 5.5, medium: a rule that must not break a group named expect"
+    built: "2026-12-05. check_expect (src/parser/schema.rs), now the first of the format checks: below 5.6.0 a top-level expect whose entries are each a number or an =formula, with at least one formula, and that no formula of the model reads (expect.<name>, outside the section), says that expect: is a section of format 5.6.0 and to set _forge_version: \"5.6.0\". Only a group that would have been refused anyway (a bare formula in a group of scalars) is taken for the section, so no file that calculated before is refused; a group of numbers, even under dotted names, is still a group. A test in src/parser/expect.rs: examples/games/chicken.yaml at 5.1.0, a group of numbers, a group the model reads, and a name that only ends in expect"
   - id: F-MCP-REFERENCE
     title: "forge mcp serves the skill's short models of each kind, for an agent with the server alone"
     why: "Filed 2026-12-03 by the manual lane (M-YAML-REFERENCE). The skill now has references/yaml.md, a short model for each kind of question with the command that answers it, run by validation/repo; an agent that reaches Forge through the MCP Registry has the server and not the skill, so it has forge_schema (43 KB for 5.7.0) and forge_examples, whose list has no example of examples/questions/. The maintainer saw an agent of another company (Grok) write its YAML by trial and error. The tool list is near its ceiling (the_tool_list_stays_short, 28,000 bytes), and MCP resources and prompts are not counted in it"
