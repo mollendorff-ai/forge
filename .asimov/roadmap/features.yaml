@@ -32,12 +32,6 @@ backlog:
     how: "Decide in an ADR how the server offers it: MCP resources (the reference, each example, each format's schema, read from the files the binary embeds) and a prompt that carries the skill's steps, or forge_examples taking the examples of questions and a reference name. The server's instructions say to read it before writing a first model. The text served is the skill's file itself, not a copy, so validation/repo's check covers both"
     acceptance: "A client that lists resources (or calls forge_examples) gets the reference and the question examples from forge mcp; a test holds that what it serves is the skill's file byte for byte"
     model: "Sonnet 5.5, medium: an ADR's choice between resources and a tool's argument, then plumbing"
-  - id: F-ERRORS-SHOW-FIX
-    title: "The commonest errors of a first model show the YAML that is right"
-    why: "Filed 2026-12-03 by the manual lane (M-YAML-REFERENCE). An agent of another company (Grok) trying Forge for the first time worked by trial and error. Errors name the problem ('is a formula in a group of scalars', 'Did you mean'), but the one that shows the right line ends the trial at once"
-    how: "For a bare formula in a group of scalars, {formula:} in a table, a missing _forge_version, columns of different lengths, a section that needs a later format, and an MC. model given to forge calculate: the message gives the line as it should be written, with the model's own name. Find which errors agents meet first from M-AGENT-OTHER-MODEL's runs if it has run"
-    acceptance: "Each of those errors, from forge calculate and from forge_calculate, carries a corrected line that, written in, calculates; a test per error"
-    model: "Sonnet 5.5, medium: several messages, each with its test"
   - id: F-REST-CALCULATE-SCENARIO
     title: "REST calculate under a scenario answers no calculated_content and does not say the file was updated"
     why: "Filed 2026-12-04 by the architecture lane (A-AUDIT-SURFACES), read in the code and not run. calculate_core never writes under a scenario (src/cli/commands/mod.rs:356-357), but the REST handler (src/api/handlers.rs:368-387) returns calculated_content whenever the input is inline and not dry_run, the unchanged input, and says 'Calculation completed and file updated' for a file_path that was not written. The MCP tool leaves calculated_content out under a scenario (src/mcp/server/model_tools.rs:84-88)"
@@ -78,8 +72,21 @@ backlog:
     why: "Found 2026-12-04 by the architecture lane (A-C4-DESIGN): the module's doc comment (src/mcp/types.rs:3) says each struct is one of the 21 MCP tools; there are 24 (test_tool_count in src/mcp/server.rs)"
     acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
     model: "Sonnet 5.5, low: one doc comment"
+  - id: F-EXPECT-OLD-FORMAT-ERROR
+    title: "A file with a top-level expect: below 5.6.0 says what it needs"
+    why: "Found 2026-12-05 by F-ERRORS-SHOW-FIX: examples/games/chicken.yaml with _forge_version 5.1.0 fails with 'expect.kinship.swerve_share is a formula in a group of scalars; write it as {formula: ...}', advice that does not make the file calculate, because a top-level group named expect before 5.6.0 is a group as it was (ADR-074)"
+    how: "In check_short_form (src/parser/schema.rs), a top-level expect whose entries are all names with a number or an =formula, in a model below 5.6.0, says that expect: is a section of format 5.6.0 and gives _forge_version: \"5.6.0\" (as check_games does with looks_like_games), unless it is a group of scalars that the model itself reads"
+    acceptance: "That file at 5.1.0 says to set 5.6.0, and a genuine group named expect with plain numbers still reads as a group; a test of each"
+    model: "Sonnet 5.5, medium: a rule that must not break a group named expect"
 
 done:
+  - id: F-ERRORS-SHOW-FIX
+    title: "The commonest errors of a first model show the YAML that is right"
+    why: "Filed 2026-12-03 by the manual lane (M-YAML-REFERENCE). An agent of another company (Grok) trying Forge for the first time worked by trial and error. Errors name the problem ('is a formula in a group of scalars', 'Did you mean'), but the one that shows the right line ends the trial at once"
+    how: "For a bare formula in a group of scalars, {formula:} in a table, a missing _forge_version, columns of different lengths, a section that needs a later format, and an MC. model given to forge calculate: the message gives the line as it should be written, with the model's own name. Find which errors agents meet first from M-AGENT-OTHER-MODEL's runs if it has run"
+    acceptance: "Each of those errors, from forge calculate and from forge_calculate, carries a corrected line that, written in, calculates; a test per error"
+    model: "Sonnet 5.5, medium: several messages, each with its test"
+    built: "2026-12-05. Tried each error of the six on a file first: (1) a bare formula in a group of scalars already said the line (total: {formula: \"=price * 2\"}); (3) a section that needs a later format (games, 5.5.0; also period columns, empty cells, dates, formats, expect, decision) already said _forge_version: \"5.5.0\"; (2) {formula: ...} in a table is not an error: it calculates, so the item's premise was wrong, and nothing was changed for it. Changed: (4) a missing _forge_version now says to add _forge_version: \"5.1.0\" as the first line; (5) columns of different lengths (types.rs same_length_as) give a numbers column cut or filled up with 0, as b: [1, 2, 0], and any other column in words; (6) forge calculate of an MC. model names the file in the forge simulate and forge calculate --plan commands (name_the_file; over MCP, which may be inline, the commands stay as they were). A test (calculate_tests) writes each shown line in and calculates, and forge_calculate shows the same lines. The two guide pages that print these errors (02, 05) follow. Not done: a top-level expect: in a model below 5.6.0 is read as a group, as it was (ADR-074), so a file with expect: and an old _forge_version says its entries are formulas in a group of scalars rather than that it needs 5.6.0; M-AGENT-OTHER-MODEL had not run, so the order is not from its runs"
   - id: F-SCHEMA-SUMMARY
     title: "A short view of a model format: each section, its keys and one line on each"
     why: "Filed 2026-12-03 by the manual lane (M-YAML-REFERENCE). forge schema and forge_schema give the JSON Schema, 43 KB for 5.7.0: too long for an agent to read before writing a first model, and it cannot say that a formula is {formula: \"=...\"} in a group of scalars and a bare \"=...\" in a table"

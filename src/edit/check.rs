@@ -369,7 +369,11 @@ mod tests {
         let unequal = model("_forge_version: \"5.1.0\"\nt:\n  a: [1, 2]\n  b: [1]\n").unwrap();
         assert_eq!(
             valid(&unequal),
-            Err("Table 't': Column 'b' has 1 rows, expected 2 rows".to_string())
+            Err(
+                "Table 't': Column 'b' has 1 rows, expected 2 rows. Write it as `b: [1, 0]` \
+                 (a 0 is a value not yet given), or cut the other columns to 1 values"
+                    .to_string()
+            )
         );
         let distribution =
             model("_forge_version: \"5.1.0\"\nx:\n  formula: \"=MC.Normal(1)\"\n").unwrap();

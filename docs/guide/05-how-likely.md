@@ -169,7 +169,7 @@ monte_carlo:
 
 ```text
 $ forge calculate bagel.yaml --dry-run
-Error: Validation error: shop.dozens_per_day, shop.staff_hours_per_day use MC.* distributions, which calculate cannot evaluate. Run `forge simulate` on this file instead, or `forge calculate --plan` for its plan.
+Error: Validation error: shop.dozens_per_day, shop.staff_hours_per_day use MC.* distributions, which calculate cannot evaluate. Run `forge simulate bagel.yaml` on this file instead, or `forge calculate --plan bagel.yaml` for its plan.
 ```
 
 The what-if commands of [lesson 4](04-what-if.md) (`scenarios`, `compare`, `goal-seek`, `break-even`, `sensitivity`, `tornado` and `audit`), and `forge game`, refuse an uncertain model in the same way, and take the same `--plan`: each uncertain input is then at its plan figure, the `value:` beside its formula, so one file holds the plan and its uncertainty. A scenario that sets an uncertain input still fixes it at its own number, and one that sets every uncertain input needs no `--plan` at all: `forge game questions/price_cut.yaml --scenario fickle_customers` runs as it is. The break-even price at plan is the one lesson 2's file gives, with plain numbers for both inputs:

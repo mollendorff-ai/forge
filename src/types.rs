@@ -28,6 +28,27 @@ pub enum ColumnValue {
 }
 
 impl ColumnValue {
+    /// How to give this column `rows` values, as the message of a table whose
+    /// columns differ in length says it: the numbers it has, cut or filled up
+    /// with 0 (a place for the value not yet given), written as it goes in
+    /// the file.
+    #[must_use]
+    pub fn same_length_as(&self, name: &str, rows: usize) -> String {
+        let Self::Number(values) = self else {
+            return format!(
+                "Give `{name}` {rows} values, or cut the other columns to as many as it has"
+            );
+        };
+        let shown: Vec<String> = (0..rows)
+            .map(|row| values.get(row).copied().unwrap_or(0.0).to_string())
+            .collect();
+        format!(
+            "Write it as `{name}: [{}]` (a 0 is a value not yet given), or cut the other columns to {} values",
+            shown.join(", "),
+            values.len()
+        )
+    }
+
     /// Get the length of the array
     #[must_use]
     pub const fn len(&self) -> usize {
@@ -214,10 +235,11 @@ impl Table {
         for (name, column) in &self.columns {
             if column.len() != row_count {
                 return Err(format!(
-                    "Column '{}' has {} rows, expected {} rows",
+                    "Column '{}' has {} rows, expected {} rows. {}",
                     name,
                     column.len(),
-                    row_count
+                    row_count,
+                    column.values.same_length_as(name, row_count)
                 ));
             }
         }
@@ -679,6 +701,24 @@ pub fn parse_row_input_name(name: &str) -> Option<(&str, &str, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A column of numbers is shown cut or filled up with 0; any other, in words
+    #[test]
+    fn a_column_says_how_to_give_it_as_many_values_as_the_others() {
+        let numbers = ColumnValue::Number(vec![1.0, 2.5]);
+        assert_eq!(
+            numbers.same_length_as("b", 3),
+            "Write it as `b: [1, 2.5, 0]` (a 0 is a value not yet given), or cut the other columns to 2 values"
+        );
+        assert_eq!(
+            ColumnValue::Number(vec![1.0, 2.0, 3.0]).same_length_as("b", 2),
+            "Write it as `b: [1, 2]` (a 0 is a value not yet given), or cut the other columns to 3 values"
+        );
+        assert_eq!(
+            ColumnValue::Text(vec!["x".to_string()]).same_length_as("name", 2),
+            "Give `name` 2 values, or cut the other columns to as many as it has"
+        );
+    }
 
     /// The texts of a column of text, and none of a column of numbers
     #[test]

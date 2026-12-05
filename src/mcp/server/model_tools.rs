@@ -246,6 +246,34 @@ mod tests {
         assert!(result.is_ok());
     }
 
+    /// An error of a first model shows the line that is right over MCP too
+    #[test]
+    fn forge_calculate_shows_the_line_that_is_right() {
+        let server = ForgeMcpServer::new();
+        for (content, line) in [
+            ("price: 16\n", "`_forge_version: \"5.1.0\"`"),
+            (
+                "_forge_version: \"5.1.0\"\ng:\n  p: 16\n  t: \"=p * 2\"\n",
+                "t: {formula: \"=p * 2\"}",
+            ),
+            (
+                "_forge_version: \"5.1.0\"\nt:\n  a: [1, 2]\n  b: [1]\n  c: \"=a + b\"\n",
+                "`b: [1, 0]`",
+            ),
+        ] {
+            let text = err_text(server.calculate(Parameters(CalculateRequest {
+                markdown: None,
+                file_path: None,
+                content: Some(content.into()),
+                includes: None,
+                dry_run: true,
+                scenario: None,
+                plan: false,
+            })));
+            assert!(text.contains(line), "{line}: {text}");
+        }
+    }
+
     #[test]
     fn test_call_calculate_nonexistent() {
         let server = ForgeMcpServer::new();
