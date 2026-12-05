@@ -74,14 +74,15 @@ backlog:
     why: "Filed 2026-12-05 by the features lane (F-REST-EXPORT-INLINE): docs/FEATURES.md (line 442) says the export endpoint names files on the machine that runs Forge, and the other endpoints that take a model also take its text. Since F-REST-EXPORT-INLINE it takes content and includes too, and with no excel_path answers the workbook in excel_base64 (ADR-081, addendum of 2026-12-05); a request naming both files is answered as before"
     acceptance: "The page says what the endpoint takes and answers, once the change is in a release"
     model: "Sonnet 5.5, low: a sentence"
+
+done:
   - id: M-TRIAL-FRESH-QUESTIONS
     title: "Trial questions that no file of examples/ answers"
     why: "Found 2026-12-05 by M-AGENT-OTHER-MODEL: given round W's prompts, a Grok agent with Forge installed ran forge examples, found the very question in examples/questions/ and used its file (W2, W3, W4), so the run said nothing of its modelling. Since F-MCP-REFERENCE, forge examples and forge_examples list those seven models, so any agent with Forge, Claude too, can find round W's answers"
     how: "Write five questions of the same kinds (a choice under uncertainty, a break-even with a safe margin, a choice made in turn, a rival's reply, a sum over time) whose figures no example gives, each worked out with Forge and once by hand or in R; keep them out of examples/ (in the trial repository, or the roadmap item word for word), and use them for every later round of agents"
     acceptance: "Five questions with their figures recorded; git grep of each question's numbers finds no example; the next round (M-AGENT-OTHER-MODEL, M-AGENT-WEAK-FIXES) runs them"
     model: "Opus 5.5, medium: questions hard enough to show a wrong model, with figures checked two ways"
-
-done:
+    built: "2026-12-05. Five questions, word for word with their figures and the miss to look for in each, and a Forge model of each, are in fresh-questions/ on branch claude/fresh-questions of mollendorff-ai/forge-agent-trial, out of Forge's repository so that no forge examples and no search of it finds them. F1 solar panels or a fund (solar 4,937.44 ahead at plan, only above a 1.96% yearly price rise, in 80 futures of 100); F2 an ice cream stand (74.03 cones a day at plan, about 92 for nine summers in ten with PERTs, 100 with triangles); F3 a test market (test first, 900,000 against 500,000 now; the test worth at most 600,000; Bayes' rule gives 8/9 and 2/11); F4 two gyms' ads (advertising dominant, both end on 18,600 against 20,000; alone it pays above 75 switchers, in 98 futures of 100); F5 lease or buy a car (buying 522.80 cheaper in today's money, only above a 43.3% resale, in 65 futures of 100). Each worked out twice, in Python (calc.py beside them, 2,000,000 draws) and in Forge (10,000 draws), agreeing to the simulation's noise. git grep of examples/ finds no stand, gym, test market or car loan; microgrid is solar on an island grid, not this choice. The next round of M-AGENT-OTHER-MODEL and M-AGENT-WEAK-FIXES runs them"
   - id: M-INSIGHTS-GUIDE-AGAIN
     title: "A page of the guide runs forge insights, as M-INSIGHTS-GUIDE asked"
     why: "Found 2026-12-04 by the architecture lane (A-AUDIT-ADRS): M-INSIGHTS-GUIDE, step 5 of ADR-082, is under done: in this roadmap with no built: line, and no page of docs/guide/ runs forge insights (git grep -il insights docs/guide finds none). ADR-082's status line and its index row now say the guide page is not yet built, naming M-INSIGHTS-GUIDE"
