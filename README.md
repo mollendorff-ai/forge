@@ -153,7 +153,7 @@ Every page is listed in [the documentation's index](docs/README.md).
 
 ## How we know the numbers are right
 
-Forge's results are checked against engines it does not control, and none of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
+Forge's results are checked against engines it does not control: 2,207 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit. None of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
 
 | Check | What it covers | Checked on every pull request by |
 | --- | --- | --- |
