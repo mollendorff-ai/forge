@@ -34,13 +34,14 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+done:
   - id: E-INSTALL-PATH-LINE
     title: "install.sh prints the export line that puts forge on the PATH"
     why: "Found 2026-12-05 by the manual lane (M-AGENT-OTHER-MODEL, round F): in each of ten Grok runs forge was not found after install.sh, since ~/.local/bin was not on the PATH of the sandbox's next shell. The installer says /root/.local/bin is not on your PATH: run /root/.local/bin/forge, or add it to PATH; every agent worked it out, at a try each, and an agent whose each command is a new shell must repeat it"
     how: "When the folder is not on the PATH, print the line to copy, export PATH=\"$HOME/.local/bin:$PATH\", and the full path to run at once; install_script.rs checks the message"
     acceptance: "install.sh, run where ~/.local/bin is not on the PATH, prints the export line; validation/repo passes"
     model: "Sonnet 5.5, low: one message and its check"
-done:
+    built: "2026-12-05. install.sh, where the install folder is not on the PATH, says to run it by its full path and prints export PATH=\"<folder>:$PATH\" (on the PATH it prints neither). Test (validation/repo/src/install_script.rs): the script run whole against a stand-in curl that serves a made-up release, once with the folder off the PATH and once on it"
   - id: E-RELEASE-SCHEMA-SUMMARY
     title: "Release forge schema --summary: the README tells every new user to run it, and the released binary refuses it"
     why: "Found 2026-12-05 by the manual lane (M-AGENT-OTHER-MODEL): a Grok agent that installed Forge with install.sh got v10.0.0-rc.41, and forge schema --summary answered error: unexpected argument '--summary' found. F-SCHEMA-SUMMARY was merged after rc.41 was built, and M-SCHEMA-SUMMARY-DOCS (README.md, docs/guide/ai.md, docs/MCP.md, skills/forge-modelling/references/yaml.md) already says to read it first, before a first model. The same is likely of forge_examples name=reference (F-MCP-REFERENCE) and forge examples listing examples/questions"
