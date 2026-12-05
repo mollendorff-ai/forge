@@ -4,7 +4,7 @@
 //! short models of each kind of question, each with the command that answers
 //! it (`skills/forge-modelling/references/yaml.md`, which `validation/repo`
 //! runs), so that an agent with the server alone reads what an agent with the
-//! skill does (ADR-087).
+//! skill does (ADR-088).
 
 use super::catalog::EXAMPLES;
 use crate::error::{ForgeError, ForgeResult};

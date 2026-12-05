@@ -1,4 +1,4 @@
-# ADR-087: The Skill's Reference and the Questions' Models Are Served by `forge_examples`
+# ADR-088: The Skill's Reference and the Questions' Models Are Served by `forge_examples`
 
 **Status:** Accepted (2026-12-05) and built, by the features lane; the maintainer may revise it
 **Date:** 2026-12-05

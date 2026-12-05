@@ -70,7 +70,7 @@ backlog:
     model: "Sonnet 5.5, medium: the command exists and its output is the page's"
   - id: M-MCP-REFERENCE-DOCS
     title: "docs/MCP.md, the guide and the skill name forge_examples reference and the question models"
-    why: "Filed 2026-12-05 by the features lane (F-MCP-REFERENCE, ADR-087). forge_examples name=reference serves the skill's references/yaml.md to an agent that has the server and not the skill, and forge examples lists the seven models of examples/questions/ (forge examples job-offer)"
+    why: "Filed 2026-12-05 by the features lane (F-MCP-REFERENCE, ADR-088). forge_examples name=reference serves the skill's references/yaml.md to an agent that has the server and not the skill, and forge examples lists the seven models of examples/questions/ (forge examples job-offer)"
     how: "In docs/MCP.md (the forge_examples row and the first-model steps), docs/guide/ai.md, the README's agent section and llms.txt: say to read forge_examples name=reference and forge_schema summary=true before a first model, over MCP; and the skill's step 2 that the same text is served by the server"
     acceptance: "Each page that tells an agent how to start with the MCP tools names the reference; make validate-docs and validation/repo pass"
     model: "Sonnet 5.5, low: a sentence in a few pages"
