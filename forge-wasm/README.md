@@ -39,7 +39,7 @@ const answer = JSON.parse(forge.call("goal_seek", JSON.stringify({
 | `bootstrap` | `iterations`, `seed`, `confidence` (list) |
 | `insights` | none: what `forge insights` finds surprising, each finding with its command (ADR-082) |
 | `bayesian` | `query`, `evidence` (`["sales=slow"]`) |
-| `game` | `game` (one game by name), `scenario`; each report is `kind: table` or `kind: tournament` |
+| `game` | `game` (one game by name), `scenario`, `plan` (each uncertain input at its plan figure); each report is `kind: table` or `kind: tournament` |
 | `functions`, `templates` (`name`), `examples` (`name`), `schema` (`version`) | no `files` |
 | `export` | none: the workbook `forge export` writes, as `excel_base64`, with `byte_count`, `table_count`, `scalar_count` and `warnings` (the MCP tool's in-memory answer) |
 | `edit` | `changes` (as `forge_edit`'s, ADR-075): the new text of each changed file, as `files`, or Forge's reason |
