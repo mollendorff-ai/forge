@@ -366,7 +366,8 @@ pub async fn calculate(
             calculate_core(&path, dry_run, req.scenario.as_deref())
         }
         .map_err(|e| format!("Error: {e}"))?;
-        let content = if is_inline && !dry_run {
+        // Under a scenario nothing is written (ADR-074), as forge_calculate
+        let content = if is_inline && !dry_run && req.scenario.is_none() {
             std::fs::read_to_string(&path).ok()
         } else {
             None
@@ -381,6 +382,8 @@ pub async fn calculate(
             dry_run,
             message: if dry_run {
                 "Dry run completed".to_string()
+            } else if let Some(name) = &req.scenario {
+                format!("Calculated under scenario {name}; nothing was written")
             } else if is_inline {
                 "Calculation completed".to_string()
             } else {
