@@ -32,7 +32,7 @@ scenarios:                       # named overrides
       "@costs.ingredients.flour_per_kg": 1.70
 ```
 
-Besides tables, groups and scenarios, a file can hold analysis sections (`monte_carlo`, `tornado`, `decision_tree`, `real_options`, `bootstrap`, `bayesian_network`), `games:` (5.5.0), `expect:` (5.6.0) and `decision:` (5.7.0, ADR-083: a choice between named options, which `forge simulate` makes on its draws, [09](09-ANALYSIS-ENGINES.md#a-decision-on-the-draws)). A file can also be several YAML documents separated by `---`, which share one namespace (ADR-052).
+Besides tables, groups and scenarios, a file can hold analysis sections (`monte_carlo`, `tornado`, `decision_tree`, `real_options`, `bootstrap`, `bayesian_network`), `games:` (5.5.0), `expect:` (5.6.0) and `decision:` (5.7.0, ADR-083: a choice between named options, which `forge simulate` makes on its draws, [09](09-ANALYSIS-ENGINES.md#a-decision-on-the-draws)). A file can also be several YAML documents separated by `---`, which share one namespace (ADR-052): each document's `expect:` is kept, and the file has at most one `decision:`.
 
 ## Reading a file
 
@@ -57,12 +57,12 @@ flowchart TB
 | Step | Code | Fails with |
 | --- | --- | --- |
 | Read the text | `src/parser/memory.rs` (`read_model_text`) | the file cannot be read, or is not among the files in memory |
-| Split documents | `src/parser/multi_doc.rs` | a name defined in two documents, naming both |
+| Split documents | `src/parser/multi_doc.rs` | a name defined in two documents, naming both; a `decision:` in two |
 | YAML | `src/parser/merge_keys.rs` (`read_yaml`) | invalid YAML; a `<<` merge key |
 | Finite numbers | `src/parser/finite.rs` | `.nan`, `.inf` |
 | Schema | `src/parser/schema.rs`, `schema_reader.rs`, `schema_errors.rs` | an unknown version; a key or a value the format does not allow, with its path and a suggestion (`'formla': did you mean 'formula'?`) |
 | Sections | `src/parser/model.rs` (`read_model`), `variables.rs`, `arrays.rs`, `periods.rs`, `expect.rs`, `decision.rs` | a mixed array, a bad date, a game named like a table |
-| Includes | `src/parser/includes.rs` | a missing file, a circular include (an `as` used twice is not refused: the second file replaces the first, filed for the engine lane) |
+| Includes | `src/parser/includes.rs` | a missing file, a circular include, one `as` that names two files (the same file named again, in each document or spelt another way, is one include) |
 
 ### Resolving the includes
 
@@ -74,7 +74,10 @@ flowchart TB
     seen{"this file already<br/>in visited?"}
     circular(["refused: Circular dependency detected"])
     add["add the file to visited<br/>(its canonical path, or its normalized name in memory)"]
+    twice{"one as names<br/>two files?"}
+    twicerr(["refused: Include namespace names two files"])
     next{"another include?"}
+    again{"its as already read?<br/>(the same file named again)"}
     path["its path: the including file's folder + file:"]
     exists{"the source has it?<br/>(with a root: inside it)"}
     missing(["refused: Included file not found,<br/>or the root's refusal"])
@@ -83,13 +86,17 @@ flowchart TB
     nodecision(["refused: a decision belongs<br/>to the model simulated (ADR-083)"])
     nested{"it has _includes<br/>of its own?"}
     recurse["resolve its includes the same way,<br/>with the same visited"]
-    store["store it in resolved_includes under its as name<br/>(a second as of the same name replaces the first)"]
+    store["store it in resolved_includes<br/>under its as name"]
     done(["the model, its includes resolved;<br/>their names read @as.name"])
 
     start --> seen
     seen -- yes --> circular
-    seen -- no --> add --> next
-    next -- yes --> path --> exists
+    seen -- no --> add --> twice
+    twice -- yes --> twicerr
+    twice -- no --> next
+    next -- yes --> again
+    again -- yes --> next
+    again -- no --> path --> exists
     exists -- no --> missing
     exists -- yes --> parse --> decision
     decision -- yes --> nodecision

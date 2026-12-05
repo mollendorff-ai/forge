@@ -349,6 +349,63 @@ mod tests {
         assert!(crate::read(SKILL).contains("(references/yaml.md)"));
     }
 
+    /// Haiku 5.5 left these out of its models (M-AGENT-WEAK-MODEL): step 2
+    /// names each before it offers the starter.
+    #[test]
+    fn the_skills_second_step_names_what_a_model_must_not_leave_out() {
+        let doc = crate::read(SKILL);
+        let step = doc
+            .split("## 2. Write the model")
+            .nth(1)
+            .unwrap_or_default();
+        let step = step.split("## 3.").next().unwrap_or_default();
+        let starter = step.find("forge examples starter").unwrap_or(0);
+        assert!(starter > 0);
+        for asked in [
+            "`forge simulate`",
+            "`forge game`",
+            "`forge decision-tree`",
+            "`--vary node.branch`",
+            "`forge simulate --seek`",
+            "(references/yaml.md) now",
+        ] {
+            assert!(step.find(asked).is_some_and(|at| at < starter), "{asked}");
+        }
+    }
+
+    /// An agent passed a file of the reference's table to `forge_examples`,
+    /// which knows only its own names: the table gives those too.
+    #[test]
+    fn the_yaml_references_example_names_are_ones_forge_examples_prints() {
+        let doc = crate::read(YAML_REFERENCE);
+        let section = doc
+            .split("## Which model for which question")
+            .nth(1)
+            .unwrap_or_default();
+        let table = section.split("\n## ").next().unwrap_or_default();
+        let names: Vec<&str> = table
+            .lines()
+            .filter_map(|row| row.split(" | ").nth(3))
+            .map(|cell| cell.trim_matches('`'))
+            .filter(|name| !["forge examples", "---", "none"].contains(name))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "starter",
+                "breakeven",
+                "monte-carlo",
+                "scenarios",
+                "decision-tree",
+                "chicken"
+            ]
+        );
+        let listed = crate::forge(&["examples"]);
+        for name in names {
+            assert!(listed.out.contains(&format!("  {name} ")), "{name}");
+        }
+    }
+
     fn answer(s: &mut Session, tool: &str, arguments: &Value) -> Value {
         let answer = s.call(tool, arguments);
         assert!(!answer.failed, "{tool}: {}", answer.text);

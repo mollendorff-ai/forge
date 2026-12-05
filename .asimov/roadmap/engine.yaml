@@ -34,21 +34,11 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
-  - id: E-INCLUDE-NAME-TWICE
-    title: "Two includes with the same as are refused, not one silently dropped"
-    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES), and run: a model that includes a.yaml as x and b.yaml as x calculates =@x.n from b.yaml, with no word of a.yaml. resolve_includes_from stores each include with model.resolved_includes.insert(include.namespace, ...) (src/parser/includes.rs:179), so the second replaces the first; parse_includes checks only that file and as are there, and the schema's Includes has no uniqueness rule. Inline content already refuses one namespace for two files (src/inline_model.rs, one_namespace_cannot_be_two_files). Page 02's table says an as used twice is refused, and now says it is not, pending this"
-    acceptance: "parse_model refuses a second include with an as already used, naming both files; a test; page 02's Includes row is told (architecture lane backlog)"
-    model: "Sonnet 5.5, medium: one check with its message and test"
-  - id: E-MULTIDOC-EXPECT-DECISION
-    title: "A file of several YAML documents keeps its expect: and its decision:"
-    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES), and run: the same model passes forge validate as two documents (---) with an expect: it does not meet, and fails it as one. parse_multi_document_from (src/parser/multi_doc.rs:126-158) merges tables, scalars, scenarios, games, the network, analyses and includes, and never expect (5.6.0) or decision (5.7.0), so both are dropped without a word: a validate that should fail passes"
-    acceptance: "A multi-document file keeps each document's expect: and a decision: (two decisions refused, as two networks are); validate fails the two-document model above; tests"
-    model: "Opus 5.5, medium: a wrong answer, silent until now"
-  - id: E-CI-PR-PATHS
-    title: "CI runs on a pull request that changes what its checks read"
-    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): ci.yml's pull_request paths (ci.yml:22-39) leave out scripts/ (coverage.sh among them), Makefile, clippy.toml, rustfmt.toml, .cargo-husky/, install.sh, server.json, CITATION.cff and .well-known/. A pull request that changes only these runs no CI, though validation/repo checks several of them (install_script.rs, metadata.rs) and clippy.toml and rustfmt.toml change what lint passes"
-    acceptance: "ci.yml runs on each of those paths, or a comment says why one is left out; page 07's sentence on what runs follows it (architecture lane)"
-    model: "Sonnet 5.5, low: a list of paths"
+  - id: E-MULTIDOC-SIMULATE
+    title: "forge simulate reads a file of several YAML documents"
+    why: "Found 2026-12-04 by the review of E-MULTIDOC-EXPECT-DECISION: forge simulate on a two-document file (one document with the inputs, one with monte_carlo: and decision:) stops with 'YAML parse error: deserializing from YAML containing more than one document is not supported'. prepare (src/cli/commands/simulate/mod.rs:77-78) reads the settings with parse_monte_carlo_config, which reads the whole text as one document; the MCP simulate tool goes through the same prepare. The model parses (the decision is now kept), only the settings reader refuses. Other readers of analysis sections from the raw text (tornado, bootstrap, real_options, decision_tree, bayesian) may do the same: read them"
+    acceptance: "simulate (and each analysis command that reads its section from the text) reads its section from whichever document has it, or refuses a multi-document file with a message that says so; tests"
+    model: "Opus 5.5, medium: several readers, and a refusal that is no answer today"
 
   - id: E-INCLUDE-DIAMOND
     title: "A file two includes reach is not refused as circular when it includes a file of its own"
@@ -61,6 +51,24 @@ backlog:
     acceptance: "The Missed regions bullet says: put the message in a function and test it on a made-up mismatch (as status_mismatch and title_mismatch in architecture_docs.rs do)"
     model: "Sonnet 5.5, low: one sentence"
 done:
+  - id: E-INCLUDE-NAME-TWICE
+    title: "Two includes with the same as are refused, not one silently dropped"
+    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES), and run: a model that includes a.yaml as x and b.yaml as x calculates =@x.n from b.yaml, with no word of a.yaml. resolve_includes_from stores each include with model.resolved_includes.insert(include.namespace, ...) (src/parser/includes.rs:179), so the second replaces the first; parse_includes checks only that file and as are there, and the schema's Includes has no uniqueness rule. Inline content already refuses one namespace for two files (src/inline_model.rs, one_namespace_cannot_be_two_files). Page 02's table says an as used twice is refused, and now says it is not, pending this"
+    acceptance: "parse_model refuses a second include with an as already used, naming both files; a test; page 02's Includes row is told (architecture lane backlog)"
+    model: "Sonnet 5.5, medium: one check with its message and test"
+    built: "2026-12-04. resolve_includes_from refuses a second include with an `as` already used before it reads any file, naming both files (src/parser/includes.rs), so it holds in one document and across a file's documents, whose includes are merged first; one_namespace_cannot_be_two_files tests both. Page 02's Includes row is filed for the architecture lane (A-INCLUDE-MULTIDOC-PAGES)"
+  - id: E-MULTIDOC-EXPECT-DECISION
+    title: "A file of several YAML documents keeps its expect: and its decision:"
+    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES), and run: the same model passes forge validate as two documents (---) with an expect: it does not meet, and fails it as one. parse_multi_document_from (src/parser/multi_doc.rs:126-158) merges tables, scalars, scenarios, games, the network, analyses and includes, and never expect (5.6.0) or decision (5.7.0), so both are dropped without a word: a validate that should fail passes"
+    acceptance: "A multi-document file keeps each document's expect: and a decision: (two decisions refused, as two networks are); validate fails the two-document model above; tests"
+    model: "Opus 5.5, medium: a wrong answer, silent until now"
+    built: "2026-12-04. parse_multi_document_from (src/parser/multi_doc.rs) keeps each document's expect:, in the file's order, a name expected in two documents refused as a name defined twice is, and one decision:, a second refused naming both documents as a second network is. The schema still checks each document on its own, so a decision's monte_carlo: is in its document. Tests: the two-document model passes validate when it meets its expectations and fails it when it does not; one decision kept, two refused"
+  - id: E-CI-PR-PATHS
+    title: "CI runs on a pull request that changes what its checks read"
+    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): ci.yml's pull_request paths (ci.yml:22-39) leave out scripts/ (coverage.sh among them), Makefile, clippy.toml, rustfmt.toml, .cargo-husky/, install.sh, server.json, CITATION.cff and .well-known/. A pull request that changes only these runs no CI, though validation/repo checks several of them (install_script.rs, metadata.rs) and clippy.toml and rustfmt.toml change what lint passes"
+    acceptance: "ci.yml runs on each of those paths, or a comment says why one is left out; page 07's sentence on what runs follows it (architecture lane)"
+    model: "Sonnet 5.5, low: a list of paths"
+    built: "2026-12-04. ci.yml runs on a push or pull request that changes build.rs, .cargo/, clippy.toml, rustfmt.toml, Makefile, scripts/, .cargo-husky/, test-data/, proptest-regressions/, install.sh, server.json, CITATION.cff or .well-known/, both lists alike, with a comment on why. Left out, as nothing CI runs reads them: context7.json, llms.txt, Formula/ (install.yml's), json/. Page 07 is filed for the architecture lane (A-INCLUDE-MULTIDOC-PAGES)"
   - id: E-SCENARIO-FORMULA-OVERRIDE
     title: "A scenario's override that is a formula: remove ScalarOverride::Formula, or let a format take it"
     why: "Found 2026-12-03 by the features lane (F-SCENARIOS-PLAN-OVERRIDE-DRAW): ScalarOverride::Formula (src/scenarios/config.rs) and its arm in ScenarioEngine::scenario_model are documented as a formula that 'can include MC.* distributions', but the schema of every format refuses a formula: under a scenario's scalars, so no file reaches it; only Rust callers of ScenarioEngine can"

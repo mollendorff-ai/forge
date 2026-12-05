@@ -22,8 +22,13 @@ backlog:
     how: "Add the file to step 2 of docs/MAINTAINING.md and to the list in roles.rs's maintaining_lists_the_places_that_write_the_version (validation/repo is shared)"
     acceptance: "The page names the file and the test fails when it does not"
     model: "Sonnet 5.5, low: one line and one assertion"
-
 done:
+  - id: A-INCLUDE-MULTIDOC-PAGES
+    title: "Pages 02 and 07 follow the engine's fixes of 2026-12-04"
+    why: "Filed 2026-12-04 by the engine lane, which built E-INCLUDE-NAME-TWICE, E-MULTIDOC-EXPECT-DECISION and E-CI-PR-PATHS: an `as` used twice is now refused, naming both files, so page 02's Includes row (an `as` used twice is not refused, filed for the engine lane) is out of date; a file of several documents now keeps each document's expect: and one decision: (two refused), which page 02's paragraph on documents may say; ci.yml's paths now take build.rs, .cargo/, clippy.toml, rustfmt.toml, Makefile, scripts/, .cargo-husky/, test-data/, proptest-regressions/, install.sh, server.json, CITATION.cff and .well-known/, if page 07 says what runs"
+    acceptance: "Pages 02 and 07 say what the code does; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: a few sentences"
+    built: "2026-12-05, in A-C4-PAGES's merge of main: page 02's Includes row and its activity diagram say one `as` naming two files is refused and the same file named again is one include; its paragraph on documents says each document's expect: is kept and a file has one decision:, and the Split documents row names a decision: in two. Page 07 says only that ci.yml runs on the paths it lists, so it needed no change"
   - id: A-C4-PAGES
     title: "Draw the C4 diagrams, and workflow and activity diagrams beside the sequence diagrams"
     why: "Asked by the maintainer 2026-12-04, after A-C4-DESIGN. The pages show flows mostly as sequence diagrams; how a model is calculated, simulated, refused for its uncertain inputs (the plan), how includes are read and a write-up is taken in are better shown as activity (flowchart) and state diagrams"
