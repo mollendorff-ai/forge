@@ -1,6 +1,6 @@
 # ADR-081: Every Tool over REST, Described by an OpenAPI Document Made from It
 
-**Status:** Accepted (2026-11-25); built: `POST /api/v1/<tool>` for every MCP tool and `GET /api/v1/openapi.json` (roadmap T3-API); an addendum of 2026-12-04 on the counts
+**Status:** Accepted (2026-11-25); built: `POST /api/v1/<tool>` for every MCP tool and `GET /api/v1/openapi.json` (roadmap T3-API); an addendum of 2026-12-04 on the counts; an addendum of 2026-12-05: `POST /api/v1/export` takes the model inline and, with no `excel_path`, answers the workbook as base64 (roadmap F-REST-EXPORT-INLINE)
 **Date:** 2026-11-25
 **Decided by:** the maintainer (2026-11-25), who accepted the five decisions as written, the 422 for a tool's failure and the five endpoints left as they are among them; the design and the analysis are Claude's
 **For:** ADR-047 (one core function under every surface), ADR-049 (inline content). It changes none of their decisions
