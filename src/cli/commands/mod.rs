@@ -540,6 +540,29 @@ fn print_model_read(c: &mut Console<'_>, read: &results::ModelRead) {
     outln!(c);
 }
 
+/// The refusal of an uncertain model, with the commands it names written as
+/// they are to be typed for `file`; any other error as it is.
+fn name_the_file(error: ForgeError, file: &Path) -> ForgeError {
+    match error {
+        ForgeError::Validation(text) if text.contains("MC.* distributions") => {
+            let shown = file.display().to_string();
+            let file = if shown.contains(char::is_whitespace) {
+                format!("\"{shown}\"")
+            } else {
+                shown
+            };
+            ForgeError::Validation(
+                text.replace("`forge simulate`", &format!("`forge simulate {file}`"))
+                    .replace(
+                        "`forge calculate --plan`",
+                        &format!("`forge calculate --plan {file}`"),
+                    ),
+            )
+        },
+        other => other,
+    }
+}
+
 /// Execute the calculate command: [`calculate_core`], or
 /// [`calculate_plan_core`] with `plan`, and its result on the console.
 ///
@@ -582,7 +605,7 @@ pub fn calculate(
     let result = if plan {
         calculate_plan_core(file, scenario)?
     } else {
-        calculate_core(file, dry_run, scenario)?
+        calculate_core(file, dry_run, scenario).map_err(|e| name_the_file(e, file))?
     };
 
     if verbose {
@@ -721,7 +744,61 @@ mod calculate_tests {
             .to_string();
         assert!(err.contains("assumptions.growth"), "{err}");
         assert!(err.contains("which calculate cannot evaluate"), "{err}");
-        assert!(err.contains("forge simulate"), "{err}");
+        let name = file.path().display();
+        assert!(err.contains(&format!("`forge simulate {name}`")), "{err}");
+        assert!(
+            err.contains(&format!("`forge calculate --plan {name}`")),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_path_with_a_space_is_quoted_in_the_commands_it_is_given_to() {
+        let refused =
+            ForgeError::Validation("x use MC.* distributions: run `forge simulate`".into());
+        let named = name_the_file(refused, Path::new("my models/a.yaml")).to_string();
+        assert!(
+            named.contains("`forge simulate \"my models/a.yaml\"`"),
+            "{named}"
+        );
+    }
+
+    /// Each error of a first model shows the line that is right: written in
+    /// its place, the model calculates.
+    #[test]
+    fn the_errors_of_a_first_model_show_the_line_that_calculates() {
+        let block = "games:\n  g:\n    players: [row, column]\n    strategies: [cooperate, defect]\n    payoffs:\n      cooperate: {cooperate: [3, 3], defect: [0, 5]}\n      defect: {cooperate: [5, 0], defect: [1, 1]}\n";
+        let game = format!("_forge_version: \"5.5.0\"\n{block}");
+        let old_game = format!("_forge_version: \"5.1.0\"\n{block}");
+        let v = "_forge_version: \"5.1.0\"\n";
+        let cases = [
+            (
+                "price: 16\nq: 3\ntotal: {formula: \"=price * q\"}\n".to_string(),
+                "`_forge_version: \"5.1.0\"`",
+                format!("{v}price: 16\nq: 3\ntotal: {{formula: \"=price * q\"}}\n"),
+            ),
+            (
+                format!("{v}g:\n  price: 16\n  total: \"=price * 2\"\n"),
+                "total: {formula: \"=price * 2\"}",
+                format!("{v}g:\n  price: 16\n  total: {{formula: \"=price * 2\"}}\n"),
+            ),
+            (
+                format!("{v}t:\n  a: [1, 2, 3]\n  b: [1, 2]\n  c: \"=a + b\"\n"),
+                "`b: [1, 2, 0]`",
+                format!("{v}t:\n  a: [1, 2, 3]\n  b: [1, 2, 0]\n  c: \"=a + b\"\n"),
+            ),
+            (old_game, "`_forge_version: \"5.5.0\"`", game),
+        ];
+        for (bad, shown, fixed) in cases {
+            let mut file = tempfile::NamedTempFile::with_suffix(".yaml").unwrap();
+            write!(file, "{bad}").unwrap();
+            let err = calculate_core(file.path(), true, None)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains(shown), "{shown}: {err}");
+            std::fs::write(file.path(), fixed).unwrap();
+            assert!(calculate_core(file.path(), true, None).is_ok(), "{shown}");
+        }
     }
 
     #[test]

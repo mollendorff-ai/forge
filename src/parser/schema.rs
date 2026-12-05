@@ -21,7 +21,7 @@ pub fn validate_against_schema(yaml: &Value) -> ForgeResult<()> {
         .and_then(|v| v.as_str())
         .ok_or_else(|| {
             ForgeError::Validation(
-                "Missing required field: _forge_version (the model format version). Must be \"1.0.0\", \"5.0.0\", \"5.1.0\", \"5.2.0\", \"5.3.0\", \"5.4.0\", \"5.5.0\", \"5.6.0\" or \"5.7.0\""
+                "Missing required field: _forge_version (the model format version). Add `_forge_version: \"5.1.0\"` as the first line of the file (the other values it takes are \"1.0.0\", \"5.0.0\", \"5.1.0\", \"5.2.0\", \"5.3.0\", \"5.4.0\", \"5.5.0\", \"5.6.0\" or \"5.7.0\", for a model that needs them)"
                     .to_string(),
             )
         })?;
