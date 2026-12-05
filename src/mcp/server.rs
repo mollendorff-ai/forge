@@ -704,7 +704,12 @@ mod root_tests {
             .tool_router
             .add_route(rmcp::handler::server::router::tool::ToolRoute::new_dyn(
                 rmcp::model::Tool::new("forge_boom", "Panics", serde_json::Map::new()),
-                |_call| panic!("the engine met a bug in {}", "model.yaml"),
+                |_call| {
+                    panic!(
+                        "the engine met a bug in {}",
+                        std::hint::black_box("model.yaml")
+                    )
+                },
             ));
         let mut session = crate::mcp::Session::start_with(server);
         let answer: serde_json::Value =

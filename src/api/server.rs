@@ -1076,7 +1076,10 @@ mod tests {
     /// Each handler panics, the way a bug in the engine would, with a
     /// formatted message, a literal one, and something else.
     fn formatted() -> std::future::Ready<StatusCode> {
-        panic!("the engine met a bug in {}", "model.yaml")
+        panic!(
+            "the engine met a bug in {}",
+            std::hint::black_box("model.yaml")
+        )
     }
     fn literal() -> std::future::Ready<StatusCode> {
         panic!("a literal bug")
