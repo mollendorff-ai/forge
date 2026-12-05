@@ -73,7 +73,7 @@ flowchart TB
     start(["a model with _includes<br/>(each entry has file: and as:)"])
     seen{"this file already<br/>in visited?"}
     circular(["refused: Circular dependency detected"])
-    add["add the file to visited<br/>(its canonical path, or its normalized name in memory)"]
+    add["add the file to visited, the chain being read<br/>(its canonical path, or its normalized name in memory)"]
     twice{"one as names<br/>two files?"}
     twicerr(["refused: Include namespace names two files"])
     next{"another include?"}
@@ -87,6 +87,7 @@ flowchart TB
     nested{"it has _includes<br/>of its own?"}
     recurse["resolve its includes the same way,<br/>with the same visited"]
     store["store it in resolved_includes<br/>under its as name"]
+    leave["take the file off visited"]
     done(["the model, its includes resolved;<br/>their names read @as.name"])
 
     start --> seen
@@ -104,10 +105,10 @@ flowchart TB
     nested -- yes --> recurse --> seen
     recurse -. "resolved" .-> store
     nested -- no --> store --> next
-    next -- no --> done
+    next -- no --> leave --> done
 ```
 
-`visited` holds every file whose includes were resolved in this read, not only those on the current chain, and a file with no `_includes` of its own never enters it. So a file two includes reach is read twice, once for each, when it includes nothing; when it includes a file of its own, the second read is refused as circular although nothing is (filed for the engine lane, E-INCLUDE-DIAMOND).
+`visited` holds the chain being read: a file goes on it before its includes are read and comes off after them, so only a file that includes itself, through its includes, is circular. A file two includes reach is read for each, with its own includes, and is no cycle. A model that reads more than 1,000 included files, counting a file once for each include that reaches it, is refused: include a shared file under one name.
 
 The schemas are embedded in the binary (`include_str!` in `src/parser/schema_reader.rs`) and compiled once. They check the shape of a file. Whether a formula's names exist, and whether its stored results are current, is checked later, by the calculator and `forge validate`.
 
