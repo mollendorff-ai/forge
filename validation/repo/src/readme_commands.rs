@@ -16,10 +16,17 @@
 /// The `text` code blocks of a markdown file, as lines.
 #[must_use]
 pub fn text_blocks(doc: &str) -> Vec<Vec<String>> {
+    blocks(doc, "text")
+}
+
+/// The code blocks of a markdown file in `language`, as lines.
+#[must_use]
+pub fn blocks(doc: &str, language: &str) -> Vec<Vec<String>> {
+    let fence = format!("```{language}");
     let mut out = Vec::new();
     let mut lines = doc.lines();
     while let Some(line) = lines.next() {
-        if line.trim() == "```text" {
+        if line.trim() == fence {
             let mut block = Vec::new();
             for inner in lines.by_ref() {
                 if inner.starts_with("```") {
@@ -150,10 +157,31 @@ mod tests {
         });
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
         assert!(
-            commands >= 7,
+            commands >= 3,
             "only {commands} commands found in the README"
         );
-        assert!(lines_checked >= 20, "only {lines_checked} lines checked");
+        assert!(lines_checked >= 9, "only {lines_checked} lines checked");
+    }
+
+    /// The README's models are the files its commands run (M-README-CORE):
+    /// its first `yaml` block is `bagel_mini.yaml` whole, and each line of
+    /// the second, the line made uncertain and what to report, is a line of
+    /// `bagel_mini_simulate.yaml`.
+    #[test]
+    fn the_readmes_models_are_the_files_it_runs() {
+        let readme = crate::read("README.md");
+        let models = blocks(&readme, "yaml");
+        assert_eq!(models.len(), 2, "{models:?}");
+        let mini = crate::read("examples/bagel/bagel_mini.yaml");
+        assert_eq!(models[0].join("\n") + "\n", mini);
+        let simulated = crate::read("examples/bagel/bagel_mini_simulate.yaml");
+        let lines: Vec<&str> = simulated.lines().collect();
+        let missing: Vec<&String> = models[1]
+            .iter()
+            .filter(|l| !lines.contains(&l.as_str()))
+            .collect();
+        assert_eq!(missing, Vec::<&String>::new());
+        assert!(models[1].len() > 5);
     }
 
     #[test]

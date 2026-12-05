@@ -518,9 +518,10 @@ Get JSON Schema for Forge YAML model formats.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `version` | string | no | `v1` (scalar-only) or `v5` (full). Omit to list available versions. |
+| `summary` | boolean | no | `true` gives a format's sections and keys, with `*` on a required one, and the two ways a formula is written: about 2 KB, where the full schema is 43 KB. Read it before a first model. |
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_schema","arguments":{"version":"v5"}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_schema","arguments":{"summary":true}}}
 ```
 
 #### `forge_functions`
@@ -569,7 +570,7 @@ Standard model development cycle:
 
 When the client has no filesystem access:
 
-1. `forge_schema` -- get the YAML model structure
+1. `forge_schema` with `summary: true` -- the YAML model's sections and keys, in about 2 KB
 2. `forge_examples` -- get a template
 3. `forge_validate` with `content` -- validate the generated YAML
 4. `forge_calculate` with `content` + `dry_run: true` -- compute results
@@ -593,7 +594,7 @@ Compare alternative futures:
 
 When building a new model from scratch:
 
-1. `forge_schema` -- understand the YAML model structure
+1. `forge_schema` with `summary: true` -- the YAML model's sections and keys, in about 2 KB (without it, the full JSON Schema)
 2. `forge_examples` -- get a runnable template
 3. `forge_functions` -- look up available functions
 4. `forge_validate` -- verify the model

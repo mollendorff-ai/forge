@@ -76,6 +76,8 @@ Each row comes from the client's own documentation, read on 2026-11-24 unless th
 
 The server tells the client what it is for when it connects (its `instructions`). They begin with when to use Forge: whenever an answer rests on figures or assumptions, write the question as a model and let the tools calculate it, never work it out in your head or a script of your own and type the result in. In its answer, too, the AI writes each number as a link to its result, `[?](bagel.yaml#year.profit)`, and `forge_calculate` fills it in, so every number you read is Forge's and links to where it came from ([Numbers in a write-up](write-ups.md)). Then come the tools by name, that `_forge_version` is the model format and not Forge's version, that a formula in a group of scalars is written `{formula: "=..."}` and in a table `"=..."`, and to start from `forge_examples name=starter`. After that, a request in plain words becomes calls. Asked to "make the price 17 and tell me what it does to the profit" on lesson 2's model, an agent calls `forge_edit` to set `shop.price_per_dozen`, `forge_calculate` to write the results and `forge_validate` to see that none is stale, and reads the profit from the answer.
 
+Before it writes its first model, an agent does best to read `forge_schema` with `summary: true` (`forge schema --summary` in a terminal): a format's sections and keys, with a `*` on a required one, and the two ways a formula is written, in about 2 KB, where the full JSON Schema is 43 KB.
+
 An AI client with no access to your files, in a browser, cannot pass a `file_path`: it passes the YAML as `content` instead, and the answer holds the new text. [Inline content mode](../MCP.md#inline-content-mode) says how.
 
 ## Rules for an agent in your model repository
@@ -136,6 +138,10 @@ Forge (https://github.com/mollendorff-ai/forge) is installed here: `forge` is on
 Keep the field in the reply's form, for example `{"decision": string, "key_figures": object of numbers, "rationale": string, "model": string}`: the program then has the file, and a person who doubts a decision can open it in [Forge Studio](https://forge.mollendorff.ai/), read the formulas and change an input.
 
 With these two, five agents in five answered from Forge, in 25 to 45 seconds, each with its model file, and every figure agreed with the examples' tested ones: the settlement's 65.4%, with the second offer taken only when it beats the trial; the food truck's 55.19 meals a day, and 69 for nine seasons in ten (the example's 68.52 draws the days lost from a PERT, the agent from a triangle); the TFSA 2,793 ahead in 59 futures of 100; the price cut matched above a quarter of the customers leaving; the options worth about 118,000 on average and nothing in 85 futures of 100. One agent wrote a break-even formula with a sign wrong, saw it in what Forge printed, and fixed it before it replied. The runs, and the ones that failed, are in roadmap item M-AGENT-PIPELINE.
+
+## Why YAML and not a workbook
+
+Why not let the agent edit a spreadsheet? A `.xlsx` file is zipped XML, and its formulas say `B7:G42` where a YAML model says `months.revenue`. For one five-year DCF, the workbook was about 7 times the size of the YAML (19 times counting the XML inside). Token counts were not measured, and an agent that reads only the cells it needs avoids much of that; the names are the bigger difference. A YAML model also diffs, reviews and merges like code, and every result comes from Forge's formula evaluator, not from a language model's arithmetic, each one traced back to a formula.
 
 ## What this page does not do
 
