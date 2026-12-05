@@ -11,15 +11,22 @@ use yaml_serde::{Mapping, Value};
 use super::includes::{resolve_includes_from, FileSource, IncludeSource};
 use super::model::{parse_v1_model, ANALYSES};
 
+/// Whether a line is a document separator: `---` at the start of the line,
+/// alone or followed by a space or tab (and anything after it). An indented
+/// `---` is text inside a block scalar, not a separator.
+#[must_use]
+pub fn is_document_separator(line: &str) -> bool {
+    line.strip_prefix("---")
+        .is_some_and(|rest| rest.trim().is_empty() || rest.starts_with([' ', '\t']))
+}
+
 /// Detect if content is a multi-document YAML file
 /// A multi-document file has at least two document separators (---) on their own lines
 #[must_use]
 pub fn detect_multi_document(content: &str) -> bool {
     let mut separator_count = 0;
     for line in content.lines() {
-        let trimmed = line.trim();
-        // Document separator is "---" optionally followed by whitespace
-        if trimmed == "---" || trimmed.starts_with("--- ") {
+        if is_document_separator(line) {
             separator_count += 1;
             if separator_count >= 2 {
                 return true;
@@ -326,9 +333,7 @@ pub fn split_yaml_documents(content: &str) -> Vec<String> {
     let mut in_document = false;
 
     for line in content.lines() {
-        let trimmed = line.trim();
-        // Check if this is a document separator
-        if trimmed == "---" || trimmed.starts_with("--- ") {
+        if is_document_separator(line) {
             if in_document && !current_doc.trim().is_empty() {
                 documents.push(std::mem::take(&mut current_doc));
             }
@@ -379,6 +384,24 @@ mod tests {
     fn test_detect_multi_document_with_trailing_content() {
         let content = "--- first doc\nfirst: 1\n--- second\nsecond: 2\n";
         assert!(detect_multi_document(content));
+    }
+
+    #[test]
+    fn only_a_separator_at_the_start_of_a_line_separates_documents() {
+        for line in ["---", "--- ", "---\t", "--- # c", "--- a: 1", "---\r"] {
+            assert!(is_document_separator(line), "{line:?}");
+        }
+        for line in ["  ---", "\t---", "----", "---a", "-- -", "a: ---", ""] {
+            assert!(!is_document_separator(line), "{line:?}");
+        }
+        let text = "---\n_forge_version: \"5.7.0\"\ninputs:\n  a:\n    value: 1\n    notes: |\n      one\n      ---\n      two\n---\n_forge_version: \"5.7.0\"\nb: 2\n";
+        assert!(detect_multi_document(text));
+        let docs = split_yaml_documents(text);
+        assert_eq!(docs.len(), 2);
+        assert!(docs[0].contains("      ---\n      two"), "{docs:?}");
+        let parsed = parse_multi_document_yaml(text, Path::new("m.yaml")).unwrap();
+        assert!(parsed.scalars.contains_key("inputs.a") && parsed.scalars.contains_key("b"));
+        assert!(!detect_multi_document("a: 1\nnotes: |\n  ---\n  ---\n"));
     }
 
     #[test]

@@ -34,12 +34,13 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+done:
   - id: E-YAML-SEPARATOR-IN-BLOCK
     title: "An indented --- inside a block scalar is not a document separator"
     why: "Found 2026-12-05 by the review of E-MULTIDOC-UPGRADE: split_yaml_documents and detect_multi_document (src/parser/multi_doc.rs), and documents_of in forge upgrade, trim each line and split on ---, so a description written `notes: |` with a line `  ---` in it is split there, and the halves fail to parse as documents no one wrote. YAML's document marker is --- at column 0"
     acceptance: "Only an unindented --- (or --- followed by a space) separates documents, in the parse and in forge upgrade; a test with --- inside a block scalar"
     model: "Sonnet 5.5, low: one rule in two places, and a test"
-done:
+    built: "2026-12-05. is_document_separator (src/parser/multi_doc.rs) is the one rule: --- at the start of the line, alone or followed by a space or tab. detect_multi_document, split_yaml_documents, documents_of in forge upgrade and set_values_multi (src/writer/in_place.rs) use it, so an indented --- inside a block scalar is text, not a separator. Tests: the rule on lines that are and are not separators, and a file whose description holds ---, in the parse, in forge upgrade and in set_values_multi"
   - id: E-MULTIDOC-UPGRADE
     title: "forge upgrade raises a file of several YAML documents"
     why: "Found 2026-12-05 by the review of E-MULTIDOC-SIMULATE: forge upgrade (src/cli/commands/upgrade.rs:140) reads the whole file with read_yaml, which refuses more than one document, so every multi-document file is refused. It rewrites the file, so read_sections (which merges the documents) is not the fix: each document is upgraded and the file written back with its separators and each document's _name"

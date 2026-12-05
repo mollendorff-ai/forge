@@ -76,8 +76,7 @@ pub fn set_values_multi(text: &str, values: &[(ScalarPath, Written)]) -> Result<
     let mut separator = String::new();
     let mut body = String::new();
     for line in text.split_inclusive('\n') {
-        let t = line.trim();
-        if t == "---" || t.starts_with("--- ") {
+        if crate::parser::is_document_separator(line) {
             chunks.push((std::mem::take(&mut separator), std::mem::take(&mut body)));
             separator = line.to_string();
         } else {
@@ -703,6 +702,16 @@ mod tests {
             ),
             Err("'zz' was not found in any document".to_string())
         );
+    }
+
+    #[test]
+    fn a_dashed_line_inside_a_block_scalar_does_not_split_a_document() {
+        let text =
+            "a:\n  formula: \"=1\"\n  note: |\n    ---\n    two\n---\nb:\n  formula: \"=2\"\n";
+        let out = set_values_multi(text, &paths(&[("a", 1.0), ("b", 2.0)])).unwrap();
+        assert!(out.contains("    ---\n    two\n---\nb:"), "{out}");
+        assert_eq!(out.matches("value: 1").count(), 1, "{out}");
+        assert_eq!(out.matches("value: 2").count(), 1, "{out}");
     }
 
     #[test]
