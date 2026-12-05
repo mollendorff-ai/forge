@@ -26,11 +26,6 @@ backlog:
     how: "Pick one (the refusal as an error on both is the likelier), by an ADR-085 addendum, then make the other follow; drop verbose or make it do something"
     acceptance: "The same refusal gives an error on both doors, tested in-process on each"
     model: "Sonnet 5.5, medium: a decision for the maintainer, then two small changes"
-  - id: F-WASM-TOOLS-COMMENT
-    title: "forge-wasm's TOOLS says which two are not MCP tools"
-    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the doc comment of TOOLS (forge-wasm/src/lib.rs:36) says 'The tools, by the names of the MCP tools without forge_', but two of its 26 are not MCP tools: probability_seek (forge_simulate's seek) and report (report_core, which Studio shows). Page 06 now says so"
-    acceptance: "The comment names the two"
-    model: "Sonnet 5.5, low: one comment"
   - id: F-MCP-WHEN-PARTS
     title: "The MCP server's instructions say what a model must not leave out: a range, a rival, a choice made in turn"
     why: "Found 2026-12-04 by the manual lane (M-AGENT-WEAK-MODEL, M-AGENT-WEAK-FIXES). Ten Haiku 5.5 runs of round W: with the MCP server alone, an agent reads only the server's instructions, and it wrote a model that calculated every time, but left part of the question out: an input given as a range held at its likely value, with no forge_simulate (W1 job offer, W4 price match: no 15 in 100, no 66 in 100); the rival's reply not modelled (W4: no forge_game, no price war above a third); the settlement's tree written as scalars (W5: 67.95% where forge_decision_tree with vary gives 65.4%). The instructions (src/mcp/server.rs, INSTRUCTIONS) name these as a list of uses (the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game)), which a weak model read as a menu, not as parts of the question it must model. The skill now says it in its step 2 (M-AGENT-WEAK-FIXES), and the skill's run of W5 used forge_decision_tree with vary and got 65.38%"
@@ -43,27 +38,36 @@ backlog:
     how: "Decide: forge_calculate (and forge_edit) say in their answer and description that they wrote a .bak, or take a backup: false, or write none when the file is tracked by git; the command line keeps its backup"
     acceptance: "An agent through the MCP server is told of the backup or gets none, held by a test of the tool"
     model: "Sonnet 5.5, medium: a small decision, then a change on one surface"
-  - id: F-MCP-TYPES-COUNT
-    title: "src/mcp/types.rs says how many MCP tools there are, or no number"
-    why: "Found 2026-12-04 by the architecture lane (A-C4-DESIGN): the module's doc comment (src/mcp/types.rs:3) says each struct is one of the 21 MCP tools; there are 24 (test_tool_count in src/mcp/server.rs)"
-    acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
-    model: "Sonnet 5.5, low: one doc comment"
   - id: F-WRITE-UP-SCENARIO-PLAN
     title: "A write-up's link under a scenario that sets every uncertain input needs no ?plan"
     why: "Found 2026-12-05 by the architecture lane (A-C4-PAGES): calculated in src/receipts/mod.rs calls set_at_plan before apply_scenario, and refuses an uncertain model without ?plan before the scenario is applied, so a link with ?scenario=x is refused even when x sets every uncertain input. forge calculate --scenario x accepts that model (ADR-076, addendum of 2026-12-03: the scenario first, then what is left). Page 01 draws the order and names the item"
     acceptance: "A link's scenario is applied first and only what it leaves uncertain needs ?plan, as calculate_core does; a test with such a model and link; page 01's sentence follows (architecture lane)"
     model: "Sonnet 5.5, medium: an order of two calls, and the refusal's test"
+done:
+  - id: F-WASM-TOOLS-COMMENT
+    title: "forge-wasm's TOOLS says which two are not MCP tools"
+    why: "Found 2026-12-04 by the architecture lane (A-AUDIT-SURFACES): the doc comment of TOOLS (forge-wasm/src/lib.rs:36) says 'The tools, by the names of the MCP tools without forge_', but two of its 26 are not MCP tools: probability_seek (forge_simulate's seek) and report (report_core, which Studio shows). Page 06 now says so"
+    acceptance: "The comment names the two"
+    model: "Sonnet 5.5, low: one comment"
+    built: "2026-12-05. The doc comment of TOOLS (forge-wasm/src/lib.rs) names the two that are not MCP tools: probability_seek (the seek of forge_simulate) and report (report_core, which Studio shows)"
+  - id: F-MCP-TYPES-COUNT
+    title: "src/mcp/types.rs says how many MCP tools there are, or no number"
+    why: "Found 2026-12-04 by the architecture lane (A-C4-DESIGN): the module's doc comment (src/mcp/types.rs:3) says each struct is one of the 21 MCP tools; there are 24 (test_tool_count in src/mcp/server.rs)"
+    acceptance: "The comment gives no count that a new tool makes wrong, or one a test holds"
+    model: "Sonnet 5.5, low: one doc comment"
+    built: "2026-12-05. The module's doc comment (src/mcp/types.rs) gives no count: each struct is the request of one MCP tool, and tools() in server.rs lists them"
   - id: F-INSIGHTS-HELP-LINK
     title: "studio/help.json's insights entry links to the guide page, not ADR-082"
     why: "Filed 2026-12-05 by the manual lane (M-INSIGHTS-GUIDE-AGAIN): docs/guide/insights.md exists; the Analyze card's help links to ADR-082 until it did"
     acceptance: "The help links to docs/guide/insights.md; Studio's tests pass"
     model: "Sonnet 5.5, low: one link"
+    built: "2026-12-05. studio/help.json's insights entry links to docs/guide/insights.md, which studio/tests/help.mjs checks is in the repository"
   - id: F-WASM-README-INSIGHTS
     title: "forge-wasm/README.md has a row for the insights tool"
     why: "Filed 2026-12-05 by the architecture lane (A-AUDIT-FABLE): TOOLS in forge-wasm/src/lib.rs has insights (run in run_on_files), and the table of tools in forge-wasm/README.md has no row for it; docs/EMBEDDING.md points a reader there for the tools and their arguments"
     acceptance: "The README's table has every tool of TOOLS; a check in validation/repo holds the two together, if one is cheap"
     model: "Haiku 5.5, low: one table row"
-done:
+    built: "2026-12-05. forge-wasm/README.md has a row for insights (no arguments: what forge insights finds, each finding with its command). validation/repo/src/wasm_tools.rs holds the two together: every name of TOOLS is in the first column of the README's table, tested on the repository and on a made-up list with a tool missing"
   - id: F-REST-EXPORT-INLINE
     title: "Export over REST takes inline content and answers the workbook as base64, as forge_export does"
     why: "Filed 2026-12-04 by the architecture lane (A-AUDIT-SURFACES). forge_export takes content and includes and, with no excel_path, answers excel_base64 (export_buffer_core, src/mcp/server/model_tools.rs:138-160). It is one of the five own endpoints, so REST's /api/v1/export needs yaml_path and excel_path (src/api/handlers.rs:459-465): a client without a shared folder cannot export. ADR-081 says every tool is served over REST"

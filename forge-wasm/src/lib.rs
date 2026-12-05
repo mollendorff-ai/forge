@@ -33,7 +33,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-/// The tools, by the names of the MCP tools without `forge_`.
+/// The tools, by the names of the MCP tools without `forge_`, but for two that
+/// are not MCP tools: `probability_seek` (the seek of `forge_simulate`) and
+/// `report` (`report_core`, which Studio shows).
 pub const TOOLS: [&str; 26] = [
     "validate",
     "edit",

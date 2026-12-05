@@ -37,6 +37,7 @@ const answer = JSON.parse(forge.call("goal_seek", JSON.stringify({
 | `variance` | `budget`, `actual` (names in `files`), `threshold` (10) |
 | `report` | `groups`, `keys`, `no_inputs` |
 | `bootstrap` | `iterations`, `seed`, `confidence` (list) |
+| `insights` | none: what `forge insights` finds surprising, each finding with its command (ADR-082) |
 | `bayesian` | `query`, `evidence` (`["sales=slow"]`) |
 | `game` | `game` (one game by name), `scenario`; each report is `kind: table` or `kind: tournament` |
 | `functions`, `templates` (`name`), `examples` (`name`), `schema` (`version`) | no `files` |

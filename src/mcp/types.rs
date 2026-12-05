@@ -1,7 +1,7 @@
 //! Typed request structs for Forge MCP tools.
 //!
-//! Each struct corresponds to one of the 21 MCP tools and derives
-//! `JsonSchema` so rmcp can auto-generate input schemas.
+//! Each struct is the request of one MCP tool (`tools()` in `server.rs` lists
+//! them) and derives `JsonSchema` so rmcp can auto-generate input schemas.
 
 use std::collections::HashMap;
 
