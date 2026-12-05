@@ -93,11 +93,11 @@ pub struct ImportArgs {
     #[arg(short, long)]
     pub verbose: bool,
 
-    /// Create separate YAML file per worksheet (v4.4.2)
+    /// Write one YAML file per table, and scalars.yaml for all the scalars
     #[arg(long)]
     pub split_files: bool,
 
-    /// Create multi-document YAML with --- separators (v4.4.2)
+    /// Write one YAML file with a document per table, and one for the scalars
     #[arg(long)]
     pub multi_doc: bool,
 }

@@ -30,6 +30,17 @@ With Node.js, one line copies it into the right folder for the agent you name: `
 
 Claude Code's row is from [its skills page](https://code.claude.com/docs/en/skills) and Claude's from [Using skills in Claude](https://support.claude.com/en/articles/12512180-using-skills-in-claude), both read on 2026-11-24; the `.agents/skills/` folders are the convention the Agent Skills site's [guide for clients](https://agentskills.io/client-implementation/adding-skills-support) describes, read from its source the same day. A test in `validation/repo` (`skill`) checks the file against the specification's rules, runs each `forge` command it shows and compares what is printed, and makes each call of its table of MCP tools against `forge mcp`.
 
+## The skill and the server in one install, in Claude Code
+
+This repository is also a Claude Code plugin that holds both: the skill above and the `forge mcp` server below. Install Forge first ([lesson 1](01-first-ten-minutes.md#install-forge)): the plugin never downloads the binary, and without `forge` on your `PATH` the server shows as not connected. Then, in Claude Code:
+
+```plaintext
+/plugin marketplace add mollendorff-ai/forge
+/plugin install forge@forge
+```
+
+From a terminal, the same two are `claude plugin marketplace add mollendorff-ai/forge` and `claude plugin install forge@forge`. Installed this way, neither the skill's folder nor `claude mcp add` is needed. If you install the plugin before the binary, install `forge`, then restart Claude Code or reconnect the server.
+
 ## The MCP server in an AI client
 
 `forge mcp` is a server for the [Model Context Protocol](https://modelcontextprotocol.io/): an AI client starts it, lists its 24 tools, and calls them. Nothing is typed in a terminal; the AI validates, edits, calculates, simulates and plays games on your files, and each answer is JSON it can read. [MCP.md](../MCP.md) documents every tool. Install Forge first ([lesson 1](01-first-ten-minutes.md#install-forge)), so that `forge` is on your `PATH`. Forge is also listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge) as `io.github.mollendorff-ai/forge`; a client that reads the registry finds the server there, and still needs the binary installed.

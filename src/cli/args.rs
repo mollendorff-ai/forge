@@ -217,8 +217,10 @@ WORKFLOW:
   forge calculate model.yaml             # work with the YAML, in git
   forge export model.yaml model.xlsx     # back to Excel
 
---split-files writes one file per sheet (refused when sheets refer to each
-other); --multi-doc writes one file with one document per sheet."
+--split-files writes one file per table and one scalars.yaml for all the
+scalars, so two sheets of scalars become one file (refused when the parts
+refer to each other); --multi-doc writes one file with one document per
+table and one for all the scalars."
     )]
     /// Import an Excel .xlsx workbook as a Forge model
     Import(ImportArgs),

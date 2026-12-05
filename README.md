@@ -236,6 +236,8 @@ For tighter integration, `forge mcp` is an MCP server with 24 tools (validate, c
 
 With a file path, the server reads and writes as you, and only inside the folder it starts in; `"args": ["mcp", "--root", "/path/to/models"]` names the folder, and `--any-path` lifts the limit ([docs/MCP.md](docs/MCP.md#keeping-files-inside-one-folder)). [docs/MCP.md](docs/MCP.md) describes each tool, and [Forge with an AI](docs/guide/ai.md) has rules to put in your project's `AGENTS.md` or `CLAUDE.md`. `forge serve` runs a REST API for validate, calculate, audit, export and import ([docs/FEATURES.md](docs/FEATURES.md#http-rest-api-server)).
 
+In Claude Code, the skill and the server come together as a plugin: `/plugin marketplace add mollendorff-ai/forge`, then `/plugin install forge@forge`. Install the binary first, as in Quick start below; the plugin never downloads it ([Forge with an AI](docs/guide/ai.md#the-skill-and-the-server-in-one-install-in-claude-code)).
+
 Forge is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge) as `io.github.mollendorff-ai/forge`, for a client that reads it; the registry names the server, and the binary is installed as in Quick start below.
 
 MCP Registry name: mcp-name: io.github.mollendorff-ai/forge
