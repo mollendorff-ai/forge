@@ -124,12 +124,30 @@ pub fn resolve_includes<S: BuildHasher>(
     resolve_includes_from(&FileSource, model, base_path, visited)
 }
 
+/// The most included files one model reads, counting a file once for each
+/// include that reaches it. A file included under several names, at several
+/// depths, is read for each, and so many times over (k names at each of L
+/// levels is k^L reads): a model read by `forge mcp`, `forge serve` or
+/// Studio is refused before that fills the memory.
+const MAX_INCLUDE_READS: usize = 1_000;
+
 /// [`resolve_includes`], with the included files read from `source`.
 pub(super) fn resolve_includes_from<S: BuildHasher>(
     source: &dyn IncludeSource,
     model: &mut ParsedModel,
     base_path: &Path,
     visited: &mut HashSet<PathBuf, S>,
+) -> ForgeResult<()> {
+    resolve_on_chain(source, model, base_path, visited, &mut 0)
+}
+
+/// [`resolve_includes_from`], with `reads` the included files read so far.
+fn resolve_on_chain<S: BuildHasher>(
+    source: &dyn IncludeSource,
+    model: &mut ParsedModel,
+    base_path: &Path,
+    visited: &mut HashSet<PathBuf, S>,
+    reads: &mut usize,
 ) -> ForgeResult<()> {
     let base_dir = base_path.parent().unwrap_or_else(|| Path::new("."));
 
@@ -143,7 +161,7 @@ pub(super) fn resolve_includes_from<S: BuildHasher>(
         )));
     }
     visited.insert(canonical.clone());
-    let resolved = resolve_each_include(source, model, base_dir, visited);
+    let resolved = resolve_each_include(source, model, base_dir, visited, reads);
     visited.remove(&canonical);
     resolved
 }
@@ -155,6 +173,7 @@ fn resolve_each_include<S: BuildHasher>(
     model: &mut ParsedModel,
     base_dir: &Path,
     visited: &mut HashSet<PathBuf, S>,
+    reads: &mut usize,
 ) -> ForgeResult<()> {
     // One namespace reads one file: a second would replace the first. The
     // same file named again (in each document of a file, or spelt another
@@ -184,6 +203,15 @@ fn resolve_each_include<S: BuildHasher>(
         if model.resolved_includes.contains_key(&include.namespace) {
             continue;
         }
+        *reads += 1;
+        if *reads > MAX_INCLUDE_READS {
+            return Err(ForgeError::Parse(format!(
+                "The model reads more than {MAX_INCLUDE_READS} included files, counting a \
+                 file once for each include that reaches it (at '{}'): include a shared \
+                 file under one name",
+                include.file
+            )));
+        }
         let include_path = base_dir.join(&include.file);
 
         if !source.exists(&include_path) {
@@ -209,7 +237,7 @@ fn resolve_each_include<S: BuildHasher>(
 
         // Recursively resolve includes in the included file
         if !included_model.includes.is_empty() {
-            resolve_includes_from(source, &mut included_model, &include_path, visited)?;
+            resolve_on_chain(source, &mut included_model, &include_path, visited, reads)?;
         }
 
         // Store resolved include
@@ -515,6 +543,43 @@ data:
         assert_eq!(
             source.refused.borrow().as_deref(),
             Some("outside the folder")
+        );
+    }
+
+    /// A file included under two names at each of ten levels is 2,046
+    /// reads: refused at the 1,001st, not read to the end
+    #[test]
+    fn a_model_that_reads_too_many_includes_is_refused() {
+        let mut files: HashMap<String, String> = (0..10)
+            .map(|level| {
+                let next = level + 1;
+                (
+                    format!("f{level}.yaml"),
+                    format!(
+                        "_forge_version: \"5.0.0\"\n_includes:\n  - file: f{next}.yaml\n    \
+                         as: a\n  - file: f{next}.yaml\n    as: b\n"
+                    ),
+                )
+            })
+            .collect();
+        files.insert(
+            "f10.yaml".to_string(),
+            "_forge_version: \"5.1.0\"\nn: 1\n".to_string(),
+        );
+        let mut model = model_of(&files["f0.yaml"].replace("_forge_version: \"5.0.0\"\n", ""));
+        let error = resolve_includes_from(
+            &MemorySource { files: &files },
+            &mut model,
+            Path::new("f0.yaml"),
+            &mut HashSet::new(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            error,
+            "Parse error: The model reads more than 1000 included files, counting a file once \
+             for each include that reaches it (at 'f10.yaml'): include a shared file under one \
+             name"
         );
     }
 
