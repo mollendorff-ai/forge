@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.41'></a>
+## [10.0.0-rc.41] - 2026-12-05
+
+A wrong answer fixed: a file of several YAML documents dropped its `expect:` and `decision:` without a word, so `forge validate` passed a model that did not give what it said. Two includes under one `as` are now refused instead of the second silently replacing the first. Also a Claude Code plugin with the skill and `forge mcp` (ADR-086), and the architecture pages and ADR index read against the code. Because a wrong answer was fixed, the two weeks in docs/STABILITY.md start again from this candidate: no stable release before 2026-12-19.
+
+### Added
+
+- **ADR-087 decides how the architecture pages draw Forge in C4.** The diagrams are Mermaid flowcharts in C4's shapes, with one legend. Level 2 has the three processes of the `forge` binary, Forge Studio's page and its worker, and the engine library. Level 3 has a diagram for each of the command line, the MCP server, the REST server and the browser, and one for the engine, which every other diagram draws as a single box. The diagrams themselves come next.
+
+- **A Claude Code plugin brings the Forge skill and the `forge mcp` server in one install.** `/plugin marketplace add mollendorff-ai/forge`, then `/plugin install forge@forge`. It never downloads the binary: `forge` is installed first (the skill's first step does it), and without it the server shows as not connected (ADR-086).
+
+### Changed
+
+- **The ADR index gives each ADR its own title and status.** Every ADR's status line, addenda and supersessions were read against the index and against the architecture pages that cite it. ADR-083 no longer says steps 4 to 6 are not built, ADR-079 is accepted rather than proposed, ADR-056 is published, ADR-076 and ADR-082 name their later decisions, and ADR-081 has an addendum for its 24th tool. The index now uses each ADR's full title, and says that the "ADR-011" on closing the source, cited by ADR-012 and ADR-063, was another repository's. `validation/repo` now fails when a title differs, or when an ADR says something is not yet built and the index does not.
+
+- **The architecture pages say what Forge does on every surface.** Each page was read against the code of the command line, MCP, REST, forge-wasm and Studio; what no longer held is corrected: among it, `forge mcp` keeps paths in the folder it starts in unless `--any-path`, the REST token guards `/api/` only, `forge calculate` writes nothing under `--scenario` or `--plan`, and forge-wasm has two tools MCP has not. Two wrong answers it found are filed for the engine: two includes with the same `as`, and a multi-document file's `expect:` and `decision:`.
+
+- **The README and the AI guide say Forge is in the official MCP Registry.** Both link the registry's entry, `io.github.mollendorff-ai/forge`.
+- **`forge game questions/price_cut.yaml --scenario fickle_customers` is shown without `--plan`.** A scenario that sets every uncertain input needs none; the example's header, the questions' README and lesson 5 say so.
+
+- **The manual lane's roadmap has three new items:** a README that shows the core idea first, and a round of Forge's agent trial on a weaker model with the fixes it shows.
+
+### Fixed
+
+- **A file of several YAML documents keeps its `expect:` and its `decision:`.** Both were dropped without a word when the documents were merged, so `forge validate` passed a two-document model that did not give what its `expect:` said. Each document's `expect:` is now kept, a name expected in two documents is refused, and a second `decision:` is refused as a second network is.
+- **Two includes with the same `as` are refused, naming both files.** The same file named again under its name is still one include. The second file used to replace the first, and the model calculated from it with no word of the first.
+- **CI runs on a pull request that changes only what its checks read**, such as `scripts/`, `Makefile`, `clippy.toml`, `rustfmt.toml`, `install.sh` or `server.json`.
+
 <a id='changelog-10.0.0-rc.40'></a>
 ## [10.0.0-rc.40] - 2026-12-04
 
