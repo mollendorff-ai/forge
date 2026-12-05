@@ -1,6 +1,6 @@
 # ADR-089: A Panic Ends One Request, Not the Server
 
-**Status:** Proposed (2026-12-05) by the features lane, and built in the same pull request; waits for the maintainer's acceptance
+**Status:** Accepted (2026-12-05) by the maintainer, as proposed, with the measured sizes; built by the features lane
 **Date:** 2026-12-05
 **For:** roadmap F-SERVERS-SURVIVE-PANIC, filed on the maintainer's decision for E-SC-FUZZING (Forge lets a panic crash and catches none in the engine)
 
