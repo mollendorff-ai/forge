@@ -52,8 +52,14 @@ pub(super) fn parse_single_document_from(
     path: &Path,
 ) -> ForgeResult<ParsedModel> {
     // Strip leading document marker if present
-    let content = content.trim_start();
-    let content = content.strip_prefix("---").map_or(content, str::trim_start);
+    let blank = content.len() - content.trim_start().len();
+    let content = &content[content[..blank].rfind('\n').map_or(0, |at| at + 1)..];
+    let first = content.lines().next().unwrap_or_default();
+    let content = if is_document_separator(first) {
+        content[first.len()..].trim_start()
+    } else {
+        content
+    };
 
     let yaml: Value = super::read_yaml(content)?;
 
@@ -402,6 +408,21 @@ mod tests {
         let parsed = parse_multi_document_yaml(text, Path::new("m.yaml")).unwrap();
         assert!(parsed.scalars.contains_key("inputs.a") && parsed.scalars.contains_key("b"));
         assert!(!detect_multi_document("a: 1\nnotes: |\n  ---\n  ---\n"));
+    }
+
+    #[test]
+    fn a_single_document_may_start_with_a_marker_only_at_the_start_of_a_line() {
+        let model = "_forge_version: \"5.7.0\"\nx: 1\n";
+        for text in [
+            format!("---\n{model}"),
+            format!("\n  \n--- # c\n{model}"),
+            model.to_string(),
+        ] {
+            let parsed = parse_single_document_yaml(&text, Path::new("m.yaml")).unwrap();
+            assert!(parsed.scalars.contains_key("x"), "{text:?}");
+        }
+        let indented = format!("  ---\n{model}");
+        assert!(parse_single_document_yaml(&indented, Path::new("m.yaml")).is_err());
     }
 
     #[test]

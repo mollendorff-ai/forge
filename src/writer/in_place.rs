@@ -549,7 +549,10 @@ fn indent(line: &str) -> usize {
 
 fn is_content(line: &str) -> bool {
     let t = line.trim();
-    !t.is_empty() && !t.starts_with('#') && t != "---" && t != "..."
+    !t.is_empty()
+        && !t.starts_with('#')
+        && !crate::parser::is_document_separator(line)
+        && line.trim_end() != "..."
 }
 
 /// The key and the text after its colon, for a `key: ...` line.
@@ -702,6 +705,20 @@ mod tests {
             ),
             Err("'zz' was not found in any document".to_string())
         );
+    }
+
+    #[test]
+    fn a_dashed_line_in_the_middle_of_a_block_scalar_is_content() {
+        let text =
+            "a:\n  formula: \"=1\"\n  note: |\n    text\n    ---\n    ...\n    more\n  other: 1\n";
+        let out = set(text, "a", 1.0).unwrap();
+        assert!(
+            out.contains("    ---\n    ...\n    more\n  other: 1\n"),
+            "{out}"
+        );
+        assert_eq!(out.matches("value: 1").count(), 1, "{out}");
+        assert!(is_content("    ---\n") && is_content("  ...\n"));
+        assert!(!is_content("---\n") && !is_content("...\n"));
     }
 
     #[test]
