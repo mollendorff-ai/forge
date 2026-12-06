@@ -24,6 +24,9 @@ flowchart LR
     i --> cross
     o --> paths["15 Paths users take<br/>agent, Excel, Studio, pipeline"]
     i --> paths
+    sec --> risks["16 Known risks<br/>and debt"]
+    lim --> risks
+    cross --> risks
     t --> x["10 Extending Forge"]
     r --> x
     n --> x
@@ -51,6 +54,7 @@ New to the code: 00, 01 and 07, then the page for what you are changing. Changin
 | [13 - Limits](13-LIMITS.md) | Each limit on a model, an analysis, a way in and what Forge ships, the code that holds it and what a user meets past it, what ends a request, measured times of calculate and simulate on the examples and on large models, the gaps found |
 | [14 - Ideas across every part](14-CROSSCUTTING.md) | One engine behind four ways in, holding no state, determinism, how two numbers compare, refusing rather than guessing, a receipt for every number, Unicode names: for each, the parts that keep it, the ADRs and the check that fails when it breaks, and the gaps found |
 | [15 - The paths users take](15-USER-PATHS.md) | An agent that finds Forge and answers with it, a modeller who brings a workbook from Excel, a Studio link opened offline and shared, a pipeline that checks models, an embedder: each a sequence diagram of the containers it crosses, each step with its code and the guide page that teaches it; what the agent trials found; the gaps found |
+| [16 - Known risks and debt](16-RISKS.md) | What is known and not fixed: using Forge, checks that rest on review, ceilings near their limit, dependencies and the build, reaching users and agents; each with its effect, its owner and when it was last read, and what closed; each release reads it |
 
 Other documents this folder relies on: [AGENTS.md](../../AGENTS.md) (the rules), [VALIDATION.md](../../VALIDATION.md) (what is checked against what, with results), [schema/README.md](../../schema/README.md) (the model formats), [studio/README.md](../../studio/README.md) (Forge Studio), [forge-wasm/README.md](../../forge-wasm/README.md), [docs/MCP.md](../MCP.md), [docs/STABILITY.md](../STABILITY.md) and [docs/GLOSSARY.md](../GLOSSARY.md).
 
@@ -172,7 +176,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-072](ADR-072-VALIDATOR-REVISITED.md) | jsonschema Checks Every Model Again | Accepted; built |
 | [ADR-073](ADR-073-GAMES-OF-MANY-PLAYERS.md) | Games of Many Players, and Strategies That Spread | Accepted; built: the count form, the symmetric mixed equilibria, the `dynamics:` key and Forge Studio's view of them (2026-11-22) |
 | [ADR-074](ADR-074-A-SCENARIO-STATES-ITS-RESULTS.md) | A Scenario States Its Results, and a Bayesian Network Reads the Model | Accepted (2026-11-22), all seven questions as recommended; built: `expect:`, `forge validate`, `calculate --scenario`, MCP, REST and Studio (steps 1 to 4); a network's formulas, `forge bayesian --scenario` and named queries (steps 5 and 6) |
-| [ADR-075](ADR-075-FORGE-WRITES-THE-MODEL.md) | Forge Writes the Model | Accepted; built: the yaml-edit spike, `set_value`, `set_formula`, `add`, `delete` in `forge edit`, `forge_edit` and forge-wasm (steps 1 and 2), `rename` of a scalar, a group, a table and a column (step 3), `make_uncertain` and `make_certain` (step 4), and `rename`, `add_strategy`, `delete_strategy`, `add_player` and `delete_player` of a game's strategies and players (step 5) |
+| [ADR-075](ADR-075-FORGE-WRITES-THE-MODEL.md) | Forge Writes the Model | Accepted; built: the yaml-edit spike, `set_value`, `set_formula`, `add`, `delete` in `forge edit`, `forge_edit` and forge-wasm (steps 1 and 2), `rename` of a scalar, a group, a table and a column (step 3), `make_uncertain` and `make_certain` (step 4), and `rename`, `add_strategy`, `delete_strategy`, `add_player` and `delete_player` of a game's strategies and players (step 5), and `add_threshold`, a chance asked of a simulation's output (step 8, 2026-12-06) |
 | [ADR-076](ADR-076-SIMULATIONS-AND-GAMES-ON-THE-CARDS.md) | Simulations and Games on Forge Studio's Cards | Accepted; steps 1 to 4 built (2026-11-22); addendum of 2026-11-26: the what-if commands take `--plan`, and `forge game` since 2026-12-01; addendum of 2026-12-03: a scenario that sets every uncertain input needs no `--plan` |
 | [ADR-077](ADR-077-WHAT-STUDIO-SHOWS-FIRST-AND-HOW-IT-HELPS.md) | What Forge Studio Shows First, and How It Helps | Accepted; built (the docs, Tools' whole answer, a set's questions, every model's Model view, the help); an addendum of 2026-12-06: the Model view opens on an answer card (`studio/answer.js`), built |
 | [ADR-078](ADR-078-A-WAY-IN-FOR-EACH-READER.md) | A Way In for Each Reader | Accepted by merging (2026-11-23): five readers, the guide in `docs/guide/`, each page tested from its first commit |

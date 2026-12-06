@@ -245,3 +245,4 @@ Each of these is a decision someone made, with the record of why. [14 - Ideas ac
 - To know how big a model can be, how long a call takes and what stops one that asks too much: [13 - Limits](13-LIMITS.md).
 - To know which parts keep an idea that holds everywhere (determinism, refusing rather than guessing, Unicode names, ...) and what fails when one breaks: [14 - Ideas across every part](14-CROSSCUTTING.md).
 - To follow a user through the containers in time (an agent that finds Forge, a modeller from Excel, a Studio link opened offline, a pipeline, an embedder), each step with the guide page that teaches it: [15 - The paths users take](15-USER-PATHS.md).
+- To know what is known and not fixed, its effect and who owns it: [16 - Known risks and debt](16-RISKS.md).
