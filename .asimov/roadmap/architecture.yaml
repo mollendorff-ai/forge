@@ -45,6 +45,12 @@ backlog:
     why: "Found 2026-12-06 in the same review: 89 ADRs in one table by number; a reader cannot see the decisions on the model format, the engine, Excel, the analyses, the ways in, Studio, testing or distribution together, nor which replaced which"
     acceptance: "The index has a view by subject and a line for each ADR superseded or amended, naming the one after it; the check of the index (architecture_docs.rs) still passes"
     model: "Sonnet 5.5, low: sorting"
+  - id: A-STUDIO-MODULES
+    title: "The C4 diagrams name Studio's new modules beside app.js"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-APP-SPLIT): studio/app.js was split; the state and the name helpers are now studio/state.js, the Model view's cards cards.js, the formula editor and the Add and Delete forms edit.js, the grid grid.js and the Analyze view analyze.js. docs/architecture/06-INTERFACES.md's Page component and ADR-087's table say app.js holds the state, the views and the grid"
+    how: "Name the five modules in the Page component of 06-INTERFACES.md (or a component of their own) and in ADR-087's rows for the page and for Studio's storage, which stays in app.js; studio/README.md's table already lists them"
+    acceptance: "Both pages name state.js, cards.js, edit.js, grid.js and analyze.js where they describe app.js; every Mermaid diagram renders"
+    model: "Haiku 5.5, low: names in a diagram and a table"
 
 done:
   - id: A-CONTEXT-COMPLETE
@@ -65,13 +71,6 @@ done:
     how: "Name skills/.claude-plugin/plugin.json in docs/MAINTAINING.md's list of places that write the version, and in 07-TESTING-ARCHITECTURE.md's row for metadata.rs; then add it to the files roles.rs checks the page names (validation/repo/src/roles.rs, beside .claude-plugin/marketplace.json)"
     acceptance: "Both pages name the file; roles.rs checks it; validation/repo passes"
     model: "Haiku 5.5, low: a file name in two pages and one list"
-  - id: A-STUDIO-MODULES
-    title: "The C4 diagrams name Studio's new modules beside app.js"
-    why: "Filed 2026-12-06 by the features lane (F-STUDIO-APP-SPLIT): studio/app.js was split; the state and the name helpers are now studio/state.js, the Model view's cards cards.js, the formula editor and the Add and Delete forms edit.js, the grid grid.js and the Analyze view analyze.js. docs/architecture/06-INTERFACES.md's Page component and ADR-087's table say app.js holds the state, the views and the grid"
-    how: "Name the five modules in the Page component of 06-INTERFACES.md (or a component of their own) and in ADR-087's rows for the page and for Studio's storage, which stays in app.js; studio/README.md's table already lists them"
-    acceptance: "Both pages name state.js, cards.js, edit.js, grid.js and analyze.js where they describe app.js; every Mermaid diagram renders"
-    model: "Haiku 5.5, low: names in a diagram and a table"
-
     built: "2026-12-06: MAINTAINING.md and page 07's row for metadata.rs name skills/.claude-plugin/plugin.json; roles.rs checks that the page names it and that it holds the version"
   - id: A-REST-EXPORT-INLINE
     title: "Page 08 and the ADR index say what POST /api/v1/export takes since ADR-081's addendum of 2026-12-05"
