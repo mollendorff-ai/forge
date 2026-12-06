@@ -299,7 +299,7 @@ Results are one kind of write; a change to the model itself (a new input value, 
 
 ```mermaid
 flowchart LR
-    req["changes, each named and typed:<br/>set_value, set_formula, add, delete,<br/>rename, make_uncertain, make_certain,<br/>add_strategy, delete_strategy,<br/>set_habit,<br/>add_player, delete_player, insert<br/>(in the model, or @alias.name in an include)"] --> text["edit/text.rs<br/>find the place in yaml-edit's<br/>lossless tree, write in the file's style"]
+    req["changes, each named and typed:<br/>set_value, set_formula, add, delete,<br/>rename, make_uncertain, make_certain,<br/>add_strategy, delete_strategy,<br/>set_habit,<br/>add_player, delete_player, insert,<br/>add_threshold<br/>(in the model, or @alias.name in an include)"] --> text["edit/text.rs<br/>find the place in yaml-edit's<br/>lossless tree, write in the file's style"]
     text --> check["edit/check.rs<br/>read the model back: valid, with<br/>that change and nothing else?"]
     check -- yes --> out["the new text of each changed file<br/>(forge edit writes it, with a .bak;<br/>forge_edit with none)"]
     check -- no --> none["no file changes; the message says why"]
@@ -311,7 +311,7 @@ Every byte outside a change stays as it was, comments included. `edit` never wri
 - **`make_uncertain` and `make_certain`** (`edit/uncertain.rs`, ADR-076) turn an input into a distribution, its value kept as the plan, and back. A model with no `monte_carlo:` block gets one, with the model's results as its outputs.
 - **`add_strategy`, `delete_strategy`, `add_player` and `delete_player`** (`edit/games/`) change a game's lists, each level of `payoffs:` that is the player's, the count form and `dynamics.start`, in the style the file writes each (`games/write.rs`); a new cell is 0, a new player comes last with the last player's strategies, and a deleted player leaves the payoffs of its first strategy. The model read back must be the game as asked (`games/mod.rs`, `after`), and nothing else changed.
 - **`set_habit`** (`edit/games/habit.rs`) changes the habit a tournament's player plays, where the file writes it (`copycat: tit_for_tat`, or the `plays:` of `{plays: random, cooperate: 0.5}`), in the file's quotes. The model is read back with exactly that player's habit changed; a chance the player was given stays, so Forge refuses a habit that does not take it, and a roster two tournaments share (`players: *roster`).
-
 - **`insert`** (`edit/insert.rs`, ADR-075 step 6, ADR-076) adds a template's game block to the model's `games:`, after the last game and indented as the file's games are.
+- **`add_threshold`** (`edit/threshold.rs`, ADR-075 step 8) asks a chance of a simulation's output: the threshold (`< 1500`) is added to the output's `thresholds` in the main file's `monte_carlo.outputs`, in the list's own style, and an output the simulation does not list is added.
 
-Forge Studio makes its changes through forge-wasm's `edit` (ADR-075): a value, a formula, an added or a deleted element, an input made uncertain or certain, a game's strategies, players and habits, and a template inserted.
+Forge Studio makes its changes through forge-wasm's `edit` (ADR-075): a value, a formula, an added or a deleted element, an input made uncertain or certain, a game's strategies, players and habits, and a template inserted, and a chance asked of an output.
