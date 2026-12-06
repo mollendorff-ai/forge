@@ -220,7 +220,8 @@ fn as_asked(model: &ParsedModel, name: &str, change: &Change) -> bool {
         | Op::AddPlayer
         | Op::DeletePlayer
         | Op::SetHabit
-        | Op::Insert => true,
+        | Op::Insert
+        | Op::AddThreshold => true,
         Op::SetValue => match (&change.value, values()) {
             (Some(Value::List(items)), Some(values)) => column_reads(values, items),
             _ => var.is_some_and(reads),

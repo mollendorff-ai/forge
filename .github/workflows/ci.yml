@@ -545,6 +545,10 @@ jobs:
         working-directory: studio
         run: node tests/templates.mjs ../studio-site
 
+      - name: How likely a result passes a figure is forge simulate's chance, and Keep it writes the threshold
+        working-directory: studio
+        run: node tests/chance.mjs ../studio-site
+
       - name: "Studio shows what a model's expect: states, as Forge checks it"
         working-directory: studio
         run: node tests/expect.mjs ../studio-site

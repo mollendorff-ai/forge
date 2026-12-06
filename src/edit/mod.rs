@@ -16,6 +16,7 @@ mod insert;
 mod rename;
 pub mod templates;
 pub mod text;
+mod threshold;
 mod uncertain;
 
 use crate::error::{ForgeError, ForgeResult};
@@ -74,6 +75,8 @@ pub enum Op {
     /// from the `templates` tool; `new_name`: the name its game gets, or a
     /// free one)
     Insert,
+    /// A chance asked of a simulation's output (`value`: `< 1500`)
+    AddThreshold,
 }
 
 impl Op {
@@ -94,6 +97,7 @@ impl Op {
             Self::DeletePlayer => "delete_player",
             Self::SetHabit => "set_habit",
             Self::Insert => "insert",
+            Self::AddThreshold => "add_threshold",
         }
     }
 }
@@ -273,6 +277,9 @@ fn apply(files: &mut HashMap<String, String>, main: &str, change: &Change) -> Re
     if matches!(change.op, Op::MakeUncertain | Op::MakeCertain) {
         return uncertain::apply(files, main, &before, &target, change);
     }
+    if change.op == Op::AddThreshold {
+        return threshold::apply(files, main, &target, change);
+    }
     if matches!(change.op, Op::SetValue | Op::SetFormula)
         && games::game_of(target.model, &target.name).is_some()
     {
@@ -311,7 +318,7 @@ fn fields(change: &Change) -> Result<(), String> {
         ("plays", change.plays.is_some()),
     ];
     let takes: &[&str] = match change.op {
-        Op::SetValue | Op::MakeCertain => &["value"],
+        Op::SetValue | Op::MakeCertain | Op::AddThreshold => &["value"],
         Op::SetFormula | Op::MakeUncertain => &["formula"],
         Op::Add => &["value", "formula", "unit", "after"],
         Op::Delete | Op::AddStrategy | Op::DeleteStrategy | Op::DeletePlayer => &[],

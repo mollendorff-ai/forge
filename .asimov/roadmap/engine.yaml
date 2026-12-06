@@ -93,6 +93,12 @@ backlog:
     how: "A fixture model with names in two alphabets (one group per alphabet, a formula reading both); a test that calculates it, exports it, imports the workbook and calculates that, and asserts the results; a case of it in forge-wasm/tests/cases.json"
     acceptance: "A part that took only ASCII names fails a test, natively and in the browser; page 14's gap row goes"
     model: "Sonnet 5.5, low: a fixture and a round trip"
+  - id: E-EXPORT-BYTE-COUNT-FLAKE
+    title: "api::export's inline test compares two workbooks' sizes, which can differ by a byte"
+    why: "Found 2026-12-06 by the features lane: inline_content_is_answered_as_a_workbook_in_base64 (src/api/export.rs) failed once in the pre-commit hook, the MCP tool's byte_count 5569 against the route's 5568, and passed three times alone. The two exports are made a moment apart; a workbook carries the time it was made (docProps/core.xml), and the zip's compressed size moves with those digits"
+    how: "Give export a fixed creation time (rust_xlsxwriter's DocProperties) so that one model gives the same bytes, or have the test compare what does not depend on time (the sheets), not the byte count"
+    acceptance: "The two exports of the test are byte for byte the same, or the test no longer compares their sizes; it passes run 50 times"
+    model: "Sonnet 5.5, low: one test and perhaps one property"
 
 done:
   - id: E-SESSIONS-STUDIO-LIMIT

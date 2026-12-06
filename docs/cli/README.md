@@ -199,7 +199,8 @@ results, in every file of the model), or make
 an input uncertain (a distribution, its value kept as the plan) and certain
 again, or add or delete a game's strategy or player (a new cell is 0; a new
 player comes last, with the last player's strategies), or change the habit a
-tournament's player plays, in the model or in a
+tournament's player plays, or ask a simulation the chance that an output
+passes a figure (a threshold), in the model or in a
 file it includes (@alias.name). Every byte outside
 the change stays as it was, comments and layout included. A change is made
 only when Forge reads the model back valid, with that change and nothing else;
@@ -210,8 +211,8 @@ not written: forge calculate does.
 A name is written as formulas read it: price, year.price, a table's column
 months.sales, or @costs.rent in the file included as costs. The changes are
 made in this order: --changes, --set, --formula, --add, --delete, --rename,
---uncertain, --certain, --add-strategy, --delete-strategy, --add-player,
---delete-player, --set-habit, --insert.
+--uncertain, --certain, --threshold, --add-strategy, --delete-strategy,
+--add-player, --delete-player, --set-habit, --insert.
 
 EXAMPLES:
   forge edit model.yaml --set year.price=17
@@ -226,6 +227,7 @@ EXAMPLES:
   forge edit model.yaml --uncertain year.price           # A triangle, 80% to 120%
   forge edit model.yaml --uncertain 'year.price==MC.PERT(12, 16, 22)'
   forge edit model.yaml --certain year.price             # Back to its value
+  forge edit model.yaml --threshold 'year.profit<1500'   # forge simulate gives its chance
   forge edit deal_game.yaml --add-strategy sealed_bids.strategies.bid_50   # Its cells 0
   forge edit inspection.yaml --add-strategy inspection.strategies.human.ignore
   forge edit price_war.yaml --add-player rivalry.players.copycat=tit_for_tat
@@ -264,6 +266,9 @@ Options:
 
       --certain <PATH>
           Make a distribution an input again: PATH, or PATH=VALUE to keep
+
+      --threshold <PATH<VALUE>
+          Ask a simulation's output the chance it passes a figure: PATH<VALUE, PATH>VALUE, PATH<=VALUE, PATH>=VALUE or PATH=VALUE
 
       --add-strategy <PATH>
           Add a strategy to a game, its cells 0: PATH, every player's (inspection.strategies.wait) or one player's (inspection.strategies.human.ignore)
