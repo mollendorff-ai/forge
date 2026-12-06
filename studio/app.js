@@ -24,6 +24,7 @@ import { groupsOf, scalarCards, addButton, addSlot, tagOf, tableCards, reportCar
 import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, showName, askDelete, deleteElement } from "./edit.js";
 import { renderGrid, listenGrid } from "./grid.js";
 import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
+import { listenChance } from "./chance.js";
 import { answerRows, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
 
 const STORE = "forge-studio-v3";
@@ -550,6 +551,8 @@ useEditing({ refreshEditor, save, load, openSheet, redraw: () => { renderModel()
 // ---------- the grid (grid.js) and Analyze (analyze.js) ----------
 listenGrid({ openSheet, show });
 listenAnalyze({ setInput });
+// A chance asked on Analyze runs its runs and seed; on a card, the model's own
+listenChance(document.body, (where) => (where === "analyze" ? { iterations: S.analyze.runs, seed: S.analyze.seed, scenario: S.scenario } : { scenario: S.scenario }));
 
 // ---------- YAML view ----------
 function renderYaml() {

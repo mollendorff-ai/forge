@@ -150,7 +150,8 @@ results, in every file of the model), or make
 an input uncertain (a distribution, its value kept as the plan) and certain
 again, or add or delete a game's strategy or player (a new cell is 0; a new
 player comes last, with the last player's strategies), or change the habit a
-tournament's player plays, in the model or in a
+tournament's player plays, or ask a simulation the chance that an output
+passes a figure (a threshold), in the model or in a
 file it includes (@alias.name). Every byte outside
 the change stays as it was, comments and layout included. A change is made
 only when Forge reads the model back valid, with that change and nothing else;
@@ -161,8 +162,8 @@ not written: forge calculate does.
 A name is written as formulas read it: price, year.price, a table's column
 months.sales, or @costs.rent in the file included as costs. The changes are
 made in this order: --changes, --set, --formula, --add, --delete, --rename,
---uncertain, --certain, --add-strategy, --delete-strategy, --add-player,
---delete-player, --set-habit, --insert.
+--uncertain, --certain, --threshold, --add-strategy, --delete-strategy,
+--add-player, --delete-player, --set-habit, --insert.
 
 EXAMPLES:
   forge edit model.yaml --set year.price=17
@@ -177,6 +178,7 @@ EXAMPLES:
   forge edit model.yaml --uncertain year.price           # A triangle, 80% to 120%
   forge edit model.yaml --uncertain 'year.price==MC.PERT(12, 16, 22)'
   forge edit model.yaml --certain year.price             # Back to its value
+  forge edit model.yaml --threshold 'year.profit<1500'   # forge simulate gives its chance
   forge edit deal_game.yaml --add-strategy sealed_bids.strategies.bid_50   # Its cells 0
   forge edit inspection.yaml --add-strategy inspection.strategies.human.ignore
   forge edit price_war.yaml --add-player rivalry.players.copycat=tit_for_tat
@@ -224,6 +226,11 @@ pub struct EditArgs {
     /// Make a distribution an input again: PATH, or PATH=VALUE to keep
     #[arg(long = "certain", value_name = "PATH")]
     pub certain: Vec<String>,
+
+    /// Ask a simulation's output the chance it passes a figure: PATH<VALUE,
+    /// PATH>VALUE, PATH<=VALUE, PATH>=VALUE or PATH=VALUE
+    #[arg(long = "threshold", value_name = "PATH<VALUE")]
+    pub threshold: Vec<String>,
 
     /// Add a strategy to a game, its cells 0: PATH, every player's
     /// (inspection.strategies.wait) or one player's
@@ -390,15 +397,40 @@ impl EditArgs {
                 });
             }
         }
+        changes.extend(self.threshold_changes()?);
         changes.extend(self.game_changes(change));
         if changes.is_empty() {
             return Err(ForgeError::Validation(
                 "name a change: --set, --formula, --add, --delete, --rename, --uncertain, --certain, \
-                 --add-strategy, --delete-strategy, --add-player, --delete-player, --set-habit, --insert or --changes"
+                 --threshold, --add-strategy, --delete-strategy, --add-player, --delete-player, --set-habit, --insert or --changes"
                     .into(),
             ));
         }
         Ok(changes)
+    }
+
+    /// The thresholds `--threshold` asks, PATH<VALUE (and >, <=, >=, =)
+    fn threshold_changes(&self) -> ForgeResult<Vec<Change>> {
+        self.threshold
+            .iter()
+            .map(|arg| {
+                let at = arg.find(['<', '>', '=']).filter(|&at| at > 0).ok_or_else(|| {
+                    ForgeError::Validation(format!(
+                        "--threshold {arg}: write it PATH<VALUE, PATH>VALUE, PATH<=VALUE, PATH>=VALUE or PATH=VALUE"
+                    ))
+                })?;
+                Ok(Change {
+                    op: Op::AddThreshold,
+                    path: arg[..at].to_string(),
+                    value: Some(Value::Text(arg[at..].to_string())),
+                    formula: None,
+                    unit: None,
+                    after: None,
+                    new_name: None,
+                    plays: None,
+                })
+            })
+            .collect()
     }
 
     /// The changes of a game's strategies and players the flags name, each
@@ -677,6 +709,37 @@ year:
         );
     }
 
+    /// A threshold asked of an output the simulation lists goes under it,
+    /// as the figure forge simulate reads
+    #[test]
+    fn a_threshold_is_asked_of_a_simulations_output() {
+        let dir = folder();
+        let model = dir.path().join("model.yaml");
+        let model = model.to_str().unwrap();
+        assert_eq!(forge(&["edit", model, "--uncertain", "year.price"]).code, 0);
+        let ran = forge(&[
+            "edit",
+            model,
+            "--threshold",
+            "year.revenue<1500",
+            "--threshold",
+            "year.revenue>=2e3",
+        ]);
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.out.contains("   add_threshold year.revenue\n"),
+            "{}",
+            ran.out
+        );
+        let made = read(&dir, "model.yaml");
+        assert!(
+            made.ends_with(
+                "    - variable: year.revenue\n      thresholds: [\"< 1500\", \">= 2000\"]\n"
+            ),
+            "{made}"
+        );
+    }
+
     #[test]
     fn a_game_is_inserted_from_a_template_by_name() {
         let dir = folder();
@@ -857,12 +920,18 @@ games:
         refused(
             &[],
             "name a change: --set, --formula, --add, --delete, --rename, --uncertain, --certain, \
-             --add-strategy, --delete-strategy, --add-player, --delete-player, --set-habit, --insert or --changes",
+             --threshold, --add-strategy, --delete-strategy, --add-player, --delete-player, --set-habit, --insert or --changes",
         );
         refused(
             &["--uncertain", "=x"],
             "--uncertain =x: write it PATH or PATH=...",
         );
+        for arg in ["year.revenue", "<1500"] {
+            refused(
+                &["--threshold", arg],
+                &format!("--threshold {arg}: write it PATH<VALUE, PATH>VALUE, PATH<=VALUE, PATH>=VALUE or PATH=VALUE"),
+            );
+        }
         refused(&["--rename", "rate"], "--rename rate: write it PATH=...");
         refused(&["--set", "price"], "--set price: write it PATH=...");
         refused(&["--set", "=17"], "--set =17: write it PATH=...");

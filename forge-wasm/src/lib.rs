@@ -1140,6 +1140,36 @@ mod tests {
             );
         }
 
+        /// Studio's chance (F-STUDIO-THRESHOLD): the starter made uncertain,
+        /// with `plan.profit < 1500` asked through `edit`, simulates in memory
+        /// as the command line simulates the file on disk, 23.64% with 5000
+        /// runs and seed 7 (`forge simulate starter.yaml -n 5000 --seed 7`)
+        #[test]
+        fn a_threshold_asked_through_edit_is_the_command_lines_chance() {
+            let starter = std::fs::read_to_string(examples().join("starter.yaml")).unwrap();
+            let edited = run(
+                "edit",
+                &serde_json::json!({"files": {"starter.yaml": starter}, "main": "starter.yaml", "changes": [
+                    {"op": "make_uncertain", "path": "plan.units_per_month"},
+                    {"op": "add_threshold", "path": "plan.profit", "value": "<1500"}]}),
+            )
+            .unwrap();
+            let text = edited["files"]["starter.yaml"].as_str().unwrap();
+            let request = serde_json::json!({"files": {"starter.yaml": text}, "main": "starter.yaml",
+                "iterations": 5000, "seed": 7, "decision": false});
+            let chance = |answer: Value| {
+                answer["monte_carlo_results"]["outputs"]["plan.profit"]["thresholds"]["< 1500"]
+                    .as_f64()
+            };
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("starter.yaml"), text).unwrap();
+            assert_eq!(chance(run("simulate", &request).unwrap()), Some(0.2364));
+            assert_eq!(
+                chance(run_on_disk("simulate", &request, dir.path()).unwrap()),
+                Some(0.2364)
+            );
+        }
+
         #[test]
         fn bagel_simulation_with_seed_7() {
             let result = case("simulate bagel");

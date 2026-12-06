@@ -47,6 +47,7 @@ Every number is Forge's. The page reads no YAML itself: a change on a card is wr
 | `app.js` | The six views and their events, storage, routing and the layout; the parts below are its modules |
 | `state.js` | The page's state and what every view reads of it: a name's group and leaf, a value as Forge answered it and formatted, a formula's place, the function list and the game templates |
 | `answer.js` | The answer card above the groups: the scalar `decision:` chooses by and the simulation's outputs, as Forge's `model` names them, or else the main file's last group of results; each row is the number on its card and taps through to it |
+| `chance.js` | How likely a result is to pass a figure, on Analyze's simulation and under a range on its card: Forge's `edit` asks the threshold (`add_threshold`) of the files in memory and `simulate` answers it; Keep it writes the same change |
 | `cards.js` | The Model view's cards: a group's inputs and results, a table's columns, `report`'s side-by-side tables and the game cards, and what is drawn again with each answer |
 | `edit.js` | A formula edited on its card, and an element added or deleted, each written by Forge's `edit` (ADR-075) |
 | `grid.js` | The grid view: the model as a spreadsheet reads it, and the sheet a cell opens |
