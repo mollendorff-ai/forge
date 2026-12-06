@@ -5,51 +5,22 @@
 // - every piece of a formula gets a Forge scope;
 // - a few formulas get exactly the scopes expected.
 //
-// VS Code's YAML grammar is downloaded once from a pinned commit of
-// microsoft/vscode, or read from $YAML_GRAMMARS.
+// VS Code's YAML grammars are the files of test/yaml-grammars, copied from
+// extensions/yaml/syntaxes of microsoft/vscode at the commit its README names:
+// read from the repository, so the test needs no network.
 
 const fs = require('fs');
 const path = require('path');
 const tm = require('vscode-textmate');
 const onig = require('vscode-oniguruma');
 
-const VSCODE_COMMIT = 'a247f16f7b7f6e4d56ecf883b442763e19eec096';
 const GRAMMARS = ['yaml', 'yaml-1.0', 'yaml-1.1', 'yaml-1.2', 'yaml-1.3', 'yaml-embedded'];
 const root = path.resolve(__dirname, '../../..');
 
-// raw.githubusercontent.com answers 429 when a CI runner's address has asked
-// too often, and 5xx now and then: wait as it says (Retry-After), or 5, 10,
-// 20 and 40 seconds, and try again, five tries in all. Any other answer fails.
-async function download(url, tries = 5, wait = (s) => new Promise((r) => setTimeout(r, s * 1000))) {
-  for (let attempt = 1; ; attempt++) {
-    let res, failure;
-    try {
-      res = await fetch(url);
-      if (res.ok) return await res.text();
-      failure = `${url}: ${res.status}`;
-    } catch (e) {
-      failure = `${url}: ${e.message}`;
-    }
-    const again = !res || res.status === 429 || res.status >= 500;
-    if (!again || attempt >= tries) throw new Error(failure);
-    const after = Number(res && res.headers.get('retry-after'));
-    const seconds = after > 0 ? Math.min(after, 60) : 5 * 2 ** (attempt - 1);
-    console.error(`${failure}; trying again in ${seconds} s (${attempt} of ${tries})`);
-    await wait(seconds);
-  }
-}
-
-async function yamlGrammars() {
-  const dir = process.env.YAML_GRAMMARS || path.join(__dirname, '../.cache', VSCODE_COMMIT);
-  fs.mkdirSync(dir, { recursive: true });
+function yamlGrammars() {
   const out = {};
   for (const name of GRAMMARS) {
-    const file = path.join(dir, `${name}.tmLanguage.json`);
-    if (!fs.existsSync(file)) {
-      const url = `https://raw.githubusercontent.com/microsoft/vscode/${VSCODE_COMMIT}/extensions/yaml/syntaxes/${name}.tmLanguage.json`;
-      fs.writeFileSync(file, await download(url));
-    }
-    const g = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const g = JSON.parse(fs.readFileSync(path.join(__dirname, 'yaml-grammars', `${name}.tmLanguage.json`), 'utf8'));
     out[g.scopeName] = g;
   }
   return out;
@@ -93,13 +64,13 @@ const inFormula = (scopes) => scopes.includes('meta.formula.forge') || scopes.in
 function yamlFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return ['target', 'node_modules', '.git', '.cache'].includes(e.name) ? [] : yamlFiles(p);
+    if (e.isDirectory()) return ['target', 'node_modules', '.git'].includes(e.name) ? [] : yamlFiles(p);
     return /\.ya?ml$/.test(e.name) ? [p] : [];
   });
 }
 
 (async () => {
-  const files = await yamlGrammars();
+  const files = yamlGrammars();
   const plain = await grammar(false, files);
   const forge = await grammar(true, files);
   const failures = [];
@@ -147,6 +118,10 @@ function yamlFiles(dir) {
     ['  why: "say \\"=x\\" here"', []],
     ["  why: 'it''=s'", []],
     ['  - =a * 2', [['=', 'keyword.operator.formula'], ['a', 'variable.other'], ['*', 'keyword.operator'], ['2', 'constant.numeric']]],
+    // Excel's postfix %, after a name, a parenthesis or a percentage
+    ['  p: "=price%"', [['=', 'keyword.operator.formula'], ['price', 'variable.other'], ['%', 'keyword.operator']]],
+    ['  q: "=(price + 20)%"', [['=', 'keyword.operator.formula'], ['(', 'punctuation.separator'], ['price', 'variable.other'], ['+', 'keyword.operator'], ['20', 'constant.numeric'], [')', 'punctuation.separator'], ['%', 'keyword.operator']]],
+    ['  r: "=50%%"', [['=', 'keyword.operator.formula'], ['50%', 'constant.numeric'], ['%', 'keyword.operator']]],
   ];
   for (const [line, want] of expect) {
     const got = tokenize(forge, `a:\n${line}`)[1]

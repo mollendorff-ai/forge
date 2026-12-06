@@ -40,12 +40,6 @@ backlog:
     how: "Once M-GRAMMAR-PERCENT is merged, add them to validation/gnumeric/tests/edge/edge_percent.yaml (items.hundredth = price%, items.grouped = (price + 20)%, 50%%: 1.2, 2.7 and 0.005) and the counts of the suite"
     acceptance: "The three cases pass in Gnumeric and the grammar test passes"
     model: "Sonnet 5.5, low: three cases and the counts"
-  - id: E-VSCODE-GRAMMAR-VENDORED
-    title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"
-    why: "Found 2026-12-06 by the manual lane: on pull request #628 the VS Code extension job failed on a 429 from raw.githubusercontent.com fetching yaml.tmLanguage.json at the pinned VS Code commit, after all five tries, and its one re-run failed the same way. docs/SESSIONS.md names this fix for when the 429 keeps coming back"
-    how: "Commit the grammar files editors/vscode/test/grammar.js fetches, at VSCODE_COMMIT, under editors/vscode/test/, and read them from there; the commit and where they came from written beside them"
-    acceptance: "editors/vscode/test/grammar.js makes no network request; npm test passes offline"
-    model: "Sonnet 5.5, low: files vendored and a path changed"
   - id: E-STRAY-JSON-FILE
     title: "Remove the file json at the repository's root, a debug print committed by mistake"
     why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
@@ -57,6 +51,12 @@ backlog:
     how: "Say instead that the Model view's cards are in cards.js, the edits in edit.js, Analyze in analyze.js and the shared state in state.js, so a change to one of them goes there; drop the limit"
     acceptance: "The line names no limit reached; markdownlint passes"
     model: "Haiku 5.5, low: one sentence"
+  - id: E-SESSIONS-GRAMMAR-429
+    title: "docs/SESSIONS.md no longer says the VS Code job fails on a 429"
+    why: "Found 2026-12-06 by the manual lane (M-VSCODE-GRAMMAR-VENDORED): editors/vscode/test/grammar.js now reads VS Code's YAML grammars from editors/vscode/test/yaml-grammars/ and makes no network request, so the sentence of docs/SESSIONS.md on the VS Code extension job's 429 from raw.githubusercontent.com, and its fix 'filed at the end of the engine backlog', are out of date"
+    how: "Drop those two sentences from the bullet 'A failed job is re-run only when the rest of its run has finished'; the macOS part stays"
+    acceptance: "git grep -n 429 docs/SESSIONS.md finds nothing about the VS Code job"
+    model: "Haiku 5.5, low: two sentences removed"
   - id: E-EXPORT-IMPORT-TARGETS
     title: "forge_export writes only a workbook's name, and forge_import does not write over a file that is not a model"
     why: "Found 2026-12-06 by the architecture lane (A-SECURITY-VIEW): inside --root, POST /api/v1/export with excel_path notes.txt replaced that text file with a workbook, and POST /api/v1/import wrote its YAML over an existing model (costs.yaml) without a word; forge_export and forge_import over MCP take the same paths. An agent, or a prompt injected into one, can so overwrite any file in the folder forge mcp starts in, source files included"

@@ -49,14 +49,26 @@ backlog:
     how: "After the release that carries the new tree: its binary on branch weak-server4 of forge-agent-trial, round W's W5 prompt word for word, three fresh Haiku 5.5 sessions"
     acceptance: "Recorded in this item's built: line: how many of the three write the later offer as a decision node and give 65.4%"
     model: "Opus 5.5, medium: judging a tree's structure"
+
+  - id: M-CORS-ORIGIN-HELP
+    title: "forge serve's --help and FEATURES.md say --cors-origin decides which web pages may call it at all"
+    why: "Filed 2026-12-06 by the architecture lane (A-SECURITY-VIEW, with the fix of forge serve's Origin check): forge serve now refuses, with 403 on every route, a request whose Origin header is neither the server's own (the Host header's host and port) nor one --cors-origin lists, so that a page of another site cannot reach the tool routes with a text/plain body. The help of --cors-origin (src/cli/args/options.rs) and forge serve's Security paragraph (src/cli/args.rs), and docs/FEATURES.md, present the flag as allowing CORS only; a page opened from a file (Origin null) or another port of this machine now needs listing, and nothing says why it gets 403"
+    acceptance: "The help of --cors-origin and the Security paragraph say a browser page of another origin is refused unless listed; docs/cli/README.md rebuilt; FEATURES.md agrees"
+    model: "Haiku 5.5, low: two sentences of help"
+done:
+  - id: M-VSCODE-GRAMMAR-VENDORED
+    title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"
+    why: "Found 2026-12-06 by the manual lane, which owns editors/: the VS Code extension job failed on a 429 from raw.githubusercontent.com on pull requests #628 (twice, its re-run too) and #633, after all five tries, so no pull request could go green"
+    acceptance: "editors/vscode/test/grammar.js makes no network request; npm test passes offline"
+    model: "Sonnet 5.5, low: files vendored and a path changed"
+    built: "2026-12-06. The six grammars of extensions/yaml/syntaxes of microsoft/vscode at a247f16f7b7f6e4d56ecf883b442763e19eec096 (from RedCMD/YAML-Syntax-Highlighter, each naming its commit in version) are committed in editors/vscode/test/yaml-grammars/, with a README that names the commit and VS Code's MIT licence; grammar.js reads them and its download code, its retries and the .cache folder are gone. The copies are the ones grammar.js downloaded on 2026-11-29 from the pinned URL (yaml-1.3 checked against a fresh download byte for byte; the rest were refused with 429 here too). npm test passes with no cache and no network. docs/SESSIONS.md's sentence on the 429 is the engine lane's: E-SESSIONS-GRAMMAR-429"
   - id: M-GRAMMAR-PERCENT
     title: "The VS Code grammar scopes % after a name or a parenthesis"
     why: "Filed 2026-12-06 by the engine lane (E-PERCENT-LITERAL): formulas now read Excel's postfix %, after any value (=price%, =(a + b)%, =50%%), but editors/vscode/syntaxes/forge-formula.injection.json scopes % only as the end of a number (\\d+%?), so editors/vscode/test/grammar.js reports \"'%' has no Forge scope\" for such a formula in any YAML file of the repository"
     how: "Add % to the keyword.operator.forge pattern ([-+*/^&=<>%]); then the engine lane adds its cases (E-PERCENT-CELL-CASES)"
     acceptance: "grammar.js passes on a YAML file holding =price%, =(price + 20)% and =50%%"
     model: "Sonnet 5.5, low: one character of a pattern and its test"
-
-done:
+    built: "2026-12-06. % joins keyword.operator.forge in editors/vscode/syntaxes/forge-formula.injection.json ([-+*/^&=<>%]); a number keeps its own % (50% is one constant.numeric), so =50%% is a number and an operator. editors/vscode/test/grammar.js checks the scopes of =price%, =(price + 20)% and =50%% exactly (15 exact checks, three of them failing without the change); npm test passes. E-PERCENT-CELL-CASES can now add its cases"
   - id: M-WEAK-SERVER-THIRD
     title: "Round W with the MCP server alone on Haiku 5.5 once more, on the reference that names every part"
     why: "Filed 2026-12-06 by the manual lane (M-WEAK-SERVER-AGAIN): with the server alone, all five agents read forge_examples name=reference first and took one row of its table, leaving the question's other part out (W1 and W3 held a range fixed, W4 played no game, W5 wrote no tree). references/yaml.md now names the four parts before its table"
