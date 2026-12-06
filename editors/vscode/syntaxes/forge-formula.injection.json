@@ -57,7 +57,7 @@
           "name": "constant.numeric.forge"
         },
         {
-          "match": "<=|>=|<>|[-+*/^&=<>]",
+          "match": "<=|>=|<>|[-+*/^&=<>%]",
           "name": "keyword.operator.forge"
         },
         {
