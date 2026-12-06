@@ -384,10 +384,18 @@ fn structure(model: &ParsedModel, outputs: &[String]) -> Value {
         "games": games,
         // The analysis sections, for the kind of model Studio shows (ADR-077)
         "analyses": model.analyses,
-        // The results the model is about (Studio's answer card): what the
-        // simulation asks about, and the scalar `decision:` chooses by
-        "outputs": outputs,
-        "objective": model.decision.as_ref().map(|d| &d.objective),
+        // The results the model is about (Studio's answer card): each
+        // scalar the simulation asks about, by the name its results are
+        // keyed by and the scalar that name finds as `forge simulate` looks
+        // it up (a table's column is not one); and the scalar `decision:`
+        // chooses by, found as `forge simulate` finds it
+        "outputs": outputs.iter().filter_map(|name| {
+            [name.clone(), format!("outputs.{name}"), format!("scalars.{name}")]
+                .into_iter()
+                .find(|path| model.scalars.contains_key(path))
+                .map(|path| json!({"name": name, "path": path}))
+        }).collect::<Vec<Value>>(),
+        "objective": model.decision.as_ref().and_then(|d| model.resolve_scalar_name(&d.objective).ok()),
     })
 }
 
@@ -992,7 +1000,7 @@ mod tests {
         }
 
         /// The results a model is about, for Studio's answer card: the
-        /// outputs `monte_carlo:` asks about in the file's order, and the
+        /// scalars `monte_carlo:` asks about in the file's order, and the
         /// scalar `decision:` chooses by; a plan names neither
         #[test]
         fn a_model_names_the_results_it_is_about() {
@@ -1009,16 +1017,23 @@ mod tests {
                 run("model", &serde_json::json!({"files": files, "main": main})).unwrap()
             };
             let simulated = model("bagel", "bagel_simulate.yaml");
+            // months.profit is a table's column, with its range on its card
             assert_eq!(
                 simulated["outputs"],
-                serde_json::json!(["year.profit", "year.worst_month_profit", "months.profit"])
+                serde_json::json!([
+                    {"name": "year.profit", "path": "year.profit"},
+                    {"name": "year.worst_month_profit", "path": "year.worst_month_profit"}
+                ])
             );
             assert_eq!(simulated["objective"], Value::Null);
             let plan = model("bagel", "bagel.yaml");
             assert_eq!(plan["outputs"], serde_json::json!([]));
             assert_eq!(plan["objective"], Value::Null);
             let decision = model("questions", "food_truck_decision.yaml");
-            assert_eq!(decision["outputs"], serde_json::json!(["season.profit"]));
+            assert_eq!(
+                decision["outputs"],
+                serde_json::json!([{"name": "season.profit", "path": "season.profit"}])
+            );
             assert_eq!(decision["objective"], "decide.profit");
         }
 

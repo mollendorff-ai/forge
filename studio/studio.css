@@ -472,8 +472,8 @@ body[data-band="running"] .band::before { content: "running"; justify-self: end;
 .band-ends span:nth-child(2) { color: var(--accent) }
 
 /* The answer card (answer.js): the results the model is about, above its groups */
-.answer .answer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; width: 100%; padding: 9px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer }
-.answer .ans-name { font-size: 13px; overflow-wrap: anywhere }
-.answer .ans-val { font-family: var(--f-display); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right }
-.answer .ans-val.neg { color: var(--ember) }
-.answer .ans-range { grid-column: 1 / -1; font-size: 12px }
+.answer-card .answer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; width: 100%; padding: 9px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer }
+.answer-card .ans-name { font-size: 13px; overflow-wrap: anywhere }
+.answer-card .ans-val { font-family: var(--f-display); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right }
+.answer-card .ans-val.neg { color: var(--ember) }
+.answer-card .ans-range { grid-column: 1 / -1; font-size: 12px }

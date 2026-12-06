@@ -12,36 +12,30 @@ import { split } from "./state.js";
 // A calculated scalar of the model, not an uncertain input
 const calculated = (s) => s.formula != null && !distributionOf(s.formula);
 
-// The scalar a name stands for: its path, or a leaf only one result has
-function find(results, name) {
-  const exact = results.find((s) => s.path === name);
-  if (exact) return exact;
-  const byLeaf = results.filter((s) => split(s.path).name === name);
-  return byLeaf.length === 1 ? byLeaf[0] : null;
-}
-
-// The paths of the answer, in order: the decision's objective, then the
-// simulation's outputs that are scalars (a table's column has its own
-// card's range), each once; else the last group of the main file that has
-// a result, its results in the file's order
-export function answerPaths(structure) {
+// The rows of the answer, in order, each a scalar's path and the name the
+// simulation keys its range by: the scalar the decision chooses by, then
+// each scalar the simulation asks about, once, all as Forge names them; else
+// the last group of the main file that has a result, its results in the
+// file's order
+export function answerRows(structure) {
+  const rows = [];
+  if (structure.objective) rows.push({ path: structure.objective, name: structure.objective });
+  for (const o of structure.outputs || []) if (!rows.some((r) => r.path === o.path)) rows.push(o);
+  if (rows.length) return rows;
   const main = structure.scalars.filter(calculated);
-  const all = [...main, ...structure.includes.flatMap((i) => i.scalars.filter(calculated))];
-  const named = [structure.objective, ...(structure.outputs || [])].filter(Boolean).map((n) => find(all, n)).filter(Boolean);
-  const paths = [...new Set(named.map((s) => s.path))];
-  if (paths.length) return paths;
   const last = main.length ? split(main[main.length - 1].path).group : undefined;
-  return main.filter((s) => split(s.path).group === last).map((s) => s.path);
+  return main.filter((s) => split(s.path).group === last).map((s) => ({ path: s.path, name: s.path }));
 }
 
-export function answerCard(paths) {
-  if (!paths.length) return "";
+export function answerCard(rows) {
+  if (!rows.length) return "";
   return `<div class="eyebrow" id="answer"><h2>the answer</h2><span class="tag">tap one for its card</span></div>
-    <div class="card stack answer">${paths.map((p) => `<button type="button" class="row answer-row" data-answer-of="${esc(p)}"><span class="ans-name mono">${esc(p)}</span><span class="ans-val" data-ans-val></span><span class="ans-range note" data-ans-range></span></button>`).join("")}</div>`;
+    <div class="card stack answer-card">${rows.map(({ path, name }) => `<button type="button" class="row answer-row" data-answer-of="${esc(path)}" data-answer-name="${esc(name)}"><span class="ans-name mono">${esc(path)}</span><span class="ans-val" data-ans-val></span><span class="ans-range note" data-ans-range></span></button>`).join("")}</div>`;
 }
 
 // Fill in each row: `value(path)` is Forge's number, `text(path)` the card's
-// text for it, and `range(path)` the simulation's range or ""
+// text for it, and `range(name)` the simulation's range of the name its
+// results are keyed by, or ""
 export function drawAnswer(root, { value, text, range }) {
   for (const row of root.querySelectorAll("[data-answer-of]")) {
     const path = row.dataset.answerOf, v = value(path);
@@ -50,7 +44,7 @@ export function drawAnswer(root, { value, text, range }) {
     const el = row.querySelector("[data-ans-val]");
     el.textContent = text(path);
     el.classList.toggle("neg", typeof v === "number" && v < 0);
-    const r = range(path);
+    const r = range(row.dataset.answerName);
     row.querySelector("[data-ans-range]").textContent = r;
     row.querySelector("[data-ans-range]").hidden = !r;
   }

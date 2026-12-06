@@ -24,7 +24,7 @@ import { groupsOf, scalarCards, addButton, addSlot, tagOf, tableCards, reportCar
 import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, askDelete, deleteElement } from "./edit.js";
 import { renderGrid, listenGrid } from "./grid.js";
 import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
-import { answerPaths, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
+import { answerRows, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
 
 const STORE = "forge-studio-v3";
 
@@ -236,7 +236,7 @@ function renderModel() {
   }
   const models = modelsOf();
   let h = welcomeCard() + (models ? setStrip(models, S.main, S.kinds) : "") + `<div class="msg bad" id="model-error" hidden></div><div class="msg uncertain" id="model-uncertain" hidden></div>`;
-  h += answerCard(answerPaths(S.structure));
+  h += answerCard(answerRows(S.structure));
   h += S.structure.analyses.filter((a) => ANALYSES[a]).map(analysisSlot).join("");
   if (S.structure.scenarios.length) {
     const info = (n) => (S.scenarios ? S.scenarios.scenarios.find((s) => s.name === n) : null);
