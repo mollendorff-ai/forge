@@ -229,9 +229,10 @@ pub(super) fn tidy(sheet: Sheet, merged: &[Dimensions]) -> Sheet {
             && formulas.first().is_some_and(|first| *first < row)
             && formulas.last().is_some_and(|last| *last > row)
     };
-    let total = (header + 2..height)
-        .next_back()
-        .filter(|last| is_total_row(&sheet, *last));
+    let total = (header + 2..height).next_back().filter(|last| {
+        is_total_row(&sheet, *last)
+            && !super::cells_read::reads_as_scalars(&sheet, &ReverseRefs::default(), *last)
+    });
     let keep: Vec<usize> = std::iter::once(header)
         .chain((header + 1..height).filter(|row| !spacer(*row) && Some(*row) != total))
         .collect();

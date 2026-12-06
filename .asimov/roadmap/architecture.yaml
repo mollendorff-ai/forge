@@ -10,6 +10,11 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-IMPORT-LABEL-SHEETS
+    title: "Page 05 says which sheets forge import reads as scalars since E-IMPORT-LABEL-VALUE"
+    why: "Filed 2026-12-06 by the engine lane (E-IMPORT-LABEL-VALUE): docs/architecture/05-EXCEL-INTEGRATION.md:108 names a Name, Value header and a sheet that other sheets read one cell at a time. A sheet whose own formulas read its values as only scalars are read (a range of them, a cell fixed by $, two rows at once) is one too, unless its labels repeat (cells_read.rs); and a range of scalars given whole to SUM, PRODUCT, AVERAGE, MIN, MAX, COUNT or MEDIAN is read as those scalars listed (workbook_refs/reverse.rs)"
+    acceptance: "Page 05's paragraph names both"
+    model: "Sonnet 5.5, low: a paragraph"
   - id: A-MAINTAINING-PLUGIN-JSON
     title: "MAINTAINING.md names skills/.claude-plugin/plugin.json among the places a release writes the version"
     why: "Filed 2026-12-06 by the features lane (F-PLUGIN-DIRECTORY): the Claude Code plugin's folder is now skills/, and its manifest skills/.claude-plugin/plugin.json carries the version beside .claude-plugin/marketplace.json (ADR-086, addendum of 2026-12-06). metadata.rs holds both to Cargo.toml, so a release that skips the manifest fails, but the page does not name it, and 07-TESTING-ARCHITECTURE.md's row for metadata.rs names only marketplace.json"

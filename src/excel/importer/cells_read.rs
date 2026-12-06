@@ -7,6 +7,12 @@
 //! it says the same in every language: a driver is read one cell at a time
 //! (`Hypothèses!$B$3`), a table as a range (`SUM(Ventes!C2:C13)`) or row by
 //! row beside its own rows (`Prix!B2` from row 2).
+//!
+//! A sheet of labels and amounts that no other sheet reads says it the same
+//! way, by how its own formulas read its values: a budget's `Left over` is
+//! `=SUM(B2:B5)` and its `To save` `=B8*B6`. A table's row formula reads its
+//! own row, or a row above it as `PREV` does, never a range of its own
+//! column nor two of its rows at once (roadmap E-IMPORT-LABEL-VALUE).
 
 use super::super::workbook_refs::ReverseRefs;
 use super::sheet::Sheet;
@@ -46,8 +52,45 @@ pub(super) fn mark(sheets: &mut [Sheet], refs: &ReverseRefs) {
                 one_at_a_time = true;
             }
         }
-        sheet.read_one_at_a_time = one_at_a_time && !as_a_table;
+        let (height, _) = sheet.values.get_size();
+        let own = reads_as_scalars(sheet, refs, height);
+        sheet.read_one_at_a_time = (one_at_a_time || own) && !as_a_table;
     }
+}
+
+/// Whether a formula in the sheet's second column, in a row above `below`,
+/// reads that column as only scalars are read (a range of it, a cell of it
+/// fixed by `$`, or two of its rows at once), and no label is there twice.
+/// `layout::tidy` asks it of the rows above a total row: a budget's last
+/// row that adds up the amounts above it is one of its scalars.
+pub(super) fn reads_as_scalars(sheet: &Sheet, refs: &ReverseRefs, below: usize) -> bool {
+    let values = sheet.letter(1);
+    let reads = (1..below)
+        .filter_map(|row| sheet.formula(row, 1))
+        .any(|formula| {
+            let own: Vec<_> = refs
+                .reads(&formula)
+                .into_iter()
+                .filter(|read| {
+                    read.column == values
+                        && read.sheet.as_ref().is_none_or(|name| *name == sheet.name)
+                })
+                .collect();
+            own.iter().any(|read| read.range || read.fixed_row)
+                || own.iter().any(|read| read.row != own[0].row)
+        });
+    reads && unique_labels(sheet)
+}
+
+/// Whether no label of the first column is there twice: a column whose
+/// values repeat (a month, a region) is a table's.
+fn unique_labels(sheet: &Sheet) -> bool {
+    let (height, _) = sheet.values.get_size();
+    let mut seen = std::collections::HashSet::new();
+    (1..height)
+        .filter_map(|row| sheet.values.get((row, 0)))
+        .filter(|label| !matches!(label, calamine::Data::Empty))
+        .all(|label| seen.insert(label.to_string()))
 }
 
 #[cfg(test)]
@@ -219,5 +262,141 @@ mod tests {
                 ColumnValue::Number(vec![1.0, 2.0, 3.0])
             );
         }
+    }
+
+    /// A budget as people write it (roadmap E-IMPORT-LABEL-VALUE): `Item`,
+    /// `Amount`, five amounts, a blank row, then three formulas.
+    fn budget(sheet: &mut Worksheet, labels: [&str; 8], formulas: [&str; 3]) {
+        sheet.write_string(0, 0, "Item").unwrap();
+        sheet.write_string(0, 1, "Amount").unwrap();
+        let amounts = [3000.0, -1200.0, -400.0, -150.0, 0.2];
+        for (row, (label, amount)) in (1..).zip(labels.iter().zip(amounts)) {
+            sheet.write_string(row, 0, *label).unwrap();
+            sheet.write_number(row, 1, amount).unwrap();
+        }
+        for (row, (label, formula)) in (7..).zip(labels[5..].iter().zip(formulas)) {
+            sheet.write_string(row, 0, *label).unwrap();
+            sheet.write_formula(row, 1, formula).unwrap();
+        }
+    }
+
+    const LABELS: [&str; 8] = [
+        "Salary",
+        "Rent",
+        "Food",
+        "Transport",
+        "Savings rate",
+        "Left over",
+        "To save",
+        "Spend",
+    ];
+
+    #[test]
+    fn a_budget_of_labels_and_amounts_is_a_sheet_of_scalars() {
+        let mut book = Workbook::new();
+        let sheet = book.add_worksheet().set_name("Budget").unwrap();
+        budget(sheet, LABELS, ["=SUM(B2:B5)", "=B8*B6", "=B8-B9"]);
+        let (model, warnings) = import(book);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(model.tables.is_empty());
+        let scalar = |path: &str| model.scalars[path].formula.clone();
+        assert_eq!(model.scalars["budget.savings_rate"].value, Some(0.2));
+        assert_eq!(
+            scalar("budget.left_over").as_deref(),
+            Some("=SUM(budget.salary, budget.rent, budget.food, budget.transport)")
+        );
+        assert_eq!(
+            scalar("budget.to_save").as_deref(),
+            Some("=budget.left_over * budget.savings_rate")
+        );
+        assert_eq!(
+            scalar("budget.spend").as_deref(),
+            Some("=budget.left_over - budget.to_save")
+        );
+        // Calculated, the values Excel gives
+        let calculated = crate::core::ArrayCalculator::new(model)
+            .calculate_all()
+            .unwrap_or_default();
+        let value = |path: &str| calculated.scalars.get(path).and_then(|s| s.value);
+        assert_eq!(value("budget.left_over"), Some(1250.0));
+        assert_eq!(value("budget.to_save"), Some(250.0));
+        assert_eq!(value("budget.spend"), Some(1000.0));
+    }
+
+    /// The same sheet whose formulas read their values as a table's row
+    /// formulas could (the row's own, the row above), or whose labels
+    /// repeat, stays a table; reading a cell fixed by `$`, or two rows, it
+    /// is a sheet of scalars
+    #[test]
+    fn how_its_own_formulas_read_it_tells_a_budget_from_a_table() {
+        let mut repeated = LABELS;
+        repeated[1] = "Salary";
+        for (labels, formulas, scalars) in [
+            (LABELS, ["=1", "=B8*2", "=B10"], false),
+            (repeated, ["=SUM(B2:B5)", "=B8*B6", "=B8-B9"], false),
+            (LABELS, ["=1", "=$B$2", "=B8"], true),
+            (LABELS, ["=1", "=B8", "=B9+B8"], true),
+            (LABELS, ["=1", "='Budget'!$B$2", "=B8"], true),
+            (LABELS, ["=1", "=Other!$B$2", "=B8"], false),
+        ] {
+            let mut book = Workbook::new();
+            let sheet = book.add_worksheet().set_name("Budget").unwrap();
+            budget(sheet, labels, formulas);
+            book.add_worksheet()
+                .set_name("Other")
+                .unwrap()
+                .write_number(1, 1, 1.0)
+                .unwrap();
+            let (model, _) = import(book);
+            assert_eq!(
+                model.tables.contains_key("budget"),
+                !scalars,
+                "{formulas:?}"
+            );
+        }
+    }
+
+    /// A sum of the amounts as the last row is a scalar of the budget, not a
+    /// table's total; a range over a heading with no amount is not listed,
+    /// since Excel's `AVERAGE` leaves an empty cell out and Forge's list
+    /// would not
+    #[test]
+    fn a_budgets_last_sum_is_kept_and_a_range_lists_only_numbers() {
+        let mut book = Workbook::new();
+        let sheet = book.add_worksheet().set_name("Budget").unwrap();
+        let rows: [(&str, Option<f64>, Option<&str>); 7] = [
+            ("Income", Some(3000.0), None),
+            ("Expenses", None, None),
+            ("Rent", Some(1200.0), None),
+            ("Food", Some(400.0), None),
+            ("Rent share", None, Some("=B4/B2")),
+            ("Average", None, Some("=AVERAGE(B2:B5)")),
+            ("Spent", None, Some("=SUM(B4:B5)")),
+        ];
+        sheet.write_string(0, 0, "Item").unwrap();
+        sheet.write_string(0, 1, "Amount").unwrap();
+        for (row, (label, amount, formula)) in (1..).zip(rows) {
+            sheet.write_string(row, 0, label).unwrap();
+            if let Some(amount) = amount {
+                sheet.write_number(row, 1, amount).unwrap();
+            }
+            if let Some(formula) = formula {
+                sheet.write_formula(row, 1, formula).unwrap();
+            }
+        }
+        let (model, warnings) = import(book);
+        assert!(model.tables.is_empty());
+        assert_eq!(
+            model.scalars["budget.spent"].formula.as_deref(),
+            Some("=SUM(budget.rent, budget.food)")
+        );
+        assert_eq!(model.scalars["budget.average"].formula, None);
+        assert_eq!(
+            warnings,
+            [
+                "budget.average: imported as a value (a range over row 3, which does not hold a \
+              number): =AVERAGE(B2:B5)"
+            ]
+        );
     }
 }

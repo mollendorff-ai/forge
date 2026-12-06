@@ -238,7 +238,7 @@ impl ExcelImporter {
                         }
                     }
                 },
-                SheetKind::Scalars { rows, include } => {
+                SheetKind::Scalars { rows, include, .. } => {
                     for path in rows.values() {
                         let cell = (sheet.name.clone(), 0);
                         match include {
@@ -275,7 +275,8 @@ impl ExcelImporter {
         let mut formulas: Vec<(Option<String>, String, &Sheet, usize)> = Vec::new();
         let mut dates: Vec<(Option<String>, String)> = Vec::new();
         for sheet in sheets {
-            let Some(SheetKind::Scalars { rows, include }) = refs.sheets.get(&sheet.name) else {
+            let Some(SheetKind::Scalars { rows, include, .. }) = refs.sheets.get(&sheet.name)
+            else {
                 continue;
             };
             let (height, _) = sheet.values.get_size();
@@ -394,6 +395,7 @@ impl ExcelImporter {
                         .collect();
                     SheetKind::Scalars {
                         rows,
+                        unlisted: Self::not_numbers(sheet),
                         include: Some(namespace),
                     }
                 },
@@ -409,6 +411,7 @@ impl ExcelImporter {
                         .collect();
                     SheetKind::Scalars {
                         rows,
+                        unlisted: Self::not_numbers(sheet),
                         include: None,
                     }
                 },
@@ -437,6 +440,22 @@ impl ExcelImporter {
             refs.sheets.insert(sheet.name.clone(), kind);
         }
         refs
+    }
+
+    /// The Excel rows of a sheet of scalars whose value is not a number:
+    /// empty, text, a boolean or a date, typed in or a formula's result.
+    fn not_numbers(sheet: &Sheet) -> std::collections::HashSet<u32> {
+        sheet
+            .labels()
+            .into_iter()
+            .filter(|(row, _)| {
+                !matches!(
+                    sheet.values.get((*row, 1)),
+                    Some(Data::Float(_) | Data::Int(_))
+                )
+            })
+            .map(|(row, _)| sheet.excel_row(row))
+            .collect()
     }
 
     /// Excel row and name of each scalar on a `Name` / `Value` sheet.
