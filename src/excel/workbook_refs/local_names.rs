@@ -565,6 +565,7 @@ mod tests {
             sheets: HashMap::from([(
                 "g".to_string(),
                 SheetKind::Scalars {
+                    unlisted: std::collections::HashSet::new(),
                     rows: HashMap::from([(2, "g.y".to_string())]),
                     include: None,
                 },

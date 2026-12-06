@@ -42,6 +42,11 @@ pub enum SheetKind {
     /// main model reads them as `@{namespace}.{path}`.
     Scalars {
         rows: HashMap<u32, String>,
+        /// The Excel rows whose scalar a range does not list as an
+        /// aggregate's argument: its cell is not a number (empty, text, a
+        /// boolean, a date), which Excel's `SUM(B2:B5)` leaves out and Forge's
+        /// `SUM(a, b)` would not
+        unlisted: std::collections::HashSet<u32>,
         include: Option<String>,
     },
 }
@@ -336,6 +341,7 @@ impl ReverseRefs {
     pub fn total_to_forge(&self, formula: &str, sheet: &str) -> Result<String, String> {
         let scalar = SheetKind::Scalars {
             rows: HashMap::new(),
+            unlisted: std::collections::HashSet::new(),
             include: None,
         };
         self.translate_on(&scalar, formula, sheet, (0, false))
@@ -456,14 +462,13 @@ impl ReverseRefs {
                 },
                 XlToken::Function(name) | XlToken::Local(name) => out.push_str(name),
                 XlToken::Reference(target, first, last) => {
-                    let target_name = target.as_deref().unwrap_or(sheet);
-                    let kind = self
-                        .sheets
-                        .get(target_name)
-                        .ok_or_else(|| format!("unknown sheet '{target_name}'"))?;
-                    let name = Self::name_for(current, kind, first, last.as_ref(), (row, above))?;
-                    Self::check_whole_column(current, kind, last.is_some(), &calls)?;
-                    out.push_str(&name);
+                    let listed = listed_argument(&tokens, i, &calls);
+                    out.push_str(&self.reference_name(
+                        (current, sheet),
+                        (target.as_deref(), first, last.as_ref()),
+                        (listed, &calls),
+                        (row, above),
+                    )?);
                 },
                 XlToken::Operator(op) => {
                     if after_value {
@@ -573,6 +578,73 @@ impl ReverseRefs {
         ))
     }
 
+    /// The Forge name of a reference of a formula written on `sheet`: a
+    /// range of scalars `listed` as an aggregate's argument is those scalars.
+    fn reference_name(
+        &self,
+        (current, sheet): (&SheetKind, &str),
+        (target, first, last): (Option<&str>, &Cell, Option<&Cell>),
+        (listed, calls): (bool, &[Call]),
+        (row, above): (u32, bool),
+    ) -> Result<String, String> {
+        let target_name = target.unwrap_or(sheet);
+        let kind = self
+            .sheets
+            .get(target_name)
+            .ok_or_else(|| format!("unknown sheet '{target_name}'"))?;
+        let name = match (kind, last) {
+            (SheetKind::Scalars { rows, unlisted, .. }, Some(last))
+                if listed && first.column == "B" && last.column == "B" =>
+            {
+                Self::scalar_list(current, kind, (rows, unlisted), (first.row, last.row))?
+            },
+            _ => Self::name_for(current, kind, first, last, (row, above))?,
+        };
+        Self::check_whole_column(current, kind, last.is_some(), calls)?;
+        Ok(name)
+    }
+
+    /// A scalar's path as `current` reads it: an included file sees only its
+    /// own names; the main model reads an included file's names as
+    /// `@namespace.path`.
+    fn scalar_seen(current: &SheetKind, kind: &SheetKind, path: String) -> Result<String, String> {
+        match (kind.include(), current.include()) {
+            (None, None) => Ok(path),
+            (Some(ns), Some(here)) if ns == here => Ok(path),
+            (Some(ns), None) => Ok(format!("@{ns}.{path}")),
+            (_, Some(here)) => Err(format!(
+                "the included file '{here}' reads a value outside itself"
+            )),
+        }
+    }
+
+    /// A range of a scalar sheet's values, given whole to an aggregate
+    /// (`SUM(B2:B5)`): the scalars of its rows, in order, as the aggregate's
+    /// arguments (`SUM(budget.salary, budget.rent, ...)`). A row with no
+    /// scalar, a blank row, is left out, as Excel leaves out an empty cell;
+    /// a scalar whose cell is not a number cannot be.
+    fn scalar_list(
+        current: &SheetKind,
+        kind: &SheetKind,
+        (rows, unlisted): (&HashMap<u32, String>, &std::collections::HashSet<u32>),
+        (from, to): (u32, u32),
+    ) -> Result<String, String> {
+        let span = from.min(to)..=from.max(to);
+        if let Some(row) = span.clone().find(|row| unlisted.contains(row)) {
+            return Err(format!(
+                "a range over row {row}, which does not hold a number"
+            ));
+        }
+        let names = span
+            .filter_map(|row| rows.get(&row).cloned())
+            .map(|path| Self::scalar_seen(current, kind, path))
+            .collect::<Result<Vec<_>, _>>()?;
+        if names.is_empty() {
+            return Err(format!("no scalar in rows {from} to {to}"));
+        }
+        Ok(names.join(", "))
+    }
+
     /// Forge name for a cell or range on `kind`, seen from `current`.
     fn name_for(
         current: &SheetKind,
@@ -582,7 +654,7 @@ impl ReverseRefs {
         (row, above): (u32, bool),
     ) -> Result<String, String> {
         match kind {
-            SheetKind::Scalars { rows, include } => {
+            SheetKind::Scalars { rows, .. } => {
                 if last.is_some() || first.column != "B" {
                     return Err("reference to a scalar sheet outside the Value column".to_string());
                 }
@@ -590,16 +662,7 @@ impl ReverseRefs {
                     .get(&first.row)
                     .cloned()
                     .ok_or_else(|| format!("no scalar in row {}", first.row))?;
-                // An included file sees only its own names; the main model
-                // reads an included file's names as `@namespace.path`.
-                match (include.as_deref(), current.include()) {
-                    (None, None) => Ok(path),
-                    (Some(ns), Some(here)) if ns == here => Ok(path),
-                    (Some(ns), None) => Ok(format!("@{ns}.{path}")),
-                    (_, Some(here)) => Err(format!(
-                        "the included file '{here}' reads a value outside itself"
-                    )),
-                }
+                Self::scalar_seen(current, kind, path)
             },
             SheetKind::Table { include, .. }
                 if current.include().is_some() && include.as_deref() != current.include() =>
@@ -703,6 +766,26 @@ fn track_call(tokens: &[XlToken], i: usize, calls: &mut Vec<Call>) -> Result<(),
     Ok(())
 }
 
+/// The aggregates whose range of cells is the same as those cells listed one
+/// by one (`SUM(B2:B4)` is `SUM(B2, B3, B4)`).
+const LISTED: [&str; 7] = ["SUM", "PRODUCT", "AVERAGE", "MIN", "MAX", "COUNT", "MEDIAN"];
+
+/// Whether the reference at `i` is a whole argument of one of the
+/// [`LISTED`] aggregates: right after its `(` or a comma, and before its `)`
+/// or a comma.
+fn listed_argument(tokens: &[XlToken], i: usize, calls: &[Call]) -> bool {
+    let after = i
+        .checked_sub(1)
+        .and_then(|p| tokens.get(p))
+        .is_some_and(|t| matches!(t, XlToken::Open | XlToken::Comma));
+    let before = matches!(tokens.get(i + 1), Some(XlToken::Close | XlToken::Comma));
+    let aggregate = calls
+        .last()
+        .and_then(|(name, _, _)| name.as_deref())
+        .is_some_and(|name| LISTED.contains(&name));
+    after && before && aggregate
+}
+
 /// The number of arguments of the Excel call whose `(` is at `open`; `None`
 /// when nothing closes it.
 fn excel_argument_count(tokens: &[XlToken], open: usize) -> Option<usize> {
@@ -763,6 +846,7 @@ mod tests {
             sheets.insert(
                 sheet,
                 SheetKind::Scalars {
+                    unlisted: std::collections::HashSet::new(),
                     rows,
                     include: None,
                 },
@@ -880,6 +964,7 @@ mod tests {
         back.sheets.insert(
             "costs.Scalars".to_string(),
             SheetKind::Scalars {
+                unlisted: std::collections::HashSet::new(),
                 rows: HashMap::from([
                     (2, "labour.wage".to_string()),
                     (3, "labour.loaded".to_string()),
@@ -1058,6 +1143,76 @@ mod tests {
         );
     }
 
+    /// A range of a sheet of scalars, given whole to an aggregate, is its
+    /// scalars listed (roadmap E-IMPORT-LABEL-VALUE); anywhere else, or over
+    /// another column, it has no Forge name.
+    #[test]
+    fn a_range_of_scalars_is_listed_in_an_aggregate() {
+        let mut back = reverse(&layout());
+        for (formula, forge) in [
+            ("=SUM('a'!B2:B3)", "=SUM(a.base, a.rate)"),
+            ("=MAX('a'!$B$3:$B$1, 1)", "=MAX(a.base, a.rate, 1)"),
+            ("=_xlfn.MEDIAN(1, a!B2:B9)", "=MEDIAN(1, a.base, a.rate)"),
+        ] {
+            assert_eq!(back.to_forge(formula, "v", 0).as_deref(), Ok(forge));
+        }
+        // Row 3 holds text, or nothing, or a boolean
+        back.sheets.insert(
+            "b".to_string(),
+            SheetKind::Scalars {
+                rows: HashMap::from([(2, "b.x".to_string()), (3, "b.y".to_string())]),
+                unlisted: std::collections::HashSet::from([3]),
+                include: None,
+            },
+        );
+        let outside = "reference to a scalar sheet outside the Value column";
+        for (formula, error) in [
+            ("=SUM('a'!B2:B3 + 1)", outside),
+            ("=SUM(1 + 'a'!B2:B3)", outside),
+            ("=INDEX('a'!B2:B3, 1)", outside),
+            ("=('a'!B2:B3)", outside),
+            ("=SUM('a'!B2:C3)", outside),
+            ("=SUM('a'!A2:B3)", outside),
+            ("=SUM('a'!B7:B9)", "no scalar in rows 7 to 9"),
+            (
+                "=SUM(b!B2:B3)",
+                "a range over row 3, which does not hold a number",
+            ),
+        ] {
+            assert_eq!(
+                back.to_forge(formula, "v", 0),
+                Err(error.to_string()),
+                "{formula}"
+            );
+        }
+        // An included file's scalars, read by the main model and by another file
+        back.sheets.insert(
+            "inc.Scalars".to_string(),
+            SheetKind::Scalars {
+                unlisted: std::collections::HashSet::new(),
+                rows: HashMap::from([(2, "x".to_string())]),
+                include: Some("inc".to_string()),
+            },
+        );
+        assert_eq!(
+            back.to_forge("=SUM('inc.Scalars'!B2:B3)", "v", 0)
+                .as_deref(),
+            Ok("=SUM(@inc.x)")
+        );
+        back.sheets.insert(
+            "two.Scalars".to_string(),
+            SheetKind::Scalars {
+                unlisted: std::collections::HashSet::new(),
+                rows: HashMap::new(),
+                include: Some("two".to_string()),
+            },
+        );
+        assert_eq!(
+            back.to_forge("=SUM('inc.Scalars'!B2:B3)", "two.Scalars", 0),
+            Err("the included file 'two' reads a value outside itself".to_string())
+        );
+    }
+
     #[test]
     fn excel_prefixes_and_quotes() {
         let back = reverse(&layout());
@@ -1091,6 +1246,7 @@ mod tests {
                 (
                     "s".to_string(),
                     SheetKind::Scalars {
+                        unlisted: std::collections::HashSet::new(),
                         rows: HashMap::new(),
                         include: None,
                     },
@@ -1124,6 +1280,7 @@ mod tests {
             sheets: HashMap::from([(
                 "a".to_string(),
                 SheetKind::Scalars {
+                    unlisted: std::collections::HashSet::new(),
                     rows: HashMap::from([(2, "a.price".to_string())]),
                     include: None,
                 },
