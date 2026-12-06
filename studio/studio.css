@@ -470,3 +470,10 @@ body[data-band="running"] .band::before { content: "running"; justify-self: end;
 .dist-params { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: 8px }
 .dist .res-top .tag { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-left: auto; align-self: center }
 .band-ends span:nth-child(2) { color: var(--accent) }
+
+/* The answer card (answer.js): the results the model is about, above its groups */
+.answer .answer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; width: 100%; padding: 9px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer }
+.answer .ans-name { font-size: 13px; overflow-wrap: anywhere }
+.answer .ans-val { font-family: var(--f-display); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right }
+.answer .ans-val.neg { color: var(--ember) }
+.answer .ans-range { grid-column: 1 / -1; font-size: 12px }

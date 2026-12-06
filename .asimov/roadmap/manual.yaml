@@ -49,6 +49,12 @@ backlog:
     how: "After the release that carries the new tree: its binary on branch weak-server4 of forge-agent-trial, round W's W5 prompt word for word, three fresh Haiku 5.5 sessions"
     acceptance: "Recorded in this item's built: line: how many of the three write the later offer as a decision node and give 65.4%"
     model: "Opus 5.5, medium: judging a tree's structure"
+  - id: M-STUDIO-ANSWER-CARD
+    title: "The guide's Studio page shows the answer card the Model view now opens on"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-ANSWER-FIRST): the Model view now opens on 'the answer', a card of the results the model is about (the scalar decision: chooses by and the simulation's outputs, else the last group of results: the bagel's year), above the scenarios and the inputs, each row tapping through to its card. docs/guide/studio.md says 'Under the card, the Model view shows the plan' and walks to price_per_dozen without it, and its screenshots (studio-welcome.png, studio-year.png) predate it"
+    how: "A sentence where the page first shows the Model view: the answer comes first, and a tap on a row opens its card; when price_per_dozen moves, year.profit changes on the answer card at the top. The screenshots taken again from a Studio built from main"
+    acceptance: "docs/guide/studio.md names the answer card; validation/repo passes"
+    model: "Sonnet 5.5, low: a sentence and two screenshots"
 
 done:
   - id: M-VSCODE-GRAMMAR-VENDORED
