@@ -60,6 +60,47 @@ The diagrams are [Mermaid](https://mermaid.js.org/), which GitHub draws in place
 
 Each ADR records one decision: the context, the options, what was decided and why, and what was built. An ADR is a record at its date; when the code moves on, a dated note is added at its top rather than the decision rewritten. [10](10-EXTENDING-FORGE.md#write-an-adr) says how to write one.
 
+### By subject
+
+| Subject | What it covers | ADRs |
+| --- | --- | --- |
+| The model format | What a model file is, how it is checked and how Forge writes it | [009](ADR-009-YAML-FOR-AI-EFFICIENCY.md), [010](ADR-010-GIT-NATIVE-FINANCIAL-MODELING.md), [014](ADR-014-schema-versioning.md), [035](ADR-035-RICH-METADATA.md), [051](ADR-051-SCALAR-SHORT-FORM.md), [052](ADR-052-MULTI-DOCUMENT-ONE-NAMESPACE.md), [053](ADR-053-PERIODS-AND-THE-ROW-ABOVE.md), [054](ADR-054-A-DATE-IS-A-DATE.md), [058](ADR-058-AGGREGATES-IN-A-ROW-FORMULA.md), [059](ADR-059-AN-EMPTY-CELL.md), [060](ADR-060-A-DATE-AS-A-SCALAR.md), [061](ADR-061-A-NUMBER-FORMAT.md), [064](ADR-064-ARRAY-CONSTANTS.md), [069](ADR-069-ONE-MODEL-VALIDATOR.md), [071](ADR-071-A-YAML-MERGE-KEY-IS-REFUSED.md), [072](ADR-072-VALIDATOR-REVISITED.md), [075](ADR-075-FORGE-WRITES-THE-MODEL.md) |
+| The calculator | Functions, precision and how two numbers compare | [008](ADR-008-FPA-NATIVE-FUNCTIONS.md), [011](ADR-011-XLFORMULA-EQUIVALENCE.md), [013](ADR-013-FUNCTION-REGISTRY.md), [015](ADR-015-FUNCTION-SCALAR-CLASSIFICATION.md), [065](ADR-065-HOW-TWO-NUMBERS-COMPARE.md), [066](ADR-066-A-LAST-SUM-NEAR-ZERO.md) |
+| The analyses | Simulation, scenarios, trees, options, games and what Forge finds surprising | [002](ADR-002-VARIANCE-YAML-ONLY.md), [016](ADR-016-monte-carlo-architecture.md), [017](ADR-017-MONTE-CARLO-SEQUENTIAL.md), [018](ADR-018-SCENARIO-ANALYSIS.md), [019](ADR-019-DECISION-TREES.md), [020](ADR-020-REAL-OPTIONS.md), [021](ADR-021-TORNADO-DIAGRAMS.md), [022](ADR-022-BOOTSTRAP-RESAMPLING.md), [023](ADR-023-BAYESIAN-NETWORKS.md), [050](ADR-050-KEEP-ALL-ANALYSIS-ENGINES.md), [067](ADR-067-A-SCENARIO-WITHOUT-A-PROBABILITY.md), [068](ADR-068-GAMES.md), [073](ADR-073-GAMES-OF-MANY-PLAYERS.md), [074](ADR-074-A-SCENARIO-STATES-ITS-RESULTS.md), [079](ADR-079-THE-SUMMARY-OF-HUGE-VALUES.md), [082](ADR-082-FORGE-SAYS-WHAT-IS-SURPRISING.md), [083](ADR-083-WHAT-IT-IS-WORTH-TO-FIND-OUT.md), [084](ADR-084-WHERE-A-TREES-CHOICE-CHANGES.md) |
+| Excel | The workbook out and in | [033](ADR-033-EXCEL-EXPORT.md), [034](ADR-034-EXCEL-IMPORT.md) |
+| The ways in | The command line, the MCP server and REST, and what each answers | [001](ADR-001-NO-GRPC.md), [005](ADR-005-NO-LSP.md), [032](ADR-032-CLI-SCHEMA-EXAMPLES.md), [047](ADR-047-MCP-CORE-EXTRACTION.md), [048](ADR-048-RMCP-MIGRATION.md), [049](ADR-049-MCP-INLINE-CONTENT.md), [081](ADR-081-EVERY-TOOL-OVER-REST.md), [085](ADR-085-EVERY-NUMBER-HAS-A-RECEIPT.md), [089](ADR-089-A-PANIC-ENDS-ONE-REQUEST.md) |
+| The browser and Studio | forge-wasm, Forge Studio, its download and its links | [055](ADR-055-FORGE-IN-THE-BROWSER.md), [056](ADR-056-FORGE-STUDIO.md), [070](ADR-070-STUDIO-DOWNLOAD-BUDGET.md), [076](ADR-076-SIMULATIONS-AND-GAMES-ON-THE-CARDS.md), [077](ADR-077-WHAT-STUDIO-SHOWS-FIRST-AND-HOW-IT-HELPS.md), [080](ADR-080-A-STUDIO-LINK-CARRIES-ITS-MODEL-AFTER-THE-HASH.md) |
+| Testing and validation | Coverage, the suites against other engines, the generated cases | [004](ADR-004-100-PERCENT-TEST-COVERAGE.md), [006](ADR-006-COVERAGE-EXCLUSIONS.md), [007](ADR-007-E2E-GNUMERIC-VALIDATION.md), [027](ADR-027-E2E-TEST-MIGRATION.md), [036](ADR-036-TESTING-PHILOSOPHY.md), [037](ADR-037-EXTERNAL-VALIDATION-ENGINES.md), [038](ADR-038-EDGE-CASE-DISCOVERY.md), [039](ADR-039-STATISTICAL-VALIDATION.md), [040](ADR-040-FINANCIAL-ANALYTICS-VALIDATION.md), [041](ADR-041-AUTO-GENERATED-EXPECTED.md), [042](ADR-042-FUZZING-STRATEGY.md), [043](ADR-043-REGRESSION-DETECTION.md), [044](ADR-044-SMART-ROUTING.md), [045](ADR-045-COVERAGE-TRACKING.md), [046](ADR-046-R-VALIDATED-ANALYTICS.md), [057](ADR-057-VALIDATION-IN-THIS-REPOSITORY.md), [062](ADR-062-GENERATED-CASES.md) |
+| Distribution and agents | Editions and licence, updating, the plugin and the skill | [012](ADR-012-FEATURE-FLAGS.md), [024](ADR-024-SELF-UPDATE.md), [025](ADR-025-FEATURE-GATE-INVERSION.md), [031](ADR-031-LICENSE-ELASTIC-2.0.md), [086](ADR-086-A-CLAUDE-CODE-PLUGIN-NEVER-FETCHES-THE-BINARY.md), [088](ADR-088-THE-SKILLS-REFERENCE-OVER-FORGE-EXAMPLES.md) |
+| Documentation and history | Where Forge came from, the guide and the diagrams | [063](ADR-063-ORIGIN-OF-FORGE.md), [078](ADR-078-A-WAY-IN-FOR-EACH-READER.md), [087](ADR-087-THE-C4-DIAGRAMS.md) |
+
+### What replaced what
+
+Each ADR superseded, partly superseded or extended by a later decision, and what came after it. Its own status, in the list below, says the same in a line. ADR-003, replaced by ADR-005, was removed ([below](#numbers-not-in-the-list)). Addenda that an ADR carries at its foot (ADR-051, ADR-056, ADR-076, ADR-077, ADR-081, ADR-083, ADR-085) amend it in place, and the list names each.
+
+| Earlier | What changed | After it |
+| --- | --- | --- |
+| ADR-006 | Retired 2026-11-22: no coverage exclusions remain | [ADR-004](ADR-004-100-PERCENT-TEST-COVERAGE.md) and AGENTS.md, held by `validation/repo/src/no_skipping.rs` |
+| ADR-011 | Superseded: `xlformula_engine` was removed | [ADR-007](ADR-007-E2E-GNUMERIC-VALIDATION.md), [ADR-037](ADR-037-EXTERNAL-VALIDATION-ENGINES.md), [ADR-046](ADR-046-R-VALIDATED-ANALYTICS.md): equivalence is tested against Gnumeric and R |
+| ADR-012 | Superseded: the demo and enterprise binaries | [ADR-025](ADR-025-FEATURE-GATE-INVERSION.md) inverted its gates; both removed in v10.0.0-alpha.0, with no ADR |
+| ADR-014 | Partly superseded: the editions are gone | [ADR-051](ADR-051-SCALAR-SHORT-FORM.md) for the format versions that remain |
+| ADR-015 | Partly superseded: the demo build it served is gone | no ADR; the `scalar` field stays as metadata |
+| ADR-016 | Section 7 superseded: Monte Carlo is always compiled in | the removal of the demo split, v10.0.0-alpha.0 |
+| ADR-019 | Extended: where a tree's choice changes | [ADR-084](ADR-084-WHERE-A-TREES-CHOICE-CHANGES.md) |
+| ADR-025 | Superseded: removed with the demo split | v10.0.0-alpha.0, with no ADR |
+| ADR-027 | Partly superseded: its bug fixes were reversed to match Excel, then its suites came home | [ADR-038](ADR-038-EDGE-CASE-DISCOVERY.md); [ADR-057](ADR-057-VALIDATION-IN-THIS-REPOSITORY.md) |
+| ADR-031 | Its first decision, Elastic-2.0, superseded on 2026-02-16 by its own update (MIT OR Apache-2.0) | itself; it supersedes ADR-030, removed |
+| ADR-041 | Superseded, not built | [ADR-057](ADR-057-VALIDATION-IN-THIS-REPOSITORY.md) and [ADR-062](ADR-062-GENERATED-CASES.md) |
+| ADR-042 | Superseded, not built | [ADR-062](ADR-062-GENERATED-CASES.md) and the property tests |
+| ADR-043 | Superseded, not built | [ADR-057](ADR-057-VALIDATION-IN-THIS-REPOSITORY.md) |
+| ADR-044 | Superseded: no automatic routing | a hand-written `gnumeric_skip` per case, no ADR |
+| ADR-045 | Superseded, its scripts not built | a test, `validation/repo/src/function_cases.rs` |
+| ADR-068 | Extended: games of many players and dynamics | [ADR-073](ADR-073-GAMES-OF-MANY-PLAYERS.md) |
+| ADR-069 | Superseded: its size budget first, then the decision | [ADR-070](ADR-070-STUDIO-DOWNLOAD-BUDGET.md) (the budget, 2026-11-21); [ADR-072](ADR-072-VALIDATOR-REVISITED.md) (jsonschema again) |
+| ADR-086 | Amended twice on 2026-12-06 by addenda: the plugin's folder is `skills/`, and two plugins | itself; [ADR-088](ADR-088-THE-SKILLS-REFERENCE-OVER-FORGE-EXAMPLES.md) for what the skill's reference serves |
+
+### By number
+
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-001](ADR-001-NO-GRPC.md) | HTTP REST Over gRPC | Accepted |
