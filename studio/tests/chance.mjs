@@ -7,6 +7,7 @@
 //   the file on disk), and the file is not changed by asking;
 // - Analyze's simulation, 5000 runs and seed 7, gives the same, and "above"
 //   gives Forge's own answer for the files with that threshold;
+// - an answer the model has changed since is not offered to keep;
 // - Keep it writes thresholds: ["< 1500"] under plan.profit's output, and
 //   the range shows it; asked again, the model asks it already;
 // - an empty figure is asked for.
@@ -91,7 +92,23 @@ const forge = await page.evaluate(async () => {
 got = await asked(analyze, ">", "2000");
 if (got !== forge) fail(`Analyze gives ${got} for plan.profit above 2000, Forge ${forge}`);
 
+// An answer the model has changed since is not offered to keep
+await asked(analyze, "<", "1500");
+await page.click('.tab[data-tab="model"]');
+await changed(() => page.fill('[data-input="plan.price"]', "41"));
+await page.click('.tab[data-tab="analyze"]');
+if (await page.$("#view-analyze [data-chance-keep]")) fail("Analyze still offers to keep an answer the model has changed since");
+const cardSays = await page.textContent(`${card} [data-chance-says]`);
+if (cardSays.trim()) fail(`the card still shows an answer the model has changed since: "${cardSays}"`);
+await page.click('.tab[data-tab="model"]');
+await changed(() => page.fill('[data-input="plan.price"]', "40"));
+if ((await file()) !== made) fail("the price typed back to 40 does not give the file back");
+await page.click('.tab[data-tab="analyze"]');
+
 // Keep it: the threshold in the file, and on the range
+await page.click("#sim-run");
+await page.waitForSelector("#sim-out", { timeout: 120000 });
+await page.selectOption("#sim-out", "plan.profit");
 await asked(analyze, "<", "1500");
 await changed(() => page.click(`${analyze} [data-chance-keep]`));
 const kept = await file();

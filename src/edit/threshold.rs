@@ -31,13 +31,10 @@ fn simulation(text: &str) -> Option<MonteCarloConfig> {
         .and_then(|section| yaml_serde::from_value(section).ok())
 }
 
-/// The output of the simulation that `path` names: written as the path, or
-/// as a short name the path ends with
+/// The output of the simulation that `path` names: an output's variable is
+/// a full name (simulate refuses a short one)
 fn output_of(simulation: &MonteCarloConfig, path: &str) -> Option<usize> {
-    simulation
-        .outputs
-        .iter()
-        .position(|o| o.variable == path || path.ends_with(&format!(".{}", o.variable)))
+    simulation.outputs.iter().position(|o| o.variable == path)
 }
 
 /// The column `at` is at, as spaces
@@ -83,8 +80,11 @@ fn write(text: &str, at: Option<usize>, path: &str, threshold: &str) -> Result<S
     match output.get_sequence("thresholds") {
         Some(list) if list.is_flow_style() => {
             let close = list.byte_range().end as usize - 1;
+            // After the last item, or after a comma the list already ends with
             let item = if list.is_empty() {
                 quoted
+            } else if text[..close].trim_end().ends_with(',') {
+                format!(" {quoted}")
             } else {
                 format!(", {quoted}")
             };
@@ -244,6 +244,11 @@ monte_carlo:
         assert_eq!(
             ask(&listed, "y", Some(text(">= 4.5"))),
             Ok(listed.replace("[\"> 0\"]", "[\"> 0\", \">= 4.5\"]"))
+        );
+        let comma = model("  outputs:\n    - variable: y\n      thresholds: [\"> 0\",]\n");
+        assert_eq!(
+            ask(&comma, "y", Some(text("< 9"))),
+            Ok(comma.replace("[\"> 0\",]", "[\"> 0\", \"< 9\"]"))
         );
         let empty = model("  outputs:\n    - variable: y\n      thresholds: []\n");
         assert_eq!(

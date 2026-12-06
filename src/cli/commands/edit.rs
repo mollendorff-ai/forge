@@ -421,7 +421,7 @@ impl EditArgs {
                 })?;
                 Ok(Change {
                     op: Op::AddThreshold,
-                    path: arg[..at].to_string(),
+                    path: arg[..at].trim().to_string(),
                     value: Some(Value::Text(arg[at..].to_string())),
                     formula: None,
                     unit: None,
@@ -723,7 +723,7 @@ year:
             "--threshold",
             "year.revenue<1500",
             "--threshold",
-            "year.revenue>=2e3",
+            "year.revenue >= 2e3",
         ]);
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert!(

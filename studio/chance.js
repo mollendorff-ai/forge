@@ -75,10 +75,12 @@ export function listenChance(root, settings) {
     if (!button) return;
     const form = button.closest("[data-chance-of]");
     if (button.matches("[data-chance-ask]")) { ask(form, settings); return; }
-    const a = said.get(keyOf(form.dataset.chanceWhere, form.dataset.chanceOf));
+    const a = said.get(keyOf(form.dataset.chanceWhere, form.dataset.chanceOf)), says = form.querySelector("[data-chance-says]");
+    // An answer for files that have changed since is asked again, not kept
+    if (!a || a.generation !== S.generation) { says.innerHTML = `<div class="msg bad">The model has changed since: ask again.</div>`; return; }
     button.disabled = true;
     const why = await editModel(a.changes);
-    if (why) { form.querySelector("[data-chance-says]").innerHTML = `<div class="msg bad">${esc(why)}</div>`; return; }
+    if (why) { says.insertAdjacentHTML("beforeend", `<div class="msg bad">${esc(why)}</div>`); button.disabled = false; return; }
     const box = form.isConnected && form.querySelector("[data-chance-says]");
     if (box) box.innerHTML = `<p class="note">Kept: the model's simulation asks it.</p>`;
   });
