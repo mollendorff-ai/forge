@@ -644,7 +644,7 @@ impl WorkbookRefs {
                 Token::Operator(op) => {
                     // `^` goes out unspaced: Gnumeric cannot read `2 ^ 10` in an
                     // imported workbook, while Excel accepts both forms.
-                    if after_value && op != "^" {
+                    if after_value && op != "^" && op != "%" {
                         let _ = write!(out, " {op} ");
                     } else {
                         out.push_str(op);
@@ -682,6 +682,7 @@ impl WorkbookRefs {
             }
             after_value = match token {
                 Token::Number(_) | Token::Text(_) | Token::Boolean(_) | Token::CloseParen => true,
+                Token::Operator(op) => op == "%",
                 Token::Identifier(_) => !next_is_paren,
                 _ => false,
             };
