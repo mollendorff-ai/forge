@@ -156,6 +156,34 @@ const want = gone.join("\n");
 if (msg) fail(`year.first_year_return was not deleted: ${msg}`);
 else if ((await filesOf(page, bagel))["bagel.yaml"] !== want) fail("deleting year.first_year_return changed more than its lines");
 else deleted++;
+// A name as a person writes it: the page shows the name Forge will take, and
+// adds that, the new lines only; a name that would start with a digit is
+// stopped before Forge is asked
+const preview = async (typed) => {
+  await page.locator('[data-addslot="assumptions"] [data-aname]').fill(typed);
+  return page.evaluate(() => { const p = document.querySelector('[data-addslot="assumptions"] [data-aprev]'); return p.hidden ? null : p.textContent; });
+};
+await page.click('[data-add="assumptions"]');
+for (const [typed, want] of [["Current salary", "Will be added as current_salary"], ["Price / unit", "Will be added as price_unit"],
+  ["Revenue ($)", "Will be added as revenue"], ["( margin )", "Will be added as margin"], ["2024 revenue", "2024_revenue starts with a digit: a name starts with a letter or _."],
+  ["!!", "A name needs a letter."], ["unit_cost", null]]) {
+  const got = await preview(typed);
+  if (got !== want) fail(`'${typed}' shows "${got}", not "${want}"`);
+}
+await page.click('[data-addslot="assumptions"] [data-acancel]');
+const kept = (await filesOf(page, bagel))["bagel.yaml"];
+msg = await add(page, "assumptions", "input", "2024 revenue", "1");
+if (msg !== "2024_revenue starts with a digit: a name starts with a letter or _.") fail(`'2024 revenue' gave "${msg}"`);
+else if ((await filesOf(page, bagel))["bagel.yaml"] !== kept) fail("a name that starts with a digit changed the file");
+else refused++;
+let named = 0;
+for (const [typed, name] of [["Current salary", "current_salary"], ["Coût unitaire", "coût_unitaire"], ["कीमत", "कीमत"]]) {
+  const before = (await filesOf(page, bagel))["bagel.yaml"];
+  msg = await add(page, "assumptions", "input", typed, "72,000");
+  if (msg) fail(`'${typed}' was refused: ${msg}`);
+  else if (!onlyInserted(before, (await filesOf(page, bagel))["bagel.yaml"], name)) fail(`'${typed}' did not add ${name} alone`);
+  else named++;
+}
 await page.close();
 
 await browser.close();
@@ -164,4 +192,4 @@ if (failures.length) {
   console.error(`${failures.length} problems:\n` + failures.join("\n"));
   process.exit(1);
 }
-console.log(`Elements: ${added} added and ${deleted} deleted on the cards of ${sets.length} example sets, each the new lines only and back to the file byte for byte; ${refused} refusals leave the file as it was.`);
+console.log(`Elements: ${added} added and ${deleted} deleted on the cards of ${sets.length} example sets, each the new lines only and back to the file byte for byte; ${refused} refusals leave the file as it was; ${named} names written as a person writes them are added as the names Forge takes.`);

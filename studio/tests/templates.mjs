@@ -40,7 +40,11 @@ async function visit() {
   page.on("pageerror", (e) => fail(e.message));
   await page.goto(`${base}/?example=bagel&model=bagel.yaml`);
   await page.waitForFunction(() => document.body.dataset.state !== "loading", null, { timeout: 120000 });
-  await page.waitForSelector("[data-templates]");
+  await page.waitForSelector("[data-templates]", { state: "attached" });
+  // The bagel has no game: no games heading, and "add a game" folded after the cards
+  if (await page.$("#games")) fail("a model with no game shows the games heading");
+  if (await page.$eval("[data-addgame]", (d) => d.open)) fail("the add-a-game fold is open at first");
+  await page.click("[data-addgame] summary");
 }
 
 // Forge's answers, for the bagel's own files with these changes made

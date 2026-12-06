@@ -20,8 +20,8 @@ import { isModelLink, listenLinks, linkCard, toBase64, fromBase64 } from "./link
 import { bandScheduler, listenDistributions, uncertainCount, uncertainText, uncertainNote, distributionsOf, drawBands } from "./uncertain.js";
 import { scopeOf, namesFor, gameResults, suggest, apply, schemaOf, suggestKeys, formulaContext, suggestInFormula } from "./suggest.js";
 import { $, $$, S, leaf, allScalars, inputs, valueOf, unitAt, formattedAt, fmtAt, shortAt, request, rowLabels, functionList, loadFunctions, templates, loadTemplates, fail, busy } from "./state.js";
-import { groupsOf, scalarCards, addButton, addSlot, tagOf, tableCards, reportCards, pulse, showExpected, gameCards, drawGames } from "./cards.js";
-import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, askDelete, deleteElement } from "./edit.js";
+import { groupsOf, scalarCards, addButton, addSlot, tagOf, tableCards, reportCards, pulse, showExpected, gameCards, addGameFold, drawGames } from "./cards.js";
+import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, showName, askDelete, deleteElement } from "./edit.js";
 import { renderGrid, listenGrid } from "./grid.js";
 import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
 import { answerRows, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
@@ -264,6 +264,7 @@ function renderModel() {
     }
     h += tableCards(inc.tables, badge) + `</details>`;
   }
+  h += addGameFold();
   v.innerHTML = h;
   S.prev = {};
   // The open model's chip in view, however far along the strip it is
@@ -365,14 +366,15 @@ $("#view-model").addEventListener("pointermove", pathHover);
 $("#view-model").addEventListener("pointerdown", pathHover);
 // A game's list of results stays open or shut while the games are drawn again
 $("#view-model").addEventListener("toggle", (e) => {
-  const d = e.target.closest && e.target.closest("[data-results], [data-gedit], details[data-band], [data-movesof], [data-incfold]");
+  const d = e.target.closest && e.target.closest("[data-results], [data-gedit], details[data-band], [data-movesof], [data-incfold], [data-addgame]");
   if (!d) return;
   // What moves a game is open until it is shut; an included file, shut until opened
   if (d.dataset.movesof) { if (d.open) S.open.delete("shut-moves:" + d.dataset.movesof); else S.open.add("shut-moves:" + d.dataset.movesof); return; }
-  const k = d.dataset.results ? "results:" + d.dataset.results : d.dataset.gedit ? "gedit:" + d.dataset.gedit : d.dataset.incfold ? "inc:" + d.dataset.incfold : "band:" + d.dataset.band;
+  const k = d.dataset.results ? "results:" + d.dataset.results : d.dataset.gedit ? "gedit:" + d.dataset.gedit : d.dataset.incfold ? "inc:" + d.dataset.incfold : d.hasAttribute("data-addgame") ? "addgame" : "band:" + d.dataset.band;
   if (d.open) S.open.add(k); else S.open.delete(k);
 }, true);
 $("#view-model").addEventListener("input", (e) => {
+  if (e.target.matches && e.target.matches("[data-aname]")) { showName(e.target.closest("[data-addslot]")); return; }
   const t = e.target, path = t.dataset.input || t.dataset.range;
   if (!path) return;
   if (t.dataset.date) {
