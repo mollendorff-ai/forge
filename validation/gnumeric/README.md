@@ -19,6 +19,7 @@ All validation comes from trusted third-party sources.
 
 - **Forge**: `cargo build --release` at the root of this repository (the suite runs `../../target/release/forge`), or set `FORGE_BIN`
 - **Gnumeric**: `ssconvert` in PATH, or named with `--ssconvert`
+
   ```bash
   # macOS
   brew install gnumeric
@@ -26,7 +27,9 @@ All validation comes from trusted third-party sources.
   # Ubuntu/Debian
   apt install gnumeric
   ```
+
 - **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 184 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
+
   ```bash
   # macOS
   brew install --cask libreoffice
@@ -50,7 +53,7 @@ cargo run --release -- --batch
 
 ## How It Works
 
-```
+```text
                     ┌─ forge calculate ──────────────────────────┐
 YAML Test Spec ─────┤                                            ├─ all three must equal expected
                     ├─ forge export → XLSX → ssconvert --recalc ─┤  (or LibreOffice)
@@ -74,7 +77,7 @@ A case whose formula `forge export` writes as its value (a function Excel lacks)
 
 ## Architecture
 
-```
+```text
 src/
 ├── main.rs      # The program: calls cli::main_with
 ├── cli.rs       # The command line: finds Forge and the engines, prints TAP
