@@ -22,6 +22,8 @@ flowchart LR
     sec --> lim
     o --> cross["14 Ideas across<br/>every part"]
     i --> cross
+    o --> paths["15 Paths users take<br/>agent, Excel, Studio, pipeline"]
+    i --> paths
     t --> x["10 Extending Forge"]
     r --> x
     n --> x
@@ -48,6 +50,7 @@ New to the code: 00, 01 and 07, then the page for what you are changing. Changin
 | [12 - Security](12-SECURITY.md) | What each way in trusts, the boundaries between them and the user's files, each threat with what stops it and what is left to the user, the supply chain, the gaps found |
 | [13 - Limits](13-LIMITS.md) | Each limit on a model, an analysis, a way in and what Forge ships, the code that holds it and what a user meets past it, what ends a request, measured times of calculate and simulate on the examples and on large models, the gaps found |
 | [14 - Ideas across every part](14-CROSSCUTTING.md) | One engine behind four ways in, holding no state, determinism, how two numbers compare, refusing rather than guessing, a receipt for every number, Unicode names: for each, the parts that keep it, the ADRs and the check that fails when it breaks, and the gaps found |
+| [15 - The paths users take](15-USER-PATHS.md) | An agent that finds Forge and answers with it, a modeller who brings a workbook from Excel, a Studio link opened offline and shared, a pipeline that checks models, an embedder: each a sequence diagram of the containers it crosses, each step with its code and the guide page that teaches it; what the agent trials found; the gaps found |
 
 Other documents this folder relies on: [AGENTS.md](../../AGENTS.md) (the rules), [VALIDATION.md](../../VALIDATION.md) (what is checked against what, with results), [schema/README.md](../../schema/README.md) (the model formats), [studio/README.md](../../studio/README.md) (Forge Studio), [forge-wasm/README.md](../../forge-wasm/README.md), [docs/MCP.md](../MCP.md), [docs/STABILITY.md](../STABILITY.md) and [docs/GLOSSARY.md](../GLOSSARY.md).
 
