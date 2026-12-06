@@ -21,11 +21,12 @@ import { bandScheduler, listenDistributions, uncertainCount, uncertainText, unce
 import { scopeOf, namesFor, gameResults, suggest, apply, schemaOf, suggestKeys, formulaContext, suggestInFormula } from "./suggest.js";
 import { $, $$, S, leaf, allScalars, inputs, valueOf, unitAt, formattedAt, fmtAt, shortAt, request, rowLabels, functionList, loadFunctions, templates, loadTemplates, fail, busy } from "./state.js";
 import { groupsOf, scalarCards, addButton, addSlot, tagOf, tableCards, reportCards, pulse, showExpected, gameCards, addGameFold, drawGames } from "./cards.js";
-import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, showName, askDelete, deleteElement } from "./edit.js";
+import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, showName, askDelete, deleteElement, isCard } from "./edit.js";
 import { renderGrid, listenGrid } from "./grid.js";
 import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
 import { listenChance } from "./chance.js";
 import { answerRows, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
+import { refusalHtml } from "./refusal.js";
 
 const STORE = "forge-studio-v3";
 
@@ -212,6 +213,15 @@ $("#status").addEventListener("click", () => {
       : `<p class="note">Forge ${esc(S.version)} calculated this model in your browser. Nothing left this device.</p>`);
 });
 $("#sheet-close").addEventListener("click", () => { $("#sheet").hidden = true; });
+// A formula named in a refusal (studio/refusal.js): its card, the sheet shut
+document.addEventListener("click", (e) => {
+  const to = e.target.closest("[data-card-of]");
+  if (!to) return;
+  $("#sheet").hidden = true;
+  // From another view (a goal-seek's value Forge refused), the cards first
+  if (S.tab !== "model" || (S.wide && layout.hide === "cards")) show("model");
+  goToCard($("#view-model"), to.dataset.cardOf);
+});
 // ---------- help (ADR-077, studio/help.js): a "?" in each slot, a sheet on a tap ----------
 let HELP = null;
 // A group of scalars is helped as inputs when it has any, as results otherwise
@@ -350,7 +360,7 @@ function setInput(path, value) {
     try {
       answer = await call("edit", { files: S.files, main: S.main, changes: [{ op: "set_value", path, value }] });
     } catch (e) {
-      openSheet("Not changed", `<p>${esc(e.message)}</p>`);
+      openSheet("Not changed", refusalHtml(e.message, null, isCard));
       return;
     }
     S.files = { ...S.files, ...answer.files };
@@ -436,7 +446,7 @@ $("#view-model").addEventListener("click", (e) => {
   if (uncertain) {
     uncertain.disabled = true;
     editModel([{ op: "make_uncertain", path: uncertain.dataset.uncertain }]).then((why) => {
-      if (why) { openSheet("Not changed", `<p>${esc(why)}</p>`); uncertain.disabled = false; }
+      if (why) { openSheet("Not changed", refusalHtml(why, null, isCard)); uncertain.disabled = false; }
     });
     return;
   }
