@@ -44,7 +44,12 @@ Every number is Forge's. The page reads no YAML itself: a change on a card is wr
 | File | What it holds |
 | --- | --- |
 | `index.html`, `studio.css` | The page |
-| `app.js` | State, the six views, events; the parts below are its modules |
+| `app.js` | The six views and their events, storage, routing and the layout; the parts below are its modules |
+| `state.js` | The page's state and what every view reads of it: a name's group and leaf, a value as Forge answered it and formatted, a formula's place, the function list and the game templates |
+| `cards.js` | The Model view's cards: a group's inputs and results, a table's columns, `report`'s side-by-side tables and the game cards, and what is drawn again with each answer |
+| `edit.js` | A formula edited on its card, and an element added or deleted, each written by Forge's `edit` (ADR-075) |
+| `grid.js` | The grid view: the model as a spreadsheet reads it, and the sheet a cell opens |
+| `analyze.js` | The Analyze view: surprises, goal seek and break-even, scenarios, the tornado, the simulation and budget against actual |
 | `forge.js`, `worker.js` | The only way to a number: `call(tool, request)` to forge-wasm, in a worker |
 | `text.js` | The editor's colours (and `esc`): colouring the YAML with the VS Code grammar's rules (`formula-rules.json`, written by `build.mjs` from `editors/vscode/syntaxes/`) |
 | `help.js`, `help.json` | The "?" on each heading and its sheet (the text is `help.json`; the manual is linked on GitHub at the running release's tag), and the line under the suggestions with Forge's own syntax and description of a function or a key (ADR-077) |

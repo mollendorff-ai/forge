@@ -10,11 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-DISTRIBUTION-VIEW
-    title: "A page on how a release reaches each channel"
-    why: "Found 2026-12-06 in the same review: from a tag to the build matrix, checksums.txt, attestations, the SBOM, crates.io, Homebrew, install.sh and forge update, the Pages deploy of Studio, the MCP Registry and the plugins' versions, the path is spread over MAINTAINING.md, SECURITY.md and page 07, with no one diagram (C4 deployment view)"
-    acceptance: "A page in docs/architecture/ with a deployment diagram and a table of channel, workflow job, what is published and how a user checks it; the README's page table and reading order name it"
-    model: "Sonnet 5.5, medium: facts gathered from release.yml, pages.yml and MAINTAINING.md"
   - id: A-SECURITY-VIEW
     title: "A page on the trust boundaries of every way in"
     why: "Found 2026-12-06 in the same review: page 08 covers forge serve alone and SECURITY.md the reporting and the folder limit. No page draws, for the command line, MCP, REST and Studio, what each trusts and what can attack it: an agent with a prompt injected naming files, a hostile model (nesting, huge ranges, includes leaving the folder), a hostile .xlsx on import, a Studio link carrying a model after the hash, the supply chain (cargo-deny, Dependabot, Scorecard, CodeQL, attestations)"
@@ -45,8 +40,20 @@ backlog:
     why: "Found 2026-12-06 in the same review: 89 ADRs in one table by number; a reader cannot see the decisions on the model format, the engine, Excel, the analyses, the ways in, Studio, testing or distribution together, nor which replaced which"
     acceptance: "The index has a view by subject and a line for each ADR superseded or amended, naming the one after it; the check of the index (architecture_docs.rs) still passes"
     model: "Sonnet 5.5, low: sorting"
+  - id: A-STUDIO-MODULES
+    title: "The C4 diagrams name Studio's new modules beside app.js"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-APP-SPLIT): studio/app.js was split; the state and the name helpers are now studio/state.js, the Model view's cards cards.js, the formula editor and the Add and Delete forms edit.js, the grid grid.js and the Analyze view analyze.js. docs/architecture/06-INTERFACES.md's Page component and ADR-087's table say app.js holds the state, the views and the grid"
+    how: "Name the five modules in the Page component of 06-INTERFACES.md (or a component of their own) and in ADR-087's rows for the page and for Studio's storage, which stays in app.js; studio/README.md's table already lists them"
+    acceptance: "Both pages name state.js, cards.js, edit.js, grid.js and analyze.js where they describe app.js; every Mermaid diagram renders"
+    model: "Haiku 5.5, low: names in a diagram and a table"
 
 done:
+  - id: A-DISTRIBUTION-VIEW
+    title: "A page on how a release reaches each channel"
+    why: "Found 2026-12-06 in the same review: from a tag to the build matrix, checksums.txt, attestations, the SBOM, crates.io, Homebrew, install.sh and forge update, the Pages deploy of Studio, the MCP Registry and the plugins' versions, the path is spread over MAINTAINING.md, SECURITY.md and page 07, with no one diagram (C4 deployment view)"
+    acceptance: "A page in docs/architecture/ with a deployment diagram and a table of channel, workflow job, what is published and how a user checks it; the README's page table and reading order name it"
+    model: "Sonnet 5.5, medium: facts gathered from release.yml, pages.yml and MAINTAINING.md"
+    built: "2026-12-06: docs/architecture/11-DISTRIBUTION.md: a diagram from the tag to each channel, a C4 deployment diagram of where each piece runs, a table of the fourteen channels (what a user runs, what it gives, which version, what writes it, how a user checks it), the two clocks (channels that give the release, and the marketplace, the skill, llms.txt, Context7 and the schema, which give main), and which workflow checks each channel; the index and page 00 link it"
   - id: A-CONTEXT-COMPLETE
     title: "Page 00's system context and repository map name every outside system and folder"
     why: "Found 2026-12-06 in a review of the pages, asked by the maintainer: the level-1 diagram has GitHub Releases, GitHub Pages and crates.io, but not the Claude Code marketplace and its two plugins (.claude-plugin/marketplace.json, skills/, plugins/mollendorff-forge-mcp/, ADR-086), the official MCP Registry (server.json), the Homebrew tap (Formula/, this repository), the schema and llms.txt read from raw.githubusercontent.com, Context7 (context7.json), the VS Code extension, nor the engines the suites check against (Gnumeric, LibreOffice, R, Gambit). The repository map leaves out skills/, plugins/, .claude-plugin/, Formula/ and scripts/. MAINTAINING.md names skills/.claude-plugin/plugin.json among the files that write the version but not plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json, which metadata.rs holds to Cargo.toml too"
@@ -65,7 +72,6 @@ done:
     how: "Name skills/.claude-plugin/plugin.json in docs/MAINTAINING.md's list of places that write the version, and in 07-TESTING-ARCHITECTURE.md's row for metadata.rs; then add it to the files roles.rs checks the page names (validation/repo/src/roles.rs, beside .claude-plugin/marketplace.json)"
     acceptance: "Both pages name the file; roles.rs checks it; validation/repo passes"
     model: "Haiku 5.5, low: a file name in two pages and one list"
-
     built: "2026-12-06: MAINTAINING.md and page 07's row for metadata.rs name skills/.claude-plugin/plugin.json; roles.rs checks that the page names it and that it holds the version"
   - id: A-REST-EXPORT-INLINE
     title: "Page 08 and the ADR index say what POST /api/v1/export takes since ADR-081's addendum of 2026-12-05"

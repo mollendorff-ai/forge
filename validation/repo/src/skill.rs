@@ -392,6 +392,22 @@ mod tests {
         }
     }
 
+    /// A Haiku 5.5 agent copied the reference's tree, whose one decision is
+    /// the root, and wrote the settlement's later offer as a `value:`
+    /// (M-WEAK-SERVER-THIRD): the tree to copy has a choice after its chance.
+    #[test]
+    fn the_yaml_references_tree_has_a_choice_after_its_chance() {
+        let doc = crate::read(YAML_REFERENCE);
+        let section = doc
+            .split("## Choices made in turn")
+            .nth(1)
+            .unwrap_or_default();
+        let section = section.split("\n## ").next().unwrap_or_default();
+        assert_eq!(section.matches("type: decision").count(), 2);
+        assert_eq!(section.matches("type: chance").count(), 2);
+        assert!(section.contains("At \"second_offer\": choose"));
+    }
+
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the
     /// reference named the function and not how its lists are written: the
     /// reference's own `MC.Discrete` is a model Forge accepts, and the same
