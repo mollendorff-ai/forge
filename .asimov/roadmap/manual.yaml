@@ -50,32 +50,33 @@ backlog:
     depends: "M-AGENT-WEAK-MODEL"
     model: "Opus 5.5, medium: judging where a weak agent went wrong"
     built_so_far: "2026-12-04. Fixed in the manual lane: the skill's step 2 opens with four parts to find in the question, each with its command (a range or chances: an MC. distribution and forge simulate, never the likely value; a rival: forge game; a choice, then chance, then a choice: forge decision-tree and --vary node.branch; a break-even with uncertain inputs: forge break-even, then forge simulate --seek) and sends the agent to references/yaml.md before it writes; yaml.md's table gives the names forge_examples serves beside the GitHub files. skill.rs holds both (the_skills_second_step_names_what_a_model_must_not_leave_out, the_yaml_references_example_names_are_ones_forge_examples_prints). Filed for the features lane: F-MCP-WHEN-PARTS (the server's instructions, all an agent with the server alone reads), F-MCP-CALC-BAK. The skill's round again (branch weak-skill2 of forge-agent-trial, HAIKU-5-5-ROUND2.md; the same binary, five fresh Haiku 5.5 sessions, 26 to 79 seconds each): W1 116,812.50 and 15% right, dilution still held at 35% (yaml.md not read); W2 2,792.60 and 59% right; W3 55.19 right, now seeks nine seasons in ten, 65.06 against 68.5; W4 the quarter right, now simulated (a decision:, matching better in 69 futures of 100 against 66), still no game and no price war, which it said its model did not cover; W5 did not load the skill, wrote the tree as scalars and gave 67.9% (the first round's skill run gave 65.38%). Runs that held a range fixed or left out the rival: two before (W1, W4), two after (W1, W4); the list worked where it was read (W3, W4) and cannot where the skill is not loaded (W5) or yaml.md is skipped (W1). One error, once: a model of format 5.1.0 with MC.PERT in inputs and monte_carlo.outputs as a mapping. The gaps of W3 and W4 from the example come from the distribution chosen: the examples write 'between a and b, most likely c' as MC.PERT in one input and MC.Triangular in another, and the question does not say which, so neither figure is wrong. Left: the server-alone round again once F-MCP-WHEN-PARTS is built; whether W1's and W4's misses need the skill's description or a model to copy on its first screen"
-  - id: M-RELEASE-AFTER-RC41-WORDING
-    title: "Drop 'from the release after 10.0.0-rc.41' once that release is out"
-    why: "Filed 2026-12-05 by the manual lane. M-MCP-REFERENCE-DOCS, M-REST-CALCULATE-SCENARIO-DOCS, M-SERVERS-SURVIVE-PANIC and M-REST-EXPORT-INLINE-DOCS were written before their features were released, each with that phrase (docs/SESSIONS.md: a page names only what the newest release has)"
-    how: "After the release, git grep -n 'release after 10.0.0-rc.41' and remove the phrase from each sentence"
-    acceptance: "git grep finds the phrase nowhere outside the roadmap; make validate-docs passes"
-    model: "Sonnet 5.5, low: mechanical"
-
-  - id: M-VALIDATE-VERBOSE-GONE
-    title: "docs/MCP.md no longer lists forge_validate's verbose"
-    why: "Filed 2026-12-05 by the features lane (F-WRITE-UP-REFUSAL-ALIKE): forge_validate's verbose argument did nothing and is removed (ADR-085, addendum of 2026-12-05); docs/MCP.md (line 135) still lists it. The same change makes a refused write-up over REST a 422 {success: false, error}, if a page of the guide shows that answer"
-    acceptance: "docs/MCP.md lists forge_validate's arguments as tools/list gives them, once the change is in a release"
-    model: "Sonnet 5.5, low: a line"
-
   - id: M-WEAK-SERVER-AGAIN
     title: "Run round W with the MCP server alone on Haiku 5.5 again, on the new instructions"
     why: "Filed 2026-12-05 by the features lane (F-MCP-WHEN-PARTS, done): the server's instructions now say to model every part of the question (a range or chances as an MC. distribution for simulate, a rival as a game, a choice in turn as a decision tree with vary). The round of M-AGENT-WEAK-FIXES with the server alone (forge-agent-trial, branch weak-server) is what judges it"
     how: "A Forge built from main after this item's merge on branch weak-server, the same five prompts, five or ten fresh Haiku 5.5 sessions"
     acceptance: "The round recorded in M-AGENT-WEAK-FIXES: how many runs simulate the ranges, play the rival and use decision-tree with vary, against the round of 2026-12-04"
     model: "Opus 5.5, medium: judging what weak agents left out"
+
+done:
+  - id: M-RELEASE-AFTER-RC41-WORDING
+    title: "Drop 'from the release after 10.0.0-rc.41' once that release is out"
+    why: "Filed 2026-12-05 by the manual lane. M-MCP-REFERENCE-DOCS, M-REST-CALCULATE-SCENARIO-DOCS, M-SERVERS-SURVIVE-PANIC and M-REST-EXPORT-INLINE-DOCS were written before their features were released, each with that phrase (docs/SESSIONS.md: a page names only what the newest release has)"
+    how: "After the release, git grep -n 'release after 10.0.0-rc.41' and remove the phrase from each sentence"
+    acceptance: "git grep finds the phrase nowhere outside the roadmap; make validate-docs passes"
+    model: "Sonnet 5.5, low: mechanical"
+    built: "2026-12-05. 10.0.0-rc.42 carries all four features: the phrase is gone from the README, docs/FEATURES.md, docs/MCP.md, docs/guide/ai.md, llms.txt and the skill"
+  - id: M-VALIDATE-VERBOSE-GONE
+    title: "docs/MCP.md no longer lists forge_validate's verbose"
+    why: "Filed 2026-12-05 by the features lane (F-WRITE-UP-REFUSAL-ALIKE): forge_validate's verbose argument did nothing and is removed (ADR-085, addendum of 2026-12-05); docs/MCP.md (line 135) still lists it. The same change makes a refused write-up over REST a 422 {success: false, error}, if a page of the guide shows that answer"
+    acceptance: "docs/MCP.md lists forge_validate's arguments as tools/list gives them, once the change is in a release"
+    model: "Sonnet 5.5, low: a line"
+    built: "2026-12-05. docs/MCP.md's forge_validate table has no verbose (released in 10.0.0-rc.42); no page of the guide shows a refused write-up's REST answer, so the 422 needed no change"
   - id: M-MCP-NO-BAK
     title: "docs/MCP.md says forge_edit and forge_calculate over MCP keep no .bak"
     why: "Filed 2026-12-05 by the features lane (F-MCP-CALC-BAK, ADR-051 addendum of 2026-12-05): the MCP tools and REST's /api/v1/calculate write a file in place with no .bak, since agents committed it; the command line keeps it. docs/MCP.md's forge_edit section says the files are written each kept as it was in a .bak next to it"
     acceptance: "docs/MCP.md's forge_edit (and forge_calculate, if it says) name no .bak over MCP; the pages about the command line (WORKFLOWS.md, FEATURES.md, the README) keep theirs"
     model: "Haiku 5.5, low: a sentence"
-
-done:
+    built: "2026-12-05. docs/MCP.md's forge_edit and forge_calculate, and docs/FEATURES.md's POST /api/v1/calculate, say the file is written in place with no .bak (released in 10.0.0-rc.42); the command line's pages keep theirs"
   - id: M-MCP-REFERENCE-DOCS
     title: "docs/MCP.md, the guide and the skill name forge_examples reference and the question models"
     why: "Filed 2026-12-05 by the features lane (F-MCP-REFERENCE, ADR-088). forge_examples name=reference serves the skill's references/yaml.md to an agent that has the server and not the skill, and forge examples lists the seven models of examples/questions/ (forge examples job-offer)"

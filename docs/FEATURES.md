@@ -410,7 +410,7 @@ Give `file_path` or `content`, not both. Include paths in inline content must be
                      "scalar_count": 3, "mismatches": [], "uncalculated": []}}}
 ```
 
-`POST /api/v1/calculate`: every formula; without `"dry_run": true` the values are written into the file (for `content`, returned as `calculated_content`). `"scenario": "name"` applies a scenario's overrides first, including one for a value in an included file, and its results are never written, whatever `dry_run` says (ADR-074): from the release after 10.0.0-rc.41 the answer then holds no `calculated_content` and says `Calculated under scenario <name>; nothing was written`.
+`POST /api/v1/calculate`: every formula; without `"dry_run": true` the values are written into the file, with no `.bak` (for `content`, returned as `calculated_content`). `"scenario": "name"` applies a scenario's overrides first, including one for a value in an included file, and its results are never written, whatever `dry_run` says (ADR-074): the answer then holds no `calculated_content` and says `Calculated under scenario <name>; nothing was written`.
 
 ```json
 {"file_path": "model.yaml", "dry_run": true}
@@ -439,7 +439,7 @@ Give `file_path` or `content`, not both. Include paths in inline content must be
                      "is_valid": true}}}
 ```
 
-`POST /api/v1/export`: a model to an Excel workbook. It names files, `yaml_path` and `excel_path`, on the machine that runs Forge. From the release after 10.0.0-rc.41, it takes the model's text as `content` (with `includes`) instead, as the other endpoints do, and with no `excel_path` answers the workbook as base64 in `excel_base64`; a request that names both files is answered as before.
+`POST /api/v1/export`: a model to an Excel workbook. It names files, `yaml_path` and `excel_path`, on the machine that runs Forge. It also takes the model's text as `content` (with `includes`) instead, as the other endpoints do, and with no `excel_path` answers the workbook as base64 in `excel_base64`; a request that names both files is answered as before.
 
 ```json
 {"yaml_path": "model.yaml", "excel_path": "model.xlsx"}
