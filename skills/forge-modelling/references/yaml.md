@@ -11,6 +11,15 @@ The rules every model keeps (step 2 of the skill):
 
 With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. Before a first model, `forge schema --summary` (`forge_schema` with `summary: true`) gives a format's sections and keys in about 2 KB; without it, the full JSON Schema. `forge_functions` gives the 204 functions.
 
+## Every part of the question
+
+Find each of these in the question before you choose a row of the table below. A question often has two of them, and each one left out gives a wrong answer, not a shorter one:
+
+- **An input given as a range or as chances** ("between 10% and 50%, most likely 28%", "worth nothing 60% of the time"): an `MC.` distribution and `forge simulate`. Never its likely value held fixed, nor a run at its low, its likely and its high value. Answer with the plan and how often it comes out well ("in 66 futures of 100").
+- **A rival who answers your move** (match a price cut, or start a price war): `forge game` too, with both sides' payoffs. A model of your side alone assumes the rival does nothing.
+- **A choice, then chance, then another choice** (refuse, perhaps a better offer, then trial): `forge decision-tree`, and `--vary node.branch` for the chance at which the choice changes, rather than scalars and `MAX`.
+- **How many to break even, with uncertain inputs**: `forge break-even` at the plan, then `forge simulate --seek` for the level that comes out well nine times in ten.
+
 ## Which model for which question
 
 | The question | Write | Run | `forge examples` | A full example, on GitHub |
