@@ -52,18 +52,20 @@ pub(super) fn mark(sheets: &mut [Sheet], refs: &ReverseRefs) {
                 one_at_a_time = true;
             }
         }
-        let own = reads_its_own_values(sheet, refs) && unique_labels(sheet);
+        let (height, _) = sheet.values.get_size();
+        let own = reads_as_scalars(sheet, refs, height);
         sheet.read_one_at_a_time = (one_at_a_time || own) && !as_a_table;
     }
 }
 
-/// Whether a formula in the sheet's second column reads that column as only
-/// scalars are read: a range of it, a cell of it fixed by `$`, or two of its
-/// rows at once.
-fn reads_its_own_values(sheet: &Sheet, refs: &ReverseRefs) -> bool {
-    let (height, _) = sheet.values.get_size();
+/// Whether a formula in the sheet's second column, in a row above `below`,
+/// reads that column as only scalars are read (a range of it, a cell of it
+/// fixed by `$`, or two of its rows at once), and no label is there twice.
+/// `layout::tidy` asks it of the rows above a total row: a budget's last
+/// row that adds up the amounts above it is one of its scalars.
+pub(super) fn reads_as_scalars(sheet: &Sheet, refs: &ReverseRefs, below: usize) -> bool {
     let values = sheet.letter(1);
-    (1..height)
+    let reads = (1..below)
         .filter_map(|row| sheet.formula(row, 1))
         .any(|formula| {
             let own: Vec<_> = refs
@@ -76,7 +78,8 @@ fn reads_its_own_values(sheet: &Sheet, refs: &ReverseRefs) -> bool {
                 .collect();
             own.iter().any(|read| read.range || read.fixed_row)
                 || own.iter().any(|read| read.row != own[0].row)
-        })
+        });
+    reads && unique_labels(sheet)
 }
 
 /// Whether no label of the first column is there twice: a column whose
@@ -351,5 +354,49 @@ mod tests {
                 "{formulas:?}"
             );
         }
+    }
+
+    /// A sum of the amounts as the last row is a scalar of the budget, not a
+    /// table's total; a range over a heading with no amount is not listed,
+    /// since Excel's `AVERAGE` leaves an empty cell out and Forge's list
+    /// would not
+    #[test]
+    fn a_budgets_last_sum_is_kept_and_a_range_lists_only_numbers() {
+        let mut book = Workbook::new();
+        let sheet = book.add_worksheet().set_name("Budget").unwrap();
+        let rows: [(&str, Option<f64>, Option<&str>); 7] = [
+            ("Income", Some(3000.0), None),
+            ("Expenses", None, None),
+            ("Rent", Some(1200.0), None),
+            ("Food", Some(400.0), None),
+            ("Rent share", None, Some("=B4/B2")),
+            ("Average", None, Some("=AVERAGE(B2:B5)")),
+            ("Spent", None, Some("=SUM(B4:B5)")),
+        ];
+        sheet.write_string(0, 0, "Item").unwrap();
+        sheet.write_string(0, 1, "Amount").unwrap();
+        for (row, (label, amount, formula)) in (1..).zip(rows) {
+            sheet.write_string(row, 0, label).unwrap();
+            if let Some(amount) = amount {
+                sheet.write_number(row, 1, amount).unwrap();
+            }
+            if let Some(formula) = formula {
+                sheet.write_formula(row, 1, formula).unwrap();
+            }
+        }
+        let (model, warnings) = import(book);
+        assert!(model.tables.is_empty());
+        assert_eq!(
+            model.scalars["budget.spent"].formula.as_deref(),
+            Some("=SUM(budget.rent, budget.food)")
+        );
+        assert_eq!(model.scalars["budget.average"].formula, None);
+        assert_eq!(
+            warnings,
+            [
+                "budget.average: imported as a value (a range over row 3, which does not hold a \
+              number): =AVERAGE(B2:B5)"
+            ]
+        );
     }
 }

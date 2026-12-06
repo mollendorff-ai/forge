@@ -42,6 +42,11 @@ pub enum SheetKind {
     /// main model reads them as `@{namespace}.{path}`.
     Scalars {
         rows: HashMap<u32, String>,
+        /// The Excel rows whose scalar a range does not list as an
+        /// aggregate's argument: its cell is not a number (empty, text, a
+        /// boolean, a date), which Excel's `SUM(B2:B5)` leaves out and Forge's
+        /// `SUM(a, b)` would not
+        unlisted: std::collections::HashSet<u32>,
         include: Option<String>,
     },
 }
@@ -336,6 +341,7 @@ impl ReverseRefs {
     pub fn total_to_forge(&self, formula: &str, sheet: &str) -> Result<String, String> {
         let scalar = SheetKind::Scalars {
             rows: HashMap::new(),
+            unlisted: std::collections::HashSet::new(),
             include: None,
         };
         self.translate_on(&scalar, formula, sheet, (0, false))
@@ -587,10 +593,10 @@ impl ReverseRefs {
             .get(target_name)
             .ok_or_else(|| format!("unknown sheet '{target_name}'"))?;
         let name = match (kind, last) {
-            (SheetKind::Scalars { rows, .. }, Some(last))
+            (SheetKind::Scalars { rows, unlisted, .. }, Some(last))
                 if listed && first.column == "B" && last.column == "B" =>
             {
-                Self::scalar_list(current, kind, rows, (first.row, last.row))?
+                Self::scalar_list(current, kind, (rows, unlisted), (first.row, last.row))?
             },
             _ => Self::name_for(current, kind, first, last, (row, above))?,
         };
@@ -615,14 +621,21 @@ impl ReverseRefs {
     /// A range of a scalar sheet's values, given whole to an aggregate
     /// (`SUM(B2:B5)`): the scalars of its rows, in order, as the aggregate's
     /// arguments (`SUM(budget.salary, budget.rent, ...)`). A row with no
-    /// scalar, a blank row, is left out, as Excel leaves out an empty cell.
+    /// scalar, a blank row, is left out, as Excel leaves out an empty cell;
+    /// a scalar whose cell is not a number cannot be.
     fn scalar_list(
         current: &SheetKind,
         kind: &SheetKind,
-        rows: &HashMap<u32, String>,
+        (rows, unlisted): (&HashMap<u32, String>, &std::collections::HashSet<u32>),
         (from, to): (u32, u32),
     ) -> Result<String, String> {
-        let names = (from.min(to)..=from.max(to))
+        let span = from.min(to)..=from.max(to);
+        if let Some(row) = span.clone().find(|row| unlisted.contains(row)) {
+            return Err(format!(
+                "a range over row {row}, which does not hold a number"
+            ));
+        }
+        let names = span
             .filter_map(|row| rows.get(&row).cloned())
             .map(|path| Self::scalar_seen(current, kind, path))
             .collect::<Result<Vec<_>, _>>()?;
@@ -833,6 +846,7 @@ mod tests {
             sheets.insert(
                 sheet,
                 SheetKind::Scalars {
+                    unlisted: std::collections::HashSet::new(),
                     rows,
                     include: None,
                 },
@@ -950,6 +964,7 @@ mod tests {
         back.sheets.insert(
             "costs.Scalars".to_string(),
             SheetKind::Scalars {
+                unlisted: std::collections::HashSet::new(),
                 rows: HashMap::from([
                     (2, "labour.wage".to_string()),
                     (3, "labour.loaded".to_string()),
@@ -1141,6 +1156,15 @@ mod tests {
         ] {
             assert_eq!(back.to_forge(formula, "v", 0).as_deref(), Ok(forge));
         }
+        // Row 3 holds text, or nothing, or a boolean
+        back.sheets.insert(
+            "b".to_string(),
+            SheetKind::Scalars {
+                rows: HashMap::from([(2, "b.x".to_string()), (3, "b.y".to_string())]),
+                unlisted: std::collections::HashSet::from([3]),
+                include: None,
+            },
+        );
         let outside = "reference to a scalar sheet outside the Value column";
         for (formula, error) in [
             ("=SUM('a'!B2:B3 + 1)", outside),
@@ -1150,6 +1174,10 @@ mod tests {
             ("=SUM('a'!B2:C3)", outside),
             ("=SUM('a'!A2:B3)", outside),
             ("=SUM('a'!B7:B9)", "no scalar in rows 7 to 9"),
+            (
+                "=SUM(b!B2:B3)",
+                "a range over row 3, which does not hold a number",
+            ),
         ] {
             assert_eq!(
                 back.to_forge(formula, "v", 0),
@@ -1161,6 +1189,7 @@ mod tests {
         back.sheets.insert(
             "inc.Scalars".to_string(),
             SheetKind::Scalars {
+                unlisted: std::collections::HashSet::new(),
                 rows: HashMap::from([(2, "x".to_string())]),
                 include: Some("inc".to_string()),
             },
@@ -1173,6 +1202,7 @@ mod tests {
         back.sheets.insert(
             "two.Scalars".to_string(),
             SheetKind::Scalars {
+                unlisted: std::collections::HashSet::new(),
                 rows: HashMap::new(),
                 include: Some("two".to_string()),
             },
@@ -1216,6 +1246,7 @@ mod tests {
                 (
                     "s".to_string(),
                     SheetKind::Scalars {
+                        unlisted: std::collections::HashSet::new(),
                         rows: HashMap::new(),
                         include: None,
                     },
@@ -1249,6 +1280,7 @@ mod tests {
             sheets: HashMap::from([(
                 "a".to_string(),
                 SheetKind::Scalars {
+                    unlisted: std::collections::HashSet::new(),
                     rows: HashMap::from([(2, "a.price".to_string())]),
                     include: None,
                 },

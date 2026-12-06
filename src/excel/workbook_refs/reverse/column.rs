@@ -111,6 +111,7 @@ mod tests {
         let refs = WorkbookRefs::new([("t", t, 3), ("u", u, 3)], ["s.n"]);
         let scalars = SheetKind::Scalars {
             rows: HashMap::from([(2, "s.n".to_string())]),
+            unlisted: std::collections::HashSet::new(),
             include: None,
         };
         let back = ReverseRefs {
