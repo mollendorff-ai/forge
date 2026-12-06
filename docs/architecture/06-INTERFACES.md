@@ -152,7 +152,9 @@ Forge Studio calculates nothing itself: every number on the page is an answer fr
 flowchart TB
     modeller(["<b>Modeller</b><br/>[Person]"]):::person
     subgraph pageb["Studio page [Container: HTML, JavaScript modules]"]
-        app["<b>Page</b><br/>[Component: studio/app.js, index.html]<br/>state, views, the grid,<br/>the YAML editor, events"]:::component
+        app["<b>Page</b><br/>[Component: studio/app.js, index.html]<br/>the six views' routing and layout,<br/>the YAML editor, storage, events"]:::component
+        state["<b>State</b><br/>[Component: studio/state.js]<br/>the page's state and what every view<br/>reads of it; the function list, the templates"]:::component
+        views["<b>Views</b><br/>[Component: answer.js, cards.js, edit.js, grid.js, analyze.js]<br/>the answer card, the Model view's cards,<br/>a formula edited, an element added or deleted,<br/>the grid, the Analyze view"]:::component
         cards["<b>Cards</b><br/>[Component: uncertain.js, games.js, gameedit.js, analyses.js,<br/>bayesscenario.js, insights.js, decision.js, drivers.js, templates.js]<br/>draw a tool's answer; call Forge through<br/>the call the page passes them"]:::component
         tools["<b>Tools view</b><br/>[Component: studio/tools.js]<br/>the MCP tools on the open files"]:::component
         link["<b>Links</b><br/>[Component: studio/link.js]<br/>a model after the # (ADR-080)"]:::component
@@ -175,6 +177,11 @@ flowchart TB
     app -- "loads its files, offline too<br/>[fetch, Cache API]" --> sw
     sw -- "fetches the page's files<br/>[HTTPS]" --> pages
     app -- "shows, passes call<br/>[in process]" --> cards & tools & link & guide & display
+    app -- "draws<br/>[in process]" --> views
+    views -- "reads, sets" --> state
+    app -- "reads, sets" --> state
+    views -- "edit, the Analyze tools<br/>(edit.js, analyze.js)" --> client
+    state -- "functions, templates" --> client
     app -- "keeps the open files" --> store
     app -- "call(tool, request)" --> client
     client -- "{id, tool, request}<br/>[postMessage]" --> worker
@@ -196,7 +203,7 @@ And one call, in time:
 
 ```mermaid
 sequenceDiagram
-    participant Page as studio/app.js
+    participant Page as studio/analyze.js
     participant F as studio/forge.js
     participant W as studio/worker.js
     participant Wasm as forge-wasm call()
@@ -216,7 +223,7 @@ sequenceDiagram
     F-->>Page: Promise resolved with result, or rejected with Forge's message
 ```
 
-- **One function.** `call(tool, request)` takes the tool's name and JSON text, and returns JSON text. `TOOLS` in `forge-wasm/src/lib.rs` lists them: the MCP tools' names without `forge_`, and two that are not MCP tools, `probability_seek` (MCP's `forge_simulate` with `seek`) and `report` (`report_core`, which Studio shows); `STUDIO_TOOLS` adds `model`, the parsed structure Studio draws its cards from, which reads the model with `parse_model` and no core.
+- **One function.** `call(tool, request)` takes the tool's name and JSON text, and returns JSON text. `TOOLS` in `forge-wasm/src/lib.rs` lists them: the MCP tools' names without `forge_`, and two that are not MCP tools, `probability_seek` (MCP's `forge_simulate` with `seek`) and `report` (`report_core`, which Studio shows); `STUDIO_TOOLS` adds `model`, the parsed structure Studio draws its cards from, which reads the model with `parse_model` and no core. Its `outputs` (the scalars `monte_carlo:` asks the simulation about) and `objective` (the scalar `decision:` chooses by) are the rows of the answer card the Model view opens on (`studio/answer.js`, ADR-077's addendum of 2026-12-06).
 - **The decision.** `simulate` takes the same `decision` argument (true unless false; a value that is not true or false is refused). Studio's ranges send `decision: false`, and its simulate card draws the figures (`studio/decision.js`).
 - **Files in memory, not on disk.** The request's `files` map (the main model and every file it includes, by the path written in `_includes`) is held in a thread-local for the length of the call (`src/parser/memory.rs`). `parse_model` and `read_model_text` read from it, so every core runs unchanged. Nothing is written back: Studio's changes to the YAML text are forge-wasm's `edit` (ADR-075) and calls `calculate` again.
 - **A worker.** A long simulation runs off the page's thread; `forge.js` matches answers to requests by `id`.

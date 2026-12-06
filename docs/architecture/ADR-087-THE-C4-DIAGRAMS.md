@@ -58,7 +58,7 @@ A container runs, or ships, on its own. Inside Forge's boundary:
 | Forge Studio page | HTML, JavaScript modules | `studio/*.js`, `studio/index.html` | a browser tab |
 | Forge worker | forge-wasm (WebAssembly) in a Web Worker | `studio/worker.js`, `forge-wasm/src/lib.rs` | a background thread of the tab |
 | Offline cache | a service worker | `studio/sw.js` | the browser, between visits |
-| Studio's storage | `localStorage` (store) | `studio/app.js` | the browser |
+| Studio's storage | `localStorage` (store) | `studio/app.js` (its modules keep none) | the browser |
 | Engine library | Rust crate `mollendorff-forge` | `src/` less the command line's, MCP's and REST's own code | compiled into the four Rust containers; on crates.io on its own |
 
 The three native containers are one binary: `run_from` starts the servers for `forge mcp` and `forge serve` (`starts_a_server`, `src/cli/run.rs`). The diagram says so on their boundary, as "one binary, `forge`", and draws them as three containers because each runs on its own, for a different user, over a different channel.
@@ -118,9 +118,11 @@ Studio page:
 
 | Component | Code | What it does |
 | --- | --- | --- |
-| Page | `studio/app.js`, `studio/index.html` | State, views (Model, Analyze, Tools, Files, the grid, the YAML editor) and events |
+| Page | `studio/app.js`, `studio/index.html` | The six views' routing and layout (Model, Analyze, Tools, Files, the grid, the YAML editor), storage and events |
+| State | `studio/state.js` | The page's state and what every view reads of it: a name's group and leaf, a value as Forge answered it, the function list and the templates |
+| Views | `answer.js`, `cards.js`, `edit.js`, `grid.js`, `analyze.js` | The answer card (ADR-077's addendum), the Model view's cards, a formula edited and an element added or deleted (Forge's `edit`), the grid, the Analyze view |
 | Forge client | `studio/forge.js` | The page's only way to a number: one promise per call to the worker |
-| Cards | `uncertain.js`, `games.js`, `gameedit.js`, `analyses.js`, `bayesscenario.js`, `insights.js`, `decision.js`, `drivers.js`, `templates.js` | Draw a tool's answer; call Forge through the `call` the page passes them (the page alone imports `forge.js`, and sends the edits) |
+| Cards | `uncertain.js`, `games.js`, `gameedit.js`, `analyses.js`, `bayesscenario.js`, `insights.js`, `decision.js`, `drivers.js`, `templates.js` | Draw a tool's answer; call Forge through the `call` the page passes them (of the page's modules, only `app.js`, `state.js`, `edit.js` and `analyze.js` import `forge.js`; `app.js` and `edit.js` send the edits) |
 | Tools view | `studio/tools.js` | The MCP tools, run on the open files with the same arguments |
 | Links | `studio/link.js` | A model after the `#` (ADR-080): read on load, written to share |
 | Guidance | `sets.js`, `help.js`, `suggest.js` | A set's questions, the help sheets, suggestions while typing |

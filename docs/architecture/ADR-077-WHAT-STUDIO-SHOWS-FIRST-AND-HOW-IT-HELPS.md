@@ -1,6 +1,6 @@
 # ADR-077: What Forge Studio Shows First, and How It Helps
 
-**Status:** Accepted (2026-11-22); built (2026-11-22), steps 1 to 5
+**Status:** Accepted (2026-11-22); built (2026-11-22), steps 1 to 5. An addendum of 2026-12-06: the Model view opens on an answer card (roadmap F-STUDIO-ANSWER-FIRST), built
 **Date:** 2026-11-22
 **Decided by:** the maintainer (2026-11-22), who found that the bagel's simulation and games are reached only through Files and that the page links to no documentation, and who chose the readers: people who use GitHub. The analysis and the measurements are Claude's
 **For:** roadmap S-SETS, S-ANALYSES and S-HELP. It extends ADR-056 and its 2026-11-14 addendum (the welcome card)
@@ -124,3 +124,13 @@ The tour parked on 2026-11-13 stays parked. The questions in decision 1 and the 
 3. `model` answers `analyses`. The questions, badges and strip (decision 1).
 4. The Model view of the four other analyses (decision 2).
 5. The "?" sheets, the function and key help, the links, and `studio/tests/help.mjs` (decisions 3 and 4).
+
+## Addendum (2026-12-06): the Model view opens on the answer
+
+Decision 2 gave every model a Model view, but a calculation's opened on its inputs: a person who tapped a set's question read the assumptions first and scrolled for the number the question asked (roadmap F-STUDIO-ANSWER-FIRST). The Model view now opens on an answer card, above the groups, drawn by `studio/answer.js`. Its rows, in order, each once:
+
+1. the scalar `decision:` chooses by (its objective);
+2. each output `monte_carlo:` asks the simulation about that is a scalar (a table's column is not), in the file's order;
+3. with neither, the main file's last group that holds a result, its results in the file's order.
+
+Which results those are is Forge's to say, not the page's: `model` grows by two fields, `outputs` (each output's scalar path and the name the simulation keys its range by) and `objective` (the objective's scalar path, or null), both resolved by the engine as `forge simulate` resolves them (`structure` in `forge-wasm/src/lib.rs`). The third rule needs no field: it reads the scalars `model` already answers. Each row shows the number on that scalar's card, with the simulation's range under it when there is one, and taps through to the card, so the answer is never a number of its own. This keeps the consequence that the page derives no number; `model` now grows by three fields in all.
