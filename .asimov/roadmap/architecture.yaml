@@ -9,9 +9,50 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-DISTRIBUTION-VIEW
+    title: "A page on how a release reaches each channel"
+    why: "Found 2026-12-06 in the same review: from a tag to the build matrix, checksums.txt, attestations, the SBOM, crates.io, Homebrew, install.sh and forge update, the Pages deploy of Studio, the MCP Registry and the plugins' versions, the path is spread over MAINTAINING.md, SECURITY.md and page 07, with no one diagram (C4 deployment view)"
+    acceptance: "A page in docs/architecture/ with a deployment diagram and a table of channel, workflow job, what is published and how a user checks it; the README's page table and reading order name it"
+    model: "Sonnet 5.5, medium: facts gathered from release.yml, pages.yml and MAINTAINING.md"
+  - id: A-SECURITY-VIEW
+    title: "A page on the trust boundaries of every way in"
+    why: "Found 2026-12-06 in the same review: page 08 covers forge serve alone and SECURITY.md the reporting and the folder limit. No page draws, for the command line, MCP, REST and Studio, what each trusts and what can attack it: an agent with a prompt injected naming files, a hostile model (nesting, huge ranges, includes leaving the folder), a hostile .xlsx on import, a Studio link carrying a model after the hash, the supply chain (cargo-deny, Dependabot, Scorecard, CodeQL, attestations)"
+    acceptance: "A page with a diagram of the boundaries and a table of threat, way in, what stops it (the code or check that does) and what is left to the user; findings of a gap are filed for the lane that owns them"
+    model: "Opus 5.5, high: it must be right about real boundaries"
+  - id: A-LIMITS-VIEW
+    title: "A page on the limits and what they cost"
+    why: "Found 2026-12-06 in the same review: no page says how big a model can be or how long a call takes. The limits are spread out: the formula nesting limit (128), Monte Carlo's draws, the WebAssembly budget (ADR-070), the MCP tool list's ceiling, what a panic ends (ADR-089), timeouts and body sizes of forge serve"
+    acceptance: "A page with each limit, where the code enforces it, what a user meets past it, and measured times of calculate and simulate on the examples (with the command that measures them)"
+    model: "Opus 5.5, medium: each limit traced to its code"
+  - id: A-CROSSCUTTING-VIEW
+    title: "A page on the ideas that hold across every part"
+    why: "Found 2026-12-06 in the same review: page 00's Principles table names them in a line each, but determinism, refusing rather than guessing, a receipt for every number (ADR-085), how two numbers compare (ADR-065), Unicode names, one engine behind four ways in, and holding no state are explained page by page, never with how each part keeps them and which check holds them"
+    acceptance: "A page with each idea, the parts that keep it, the ADRs and the check that fails when it breaks; page 00's Principles table links to it"
+    model: "Opus 5.5, medium: many ADRs joined, with judgment"
+  - id: A-USER-PATHS-VIEW
+    title: "A page on the paths users take through the system"
+    why: "Found 2026-12-06 in the same review: page 00 names four kinds of user but no page follows one through the containers: an agent that finds Forge (skill, plugin, registry, llms.txt), installs it, writes a model, calculates and checks its write-up; a modeller from Excel to import, git, calculate and export; a person who opens a Studio link offline and shares one"
+    acceptance: "A page with a sequence diagram per path, each step naming the container and the guide page that teaches it"
+    model: "Sonnet 5.5, medium: from the guide and the agent trials"
+  - id: A-RISKS-REGISTER
+    title: "A record of the known risks and debt"
+    why: "Found 2026-12-06 in the same review: what is known and not fixed is spread over roadmaps, SESSIONS.md and pages: --root is not a sandbox, the macOS runner shortage, the VS Code job's 429s, the duplicate crates allowed for jsonschema (ADR-072), the plugin directory's review"
+    acceptance: "A page listing each risk, its effect, the lane or item that owns it and the date it was last read; a check or the release's checklist reads it"
+    model: "Sonnet 5.5, low: items gathered"
+  - id: A-ADR-MAP
+    title: "The ADR index grouped by subject, with what replaced what"
+    why: "Found 2026-12-06 in the same review: 89 ADRs in one table by number; a reader cannot see the decisions on the model format, the engine, Excel, the analyses, the ways in, Studio, testing or distribution together, nor which replaced which"
+    acceptance: "The index has a view by subject and a line for each ADR superseded or amended, naming the one after it; the check of the index (architecture_docs.rs) still passes"
+    model: "Sonnet 5.5, low: sorting"
 
 done:
+  - id: A-CONTEXT-COMPLETE
+    title: "Page 00's system context and repository map name every outside system and folder"
+    why: "Found 2026-12-06 in a review of the pages, asked by the maintainer: the level-1 diagram has GitHub Releases, GitHub Pages and crates.io, but not the Claude Code marketplace and its two plugins (.claude-plugin/marketplace.json, skills/, plugins/mollendorff-forge-mcp/, ADR-086), the official MCP Registry (server.json), the Homebrew tap (Formula/, this repository), the schema and llms.txt read from raw.githubusercontent.com, Context7 (context7.json), the VS Code extension, nor the engines the suites check against (Gnumeric, LibreOffice, R, Gambit). The repository map leaves out skills/, plugins/, .claude-plugin/, Formula/ and scripts/. MAINTAINING.md names skills/.claude-plugin/plugin.json among the files that write the version but not plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json, which metadata.rs holds to Cargo.toml too"
+    acceptance: "The diagram and its prose name each; the map's diagram and table name each folder; MAINTAINING.md and page 07's metadata.rs row name the second manifest, and roles.rs checks it"
+    model: "Sonnet 5.5, low: boxes and rows on pages that exist"
+    built: "2026-12-06: page 00's context diagram adds the repository on GitHub (install.sh, the schema, llms.txt, the marketplace and plugins, the Homebrew tap), the MCP Registry, Context7, VS Code with the extension and the reference engines (CI only), with a paragraph on how agents and users find Forge; the repository map adds skills/, plugins/ and .claude-plugin/, Formula/, scripts/ and the root files. MAINTAINING.md and page 07 name plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json and roles.rs checks it. The stray root file json filed for the engine lane (E-STRAY-JSON-FILE)"
   - id: A-IMPORT-LABEL-SHEETS
     title: "Page 05 says which sheets forge import reads as scalars since E-IMPORT-LABEL-VALUE"
     why: "Filed 2026-12-06 by the engine lane (E-IMPORT-LABEL-VALUE): docs/architecture/05-EXCEL-INTEGRATION.md:108 names a Name, Value header and a sheet that other sheets read one cell at a time. A sheet whose own formulas read its values as only scalars are read (a range of them, a cell fixed by $, two rows at once) is one too, unless its labels repeat (cells_read.rs); and a range of scalars given whole to SUM, PRODUCT, AVERAGE, MIN, MAX, COUNT or MEDIAN is read as those scalars listed (workbook_refs/reverse.rs)"
