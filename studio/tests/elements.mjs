@@ -156,6 +156,19 @@ const want = gone.join("\n");
 if (msg) fail(`year.first_year_return was not deleted: ${msg}`);
 else if ((await filesOf(page, bagel))["bagel.yaml"] !== want) fail("deleting year.first_year_return changed more than its lines");
 else deleted++;
+// A name as a person writes it: the page shows the name Forge will take, and adds that
+await page.click('[data-add="assumptions"]');
+await page.locator('[data-addslot="assumptions"] [data-aname]').fill("Current salary");
+const shownName = await page.textContent('[data-addslot="assumptions"] [data-aprev]');
+if (shownName !== "Will be added as current_salary") fail(`'Current salary' shows "${shownName}"`);
+await page.click('[data-addslot="assumptions"] [data-acancel]');
+for (const [typed, name] of [["Current salary", "current_salary"], ["Coût unitaire", "coût_unitaire"]]) {
+  msg = await add(page, "assumptions", "input", typed, "72,000");
+  const text = (await filesOf(page, bagel))["bagel.yaml"];
+  if (msg) fail(`'${typed}' was refused: ${msg}`);
+  else if (!new RegExp(`^  ${name}:`, "mu").test(text)) fail(`'${typed}' did not add ${name}`);
+  else added++;
+}
 await page.close();
 
 await browser.close();

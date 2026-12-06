@@ -14,12 +14,6 @@ backlog:
     title: "A hosted Forge MCP endpoint, which a chat with nothing installed adds by its URL"
     why: "Decided by the maintainer 2026-12-05: not now, since no one pays for hosting. The transport alone gains no agent: every client the guide names (Claude Code and its plugin, Claude Desktop, Cursor, Codex, Gemini CLI, Copilot) starts forge mcp over standard input and output. The clients that need HTTP are hosted ones (claude.ai and Claude on a phone with custom connectors, ChatGPT's connectors, agents built on the API), and they need a public URL that someone runs and pays for. Until then a chat with a code sandbox runs the command line from one prompt, claude.ai with code execution takes the skill, and a chat with nothing gets a Studio link (docs/guide/ai.md)"
     how: "Only once someone will host it: an ADR first, saying where it runs and who pays; MCP's streamable HTTP transport (the older HTTP and SSE transport is deprecated); every tool inline, with no file_path and no folder; limits on each request (a simulation's iterations, a model's size, time); OAuth for claude.ai's connectors or no sign-in; and that every model leaves the user's device, which ADR-055 refused for Studio. Then the server"
-  - id: F-STUDIO-EMPTY-GAMES
-    title: "A model with no games shows no game form above its inputs"
-    why: "Found 2026-12-06 by the engine lane's Studio trial: every model with no games (the bagel plan, the starter, an imported workbook) shows 'games NONE YET' and an Add a game form before its first input, on a phone the second thing after the scenarios. It is the first card a newcomer meets, and it is about a feature their model does not use"
-    how: "Show the games heading only when the model has a game; offer Add a game from the page's Add (or at the end of the cards)"
-    acceptance: "?example=bagel shows no games heading; a game can still be added; studio/tests/gameedit.mjs passes"
-    model: "Sonnet 5.5, low: a section moved"
   - id: F-STUDIO-THRESHOLD
     title: "Studio asks the chance that a result passes a figure"
     why: "Found 2026-12-06 by the engine lane's Studio trial: after Make uncertain on the starter's units_per_month, the simulation gives P5, mean and P95 of profit, but 'what is the chance profit is below 0?' cannot be asked: Analyze's simulation has no field for it, and a chance is shown only when the YAML already has monte_carlo thresholds (git grep threshold studio/ finds none in simulate). It is the question lesson 5 of the guide is about"
@@ -32,12 +26,6 @@ backlog:
     how: "Studio drops the prefixes edit adds (Validation error, the op and path, Forge refuses the model with this change, Formula evaluation error), shows the failed formula's message first, and the 'Not calculated' names as a list folded under it. A delete refused because others use the name says which formulas, with a link to each card"
     acceptance: "The delete above shows 'months.revenue uses price_per_dozen' in its first line; the typo =profit / reveune shows Did you mean 'revenue'? in its first line; studio/tests checks both"
     model: "Sonnet 5.5, medium: text from the engine's messages, kept close to them"
-  - id: F-STUDIO-NAME-FIX
-    title: "Studio's Add turns 'Current salary' into current_salary"
-    why: "Found 2026-12-06 by the engine lane's Studio trial: Add with the name 'Current salary' is refused ('Current salary is not a name: a letter or _, then letters, digits and _'), and nothing offers the name that would be taken. A person writes names with spaces and capitals; a number with a comma ('72,000') is already taken as 72000"
-    how: "Below the name field, as it is typed, the name Forge will use (lower case, spaces and dashes to _, other characters dropped); Check and add uses it. Unicode letters stay (hypothèses.coût_unitaire)"
-    acceptance: "'Current salary' adds current_salary; 'Coût unitaire' adds coût_unitaire; a test of both"
-    model: "Sonnet 5.5, low: one rule and its test"
   - id: F-STUDIO-WORDS
     title: "Studio says what a person needs, not the command that does it"
     why: "Found 2026-12-06 by the engine lane's Studio trial: the banner of an uncertain model says the ranges come 'from forge simulate with the model's runs and seed'; Analyze's headings are FORGE INSIGHTS, FORGE GOAL-SEEK · BREAK-EVEN, FORGE SIMULATE · LATIN HYPERCUBE, FORGE VARIANCE; a constant result of an uncertain model shows a range P5 200, mean 200, P95 200. And Make uncertain moves the input's card below the inputs still fixed, though its line in the YAML stays where it was"
@@ -64,6 +52,20 @@ backlog:
     acceptance: "With as many slow calculations as cores running, /health answers at once (a test with a model that waits); a 3 MB body gets 413 with the envelope; page 08's and page 13's lines change with it"
     model: "Sonnet 5.5, medium: five handlers and a rejection, with tests"
 done:
+  - id: F-STUDIO-NAME-FIX
+    title: "Studio's Add turns 'Current salary' into current_salary"
+    why: "Found 2026-12-06 by the engine lane's Studio trial: Add with the name 'Current salary' is refused ('Current salary is not a name: a letter or _, then letters, digits and _'), and nothing offers the name that would be taken. A person writes names with spaces and capitals; a number with a comma ('72,000') is already taken as 72000"
+    how: "Below the name field, as it is typed, the name Forge will use (lower case, spaces and dashes to _, other characters dropped); Check and add uses it. Unicode letters stay (hypothèses.coût_unitaire)"
+    acceptance: "'Current salary' adds current_salary; 'Coût unitaire' adds coût_unitaire; a test of both"
+    model: "Sonnet 5.5, low: one rule and its test"
+    built: "2026-12-06. Below the name field of Add, as it is typed, 'Will be added as current_salary' when the name Forge will take differs from what was typed (edit.js nameFor: lower case, runs of spaces and dashes to _, other characters dropped, letters and digits of any script kept); Check and add uses it. studio/tests/elements.mjs adds 'Current salary' (current_salary) and 'Coût unitaire' (coût_unitaire) on the bagel and reads the preview"
+  - id: F-STUDIO-EMPTY-GAMES
+    title: "A model with no games shows no game form above its inputs"
+    why: "Found 2026-12-06 by the engine lane's Studio trial: every model with no games (the bagel plan, the starter, an imported workbook) shows 'games NONE YET' and an Add a game form before its first input, on a phone the second thing after the scenarios. It is the first card a newcomer meets, and it is about a feature their model does not use"
+    how: "Show the games heading only when the model has a game; offer Add a game from the page's Add (or at the end of the cards)"
+    acceptance: "?example=bagel shows no games heading; a game can still be added; studio/tests/gameedit.mjs passes"
+    model: "Sonnet 5.5, low: a section moved"
+    built: "2026-12-06. A model with no game shows no games heading: Add a game is a folded line, 'add a game', after the last card (cards.js addGameFold, open or shut kept in S.open as 'addgame'); a model with a game keeps its heading, cards and form as before. studio/tests/templates.mjs checks the bagel has no #games and the fold is shut at first, then opens it to add each template"
   - id: F-STUDIO-ANSWER-FIRST
     title: "Studio shows the answer before the inputs"
     why: "Found 2026-12-06 by the engine lane's Studio trial (a 390 px phone, a 1440 px screen). The welcome card asks 'Will the first year make money?', and after a tap the answer, year.profit 786.32, is about three screens down: under the model strip, the scenarios, an empty game form and eleven input cards. On a wide screen it is out of view too. A person who opened a question sees inputs, not the answer"
