@@ -57,6 +57,12 @@ backlog:
     how: "Drop those two sentences from the bullet 'A failed job is re-run only when the rest of its run has finished'; the macOS part stays"
     acceptance: "git grep -n 429 docs/SESSIONS.md finds nothing about the VS Code job"
     model: "Haiku 5.5, low: two sentences removed"
+  - id: E-EXPORT-IMPORT-TARGETS
+    title: "forge_export writes only a workbook's name, and forge_import does not write over a file that is not a model"
+    why: "Found 2026-12-06 by the architecture lane (A-SECURITY-VIEW): inside --root, POST /api/v1/export with excel_path notes.txt replaced that text file with a workbook, and POST /api/v1/import wrote its YAML over an existing model (costs.yaml) without a word; forge_export and forge_import over MCP take the same paths. An agent, or a prompt injected into one, can so overwrite any file in the folder forge mcp starts in, source files included"
+    how: "Refuse an excel_path that does not end in .xlsx, and a yaml_path that does not end in .yaml or .yml, over MCP and REST (the command line may keep its own rules); decide whether an existing file is refused unless the request says to replace it, and record the decision in an ADR if it changes a tool's request"
+    acceptance: "Over MCP and REST, export writes only a .xlsx path and import only a .yaml or .yml path; tests show the refusal of notes.txt; page 12's row changes with it"
+    model: "Sonnet 5.5, medium: a check on two paths, with its tests"
 done:
   - id: E-DID-YOU-MEAN-COLUMNS
     title: "An unknown column or table offers the name that is there"

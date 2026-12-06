@@ -159,6 +159,8 @@ flowchart TB
 
 The token holds for every path under `/api/`, the tools' and the OpenAPI document's included; `/`, `/health` and `/version` answer without it (`guard` in `src/api/server.rs`). A request with an `Origin` header of another origin than the server's own, that `--cors-origin` does not list, is refused on every path (`listed_origin` in `src/api/server.rs`); a page served from the API's own host and port, by a proxy in front of it, needs no listing, and a page that rebinds its name to this machine meets the `Host` check instead. Without it, a page of another site could still reach the tool routes, which read their body whatever its `Content-Type`, with a `text/plain` request that a browser sends without asking first. `--root` holds for every endpoint that names a file. It limits what requests name; it is not a sandbox (a process that can change links inside the root while a request runs can get around it, as `src/path_root.rs` says).
 
+[12 - Security](12-SECURITY.md) has every way in, what each trusts, and what stops each threat.
+
 ## Running and tests
 
 `run_api_server` binds, serves until Ctrl+C or SIGTERM, and shuts down gracefully. Its tests run in-process: `build_router` is exercised with axum's `oneshot` for the endpoints and every refusal of the guard and of `ApiConfig::check` (a few older tests, the `404` one among them, build a router of one route), and a few tests serve on a free port until told to stop, by Ctrl+C and SIGTERM too, so the whole server is covered without a separate process.

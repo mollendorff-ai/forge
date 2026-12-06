@@ -10,11 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-SECURITY-VIEW
-    title: "A page on the trust boundaries of every way in"
-    why: "Found 2026-12-06 in the same review: page 08 covers forge serve alone and SECURITY.md the reporting and the folder limit. No page draws, for the command line, MCP, REST and Studio, what each trusts and what can attack it: an agent with a prompt injected naming files, a hostile model (nesting, huge ranges, includes leaving the folder), a hostile .xlsx on import, a Studio link carrying a model after the hash, the supply chain (cargo-deny, Dependabot, Scorecard, CodeQL, attestations)"
-    acceptance: "A page with a diagram of the boundaries and a table of threat, way in, what stops it (the code or check that does) and what is left to the user; findings of a gap are filed for the lane that owns them"
-    model: "Opus 5.5, high: it must be right about real boundaries"
   - id: A-LIMITS-VIEW
     title: "A page on the limits and what they cost"
     why: "Found 2026-12-06 in the same review: no page says how big a model can be or how long a call takes. The limits are spread out: the formula nesting limit (128), Monte Carlo's draws, the WebAssembly budget (ADR-070), the MCP tool list's ceiling, what a panic ends (ADR-089), timeouts and body sizes of forge serve"
@@ -48,6 +43,12 @@ backlog:
     model: "Haiku 5.5, low: names in a diagram and a table"
 
 done:
+  - id: A-SECURITY-VIEW
+    title: "A page on the trust boundaries of every way in"
+    why: "Found 2026-12-06 in the same review: page 08 covers forge serve alone and SECURITY.md the reporting and the folder limit. No page draws, for the command line, MCP, REST and Studio, what each trusts and what can attack it: an agent with a prompt injected naming files, a hostile model (nesting, huge ranges, includes leaving the folder), a hostile .xlsx on import, a Studio link carrying a model after the hash, the supply chain (cargo-deny, Dependabot, Scorecard, CodeQL, attestations)"
+    acceptance: "A page with a diagram of the boundaries and a table of threat, way in, what stops it (the code or check that does) and what is left to the user; findings of a gap are filed for the lane that owns them"
+    model: "Opus 5.5, high: it must be right about real boundaries"
+    built: "2026-12-06: docs/architecture/12-SECURITY.md: a C4 diagram of the four ways in with what each must not trust and the check on each arrow; what each way in trusts and can reach; a table of nineteen threats with the way in, what stops it (the code or check) and what is left to the user, each boundary read in the code and the doubtful ones tried against a built forge (inline includes, YAML aliases, nesting, SEQUENCE and REPT, a 10 MB workbook, a cross-site request, export over a file); the supply chain from a pull request to the machine; the supply chain uses cargo audit, not cargo-deny as this item said. Two gaps: a page in the browser could reach forge serve's tool routes with a text/plain body (forge_edit wrote a model that way), fixed before this page was published, with the maintainer's leave, in #638 (listed_origin refuses an Origin neither the server's own nor listed; M-CORS-ORIGIN-HELP filed for the manual lane); and export and import write over any file inside the root, filed as E-EXPORT-IMPORT-TARGETS for the engine lane. The index and page 00 link it"
   - id: A-DISTRIBUTION-VIEW
     title: "A page on how a release reaches each channel"
     why: "Found 2026-12-06 in the same review: from a tag to the build matrix, checksums.txt, attestations, the SBOM, crates.io, Homebrew, install.sh and forge update, the Pages deploy of Studio, the MCP Registry and the plugins' versions, the path is spread over MAINTAINING.md, SECURITY.md and page 07, with no one diagram (C4 deployment view)"
