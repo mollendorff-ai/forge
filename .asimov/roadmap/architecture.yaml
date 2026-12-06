@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-IMPORT-LABEL-SHEETS
+    title: "Page 05 says which sheets forge import reads as scalars since E-IMPORT-LABEL-VALUE"
+    why: "Filed 2026-12-06 by the engine lane (E-IMPORT-LABEL-VALUE): docs/architecture/05-EXCEL-INTEGRATION.md:108 names a Name, Value header and a sheet that other sheets read one cell at a time. A sheet whose own formulas read its values as only scalars are read (a range of them, a cell fixed by $, two rows at once) is one too, unless its labels repeat (cells_read.rs); and a range of scalars given whole to SUM, PRODUCT, AVERAGE, MIN, MAX, COUNT or MEDIAN is read as those scalars listed (workbook_refs/reverse.rs)"
+    acceptance: "Page 05's paragraph names both"
+    model: "Sonnet 5.5, low: a paragraph"
 
 done:
   - id: A-REST-EXPORT-INLINE

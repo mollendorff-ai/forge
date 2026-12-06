@@ -50,6 +50,13 @@ backlog:
     acceptance: "The round recorded in M-AGENT-WEAK-FIXES: how many runs simulate the ranges, play the rival and use decision-tree with vary, against the round of 2026-12-04"
     model: "Opus 5.5, medium: judging what weak agents left out"
 
+  - id: M-IMPORT-HELP-LABEL-SHEETS
+    title: "forge import --help says which sheets of labels are read as scalars"
+    why: "Filed 2026-12-06 by the engine lane (E-IMPORT-LABEL-VALUE): --help (src/cli/args.rs, and docs/cli/README.md) says only a header of Name, Value makes a scalar group. A sheet of labels whose values other sheets read one cell at a time was already one, and now so is a sheet whose own formulas read its values as scalars (=SUM(B2:B5), =B8*B6), whatever its header: a budget headed Item, Amount imports as budget.salary ... budget.spend"
+    how: "One line under 'A sheet whose header is Name, Value', then make docs-cli; a guide page that shows forge import may show a budget"
+    acceptance: "--help and docs/cli/README.md name the sheet of labels whose formulas read its values"
+    model: "Sonnet 5.5, low: a line of --help"
+
 done:
   - id: M-AGENT-COLD-SEARCH
     title: "Asked cold, with web search and nothing installed, does an agent find Forge now?"
