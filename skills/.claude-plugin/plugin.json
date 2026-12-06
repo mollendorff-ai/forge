@@ -31,8 +31,12 @@
     "hosts": [
       "raw.githubusercontent.com",
       "github.com",
+      "api.github.com",
       "release-assets.githubusercontent.com",
-      "forge.mollendorff.ai"
+      "objects.githubusercontent.com",
+      "crates.io",
+      "index.crates.io",
+      "static.crates.io"
     ]
   }
 }

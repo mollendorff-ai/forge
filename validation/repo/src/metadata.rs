@@ -128,14 +128,24 @@ mod tests {
         assert_eq!(manifest["mcpServers"]["forge"]["command"], "forge");
         assert_eq!(manifest["mcpServers"]["forge"]["args"][0], "mcp");
         assert!(!crate::root().join(".mcp.json").exists());
-        // the plugin's folder holds the skill, its manifest and its icon only
-        let mut folder: Vec<String> = std::fs::read_dir(crate::root().join("skills"))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
-        folder.sort();
-        assert_eq!(folder, [".claude-plugin", "forge-modelling"]);
+        // the plugin's folder holds the skill, its manifest and its icon only,
+        // as git tracks them (an untracked file of an editor is no part of it)
+        let tracked = std::process::Command::new("git")
+            .args(["ls-files", "skills"])
+            .current_dir(crate::root())
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default();
+        let files: Vec<&str> = tracked.lines().collect();
+        assert!(files.contains(&"skills/.claude-plugin/plugin.json"));
+        assert!(files.contains(&"skills/forge-modelling/SKILL.md"));
+        assert!(
+            files
+                .iter()
+                .all(|f| f.starts_with("skills/forge-modelling/")
+                    || *f == "skills/.claude-plugin/plugin.json"
+                    || *f == "skills/.claude-plugin/icon.png"),
+            "skills/ holds more than the plugin: {files:?}"
+        );
     }
 }
