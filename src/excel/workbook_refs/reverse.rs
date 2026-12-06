@@ -239,7 +239,7 @@ fn excel_tokens(formula: &str) -> Result<Vec<XlToken>, String> {
                     i += 1;
                 }
             },
-            '+' | '-' | '*' | '/' | '^' | '&' | '=' => {
+            '+' | '-' | '*' | '/' | '^' | '&' | '=' | '%' => {
                 tokens.push(XlToken::Operator(c.to_string()));
                 i += 1;
             },
@@ -471,7 +471,7 @@ impl ReverseRefs {
                     )?);
                 },
                 XlToken::Operator(op) => {
-                    if after_value {
+                    if after_value && op != "%" {
                         let _ = write!(out, " {op} ");
                     } else {
                         out.push_str(op);
@@ -491,7 +491,7 @@ impl ReverseRefs {
                     | XlToken::Local(_)
                     | XlToken::Reference(..)
                     | XlToken::Close
-            );
+            ) || matches!(token, XlToken::Operator(op) if op == "%");
         }
         // What `forge export` writes for Forge's ROW()
         let out = out.replace("((ROW() + 1) - 1)", "ROW()");
@@ -884,6 +884,8 @@ mod tests {
             "=-rev + 1.5",
             "=MATCH(rev, q.x, 0)",
             "=rev * tax",
+            "=rev * 10% - (q.x + 1)%",
+            "=-50% ^ 2",
         ] {
             let xl = refs
                 .to_excel(f, Context::Row { table: "p", row: 2 })
@@ -1023,7 +1025,7 @@ mod tests {
             ("=\"abc", "missing closing \""),
             ("='p", "missing closing '"),
             ("='p' + 1", "quoted name without '!'"),
-            ("=1 % 2", "unsupported character '%'"),
+            ("=1 ~ 2", "unsupported character '~'"),
             ("=p!1", "sheet name not followed by a cell"),
             ("=p!", "sheet name not followed by a cell"),
             ("=1, 2", "a comma outside a call"),

@@ -56,9 +56,14 @@ flowchart TB
 
     files[("<b>Model files</b><br/>[External: a git working tree]<br/>YAML models, Markdown write-ups,<br/>.xlsx workbooks")]:::external
     sheet["<b>Spreadsheet</b><br/>[External: Excel, LibreOffice, ...]<br/>opens what Forge exports,<br/>gives what it imports"]:::external
-    releases["<b>GitHub Releases</b><br/>[External]<br/>the binaries, install.sh"]:::external
+    releases["<b>GitHub Releases</b><br/>[External]<br/>the binaries, checksums.txt"]:::external
     pages["<b>GitHub Pages</b><br/>[External]<br/>Forge Studio, forge.mollendorff.ai"]:::external
     crates["<b>crates.io</b><br/>[External]<br/>the crate mollendorff-forge"]:::external
+    raw["<b>The repository on GitHub</b><br/>[External: mollendorff-ai/forge]<br/>install.sh, the schema, llms.txt and its pages,<br/>the Claude Code marketplace and plugins,<br/>the Homebrew tap"]:::external
+    registry["<b>MCP Registry</b><br/>[External]<br/>the entry of forge mcp (server.json)"]:::external
+    context7["<b>Context7</b><br/>[External]<br/>the docs indexed for agents (context7.json)"]:::external
+    editor["<b>VS Code</b><br/>[External]<br/>with the extension of editors/vscode/:<br/>formula colours, the schema"]:::external
+    engines["<b>Reference engines</b><br/>[External: Gnumeric, LibreOffice, R, Gambit, ...]<br/>in CI only: give the answers Forge is checked against"]:::external
 
     modeller -- "runs commands, opens Studio<br/>[terminal, browser]" --> forge
     agent -- "calls tools, runs commands<br/>[MCP over stdio, shell]" --> forge
@@ -67,9 +72,16 @@ flowchart TB
     forge -- "reads models, writes results<br/>[file system]" --> files
     forge -- "exports, imports<br/>[.xlsx]" --> sheet
     forge -- "forge update asks for a release<br/>[HTTPS]" --> releases
-    modeller -- "installs forge<br/>[HTTPS]" --> releases
+    modeller -- "install.sh and brew fetch forge<br/>[HTTPS]" --> releases
     modeller -- "loads Studio<br/>[HTTPS]" --> pages
     dev -- "adds the crate<br/>[cargo]" --> crates
+    agent -- "installs the skill and server, reads the docs<br/>[Claude Code plugin, HTTPS]" --> raw
+    agent -- "finds forge mcp<br/>[its client, HTTPS]" --> registry
+    agent -- "looks up the docs<br/>[MCP, HTTPS]" --> context7
+    modeller -- "runs install.sh, brew install<br/>[HTTPS, git]" --> raw
+    modeller -- "edits models<br/>[editor]" --> editor
+    editor -- "fetches the schema<br/>[HTTPS]" --> raw
+    engines -. "the same cases, answered<br/>[CI: validation/]" .-> forge
     classDef person fill:#08427b,stroke:#052e56,color:#fff
     classDef system fill:#1168bd,stroke:#0b4884,color:#fff
     classDef container fill:#438dd5,stroke:#2e6295,color:#fff
@@ -77,6 +89,8 @@ flowchart TB
     classDef external fill:#999999,stroke:#6b6b6b,color:#fff
     classDef boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
+
+The top row is how Forge is used, the rest how it is found and installed. An agent meets Forge through what it reads: the skill, which the Claude Code plugin `mollendorff-forge` installs (`skills/`), the MCP server, which the plugin `mollendorff-forge-mcp` declares (`plugins/mollendorff-forge-mcp/`, both listed in `.claude-plugin/marketplace.json`, ADR-086) and the MCP Registry lists (`server.json`), and the pages `llms.txt` and Context7 point it to. None of them carries the binary: each says to install it (ADR-086). This repository is also the Homebrew tap (`Formula/forge.rb`, written by the release). The VS Code extension is built from `editors/vscode/` and installed from its `.vsix`; it is not on the Marketplace. The reference engines run only in CI, never beside a user's Forge ([07](07-TESTING-ARCHITECTURE.md)).
 
 Forge holds no state of its own: no database, no account, no server-side session. Everything it knows is in the model files it is given, and everything it works out is either printed, returned as JSON, or written back into those files. Studio keeps the files a person opens in their own browser.
 
@@ -161,10 +175,17 @@ flowchart LR
         examples["examples/<br/>models, also built into the binary"]
         editors["editors/vscode/<br/>syntax and schema for VS Code"]
     end
+    subgraph reach["How agents and users get it"]
+        skills["skills/<br/>the skill, the plugin mollendorff-forge"]
+        plugins["plugins/ and .claude-plugin/<br/>the plugin of forge mcp, the marketplace"]
+        formula["Formula/<br/>the Homebrew tap"]
+        listings["server.json, llms.txt,<br/>context7.json, install.sh"]
+    end
     subgraph checks["Checks"]
         validation["validation/<br/>gnumeric, r, games, sweep,<br/>repo, mermaid"]
         testdata["test-data/<br/>models the tests read"]
         workflows[".github/workflows/<br/>CI, validation, weekly, release,<br/>pages, diagrams, install, expected values,<br/>CodeQL, Scorecard"]
+        scripts["scripts/<br/>coverage, release checksums,<br/>the Homebrew formula"]
     end
     docs["docs/<br/>this documentation"]
     src --> wasm --> studio
@@ -174,6 +195,9 @@ flowchart LR
     examples --> studio
     validation --> src
     workflows --> validation
+    workflows --> scripts
+    scripts --> formula
+    examples --> skills
 ```
 
 | Folder | What it holds |
@@ -186,6 +210,11 @@ flowchart LR
 | `validation/` | Suites that check Forge against other engines (Gnumeric, LibreOffice, R, Gambit, axelrod, egttools), checks of the repository itself (`repo`), and the check that every Mermaid diagram renders (`mermaid`). [07](07-TESTING-ARCHITECTURE.md). |
 | `editors/vscode/` | A VS Code extension: syntax colours (also used by Studio's editor) and the schemas. |
 | `test-data/` | Models the unit tests read. |
+| `skills/` | The agent skill (`forge-modelling/SKILL.md`, and its `references/yaml.md` of models to copy), which is also the Claude Code plugin `mollendorff-forge` (`skills/.claude-plugin/plugin.json`, ADR-086, ADR-088). |
+| `plugins/`, `.claude-plugin/` | The Claude Code plugin `mollendorff-forge-mcp`, which declares `forge mcp` and nothing else, and the marketplace that lists both plugins (ADR-086). |
+| `Formula/` | The Homebrew formula: this repository is the tap. The release's `homebrew` job writes it. |
+| `scripts/` | What CI and the release run beside cargo: the coverage run and its misses, the release's checksums, the Homebrew formula, the check of expected values. |
+| Root files | `install.sh` (the installer), `server.json` (the MCP Registry's entry), `llms.txt` and `context7.json` (the pages for agents and for Context7), `CITATION.cff`, `.well-known/security.txt`. |
 | `docs/` | User documentation, the architecture (this folder) and posts. |
 | `.asimov/` | The project conventions and lanes (`project.yaml`), each lane's roadmap (`roadmap/<lane>.yaml`) and the record of what was done (`roadmap.yaml`); roadmap ids such as `T1-COVERAGE-GATE` refer to them. |
 

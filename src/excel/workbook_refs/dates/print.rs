@@ -77,6 +77,11 @@ pub(super) fn push(expr: &Expr, tokens: &mut Vec<Token>) {
             tokens.push(Token::Colon);
             push(end, tokens);
         },
+        // Excel's percent follows what it divides
+        Expr::UnaryOp { op, operand } if op == "%" => {
+            wrapped(operand, precedence(operand) < 6, tokens);
+            tokens.push(Token::Operator(op.clone()));
+        },
         Expr::UnaryOp { op, operand } => {
             tokens.push(Token::Operator(op.clone()));
             wrapped(operand, precedence(operand) < 6, tokens);
@@ -112,7 +117,7 @@ pub(super) fn formula_text(tokens: &[Token]) -> String {
             Token::Boolean(b) => out.push_str(if *b { "TRUE" } else { "FALSE" }),
             Token::Identifier(word) => out.push_str(word),
             Token::Operator(op) => {
-                if after_value {
+                if after_value && op != "%" {
                     out.push(' ');
                     out.push_str(op);
                     out.push(' ');
@@ -137,6 +142,7 @@ pub(super) fn formula_text(tokens: &[Token]) -> String {
             | Token::CloseParen
             | Token::CloseBracket
             | Token::CloseBrace => true,
+            Token::Operator(op) => op == "%",
             Token::Identifier(_) => !matches!(tokens.get(i + 1), Some(Token::OpenParen)),
             _ => false,
         };
@@ -169,5 +175,15 @@ mod tests {
         assert_eq!(again("{1;2;3}"), "{1; 2; 3}");
         assert_eq!(again("IF(TRUE, {4,5}, FALSE)"), "IF(TRUE, {4, 5}, FALSE)");
         assert_eq!(again("\"a\"\"b\" & x"), "\"a\"\"b\" & x");
+    }
+
+    /// A percent is written after what it divides, unspaced, with the
+    /// parentheses it needs
+    #[test]
+    fn a_percent_is_written_after_its_operand() {
+        assert_eq!(again("price*10%"), "price * 10%");
+        assert_eq!(again("(a+b)%"), "(a + b)%");
+        assert_eq!(again("-50%^2"), "-50% ^ 2");
+        assert_eq!(again("5%%"), "5%%");
     }
 }

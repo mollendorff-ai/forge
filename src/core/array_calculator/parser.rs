@@ -41,7 +41,7 @@ pub enum Expr {
         left: Box<Self>,
         right: Box<Self>,
     },
-    /// Unary operation: -expr
+    /// Unary operation: `-expr`, or Excel's postfix `expr%`
     UnaryOp { op: String, operand: Box<Self> },
     /// Range expression: A1:B10 (for INDIRECT, etc.)
     Range { start: Box<Self>, end: Box<Self> },
@@ -288,9 +288,9 @@ impl Parser {
         Ok(left)
     }
 
-    /// Power: unary ( "^" power )?   (right-associative)
+    /// Power: percent ( "^" power )?   (right-associative)
     fn power(&mut self) -> Result<Expr, ParseError> {
-        let left = self.unary()?;
+        let left = self.percent()?;
 
         if self.match_operator("^") {
             self.enter()?;
@@ -304,6 +304,23 @@ impl Parser {
         } else {
             Ok(left)
         }
+    }
+
+    /// Percent: `unary "%"*`. As in Excel, `%` binds tighter than `^` and
+    /// less than a sign: `-50%` is (-50)%, `5%^2` is (5%)^2
+    fn percent(&mut self) -> Result<Expr, ParseError> {
+        let mut expr = self.unary()?;
+        let mut links = 0;
+        while self.match_operator("%") {
+            self.enter()?;
+            links += 1;
+            expr = Expr::UnaryOp {
+                op: "%".to_string(),
+                operand: Box::new(expr),
+            };
+        }
+        self.depth -= links;
+        Ok(expr)
     }
 
     /// Unary: ( "-" ) unary | postfix
@@ -720,6 +737,34 @@ mod tests {
                     right: Box::new(Expr::Reference(Reference::Scalar("c".to_string()))),
                 }),
             }
+        );
+    }
+
+    /// `%` binds tighter than `^` and less than a sign, as in Excel
+    #[test]
+    fn a_percent_follows_its_operand() {
+        let percent = |operand: Expr| Expr::UnaryOp {
+            op: "%".to_string(),
+            operand: Box::new(operand),
+        };
+        assert_eq!(
+            parse_formula("=5%^2").unwrap(),
+            Expr::BinaryOp {
+                op: "^".to_string(),
+                left: Box::new(percent(Expr::Number(5.0))),
+                right: Box::new(Expr::Number(2.0)),
+            }
+        );
+        assert_eq!(
+            parse_formula("=-50%").unwrap(),
+            percent(Expr::UnaryOp {
+                op: "-".to_string(),
+                operand: Box::new(Expr::Number(50.0)),
+            })
+        );
+        assert_eq!(
+            parse_formula("=a%%").unwrap(),
+            percent(percent(Expr::Reference(Reference::Scalar("a".to_string()))))
         );
     }
 

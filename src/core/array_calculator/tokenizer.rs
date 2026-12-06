@@ -17,7 +17,8 @@ pub enum Token {
     Boolean(bool),
     /// An identifier - could be a function name, variable, or table.column reference
     Identifier(String),
-    /// Binary/comparison operators: + - * / ^ = <> >= <= < > &
+    /// Binary/comparison operators: + - * / ^ = <> >= <= < > &, and the
+    /// postfix `%`
     Operator(String),
     /// Opening parenthesis
     OpenParen,
@@ -157,7 +158,8 @@ impl<'a> Tokenizer<'a> {
                     },
 
                     // Operators (need to handle multi-char operators)
-                    '+' | '*' | '/' | '^' | '&' => {
+                    // `%` is Excel's postfix percent: `10%` is 0.1
+                    '+' | '*' | '/' | '^' | '&' | '%' => {
                         let op = self.advance().unwrap().to_string();
                         Token::Operator(op)
                     },
