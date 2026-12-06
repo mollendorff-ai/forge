@@ -50,6 +50,12 @@ backlog:
     acceptance: "The round recorded in this item's built: line against weak-server2's: how many runs simulate the ranges, play the rival and use decision-tree with vary; if none moves, a written decision on where else the parts must be said (a tool's description, forge_examples' answer)"
     model: "Opus 5.5, medium: judging what weak agents left out"
 done:
+  - id: M-VSCODE-GRAMMAR-VENDORED
+    title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"
+    why: "Found 2026-12-06 by the manual lane, which owns editors/: the VS Code extension job failed on a 429 from raw.githubusercontent.com on pull requests #628 (twice, its re-run too) and #633, after all five tries, so no pull request could go green"
+    acceptance: "editors/vscode/test/grammar.js makes no network request; npm test passes offline"
+    model: "Sonnet 5.5, low: files vendored and a path changed"
+    built: "2026-12-06. The six grammars of extensions/yaml/syntaxes of microsoft/vscode at a247f16f7b7f6e4d56ecf883b442763e19eec096 (from RedCMD/YAML-Syntax-Highlighter, each naming its commit in version) are committed in editors/vscode/test/yaml-grammars/, with a README that names the commit and VS Code's MIT licence; grammar.js reads them and its download code, its retries and the .cache folder are gone. The copies are the ones grammar.js downloaded on 2026-11-29 from the pinned URL (yaml-1.3 checked against a fresh download byte for byte; the rest were refused with 429 here too). npm test passes with no cache and no network. docs/SESSIONS.md's sentence on the 429 is the engine lane's: E-SESSIONS-GRAMMAR-429"
   - id: M-GRAMMAR-PERCENT
     title: "The VS Code grammar scopes % after a name or a parenthesis"
     why: "Filed 2026-12-06 by the engine lane (E-PERCENT-LITERAL): formulas now read Excel's postfix %, after any value (=price%, =(a + b)%, =50%%), but editors/vscode/syntaxes/forge-formula.injection.json scopes % only as the end of a number (\\d+%?), so editors/vscode/test/grammar.js reports \"'%' has no Forge scope\" for such a formula in any YAML file of the repository"

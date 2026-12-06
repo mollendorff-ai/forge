@@ -51,6 +51,12 @@ backlog:
     why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
     acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
     model: "Haiku 5.5, low: one file removed"
+  - id: E-SESSIONS-GRAMMAR-429
+    title: "docs/SESSIONS.md no longer says the VS Code job fails on a 429"
+    why: "Found 2026-12-06 by the manual lane (M-VSCODE-GRAMMAR-VENDORED): editors/vscode/test/grammar.js now reads VS Code's YAML grammars from editors/vscode/test/yaml-grammars/ and makes no network request, so the sentence of docs/SESSIONS.md on the VS Code extension job's 429 from raw.githubusercontent.com, and its fix 'filed at the end of the engine backlog', are out of date"
+    how: "Drop those two sentences from the bullet 'A failed job is re-run only when the rest of its run has finished'; the macOS part stays"
+    acceptance: "git grep -n 429 docs/SESSIONS.md finds nothing about the VS Code job"
+    model: "Haiku 5.5, low: two sentences removed"
 done:
   - id: E-PERCENT-LITERAL
     title: "A formula takes 10% as 0.1, as Excel does"
