@@ -39,6 +39,12 @@ backlog:
     how: "Run the five cores through off_thread as the tools are; answer the 413 in the envelope (a layer that maps axum's rejection); consider a time limit on a request as a choice for an ADR, since a calculation cannot be stopped midway"
     acceptance: "With as many slow calculations as cores running, /health answers at once (a test with a model that waits); a 3 MB body gets 413 with the envelope; page 08's and page 13's lines change with it"
     model: "Sonnet 5.5, medium: five handlers and a rejection, with tests"
+  - id: F-STUDIO-ERRORS-GAMES
+    title: "A game's editor in Studio says a refused change in a sentence, as the model's cards do"
+    why: "Found 2026-12-06 while building F-STUDIO-ERRORS: studio/refusal.js reshapes Forge's refusal for the formula editor, the Add form, Delete, an input's value and Make uncertain, but studio/gameedit.js (a strategy, a player, a habit, a payoff) still sets msg.textContent to Forge's whole message, with the wrapping forge edit adds for a command line (Validation error, the op and its path, Forge refuses the model with this change, No file was changed)"
+    how: "gameedit.js shows refusalHtml(why, null, isCard) where it now shows why; refusal.js reads a game's failures if they differ in shape from a formula's (check what forge edit --add-strategy and --set-habit give when refused)"
+    acceptance: "A refused game edit (studio/tests/gameedit.mjs's strategy for the game a tournament plays) shows no wrapping, and its first line is Forge's own; gameedit.mjs compares with the message as refusal.js reads it, not the raw text"
+    model: "Sonnet 5.5, low: one module uses another, and a test changes"
 done:
   - id: F-STUDIO-ERRORS
     title: "Studio shows a refused change in a sentence, not the engine's error whole"
