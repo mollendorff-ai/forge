@@ -3,6 +3,7 @@
 
 import { call } from "./forge.js";
 import { esc } from "./text.js";
+import { refusalHtml } from "./refusal.js";
 import { readNumber } from "./format.js";
 import { $, $$, S, leaf, allScalars, formulaOf } from "./state.js";
 
@@ -49,7 +50,7 @@ export async function saveFormula(path) {
   if (formula === entry.formula) { closeFormulaEditor(path); return; }
   button.disabled = true;
   const why = await writeFormula(path, formula);
-  if (why) { msg.hidden = false; msg.textContent = why; button.disabled = false; }
+  if (why) { msg.hidden = false; msg.innerHTML = refusalHtml(why); button.disabled = false; }
 }
 // `formula` written by Forge's `edit`: the reason when it is refused, and the
 // files as they were
@@ -147,7 +148,8 @@ export async function saveAdd(slot) {
   button.disabled = true;
   const why = await editModel([{ op: "add", path, ...(kind === "input" ? { value: entry.value } : { formula: entry.formula }), ...(entry.unit ? { unit: entry.unit } : {}), ...(!group && after ? { after } : {}) }]);
   if (why) {
-    say(why);
+    msg.hidden = false;
+    msg.innerHTML = refusalHtml(why);
     button.disabled = false;
   }
 }
@@ -160,7 +162,7 @@ export function askDelete(button) {
 export async function deleteElement(path) {
   const why = await editModel([{ op: "delete", path }]);
   if (why) {
-    page.openSheet("Not deleted", `<p>${esc(why)}</p>`);
+    page.openSheet("Not deleted", refusalHtml(why, path));
     page.redraw();
   }
 }

@@ -432,6 +432,9 @@ jobs:
       - name: Studio shows a percentage by the model's unit, and reads typed percentages as hundredths
         run: node studio/tests/format.mjs
 
+      - name: Studio says a refused change in a sentence, in Forge's words
+        run: node studio/tests/refusal.mjs
+
       - name: Build Forge Studio
         run: |
           wasm-bindgen --target web --out-dir forge-wasm/pkg-web \

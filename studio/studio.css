@@ -125,6 +125,12 @@ input[type="range"]:disabled { accent-color: var(--ember) }
 .editor { width: 100%; min-height: 56vh; resize: vertical; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px; font-family: var(--f-mono); font-size: 13px; line-height: 1.55; white-space: pre; overflow: auto; tab-size: 2 }
 .msg { font-size: 13.5px; padding: 9px 12px; border-radius: 10px; background: var(--accent-soft) }
 .msg.bad { background: var(--bad-soft); color: var(--bad) }
+/* A refused change (studio/refusal.js): Forge's first line, then the rest, folded */
+.refusal-first { margin: 0; font-weight: 600 }
+.refusal-list { margin: 6px 0 0; padding-left: 18px; font-size: 13px }
+.refusal-fold { margin-top: 6px; font-size: 13px }
+.refusal-fold summary { cursor: pointer }
+.card-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer }
 
 /* forms */
 label.lab { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px }

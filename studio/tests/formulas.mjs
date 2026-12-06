@@ -131,7 +131,7 @@ for (const set of SETS) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${base}/?example=bagel`);
   await page.waitForFunction(() => document.body.dataset.state === "ready", null, { timeout: 120000 });
-  for (const bad of ["=SUM(months.profit", "=NOPE(1)", "=nothing_here + 1", "=margin * 2"]) {
+  for (const bad of ["=SUM(months.profit", "=NOPE(1)", "=nothing_here + 1", "=margin * 2", "=profit / reveune"]) {
     const before = await files(page);
     const input = await openEditor(page, { path: "year.margin", column: false });
     await input.fill(bad);
@@ -143,7 +143,11 @@ for (const set of SETS) {
     const candidate = before["bagel.yaml"].replace('formula: "=profit / revenue"', `formula: ${JSON.stringify(bad)}`);
     const forgeSays = await forge(page, "validate", { files: { ...before, "bagel.yaml": candidate }, main: "bagel.yaml" });
     if (!forgeSays.error) fail(`${bad}: Forge accepts it; choose another invalid formula for this test`);
-    else if (!shown.includes(forgeSays.error)) fail(`${bad}: the card says "${shown}", Forge says "${forgeSays.error}"`);
+    // Forge's words, without what wraps them (studio/refusal.js)
+    else if (!shown.includes(forgeSays.error.replace(/^Formula evaluation error: /, ""))) fail(`${bad}: the card says "${shown}", Forge says "${forgeSays.error}"`);
+    else if (/Validation error|Forge refuses|Formula evaluation error|No file was changed/.test(shown)) fail(`${bad}: the card still says the wrapping: ${shown}`);
+    // A typo's first line is Forge's suggestion
+    if (bad === "=profit / reveune" && !(await page.locator("[data-fmsg]:not([hidden]) .refusal-first").textContent()).includes("Did you mean 'revenue'?")) fail(`${bad}: the first line does not say Did you mean 'revenue'?`);
     await page.click('[data-fcancel="year.margin"]');
   }
   await page.close();
@@ -155,4 +159,4 @@ if (failures.length) {
   console.error(`${failures.length} problems:\n` + failures.join("\n"));
   process.exit(1);
 }
-console.log(`Formulas on cards: ${edited} formulas in ${SETS.length} example sets changed on their cards, each changing its one line and nothing else; 4 invalid formulas refused with Forge's message and no change.`);
+console.log(`Formulas on cards: ${edited} formulas in ${SETS.length} example sets changed on their cards, each changing its one line and nothing else; 5 invalid formulas refused with Forge's message and no change, a typo's suggestion first.`);

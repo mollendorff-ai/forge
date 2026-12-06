@@ -147,7 +147,19 @@ if (!msg) fail("a formula Forge refuses was added");
 await unchanged("a formula Forge refuses");
 msg = await del(page, "assumptions.price_per_dozen");
 if (!msg) fail("an input other formulas use was deleted");
+// Said in a sentence first (studio/refusal.js), not Forge's command-line wrapping
+else if (!msg.startsWith("months.revenue uses price_per_dozen")) fail(`the refused delete starts "${msg.slice(0, 80)}", not "months.revenue uses price_per_dozen"`);
+else if (/Validation error|Forge refuses|Formula evaluation error/.test(msg)) fail(`the refused delete still says the wrapping: ${msg}`);
 await unchanged("deleting an input other formulas use");
+// The formula named in it is a link to its card
+{
+  await page.click('[data-del="assumptions.price_per_dozen"]');
+  await page.click('[data-delyes="assumptions.price_per_dozen"]');
+  await page.waitForFunction(() => !document.querySelector("#sheet").hidden, null, { timeout: 120000 });
+  await page.click('#sheet [data-card-of="months.revenue"] >> nth=0');
+  const went = await page.evaluate(() => document.querySelector("#sheet").hidden && !!document.querySelector('[data-card="months.revenue"].pulse'));
+  if (!went) fail("the formula named in a refused delete does not lead to its card");
+}
 msg = await del(page, "year.first_year_return");
 // its three lines go (the key, its formula and its stored result), and nothing else
 const gone = original.split("\n");

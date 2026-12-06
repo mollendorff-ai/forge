@@ -26,6 +26,7 @@ import { renderGrid, listenGrid } from "./grid.js";
 import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
 import { listenChance } from "./chance.js";
 import { answerRows, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
+import { refusalHtml } from "./refusal.js";
 
 const STORE = "forge-studio-v3";
 
@@ -212,6 +213,13 @@ $("#status").addEventListener("click", () => {
       : `<p class="note">Forge ${esc(S.version)} calculated this model in your browser. Nothing left this device.</p>`);
 });
 $("#sheet-close").addEventListener("click", () => { $("#sheet").hidden = true; });
+// A formula named in a refusal (studio/refusal.js): its card, the sheet shut
+document.addEventListener("click", (e) => {
+  const to = e.target.closest("[data-card-of]");
+  if (!to) return;
+  $("#sheet").hidden = true;
+  goToCard($("#view-model"), to.dataset.cardOf);
+});
 // ---------- help (ADR-077, studio/help.js): a "?" in each slot, a sheet on a tap ----------
 let HELP = null;
 // A group of scalars is helped as inputs when it has any, as results otherwise
@@ -350,7 +358,7 @@ function setInput(path, value) {
     try {
       answer = await call("edit", { files: S.files, main: S.main, changes: [{ op: "set_value", path, value }] });
     } catch (e) {
-      openSheet("Not changed", `<p>${esc(e.message)}</p>`);
+      openSheet("Not changed", refusalHtml(e.message));
       return;
     }
     S.files = { ...S.files, ...answer.files };
@@ -436,7 +444,7 @@ $("#view-model").addEventListener("click", (e) => {
   if (uncertain) {
     uncertain.disabled = true;
     editModel([{ op: "make_uncertain", path: uncertain.dataset.uncertain }]).then((why) => {
-      if (why) { openSheet("Not changed", `<p>${esc(why)}</p>`); uncertain.disabled = false; }
+      if (why) { openSheet("Not changed", refusalHtml(why)); uncertain.disabled = false; }
     });
     return;
   }
