@@ -1,0 +1,27 @@
+{
+  "name": "mollendorff-forge-mcp",
+  "version": "10.0.0-rc.42",
+  "description": "Forge's MCP server, forge mcp: 24 tools that validate, calculate, simulate and play games on YAML models. Needs the forge binary on the PATH; the plugin never downloads it.",
+  "author": {
+    "name": "mollendorff-ai",
+    "url": "https://github.com/mollendorff-ai"
+  },
+  "homepage": "https://github.com/mollendorff-ai/forge",
+  "repository": "https://github.com/mollendorff-ai/forge",
+  "license": "MIT OR Apache-2.0",
+  "keywords": [
+    "finance",
+    "modelling",
+    "yaml",
+    "simulation",
+    "decision"
+  ],
+  "mcpServers": {
+    "forge": {
+      "command": "forge",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

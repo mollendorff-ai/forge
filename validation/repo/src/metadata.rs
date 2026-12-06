@@ -96,56 +96,70 @@ mod tests {
             .contains(entry["version"].as_str().unwrap_or_default()));
     }
 
-    /// The Claude Code plugin (ADR-086) is at the crate's version, its skill
-    /// is the repository's own, and its server is the command the binary has.
-    /// Its folder is `skills/`, which holds the skill and nothing else, so the
-    /// plugin directory's checks read two files and not the repository.
+    /// The Claude Code marketplace (ADR-086) lists two plugins at the crate's
+    /// version: `mollendorff-forge`, the skill alone, whose folder `skills/`
+    /// is what Anthropic's plugin directory checks, and
+    /// `mollendorff-forge-mcp`, the server, which the directory takes only
+    /// from a Verified organization.
     #[test]
     fn plugin_marketplace_names_this_version_skill_and_server() {
         let entry: serde_json::Value =
             serde_json::from_str(&read(".claude-plugin/marketplace.json")).unwrap();
-        let manifest: serde_json::Value =
+        let skill: serde_json::Value =
             serde_json::from_str(&read("skills/.claude-plugin/plugin.json")).unwrap();
+        let server: serde_json::Value = serde_json::from_str(&read(
+            "plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json",
+        ))
+        .unwrap();
         let version = field(&read("Cargo.toml"), "version");
-        let listed = &entry["plugins"][0];
-        assert_eq!(entry["plugins"].as_array().map(Vec::len), Some(1));
-        assert_eq!(listed["name"], "forge");
-        assert_eq!(listed["version"], version.as_str());
-        assert_eq!(listed["source"], "./skills");
-        assert_eq!(listed["description"], manifest["description"]);
-        assert_eq!(manifest["name"], "forge");
-        assert_eq!(manifest["version"], version.as_str());
-        let skill = manifest["skills"][0].as_str().unwrap_or_default();
-        assert_eq!(skill, "./forge-modelling");
+        assert_eq!(entry["plugins"].as_array().map(Vec::len), Some(2));
+        for (listed, manifest, source) in [
+            (&entry["plugins"][0], &skill, "./skills"),
+            (
+                &entry["plugins"][1],
+                &server,
+                "./plugins/mollendorff-forge-mcp",
+            ),
+        ] {
+            assert_eq!(listed["name"], manifest["name"]);
+            assert_eq!(listed["source"], source);
+            assert_eq!(listed["version"], version.as_str());
+            assert_eq!(manifest["version"], version.as_str());
+            assert_eq!(listed["description"], manifest["description"]);
+        }
+        assert_eq!(skill["name"], "mollendorff-forge");
+        assert_eq!(skill["skills"][0], "./forge-modelling");
         assert!(crate::root()
-            .join("skills")
-            .join(skill)
-            .join("SKILL.md")
+            .join("skills/forge-modelling/SKILL.md")
             .is_file());
         assert!(crate::root()
             .join("skills/.claude-plugin/icon.png")
             .is_file());
-        assert_eq!(manifest["mcpServers"]["forge"]["command"], "forge");
-        assert_eq!(manifest["mcpServers"]["forge"]["args"][0], "mcp");
+        // the directory refuses a local server and fields Claude Code does not read
+        assert_eq!(skill.get("mcpServers"), None);
+        assert_eq!(skill.get("network"), None);
+        assert_eq!(server["name"], "mollendorff-forge-mcp");
+        assert_eq!(server["mcpServers"]["forge"]["command"], "forge");
+        assert_eq!(server["mcpServers"]["forge"]["args"][0], "mcp");
         assert!(!crate::root().join(".mcp.json").exists());
-        // the plugin's folder holds the skill, its manifest and its icon only,
-        // as git tracks them (an untracked file of an editor is no part of it)
+        // each plugin's folder holds what its manifest names, as git tracks it
+        // (an untracked file of an editor is no part of it)
         let tracked = std::process::Command::new("git")
-            .args(["ls-files", "skills"])
+            .args(["ls-files", "skills", "plugins"])
             .current_dir(crate::root())
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
             .unwrap_or_default();
         let files: Vec<&str> = tracked.lines().collect();
-        assert!(files.contains(&"skills/.claude-plugin/plugin.json"));
         assert!(files.contains(&"skills/forge-modelling/SKILL.md"));
         assert!(
             files
                 .iter()
                 .all(|f| f.starts_with("skills/forge-modelling/")
                     || *f == "skills/.claude-plugin/plugin.json"
-                    || *f == "skills/.claude-plugin/icon.png"),
-            "skills/ holds more than the plugin: {files:?}"
+                    || *f == "skills/.claude-plugin/icon.png"
+                    || *f == "plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json"),
+            "a plugin's folder holds more than the plugin: {files:?}"
         );
     }
 }
