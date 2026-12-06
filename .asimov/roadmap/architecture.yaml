@@ -10,11 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-LIMITS-VIEW
-    title: "A page on the limits and what they cost"
-    why: "Found 2026-12-06 in the same review: no page says how big a model can be or how long a call takes. The limits are spread out: the formula nesting limit (128), Monte Carlo's draws, the WebAssembly budget (ADR-070), the MCP tool list's ceiling, what a panic ends (ADR-089), timeouts and body sizes of forge serve"
-    acceptance: "A page with each limit, where the code enforces it, what a user meets past it, and measured times of calculate and simulate on the examples (with the command that measures them)"
-    model: "Opus 5.5, medium: each limit traced to its code"
   - id: A-CROSSCUTTING-VIEW
     title: "A page on the ideas that hold across every part"
     why: "Found 2026-12-06 in the same review: page 00's Principles table names them in a line each, but determinism, refusing rather than guessing, a receipt for every number (ADR-085), how two numbers compare (ADR-065), Unicode names, one engine behind four ways in, and holding no state are explained page by page, never with how each part keeps them and which check holds them"
@@ -43,6 +38,12 @@ backlog:
     model: "Haiku 5.5, low: names in a diagram and a table"
 
 done:
+  - id: A-LIMITS-VIEW
+    title: "A page on the limits and what they cost"
+    why: "Found 2026-12-06 in the same review: no page says how big a model can be or how long a call takes. The limits are spread out: the formula nesting limit (128), Monte Carlo's draws, the WebAssembly budget (ADR-070), the MCP tool list's ceiling, what a panic ends (ADR-089), timeouts and body sizes of forge serve"
+    acceptance: "A page with each limit, where the code enforces it, what a user meets past it, and measured times of calculate and simulate on the examples (with the command that measures them)"
+    model: "Opus 5.5, medium: each limit traced to its code"
+    built: "2026-12-06: docs/architecture/13-LIMITS.md: a diagram of where each limit sits; tables of the limits on a model, on the analyses, of the ways in and on what Forge ships, each with the code that holds it and what a user meets past it (each refusal's message seen on a built forge); what ends a request (a panic one request, ADR-089; a stack overflow or running out of memory the process); measured times with the script that measures them, on a release build: calculate on all 73 models of examples/ in 2.9 to 7.9 ms, simulate on the 16 with monte_carlo: in 65 ms to 3.1 s, and large models (1,048,575 rows in 4.3 s, a simulation of 1,000,000 draws in 19 s and 109 s, export and import of 100,000 rows in 5.1 s and 30 s). Five gaps found: a decision tree of 5,000 chained nodes ends forge serve and forge mcp with a stack overflow (E-DEEP-TREE-STACK), a Bayesian network costs the cube of its nodes (E-BAYESIAN-COST), import the square of its rows (E-IMPORT-QUADRATIC), a tornado's steps and real options' monte_carlo_iterations are not used (E-UNUSED-ANALYSIS-KEYS), all for the engine lane; forge serve's own endpoints calculate on the runtime's threads and a 413 is plain text (F-SERVE-SLOW-ENDPOINTS, features). Page 12 has the stack overflow among its threats and gaps and links here for the times; page 08 says no request has a time limit; the index and page 00 link the page"
   - id: A-SECURITY-VIEW
     title: "A page on the trust boundaries of every way in"
     why: "Found 2026-12-06 in the same review: page 08 covers forge serve alone and SECURITY.md the reporting and the folder limit. No page draws, for the command line, MCP, REST and Studio, what each trusts and what can attack it: an agent with a prompt injected naming files, a hostile model (nesting, huge ranges, includes leaving the folder), a hostile .xlsx on import, a Studio link carrying a model after the hash, the supply chain (cargo-deny, Dependabot, Scorecard, CodeQL, attestations)"

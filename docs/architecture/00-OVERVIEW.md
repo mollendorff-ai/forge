@@ -242,3 +242,4 @@ Each of these is a decision someone made, with the record of why.
 - To know what will check your change: [07 - Testing architecture](07-TESTING-ARCHITECTURE.md).
 - To know how a release reaches users and agents, and which version each channel gives: [11 - Distribution](11-DISTRIBUTION.md).
 - To know what each way in trusts, and what stops a hostile model, link, workbook or agent: [12 - Security](12-SECURITY.md).
+- To know how big a model can be, how long a call takes and what stops one that asks too much: [13 - Limits](13-LIMITS.md).
