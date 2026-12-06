@@ -244,14 +244,21 @@ pub(super) fn evaluate_unary_op(op: &str, operand: &Value) -> Result<Value, Eval
             .map(|items| Value::Array(items.into()));
     }
     match op {
-        // -(an empty cell) is 0 (ADR-059)
-        "-" if matches!(operand, Value::Null) => Ok(Value::Number(0.0)),
+        // -(an empty cell) is 0 (ADR-059), and so is its percent
+        "-" | "%" if matches!(operand, Value::Null) => Ok(Value::Number(0.0)),
         "-" => {
             let n = operand
                 .as_number()
                 .ok_or_else(|| EvalError::new("Operand must be a number"))?;
             // 0 - n, so that -(0) is 0 and not -0, as Excel shows it
             Ok(Value::Number(0.0 - n))
+        },
+        // Excel's `x%`, a hundredth of x
+        "%" => {
+            let n = operand
+                .as_number()
+                .ok_or_else(|| EvalError::new("Operand of % must be a number"))?;
+            Ok(Value::Number(n / 100.0))
         },
         _ => Err(EvalError::new(format!("Unknown unary operator: {op}"))),
     }
@@ -454,6 +461,41 @@ mod tests {
         let ctx = EvalContext::new();
         // --5 = 5
         assert_eq!(eval("--5", &ctx).unwrap(), Value::Number(5.0));
+    }
+
+    /// Excel's postfix `%` (E-PERCENT-LITERAL): a hundredth of what it
+    /// follows, binding tighter than `^` and less than a sign
+    #[test]
+    fn a_percent_is_a_hundredth() {
+        use crate::core::array_calculator::evaluator::tests::empty_cells;
+        let mut ctx = empty_cells();
+        ctx.scalars.insert("price".into(), Value::Number(80.0));
+        ctx.scalars.insert("word".into(), Value::Text("a".into()));
+        for (formula, expected) in [
+            ("price * 10%", 8.0),
+            ("10%", 0.1),
+            ("-50%", -0.5),
+            ("50%^2", 0.25),
+            ("2^200%", 4.0),
+            ("-50%^2", 0.25),
+            ("(1 + 1)%", 0.02),
+            ("price%", 0.8),
+            ("50%%", 0.005),
+            ("blank%", 0.0),
+            ("\"30\"%", 0.3),
+            ("SUM({50, 150}%)", 2.0),
+        ] {
+            assert_eq!(
+                eval(formula, &ctx),
+                Ok(Value::Number(expected)),
+                "{formula}"
+            );
+        }
+        assert_eq!(
+            eval("word%", &ctx).unwrap_err().message,
+            "Operand of % must be a number"
+        );
+        assert!(eval("%5", &ctx).is_err());
     }
 
     #[test]
