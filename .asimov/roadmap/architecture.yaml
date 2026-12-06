@@ -30,20 +30,22 @@ backlog:
     why: "Found 2026-12-06 in the same review: 89 ADRs in one table by number; a reader cannot see the decisions on the model format, the engine, Excel, the analyses, the ways in, Studio, testing or distribution together, nor which replaced which"
     acceptance: "The index has a view by subject and a line for each ADR superseded or amended, naming the one after it; the check of the index (architecture_docs.rs) still passes"
     model: "Sonnet 5.5, low: sorting"
+
+done:
   - id: A-STUDIO-MODULES
     title: "The C4 diagrams name Studio's new modules beside app.js"
     why: "Filed 2026-12-06 by the features lane (F-STUDIO-APP-SPLIT): studio/app.js was split; the state and the name helpers are now studio/state.js, the Model view's cards cards.js, the formula editor and the Add and Delete forms edit.js, the grid grid.js and the Analyze view analyze.js. docs/architecture/06-INTERFACES.md's Page component and ADR-087's table say app.js holds the state, the views and the grid"
     how: "Name the five modules in the Page component of 06-INTERFACES.md (or a component of their own) and in ADR-087's rows for the page and for Studio's storage, which stays in app.js; studio/README.md's table already lists them"
     acceptance: "Both pages name state.js, cards.js, edit.js, grid.js and analyze.js where they describe app.js; every Mermaid diagram renders"
     model: "Haiku 5.5, low: names in a diagram and a table"
+    built: "2026-12-06: page 06's diagram of Studio has a State component (state.js) and a Views component (answer.js, cards.js, edit.js, grid.js, analyze.js) beside the Page, which keeps the views' routing and layout, the YAML editor, storage and events; the views and state.js call the Forge client directly (edit.js and analyze.js; state.js for the function list and templates), and the sequence of one call starts in analyze.js. ADR-087's table of section 4d has both rows, says which modules import forge.js, and that Studio's storage is app.js's alone; every diagram of page 06 renders"
   - id: A-STUDIO-ANSWER-CARD
     title: "ADR-077 and the C4 page name Studio's answer card and studio/answer.js"
     why: "Filed 2026-12-06 by the features lane (F-STUDIO-ANSWER-FIRST): the Model view opens on an answer card, the results the model is about, drawn by a new module studio/answer.js; forge-wasm's model answer gained outputs (what monte_carlo: asks about) and objective (what decision: chooses by) for it. ADR-077 decides what Studio shows first and does not say so, and the Page component of 06-INTERFACES.md lists Studio's modules"
     how: "An addendum to ADR-077's decision 2 (the answer: decision's objective, then the simulation's scalar outputs, else the main file's last group of results; model grows by two fields), and answer.js named beside the other modules"
     acceptance: "ADR-077 has the addendum; 06-INTERFACES.md names answer.js; every Mermaid diagram renders"
     model: "Haiku 5.5, low: an addendum and a name"
-
-done:
+    built: "2026-12-06: ADR-077 has an addendum on the answer card (the objective, then each scalar output of monte_carlo:, else the main file's last group of results; model grows by outputs and objective, resolved in forge-wasm's structure), named in its status line and the index row; page 06 names answer.js in the Views component and says what model's two fields are for"
   - id: A-LIMITS-VIEW
     title: "A page on the limits and what they cost"
     why: "Found 2026-12-06 in the same review: no page says how big a model can be or how long a call takes. The limits are spread out: the formula nesting limit (128), Monte Carlo's draws, the WebAssembly budget (ADR-070), the MCP tool list's ceiling, what a panic ends (ADR-089), timeouts and body sizes of forge serve"
