@@ -63,6 +63,18 @@ backlog:
     how: "Say instead that the Model view's cards are in cards.js, the edits in edit.js, Analyze in analyze.js and the shared state in state.js, so a change to one of them goes there; drop the limit"
     acceptance: "The line names no limit reached; markdownlint passes"
     model: "Haiku 5.5, low: one sentence"
+  - id: E-REST-CROSS-SITE
+    title: "forge serve refuses a request from a page of another origin, on every route"
+    why: "Found 2026-12-06 by the architecture lane (A-SECURITY-VIEW): the tool routes (POST /api/v1/<tool>, src/api/tools.rs) read the body as JSON whatever its Content-Type, so a web page open in the user's browser can send them a text/plain POST, which needs no CORS preflight; guard's Host check passes, since the browser names 127.0.0.1. With forge serve on its default (loopback, no token, no --root), such a request to /api/v1/edit set a value in a model on disk (bagel.yaml's price, in a scratch folder). The five own endpoints are safe: axum's Json refuses text/plain with 415. Studio is not affected; forge mcp has no HTTP"
+    how: "In guard, refuse (403) a request whose Origin header is present and not one of --cors-origin; and have the tool routes take only Content-Type: application/json (415 otherwise), as the own endpoints do. Test both with oneshot: a text/plain body and a foreign Origin to /api/v1/edit, a listed origin passing. Then page 08's security diagram and paragraph and page 12's row change with it (the architecture lane's)"
+    acceptance: "No route of forge serve acts on a request from an origin not listed by --cors-origin, nor on a tool request that is not application/json; the tests above pass; a changelog entry under Security"
+    model: "Opus 5.5, high: a security fix in the server's guard"
+  - id: E-EXPORT-IMPORT-TARGETS
+    title: "forge_export writes only a workbook's name, and forge_import does not write over a file that is not a model"
+    why: "Found 2026-12-06 by the architecture lane (A-SECURITY-VIEW): inside --root, POST /api/v1/export with excel_path notes.txt replaced that text file with a workbook, and POST /api/v1/import wrote its YAML over an existing model (costs.yaml) without a word; forge_export and forge_import over MCP take the same paths. An agent, or a prompt injected into one, can so overwrite any file in the folder forge mcp starts in, source files included"
+    how: "Refuse an excel_path that does not end in .xlsx, and a yaml_path that does not end in .yaml or .yml, over MCP and REST (the command line may keep its own rules); decide whether an existing file is refused unless the request says to replace it, and record the decision in an ADR if it changes a tool's request"
+    acceptance: "Over MCP and REST, export writes only a .xlsx path and import only a .yaml or .yml path; tests show the refusal of notes.txt; page 12's row changes with it"
+    model: "Sonnet 5.5, medium: a check on two paths, with its tests"
 done:
   - id: E-PERCENT-LITERAL
     title: "A formula takes 10% as 0.1, as Excel does"
