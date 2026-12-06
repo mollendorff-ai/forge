@@ -395,6 +395,28 @@ fn name_hint(wanted: &str, ctx: &EvalContext) -> String {
         .unwrap_or_default()
 }
 
+/// ` Did you mean 'x'?` for a `table.column` the model does not have: a
+/// table's column or a scalar whose full name is close to `wanted`, so a
+/// misspelled column (`months.profits`) or table (`month.profit`) names the
+/// one that is there; nothing when none is
+fn column_hint(wanted: &str, ctx: &EvalContext) -> String {
+    let columns: Vec<String> = ctx
+        .tables
+        .iter()
+        .flat_map(|(table, columns)| columns.keys().map(move |c| format!("{table}.{c}")))
+        .collect();
+    let names: Vec<&str> = ctx
+        .scalars
+        .keys()
+        .chain(ctx.aliases.iter().flat_map(|a| a.keys()))
+        .map(String::as_str)
+        .chain(columns.iter().map(String::as_str))
+        .collect();
+    crate::error::closest(wanted, &names)
+        .map(|c| format!(" Did you mean '{c}'?"))
+        .unwrap_or_default()
+}
+
 /// Evaluate a reference (scalar or table.column)
 fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value, EvalError> {
     match reference {
@@ -457,13 +479,12 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
                     // A group of scalars is not a table: `a.price` with only
                     // `a.prce` in the model is a misspelled name.
                     let wanted = format!("{table}.{column}");
+                    let hint = column_hint(&wanted, ctx);
                     if ctx.tables.contains_key(table.as_str()) {
-                        return EvalError::new(format!("Unknown column: {wanted}"));
+                        let stop = if hint.is_empty() { "" } else { "." };
+                        return EvalError::new(format!("Unknown column: {wanted}{stop}{hint}"));
                     }
-                    EvalError::new(format!(
-                        "Unknown name: {wanted}.{}",
-                        name_hint(&wanted, ctx)
-                    ))
+                    EvalError::new(format!("Unknown name: {wanted}.{hint}"))
                 })?
             };
 
@@ -1298,6 +1319,33 @@ mod tests {
         assert_eq!(
             eval("nope", &ctx).unwrap_err().message,
             "Unknown variable: nope"
+        );
+    }
+
+    /// A misspelt column, or a misspelt table, is answered with the column
+    /// that is there (E-DID-YOU-MEAN-COLUMNS); a name close to none gets no
+    /// hint
+    #[test]
+    fn a_misspelt_column_or_table_is_answered_with_the_close_column() {
+        let ctx = table(&[
+            ("profit", numbers(&[1.0, 2.0])),
+            ("revenue", numbers(&[10.0, 20.0])),
+        ]);
+        assert_eq!(
+            eval("SUM(t.profits)", &ctx).unwrap_err().message,
+            "Unknown column: t.profits. Did you mean 't.profit'?"
+        );
+        assert_eq!(
+            eval("SUM(tt.profit)", &ctx).unwrap_err().message,
+            "Unknown name: tt.profit. Did you mean 't.profit'?"
+        );
+        assert_eq!(
+            eval("t.nothing_like_it", &ctx).unwrap_err().message,
+            "Unknown column: t.nothing_like_it"
+        );
+        assert_eq!(
+            eval("q.nothing_like_it", &ctx).unwrap_err().message,
+            "Unknown name: q.nothing_like_it."
         );
     }
 
