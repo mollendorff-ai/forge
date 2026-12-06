@@ -10,11 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-USER-PATHS-VIEW
-    title: "A page on the paths users take through the system"
-    why: "Found 2026-12-06 in the same review: page 00 names four kinds of user but no page follows one through the containers: an agent that finds Forge (skill, plugin, registry, llms.txt), installs it, writes a model, calculates and checks its write-up; a modeller from Excel to import, git, calculate and export; a person who opens a Studio link offline and shares one"
-    acceptance: "A page with a sequence diagram per path, each step naming the container and the guide page that teaches it"
-    model: "Sonnet 5.5, medium: from the guide and the agent trials"
   - id: A-RISKS-REGISTER
     title: "A record of the known risks and debt"
     why: "Found 2026-12-06 in the same review: what is known and not fixed is spread over roadmaps, SESSIONS.md and pages: --root is not a sandbox, the macOS runner shortage, the VS Code job's 429s, the duplicate crates allowed for jsonschema (ADR-072), the plugin directory's review"
@@ -27,6 +22,12 @@ backlog:
     model: "Sonnet 5.5, low: sorting"
 
 done:
+  - id: A-USER-PATHS-VIEW
+    title: "A page on the paths users take through the system"
+    why: "Found 2026-12-06 in the same review: page 00 names four kinds of user but no page follows one through the containers: an agent that finds Forge (skill, plugin, registry, llms.txt), installs it, writes a model, calculates and checks its write-up; a modeller from Excel to import, git, calculate and export; a person who opens a Studio link offline and shares one"
+    acceptance: "A page with a sequence diagram per path, each step naming the container and the guide page that teaches it"
+    model: "Sonnet 5.5, medium: from the guide and the agent trials"
+    built: "2026-12-06: docs/architecture/15-USER-PATHS.md: a sequence diagram and a table of steps for each of five paths, each step naming its container, its code and the guide page that teaches it: an agent that installs the plugins or the skill, installs the binary with install.sh, reads the server's instructions and the reference, writes, calculates and validates a model and answers with each number a link; a modeller who imports a workbook, calculates, keeps it in git, edits, validates and exports; a person who opens a Studio link offline (sw.js after a first visit), changes a number and shares a link or a workbook; a pipeline of examples/pipeline/forge.yml; a Rust developer from crates.io. What the agent trials found on the path, from the manual lane's rounds. One gap filed for the manual lane: no lesson brings a workbook in from Excel (M-GUIDE-EXCEL). Linked from page 00 (its context and Where to go next) and the index's table and reading order; every diagram renders"
   - id: A-CROSSCUTTING-VIEW
     title: "A page on the ideas that hold across every part"
     why: "Found 2026-12-06 in the same review: page 00's Principles table names them in a line each, but determinism, refusing rather than guessing, a receipt for every number (ADR-085), how two numbers compare (ADR-065), Unicode names, one engine behind four ways in, and holding no state are explained page by page, never with how each part keeps them and which check holds them"
