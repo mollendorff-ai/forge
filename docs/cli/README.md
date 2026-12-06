@@ -407,6 +407,8 @@ with empty cells, 5.4.0 with dates or formats).
 
 Reads the layout forge export writes, and plain workbooks too:
   A sheet whose header is Name, Value -> a scalar group (Scalars -> ungrouped)
+  A sheet of labels and amounts whose own formulas, or other sheets, read its
+    amounts as scalars (=SUM(B2:B5), =B8*B6) -> a scalar group, any header
   A sheet costs.Scalars of an exported include -> costs.yaml and @costs.x
   Any other sheet -> a table, header in the first row
 
