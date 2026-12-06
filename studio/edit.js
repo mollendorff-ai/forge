@@ -17,6 +17,8 @@ export const useEditing = (p) => { page = p; };
 // (or simulate, for a model with distributions), and Forge must read back
 // exactly this formula and nothing else changed. Otherwise Forge's message is
 // shown and the file is as it was.
+// A name with a card, which a refusal links to (studio/refusal.js)
+export const isCard = (path) => !!$(`#view-model [data-card="${CSS.escape(path)}"]`);
 const slotOf = (path) => $(`#view-model [data-fslot="${CSS.escape(path)}"]`);
 export function openFormulaEditor(path) {
   const slot = slotOf(path), entry = formulaOf(S.structure, path);
@@ -50,7 +52,7 @@ export async function saveFormula(path) {
   if (formula === entry.formula) { closeFormulaEditor(path); return; }
   button.disabled = true;
   const why = await writeFormula(path, formula);
-  if (why) { msg.hidden = false; msg.innerHTML = refusalHtml(why); button.disabled = false; }
+  if (why) { msg.hidden = false; msg.innerHTML = refusalHtml(why, null, isCard); button.disabled = false; }
 }
 // `formula` written by Forge's `edit`: the reason when it is refused, and the
 // files as they were
@@ -149,7 +151,7 @@ export async function saveAdd(slot) {
   const why = await editModel([{ op: "add", path, ...(kind === "input" ? { value: entry.value } : { formula: entry.formula }), ...(entry.unit ? { unit: entry.unit } : {}), ...(!group && after ? { after } : {}) }]);
   if (why) {
     msg.hidden = false;
-    msg.innerHTML = refusalHtml(why);
+    msg.innerHTML = refusalHtml(why, null, isCard);
     button.disabled = false;
   }
 }
@@ -162,7 +164,7 @@ export function askDelete(button) {
 export async function deleteElement(path) {
   const why = await editModel([{ op: "delete", path }]);
   if (why) {
-    page.openSheet("Not deleted", refusalHtml(why, path));
+    page.openSheet("Not deleted", refusalHtml(why, path, isCard));
     page.redraw();
   }
 }

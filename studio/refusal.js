@@ -16,9 +16,12 @@ const OP = /^(?:set_value|set_formula|add|delete|rename|make_uncertain|make_cert
 const FORGE_REFUSES = "Forge refuses the model with this change: ";
 const FORMULA_ERROR = "Formula evaluation error: ";
 const NOT_CALCULATED = "Not calculated, because they use a failed formula:";
-// A failure starts with the formula's name (a column's with its row)
-const NAMED = /^(@?[\p{L}\p{N}_.]+)(?: row \d+)?: /u;
-const UNKNOWN = /Unknown (?:name|variable): (@?[\p{L}\p{N}_.]*[\p{L}\p{N}_])/u;
+// A failure starts with the formula's name (a column's with its row). A name
+// holds what Forge's names hold (is_name in src/edit/mod.rs, nameFor in
+// edit.js), the marks of Devanagari's vowels too; the engine words a name it
+// does not know four ways (src/core/array_calculator/evaluator/mod.rs)
+const NAMED = /^(@?[\p{Alphabetic}\p{M}\p{N}_.]+)(?: row \d+)?: /u;
+const UNKNOWN = /Unknown (?:name|variable|column|included value): (@?[\p{Alphabetic}\p{M}\p{N}_.]*[\p{Alphabetic}\p{M}\p{N}_])/u;
 
 const failure = (text) => {
   const named = NAMED.exec(text), unknown = UNKNOWN.exec(text);
@@ -37,19 +40,26 @@ export function readRefusal(message) {
   if (!/^\d+ formulas? failed:$/u.test(lines[0])) return { failures: [failure(m)], notCalculated: [] };
   const failures = [], notCalculated = [];
   let list = failures;
-  for (const line of lines.slice(1).map((l) => l.trim())) {
-    if (line === NOT_CALCULATED) list = notCalculated;
-    else if (line.startsWith("- ")) list.push(list === failures ? failure(line.slice(2)) : line.slice(2));
+  for (const line of lines.slice(1).map((l) => l.trim()).filter(Boolean)) {
+    if (line === NOT_CALCULATED) { list = notCalculated; continue; }
+    const item = line.startsWith("- ") ? line.slice(2) : line === "-" ? "" : null;
+    if (item === "") continue;
+    // A line that is not an item goes on with the one before, so no word is lost
+    if (item === null && list.length) {
+      const last = list.pop();
+      list.push(list === failures ? failure(`${last.text} ${line}`) : `${last} ${line}`);
+    } else list.push(list === failures ? failure(item ?? line) : item ?? line);
   }
   return { failures, notCalculated };
 }
 
 // "a", "a and b", "a, b and c"
 const and = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-const link = (path) => `<button type="button" class="card-link" data-card-of="${esc(path)}">${esc(path)}</button>`;
-const linked = (f) => (f.path ? link(f.path) + esc(f.text.slice(f.path.length)) : esc(f.text));
+// A name is a link to its card when the page has one (`isCard`)
+const linker = (isCard) => (path) => (isCard(path) ? `<button type="button" class="card-link" data-card-of="${esc(path)}">${esc(path)}</button>` : esc(path));
+const linkedWith = (link) => (f) => (f.path ? link(f.path) + esc(f.text.slice(f.path.length)) : esc(f.text));
 // "months.card_fees (uses months.revenue)"
-const linkedName = (x) => { const name = /^\S+/u.exec(x)[0]; return link(name) + esc(x.slice(name.length)); };
+const linkedNameWith = (link) => (x) => { const name = /^\S+/u.exec(x); return name ? link(name[0]) + esc(x.slice(name[0].length)) : esc(x); };
 
 // The formulas that use `deleted`: those that failed on its name, as they
 // write it (price, assumptions.price or @costs.price)
@@ -60,9 +70,11 @@ export function usersOf(read, deleted) {
 }
 
 // The refusal as the page shows it: its first line, then what else Forge
-// said. `deleted` is the path of a refused delete, when it was one.
-export function refusalHtml(message, deleted = null) {
+// said. `deleted` is the path of a refused delete, when it was one; `isCard`
+// says which names have a card to link to.
+export function refusalHtml(message, deleted = null, isCard = () => false) {
   const read = readRefusal(message);
+  const link = linker(isCard), linked = linkedWith(link), linkedName = linkedNameWith(link);
   const users = deleted ? usersOf(read, deleted) : [];
   const first = users.length
     ? `${and(users.map(link))} ${users.length > 1 ? "use" : "uses"} ${esc(deleted.split(".").pop())}`
