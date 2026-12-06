@@ -49,14 +49,14 @@ backlog:
     how: "After the release that carries the reference's new section: a binary of that release on branch weak-server3 of forge-agent-trial, round W's five prompts word for word, five fresh Haiku 5.5 sessions, as M-WEAK-SERVER-AGAIN did"
     acceptance: "The round recorded in this item's built: line against weak-server2's: how many runs simulate the ranges, play the rival and use decision-tree with vary; if none moves, a written decision on where else the parts must be said (a tool's description, forge_examples' answer)"
     model: "Opus 5.5, medium: judging what weak agents left out"
+done:
   - id: M-GRAMMAR-PERCENT
     title: "The VS Code grammar scopes % after a name or a parenthesis"
     why: "Filed 2026-12-06 by the engine lane (E-PERCENT-LITERAL): formulas now read Excel's postfix %, after any value (=price%, =(a + b)%, =50%%), but editors/vscode/syntaxes/forge-formula.injection.json scopes % only as the end of a number (\\d+%?), so editors/vscode/test/grammar.js reports \"'%' has no Forge scope\" for such a formula in any YAML file of the repository"
     how: "Add % to the keyword.operator.forge pattern ([-+*/^&=<>%]); then the engine lane adds its cases (E-PERCENT-CELL-CASES)"
     acceptance: "grammar.js passes on a YAML file holding =price%, =(price + 20)% and =50%%"
     model: "Sonnet 5.5, low: one character of a pattern and its test"
-
-done:
+    built: "2026-12-06. % joins keyword.operator.forge in editors/vscode/syntaxes/forge-formula.injection.json ([-+*/^&=<>%]); a number keeps its own % (50% is one constant.numeric), so =50%% is a number and an operator. editors/vscode/test/grammar.js checks the scopes of =price%, =(price + 20)% and =50%% exactly (15 exact checks, three of them failing without the change); npm test passes. E-PERCENT-CELL-CASES can now add its cases"
   - id: M-IMPORT-HELP-LABEL-SHEETS
     title: "forge import --help says which sheets of labels are read as scalars"
     why: "Filed 2026-12-06 by the engine lane (E-IMPORT-LABEL-VALUE): --help (src/cli/args.rs, and docs/cli/README.md) says only a header of Name, Value makes a scalar group. A sheet of labels whose values other sheets read one cell at a time was already one, and now so is a sheet whose own formulas read its values as scalars (=SUM(B2:B5), =B8*B6), whatever its header: a budget headed Item, Amount imports as budget.salary ... budget.spend"

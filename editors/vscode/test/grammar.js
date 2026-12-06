@@ -147,6 +147,10 @@ function yamlFiles(dir) {
     ['  why: "say \\"=x\\" here"', []],
     ["  why: 'it''=s'", []],
     ['  - =a * 2', [['=', 'keyword.operator.formula'], ['a', 'variable.other'], ['*', 'keyword.operator'], ['2', 'constant.numeric']]],
+    // Excel's postfix %, after a name, a parenthesis or a percentage
+    ['  p: "=price%"', [['=', 'keyword.operator.formula'], ['price', 'variable.other'], ['%', 'keyword.operator']]],
+    ['  q: "=(price + 20)%"', [['=', 'keyword.operator.formula'], ['(', 'punctuation.separator'], ['price', 'variable.other'], ['+', 'keyword.operator'], ['20', 'constant.numeric'], [')', 'punctuation.separator'], ['%', 'keyword.operator']]],
+    ['  r: "=50%%"', [['=', 'keyword.operator.formula'], ['50%', 'constant.numeric'], ['%', 'keyword.operator']]],
   ];
   for (const [line, want] of expect) {
     const got = tokenize(forge, `a:\n${line}`)[1]
