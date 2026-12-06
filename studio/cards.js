@@ -128,9 +128,14 @@ export function showExpected(card, path) {
 // data- attributes, in full, for the screen test (tests/games.mjs).
 export function gameCards() {
   const names = S.structure.games || [];
-  if (!names.length && !templates.length) return "";
-  return `<div class="eyebrow" id="games"><h2>games</h2><span class="tag">${names.length ? "forge game · moves with the inputs" : "none yet"}</span><span data-help-slot="games"></span></div>` +
+  if (!names.length) return "";
+  return `<div class="eyebrow" id="games"><h2>games</h2><span class="tag">forge game · moves with the inputs</span><span data-help-slot="games"></span></div>` +
     names.map((n) => `<div class="card row game" data-game="${esc(n)}"><div data-gamebody><p class="note">Forge is working out ${esc(n)}…</p></div><div data-moves></div></div>`).join("") + templateCard(templates);
+}
+// A model with no game offers "add a game" once, folded, after its cards
+export function addGameFold() {
+  if ((S.structure.games || []).length || !templates.length) return "";
+  return `<details class="inc-fold" data-addgame${S.open.has("addgame") ? " open" : ""}><summary>add a game</summary>${templateCard(templates)}</details>`;
 }
 export function drawGames() {
   for (const card of $$("#view-model [data-game]")) {
