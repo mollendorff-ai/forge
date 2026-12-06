@@ -119,7 +119,7 @@ A decision that changes behaviour, adds a key, or chooses between real options g
 - **Body:** `## Context`, the questions with the options and what was decided, `## What is built, in order`, `## Consequences`.
 - **Status:** `Proposed`, then `Accepted` (with the date), then what is built (`built`, or the steps built so far); later `Superseded by ADR-NNN` or `Partly superseded`. When the status changes, change it in the ADR and in the [index](README.md) in the same commit: `validation/repo`'s `architecture_docs` fails when the two start with different statuses, or when one says something is not yet built and the other does not.
 - **History:** an ADR is a record of a decision at its date. When the code later moves, add a dated note at the top rather than rewriting the decision; update a path that moved if the note would otherwise mislead.
-- **The index:** add a row to [README.md](README.md), with the ADR's title word for word; the `architecture_docs.rs` check in `validation/repo` fails when an ADR is missing from the index or its row gives another title.
+- **The index:** add a row to [README.md](README.md#by-number), with the ADR's title word for word, and its number to its subject in [By subject](README.md#by-subject); an ADR that supersedes or extends another adds a row to [What replaced what](README.md#what-replaced-what); the `architecture_docs.rs` check in `validation/repo` fails when an ADR is missing from the index or its row gives another title.
 
 ## Update these pages
 
