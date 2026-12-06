@@ -75,6 +75,25 @@ backlog:
     how: "Decide for each: use it, or refuse it (or warn) with a message saying it does nothing; a refusal changes the model format, so it goes through the features lane and an ADR's addendum"
     acceptance: "Neither key is accepted in silence; page 13's rows change with it"
     model: "Sonnet 5.5, low: two keys, a decision each"
+  - id: E-WASM-TOOLS-HELD
+    title: "A test holds forge-wasm's tools to the MCP server's"
+    why: "Found 2026-12-06 by the architecture lane (A-CROSSCUTTING-VIEW): TOOLS in forge-wasm/src/lib.rs is the MCP tools' names without forge_, plus probability_seek and report, kept by hand. The two lists agree today (24 MCP tools, 26 in TOOLS), but no test compares them: a new MCP tool can be missing from the browser and nothing fails (wasm_tools.rs holds only the README's table to TOOLS)"
+    how: "A test in validation/repo (or forge-wasm) that reads the MCP tool names (the #[tool(name = ...)] of src/mcp/) and TOOLS, and fails unless TOOLS is exactly those names without forge_ plus the two that are not MCP's"
+    acceptance: "Adding an MCP tool without its forge-wasm name fails a test; page 14's gap row goes"
+    model: "Sonnet 5.5, low: one comparison"
+  - id: E-NO-GLOBAL-STATE
+    title: "A check counts the statics that outlive a call"
+    why: "Found 2026-12-06 by the architecture lane (A-CROSSCUTTING-VIEW): Forge holds no state between calls (page 01, Where state lives; page 14), but nothing fails when a static, a thread_local! or a cache is added. Today there are three: the compiled schemas (OnceLock, src/parser/schema_reader.rs), the evaluator's scratch buffer and the files in memory (thread_local!, src/core/array_calculator/evaluator/mod.rs, src/parser/memory.rs)"
+    how: "A count in validation/repo of static items, thread_local! and OnceLock/LazyLock in src/ and forge-wasm/src/, in no_skipping.rs's manner: a budget of the three known, which may only fall, each named with why it holds no call's state"
+    acceptance: "A new static fails the check until its budget is raised with a reason in the same change; page 14's gap row goes"
+    model: "Sonnet 5.5, low: a count with a budget"
+  - id: E-UNICODE-NAMES-TESTED
+    title: "A model with Unicode names is calculated, exported and imported in a test"
+    why: "Found 2026-12-06 by the architecture lane (A-CROSSCUTTING-VIEW): names are Unicode (AGENTS.md, ADR-070 decision 5), and each part has a test of its own (the tokenizer, the schema, edit, rename, import of a Chinese sheet, receipts), but no test calculates a model with names like hypothèses.coût_unitaire and 假设.单价 from its file, nor exports and imports one: ADR-070 says it was checked on 2026-11-21 by hand. It works today (假设.总价 = 30, the same after forge export and forge import, tried 2026-12-06)"
+    how: "A fixture model with names in two alphabets (one group per alphabet, a formula reading both); a test that calculates it, exports it, imports the workbook and calculates that, and asserts the results; a case of it in forge-wasm/tests/cases.json"
+    acceptance: "A part that took only ASCII names fails a test, natively and in the browser; page 14's gap row goes"
+    model: "Sonnet 5.5, low: a fixture and a round trip"
+
 done:
   - id: E-SESSIONS-STUDIO-LIMIT
     title: "docs/SESSIONS.md no longer says studio/app.js is at its 1,500-line limit"
