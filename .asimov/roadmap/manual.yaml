@@ -56,6 +56,11 @@ backlog:
     acceptance: "docs/guide/studio.md names the answer card; validation/repo passes"
     model: "Sonnet 5.5, low: a sentence and two screenshots"
 
+  - id: M-CORS-ORIGIN-HELP
+    title: "forge serve's --help and FEATURES.md say --cors-origin decides which web pages may call it at all"
+    why: "Filed 2026-12-06 by the architecture lane (A-SECURITY-VIEW, with the fix of forge serve's Origin check): forge serve now refuses, with 403 on every route, a request whose Origin header is neither the server's own (the Host header's host and port) nor one --cors-origin lists, so that a page of another site cannot reach the tool routes with a text/plain body. The help of --cors-origin (src/cli/args/options.rs) and forge serve's Security paragraph (src/cli/args.rs), and docs/FEATURES.md, present the flag as allowing CORS only; a page opened from a file (Origin null) or another port of this machine now needs listing, and nothing says why it gets 403"
+    acceptance: "The help of --cors-origin and the Security paragraph say a browser page of another origin is refused unless listed; docs/cli/README.md rebuilt; FEATURES.md agrees"
+    model: "Haiku 5.5, low: two sentences of help"
 done:
   - id: M-VSCODE-GRAMMAR-VENDORED
     title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"

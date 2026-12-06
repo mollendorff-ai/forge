@@ -179,6 +179,45 @@ async fn guard(State(state): State<Arc<AppState>>, request: Request, next: Next)
     next.run(request).await
 }
 
+/// Whether `origin` is the server's own: its host and port are the `Host`
+/// header's, as for a page served by a proxy in front of the API
+fn same_origin(origin: &HeaderValue, host: Option<&HeaderValue>) -> bool {
+    let authority = origin
+        .to_str()
+        .ok()
+        .and_then(|origin| origin.split_once("://"))
+        .map(|(_, authority)| authority);
+    let host = host.and_then(|host| host.to_str().ok());
+    authority.is_some_and(|authority| host.is_some_and(|host| authority.eq_ignore_ascii_case(host)))
+}
+
+/// Refuse a request that a browser sent from a page of another origin than
+/// the server's own, unless `--cors-origin` lists it.
+///
+/// A page of another site can send a POST that needs no preflight (a
+/// `text/plain` body, which the tool routes read), and the browser names the
+/// page's origin in `Origin`; programs other than browsers send none. A page
+/// that rebinds its own name to this machine is the server's origin by this
+/// test, and `guard` refuses its `Host` instead.
+async fn listed_origin(
+    State(origins): State<Arc<Vec<HeaderValue>>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let headers = request.headers();
+    match headers.get(header::ORIGIN) {
+        Some(origin)
+            if !origins.contains(origin) && !same_origin(origin, headers.get(header::HOST)) =>
+        {
+            reject(
+                StatusCode::FORBIDDEN,
+                "Requests from this origin are refused: list it with --cors-origin",
+            )
+        },
+        _ => next.run(request).await,
+    }
+}
+
 /// Build the router with the security layers for `config`.
 ///
 /// # Errors
@@ -228,6 +267,10 @@ fn routed(config: &ApiConfig, extra: Router<Arc<AppState>>) -> Result<Router, St
             get(move || std::future::ready(Json(Arc::clone(&document)))),
         )
         .layer(middleware::from_fn_with_state(state.clone(), guard))
+        .layer(middleware::from_fn_with_state(
+            Arc::new(origins.clone()),
+            listed_origin,
+        ))
         .with_state(state)
         // A panic ends its request with a 500, not the server (ADR-089)
         .layer(CatchPanicLayer::custom(stopped));

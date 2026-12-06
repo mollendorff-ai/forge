@@ -241,3 +241,4 @@ Each of these is a decision someone made, with the record of why.
 - To find the page for a reader (a new user, an AI agent, a pipeline, an embedder, a contributor): [docs/README.md](../README.md), the index of the documentation (ADR-078).
 - To know what will check your change: [07 - Testing architecture](07-TESTING-ARCHITECTURE.md).
 - To know how a release reaches users and agents, and which version each channel gives: [11 - Distribution](11-DISTRIBUTION.md).
+- To know what each way in trusts, and what stops a hostile model, link, workbook or agent: [12 - Security](12-SECURITY.md).
