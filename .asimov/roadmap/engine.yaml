@@ -46,6 +46,12 @@ backlog:
     how: "The same suggestion as for a variable, for a column of a known table and for a table's name"
     acceptance: "Both formulas above name months.profit in their message; a test of each"
     model: "Sonnet 5.5, low: a suggestion reused"
+  - id: E-VSCODE-GRAMMAR-VENDORED
+    title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"
+    why: "Found 2026-12-06 by the manual lane: on pull request #628 the VS Code extension job failed on a 429 from raw.githubusercontent.com fetching yaml.tmLanguage.json at the pinned VS Code commit, after all five tries, and its one re-run failed the same way. docs/SESSIONS.md names this fix for when the 429 keeps coming back"
+    how: "Commit the grammar files editors/vscode/test/grammar.js fetches, at VSCODE_COMMIT, under editors/vscode/test/, and read them from there; the commit and where they came from written beside them"
+    acceptance: "editors/vscode/test/grammar.js makes no network request; npm test passes offline"
+    model: "Sonnet 5.5, low: files vendored and a path changed"
 done:
   - id: E-IMPORT-LABEL-VALUE
     title: "forge import reads a sheet of labels and amounts as scalars, and keeps its formulas"
