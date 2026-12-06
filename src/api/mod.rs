@@ -520,7 +520,7 @@ mod tests {
 
         /// A page of another site can send a `text/plain` POST, which needs no
         /// preflight, and the tool routes read it; the browser names the page's
-        /// origin, which must be one `--cors-origin` lists (E-REST-CROSS-SITE)
+        /// origin, which must be the server's own or one `--cors-origin` lists
         #[tokio::test]
         async fn a_page_of_an_origin_not_listed_is_refused_on_every_route() {
             let dir = tempfile::TempDir::new().unwrap();
@@ -567,6 +567,47 @@ mod tests {
                 .unwrap();
             let response = send(&ApiConfig::default(), health).await;
             assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        }
+
+        /// A page the server's own host serves, through a proxy in front of
+        /// it, needs no listing; a page that rebinds its name to this machine
+        /// is its own origin too, and the Host check refuses it
+        #[tokio::test]
+        async fn the_servers_own_origin_needs_no_listing() {
+            let request = |host: &str, origin: &str| {
+                Request::builder()
+                    .uri("/health")
+                    .header(header::HOST, host)
+                    .header(header::ORIGIN, origin)
+                    .body(Body::empty())
+                    .unwrap()
+            };
+            let config = ApiConfig::default();
+            let own = send(&config, request("localhost:8080", "http://LOCALHOST:8080")).await;
+            assert_eq!(own.status(), StatusCode::OK);
+            let other_port =
+                send(&config, request("localhost:8080", "http://localhost:3000")).await;
+            assert_eq!(other_port.status(), StatusCode::FORBIDDEN);
+            let rebound = send(
+                &config,
+                request("evil.example:8080", "http://evil.example:8080"),
+            )
+            .await;
+            assert_eq!(rebound.status(), StatusCode::FORBIDDEN);
+            let error = axum::body::to_bytes(rebound.into_body(), 1024)
+                .await
+                .unwrap_or_default();
+            assert!(String::from_utf8_lossy(&error).contains("Host header"));
+
+            // No Host header, or an origin that is no URL, is no match
+            let bare = Request::builder()
+                .uri("/health")
+                .header(header::ORIGIN, "http://localhost:8080")
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(send(&config, bare).await.status(), StatusCode::FORBIDDEN);
+            let no_url = send(&config, request("localhost:8080", "localhost:8080")).await;
+            assert_eq!(no_url.status(), StatusCode::FORBIDDEN);
         }
 
         #[tokio::test]
