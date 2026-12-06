@@ -10,11 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-CROSSCUTTING-VIEW
-    title: "A page on the ideas that hold across every part"
-    why: "Found 2026-12-06 in the same review: page 00's Principles table names them in a line each, but determinism, refusing rather than guessing, a receipt for every number (ADR-085), how two numbers compare (ADR-065), Unicode names, one engine behind four ways in, and holding no state are explained page by page, never with how each part keeps them and which check holds them"
-    acceptance: "A page with each idea, the parts that keep it, the ADRs and the check that fails when it breaks; page 00's Principles table links to it"
-    model: "Opus 5.5, medium: many ADRs joined, with judgment"
   - id: A-USER-PATHS-VIEW
     title: "A page on the paths users take through the system"
     why: "Found 2026-12-06 in the same review: page 00 names four kinds of user but no page follows one through the containers: an agent that finds Forge (skill, plugin, registry, llms.txt), installs it, writes a model, calculates and checks its write-up; a modeller from Excel to import, git, calculate and export; a person who opens a Studio link offline and shares one"
@@ -32,6 +27,12 @@ backlog:
     model: "Sonnet 5.5, low: sorting"
 
 done:
+  - id: A-CROSSCUTTING-VIEW
+    title: "A page on the ideas that hold across every part"
+    why: "Found 2026-12-06 in the same review: page 00's Principles table names them in a line each, but determinism, refusing rather than guessing, a receipt for every number (ADR-085), how two numbers compare (ADR-065), Unicode names, one engine behind four ways in, and holding no state are explained page by page, never with how each part keeps them and which check holds them"
+    acceptance: "A page with each idea, the parts that keep it, the ADRs and the check that fails when it breaks; page 00's Principles table links to it"
+    model: "Opus 5.5, medium: many ADRs joined, with judgment"
+    built: "2026-12-06: docs/architecture/14-CROSSCUTTING.md: a diagram of where each idea is kept on a request's path and a table of the seven; for each (one engine behind four ways in, holding no state, determinism, how two numbers compare, refusing rather than guessing, a receipt for every number, Unicode names) the parts that keep it with their code, the ADRs and the tests and checks that fail when it breaks, each read in the code. Three gaps, filed for the engine lane: nothing holds forge-wasm's TOOLS to the MCP tools (E-WASM-TOOLS-HELD), nothing fails when a static that outlives a call is added (E-NO-GLOBAL-STATE), and no test calculates, exports and imports a model with Unicode names (E-UNICODE-NAMES-TESTED; it works, tried by hand). Page 00's Principles table and Where to go next link the page, as do the index's table and reading order"
   - id: A-STUDIO-MODULES
     title: "The C4 diagrams name Studio's new modules beside app.js"
     why: "Filed 2026-12-06 by the features lane (F-STUDIO-APP-SPLIT): studio/app.js was split; the state and the name helpers are now studio/state.js, the Model view's cards cards.js, the formula editor and the Add and Delete forms edit.js, the grid grid.js and the Analyze view analyze.js. docs/architecture/06-INTERFACES.md's Page component and ADR-087's table say app.js holds the state, the views and the grid"

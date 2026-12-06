@@ -20,6 +20,8 @@ flowchart LR
     a --> sec
     n --> lim["13 Limits<br/>sizes, times"]
     sec --> lim
+    o --> cross["14 Ideas across<br/>every part"]
+    i --> cross
     t --> x["10 Extending Forge"]
     r --> x
     n --> x
@@ -45,6 +47,7 @@ New to the code: 00, 01 and 07, then the page for what you are changing. Changin
 | [11 - Distribution](11-DISTRIBUTION.md) | How a release reaches each channel, where each piece runs (C4 deployment), which channels give the release and which `main`, and how each is checked |
 | [12 - Security](12-SECURITY.md) | What each way in trusts, the boundaries between them and the user's files, each threat with what stops it and what is left to the user, the supply chain, the gaps found |
 | [13 - Limits](13-LIMITS.md) | Each limit on a model, an analysis, a way in and what Forge ships, the code that holds it and what a user meets past it, what ends a request, measured times of calculate and simulate on the examples and on large models, the gaps found |
+| [14 - Ideas across every part](14-CROSSCUTTING.md) | One engine behind four ways in, holding no state, determinism, how two numbers compare, refusing rather than guessing, a receipt for every number, Unicode names: for each, the parts that keep it, the ADRs and the check that fails when it breaks, and the gaps found |
 
 Other documents this folder relies on: [AGENTS.md](../../AGENTS.md) (the rules), [VALIDATION.md](../../VALIDATION.md) (what is checked against what, with results), [schema/README.md](../../schema/README.md) (the model formats), [studio/README.md](../../studio/README.md) (Forge Studio), [forge-wasm/README.md](../../forge-wasm/README.md), [docs/MCP.md](../MCP.md), [docs/STABILITY.md](../STABILITY.md) and [docs/GLOSSARY.md](../GLOSSARY.md).
 

@@ -220,15 +220,15 @@ flowchart LR
 
 ## Principles
 
-Each of these is a decision someone made, with the record of why.
+Each of these is a decision someone made, with the record of why. [14 - Ideas across every part](14-CROSSCUTTING.md) follows seven of them (one engine, no state, determinism, how two numbers compare, refusing rather than guessing, a receipt for every number, Unicode names) through the parts that keep each and the check that fails when it breaks.
 
 | Principle | What it means in the code | Decided in |
 | --- | --- | --- |
 | The model is text in git | YAML, not a binary format; results are written back into the file so a diff shows them; comments and layout are kept byte for byte | ADR-009, ADR-010, ADR-051 |
-| One engine, many doors | Every command on a model is a `*_core` function that returns a value and prints nothing; the CLI prints it, MCP and REST serialize it, forge-wasm returns it as JSON | ADR-047, ADR-055 |
+| One engine, many doors | Every command on a model is a `*_core` function that returns a value and prints nothing; the CLI prints it, MCP and REST serialize it, forge-wasm returns it as JSON | ADR-047, ADR-055, [14](14-CROSSCUTTING.md#one-engine-behind-four-ways-in) |
 | Excel's meaning, checked | Functions have Excel's names and results; every function is compared with Gnumeric or LibreOffice, the analytics with R, the games with Gambit | ADR-007, ADR-037, ADR-057, ADR-062 |
-| Deterministic | The same model gives the same numbers: seeded simulations, a fixed calculation order, results rounded to Excel's 15 digits when written | ADR-016, ADR-065, ADR-066, [STABILITY.md](../STABILITY.md) |
-| Fail loudly, and all at once | An unknown name or a bad formula is an error that names the cell; every cell that does not depend on it is still calculated, so those errors come in one report. A cycle names its members and stops the calculation before any cell | [03](03-FORMULA-EVALUATION.md), [04](04-DEPENDENCY-RESOLUTION.md) |
+| Deterministic | The same model gives the same numbers: seeded simulations, a fixed calculation order, results rounded to Excel's 15 digits when written | ADR-016, ADR-065, ADR-066, [STABILITY.md](../STABILITY.md), [14](14-CROSSCUTTING.md#determinism) |
+| Fail loudly, and all at once | An unknown name or a bad formula is an error that names the cell; every cell that does not depend on it is still calculated, so those errors come in one report. A cycle names its members and stops the calculation before any cell | [03](03-FORMULA-EVALUATION.md), [04](04-DEPENDENCY-RESOLUTION.md), [14](14-CROSSCUTTING.md#refusing-rather-than-guessing) |
 | Nothing hidden from the gates | 100% coverage, pedantic clippy, inline tests, no file over 1,500 lines, no way round any of them | [AGENTS.md](../../AGENTS.md), ADR-004 |
 | Libraries before our own code | A stable library wins unless our own code is more correct, simpler, or does what the library cannot | [AGENTS.md](../../AGENTS.md), ADR-070, ADR-072 |
 | A small browser download | Forge Studio's WebAssembly stays under 3,000,000 bytes gzipped | ADR-070 |
@@ -243,3 +243,4 @@ Each of these is a decision someone made, with the record of why.
 - To know how a release reaches users and agents, and which version each channel gives: [11 - Distribution](11-DISTRIBUTION.md).
 - To know what each way in trusts, and what stops a hostile model, link, workbook or agent: [12 - Security](12-SECURITY.md).
 - To know how big a model can be, how long a call takes and what stops one that asks too much: [13 - Limits](13-LIMITS.md).
+- To know which parts keep an idea that holds everywhere (determinism, refusing rather than guessing, Unicode names, ...) and what fails when one breaks: [14 - Ideas across every part](14-CROSSCUTTING.md).
