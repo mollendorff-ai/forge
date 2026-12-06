@@ -34,12 +34,12 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
-  - id: E-PERCENT-LITERAL
-    title: "A formula takes 10% as 0.1, as Excel does"
-    why: "Found 2026-12-06 by the engine lane's Studio trial: =price * 10% and =profit / revenue * 100% are refused with 'syntax error: Unexpected character: %'. Excel, Google Sheets and LibreOffice read a number followed by % as a hundredth of it; a person, or a formula imported from a workbook, writes it so"
-    how: "The formula lexer reads a number followed by % as the number divided by 100 (postfix, binding tighter than ^ as in Excel); forge export writes it back as Excel reads it; Gnumeric cases for 10%, 5%^2, -50% and A1%"
-    acceptance: "=price * 10% gives price * 0.1; the Gnumeric cases agree; forge-wasm agrees"
-    model: "Sonnet 5.5, medium: a lexer change with Excel's precedence to match"
+  - id: E-PERCENT-CELL-CASES
+    title: "Gnumeric cases of % after a name or a parenthesis"
+    why: "E-PERCENT-LITERAL added =10% and its kin; =price%, =(price + 20)% and =50%% passed in Gnumeric and after an export and import (2026-12-06), but were left out of edge_percent.yaml because the VS Code grammar test (editors/vscode/test/grammar.js) finds no Forge scope for that %"
+    how: "Once M-GRAMMAR-PERCENT is merged, add them to validation/gnumeric/tests/edge/edge_percent.yaml (items.hundredth = price%, items.grouped = (price + 20)%, 50%%: 1.2, 2.7 and 0.005) and the counts of the suite"
+    acceptance: "The three cases pass in Gnumeric and the grammar test passes"
+    model: "Sonnet 5.5, low: three cases and the counts"
   - id: E-DID-YOU-MEAN-COLUMNS
     title: "An unknown column or table offers the name that is there"
     why: "Found 2026-12-06 by the engine lane's Studio trial: =profit / reveune answers Did you mean 'revenue'?, but =SUM(months.profits) answers only 'Unknown column: months.profits', and =SUM(month.profit) only 'Unknown name: month.profit.', where months.profit is the one meant"
@@ -52,6 +52,13 @@ backlog:
     acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
     model: "Haiku 5.5, low: one file removed"
 done:
+  - id: E-PERCENT-LITERAL
+    title: "A formula takes 10% as 0.1, as Excel does"
+    why: "Found 2026-12-06 by the engine lane's Studio trial: =price * 10% and =profit / revenue * 100% are refused with 'syntax error: Unexpected character: %'. Excel, Google Sheets and LibreOffice read a number followed by % as a hundredth of it; a person, or a formula imported from a workbook, writes it so"
+    how: "The formula lexer reads a number followed by % as the number divided by 100 (postfix, binding tighter than ^ as in Excel); forge export writes it back as Excel reads it; Gnumeric cases for 10%, 5%^2, -50% and A1%"
+    acceptance: "=price * 10% gives price * 0.1; the Gnumeric cases agree; forge-wasm agrees"
+    model: "Sonnet 5.5, medium: a lexer change with Excel's precedence to match"
+    built: "2026-12-06. The tokenizer reads % as an operator and the parser takes it after a value, below a sign and above ^, as Excel does: -50% is (-50)%, 5%^2 is (5%)^2, 2^50% is 2^0.5, and it follows any value (price%, (a + b)%, an array). x% is x / 100, an empty cell 0, text that is no number an error (src/core/array_calculator/parser.rs, evaluator/operators.rs). forge export writes it unspaced after its operand (A2 * 10%), forge import reads it back, and a formula rewritten for dates prints it after its operand. Tests: the parse, the values (price%, (1 + 1)%, 50%%, an empty cell, text, an array), the printing, the round trip through Excel; 6 Gnumeric cases (validation/gnumeric/tests/edge/edge_percent.yaml: 10%, 5%^2, -50%, -10%^2, 2^50%, a column times 10%), each passing in Gnumeric and after an export and import. A case of % after a name or a parenthesis (A1%) passed in Gnumeric too, but the VS Code grammar test fails on it (% is scoped only at the end of a number): filed as M-GRAMMAR-PERCENT, and E-PERCENT-CELL-CASES adds those cases once it is done. forge-wasm calls the same parser"
   - id: E-IMPORT-LABEL-VALUE
     title: "forge import reads a sheet of labels and amounts as scalars, and keeps its formulas"
     why: "Found 2026-12-06 by the engine lane's Studio trial: a budget sheet as people write it (A: Item, Salary, Rent, Food, Transport, Savings rate, then Left over, To save, Spend; B: Amount, the figures, then =SUM(B2:B5), =B8*B6, =B8-B9) is imported, in Studio and by forge import, as a table of two columns: the three formulas become values ('budget.Amount: imported as values (row 2 holds no formula): =SUM(B2:B5)') and nothing is calculated. Only a header of exactly Name, Value is read as scalars (forge import --help)"

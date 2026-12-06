@@ -1,0 +1,45 @@
+# Excel's postfix percent (roadmap E-PERCENT-LITERAL): a number or a cell
+# followed by % is a hundredth of it. % binds tighter than ^ and less than a
+# sign, so -50% is (-50)%, 5%^2 is (5%)^2 and -10%^2 is ((-10)%)^2.
+#
+# Expected values, worked out by hand:
+#   10% = 0.1; 5%^2 = 0.05^2 = 0.0025; -50% = -0.5; -10%^2 = 0.01;
+#   2^50% = 2^0.5, rounded to 5 places 1.41421
+#   items: price 80, 120, 250; price * 10% = 8, 12, 25
+#
+# % after a name or a parenthesis (price%, (a + b)%) is tested in the
+# evaluator's unit tests and the Excel round trip: the VS Code grammar, which
+# reads every YAML file here, scopes % only at the end of a number until
+# roadmap item M-GRAMMAR-PERCENT (E-PERCENT-CELL-CASES adds them here then).
+
+_forge_version: "5.1.0"
+
+items:
+  price: [80, 120, 250]
+  discount: "=price * 10%"
+
+assumptions:
+  test_percent_literal:
+    value: null
+    formula: "=10%"
+    expected: 0.1
+  test_percent_before_power:
+    value: null
+    formula: "=5%^2"
+    expected: 0.0025
+  test_percent_negative:
+    value: null
+    formula: "=-50%"
+    expected: -0.5
+  test_percent_sign_then_power:
+    value: null
+    formula: "=-10%^2"
+    expected: 0.01
+  test_percent_in_exponent:
+    value: null
+    formula: "=ROUND(2^50%, 5)"
+    expected: 1.41421
+  test_percent_of_cell_times:
+    value: null
+    formula: "=INDEX(items.discount, 3)"
+    expected: 25

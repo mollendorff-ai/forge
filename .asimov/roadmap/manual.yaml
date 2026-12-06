@@ -49,6 +49,12 @@ backlog:
     how: "After the release that carries the reference's new section: a binary of that release on branch weak-server3 of forge-agent-trial, round W's five prompts word for word, five fresh Haiku 5.5 sessions, as M-WEAK-SERVER-AGAIN did"
     acceptance: "The round recorded in this item's built: line against weak-server2's: how many runs simulate the ranges, play the rival and use decision-tree with vary; if none moves, a written decision on where else the parts must be said (a tool's description, forge_examples' answer)"
     model: "Opus 5.5, medium: judging what weak agents left out"
+  - id: M-GRAMMAR-PERCENT
+    title: "The VS Code grammar scopes % after a name or a parenthesis"
+    why: "Filed 2026-12-06 by the engine lane (E-PERCENT-LITERAL): formulas now read Excel's postfix %, after any value (=price%, =(a + b)%, =50%%), but editors/vscode/syntaxes/forge-formula.injection.json scopes % only as the end of a number (\\d+%?), so editors/vscode/test/grammar.js reports \"'%' has no Forge scope\" for such a formula in any YAML file of the repository"
+    how: "Add % to the keyword.operator.forge pattern ([-+*/^&=<>%]); then the engine lane adds its cases (E-PERCENT-CELL-CASES)"
+    acceptance: "grammar.js passes on a YAML file holding =price%, =(price + 20)% and =50%%"
+    model: "Sonnet 5.5, low: one character of a pattern and its test"
 
 done:
   - id: M-IMPORT-HELP-LABEL-SHEETS
