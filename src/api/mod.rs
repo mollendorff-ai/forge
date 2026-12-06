@@ -518,6 +518,98 @@ mod tests {
             assert_eq!(allowed_origin(&other), None);
         }
 
+        /// A page of another site can send a `text/plain` POST, which needs no
+        /// preflight, and the tool routes read it; the browser names the page's
+        /// origin, which must be the server's own or one `--cors-origin` lists
+        #[tokio::test]
+        async fn a_page_of_an_origin_not_listed_is_refused_on_every_route() {
+            let dir = tempfile::TempDir::new().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(
+                &model,
+                "_forge_version: \"5.4.0\"\ninputs:\n  price: 4\nout:\n  total:\n    formula: \"=inputs.price * 2\"\n",
+            )
+            .unwrap();
+            let edit = |origin: &str| {
+                let body = serde_json::json!({
+                    "file_path": model,
+                    "changes": [{"op": "set_value", "path": "inputs.price", "value": 5}],
+                });
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/edit")
+                    .header(header::HOST, "127.0.0.1:8080")
+                    .header(header::ORIGIN, origin)
+                    .header(header::CONTENT_TYPE, "text/plain")
+                    .body(Body::from(body.to_string()))
+                    .unwrap()
+            };
+            let price = || std::fs::read_to_string(&model).unwrap_or_default();
+            let config = ApiConfig {
+                cors_origins: vec!["http://localhost:3000".to_string()],
+                ..ApiConfig::default()
+            };
+
+            let refused = send(&config, edit("https://evil.example")).await;
+            assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+            assert!(price().contains("price: 4"), "{}", price());
+
+            let listed = send(&config, edit("http://localhost:3000")).await;
+            assert_eq!(listed.status(), StatusCode::OK);
+            assert!(price().contains("price: 5"), "{}", price());
+
+            // With no origin listed, none is let in, on any route
+            let health = Request::builder()
+                .uri("/health")
+                .header(header::HOST, "localhost")
+                .header(header::ORIGIN, "null")
+                .body(Body::empty())
+                .unwrap();
+            let response = send(&ApiConfig::default(), health).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        }
+
+        /// A page the server's own host serves, through a proxy in front of
+        /// it, needs no listing; a page that rebinds its name to this machine
+        /// is its own origin too, and the Host check refuses it
+        #[tokio::test]
+        async fn the_servers_own_origin_needs_no_listing() {
+            let request = |host: &str, origin: &str| {
+                Request::builder()
+                    .uri("/health")
+                    .header(header::HOST, host)
+                    .header(header::ORIGIN, origin)
+                    .body(Body::empty())
+                    .unwrap()
+            };
+            let config = ApiConfig::default();
+            let own = send(&config, request("localhost:8080", "http://LOCALHOST:8080")).await;
+            assert_eq!(own.status(), StatusCode::OK);
+            let other_port =
+                send(&config, request("localhost:8080", "http://localhost:3000")).await;
+            assert_eq!(other_port.status(), StatusCode::FORBIDDEN);
+            let rebound = send(
+                &config,
+                request("evil.example:8080", "http://evil.example:8080"),
+            )
+            .await;
+            assert_eq!(rebound.status(), StatusCode::FORBIDDEN);
+            let error = axum::body::to_bytes(rebound.into_body(), 1024)
+                .await
+                .unwrap_or_default();
+            assert!(String::from_utf8_lossy(&error).contains("Host header"));
+
+            // No Host header, or an origin that is no URL, is no match
+            let bare = Request::builder()
+                .uri("/health")
+                .header(header::ORIGIN, "http://localhost:8080")
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(send(&config, bare).await.status(), StatusCode::FORBIDDEN);
+            let no_url = send(&config, request("localhost:8080", "localhost:8080")).await;
+            assert_eq!(no_url.status(), StatusCode::FORBIDDEN);
+        }
+
         #[tokio::test]
         async fn test_token_is_required_on_api_routes() {
             let config = ApiConfig {
