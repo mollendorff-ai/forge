@@ -63,6 +63,30 @@ backlog:
     how: "Refuse an excel_path that does not end in .xlsx, and a yaml_path that does not end in .yaml or .yml, over MCP and REST (the command line may keep its own rules); decide whether an existing file is refused unless the request says to replace it, and record the decision in an ADR if it changes a tool's request"
     acceptance: "Over MCP and REST, export writes only a .xlsx path and import only a .yaml or .yml path; tests show the refusal of notes.txt; page 12's row changes with it"
     model: "Sonnet 5.5, medium: a check on two paths, with its tests"
+  - id: E-DEEP-TREE-STACK
+    title: "A decision tree or a Bayesian network of any depth is walked without overflowing the stack"
+    why: "Found 2026-12-06 by the architecture lane (A-LIMITS-VIEW): evaluate_node in src/decision_trees/engine.rs and dfs_cycle_check in src/decision_trees/config.rs walk the tree by recursion, as topological_order in src/bayesian/config.rs walks a network. A decision tree of 5,000 nodes, each the next one's only parent (660 KB of YAML, by file_path or as content), ended forge serve and forge mcp with thread 'tokio-rt-worker' has overflowed its stack: their threads have 2 MiB, and a stack overflow aborts the process, which ADR-089's catch cannot stop. A chain of 100,000 nodes ends the command line (release build; 10,000 in a debug build). Reproduced with a generated chain (docs/architecture/13-LIMITS.md, Gaps found)"
+    how: "Walk with a stack of its own, as src/core/array_calculator/graph.rs does, or refuse a tree deeper than a stated limit with a message; the same for the network's order"
+    acceptance: "A test calculates (or refuses with a message) a chain of 100,000 decision nodes and of 100,000 network nodes on a thread of 2 MiB; page 13's row and gap change with it"
+    model: "Sonnet 5.5, medium: two recursive walks made iterative, with tests"
+  - id: E-BAYESIAN-COST
+    title: "A Bayesian network's inference does not take the cube of its nodes"
+    why: "Found 2026-12-06 by the architecture lane (A-LIMITS-VIEW): query_all runs variable elimination over the whole network once for each node (src/bayesian/inference.rs), and each elimination partitions every factor. A chain of binary nodes took 0.3 s at 300 nodes, 7.2 s at 1,000 and 43 s at 2,000 (release build); 5,000 nodes (650 KB) ran past 20 s over REST and goes on running after the client has gone. There is no limit on nodes"
+    how: "Compute every marginal in one pass (a junction tree, or belief propagation on a tree), or state a limit on nodes; a library that does exact inference is a choice to weigh first (AGENTS.md)"
+    acceptance: "A chain of 2,000 nodes answers in under a second with the same marginals; page 13's row changes with it"
+    model: "Opus 5.5, medium: an inference algorithm whose answers must stay exact"
+  - id: E-IMPORT-QUADRATIC
+    title: "forge import takes time in step with a workbook's rows"
+    why: "Found 2026-12-06 by the architecture lane (A-LIMITS-VIEW): importing what forge export wrote of examples/periods/dcf.yaml with N days (5 columns) took 0.6 s at 10,000 rows (0.9 MB), 3.7 s at 30,000, 30 s at 100,000 (8.8 MB), and had not ended after 9.5 minutes of CPU and 1 GB at 1,048,575 rows (93 MB), release build: the square of the rows. Export of the same took 5.1 s and 50 s. Not profiled"
+    how: "Profile the import of the 100,000-row workbook and find the pass that is quadratic (a formula's translation back, the reading of runs, or a search of every row for each row)"
+    acceptance: "The 100,000-row import in under 5 s and the 1,048,575-row one within a few times the export's 50 s; page 13's row changes with it"
+    model: "Opus 5.5, medium: a profile, then a fix that keeps every import's answer"
+  - id: E-UNUSED-ANALYSIS-KEYS
+    title: "A tornado's steps and real options' monte_carlo_iterations do what they say or are refused"
+    why: "Found 2026-12-06 by the architecture lane (A-LIMITS-VIEW): src/tornado/config.rs checks that steps is at least 2 and nothing reads it (a tornado with steps: 100000000 answers at once); src/real_options/config.rs checks that monte_carlo_iterations is positive, and the Monte Carlo method is a binomial tree of 200 steps that does not read it (src/real_options/engine.rs says so). A user who writes either gets nothing for it and no word"
+    how: "Decide for each: use it, or refuse it (or warn) with a message saying it does nothing; a refusal changes the model format, so it goes through the features lane and an ADR's addendum"
+    acceptance: "Neither key is accepted in silence; page 13's rows change with it"
+    model: "Sonnet 5.5, low: two keys, a decision each"
 done:
   - id: E-DID-YOU-MEAN-COLUMNS
     title: "An unknown column or table offers the name that is there"
