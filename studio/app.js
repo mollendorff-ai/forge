@@ -24,6 +24,7 @@ import { groupsOf, scalarCards, addButton, addSlot, tagOf, tableCards, reportCar
 import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, askDelete, deleteElement } from "./edit.js";
 import { renderGrid, listenGrid } from "./grid.js";
 import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
+import { answerRows, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
 
 const STORE = "forge-studio-v3";
 
@@ -235,6 +236,7 @@ function renderModel() {
   }
   const models = modelsOf();
   let h = welcomeCard() + (models ? setStrip(models, S.main, S.kinds) : "") + `<div class="msg bad" id="model-error" hidden></div><div class="msg uncertain" id="model-uncertain" hidden></div>`;
+  h += answerCard(answerRows(S.structure));
   h += S.structure.analyses.filter((a) => ANALYSES[a]).map(analysisSlot).join("");
   if (S.structure.scenarios.length) {
     const info = (n) => (S.scenarios ? S.scenarios.scenarios.find((s) => s.name === n) : null);
@@ -329,6 +331,7 @@ function updateValues() {
     }
   }
   drawBands($("#view-model"), S.band && S.band.answer, shortAt, S.open);
+  drawAnswer($("#view-model"), { value: valueOf, text: (p) => (S.calc ? formattedAt(p) ?? fmtAt(valueOf(p), p) : "Not calculated"), range: (p) => rangeOf(S.band && S.band.answer, p, shortAt) });
   for (const slot of $$("#view-model [data-analysis]")) {
     const answer = S.answers[slot.dataset.analysis];
     if (answer) drawAnalysis(slot, slot.dataset.analysis, answer, S.bnNodes, S.evidence, S.scenario);
@@ -389,11 +392,13 @@ $("#view-model").addEventListener("click", (e) => {
   if (analysisTap(e.target, S)) { recalc(); return; }
   const model = e.target.closest("[data-model]");
   if (model) {
-    // A question answered is the welcome card read; the strip stays
-    if (model.closest("#welcome")) setWelcome(true);
+    // A question answered is the welcome card read, and goes; the strip stays
+    if (model.closest("#welcome")) { setWelcome(true); $("#welcome").remove(); }
     if (model.dataset.model !== S.main) openModel(model.dataset.model);
     return;
   }
+  const answer = e.target.closest("[data-answer-of]");
+  if (answer) { goToCard($("#view-model"), answer.dataset.answerOf); return; }
   const sug = e.target.closest("[data-sug]");
   if (sug) { takeSuggestion(sug); return; }
   const chip = e.target.closest("[data-scn]");

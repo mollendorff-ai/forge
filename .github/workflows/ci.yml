@@ -565,6 +565,10 @@ jobs:
         working-directory: studio
         run: node tests/offline.mjs ../studio-site
 
+      - name: Studio shows the answer before the inputs
+        working-directory: studio
+        run: node tests/answer.mjs ../studio-site
+
       - name: Studio's layouts (320 px, side by side at 1440 px) and screenshots
         working-directory: studio
         run: node tests/layout.mjs ../studio-site ../studio-screenshots
