@@ -72,21 +72,31 @@ export async function editModel(changes) {
   return null;
 }
 
-// ---------- adding and deleting an element (roadmap S9) ----------
-// Forge's `edit` writes the new lines and keeps them only when it reads back
-// the model before with the one element added or gone. Otherwise its message
-// is shown and the files are as they were.
-// The name Forge will use for what a person typed: lower case, spaces and
-// dashes to _, other characters dropped; letters of any script stay
+// The name Forge will use for what a person typed: lower case, other
+// characters dropped, then runs of spaces and dashes to one _. Kept are the
+// characters Forge's names hold (is_name in src/edit/mod.rs): Unicode
+// Alphabetic, which takes in the vowel signs of Devanagari, numbers and _
 export function nameFor(typed) {
-  return typed.trim().toLowerCase().replace(/[\s-]+/gu, "_").replace(/[^\p{L}\p{N}_]/gu, "");
+  return typed.toLowerCase().replace(/[^\p{Alphabetic}\p{N}_\s-]/gu, "").trim().replace(/[\s-]+/gu, "_");
+}
+// Why a name cannot be taken, before Forge is asked; null when it can
+function nameProblem(name) {
+  if (!name) return "A name needs a letter.";
+  if (/^\p{N}/u.test(name)) return `${name} starts with a digit: a name starts with a letter or _.`;
+  return null;
 }
 // Under the name field, as it is typed: the name that will be taken, when it differs
 export function showName(slot) {
   const typed = $("[data-aname]", slot).value.trim(), name = nameFor(typed), line = $("[data-aprev]", slot);
-  line.hidden = !typed || name === typed;
-  line.textContent = name ? `Will be added as ${name}` : "Needs a letter";
+  const problem = nameProblem(name);
+  line.hidden = !typed || (name === typed && !problem);
+  line.textContent = problem || `Will be added as ${name}`;
 }
+
+// ---------- adding and deleting an element (roadmap S9) ----------
+// Forge's `edit` writes the new lines and keeps them only when it reads back
+// the model before with the one element added or gone. Otherwise its message
+// is shown and the files are as they were.
 export function openAddForm(button) {
   const slot = $(`[data-addslot="${CSS.escape(button.dataset.add)}"]`, $("#view-model"));
   if (!slot) return;
@@ -96,7 +106,7 @@ export function openAddForm(button) {
   const column = button.dataset.kind === "column";
   slot.innerHTML = `<div class="fedit">
     ${column ? `<p class="note">A new column of ${esc(where)}, calculated for each row.</p>` : `<div class="chips" role="group" aria-label="Kind"><button type="button" class="chip" data-akind="input" aria-pressed="true">Input</button><button type="button" class="chip" data-akind="formula" aria-pressed="false">Formula</button></div>`}
-    <div><label class="lab" for="a-name-${esc(button.dataset.add)}">Name</label><input class="txt" id="a-name-${esc(button.dataset.add)}" data-aname autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="new_name"><p class="note" data-aprev hidden></p></div>
+    <div><label class="lab" for="a-name-${esc(button.dataset.add)}">Name</label><input class="txt" id="a-name-${esc(button.dataset.add)}" data-aname aria-describedby="a-prev-${esc(button.dataset.add)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="new_name"><p class="note" data-aprev aria-live="polite" id="a-prev-${esc(button.dataset.add)}" hidden></p></div>
     <div data-avalue ${column ? "hidden" : ""}><label class="lab" for="a-value-${esc(button.dataset.add)}">Value</label><input class="txt" id="a-value-${esc(button.dataset.add)}" data-ainput inputmode="decimal" autocomplete="off" placeholder="0"></div>
     <div data-aformula ${column ? "" : "hidden"}><label class="lab" for="a-formula-${esc(button.dataset.add)}">Formula</label><div class="suggest" data-suggest hidden aria-label="Suggestions"></div><input class="txt" id="a-formula-${esc(button.dataset.add)}" data-aform autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="=…"></div>
     ${column ? "" : `<div><label class="lab" for="a-unit-${esc(button.dataset.add)}">Unit (optional)</label><input class="txt" id="a-unit-${esc(button.dataset.add)}" data-aunit autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="CAD, %, months…"></div>`}
@@ -117,7 +127,8 @@ export async function saveAdd(slot) {
   const msg = $("[data-amsg]", slot), button = $("[data-asave]", slot);
   const say = (text) => { msg.hidden = false; msg.textContent = text; };
   const { ns, group, after, kind } = slot.dataset;
-  const name = nameFor($("[data-aname]", slot).value);
+  const name = nameFor($("[data-aname]", slot).value), problem = nameProblem(name);
+  if (problem) { say(problem); return; }
   const prefix = `${ns ? "@" + ns + "." : ""}${group ? group + "." : ""}`;
   const path = prefix + name;
   if (formulaOf(S.structure, path) || allScalars().some((x) => x.path === path)) { say(`${path} is already in the model.`); return; }
