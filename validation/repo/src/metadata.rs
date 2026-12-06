@@ -98,21 +98,44 @@ mod tests {
 
     /// The Claude Code plugin (ADR-086) is at the crate's version, its skill
     /// is the repository's own, and its server is the command the binary has.
+    /// Its folder is `skills/`, which holds the skill and nothing else, so the
+    /// plugin directory's checks read two files and not the repository.
     #[test]
     fn plugin_marketplace_names_this_version_skill_and_server() {
         let entry: serde_json::Value =
             serde_json::from_str(&read(".claude-plugin/marketplace.json")).unwrap();
+        let manifest: serde_json::Value =
+            serde_json::from_str(&read("skills/.claude-plugin/plugin.json")).unwrap();
         let version = field(&read("Cargo.toml"), "version");
-        let plugin = &entry["plugins"][0];
+        let listed = &entry["plugins"][0];
         assert_eq!(entry["plugins"].as_array().map(Vec::len), Some(1));
-        assert_eq!(plugin["name"], "forge");
-        assert_eq!(plugin["version"], version.as_str());
-        assert_eq!(plugin["source"], "./");
-        let skill = plugin["skills"][0].as_str().unwrap_or_default();
-        assert_eq!(skill, "./skills/forge-modelling");
-        assert!(crate::root().join(skill).join("SKILL.md").is_file());
-        assert_eq!(plugin["mcpServers"]["forge"]["command"], "forge");
-        assert_eq!(plugin["mcpServers"]["forge"]["args"][0], "mcp");
+        assert_eq!(listed["name"], "forge");
+        assert_eq!(listed["version"], version.as_str());
+        assert_eq!(listed["source"], "./skills");
+        assert_eq!(listed["description"], manifest["description"]);
+        assert_eq!(manifest["name"], "forge");
+        assert_eq!(manifest["version"], version.as_str());
+        let skill = manifest["skills"][0].as_str().unwrap_or_default();
+        assert_eq!(skill, "./forge-modelling");
+        assert!(crate::root()
+            .join("skills")
+            .join(skill)
+            .join("SKILL.md")
+            .is_file());
+        assert!(crate::root()
+            .join("skills/.claude-plugin/icon.png")
+            .is_file());
+        assert_eq!(manifest["mcpServers"]["forge"]["command"], "forge");
+        assert_eq!(manifest["mcpServers"]["forge"]["args"][0], "mcp");
         assert!(!crate::root().join(".mcp.json").exists());
+        // the plugin's folder holds the skill, its manifest and its icon only
+        let mut folder: Vec<String> = std::fs::read_dir(crate::root().join("skills"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        folder.sort();
+        assert_eq!(folder, [".claude-plugin", "forge-modelling"]);
     }
 }

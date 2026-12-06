@@ -9,7 +9,13 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-MAINTAINING-PLUGIN-JSON
+    title: "MAINTAINING.md names skills/.claude-plugin/plugin.json among the places a release writes the version"
+    why: "Filed 2026-12-06 by the features lane (F-PLUGIN-DIRECTORY): the Claude Code plugin's folder is now skills/, and its manifest skills/.claude-plugin/plugin.json carries the version beside .claude-plugin/marketplace.json (ADR-086, addendum of 2026-12-06). metadata.rs holds both to Cargo.toml, so a release that skips the manifest fails, but the page does not name it, and 07-TESTING-ARCHITECTURE.md's row for metadata.rs names only marketplace.json"
+    how: "Name skills/.claude-plugin/plugin.json in docs/MAINTAINING.md's list of places that write the version, and in 07-TESTING-ARCHITECTURE.md's row for metadata.rs; then add it to the files roles.rs checks the page names (validation/repo/src/roles.rs, beside .claude-plugin/marketplace.json)"
+    acceptance: "Both pages name the file; roles.rs checks it; validation/repo passes"
+    model: "Haiku 5.5, low: a file name in two pages and one list"
 
 done:
   - id: A-REST-EXPORT-INLINE

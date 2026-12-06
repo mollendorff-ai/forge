@@ -24,5 +24,14 @@ A `SessionStart` hook could run the installer when `forge` is missing, so one in
 
 ## Limits
 
-- A plugin served from this repository is a clone of it, so its cache holds the whole repository at the tag or branch the marketplace names. A smaller plugin would need its own repository.
+- A plugin served from this repository is a clone of it, so its cache holds the whole repository at the tag or branch the marketplace names. A smaller plugin would need its own repository. Superseded by the addendum below: the plugin's folder is `skills/`, and its cache holds that folder only.
 - Anthropic's plugin directory is a submission by the maintainer, not something the build does.
+
+## Addendum (2026-12-06): the plugin's folder is `skills/`
+
+The maintainer submitted the plugin to Anthropic's plugin directory (roadmap F-PLUGIN-DIRECTORY). The directory's portal checks every file in the plugin's folder, and with `source: "./"` that folder was the whole repository (895 tracked files): the check ran out of time ("Checking the plugin took too long").
+
+1. **The plugin's folder is `skills/`**, which holds the skill and nothing else. Its manifest, `skills/.claude-plugin/plugin.json`, names the skill (`./forge-modelling`, still the repository's own and not a copy), the server (`forge mcp`), the version, the icon (`skills/.claude-plugin/icon.png`, Forge Studio's 512-pixel icon) and the hosts the skill's installer reaches. `.claude-plugin/marketplace.json` lists it with `source: "./skills"`. Nothing moves: the skill's path, the guide's install lines and `npx skills add` are as before.
+2. **Both files carry the version.** `validation/repo` (`metadata.rs`) holds each to `Cargo.toml`, and holds the folder to the manifest and the skill, so a file added there fails the test before it reaches the directory's checks.
+3. `claude plugin validate --profile directory --strict skills` passes with nothing to report.
+

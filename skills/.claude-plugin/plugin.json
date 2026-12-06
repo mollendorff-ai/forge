@@ -1,0 +1,38 @@
+{
+  "name": "forge",
+  "version": "10.0.0-rc.42",
+  "description": "Works out questions that need numbers with Forge: the forge-modelling skill and the forge mcp server. Needs the forge binary on the PATH (the skill's first step installs it); without it the server shows as not connected and the skill installs the binary before it models.",
+  "author": {
+    "name": "mollendorff-ai",
+    "url": "https://github.com/mollendorff-ai"
+  },
+  "homepage": "https://github.com/mollendorff-ai/forge",
+  "repository": "https://github.com/mollendorff-ai/forge",
+  "license": "MIT OR Apache-2.0",
+  "keywords": [
+    "finance",
+    "modelling",
+    "yaml",
+    "simulation",
+    "decision"
+  ],
+  "skills": [
+    "./forge-modelling"
+  ],
+  "mcpServers": {
+    "forge": {
+      "command": "forge",
+      "args": [
+        "mcp"
+      ]
+    }
+  },
+  "network": {
+    "hosts": [
+      "raw.githubusercontent.com",
+      "github.com",
+      "release-assets.githubusercontent.com",
+      "forge.mollendorff.ai"
+    ]
+  }
+}
