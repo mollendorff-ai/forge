@@ -1104,6 +1104,11 @@ mod tests {
     }
 
     #[test]
+    fn a_run_of_percents_stops_at_the_limit() {
+        at_the_limit(|n| format!("1{}", "%".repeat(n)), MAX_DEPTH - 1);
+    }
+
+    #[test]
     fn a_run_of_powers_stops_at_the_limit() {
         at_the_limit(|n| vec!["2"; n].join("^"), MAX_DEPTH);
     }
