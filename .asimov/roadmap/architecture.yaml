@@ -10,11 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-DISTRIBUTION-VIEW
-    title: "A page on how a release reaches each channel"
-    why: "Found 2026-12-06 in the same review: from a tag to the build matrix, checksums.txt, attestations, the SBOM, crates.io, Homebrew, install.sh and forge update, the Pages deploy of Studio, the MCP Registry and the plugins' versions, the path is spread over MAINTAINING.md, SECURITY.md and page 07, with no one diagram (C4 deployment view)"
-    acceptance: "A page in docs/architecture/ with a deployment diagram and a table of channel, workflow job, what is published and how a user checks it; the README's page table and reading order name it"
-    model: "Sonnet 5.5, medium: facts gathered from release.yml, pages.yml and MAINTAINING.md"
   - id: A-SECURITY-VIEW
     title: "A page on the trust boundaries of every way in"
     why: "Found 2026-12-06 in the same review: page 08 covers forge serve alone and SECURITY.md the reporting and the folder limit. No page draws, for the command line, MCP, REST and Studio, what each trusts and what can attack it: an agent with a prompt injected naming files, a hostile model (nesting, huge ranges, includes leaving the folder), a hostile .xlsx on import, a Studio link carrying a model after the hash, the supply chain (cargo-deny, Dependabot, Scorecard, CodeQL, attestations)"
@@ -47,6 +42,12 @@ backlog:
     model: "Sonnet 5.5, low: sorting"
 
 done:
+  - id: A-DISTRIBUTION-VIEW
+    title: "A page on how a release reaches each channel"
+    why: "Found 2026-12-06 in the same review: from a tag to the build matrix, checksums.txt, attestations, the SBOM, crates.io, Homebrew, install.sh and forge update, the Pages deploy of Studio, the MCP Registry and the plugins' versions, the path is spread over MAINTAINING.md, SECURITY.md and page 07, with no one diagram (C4 deployment view)"
+    acceptance: "A page in docs/architecture/ with a deployment diagram and a table of channel, workflow job, what is published and how a user checks it; the README's page table and reading order name it"
+    model: "Sonnet 5.5, medium: facts gathered from release.yml, pages.yml and MAINTAINING.md"
+    built: "2026-12-06: docs/architecture/11-DISTRIBUTION.md: a diagram from the tag to each channel, a C4 deployment diagram of where each piece runs, a table of the fourteen channels (what a user runs, what it gives, which version, what writes it, how a user checks it), the two clocks (channels that give the release, and the marketplace, the skill, llms.txt, Context7 and the schema, which give main), and which workflow checks each channel; the index and page 00 link it"
   - id: A-CONTEXT-COMPLETE
     title: "Page 00's system context and repository map name every outside system and folder"
     why: "Found 2026-12-06 in a review of the pages, asked by the maintainer: the level-1 diagram has GitHub Releases, GitHub Pages and crates.io, but not the Claude Code marketplace and its two plugins (.claude-plugin/marketplace.json, skills/, plugins/mollendorff-forge-mcp/, ADR-086), the official MCP Registry (server.json), the Homebrew tap (Formula/, this repository), the schema and llms.txt read from raw.githubusercontent.com, Context7 (context7.json), the VS Code extension, nor the engines the suites check against (Gnumeric, LibreOffice, R, Gambit). The repository map leaves out skills/, plugins/, .claude-plugin/, Formula/ and scripts/. MAINTAINING.md names skills/.claude-plugin/plugin.json among the files that write the version but not plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json, which metadata.rs holds to Cargo.toml too"

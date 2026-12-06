@@ -15,6 +15,7 @@ flowchart LR
     c --> e["05 Excel"]
     c --> n["09 Analysis engines"]
     c --> t["07 Testing"]
+    o --> dist["11 Distribution<br/>channels, where it runs"]
     t --> x["10 Extending Forge"]
     r --> x
     n --> x
@@ -37,6 +38,7 @@ New to the code: 00, 01 and 07, then the page for what you are changing. Changin
 | [08 - REST API](08-API-SERVER-ARCHITECTURE.md) | `forge serve`: its C4 level 3, endpoints, requests and answers, security |
 | [09 - Analysis engines](09-ANALYSIS-ENGINES.md) | Recalculating and section engines, Monte Carlo step by step, the plan and the refusal of an uncertain model, the others, games |
 | [10 - Extending Forge](10-EXTENDING-FORGE.md) | Checklists: a function, a command, a key or format version, an analysis engine, a library, an ADR |
+| [11 - Distribution](11-DISTRIBUTION.md) | How a release reaches each channel, where each piece runs (C4 deployment), which channels give the release and which `main`, and how each is checked |
 
 Other documents this folder relies on: [AGENTS.md](../../AGENTS.md) (the rules), [VALIDATION.md](../../VALIDATION.md) (what is checked against what, with results), [schema/README.md](../../schema/README.md) (the model formats), [studio/README.md](../../studio/README.md) (Forge Studio), [forge-wasm/README.md](../../forge-wasm/README.md), [docs/MCP.md](../MCP.md), [docs/STABILITY.md](../STABILITY.md) and [docs/GLOSSARY.md](../GLOSSARY.md).
 
