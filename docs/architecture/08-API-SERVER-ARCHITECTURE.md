@@ -4,7 +4,7 @@
 
 | | Code |
 | --- | --- |
-| Configuration, router, security layer, serving | `src/api/server.rs` (`ApiConfig`, `build_router`, `guard`, `run_api_server`) |
+| Configuration, router, security layer, serving | `src/api/server.rs` (`ApiConfig`, `build_router`, `listed_origin`, `guard`, `run_api_server`) |
 | Request and response types, the five handlers | `src/api/handlers.rs` |
 | The other tools' routes, the OpenAPI document | `src/api/tools.rs` (`routes`, `served`, `answer`, `openapi`) |
 | Running a tool by its name, for those routes | `ForgeMcpServer::call` in `src/mcp/server.rs` |
@@ -23,7 +23,7 @@ flowchart TB
     subgraph restb["forge serve [Container: Rust, axum, tokio]"]
         serve["<b>serve</b><br/>[Component: src/api/mod.rs]<br/>the tokio runtime; run_api_server"]:::component
         config["<b>Configuration</b><br/>[Component: ApiConfig in src/api/server.rs]<br/>refuses an empty token, a host other than this<br/>machine without a token, CORS *, a bad origin"]:::component
-        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; a root that is not a folder refused<br/>(Root::new); the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit,<br/>a panic answered 500;<br/>serve_until binds the address"]:::component
+        router["<b>Router and guards</b><br/>[Component: src/api/server.rs, build_router, guard]<br/>the routes; a root that is not a folder refused<br/>(Root::new); an Origin not listed refused,<br/>the Host check, the token on /api/ only,<br/>CORS outside the guard, the 2 MB body limit,<br/>a panic answered 500;<br/>serve_until binds the address"]:::component
         handlers["<b>Own handlers</b><br/>[Component: src/api/handlers.rs]<br/>/, /health, /version; validate, calculate,<br/>audit, export, import (ADR-081)"]:::component
         toolroutes["<b>Tool routes</b><br/>[Component: src/api/tools.rs, routes, answer]<br/>POST /api/v1/&lt;tool&gt; for every other tool:<br/>the raw body on a blocking thread"]:::component
         openapi["<b>OpenAPI document</b><br/>[Component: src/api/tools.rs, openapi]<br/>GET /api/v1/openapi.json,<br/>built at start from the tools' schemas"]:::component
@@ -109,6 +109,7 @@ For the five own endpoints, a model that fails to validate, calculate, export or
 
 | Status | From | Body |
 | --- | --- | --- |
+| `403` | `listed_origin`: an `Origin` header that `--cors-origin` does not list (a browser sends one from a page; other programs send none) | `{"error": "Requests from this origin are refused: list it with --cors-origin"}` |
 | `403` | the guard: a `Host` header that does not name this machine, when listening on loopback | `{"error": "Host header must name this machine"}` |
 | `401` | the guard: a token is configured and the request to `/api/` has none, or another | `{"error": "Missing or invalid API token"}`, with `WWW-Authenticate: Bearer` |
 | `415`, `400`, `422` | axum's `Json`: no `Content-Type: application/json`, JSON that does not parse, JSON that is not the request's shape | axum's message, as text |
@@ -136,8 +137,10 @@ flowchart TB
     host -- yes --> listen
     listen --> req["each request"]
     req --> cors{"--cors-origin given?<br/>(the outer layer, before the guard)"}
-    cors -- "no: browsers refuse<br/>cross-origin JSON" --> rebinding
-    cors -- "yes: only those origins" --> rebinding{"loopback, and the Host header<br/>names another machine?"}
+    cors -- "no: browsers refuse<br/>cross-origin JSON" --> origin
+    cors -- "yes: only those origins" --> origin{"an Origin header that<br/>--cors-origin does not list?"}
+    origin -- yes --> r403o["403: a page of another site refused"]
+    origin -- no --> rebinding{"loopback, and the Host header<br/>names another machine?"}
     rebinding -- yes --> r403["403: DNS rebinding refused"]
     rebinding -- no --> bearer{"a path under /api/,<br/>and a token configured?"}
     bearer -- "yes, missing or wrong<br/>(compared in constant time)" --> r401["401"]
@@ -154,7 +157,7 @@ flowchart TB
 | Browser origins | `--cors-origin` (repeatable) | | none |
 | Folder every path stays in | `--root` | | none |
 
-The token holds for every path under `/api/`, the tools' and the OpenAPI document's included; `/`, `/health` and `/version` answer without it (`guard` in `src/api/server.rs`). `--root` holds for every endpoint that names a file. It limits what requests name; it is not a sandbox (a process that can change links inside the root while a request runs can get around it, as `src/path_root.rs` says).
+The token holds for every path under `/api/`, the tools' and the OpenAPI document's included; `/`, `/health` and `/version` answer without it (`guard` in `src/api/server.rs`). A request with an `Origin` header that `--cors-origin` does not list is refused on every path (`listed_origin` in `src/api/server.rs`): without it, a page of another site could still reach the tool routes, which read their body whatever its `Content-Type`, with a `text/plain` request that a browser sends without asking first. `--root` holds for every endpoint that names a file. It limits what requests name; it is not a sandbox (a process that can change links inside the root while a request runs can get around it, as `src/path_root.rs` says).
 
 ## Running and tests
 
