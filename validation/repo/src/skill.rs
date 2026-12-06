@@ -373,6 +373,25 @@ mod tests {
         }
     }
 
+    /// Five Haiku 5.5 agents with the MCP server alone each read the
+    /// reference first (M-WEAK-SERVER-AGAIN), took one row of its table and
+    /// left the question's other part out: the parts come before the table.
+    #[test]
+    fn the_yaml_reference_names_every_part_of_a_question_before_its_table() {
+        let doc = crate::read(YAML_REFERENCE);
+        let table = doc.find("## Which model for which question").unwrap_or(0);
+        assert!(table > 0);
+        for asked in [
+            "`forge simulate`",
+            "`forge game`",
+            "`forge decision-tree`",
+            "`--vary node.branch`",
+            "`forge simulate --seek`",
+        ] {
+            assert!(doc.find(asked).is_some_and(|at| at < table), "{asked}");
+        }
+    }
+
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the
     /// reference named the function and not how its lists are written: the
     /// reference's own `MC.Discrete` is a model Forge accepts, and the same
