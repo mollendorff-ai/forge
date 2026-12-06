@@ -27,7 +27,7 @@ Open Settings, Developer, Edit Config in Claude Desktop, or edit the file it nam
 claude mcp add --transport stdio forge -- forge mcp
 ```
 
-Or install the plugin, which adds this server and the forge-modelling skill in one step: `/plugin marketplace add mollendorff-ai/forge`, then `/plugin install forge@forge`, in Claude Code. The `forge` binary must be installed first: the plugin never downloads it ([Forge with an AI](guide/ai.md#the-skill-and-the-server-in-one-install-in-claude-code)).
+Or install it as a plugin in Claude Code: `/plugin marketplace add mollendorff-ai/forge`, then `/plugin install mollendorff-forge-mcp@forge` for this server and `/plugin install mollendorff-forge@forge` for the forge-modelling skill. The `forge` binary must be installed first: the plugins never download it ([Forge with an AI](guide/ai.md#the-skill-and-the-server-as-plugins-in-claude-code)).
 
 ### Any MCP Host
 

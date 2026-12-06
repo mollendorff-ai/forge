@@ -1,7 +1,7 @@
 {
-  "name": "forge",
+  "name": "mollendorff-forge",
   "version": "10.0.0-rc.42",
-  "description": "Works out questions that need numbers with Forge: the forge-modelling skill and the forge mcp server. Needs the forge binary on the PATH (the skill's first step installs it); without it the server shows as not connected and the skill installs the binary before it models.",
+  "description": "Works out questions that need numbers with Forge: the forge-modelling skill writes the model as YAML and calculates it with the forge command, which its first step installs if it is missing.",
   "author": {
     "name": "mollendorff-ai",
     "url": "https://github.com/mollendorff-ai"
@@ -18,25 +18,5 @@
   ],
   "skills": [
     "./forge-modelling"
-  ],
-  "mcpServers": {
-    "forge": {
-      "command": "forge",
-      "args": [
-        "mcp"
-      ]
-    }
-  },
-  "network": {
-    "hosts": [
-      "raw.githubusercontent.com",
-      "github.com",
-      "api.github.com",
-      "release-assets.githubusercontent.com",
-      "objects.githubusercontent.com",
-      "crates.io",
-      "index.crates.io",
-      "static.crates.io"
-    ]
-  }
+  ]
 }
