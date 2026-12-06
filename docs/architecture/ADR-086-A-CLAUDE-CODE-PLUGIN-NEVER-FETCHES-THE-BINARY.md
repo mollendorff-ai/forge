@@ -14,9 +14,9 @@ A trial plugin in an empty HOME showed that the skill lands and that `forge mcp`
 
 ## Decision
 
-1. **`.claude-plugin/marketplace.json`** at the repository's root lists one plugin, `forge`, with `source: "./"` and `strict: false`, so the manifest is the marketplace entry. Its skill is `./skills/forge-modelling` itself, not a copy, and its MCP server is `forge mcp`. The server is declared in the entry and not in an `.mcp.json` at the root, which every Claude Code session working on Forge would load.
+1. **`.claude-plugin/marketplace.json`** at the repository's root lists one plugin, `forge`, with `source: "./"` and `strict: false`, so the manifest is the marketplace entry. Its skill is `./skills/forge-modelling` itself, not a copy, and its MCP server is `forge mcp`. The server is declared in the entry and not in an `.mcp.json` at the root, which every Claude Code session working on Forge would load. Superseded by the addendum of 2026-12-06: the plugin's folder is `skills/`, its manifest `skills/.claude-plugin/plugin.json`.
 2. **The plugin never fetches or installs the binary.** It has no hook, no script and no download. When `forge` is not on the PATH the server shows as not connected, the plugin's description says that the binary comes first, and the skill's first step (read the installer, then run it) installs it. A hook that downloads a program unasked is what a permission check is there to refuse, and a plugin that does it on install would do it without the person having read anything.
-3. **The plugin's version is Cargo.toml's.** `validation/repo` holds the entry's `version` to it and checks that the skill path exists, so a release that does not change the entry fails the test. `docs/MAINTAINING.md` does not list the file yet (roadmap A-MAINTAINING-PLUGIN-VERSION); until it does, the first release after this fails `validation/repo` and the fix is to change the entry's version with the others.
+3. **The plugin's version is Cargo.toml's.** `validation/repo` holds the entry's `version` to it and checks that the skill path exists, so a release that does not change the entry fails the test. Since the addendum of 2026-12-06 the plugin's manifest carries the version too, held the same way. `docs/MAINTAINING.md` does not list the file yet (roadmap A-MAINTAINING-PLUGIN-VERSION); until it does, the first release after this fails `validation/repo` and the fix is to change the entry's version with the others.
 
 ## Why this and not a hook that installs forge
 
@@ -24,5 +24,14 @@ A `SessionStart` hook could run the installer when `forge` is missing, so one in
 
 ## Limits
 
-- A plugin served from this repository is a clone of it, so its cache holds the whole repository at the tag or branch the marketplace names. A smaller plugin would need its own repository.
+- A plugin served from this repository is a clone of it, so its cache holds the whole repository at the tag or branch the marketplace names. A smaller plugin would need its own repository. Superseded by the addendum below: the plugin's folder is `skills/`, and its cache holds that folder only.
 - Anthropic's plugin directory is a submission by the maintainer, not something the build does.
+
+## Addendum (2026-12-06): the plugin's folder is `skills/`
+
+The maintainer submitted the plugin to Anthropic's plugin directory (roadmap F-PLUGIN-DIRECTORY). The directory's portal checks every file in the plugin's folder, and with `source: "./"` that folder was the whole repository (895 tracked files): the check ran out of time ("Checking the plugin took too long").
+
+1. **The plugin's folder is `skills/`**, which holds the skill, the plugin's manifest and its icon, and nothing else. The manifest, `skills/.claude-plugin/plugin.json`, names the skill (`./forge-modelling`, still the repository's own and not a copy), the server (`forge mcp`), the version, the icon (`skills/.claude-plugin/icon.png`, Forge Studio's 512-pixel icon) and the hosts the skill's install steps reach (`install.sh` on GitHub, its releases and API, and crates.io for `cargo install`). `.claude-plugin/marketplace.json` lists it with `source: "./skills"`. Nothing moves: the skill's path, the guide's install lines and `npx skills add` are as before.
+2. **Both files carry the version.** `validation/repo` (`metadata.rs`) holds each to `Cargo.toml`, and holds what git tracks under `skills/` to the skill, the manifest and the icon, so another file committed there fails the test before it reaches the directory's checks.
+3. `claude plugin validate --profile directory --strict skills` passes with nothing to report.
+
