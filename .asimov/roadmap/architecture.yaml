@@ -36,6 +36,12 @@ backlog:
     how: "Name the five modules in the Page component of 06-INTERFACES.md (or a component of their own) and in ADR-087's rows for the page and for Studio's storage, which stays in app.js; studio/README.md's table already lists them"
     acceptance: "Both pages name state.js, cards.js, edit.js, grid.js and analyze.js where they describe app.js; every Mermaid diagram renders"
     model: "Haiku 5.5, low: names in a diagram and a table"
+  - id: A-STUDIO-ANSWER-CARD
+    title: "ADR-077 and the C4 page name Studio's answer card and studio/answer.js"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-ANSWER-FIRST): the Model view opens on an answer card, the results the model is about, drawn by a new module studio/answer.js; forge-wasm's model answer gained outputs (what monte_carlo: asks about) and objective (what decision: chooses by) for it. ADR-077 decides what Studio shows first and does not say so, and the Page component of 06-INTERFACES.md lists Studio's modules"
+    how: "An addendum to ADR-077's decision 2 (the answer: decision's objective, then the simulation's scalar outputs, else the main file's last group of results; model grows by two fields), and answer.js named beside the other modules"
+    acceptance: "ADR-077 has the addendum; 06-INTERFACES.md names answer.js; every Mermaid diagram renders"
+    model: "Haiku 5.5, low: an addendum and a name"
 
 done:
   - id: A-LIMITS-VIEW
