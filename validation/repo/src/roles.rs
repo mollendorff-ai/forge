@@ -614,6 +614,7 @@ mod tests {
             "CITATION.cff",
             "server.json",
             ".claude-plugin/marketplace.json",
+            "skills/.claude-plugin/plugin.json",
         ] {
             assert!(read(file).contains(&version), "{file} has no {version}");
             assert!(
