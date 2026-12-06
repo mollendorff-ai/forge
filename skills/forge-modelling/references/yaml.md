@@ -152,7 +152,7 @@ The distributions: `MC.Normal(mean, sd)`, `MC.Triangular(min, mode, max)`, `MC.U
 
 ## Choices made in turn
 
-A `decision_tree:` (format 5.1.0) has a `root` and `nodes`, each a `decision` or a `chance`. A branch ends in a `value:` or goes on with `next:`; a `cost:` is paid on the way. The branches of a chance node have probabilities that add up to 1.
+A `decision_tree:` (format 5.1.0) has a `root` and `nodes`, each a `decision` or a `chance`. A branch ends in a `value:` or goes on with `next:`; a `cost:` is paid on the way. The branches of a chance node have probabilities that add up to 1. Every choice the question offers is a `decision` node, the later ones too: a later offer that may be refused is not a `value:`.
 
 ```yaml
 # offer.yaml
@@ -168,8 +168,26 @@ decision_tree:
         value: 40000
       refuse:
         cost: 10000
-        next: verdict
+        next: their_move
   nodes:
+    their_move:
+      type: chance
+      name: What they do next
+      branches:
+        offer_more:
+          probability: 0.4
+          next: second_offer
+        go_to_trial:
+          probability: 0.6
+          next: verdict
+    second_offer:
+      type: decision
+      name: Their offer of 45,000
+      branches:
+        accept:
+          value: 45000
+        refuse:
+          next: verdict
     verdict:
       type: chance
       name: The trial
@@ -184,12 +202,17 @@ decision_tree:
 
 ```text
 $ forge decision-tree offer.yaml --vary verdict.win
+      At "root": choose "accept"
          accept $40,000.00  ← chosen
          refuse $38,000.00
+      At "second_offer": choose "refuse"
+         refuse $48,000.00  ← chosen
+         accept $45,000.00
+      At "second_offer": choose "accept" up to 56.25%, "refuse" above
       At "root": choose "accept" up to 62.50%, "refuse" above
 ```
 
-Forge rolls each choice back at every node. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars.
+Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars.
 
 ## Which option
 

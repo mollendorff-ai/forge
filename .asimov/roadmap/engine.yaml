@@ -40,11 +40,23 @@ backlog:
     how: "Once M-GRAMMAR-PERCENT is merged, add them to validation/gnumeric/tests/edge/edge_percent.yaml (items.hundredth = price%, items.grouped = (price + 20)%, 50%%: 1.2, 2.7 and 0.005) and the counts of the suite"
     acceptance: "The three cases pass in Gnumeric and the grammar test passes"
     model: "Sonnet 5.5, low: three cases and the counts"
+  - id: E-VSCODE-GRAMMAR-VENDORED
+    title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"
+    why: "Found 2026-12-06 by the manual lane: on pull request #628 the VS Code extension job failed on a 429 from raw.githubusercontent.com fetching yaml.tmLanguage.json at the pinned VS Code commit, after all five tries, and its one re-run failed the same way. docs/SESSIONS.md names this fix for when the 429 keeps coming back"
+    how: "Commit the grammar files editors/vscode/test/grammar.js fetches, at VSCODE_COMMIT, under editors/vscode/test/, and read them from there; the commit and where they came from written beside them"
+    acceptance: "editors/vscode/test/grammar.js makes no network request; npm test passes offline"
+    model: "Sonnet 5.5, low: files vendored and a path changed"
   - id: E-STRAY-JSON-FILE
     title: "Remove the file json at the repository's root, a debug print committed by mistake"
     why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
     acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
     model: "Haiku 5.5, low: one file removed"
+  - id: E-SESSIONS-STUDIO-LIMIT
+    title: "docs/SESSIONS.md no longer says studio/app.js is at its 1,500-line limit"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-APP-SPLIT): app.js is now 929 lines, its state, cards, edits, grid and Analyze moved into modules of their own; the Forge Studio line of docs/SESSIONS.md (the engine lane's) still says new interface code goes in a module of its own because app.js is at the limit"
+    how: "Say instead that the Model view's cards are in cards.js, the edits in edit.js, Analyze in analyze.js and the shared state in state.js, so a change to one of them goes there; drop the limit"
+    acceptance: "The line names no limit reached; markdownlint passes"
+    model: "Haiku 5.5, low: one sentence"
 done:
   - id: E-DID-YOU-MEAN-COLUMNS
     title: "An unknown column or table offers the name that is there"
