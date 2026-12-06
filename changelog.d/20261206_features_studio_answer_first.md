@@ -1,0 +1,3 @@
+### Changed
+
+- **Forge Studio shows the answer before the inputs.** A card above the groups holds the results the model is about: the scalar its `decision:` chooses by and the outputs its simulation asks about, or else its last group of results (the bagel's `year`). Each is the number on its card, calculated again as an input moves, with the simulation's P5 to P95 for an uncertain model, and a tap brings its card into view. On a phone, the bagel's plan opened from its question shows `year.profit` in the first screen, where it was about three screens down. Forge Studio's `model` answer names a model's `outputs` and `objective` for it.

@@ -26,7 +26,10 @@ use mollendorff_forge::cli::{
 };
 use mollendorff_forge::cli::{export_bytes_core, import_text_core};
 use mollendorff_forge::edit::{edit_files, Change};
-use mollendorff_forge::parser::{parse_model, with_files_in_memory};
+use mollendorff_forge::monte_carlo::MonteCarloConfig;
+use mollendorff_forge::parser::{
+    parse_model, read_model_text, read_sections, with_files_in_memory,
+};
 use mollendorff_forge::types::ParsedModel;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -173,7 +176,7 @@ fn run_on_files(tool: &str, main: &Path, args: &Map<String, Value>) -> Result<Va
         },
         "export" => export(main),
         "model" => parse_model(main)
-            .map(|model| structure(&model))
+            .map(|model| structure(&model, &simulated(main)))
             .map_err(fail),
         // Results are never written back: there is no file to write to.
         // `plan`: an uncertain model at its plan figures (ADR-076)
@@ -290,8 +293,21 @@ fn run_analysis(tool: &str, main: &Path, args: &Map<String, Value>) -> Result<Va
     }
 }
 
+/// The outputs `monte_carlo:` asks the simulation about, in the file's order:
+/// with `decision:`'s objective, the results Studio shows first (the answer).
+/// The file has been read by then, so a section that cannot be read is none.
+fn simulated(main: &Path) -> Vec<String> {
+    read_model_text(main)
+        .ok()
+        .and_then(|text| read_sections(&text).ok())
+        .and_then(|sections| serde_json::to_value(sections.get("monte_carlo")?).ok())
+        .and_then(|section| serde_json::from_value::<MonteCarloConfig>(section).ok())
+        .map(|config| config.outputs.into_iter().map(|o| o.variable).collect())
+        .unwrap_or_default()
+}
+
 /// What a model holds, before it is calculated (the `model` tool).
-fn structure(model: &ParsedModel) -> Value {
+fn structure(model: &ParsedModel, outputs: &[String]) -> Value {
     let scalars = |model: &ParsedModel, prefix: &str| -> Vec<Value> {
         model
             .scalars
@@ -368,6 +384,18 @@ fn structure(model: &ParsedModel) -> Value {
         "games": games,
         // The analysis sections, for the kind of model Studio shows (ADR-077)
         "analyses": model.analyses,
+        // The results the model is about (Studio's answer card): each
+        // scalar the simulation asks about, by the name its results are
+        // keyed by and the scalar that name finds as `forge simulate` looks
+        // it up (a table's column is not one); and the scalar `decision:`
+        // chooses by, found as `forge simulate` finds it
+        "outputs": outputs.iter().filter_map(|name| {
+            [name.clone(), format!("outputs.{name}"), format!("scalars.{name}")]
+                .into_iter()
+                .find(|path| model.scalars.contains_key(path))
+                .map(|path| json!({"name": name, "path": path}))
+        }).collect::<Vec<Value>>(),
+        "objective": model.decision.as_ref().and_then(|d| model.resolve_scalar_name(&d.objective).ok()),
     })
 }
 
@@ -969,6 +997,44 @@ mod tests {
                     .unwrap_or_else(|e| panic!("{file}: {e}"));
                 assert_eq!(model["analyses"], analyses, "{file}");
             }
+        }
+
+        /// The results a model is about, for Studio's answer card: the
+        /// scalars `monte_carlo:` asks about in the file's order, and the
+        /// scalar `decision:` chooses by; a plan names neither
+        #[test]
+        fn a_model_names_the_results_it_is_about() {
+            let model = |dir: &str, main: &str| {
+                let files: serde_json::Map<String, Value> = std::fs::read_dir(examples().join(dir))
+                    .unwrap()
+                    .map(|e| e.unwrap().path())
+                    .filter(|p| p.extension().is_some_and(|x| x == "yaml"))
+                    .map(|p| {
+                        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+                        (name, Value::String(std::fs::read_to_string(&p).unwrap()))
+                    })
+                    .collect();
+                run("model", &serde_json::json!({"files": files, "main": main})).unwrap()
+            };
+            let simulated = model("bagel", "bagel_simulate.yaml");
+            // months.profit is a table's column, with its range on its card
+            assert_eq!(
+                simulated["outputs"],
+                serde_json::json!([
+                    {"name": "year.profit", "path": "year.profit"},
+                    {"name": "year.worst_month_profit", "path": "year.worst_month_profit"}
+                ])
+            );
+            assert_eq!(simulated["objective"], Value::Null);
+            let plan = model("bagel", "bagel.yaml");
+            assert_eq!(plan["outputs"], serde_json::json!([]));
+            assert_eq!(plan["objective"], Value::Null);
+            let decision = model("questions", "food_truck_decision.yaml");
+            assert_eq!(
+                decision["outputs"],
+                serde_json::json!([{"name": "season.profit", "path": "season.profit"}])
+            );
+            assert_eq!(decision["objective"], "decide.profit");
         }
 
         /// `examples/bagel/price_war.yaml`: the model names its two games, and
