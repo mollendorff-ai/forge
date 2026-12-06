@@ -57,6 +57,12 @@ backlog:
     why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
     acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
     model: "Haiku 5.5, low: one file removed"
+  - id: E-SESSIONS-STUDIO-LIMIT
+    title: "docs/SESSIONS.md no longer says studio/app.js is at its 1,500-line limit"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-APP-SPLIT): app.js is now 929 lines, its state, cards, edits, grid and Analyze moved into modules of their own; the Forge Studio line of docs/SESSIONS.md (the engine lane's) still says new interface code goes in a module of its own because app.js is at the limit"
+    how: "Say instead that the Model view's cards are in cards.js, the edits in edit.js, Analyze in analyze.js and the shared state in state.js, so a change to one of them goes there; drop the limit"
+    acceptance: "The line names no limit reached; markdownlint passes"
+    model: "Haiku 5.5, low: one sentence"
 done:
   - id: E-PERCENT-LITERAL
     title: "A formula takes 10% as 0.1, as Excel does"
