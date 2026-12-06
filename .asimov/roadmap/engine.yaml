@@ -46,6 +46,11 @@ backlog:
     how: "The same suggestion as for a variable, for a column of a known table and for a table's name"
     acceptance: "Both formulas above name months.profit in their message; a test of each"
     model: "Sonnet 5.5, low: a suggestion reused"
+  - id: E-STRAY-JSON-FILE
+    title: "Remove the file json at the repository's root, a debug print committed by mistake"
+    why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
+    acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
+    model: "Haiku 5.5, low: one file removed"
 done:
   - id: E-IMPORT-LABEL-VALUE
     title: "forge import reads a sheet of labels and amounts as scalars, and keeps its formulas"

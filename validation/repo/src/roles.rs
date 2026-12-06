@@ -615,6 +615,7 @@ mod tests {
             "server.json",
             ".claude-plugin/marketplace.json",
             "skills/.claude-plugin/plugin.json",
+            "plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json",
         ] {
             assert!(read(file).contains(&version), "{file} has no {version}");
             assert!(
