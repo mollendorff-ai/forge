@@ -40,12 +40,6 @@ backlog:
     how: "Once M-GRAMMAR-PERCENT is merged, add them to validation/gnumeric/tests/edge/edge_percent.yaml (items.hundredth = price%, items.grouped = (price + 20)%, 50%%: 1.2, 2.7 and 0.005) and the counts of the suite"
     acceptance: "The three cases pass in Gnumeric and the grammar test passes"
     model: "Sonnet 5.5, low: three cases and the counts"
-  - id: E-DID-YOU-MEAN-COLUMNS
-    title: "An unknown column or table offers the name that is there"
-    why: "Found 2026-12-06 by the engine lane's Studio trial: =profit / reveune answers Did you mean 'revenue'?, but =SUM(months.profits) answers only 'Unknown column: months.profits', and =SUM(month.profit) only 'Unknown name: month.profit.', where months.profit is the one meant"
-    how: "The same suggestion as for a variable, for a column of a known table and for a table's name"
-    acceptance: "Both formulas above name months.profit in their message; a test of each"
-    model: "Sonnet 5.5, low: a suggestion reused"
   - id: E-VSCODE-GRAMMAR-VENDORED
     title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"
     why: "Found 2026-12-06 by the manual lane: on pull request #628 the VS Code extension job failed on a 429 from raw.githubusercontent.com fetching yaml.tmLanguage.json at the pinned VS Code commit, after all five tries, and its one re-run failed the same way. docs/SESSIONS.md names this fix for when the 429 keeps coming back"
@@ -64,6 +58,13 @@ backlog:
     acceptance: "The line names no limit reached; markdownlint passes"
     model: "Haiku 5.5, low: one sentence"
 done:
+  - id: E-DID-YOU-MEAN-COLUMNS
+    title: "An unknown column or table offers the name that is there"
+    why: "Found 2026-12-06 by the engine lane's Studio trial: =profit / reveune answers Did you mean 'revenue'?, but =SUM(months.profits) answers only 'Unknown column: months.profits', and =SUM(month.profit) only 'Unknown name: month.profit.', where months.profit is the one meant"
+    how: "The same suggestion as for a variable, for a column of a known table and for a table's name"
+    acceptance: "Both formulas above name months.profit in their message; a test of each"
+    model: "Sonnet 5.5, low: a suggestion reused"
+    built: "2026-12-06. An unknown table.column is answered with the closest of the model's columns (table.column) and scalars (column_hint, src/core/array_calculator/evaluator/mod.rs), by the same distance as a variable's hint: =SUM(months.profits) answers Unknown column: months.profits. Did you mean 'months.profit'?, and =SUM(month.profit) Unknown name: month.profit. Did you mean 'months.profit'?; a name close to none is answered as before. Test: a misspelt column, a misspelt table, and one of each close to nothing"
   - id: E-PERCENT-LITERAL
     title: "A formula takes 10% as 0.1, as Excel does"
     why: "Found 2026-12-06 by the engine lane's Studio trial: =price * 10% and =profit / revenue * 100% are refused with 'syntax error: Unexpected character: %'. Excel, Google Sheets and LibreOffice read a number followed by % as a hundredth of it; a person, or a formula imported from a workbook, writes it so"
