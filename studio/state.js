@@ -70,7 +70,8 @@ export function formulaOf(structure, path) {
   return null;
 }
 // Forge's own function list, for the suggestions and a distribution's card
-export let functionList = null, functionsLoading = null;
+export let functionList = null;
+let functionsLoading = null;
 export function loadFunctions() {
   if (!functionsLoading) {
     functionsLoading = call("functions", {}).then((a) => { functionList = functionsOf(a); }).catch(() => { functionList = []; });

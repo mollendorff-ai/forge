@@ -54,7 +54,7 @@ export function renderAnalyze() {
   updateSeekNow();
   drawScenarios();
 }
-export function updateSeekNow() {
+function updateSeekNow() {
   const el = $("#sk-now");
   if (el) el.textContent = fmtAt(valueOf(S.analyze.out), S.analyze.out);
 }
