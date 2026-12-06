@@ -67,6 +67,12 @@ backlog:
     how: "A page in docs/guide/ (or a lesson) that exports the bagel shop, or a budget sheet, imports it with forge import, shows what came in as formulas and what as values and why, calculates, keeps it in git as lesson 3 does, changes an input and exports a workbook, with what Excel cannot hold; Studio's Files does the same in a browser. Every command run by validation/repo's guide check"
     acceptance: "The page is in docs/guide/README.md's table, each forge command on it is run by the guide check, and page 15's table of the Excel path names it"
     model: "Sonnet 5.5, medium: a page of the guide with its commands run by a test"
+  - id: M-STUDIO-HOW-LIKELY
+    title: "The guide shows Studio's 'how likely' and forge edit --threshold"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-THRESHOLD): Studio asks the chance that a result passes a figure, under its range on the card and in Analyze's simulation, and keeps it in the model on request; forge edit --threshold 'year.profit<1500' writes the same threshold. Lesson 5 (docs/guide/05-how-likely.md) teaches thresholds by writing them in the YAML, and docs/guide/studio.md does not name the form. Both need the next release (the flag is not in the binary install.sh gives until then)"
+    how: "In studio.md, the form and Keep it; in lesson 5, a line that forge edit --threshold writes the threshold, once released"
+    acceptance: "Both pages name it, their $ forge blocks pass validation/repo"
+    model: "Sonnet 5.5, low: two pages, words the feature already uses"
 done:
   - id: M-VSCODE-GRAMMAR-VENDORED
     title: "The VS Code extension's test reads the YAML grammars from the repository, not raw.githubusercontent.com"

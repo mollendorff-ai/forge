@@ -7,6 +7,7 @@
 // JSON pointer into simulate's answer) and data-value, for the screen test.
 
 import { esc } from "./text.js";
+import { chanceForm } from "./chance.js";
 
 // The pause after a change before the range is worked out again (a
 // simulation takes about half a second; a calculation waits 120 ms)
@@ -154,7 +155,7 @@ function bandHtml(name, o, short) {
   return `<div class="band" data-band="${esc(name)}">
     <div class="band-track" aria-hidden="true"><div class="band-bar" style="left:${pos(p.p5).toFixed(2)}%;width:${Math.max(0.5, pos(p.p95) - pos(p.p5)).toFixed(2)}%"></div>${mark("band-mean", o.mean)}${plan == null ? "" : mark("band-plan", plan)}</div>
     <div class="band-ends"><span>P5 ${num(at("percentiles", "p5"), p.p5, short(p.p5, name))}</span><span>mean ${num(at("mean"), o.mean, short(o.mean, name))}</span><span>P95 ${num(at("percentiles", "p95"), p.p95, short(p.p95, name))}</span></div>
-    ${Object.entries(o.thresholds || {}).map(([k, v]) => `<div class="band-th">${esc(k)}: ${num(at("thresholds", k), v, `${(v * 100).toFixed(1)}%`)}</div>`).join("")}</div>`;
+    ${Object.entries(o.thresholds || {}).map(([k, v]) => `<div class="band-th">${esc(k)}: ${num(at("thresholds", k), v, `${(v * 100).toFixed(1)}%`)}</div>`).join("")}${chanceForm(name, "card")}</div>`;
 }
 // The rows of a column the simulation asks about, as a table of ranges
 function rowsHtml(column, rows, short) {

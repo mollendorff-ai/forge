@@ -15,6 +15,12 @@ backlog:
     why: "Found 2026-12-06 in the same review: 89 ADRs in one table by number; a reader cannot see the decisions on the model format, the engine, Excel, the analyses, the ways in, Studio, testing or distribution together, nor which replaced which"
     acceptance: "The index has a view by subject and a line for each ADR superseded or amended, naming the one after it; the check of the index (architecture_docs.rs) still passes"
     model: "Sonnet 5.5, low: sorting"
+  - id: A-ADR-075-ADD-THRESHOLD
+    title: "The ADR index row of ADR-075 names add_threshold"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-THRESHOLD): forge edit has a new op, add_threshold, a chance asked of a simulation's output, written as ADR-075's step 8 and in its status line. The index row in docs/architecture/README.md lists the ops built and does not name it"
+    how: "Add add_threshold (step 8) to ADR-075's row; consider whether a page of docs/architecture/ that lists edit's ops (the writer's page) names it too"
+    acceptance: "The row names add_threshold; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one row from the ADR's own words"
 
 done:
   - id: A-RISKS-REGISTER
