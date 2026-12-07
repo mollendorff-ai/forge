@@ -209,7 +209,7 @@
 | `MC.Triangular` | Triangular distribution | `=MC.Triangular(min, mode, max)` |
 | `MC.Uniform` | Uniform distribution | `=MC.Uniform(min, max)` |
 | `MC.PERT` | PERT distribution | `=MC.PERT(min, mode, max)` |
-| `MC.Lognormal` | Lognormal distribution | `=MC.Lognormal(mean, std_dev)` |
+| `MC.Lognormal` | Lognormal distribution, of the value's own mean and standard deviation, not its logarithm's | `=MC.Lognormal(mean, std_dev)` |
 | `MC.Discrete` | Discrete distribution | `=MC.Discrete({values}, {probabilities})` |
 
 ## Statistical (30 functions)

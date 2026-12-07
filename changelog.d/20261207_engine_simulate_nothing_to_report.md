@@ -1,0 +1,3 @@
+### Fixed
+
+- **`forge simulate` says when a model has nothing to simulate or nothing to report.** A model with no `MC.` input, or with no `monte_carlo:` outputs, ran 10,000 times and printed "Simulation complete" over no figures, and `forge_simulate` answered `outputs: {}` with no error. Now the first is refused because every run would give the same figures, with an uncertain input written out to copy; the second is refused with the `monte_carlo: outputs:` section to add and the model's results to choose from. A model with a `decision:` section, or a scenario that sets the uncertain inputs, still runs.

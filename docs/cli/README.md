@@ -806,7 +806,8 @@ A name can be written without its group (price for assumptions.price)
 when only one scalar has it.
 
 OPTIONS:
-  --min, --max: Override automatic bounds for the search
+  --min, --max: Bounds the search keeps to (without them it starts near the
+  input and widens up to 1,000 times until the output crosses the target)
   --tolerance: How close the output must get to the target (default: 0.0001)
 
 Usage: forge goal-seek [OPTIONS] --target <TARGET> --value <VALUE> --vary <VARY> <FILE>
@@ -1371,7 +1372,10 @@ OPTION TYPES:
   expand   - Scale up if successful
   contract - Scale down if weak
   abandon  - Exit and recover salvage value
-  switch   - Change inputs/outputs
+
+switch and compound are refused: they need inputs a real option does not
+take yet (what is switched to; each stage's cost and date). Write such a
+choice as a decision tree.
 
 YAML CONFIGURATION:
   real_options:
@@ -1571,7 +1575,7 @@ YAML CONFIGURATION:
     seed: 12345
     data: [0.05, -0.02, 0.08, 0.03, -0.05, 0.12]
     statistic: mean  # or median, std, var, min, max, percentile
-    # percentile_value: 90  # with statistic: percentile
+    # percentile_value: 90  # with statistic: percentile, interpolated as PERCENTILE()
     method: bca      # the interval: percentile (default), basic or bca
 
 OUTPUT:

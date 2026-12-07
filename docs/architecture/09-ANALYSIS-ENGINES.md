@@ -179,7 +179,7 @@ A model with a `decision:` section (format 5.7.0, ADR-083) names two to twenty o
 | Command | Section | Module | What it does | Decision |
 | --- | --- | --- | --- | --- |
 | `forge decision-tree` | `decision_tree:` | `src/decision_trees/` | Backward induction over decision and chance nodes; the policy, the expected value and the risk profile; with `--vary node.branch`, where a decision's best choice changes as one branch's probability goes from 0 to 1 | ADR-019, ADR-084 |
-| `forge real-options` | `real_options:` | `src/real_options/` | Black-Scholes and binomial trees for defer, expand, contract, abandon, switch and compound options (the last two a simplification on the tree; `method: monte_carlo` is a tree of 200 steps, not yet a simulation) | ADR-020 |
+| `forge real-options` | `real_options:` | `src/real_options/` | Black-Scholes and binomial trees for defer, expand, contract and abandon options (switch and compound are refused when read: they need inputs the section does not take, roadmap F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS; `method: monte_carlo` is a tree of 200 steps, not yet a simulation) | ADR-020 |
 | `forge bootstrap` | `bootstrap:` | `src/bootstrap/` | Resampling with replacement, seeded; percentile, basic and BCa intervals | ADR-022 |
 | `forge bayesian` | `bayesian_network:` | `src/bayesian/` | Discrete networks, exact inference with evidence by variable elimination | ADR-023 |
 

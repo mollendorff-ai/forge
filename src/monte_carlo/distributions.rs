@@ -1077,6 +1077,40 @@ mod tests {
         let message = engine.parse_distributions_from_model(&model).unwrap_err();
         assert_eq!(message, "m.x: MC.PERT max must be a finite number, not inf");
     }
+    /// The conversion from a median and a spread (M-LOGNORMAL-DOCS):
+    /// for a median m and a spread v, `MC.Lognormal(m * SQRT(1 + v^2), that * v)`
+    /// has median m and the coefficient of variation v; and R's meanlog and
+    /// sdlog of 4.6 and 0.47 are a mean of 111.1 and a sd of 55.2
+    #[test]
+    fn the_lognormal_conversion_on_the_pages_gives_the_median_and_spread() {
+        for (m, v) in [(100.0_f64, 0.5_f64), (2_000.0, 0.25), (7.5, 1.2)] {
+            let mean = m * v.mul_add(v, 1.0).sqrt();
+            let dist = Distribution::lognormal(mean, mean * v).unwrap();
+            let median = dist.inverse_cdf(0.5);
+            assert!((median - m).abs() <= 1e-9 * m, "{m} {v}: {median}");
+            let (mu, sigma) = lognormal_params(mean, mean * v);
+            assert!((mu - m.ln()).abs() <= 1e-12, "{mu}");
+            assert!(
+                (sigma.powi(2).exp_m1().sqrt() - v).abs() <= 1e-12,
+                "{sigma}"
+            );
+        }
+        assert!((median_of(111.80, 55.90) - 100.0).abs() < 0.01);
+        let (meanlog, sdlog) = (4.6_f64, 0.47_f64);
+        let mean = sdlog.mul_add(sdlog / 2.0, meanlog).exp();
+        let sd = mean * sdlog.powi(2).exp_m1().sqrt();
+        assert_eq!(
+            (format!("{mean:.1}"), format!("{sd:.1}")),
+            ("111.1".into(), "55.2".into())
+        );
+        let (mu, sigma) = lognormal_params(mean, sd);
+        assert!((mu - meanlog).abs() <= 1e-12 && (sigma - sdlog).abs() <= 1e-12);
+    }
+
+    fn median_of(mean: f64, sd: f64) -> f64 {
+        Distribution::lognormal(mean, sd).unwrap().inverse_cdf(0.5)
+    }
+
     #[test]
     fn a_wide_triangular_draws_the_narrow_one_scaled() {
         // The quantile scales with the range: the overflow path agrees with

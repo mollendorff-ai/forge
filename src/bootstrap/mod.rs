@@ -167,6 +167,28 @@ mod tests {
             );
         }
 
+        /// The percentile statistic interpolates, as `PERCENTILE()` and R's
+        /// default (type 7) do: it was the nearest rank, 9 and the maximum
+        /// 0.12 in these two cases (E-BOOTSTRAP-PERCENTILE-STATISTIC)
+        #[test]
+        fn the_percentile_statistic_interpolates_as_percentile_does() {
+            let ten: Vec<f64> = (1..=10).map(f64::from).collect();
+            let returns = vec![0.05, -0.02, 0.08, 0.03, -0.05, 0.12];
+            for (data, p, want) in [(ten, 85.0, 8.65), (returns, 90.0, 0.10)] {
+                let config = BootstrapConfig::new()
+                    .with_data(data)
+                    .with_percentile(p)
+                    .with_iterations(200)
+                    .with_seed(1);
+                let result = BootstrapEngine::new(config).unwrap().analyze().unwrap();
+                assert!(
+                    (result.original_estimate - want).abs() < 1e-12,
+                    "{p}: {}",
+                    result.original_estimate
+                );
+            }
+        }
+
         /// Test bias estimation
         #[test]
         fn test_bias_estimation() {

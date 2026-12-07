@@ -11,7 +11,7 @@ A spreadsheet calculates cells. Each of these questions needs more than that, an
 | How likely is the year to make money? | `forge simulate`: Monte Carlo with six distributions (normal, triangular, uniform, PERT, lognormal, discrete), percentiles, and the input value that reaches a chosen probability |
 | Which input matters most? | `forge tornado`, `forge sensitivity` |
 | What if things go well, or badly? | `forge scenarios`: probability-weighted, with the expected value |
-| Invest now, wait, or walk away? | `forge decision-tree` (backward induction), `forge real-options` (Black-Scholes and binomial: defer, expand, contract, abandon, switch) |
+| Invest now, wait, or walk away? | `forge decision-tree` (backward induction), `forge real-options` (Black-Scholes and binomial: defer, expand, contract, abandon) |
 | How sure is that average? | `forge bootstrap`: percentile, basic and BCa intervals |
 | How does one risk lead to another? | `forge bayesian`: Bayesian networks, with evidence and under a scenario; a probability may be a formula over the model, and a named query's posterior is a scalar later formulas read |
 | What will a rival do, and what then? | `forge game`: the equilibria of a game in the model's `games:` section (dominated strategies, pure and mixed; a symmetric game of any number of players is written as one payoff for each strategy over how many of the others play each; with two strategies, its symmetric mixes and whether a population returns to each), the shares of a population generation by generation (`dynamics:`), and tournaments of repeated play between built-in strategies |
@@ -571,6 +571,11 @@ The price barely drives profit: a higher price brings fewer units (the correlati
 | `MC.Lognormal(mean, std_dev)` | the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm` and Excel's `LOGNORM.INV` have them | Prices and values that cannot go negative |
 | `MC.Discrete({values}, {probabilities})` | two array constants, a row `{0, 0.3}` or a column `{0; 0.3}` | A few specific outcomes: `MC.Discrete({0, 0.3}, {0.9, 0.1})` is 0 nine times in ten and 0.3 the tenth |
 
+`MC.Lognormal(mean, std_dev)` takes the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm(meanlog, sdlog)` and Excel's `LOGNORM.INV(p, mean, standard_dev)` have them: `MC.Lognormal(100, 50)` draws values whose mean is 100 and whose standard deviation is 50. To convert, work out the two numbers once and type them in (an `MC.` function takes numbers, not formulas):
+
+- From R's or Excel's `μ` and `σ` (of the logarithm): the mean is `EXP(μ + σ^2/2)` and the standard deviation is that times `SQRT(EXP(σ^2) - 1)`. `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`, whose median is `EXP(4.6)`, 99.48.
+- From a median `m` and a coefficient of variation `v` (the standard deviation over the mean): the mean is `m * SQRT(1 + v^2)` and the standard deviation is that times `v`. A median of 100 that varies by half is `MC.Lognormal(111.8, 55.9)`.
+
 Every argument is a finite number: `inf`, `NaN` and a literal too large for a number (`1E+400`) are refused with the scalar and the argument named, and so is a distribution whose `max - min` or whose draws would overflow (`MC.Normal(0, 1E+308)`).
 
 An `MC.*` formula is a scalar with a formula (`units: {formula: "=MC.PERT(...)"}`); a bare string is an error in a scalar group. It can also be in an included file: the input is then named `@costs.ingredients.flour_per_kg`, and `examples/bagel/costs_risk.yaml` shows the pattern (it reads the certain prices from `costs.yaml` and makes two uncertain). A table column can be one too (`shock: "=MC.Normal(0, 0.06)"`): each row is then drawn on its own, as an input named `years.shock (row 2)`, so a column of yearly shocks is a path rather than one draw repeated, and the rows are independent; `examples/realestate/realestate_flex.yaml` shows it. The plan value of each row is the distribution's mode, mean or midpoint. `forge calculate` cannot evaluate `MC.*` and says to run `forge simulate`, naming each scalar and column. `forge calculate --plan` calculates the model once with each uncertain input at its plan figure, the one `forge simulate` gives each output's value at plan with, after the scenario if there is one, prints those figures and writes nothing: it is how Forge Studio shows an uncertain model on its cards (ADR-076). `forge scenarios`, `compare`, `goal-seek`, `break-even`, `sensitivity`, `tornado`, `audit` and `game` refuse an uncertain model the same way and take `--plan` too (`plan: true` in their MCP tools, REST and forge-wasm), each with every uncertain input at its plan figure: on `examples/bagel/bagel_simulate.yaml`, `forge break-even --output year.profit --vary price_per_dozen --plan` gives `bagel.yaml`'s 15.97. A scenario that sets an uncertain input fixes it at its own number. The MCP `forge_calculate` tool, the REST API and forge-wasm take `plan: true`, and their answer's `at_plan` lists the figures.
@@ -877,7 +882,7 @@ Value managerial flexibility using financial options theory.
 
 ### Overview
 
-Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon, switch). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
+Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
 
 **Why Real Options for FP&A:**
 
@@ -889,7 +894,7 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 
 **Key Features:**
 
-- Six option types: Defer, Expand, Contract, Abandon, Switch, Compound
+- Four option types: Defer, Expand, Contract, Abandon. `switch` and `compound` are refused: they need inputs a real option does not take yet (what the project switches to; each stage's cost and date), so write such a choice as a decision tree
 - Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is not used
 - Models volatility and time value explicitly
 - Supports American and European exercise styles
@@ -903,8 +908,6 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 | Expand | Scale up if successful | Build Phase 2 after Phase 1 | Upside capture |
 | Contract | Scale down if weak | Reduce capacity in downturn | Downside protection |
 | Abandon | Exit and recover salvage | Sell assets if project fails | Loss limitation |
-| Switch | Change inputs/outputs | Switch fuel types based on prices | Operational flexibility |
-| Compound | Option on option | Pilot project before full rollout | Staged learning |
 
 ### Configuration
 
@@ -956,11 +959,10 @@ real_options:
 - Path-dependent payoffs
 - Best for: Most real options
 
-**Monte Carlo** (Slowest, most flexible):
+**Monte Carlo** (accepted, not a simulation yet):
 
-- Complex/exotic options
-- Multiple state variables
-- Best for: Compound options, switching
+- Values each option on a binomial tree of 200 steps
+- `monte_carlo_iterations` is not used
 
 ### CLI Usage
 
@@ -990,7 +992,7 @@ Best option: expand, project value $9.12M. Decision: `ACCEPT (with Double capaci
 How the project value is worked out:
 
 - **Defer** already includes investing today as one choice, so the project value with it is the option value. Adding the NPV would count it twice.
-- **Expand, abandon, contract, switch, compound** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
+- **Expand, abandon, contract** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
 - The options overlap (you cannot both wait and expand a factory you have built), so Forge compares them and reports the best one. It never adds them up.
 - Without `traditional_npv` in `real_options`, Forge still values every option but leaves the decision open.
 

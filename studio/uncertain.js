@@ -135,6 +135,9 @@ export function bandScheduler(S, simulate, redraw) {
     timer = setTimeout(async () => {
       const band = await simulate().then((answer) => ({ answer }), (e) => ({ answer: null, error: e.message }));
       if (generation !== S.generation) return;
+      // A model whose monte_carlo: names no output (as Make uncertain writes
+      // for a model with no formula) has no band, as before Forge refused it
+      if (/Nothing to (report|simulate):/.test(band.error || "")) { S.band = null; document.body.dataset.band = "none"; redraw(); return; }
       S.band = band;
       document.body.dataset.band = band.error ? "error" : "ready";
       redraw();
