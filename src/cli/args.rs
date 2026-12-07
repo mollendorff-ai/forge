@@ -435,7 +435,8 @@ A name can be written without its group (price for assumptions.price)
 when only one scalar has it.
 
 OPTIONS:
-  --min, --max: Override automatic bounds for the search
+  --min, --max: Bounds the search keeps to (without them it starts near the
+  input and widens up to 1,000 times until the output crosses the target)
   --tolerance: How close the output must get to the target (default: 0.0001)")]
     /// Find input value to achieve target output
     GoalSeek(GoalSeekArgs),

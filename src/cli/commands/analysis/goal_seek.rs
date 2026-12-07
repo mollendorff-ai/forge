@@ -34,7 +34,21 @@ pub fn goal_seek_core(
     )?;
     let vary = &crate::cli::commands::names::scalar_name(&base_model, vary, false)?;
     let target = &crate::cli::commands::names::scalar_name(&base_model, target, true)?;
+    refuse_a_formula(&base_model, vary)?;
     seek(&base_model, (target, value), vary, bounds, tolerance)
+}
+
+/// A formula cannot be varied: its value is what its inputs make it. The
+/// error names the inputs it reads, any of which can be.
+fn refuse_a_formula(model: &crate::types::ParsedModel, vary: &str) -> ForgeResult<()> {
+    if crate::cli::commands::scalar(model, vary).is_some_and(|s| s.formula.is_some()) {
+        let inputs = crate::core::ArrayCalculator::new(model.clone()).inputs_of_scalar(vary);
+        return Err(ForgeError::Validation(format!(
+            "'{vary}' is a formula, so it cannot be varied; vary an input it reads: {}",
+            inputs.join(", ")
+        )));
+    }
+    Ok(())
 }
 
 /// [`goal_seek_core`] on a model already read and made ready, with `vary`
@@ -84,6 +98,7 @@ pub fn seek(
             base_model,
             (vary, target, value),
             ((lower, y_low), (upper, y_high)),
+            (min.is_some(), max.is_some()),
         )?
     } else {
         ((lower, y_low), (upper, y_high))
@@ -139,22 +154,33 @@ pub fn seek(
 
 /// Widen the interval 10, 100 and then 1,000 times, away from zero at each
 /// end, until the output crosses the target inside it: the two ends, each
-/// with its output. When it never does, the error names the widest range
-/// tried and the output at each end.
+/// with its output. An end the user gave (`--min`, `--max`) is kept where it
+/// is, so with both given nothing is widened. When the output never crosses,
+/// the error names the widest range tried and the output at each end.
 fn expand_search_range_quiet(
     base_model: &crate::types::ParsedModel,
     (vary, target, value): (&str, &str, f64),
     first: ((f64, f64), (f64, f64)),
+    (low_given, high_given): (bool, bool),
 ) -> ForgeResult<((f64, f64), (f64, f64))> {
     let ((lower, _), (upper, _)) = first;
     let mut widest = first;
-    for factor in [10.0, 100.0, 1000.0] {
-        let exp_low = if lower > 0.0 {
+    let factors: &[f64] = if low_given && high_given {
+        &[]
+    } else {
+        &[10.0, 100.0, 1000.0]
+    };
+    for factor in factors {
+        let exp_low = if low_given {
+            lower
+        } else if lower > 0.0 {
             lower / factor
         } else {
             lower * factor
         };
-        let exp_high = if upper > 0.0 {
+        let exp_high = if high_given {
+            upper
+        } else if upper > 0.0 {
             upper * factor
         } else {
             upper / factor
@@ -169,9 +195,15 @@ fn expand_search_range_quiet(
         }
     }
 
+    let range = match (low_given, high_given) {
+        (true, true) => "the range --min and --max give",
+        (false, false) => "the widest range tried",
+        _ => "the widest range tried within the bound given",
+    };
     Err(ForgeError::Validation(no_crossing(
         (vary, target, value),
         widest,
+        range,
     )))
 }
 
@@ -182,9 +214,10 @@ fn expand_search_range_quiet(
 fn no_crossing(
     (vary, target, value): (&str, &str, f64),
     ((low, y_low), (high, y_high)): ((f64, f64), (f64, f64)),
+    range: &str,
 ) -> String {
     let said = format!(
-        "No solution found. Varying '{vary}' from {low} to {high}, the widest range tried, \
+        "No solution found. Varying '{vary}' from {low} to {high}, {range}, \
          '{target}' is {y_low} at {low} and {y_high} at {high}, and does not cross the target \
          value {value}."
     );
@@ -457,6 +490,71 @@ mod tests {
                     ),
                     (true, true, true),
                     "x = {x}, target {value}: {solution}, {achieved}"
+                );
+            }
+        }
+
+        /// `y` at `value`, varying `x` within the bounds given
+        fn seek_within(
+            x: &str,
+            formula: &str,
+            value: f64,
+            bounds: (Option<f64>, Option<f64>),
+        ) -> Result<f64, String> {
+            let dir = tempfile::tempdir().unwrap();
+            let path = model(dir.path(), x, formula);
+            goal_seek_core(&path, "y", value, "x", bounds, 1e-9, false)
+                .map(|r| r.solution)
+                .map_err(|e| e.to_string())
+        }
+
+        /// The investigator's case of 2026-12-07 (E-GOAL-SEEK-KEEPS-ITS-BOUNDS):
+        /// profit = price x 100 - 1500 is 0 at 15, and a user who says the
+        /// price is between 100 and 200 is not given 15. An end given keeps
+        /// its place while the other widens; with none given both widen.
+        #[test]
+        fn the_bounds_given_are_kept() {
+            assert_eq!(
+                seek_within("150", "=x * 100 - 1500", 0.0, (Some(100.0), Some(200.0))),
+                Err("Validation error: No solution found. Varying 'x' from 100 to 200, the range --min and --max give, 'y' is 8500 at 100 and 18500 at 200, and does not cross the target value 0.".to_string())
+            );
+            assert_eq!(
+                seek_within("150", "=x * 100 - 1500", 0.0, (Some(100.0), None)),
+                Err("Validation error: No solution found. Varying 'x' from 100 to 15000000, the widest range tried within the bound given, 'y' is 8500 at 100 and 1499998500 at 15000000, and does not cross the target value 0.".to_string())
+            );
+            let below = seek_within("150", "=x * 100 - 1500", 0.0, (None, Some(200.0))).unwrap();
+            assert!((below - 15.0).abs() < 1e-9, "{below}");
+            let inside =
+                seek_within("150", "=x * 100 - 1500", 0.0, (Some(10.0), Some(20.0))).unwrap();
+            assert!((inside - 15.0).abs() < 1e-9, "{inside}");
+        }
+
+        /// A formula is not varied: the error names the inputs it reads
+        #[test]
+        fn a_formula_as_vary_is_refused_naming_its_inputs() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("m.yaml");
+            std::fs::write(
+                &path,
+                "_forge_version: \"5.0.0\"\nassumptions:\n  price:\n    value: 20\n  units:\n    value: 100\nresult:\n  profit:\n    value: 0\n    formula: \"=assumptions.price * assumptions.units - 1500\"\n",
+            )
+            .unwrap();
+            for vary in ["result.profit", "profit"] {
+                let ran = crate::cli::forge(&[
+                    "goal-seek",
+                    path.to_str().unwrap(),
+                    "--target",
+                    "profit",
+                    "--value",
+                    "0",
+                    "--vary",
+                    vary,
+                ]);
+                assert!(!ran.success(), "{}", ran.both());
+                assert!(
+                    ran.both().contains("'result.profit' is a formula, so it cannot be varied; vary an input it reads: assumptions.price, assumptions.units"),
+                    "{}",
+                    ran.both()
                 );
             }
         }

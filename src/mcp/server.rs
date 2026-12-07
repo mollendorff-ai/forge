@@ -732,4 +732,41 @@ mod root_tests {
         assert!(next["result"].is_object(), "{next}");
         assert!(session.is_serving());
     }
+
+    /// `forge_goal_seek` keeps to the min and max it is given, and refuses a
+    /// formula as vary, as the command does (E-GOAL-SEEK-KEEPS-ITS-BOUNDS)
+    #[test]
+    fn goal_seek_keeps_its_bounds_and_refuses_a_formula() {
+        use crate::mcp::types::GoalSeekRequest;
+        use rmcp::handler::server::wrapper::Parameters;
+        let server = ForgeMcpServer::new();
+        let content =
+            "_forge_version: \"5.1.0\"\nprice: 150\nprofit: {formula: \"=price * 100 - 1500\"}\n";
+        let ask = |vary: &str| {
+            server.goal_seek(Parameters(GoalSeekRequest {
+                plan: false,
+                file_path: None,
+                content: Some(content.to_string()),
+                includes: None,
+                target: "profit".into(),
+                value: 0.0,
+                vary: vary.into(),
+                min: Some(100.0),
+                max: Some(200.0),
+                tolerance: 0.01,
+            }))
+        };
+        let said = crate::mcp::server::tests::err_text(ask("price"));
+        assert!(
+            said.contains("from 100 to 200, the range --min and --max give"),
+            "{said}"
+        );
+        let said = crate::mcp::server::tests::err_text(ask("profit"));
+        assert!(
+            said.contains(
+                "'profit' is a formula, so it cannot be varied; vary an input it reads: price"
+            ),
+            "{said}"
+        );
+    }
 }
