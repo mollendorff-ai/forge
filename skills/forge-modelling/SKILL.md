@@ -67,7 +67,7 @@ year:
 Run these in order, and fix what each says before the next:
 
 1. `forge calculate shop.yaml --dry-run` prints every result and writes nothing. A mistake fails here, naming the formula ([Gotchas](#gotchas)).
-2. `forge calculate shop.yaml` writes the results into the file, and keeps the file as it was in `shop.yaml.bak`.
+2. `forge calculate shop.yaml` writes the results into the file, and keeps the file as it was in `shop.yaml.bak`. A model without `MC.` inputs holds its results only after this step (one with them keeps none: [Gotchas](#gotchas)): with the MCP tools, `forge_calculate` with `file_path` and without `dry_run`; given `content`, it answers with the text and writes no file.
 3. `forge validate shop.yaml` is the verdict.
 
 ```text
@@ -160,7 +160,9 @@ End your answer with:
 2. The verdict: the last `forge validate` passed (or what it said).
 3. The result you checked another way, and how.
 
-Write each number of the answer as a link to its result, never typed: `[?](shop.yaml#year.profit)`, with `?scenario=name` before the `#` for a scenario. Put the answer in a `.md` file beside the model and run `forge calculate answer.md`: Forge writes every number, in the format you wrote it (`[63,600]` stays without decimals, a `?` gets the result's own), and lists each number it changed, so read those sentences again. `forge validate answer.md` fails when a number is not the model's. With the MCP tools, send the answer to `forge_calculate` as `markdown` and give the user the text it returns.
+Write each of the model's results in the answer as a link to it, not typed: `[?](shop.yaml#year.profit)`, with `?scenario=name` before the `#` for a scenario, `?plan` for a model with `MC.` inputs (`[?](bagel_simulate.yaml?plan#year.profit)` writes 786.32, the bagel shop's year at plan, which is not its mean), or both (`?scenario=name&plan`). Put the answer in a `.md` file beside the model and run `forge calculate answer.md`: Forge writes every number, in the format you wrote it (`[63,600]` stays without decimals, a `?` gets the result's own), and lists each number it changed, so read those sentences again. `forge validate answer.md` fails when a number is not the model's. With the MCP tools, give `forge_calculate` either the answer's file as `file_path` alone (`answer.md`: it fills the file in) or its text as `markdown` alone (it answers with the `filled` text and writes nothing), never both, and no `plan` (each link says its own).
+
+A link names a model's result, at plan or in a scenario. It cannot name yet what another command works out: a simulation's mean, chance or percentile, a break-even, a `--seek`, a decision tree's value. Type those, each with the command that gave it ("makes money in 34.76% of 5,000 years, `forge simulate bagel_simulate.yaml`"), so that whoever reads the answer can run it again.
 
 ## Gotchas
 
@@ -169,7 +171,7 @@ Write each number of the answer as a link to its result, never typed: `[?](shop.
 - **No `_forge_version`** fails with `Missing required field: _forge_version`, and lists the formats.
 - **A table's column is set with a list**, one value for each row (step 4); edit does not add or remove rows.
 - **`forge calculate` rewrites the file.** Use `--dry-run` to look first; the `.bak` holds the file as it was.
-- **A model with `MC.` distributions** (`MC.Normal(100, 10)`) is for `forge simulate`: `forge calculate` refuses it, and `forge calculate --plan` calculates it at its plan. `forge validate` checks it at its plan, each uncertain input at its `value:`, without asking for stored results.
+- **A model with `MC.` distributions** (`MC.Normal(100, 10)`) is for `forge simulate`: `forge calculate` refuses it, and `forge calculate --plan` calculates it at its plan and writes nothing: such a file keeps no results, as its results are a simulation's. `forge validate` checks it at its plan, each uncertain input at its `value:`, without asking for stored results.
 - **Paths after `install.sh --examples`** are under `forge-examples/` (`forge-examples/bagel/bagel.yaml`), not `examples/`.
 - **A choice between options** (which to do, and what it is worth to know first) is a `decision:` section, model format 5.7.0: `maximize:` or `minimize:` a scalar, and two to twenty `options:` that each set inputs in `scalars:`. `forge simulate` then prints each option's mean, the best, the EVPI and what each uncertain input is worth (`examples/questions/mortgage_or_tfsa_decision.yaml`).
 - **A chance at which a choice changes** (at what chance of winning refusing pays) is `forge decision-tree model.yaml --vary node.branch` on the tree itself, one command: `settlement.yaml --vary verdict.win` gives 65.38%. Do not write the tree again as scalars for `forge goal-seek`; that has given 68%. With the MCP tools it is `forge_decision_tree` with `vary`.
