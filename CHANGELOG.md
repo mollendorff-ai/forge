@@ -10,6 +10,74 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.43'></a>
+## [10.0.0-rc.43] - 2026-12-07
+
+A wrong answer fixed: `forge import` read a budget sheet of labels and amounts (headed `Item`, `Amount`) as a table, and brought each of its formulas in as its value; it is now a group of scalars with its formulas kept. `forge serve` refuses a request from a web page of another origin unless `--cors-origin` lists it. A formula takes `10%` as 0.1, a misspelt column is answered with the one that is there, `forge edit --threshold` asks a simulation the chance of passing a figure, and Forge Studio opens on the answer. Because a wrong answer was fixed, the two weeks in docs/STABILITY.md start again from this candidate: no stable release before 2026-12-21.
+
+### Added
+
+- **An architecture page on the ideas that hold across every part.** `docs/architecture/14-CROSSCUTTING.md` follows seven ideas through Forge: one engine behind four ways in, holding no state, determinism, how two numbers compare, refusing rather than guessing, a receipt for every number, and Unicode names. For each, it names the parts that keep it, the ADRs, and the check that fails when it breaks.
+
+- **Architecture page 11, Distribution.** How a release reaches each channel (GitHub Releases, `install.sh`, `forge update`, Homebrew, crates.io, Forge Studio, the MCP Registry, the Claude Code marketplace, the skill, `llms.txt`), where each piece runs, which channels give the release and which give `main`, and how each is checked.
+
+- **A page on Forge's limits and what they cost** ([docs/architecture/13-LIMITS.md](docs/architecture/13-LIMITS.md)). Each limit on a model, an analysis, a way in and what Forge ships, the code that holds it and what a user meets past it, what ends a request, and the times of `forge calculate` and `forge simulate` measured on every example and on large models, with the script that measures them. Five gaps it found are filed: a deep decision tree ends a server with a stack overflow, a Bayesian network and `forge import` grow faster than their size, two keys are checked and not used, and `forge serve`'s own endpoints hold up other requests while they calculate.
+
+- **Architecture page 16, known risks and debt.** `docs/architecture/16-RISKS.md` lists what is known and not fixed, each with its effect, the lane and roadmap item that own it (or why it is accepted) and the day it was last read: the limits of `--root`, the servers' missing timeouts, the ceilings of the MCP tool list and the WebAssembly module, the crates allowed in two versions, the runner shortage, the plugin directory's review and the rest. Each release reads it: `docs/MAINTAINING.md` has a step for it.
+
+- **Architecture page 12, Security.** What each way in (the command line, `forge mcp`, `forge serve`, Forge Studio) trusts and can reach, a diagram of the boundaries, and each threat with what stops it and what is left to the user: an agent naming files outside its folder, a hostile model, workbook or link, a page in the browser calling `forge serve`, a tampered download, the supply chain.
+
+- **Architecture page 15, the paths users take.** `docs/architecture/15-USER-PATHS.md` follows five users through the containers in time, each in a sequence diagram with a table of its steps, the code that does each and the guide page that teaches it: an agent that finds Forge and answers with it, a modeller who brings a workbook from Excel, a person who opens a Studio link offline and shares one, a pipeline that checks models on every pull request, and a Rust developer who embeds the engine; with what the agent trials found on the way.
+
+- **A formula reads `10%` as 0.1, as Excel does.** `=price * 10%` and `=profit / revenue * 100%` were refused with `syntax error: Unexpected character: '%'`. `%` now follows any value (`price%`, `(a + b)%`) and gives a hundredth of it, binding as in Excel: tighter than `^` and less than a sign, so `-50%` is -0.5 and `5%^2` is 0.0025. `forge export` writes it as Excel reads it and `forge import` reads it back. 6 Gnumeric cases check it (`edge_percent.yaml`); the suite has 2,213.
+
+- **Forge Studio asks how likely a result is to pass a figure.** Under a result's range on its card, and in Analyze's simulation, "below 1,500" or "above 0" gives the chance `forge simulate` gives with that threshold, the same runs and the same seed; asking changes nothing, and Keep it writes the threshold into the model's simulation.
+- **`forge edit --threshold 'year.profit<1500'`** asks a simulation the chance that an output passes a figure: the threshold is written under the output in `monte_carlo.outputs` (or the output is added), in the file's own style. The MCP tool `forge_edit` and forge-wasm's `edit` take it as `{"op": "add_threshold", "path": "year.profit", "value": "< 1500"}`.
+
+### Changed
+
+- **The architecture pages follow the features of 2026-12-05.** Page 08 gives `POST /api/v1/export` its inline model and base64 workbook, and a refused write-up its `422`, as `EMBEDDING.md` and page 01 do; page 01's write-up diagram applies a link's scenario before the plan; pages 01 and 02 give the `.bak` to the command line only. The status lines and index rows of ADR-051, ADR-081 and ADR-085 name their addenda.
+
+- **`install.sh` prints the line that puts `forge` on the PATH.** Where `~/.local/bin` (or `FORGE_INSTALL_DIR`) is not on the PATH, it says to run the binary by its full path, and gives `export PATH="<folder>:$PATH"` to copy. An agent whose every command is a new shell had worked this out for itself, at a try each.
+
+- **The ADR index has a view by subject and a table of what replaced what.** `docs/architecture/README.md` groups the 84 ADRs under nine subjects (the model format, the calculator, the analyses, Excel, the ways in, the browser and Studio, testing and validation, distribution and agents, documentation and history) and lists each ADR superseded or extended by a later one, with what came after it, above the list by number.
+- **ADR-075's row in the index and page 02 name `add_threshold`**, `forge edit`'s operation that asks a chance of a simulation's output.
+
+- **Page 00 draws every outside system Forge meets.** The system context adds the repository as the source of `install.sh`, the schema, `llms.txt`, the Claude Code plugins and the Homebrew tap, the MCP Registry, Context7, VS Code with Forge's extension, and the engines the suites check against; the repository map adds `skills/`, `plugins/`, `Formula/` and `scripts/`. `MAINTAINING.md` names the manifest of the `forge mcp` plugin among the files a release writes the version in.
+
+- **The architecture pages follow the changes of 2026-12-06.** Page 05 says which sheets `forge import` reads as scalars by how their own formulas read them, and that a range of scalars given whole to `SUM`, `PRODUCT`, `AVERAGE`, `MIN`, `MAX`, `COUNT` or `MEDIAN` comes back as those scalars listed; `MAINTAINING.md` and page 07 name `skills/.claude-plugin/plugin.json` among the files a release writes the version in.
+
+- **The architecture pages name Studio's modules and its answer card.** Page 06's diagram of Studio and ADR-087's table show `state.js` and the views in `answer.js`, `cards.js`, `edit.js`, `grid.js` and `analyze.js` beside `app.js`, and which of them call Forge. ADR-077 has an addendum on the answer card the Model view opens on, and the two fields `model` answers for it, `outputs` and `objective`.
+
+- **A misspelt column or table is answered with the column that is there.** `=SUM(months.profits)` answered only `Unknown column: months.profits`, and `=SUM(month.profit)` only `Unknown name: month.profit.`; both now add `Did you mean 'months.profit'?`, as a misspelt variable already did.
+
+- **The Claude Code plugins are named `mollendorff-forge` (the skill) and `mollendorff-forge-mcp` (the server).** Install them with `/plugin install mollendorff-forge@forge` and `/plugin install mollendorff-forge-mcp@forge`, after `/plugin marketplace add mollendorff-ai/forge`. `forge@forge` no longer exists. The skill alone is the plugin offered to Anthropic's plugin directory, which takes a server that runs on the user's computer only from a verified organization.
+
+- **The Claude Code plugin is the `skills/` folder, not the whole repository.** Installing it copies the skill and its manifest, not 895 files, and Anthropic's plugin directory can check it in time. The plugin has an icon, and declares the hosts its skill's install steps reach. The install lines are the same.
+
+- **Forge Studio shows the answer before the inputs.** A card above the groups holds the results the model is about: the scalar its `decision:` chooses by and the outputs its simulation asks about, or else its last group of results (the bagel's `year`). Each is the number on its card, calculated again as an input moves, with the simulation's P5 to P95 for an uncertain model, and a tap brings its card into view. On a phone, the bagel's plan opened from its question shows `year.profit` in the first screen, where it was about three screens down. Forge Studio's `model` answer names a model's `outputs` and `objective` for it.
+
+- **Forge Studio says a refused change in a sentence.** A formula Forge refuses, or a delete of a name other formulas use, used to open Forge's whole command-line message (`Validation error: delete assumptions.price_per_dozen: Forge refuses the model with this change: Formula evaluation error: 1 formula failed: ...`), its list run into one paragraph. Studio now shows the failed formula's message first (a typo's `Did you mean 'revenue'?` with it), the names not calculated as a list folded under it, and for a delete which formulas use the name (`months.revenue uses price_per_dozen`), each a link to its card. The words are still Forge's.
+
+- **Forge Studio shows no games form on a model with no game.** The "games, none yet" heading and its Add a game form no longer sit above the first input; the model's last line, "add a game", opens the form, and a model with a game keeps its heading and cards.
+- **Forge Studio's Add shows the name it will take.** Typing "Current salary" shows "Will be added as current_salary", and Check and add uses it; letters of any script stay ("Coût unitaire" adds `coût_unitaire`).
+
+- **Forge Studio's page code is split into modules.** The state, the Model view's cards, the formula editor and the Add and Delete forms, the grid and the Analyze view each have a file of their own (`studio/README.md` lists them). Nothing on screen changes.
+
+- **`forge import --help` names the budget sheet it reads as scalars.** Besides a sheet headed `Name`, `Value`, a sheet of labels and amounts whose own formulas, or other sheets, read its amounts as scalars (`=SUM(B2:B5)`, `=B8*B6`) imports as a scalar group whatever its header.
+
+- **The YAML reference's decision tree has a later choice.** Its settlement now has a second offer after the chance, as a `decision` node that is refused when winning is likely enough, and the reference says that every choice the question offers is a decision node. An agent that copied the old tree wrote a later offer as a fixed value and gave the wrong chance at which to refuse.
+
+- **The models to copy (`forge_examples name=reference`, the skill's `references/yaml.md`) open with every part a question can have**: a range or chances to simulate, a rival to play as a game, a choice made in turn as a decision tree, a break-even with uncertain inputs. Weaker agents took one row of the page's table and left the question's other part out.
+
+### Fixed
+
+- **`forge serve` refuses a request from a web page of another origin than its own, unless `--cors-origin` lists it, on every route.** A browser names a page's origin in the `Origin` header; before, a page open in the user's browser could reach the tool endpoints (`POST /api/v1/<tool>`) on this machine with a `text/plain` body, which needs no CORS preflight, and so run `forge_edit` on a model the user can write. Programs other than browsers send no `Origin` and are not affected, nor is a page served from the same host and port as the API (a proxy in front of it). Giving `forge serve` a token, or `--root`, limited this before the fix.
+
+- **`forge import` keeps the formulas of a budget as people write it.** A sheet of labels and amounts headed `Item`, `Amount`, whose formulas read its own amounts (`=SUM(B2:B5)`, `=B8*B6`), was read as a table of two columns, and each formula came in as its value. It is now a group of scalars whatever its header says (`budget.salary`, `budget.left_over`), its formulas translated to their names, and a range of them in `SUM`, `PRODUCT`, `AVERAGE`, `MIN`, `MAX`, `COUNT` or `MEDIAN` is read as the scalars listed.
+
+- **The VS Code extension colours `%` after a name or a parenthesis.** `=price%` and `=(price + 20)%` now show their `%` as an operator, as `50%` already showed as a number.
+
 <a id='changelog-10.0.0-rc.42'></a>
 ## [10.0.0-rc.42] - 2026-12-05
 

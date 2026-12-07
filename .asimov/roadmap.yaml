@@ -30,7 +30,15 @@
 
 state:
   version: >-
-    10.0.0-rc.42, released 2026-12-05: forge schema --summary and
+    10.0.0-rc.43, released 2026-12-07: a formula takes 10% as 0.1;
+    a misspelt column or table is answered with the one that is there;
+    forge edit --threshold; forge serve refuses another origin's page
+    unless --cors-origin lists it; Forge Studio opens on the answer.
+    Wrong answer fixed: forge import read a budget sheet of labels and
+    amounts as a table and kept its formulas only as values. The two
+    weeks in docs/STABILITY.md start again from rc.43: no earlier than
+    2026-12-21.
+    rc.42 (2026-12-05): forge schema --summary and
     forge_examples name=reference; multi-document files in forge simulate
     and the analysis commands and in forge upgrade; a file two includes
     reach is not circular; the servers survive a bug (ADR-089). Wrong

@@ -1243,7 +1243,7 @@ dependencies = [
 
 [[package]]
 name = "mollendorff-forge"
-version = "10.0.0-rc.42"
+version = "10.0.0-rc.43"
 dependencies = [
  "anstream",
  "anyhow",
