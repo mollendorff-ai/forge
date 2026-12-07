@@ -60,6 +60,14 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 
 - **Three roadmap items from today's Haiku 5.5 trial rounds.** The MCP server's instructions are to point to the forge-modelling skill, which the runs without it missed. The yaml reference is to tell a test's worth (600,000 on the test-market question) from what knowing for certain is worth (1,000,000), which both rounds confused. And a choice for the maintainer: whether a decision tree should work out the chances after a test itself, which every run did by hand.
 
+- **Ten roadmap items from checking sensitivity, tornado, scenarios, dates, financial functions, decision trees and the value of information against outside calculations.** Three are wrong answers against Excel: `^` groups right to left (`=2^3^2` is 512, Excel's 64), XNPV and XIRR keep the fraction of a date, and `TRUE` or numeric text typed as an argument is dropped. The rest are scenario probabilities used unnormalised, a `-0.0%`, a value-of-information error seven times too large under Latin hypercube sampling, unclear messages, stale tornado docs, `docs/FUNCTIONS.md` edited by hand, and `--vary` printing no values. Tornado and sensitivity figures, 92 date cases, the financial functions, 11 decision-tree switch points and the value of information all matched.
+
+- **Three roadmap items from a fourth round of checking Forge's answers.** `forge import` writes a formula whose result is text as a formula and says it kept it, so the model it writes does not calculate; an Excel table's structured reference (`SalesTbl[revenue]`) and a whole-column reference are imported as values; and five of `forge serve`'s endpoints answer a failure as HTTP 200 with `success: true`, where the others answer 422. `forge upgrade` of 41 examples to 5.7.0 gave identical answers, Unicode names worked through calculate, export, import, MCP and REST, and the command line, MCP and REST agreed on every example compared.
+
+- **The games lesson and the skill's reference start a game from a template.** Both now name `forge templates` and `forge edit model.yaml --insert game_of_two=duel` before their first game, with the example closest to each kind (chicken, public-goods, axelrod, hawk-dove). They also say that a population whose payoffs can be negative needs a `baseline:`, quoting the error that gives one.
+
+- **The skill says what to do when a rival's payoff rests on a range.** `forge game` refuses an `MC.` input, and an agent then held the range at its likely value and gave no chance. The skill's rival bullet and its reference now say: the game at plan (`forge game --plan`), the figure where the best reply changes (`forge break-even --plan`), and its chance (`forge simulate`), with a short model that the repository's checks run.
+
 ### Fixed
 
 - **A decision tree or a Bayesian network of any depth no longer overflows the stack.** A decision tree of 5,000 nodes, each the next one's only branch (660 KB of YAML), ended `forge serve` and `forge mcp` with `thread 'tokio-rt-worker' has overflowed its stack`, and one of 100,000 nodes ended `forge decision-tree`. The rollback, the optimal path, the outcomes and the cycle check of a tree, and a network's cycle check and order, now keep a stack of their own: the answers are the same, and a chain of 100,000 decision nodes is analyzed on a thread of 2 MiB.
@@ -76,6 +84,8 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 - **`forge simulate` says when a model has nothing to simulate or nothing to report.** A model with no `MC.` input, or with no `monte_carlo:` outputs, ran 10,000 times and printed "Simulation complete" over no figures, and `forge_simulate` answered `outputs: {}` with no error. Now the first is refused because every run would give the same figures, with an uncertain input written out to copy; the second is refused with the `monte_carlo: outputs:` section to add and the model's results to choose from. A model with a `decision:` section, or a scenario that sets the uncertain inputs, still runs.
 
 - **`forge_calculate` given `content` answers `file_updated: false`.** It used to answer `true`, though no file is written: the calculated model is in `calculated_content`. Two agents read `true` and saved no model file.
+
+- **Four output blocks in `docs/EXAMPLES.md` and the posts are what Forge prints.** The tornado's figures have thousands separators, the ROI's P10 has its five digits (-0.06976), the bagel seasons' table has its "at plan" column, and the second shop's outcomes name their paths.
 
 <a id='changelog-10.0.0-rc.43'></a>
 ## [10.0.0-rc.43] - 2026-12-07

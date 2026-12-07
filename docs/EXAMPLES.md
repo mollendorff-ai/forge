@@ -512,7 +512,7 @@ forge simulate multi_output.yaml --output multi_results.yaml
             -0.310  assumptions.unit_cost
             -0.242  assumptions.opex
       metrics.roi:
-            P10: -0.0698
+            P10: -0.06976
             P50: 0.1135
             P90: 0.3518
          P(metrics.roi > 0.15) = 41.62%
@@ -1027,12 +1027,13 @@ forge tornado npv_sensitivity.yaml
 **Output:**
 
 ```text
-   Base value: 287711.48
-   assumptions.operating_margin |██████████████████████████████| swing 148572.32  (output 213425.32 at low, 361997.64 at high)
-   assumptions.discount_rate    |████████                      | swing 40958.89  (output 309199.00 at low, 268240.11 at high)
-   assumptions.tax_rate         |███████                       | swing 39619.29  (output 307521.12 at low, 267901.83 at high)
-   assumptions.working_capital  |█                             | swing 9433.16  (output 292428.06 at low, 282994.90 at high)
-   assumptions.revenue_growth   |█                             | swing 5659.90  (output 284881.53 at low, 290541.43 at high)
+   Base value: 287,711.48
+
+   assumptions.operating_margin |██████████████████████████████| swing 148,572.32  (output 213,425.32 at low, 361,997.64 at high)
+   assumptions.discount_rate    |████████                      | swing 40,958.89  (output 309,199.00 at low, 268,240.11 at high)
+   assumptions.tax_rate         |███████                       | swing 39,619.29  (output 307,521.12 at low, 267,901.83 at high)
+   assumptions.working_capital  |█                             | swing 9,433.16  (output 292,428.06 at low, 282,994.90 at high)
+   assumptions.revenue_growth   |█                             | swing 5,659.90  (output 284,881.53 at low, 290,541.43 at high)
 ```
 
 Every bar matches a separate calculation of the same cash flows in Python (base NPV 287,711.48; margin at 15% and 25% gives 213,425.32 and 361,997.64).

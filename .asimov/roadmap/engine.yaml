@@ -219,6 +219,12 @@ backlog:
     how: "Name the input and the end; refuse or warn on a formula as goal-seek does; #DIV/0! for a rate of -1; no empty description"
     acceptance: "Each case answers plainly; tests of each"
     model: "Sonnet 5.5, low"
+  - id: E-IMPORT-TEXT-FORMULAS
+    title: "forge import writes a formula whose result is text as a value, and lists it, so the model it writes calculates"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43), on a workbook made with openpyxl and recalculated in LibreOffice 26.2: a sheet Name, Value holding income 3200, flag =IF(B2>2000,\"high\",\"ok\"), label =\"Tax: \"&TEXT(B2*0.2,\"0.00\") and len =LEN(B4) imports with 'All 4 formula(s) kept as formulas', and forge calculate then fails: 'inputs.flag: result is not a number', 'inputs.label: result is not a number', and len, which reads label, 'not calculated'. A scalar's formula must give a number (the same error from a plain model: n: 5, t: =IF(n > 2, \"hi\", \"lo\")), so the import's 'kept' list is wrong for any formula whose cached result is text, and one such cell makes the whole model uncalculable. A formula whose result is a boolean is imported right (=B2>2000 gives 1)"
+    how: "Where the import decides a formula is kept, read the cell's cached result: text means the formula is imported as that value and listed ('inputs.flag: imported as a value (the formula gives text, a scalar's formula gives a number): =IF(...)'), and a formula that reads it follows the same rule (len keeps its formula over a text it can no longer read, so it is imported as its value too)"
+    acceptance: "The workbook above imports with flag, label and len as values and a list that names them, and forge calculate on the result passes; a test holds it"
+    model: "Sonnet 5.5, medium: the import's decision, plus the formulas that read a text cell"
   - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
     title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
     why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"

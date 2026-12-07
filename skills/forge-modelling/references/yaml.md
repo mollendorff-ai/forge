@@ -264,6 +264,8 @@ $ forge simulate choose.yaml
 
 ## A rival's reply
 
+Start from a template rather than an example's file: `forge templates` lists the four kinds (`game_of_two`, `game_of_many`, `tournament`, `dynamics`), and `forge edit model.yaml --insert game_of_two=duel` writes a valid one into your model, named `duel`, to change. `forge examples` has the closest of each kind: `chicken` (two players, once), `public-goods` (many players), `axelrod` (a tournament), `hawk-dove` (a population).
+
 A game (format 5.5.0) is a payoff table under `games:`: the players, their strategies, and for each strategy of the row's player its payoff against each of the other's. With `symmetric: true` both players have the same table.
 
 ```yaml
@@ -287,4 +289,64 @@ $ forge game rivals.yaml
          us: cut (payoff 4.00)
 ```
 
-A payoff may be a formula of the model's inputs (`=3 - c`). `forge templates` lists the other kinds of game (many players, a tournament, a population), and `forge edit model.yaml --insert game_of_two=duel` adds one.
+A payoff may be a formula of the model's inputs (`=3 - c`). A population's `dynamics:` refuses a payoff at or below minus its `baseline` (0 if not given), since a share cannot fall below 0: when a payoff can be negative (a loss), give `baseline:` above minus the least payoff, as the error says ("a baseline above 2 is enough").
+
+### A rival's reply that rests on a range
+
+A game takes fixed payoffs: `forge game` refuses an `MC.` input. Do not hold the range at its likely value and stop there. Keep the uncertain input with its plan as `value:`, write each payoff as a formula of it, and write the difference that decides each reply (what cutting adds, against holding). Then three commands: the game at plan, the figure at which the best reply changes, and the chance it is passed.
+
+```yaml
+# rivals_range.yaml
+_forge_version: "5.5.0"
+
+market:
+  customers: 1000
+  margin: 10
+  margin_after_cut: 8
+  switchers: {formula: "=MC.Triangular(100, 300, 500)", value: 300}
+
+month:
+  both_hold: {formula: "=market.customers * market.margin"}
+  cut_alone: {formula: "=(market.customers + market.switchers) * market.margin_after_cut"}
+  held_alone: {formula: "=(market.customers - market.switchers) * market.margin"}
+  both_cut: {formula: "=market.customers * market.margin_after_cut"}
+  cut_pays_alone: {formula: "=month.cut_alone - month.both_hold"}
+  cut_pays_answering: {formula: "=month.both_cut - month.held_alone"}
+
+games:
+  price_war:
+    players: [us, them]
+    strategies: [hold, cut]
+    symmetric: true
+    payoffs:
+      hold: {hold: =month.both_hold, cut: =month.held_alone}
+      cut: {hold: =month.cut_alone, cut: =month.both_cut}
+
+monte_carlo:
+  iterations: 10000
+  seed: 7
+  outputs:
+    - variable: month.cut_pays_alone
+      thresholds: ["> 0"]
+    - variable: month.cut_pays_answering
+      thresholds: ["> 0"]
+```
+
+```text
+$ forge game rivals_range.yaml --plan
+      us: hold is dominated by cut
+         us: cut (payoff 8,000.00)
+```
+
+```text
+$ forge break-even rivals_range.yaml --output-var month.cut_pays_alone --vary market.switchers --plan
+   market.switchers = 250.00 (250.000000369269) → month.cut_pays_alone = 0.000003
+```
+
+```text
+$ forge simulate rivals_range.yaml
+         P(month.cut_pays_alone > 0) = 71.88%
+         P(month.cut_pays_answering > 0) = 87.50%
+```
+
+The answer has all three: at plan both cut and each makes 8,000 where both holding gives 10,000; cutting first pays when more than 250 customers switch, in 72 futures of 100; answering a cut pays in 88. Over MCP the same is `forge_game` and `forge_break_even` with `plan: true`, and `forge_simulate`.

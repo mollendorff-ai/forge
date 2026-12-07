@@ -10,7 +10,8 @@
 // - a payoff's formula under its value while the card is open for changes,
 //   changed to a formula and to a number, a refused one in Forge's own sentence, as refusal.js reads it;
 // - a change Forge refuses (a strategy of the game a tournament plays) is
-//   shown in the card with Forge's own message, and nothing changes;
+//   shown in the card as Forge's own first failure, without the wrapping
+//   `edit` adds, and nothing changes;
 // - what moves a game: the inputs `game` answers, as input cards on the card,
 //   one typed there moving the game as Forge says; an included file folded.
 //
@@ -23,6 +24,9 @@ import { chromium } from "playwright";
 import { readRefusal } from "../refusal.js";
 // Forge's own first sentence of a refusal, as refusal.js reads it
 const first = (why) => readRefusal(why).failures[0].text;
+const WRAPPING = /Validation error|Forge refuses the model|No file was changed/;
+// The card's message starts with Forge's first line and keeps none of the wrapping
+const refusedAs = (text, why) => text.startsWith(first(why)) && !WRAPPING.test(text);
 
 const [where] = process.argv.slice(2);
 const remote = /^https?:/.test(where);
@@ -147,8 +151,7 @@ const message = await page.textContent(`${editor("price_war")} [data-gmsg]`);
 if (!refusal.why) fail("Forge accepts a strategy for the game a tournament plays");
 else {
   // The card says Forge's own sentence, with none of the wrapping `edit` adds
-  if (!message.startsWith(first(refusal.why))) fail(`the card says "${message}", Forge's own first line is "${first(refusal.why)}"`);
-  if (/Validation error|add_strategy price_war|Forge refuses the model|No file was changed/.test(message)) fail(`the card keeps the wrapping: "${message}"`);
+  if (!refusedAs(message, refusal.why)) fail(`the card says "${message}", not Forge's own first line "${first(refusal.why)}" alone`);
 }
 if (JSON.stringify(await shown()) !== before) fail("a refused change moved the cards");
 if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fail("the cards are wider than the screen");
@@ -189,7 +192,7 @@ await page.waitForSelector(`[data-cellform="${T}"] [data-cellmsg]:not([hidden])`
 const bad = await forge([...cellChanges, { op: "set_formula", path: T, formula: "=nothing_here + 1" }]);
 const cellMessage = await page.textContent(`[data-cellform="${T}"] [data-cellmsg]`);
 if (!bad.why) fail("Forge accepts a payoff that reads a name the model does not have");
-else if (!cellMessage.startsWith(first(bad.why))) fail(`the card says "${cellMessage}", Forge says "${bad.why}"`);
+else if (!refusedAs(cellMessage, bad.why)) fail(`the card says "${cellMessage}", Forge says "${bad.why}"`);
 await page.fill(`[data-cellform="${T}"] input`, "abc");
 await page.click(`[data-cellform="${T}"] [data-cellsave]`);
 if ((await page.textContent(`[data-cellform="${T}"] [data-cellmsg]`)) !== "A payoff is a number or a formula starting with =.") fail("a payoff that is neither is not said so");
@@ -237,7 +240,7 @@ await setNumber("price_war", START, "0.9");
 await page.waitForSelector(`[data-cellform="${START}"] [data-cellmsg]:not([hidden])`, { timeout: 60000 });
 const noStart = await forge([...cellChanges, { op: "set_value", path: START, value: 0.9 }]);
 if (!noStart.why) fail("Forge accepts start shares that do not add up");
-else if (!(await page.textContent(`[data-cellform="${START}"] [data-cellmsg]`)).startsWith(first(noStart.why))) fail("the card does not say what Forge says of start shares that do not add up");
+else if (!refusedAs(await page.textContent(`[data-cellform="${START}"] [data-cellmsg]`), noStart.why)) fail("the card does not say what Forge says of start shares that do not add up");
 
 // A tournament's player's habit: a select on its row while the card is open
 // for changes; a habit Forge refuses (a chance the new habit does not take) is
@@ -257,7 +260,7 @@ await page.selectOption(habitOf("axelrod", "rand"), "tit_for_tat");
 const noHabit = await forge([{ op: "set_habit", path: "axelrod.players.rand", plays: "tit_for_tat" }]);
 await page.waitForSelector('[data-game="axelrod"] [data-gmsg]:not([hidden])', { timeout: 60000 });
 if (!noHabit.why) fail("Forge accepts a habit that does not take the player's chance");
-else if (!(await page.textContent('[data-game="axelrod"] [data-gmsg]')).startsWith(first(noHabit.why))) fail("the card does not say what Forge says of a habit that does not take the player's chance");
+else if (!refusedAs(await page.textContent('[data-game="axelrod"] [data-gmsg]'), noHabit.why)) fail("the card does not say what Forge says of a habit that does not take the player's chance");
 if ((await page.inputValue(habitOf("axelrod", "rand"))) !== "random") fail("a refused habit stays chosen in the select");
 
 // A game of players alike writes one payoff for each strategy: one button each,
@@ -295,7 +298,7 @@ await page.click('[data-cellform="pg.payoffs.keep"] [data-cellsave]');
 await page.waitForSelector('[data-cellform="pg.payoffs.keep"] [data-cellmsg]:not([hidden])', { timeout: 60000 });
 const noPay = await forge([...pgChanges, { op: "set_formula", path: "pg.payoffs.keep", formula: "=nothing_here" }]);
 if (!noPay.why) fail("Forge accepts a count form's payoff that reads a name the model does not have");
-else if (!(await page.textContent('[data-cellform="pg.payoffs.keep"] [data-cellmsg]')).startsWith(first(noPay.why))) fail("the card does not say what Forge says of the count form's payoff");
+else if (!refusedAs(await page.textContent('[data-cellform="pg.payoffs.keep"] [data-cellmsg]'), noPay.why)) fail("the card does not say what Forge says of the count form's payoff");
 
 // What moves a game: the input cards of the inputs `game` answers, in its
 // order, open on the card; one typed there is Forge's `edit` and moves the

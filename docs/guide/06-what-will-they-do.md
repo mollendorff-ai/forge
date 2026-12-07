@@ -2,6 +2,18 @@
 
 The plans so far have no one on the other side. A bagel shop across the street does: if it cuts its price, Bagel Lune's plan is wrong, and what Bagel Lune should charge depends on what it expects the rival to charge. A **game** is a model of that: players, the choices each has (its **strategies**), and what each gets (its **payoff**) for every combination of choices. This lesson reads the price war of [`examples/bagel/price_war.yaml`](../../examples/bagel/price_war.yaml), whose payoffs come from the plan's own numbers.
 
+For a game of your own, start from a template rather than from this file. `forge templates` lists the four kinds, and `forge edit model.yaml --insert game_of_two=duel` writes the first into your model as a game named `duel`, with valid syntax, for you to change:
+
+```text
+$ forge templates
+game_of_two    A game of two players, played once
+game_of_many   A game of many players alike (the count form): each gets a payoff from its own strategy and how many of the others play each
+tournament     A game played again and again by players who follow habits (a tournament)
+dynamics       A game whose strategies spread through a population, generation by generation
+```
+
+`forge examples` has one game of each kind to read beside it: `chicken` (two players, once), `public-goods` (many players), `axelrod` (a tournament) and `hawk-dove` (a population).
+
 ## The payoffs, from the plan
 
 Each month both shops either hold the plan's 16 a dozen or cut to 14. The file includes `bagel.yaml` and `costs.yaml`, and works out a month's margin for each shop in each case:
@@ -97,7 +109,7 @@ $ forge game examples/bagel/price_war.yaml
               24   0.008664   0.991336  19,189.98
 ```
 
-Cutting spreads: more than half the city cuts after 11 months and 99.1% after two years, when a shop earns 19,189.98 a month on average against 21,061.39 today. [Strategies that spread](../FEATURES.md#strategies-that-spread-dynamics) says how it is worked out.
+Cutting spreads: more than half the city cuts after 11 months and 99.1% after two years, when a shop earns 19,189.98 a month on average against 21,061.39 today. [Strategies that spread](../FEATURES.md#strategies-that-spread-dynamics) says how it is worked out. Here every payoff is above 0. When one can be negative, a loss, `dynamics:` needs a `baseline:` above minus the least payoff, since a share cannot fall below 0; without it Forge stops with the strategy, the generation and the baseline that is enough: `a baseline above 2 is enough in every generation, as no payoff in the table is below -2`.
 
 ## Check it yourself
 
