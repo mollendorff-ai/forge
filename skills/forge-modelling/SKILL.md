@@ -33,7 +33,7 @@ With no shell and no tools, write the YAML all the same, say that you could not 
 First find each of these in the question. Each one left out of the model gives a wrong answer, not a shorter one:
 
 - **An input given as a range or as chances** ("between 20% and 50%, most likely 28%", "worth nothing 60% of the time"): an `MC.` distribution, and `forge simulate`. Never hold it at its likely value. Answer with the plan and how often it comes out well ("in 66 futures of 100").
-- **A rival who answers your move** (match a price cut, or start a price war): a game, and `forge game`. Model both sides, not yours alone.
+- **A rival who answers your move** (match a price cut, or start a price war): a game, and `forge game`. Model both sides, not yours alone. When a payoff rests on a range (how many customers switch), the game takes it at plan (`forge game --plan`); then find where the best reply changes (`forge break-even --plan` on what the move adds) and its chance (`forge simulate`). Never stop at the plan's equilibrium.
 - **A choice, then chance, then another choice** (refuse, perhaps a better offer, then trial): a decision tree, and `forge decision-tree`. The chance at which the choice changes is `--vary node.branch`.
 - **How many to break even, with uncertain inputs**: `forge break-even` at the plan, then `forge simulate --seek` for the level that comes out well most of the time (nine seasons in ten).
 
