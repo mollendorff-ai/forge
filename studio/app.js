@@ -27,6 +27,7 @@ import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
 import { listenChance } from "./chance.js";
 import { answerRows, answerCard, drawAnswer, rangeOf, goToCard } from "./answer.js";
 import { refusalHtml } from "./refusal.js";
+import { newModelButton, newModelForm, newModelOf, showProblem, MODEL_FILE } from "./newmodel.js";
 
 const STORE = "forge-studio-v3";
 
@@ -42,11 +43,12 @@ function setWelcome(seen) {
   welcomeSeen = seen;
   try { seen ? localStorage.setItem(WELCOME, "1") : localStorage.removeItem(WELCOME); } catch (e) { /* private mode: this visit only */ }
 }
+const withNewModel = (card) => card.replace('<button type="button" class="btn primary" id="welcome-done">', () => `${newModelButton} <button type="button" class="btn primary" id="welcome-done">`);
 function welcomeCard() {
   if (welcomeSeen) return "";
   const models = modelsOf();
-  if (models) return questionsCard(setOf().title, models, S.main, S.kinds);
-  return `<section class="welcome card" id="welcome" aria-labelledby="welcome-title">
+  if (models) return withNewModel(questionsCard(setOf().title, models, S.main, S.kinds));
+  return withNewModel(`<section class="welcome card" id="welcome" aria-labelledby="welcome-title">
     <h2 id="welcome-title">Welcome to Forge Studio</h2>
     <p>This is a real financial model, calculated by Forge in your browser. Nothing you type leaves this device.</p>
     <ul>
@@ -55,7 +57,7 @@ function welcomeCard() {
       <li><b>Look around.</b> Grid shows the model as a spreadsheet, YAML shows the file itself, and Files has the other examples and your own files.</li>
     </ul>
     <button type="button" class="btn primary" id="welcome-done">Got it</button>
-  </section>`;
+  </section>`);
 }
 function restore() {
   try {
@@ -736,6 +738,7 @@ function renderFiles() {
       <button class="btn primary" type="button" id="xlsx" ${S.structure ? "" : "disabled"}>Save</button></div><div id="xlsx-msg"></div></div>
     ${S.calc && Object.keys(S.calc.tables).length ? `<div class="eyebrow"><h2>tables as CSV</h2><span class="tag">calculated</span></div><div class="card stack">${Object.keys(S.calc.tables).map((t) => `<div class="row file"><div><b>${esc(t)}.csv</b></div><button class="btn" type="button" data-csv="${esc(t)}">Download</button></div>`).join("")}</div>` : ""}
     <div class="eyebrow"><h2>your own model</h2></div>
+    <div class="card row form"><p class="note">Start with nothing: name a group and its first input, then add the rest.</p>${newModelButton}</div>
     <div class="card row form"><label class="lab" for="imp">Open YAML files from this device (the main model and the files it includes), or an Excel workbook (.xlsx), which <span class="mono">forge import</span> turns into a model</label><input type="file" id="imp" accept=".yaml,.yml,.xlsx,text/yaml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple>
       <div id="imp-msg"></div><p class="note">They stay in this browser.</p></div>
     ${edited ? `<div class="btns"><button class="btn warn" type="button" id="reset">Undo all edits to ${esc(set.title)}</button></div>` : ""}
@@ -828,6 +831,27 @@ vf.addEventListener("change", async (e) => {
   const main = names.find((n) => /^\s*_includes\s*:/m.test(files[n])) || names[0];
   Object.assign(S, { set: null, files, main, title: main });
   forget(); await shown();
+});
+
+// ---------- a model of one's own (newmodel.js) ----------
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-newmodel]")) return;
+  openSheet("New model", newModelForm());
+  $("[data-nm-name]", $("#sheet-body")).focus();
+});
+$("#sheet-body").addEventListener("submit", async (e) => {
+  const form = e.target.closest("[data-newmodel-form]");
+  if (!form) return;
+  e.preventDefault();
+  const made = newModelOf(form);
+  if (made.problem) { showProblem(form, made.problem); return; }
+  Object.assign(S, { set: null, files: { [MODEL_FILE]: made.text }, main: MODEL_FILE, title: "New model", kinds: {} });
+  setWelcome(true);
+  forget(); $("#sheet").hidden = true;
+  await shown();
+  // Add opens on the group, for the second element
+  const add = $(`[data-add="${CSS.escape(made.group)}"]`, $("#view-model"));
+  if (add) openAddForm(add);
 });
 
 // ---------- routing and layout ----------
