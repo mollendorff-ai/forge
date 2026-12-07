@@ -4,6 +4,61 @@
 
 use crate::error::{ForgeError, ForgeResult};
 
+/// A simulation that would draw nothing, or report nothing, is refused,
+/// saying what to add (E-SIMULATE-NOTHING-TO-REPORT): it used to run 10,000
+/// times and print "Simulation complete" over no figures. A model with a
+/// `decision:` section being decided reports that, so it needs no output,
+/// and compares its options even with nothing uncertain. Whether anything is
+/// uncertain is asked of the model as written (`as_read`), before a scenario
+/// that may fix its uncertain inputs.
+///
+/// # Errors
+///
+/// Returns an error when no input is drawn from a distribution, or when
+/// nothing is reported.
+pub(super) fn something_to_simulate(
+    config: &crate::monte_carlo::MonteCarloConfig,
+    (model, as_read): (&crate::types::ParsedModel, &crate::types::ParsedModel),
+    deciding: bool,
+) -> ForgeResult<()> {
+    // A distribution that cannot be read is said where it is drawn
+    let drawn = crate::monte_carlo::uncertain::uncertain_inputs(as_read);
+    if !deciding && drawn.is_ok_and(|u| u.is_empty()) {
+        return Err(ForgeError::Validation(
+            "Nothing to simulate: no input of the model is drawn from a distribution, so every \
+             run would give the same figures. Write an uncertain input as one, as in \
+             price: {value: 4, formula: \"=MC.Triangular(3.5, 4, 5)\"}"
+                .to_string(),
+        ));
+    }
+    if config.outputs.is_empty() && !deciding {
+        let ends = crate::core::ArrayCalculator::new(model.clone()).graph_ends();
+        return Err(ForgeError::Validation(nothing_to_report(&ends)));
+    }
+    Ok(())
+}
+
+/// What a simulation with no output says: the section to add, with the
+/// formulas nothing else reads (the model's results) to choose from.
+fn nothing_to_report(ends: &[String]) -> String {
+    let first = ends
+        .first()
+        .map_or("<a formula of the model>", String::as_str);
+    let said = format!(
+        "Nothing to report: monte_carlo: names no output. Name one under it, as in\n  \
+         monte_carlo:\n    outputs:\n      - variable: {first}"
+    );
+    match ends.len() {
+        0 => said,
+        n if n <= 8 => format!("{said}\nnaming a result of the model: {}", ends.join(", ")),
+        n => format!(
+            "{said}\nnaming a result of the model: {}, and {} more",
+            ends[..8].join(", "),
+            n - 8
+        ),
+    }
+}
+
 /// The outputs as simulated: a table column (`months.profit`) becomes one
 /// output per row (`months.profit (row 1)`, ...), and each output learns
 /// from the model whether its highest results are the worst (`better: lower`).
@@ -127,6 +182,63 @@ mod tests {
         let path = dir.join(name);
         std::fs::write(&path, text).unwrap();
         path
+    }
+
+    /// The investigator's two cases of 2026-12-07 (E-SIMULATE-NOTHING-TO-REPORT):
+    /// a model with no MC. input and one with no output each printed
+    /// "Simulation complete" after 10,000 runs, over nothing.
+    #[test]
+    fn a_model_with_nothing_to_draw_or_nothing_to_report_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let refused = |name: &str, text: &str| {
+            let path = write(dir.path(), name, text);
+            simulate_core(&path, SimulateOptions::default())
+                .map(|_| ())
+                .unwrap_err()
+                .to_string()
+        };
+        let fixed = "_forge_version: \"5.1.0\"\nprice: 4\nunits: 100\nprofit:\n  formula: \"=price * units\"\nmonte_carlo:\n  outputs:\n    - variable: profit\n";
+        assert_eq!(
+            refused("fixed.yaml", fixed),
+            "Validation error: Nothing to simulate: no input of the model is drawn from a distribution, so every run would give the same figures. Write an uncertain input as one, as in price: {value: 4, formula: \"=MC.Triangular(3.5, 4, 5)\"}"
+        );
+        // A scenario does not excuse a model with nothing uncertain as written
+        let path = write(
+            dir.path(),
+            "scenario.yaml",
+            &format!("{fixed}scenarios:\n  dear:\n    price: 5\n"),
+        );
+        let options = SimulateOptions {
+            scenario: Some("dear"),
+            ..SimulateOptions::default()
+        };
+        let said = simulate_core(&path, options)
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        assert!(
+            said.starts_with("Validation error: Nothing to simulate:"),
+            "{said}"
+        );
+        let silent = "_forge_version: \"5.1.0\"\nprice:\n  formula: \"=MC.Triangular(3.5, 4, 5)\"\nunits: 100\nrevenue:\n  formula: \"=price * units\"\nprofit:\n  formula: \"=revenue - 300\"\n";
+        assert_eq!(
+            refused("silent.yaml", silent),
+            "Validation error: Nothing to report: monte_carlo: names no output. Name one under it, as in\n  monte_carlo:\n    outputs:\n      - variable: profit\nnaming a result of the model: profit"
+        );
+    }
+
+    /// With no formula the section is all it can show; past eight results
+    /// the rest are counted
+    #[test]
+    fn the_results_to_choose_from_are_listed_up_to_eight() {
+        assert_eq!(
+            super::nothing_to_report(&[]),
+            "Nothing to report: monte_carlo: names no output. Name one under it, as in\n  monte_carlo:\n    outputs:\n      - variable: <a formula of the model>"
+        );
+        let ends: Vec<String> = (1..=10).map(|i| format!("r{i}")).collect();
+        assert!(super::nothing_to_report(&ends).ends_with(
+            "\nnaming a result of the model: r1, r2, r3, r4, r5, r6, r7, r8, and 2 more"
+        ));
     }
 
     /// The README's uncertain month (`examples/bagel/bagel_mini_simulate.yaml`),

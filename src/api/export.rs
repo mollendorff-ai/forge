@@ -11,7 +11,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::{extract::State, response::IntoResponse, Json};
+use axum::{
+    extract::State,
+    response::{IntoResponse, Response},
+    Json,
+};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
@@ -55,10 +59,15 @@ pub struct ExportResponse {
 pub async fn export(
     State(state): State<Arc<AppState>>,
     Json(req): Json<ExportRequest>,
-) -> impl IntoResponse {
+) -> Response {
+    super::tools::off_response(Box::new(move || export_now(&state, &req))).await
+}
+
+/// What `export` answers, worked out on a blocking thread
+fn export_now(state: &AppState, req: &ExportRequest) -> Response {
     let yaml_path = req.yaml_path.clone().unwrap_or_default();
     let excel_path = req.excel_path.clone().unwrap_or_default();
-    let answer = match exported(&state, &req) {
+    let answer = match exported(state, req) {
         Ok(workbook) => ExportResponse {
             exported: true,
             yaml_path,
@@ -74,7 +83,7 @@ pub async fn export(
             workbook: None,
         },
     };
-    Json(ApiResponse::ok(answer))
+    Json(ApiResponse::ok(answer)).into_response()
 }
 
 /// The export itself: the workbook written at `excel_path` (`None`), or

@@ -17,6 +17,12 @@ backlog:
     acceptance: "No page says the engine walks a tree by recursion, or names E-DEEP-TREE-STACK as open; architecture_docs.rs passes"
     model: "Haiku 5.5, low: two pages' rows"
 done:
+  - id: A-REPO-CHECKS-LISTED
+    title: "Page 07's table of validation/repo's checks names every module"
+    why: "Found 2026-12-07 adding risks.rs: page 07's table of what validation/repo checks is kept by hand, and nothing fails when a module is left out. wasm_tools.rs (forge-wasm's README has a row for each tool) was missing"
+    acceptance: "A test fails when a module of validation/repo/src/lib.rs is not named in page 07's table; wasm_tools.rs has its row; full coverage"
+    model: "Sonnet 5.5, medium: a Rust test with full coverage"
+    built: "2026-12-07: architecture_docs.rs has modules_not_named (each pub mod of a lib.rs whose file is not in a code span of the text) and repo_checks_section (page 07 from the sentence naming mollendorff-forge-repo to the next heading), tested on made-up text, and every_check_of_validation_repo_is_in_page_07s_table on the repository. Page 07's table has wasm_tools.rs's row. 100% of validation/repo's lines, functions and regions"
   - id: A-RISKS-CHECK
     title: "A check holds the risks register to the roadmaps"
     why: "Found 2026-12-07, after A-RISKS-REGISTER: page 16 names the roadmap item that owns each risk, and only the release's checklist reads it. An item renamed, or done with its row left open, goes unseen until a release"

@@ -12,7 +12,7 @@ Read on 2026-12-06, on `main` at 028f21b.
 | --- | --- | --- | --- |
 | `--root` is a limit on what a request names, not a sandbox | A process that changes links inside the root while a request runs can reach past it; the check runs before the command (`src/path_root.rs`) | accepted ([12](12-SECURITY.md#threats-and-what-stops-each)): give no untrusted process write access inside the root | 2026-12-06 |
 | `forge_export` and `forge_import` write over any file inside the root | A request, or an agent misled by a document it read, can replace a file that is not a model | engine, E-EXPORT-IMPORT-TARGETS | 2026-12-06 |
-| Neither server has a timeout or a rate limit, and `forge serve`'s own endpoints calculate on the runtime's threads | A slow request holds up `/health` and the others; a body over 2 MB is answered in plain text | features, F-SERVE-SLOW-ENDPOINTS; the timeout accepted: a proxy in front ([13](13-LIMITS.md)) | 2026-12-06 |
+| Neither server has a timeout or a rate limit | A slow request runs to its end, and so does one whose client has gone | accepted: a proxy in front ([13](13-LIMITS.md)) | 2026-12-07 |
 | `forge serve` has no TLS | Its token crosses the network in clear | accepted: a TLS proxy in front ([08](08-API-SERVER-ARCHITECTURE.md)) | 2026-12-06 |
 | A Bayesian network's inference takes nearly the cube of its nodes | 43 s for a chain of 2,000 | engine, E-BAYESIAN-COST | 2026-12-06 |
 | `forge import` takes the square of a workbook's rows | 30 s for 100,000 rows; no limit on a workbook's size | engine, E-IMPORT-QUADRATIC | 2026-12-06 |
@@ -63,6 +63,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 | Risk | Closed |
 | --- | --- |
 | A decision tree, or a Bayesian network's order, was walked by recursion: a chain of 5,000 nodes ended `forge serve` and `forge mcp` with a stack overflow | 2026-12-07, E-DEEP-TREE-STACK: the walks keep a stack of their own; chance nodes nested more than 1,000 deep are refused (`MOST_CHANCE_LEVELS`) |
+| `forge serve`'s own endpoints calculated on the runtime's threads, so a slow request held up `/health`, and a body over 2 MB was answered in plain text | 2026-12-07, F-SERVE-SLOW-ENDPOINTS (`off_response`, `too_large`) |
 | A page of another origin could call `forge serve`'s tool routes with a `text/plain` body | 2026-12-06, #638 (`listed_origin`) |
 | The VS Code extension job failed on a 429 from raw.githubusercontent.com | 2026-12-06, M-VSCODE-GRAMMAR-VENDORED: the grammars are in the repository |
 | `install.sh` could not find the latest release on a limited network and named an old one | 2026-11-28, E-INSTALL-LATEST-FALLBACK |

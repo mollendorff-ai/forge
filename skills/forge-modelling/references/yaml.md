@@ -30,7 +30,8 @@ Find each of these in the question before you choose a row of the table below. A
 | How likely, what range, the plan against the average | [Uncertain inputs](#how-likely) | `forge simulate` | `monte-carlo` | [mortgage_or_tfsa.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa.yaml), [job_offer.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/job_offer.yaml) |
 | A few named futures, each with its odds | [Scenarios](#a-few-futures) | `forge scenarios` | `scenarios` | [scenarios.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/scenarios.yaml) |
 | Accept or refuse, choices made in turn | [A decision tree](#choices-made-in-turn) | `forge decision-tree` | `decision-tree` | [settlement.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/settlement.yaml) |
-| Which option, when the inputs are uncertain, and what knowing first is worth | [A decision](#which-option) | `forge simulate` | none | [mortgage_or_tfsa_decision.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa_decision.yaml) |
+| What a test, survey or pilot that can be wrong is worth | [A test in the tree](#a-test-that-can-be-wrong) | `forge decision-tree` | `decision-tree` | none |
+| Which option, when the inputs are uncertain, and what knowing for certain is worth (the most any test could be worth) | [A decision](#which-option) | `forge simulate` | none | [mortgage_or_tfsa_decision.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa_decision.yaml) |
 | What a rival does in reply | [A game](#a-rivals-reply) | `forge game` | `chicken` | [price_cut.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/price_cut.yaml) |
 
 `forge examples <name>` (with the MCP tools, `forge_examples` with `name`) prints the example named in the fourth column, and only those: a file of the last column, such as `settlement.yaml`, is not a name it knows. After `install.sh --examples` those files are in `forge-examples/` (`forge-examples/questions/settlement.yaml`).
@@ -148,7 +149,7 @@ $ forge simulate risk.yaml
          P(year.profit > 0) = 74.40%
 ```
 
-The distributions: `MC.Normal(mean, sd)`, `MC.Triangular(min, mode, max)`, `MC.Uniform(min, max)`, `MC.PERT(min, mode, max)`, `MC.Lognormal(mean, sd)` and `MC.Discrete({0, 50, 300}, {0.6, 0.3, 0.1})`, the values and then their chances, each list in braces as an Excel array is, not in square brackets (`forge functions` has the rest). Report the plan and the mean both: they differ. `forge calculate` refuses such a model; `forge calculate --plan` calculates it at its plan.
+The distributions: `MC.Normal(mean, sd)`, `MC.Triangular(min, mode, max)`, `MC.Uniform(min, max)`, `MC.PERT(min, mode, max)`, `MC.Lognormal(mean, sd)` (the value's own mean and sd, not its logarithm's as in R's `rlnorm` and Excel's `LOGNORM.INV`: `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`, the mean `EXP(μ + σ^2/2)` and that times `SQRT(EXP(σ^2) - 1)`) and `MC.Discrete({0, 50, 300}, {0.6, 0.3, 0.1})`, the values and then their chances, each list in braces as an Excel array is, not in square brackets (`forge functions` has the rest). Report the plan and the mean both: they differ. `forge calculate` refuses such a model; `forge calculate --plan` calculates it at its plan.
 
 ## Choices made in turn
 
@@ -213,6 +214,12 @@ $ forge decision-tree offer.yaml --vary verdict.win
 ```
 
 Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars. The node's other branches share what is left, so here `lose` is 1 − `win`, and the figures `--vary` prints need no correction.
+
+### A test that can be wrong
+
+A test, survey or pilot that can be wrong is a chance node of the tree: its results (good, bad) are its branches, each followed by a decision, and the market after each result is a chance node with the chance as it stands after that result. Those chances come from the test's accuracy by Bayes' rule, never the accuracy itself: with a chance `p` of success, a test that says so `a` of the time when it is true and says no `b` of the time when it is false gives a good result with probability `p·a + (1−p)·(1−b)`, after which success has the chance `p·a / (p·a + (1−p)·(1−b))`; after a bad result, `p·(1−a) / (p·(1−a) + (1−p)·b)`.
+
+The test is worth the value of its branch with the test's `cost:` set to 0, less the best branch without the test: the most worth paying for it. It is not what knowing for certain is worth: that, the same tree with a test that is never wrong (`a` and `b` of 1), or a `decision:`'s value of information, is the most any test could be worth, and a test that can be wrong is worth less.
 
 ## Which option
 

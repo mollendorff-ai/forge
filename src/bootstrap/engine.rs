@@ -5,6 +5,7 @@
 
 use super::config::{BootstrapConfig, BootstrapMethod, BootstrapStatistic};
 use crate::core::precision;
+use crate::monte_carlo::statistics::percentile_sorted;
 use num_traits::ToPrimitive;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -247,14 +248,8 @@ impl BootstrapEngine {
             BootstrapStatistic::Percentile => {
                 let mut sorted = sample.to_vec();
                 sorted.sort_by(f64::total_cmp);
-                // Below 0 is the smallest value, above 100 the largest, and NaN the smallest
-                let last = precision::count(sorted.len()) - 1.0;
-                let idx = ((self.config.percentile_value / 100.0) * last)
-                    .clamp(0.0, last)
-                    .round()
-                    .to_usize()
-                    .unwrap_or(0);
-                sorted[idx]
+                // Interpolated, as PERCENTILE() and forge simulate read one
+                percentile_sorted(&sorted, self.config.percentile_value)
             },
             BootstrapStatistic::Min => sample.iter().copied().fold(f64::INFINITY, f64::min),
             BootstrapStatistic::Max => sample.iter().copied().fold(f64::NEG_INFINITY, f64::max),

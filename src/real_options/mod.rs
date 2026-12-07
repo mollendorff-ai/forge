@@ -5,7 +5,8 @@
 //! - Expand option (scale up if successful)
 //! - Contract option (scale down if weak)
 //! - Abandon option (exit and recover salvage)
-//! - Switch option (change inputs/outputs)
+//! - Switch and compound options are refused, not valued: they need inputs
+//!   a real option does not have yet (roadmap F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS)
 //! - Black-Scholes and Binomial Tree methods
 //! - Unit tests check prices against `QuantLib` reference values
 //!
@@ -45,6 +46,7 @@ pub use binomial::BinomialTree;
 pub use black_scholes::BlackScholes;
 pub use config::{
     OptionDefinition, OptionType, RealOptionsConfig, UnderlyingConfig, ValuationMethod,
+    COMPOUND_REFUSED, SWITCH_REFUSED,
 };
 pub use engine::{OptionsResult, RealOptionsEngine};
 

@@ -24,17 +24,20 @@
 **What it does**: Runs thousands of iterations with random inputs sampled from probability distributions. Shows the full range of possible outcomes.
 
 **Use when**:
+
 - You have continuous uncertainty (ranges, not discrete outcomes)
 - You need probability distributions, not single numbers
 - You want to know P10/P50/P90 confidence intervals
 - You need to answer "What's the probability NPV > 0?"
 
 **Don't use when**:
+
 - You have discrete either/or outcomes (use Scenario Analysis)
 - You need to make sequential decisions (use Decision Trees)
 - You only have historical data, no distribution assumptions (use Bootstrap)
 
 **Forge syntax**:
+
 ```yaml
 monte_carlo:
   iterations: 10000
@@ -49,13 +52,14 @@ scalars:
 ```
 
 **Key distributions**:
+
 | Distribution | Use Case | Example |
 |--------------|----------|---------|
 | MC.Normal | Symmetric, known mean/stdev | Stock returns, measurement error |
 | MC.Triangular | Expert estimates (min/likely/max) | Project costs, timelines |
 | MC.PERT | Smoother expert estimates | Duration estimates |
 | MC.Uniform | Complete ignorance within bounds | Exchange rates |
-| MC.Lognormal | Non-negative, right-skewed | Revenue, asset prices |
+| MC.Lognormal | Non-negative, right-skewed; takes the value's own mean and stdev, not its logarithm's | Revenue, asset prices |
 | MC.Discrete | Specific scenarios with probabilities | Market states |
 
 ---
@@ -65,17 +69,20 @@ scalars:
 **What it does**: Evaluates discrete, mutually exclusive futures with assigned probabilities.
 
 **Use when**:
+
 - Outcomes are categorical, not continuous
 - You have distinct strategic futures
 - Management thinks in "cases" not "distributions"
 - You need clear storylines for board presentations
 
 **Don't use when**:
+
 - Uncertainty is continuous (use Monte Carlo)
 - You need the full probability distribution
 - Scenarios aren't truly mutually exclusive
 
 **Example scenarios**:
+
 ```yaml
 scenarios:
   base_case:
@@ -95,6 +102,7 @@ scenarios:
 ```
 
 **Combining with Monte Carlo**:
+
 ```yaml
 # WITHIN each scenario, use Monte Carlo for continuous uncertainty
 scenarios:
@@ -116,17 +124,20 @@ scenarios:
 **What it does**: Shows which input variables have the biggest impact on output variance. Visualizes sensitivity as horizontal bars.
 
 **Use when**:
+
 - You need to prioritize which assumptions to refine
 - Presenting to executives who need the "key drivers"
 - Validating model - unexpected sensitivities indicate errors
 - Deciding where to spend due diligence effort
 
 **Don't use when**:
+
 - You only have one or two inputs
 - Inputs are highly correlated (use correlation analysis instead)
 
 **Output format**:
-```
+
+```text
 NPV Sensitivity (Base: $1.2M)
 
 Revenue Growth    |████████████████████| swing $450K
@@ -145,18 +156,21 @@ Working Capital   |██                  | swing $40K
 **What it does**: Models sequential decisions and chance events as a tree structure. Calculates expected value at each node by rolling back from leaves.
 
 **Use when**:
+
 - Decisions are sequential (decide now, learn, decide again)
 - You have discrete choice points
 - Outcomes depend on prior decisions
 - You need to find the optimal decision path
 
 **Don't use when**:
+
 - No decisions, just uncertainty (use Monte Carlo)
 - Continuous action space
 - Too many branches (combinatorial explosion)
 
 **Example structure**:
-```
+
+```text
 [Decision] Invest in R&D?
 ├── Yes ($2M cost)
 │   └── [Chance] Technology works?
@@ -169,7 +183,8 @@ Working Capital   |██                  | swing $40K
 ```
 
 **Expected Value Calculation**:
-```
+
+```text
 E[Invest] = 0.6 × max($5M, $8M-$3M) + 0.4 × (-$2M) - $2M
          = 0.6 × $5M + 0.4 × (-$2M) - $2M
          = $3M - $0.8M - $2M = $0.2M
@@ -183,31 +198,33 @@ Decision: Invest (EV = $0.2M > $0)
 
 ### 5. Real Options Analysis
 
-**What it does**: Values the flexibility to make future decisions (wait, expand, contract, abandon, switch). Based on financial options theory.
+**What it does**: Values the flexibility to make future decisions (wait, expand, contract, abandon). Based on financial options theory.
 
 **Use when**:
+
 - You have managerial flexibility
 - Investments are staged or reversible
 - Uncertainty resolves over time
 - Traditional NPV says "no" but intuition says "maybe"
 
 **Don't use when**:
+
 - Decision is now-or-never with no flexibility
 - Uncertainty doesn't resolve (won't learn more later)
 - No strategic options available
 
 **Common option types**:
+
 | Option Type | Example | Value Driver |
 |-------------|---------|--------------|
 | **Defer** | Wait 1 year before building factory | Uncertainty resolution |
 | **Expand** | Build Phase 2 if Phase 1 succeeds | Upside capture |
 | **Contract** | Scale down if demand weak | Downside protection |
 | **Abandon** | Sell assets if project fails | Loss limitation |
-| **Switch** | Change inputs or outputs | Flexibility |
 
 **Key insight**: NPV assumes you're locked in. Real Options recognizes you can adapt.
 
-```
+```text
 Traditional NPV: E[Project] = -$1M (reject)
 With abandonment option: E[Project] = +$0.5M (accept)
 
@@ -221,18 +238,21 @@ The option to abandon if things go wrong adds $1.5M of value.
 **What it does**: Resamples from historical data instead of assuming distributions. Non-parametric - lets the data speak.
 
 **Use when**:
+
 - You have historical data but don't know the distribution
 - Distribution is complex (multimodal, fat tails)
 - You want to avoid distribution assumptions
 - Validating parametric model results
 
 **Don't use when**:
+
 - No historical data available
 - Future differs fundamentally from past
 - Sample size too small (<30 observations)
 
 **Process**:
-```
+
+```text
 Historical returns: [5%, -2%, 8%, 3%, -5%, 12%, 1%, -1%, 6%, 4%]
 
 Bootstrap iteration 1: Sample with replacement
@@ -255,13 +275,15 @@ Result: Distribution of means, confidence intervals
 **What it does**: Models probabilistic dependencies between variables as a directed graph. Updates beliefs as evidence arrives.
 
 **Use when**:
+
 - Variables have causal relationships
 - You need to diagnose root causes
 - Evidence arrives incrementally
 - You want to answer "what if we observe X?"
 
 **Example**: Credit risk model
-```
+
+```text
 [Economic Conditions] → [Industry Health] → [Company Revenue]
                                          ↘
 [Management Quality] → [Company Revenue] → [Default Probability]
@@ -336,10 +358,10 @@ scenarios:
 
 ## References
 
-1. **Monte Carlo**: McKay, Beckman, Conover (1979). "Comparison of Three Methods for Selecting Values of Input Variables." *Technometrics*.
-2. **Decision Trees**: Raiffa, H. (1968). *Decision Analysis*. Addison-Wesley.
-3. **Real Options**: Dixit, A. & Pindyck, R. (1994). *Investment Under Uncertainty*. Princeton.
-4. **Bootstrap**: Efron, B. (1979). "Bootstrap Methods: Another Look at the Jackknife." *Annals of Statistics*.
+1. **Monte Carlo**: McKay, Beckman, Conover (1979). "Comparison of Three Methods for Selecting Values of Input Variables." _Technometrics_.
+2. **Decision Trees**: Raiffa, H. (1968). _Decision Analysis_. Addison-Wesley.
+3. **Real Options**: Dixit, A. & Pindyck, R. (1994). _Investment Under Uncertainty_. Princeton.
+4. **Bootstrap**: Efron, B. (1979). "Bootstrap Methods: Another Look at the Jackknife." _Annals of Statistics_.
 
 ---
 

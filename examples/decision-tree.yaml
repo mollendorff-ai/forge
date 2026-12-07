@@ -33,6 +33,16 @@
 # The chance at which a choice changes: add --vary tech_outcome.success.
 # The node's other branches keep their proportions and share what is left,
 # so here failure is 1 - success.
+#
+# A test that can be wrong is a chance node whose results are each followed
+# by a decision; the chances after each result come from Bayes' rule, never
+# the test's accuracy itself. With a chance p of success, a test right a of
+# the time on a success and b of the time on a failure says good with
+# probability g = p*a + (1-p)*(1-b); success then has the chance p*a / g, and
+# after a bad result p*(1-a) / (1-g). The test is worth the value of its
+# branch with the test's cost: 0, less the best branch without it: the most
+# worth paying for it. A test that is never wrong gives the most any test
+# could be worth, not this test's worth.
 
 _forge_version: "5.1.0"
 

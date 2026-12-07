@@ -55,6 +55,17 @@ pub fn simulate_core(
     options: SimulateOptions<'_>,
 ) -> ForgeResult<crate::monte_carlo::SimulationResult> {
     let (config, model) = prepare(file, options)?;
+    let deciding = options.decision && model.decision.is_some();
+    // Whether anything is uncertain is the model's as written: a scenario may
+    // then fix every uncertain input
+    let as_read = options
+        .scenario
+        .and_then(|_| parser::parse_model(file).ok());
+    outputs::something_to_simulate(
+        &config,
+        (&model, as_read.as_ref().unwrap_or(&model)),
+        deciding,
+    )?;
     let plan = crate::core::array_calculator::CalcPlan::new();
     let mut result = run_model(&config, &model, &plan, false)?;
     if let Some(decision) = model.decision.as_ref().filter(|_| options.decision) {
