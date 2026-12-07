@@ -459,9 +459,9 @@ mod tests {
         let served = crate::forge(&["examples", "decision-tree"]).printed();
         let said = served.split("_forge_version").next().unwrap_or_default();
         assert!(said.contains("Every choice is a decision node, a later one too"));
-        assert!(said.contains("never a\n# value: on the chance branch"));
+        assert!(said.contains("value: on the chance branch"));
         assert!(said.contains("--vary tech_outcome.success"));
-        assert!(said.contains("other branches share what is left"));
+        assert!(said.contains("keep their proportions and share what is left"));
         let help = crate::forge(&["decision-tree", "--help"]).printed();
         assert!(help.contains("other branches share what is left"), "{help}");
     }

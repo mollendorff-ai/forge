@@ -123,7 +123,7 @@ backlog:
   - id: M-WEAK-SERVER-EXAMPLE
     title: "W5 with the MCP server alone on Haiku 5.5 again, once the decision-tree example says every choice is a decision node"
     why: "Filed 2026-12-07 by the manual lane (M-WEAK-SERVER-TREE): two Haiku 5.5 runs of three read forge_examples name=decision-tree, not the reference, and wrote the settlement's later offer as a value: (67.95%); the one that read the reference wrote it as a decision node and gave 65.4%, but doubted --vary. The example now says how a later offer is written and how --vary moves the other branches"
-    how: "After the release that carries the example's new header: its binary on branch weak-server5 of forge-agent-trial (from weak-server4's parent, with the new binary), round W's W5 prompt word for word, three fresh Haiku 5.5 sessions"
+    how: "After the release that carries the example's new header: its binary on branch weak-server5 of forge-agent-trial (from weak-server4's parent, with the new binary), round W's W5 prompt word for word, three fresh Haiku 5.5 sessions; once F-TREE-VARY-REST (features) is built too, or else say that the tool's description and output still do not say how --vary moves the other branches"
     acceptance: "Recorded in this item's built: line: how many of the three write the later offer as a decision node and give 65.4%, against one of three, and whether any doubts --vary"
     model: "Opus 5.5, medium: judging a tree's structure"
 

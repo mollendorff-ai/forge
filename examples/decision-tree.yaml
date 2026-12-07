@@ -31,7 +31,8 @@
 # value: on the chance branch, which takes the offer even when refusing pays.
 #
 # The chance at which a choice changes: add --vary tech_outcome.success.
-# The node's other branches share what is left, so failure is 1 - success.
+# The node's other branches keep their proportions and share what is left,
+# so here failure is 1 - success.
 
 _forge_version: "5.1.0"
 
