@@ -100,6 +100,56 @@ impl TreeResult {
     }
 }
 
+/// A node being rolled back: the branches not valued yet and the values of
+/// those that are
+struct Rolling<'a> {
+    name: &'a str,
+    node: &'a Node,
+    branches: indexmap::map::Iter<'a, String, Branch>,
+    branch_values: BTreeMap<String, f64>,
+    /// The branch waiting for the node it leads to: its name, its cost and
+    /// that node
+    waiting: Option<(&'a String, f64, &'a str)>,
+}
+
+impl<'a> Rolling<'a> {
+    fn new(name: &'a str, node: &'a Node) -> Self {
+        Self {
+            name,
+            node,
+            branches: node.branches.iter(),
+            branch_values: BTreeMap::new(),
+            waiting: None,
+        }
+    }
+}
+
+/// How a branch begins to be valued
+enum BranchStart<'a> {
+    /// Its value, before its cost
+    Value(f64),
+    /// The node it leads to, which is rolled back first
+    Descend(&'a str, &'a Node),
+}
+
+/// A step of the walk that writes the optimal path
+enum TraceStep<'a> {
+    /// A line of the path
+    Say(String),
+    /// A node of the results, with the spaces its lines are indented by
+    Visit(&'a str, usize),
+}
+
+/// A node reached under the policy, with the branches left to follow
+struct Reaching<'a> {
+    name: &'a str,
+    probability: f64,
+    paid: f64,
+    /// What the path holds again once the node is done
+    path_len: usize,
+    branches: std::vec::IntoIter<(&'a String, &'a Branch, f64)>,
+}
+
 /// Decision Tree Engine
 pub struct DecisionTreeEngine {
     config: DecisionTreeConfig,
@@ -128,26 +178,18 @@ impl DecisionTreeEngine {
     pub fn analyze(&self) -> Result<TreeResult, String> {
         // Backward induction from the root
         let (root, node_results) = self.roll_back()?;
-        let root_result = &node_results["root"];
 
         // Build optimal path
         let mut optimal_path = Vec::new();
-        self.trace_optimal_path("root", root_result, &node_results, &mut optimal_path);
+        self.trace_optimal_path(&node_results, &mut optimal_path);
 
         // Build decision policy
         let decision_policy = Self::build_decision_policy(&node_results);
 
         // Follow the optimal policy to every end point
-        let mut outcomes = Vec::new();
-        self.collect_outcomes(
-            "root",
-            root,
-            &node_results,
-            &mut Vec::new(),
-            (1.0, 0.0),
-            &mut outcomes,
-        )
-        .expect("evaluating the tree checked every node and branch the policy follows");
+        let outcomes = self
+            .collect_outcomes(root, &node_results)
+            .expect("evaluating the tree checked every node and branch the policy follows");
         let risk_profile = Self::calculate_risk_profile(outcomes);
 
         Ok(TreeResult {
@@ -182,21 +224,55 @@ impl DecisionTreeEngine {
         Ok((root, results))
     }
 
-    /// Evaluate a node recursively using backward induction
+    /// Roll a node back by backward induction, and every node it leads to
+    /// that is not rolled back yet.
+    ///
+    /// The walk keeps its own stack of nodes begun, so a chain of any length
+    /// is rolled back on a thread of any size: a recursive walk of 5,000
+    /// nodes overflowed the servers' 2 MiB threads.
     fn evaluate_node(
         &self,
         name: &str,
         node: &Node,
         results: &mut BTreeMap<String, NodeResult>,
-    ) -> Result<NodeResult, String> {
-        let mut branch_values = BTreeMap::new();
-
-        // Evaluate each branch
-        for (branch_name, branch) in &node.branches {
-            let branch_value = self.evaluate_branch(branch, results)?;
-            branch_values.insert(branch_name.clone(), branch_value);
+    ) -> Result<(), String> {
+        let mut stack = vec![Rolling::new(name, node)];
+        while let Some(mut rolling) = stack.pop() {
+            if let Some((branch_name, cost, next)) = rolling.waiting.take() {
+                // The node this branch leads to has been rolled back
+                let rolled = results[next].expected_value;
+                rolling
+                    .branch_values
+                    .insert(branch_name.clone(), rolled - cost);
+            }
+            let mut descend = None;
+            for (branch_name, branch) in rolling.branches.by_ref() {
+                match self.start_branch(branch, results)? {
+                    BranchStart::Value(value) => {
+                        rolling
+                            .branch_values
+                            .insert(branch_name.clone(), value - branch.cost);
+                    },
+                    BranchStart::Descend(next, next_node) => {
+                        rolling.waiting = Some((branch_name, branch.cost, next));
+                        descend = Some(Rolling::new(next, next_node));
+                        break;
+                    },
+                }
+            }
+            if let Some(next) = descend {
+                stack.push(rolling);
+                stack.push(next);
+            } else {
+                let result = Self::summarize(rolling.node, rolling.branch_values)?;
+                results.insert(rolling.name.to_string(), result);
+            }
         }
+        Ok(())
+    }
 
+    /// A node's result from the values of its branches
+    fn summarize(node: &Node, branch_values: BTreeMap<String, f64>) -> Result<NodeResult, String> {
         // Calculate expected value based on node type
         let (expected_value, optimal_choice) = match node.node_type {
             NodeType::Decision => {
@@ -244,44 +320,38 @@ impl DecisionTreeEngine {
             _ => Vec::new(),
         };
 
-        let result = NodeResult {
+        Ok(NodeResult {
             name: node.name.clone(),
             node_type: node.node_type,
             expected_value,
             optimal_choice,
             branch_values,
             tied_with,
-        };
-
-        results.insert(name.to_string(), result.clone());
-        Ok(result)
+        })
     }
 
-    /// Evaluate a branch value
-    fn evaluate_branch(
-        &self,
-        branch: &Branch,
-        results: &mut BTreeMap<String, NodeResult>,
-    ) -> Result<f64, String> {
-        let base_value = if let Some(value) = branch.value {
-            value
+    /// What a branch is worth before its cost, or the node it needs rolled
+    /// back first
+    fn start_branch<'a>(
+        &'a self,
+        branch: &'a Branch,
+        results: &BTreeMap<String, NodeResult>,
+    ) -> Result<BranchStart<'a>, String> {
+        if let Some(value) = branch.value {
+            Ok(BranchStart::Value(value))
         } else if let Some(done) = branch.next.as_ref().and_then(|next| results.get(next)) {
             // A node that several branches lead to is rolled back once
-            done.expected_value
+            Ok(BranchStart::Value(done.expected_value))
         } else if let Some(ref next) = branch.next {
-            // Continuation branch - recurse
+            // Continuation branch - roll the node it leads to back first
             let next_node = self
                 .config
                 .get_node(next)
                 .ok_or_else(|| format!("Node '{next}' not found"))?;
-            let next_result = self.evaluate_node(next, next_node, results)?;
-            next_result.expected_value
+            Ok(BranchStart::Descend(next, next_node))
         } else {
-            return Err("Branch has neither value nor next node".to_string());
-        };
-
-        // Subtract cost (for decision branches)
-        Ok(base_value - branch.cost)
+            Err("Branch has neither value nor next node".to_string())
+        }
     }
 
     /// The node a result is named after: `root`, or one of the named nodes
@@ -293,51 +363,55 @@ impl DecisionTreeEngine {
         }
     }
 
-    fn trace_optimal_path(
-        &self,
-        name: &str,
-        result: &NodeResult,
-        results: &BTreeMap<String, NodeResult>,
-        path: &mut Vec<String>,
-    ) {
-        match result.node_type {
-            NodeType::Decision => {
-                if let Some(ref choice) = result.optimal_choice {
-                    path.push(format!("{} → {}", result.name, choice));
+    /// The optimal path, a line for each decision taken and each chance
+    /// awaited, a chance node's branches indented under it.
+    ///
+    /// Walked with a stack of its own, as [`Self::evaluate_node`] is.
+    fn trace_optimal_path(&self, results: &BTreeMap<String, NodeResult>, path: &mut Vec<String>) {
+        let mut stack = vec![TraceStep::Visit("root", 0)];
+        while let Some(step) = stack.pop() {
+            let (name, indent) = match step {
+                TraceStep::Say(line) => {
+                    path.push(line);
+                    continue;
+                },
+                TraceStep::Visit(name, indent) => (name, indent),
+            };
+            let pad = " ".repeat(indent);
+            let result = &results[name];
+            let node = self.node(name);
+            match result.node_type {
+                NodeType::Decision => {
+                    if let Some(ref choice) = result.optimal_choice {
+                        path.push(format!("{pad}{} → {choice}", result.name));
 
-                    // Follow the chosen branch
-                    let next = self
-                        .node(name)
-                        .and_then(|n| n.branches.get(choice))
-                        .and_then(|branch| branch.next.as_ref());
-                    if let Some((next, next_result)) =
-                        next.and_then(|n| results.get(n).map(|r| (n, r)))
-                    {
-                        self.trace_optimal_path(next, next_result, results, path);
-                    }
-                }
-            },
-            NodeType::Chance => {
-                path.push(format!("{} → (await outcome)", result.name));
-                // For chance nodes, show all branches lead to
-                if let Some(node) = self.node(name) {
-                    for (branch_name, branch) in &node.branches {
-                        if let Some(ref next) = branch.next {
-                            if let Some(next_result) = results.get(next) {
-                                path.push(format!("  if {branch_name} →"));
-                                let mut sub_path = Vec::new();
-                                self.trace_optimal_path(next, next_result, results, &mut sub_path);
-                                for p in sub_path {
-                                    path.push(format!("    {p}"));
-                                }
-                            }
+                        // Follow the chosen branch
+                        let next = node
+                            .and_then(|n| n.branches.get(choice))
+                            .and_then(|branch| branch.next.as_deref())
+                            .filter(|next| results.contains_key(*next));
+                        if let Some(next) = next {
+                            stack.push(TraceStep::Visit(next, indent));
                         }
                     }
-                }
-            },
-            NodeType::Terminal => {
-                // End of path
-            },
+                },
+                NodeType::Chance => {
+                    path.push(format!("{pad}{} → (await outcome)", result.name));
+                    // For chance nodes, show all branches lead to; the stack
+                    // is read from its end, so the last branch goes first
+                    let branches = node.into_iter().flat_map(|n| &n.branches).rev();
+                    for (branch_name, branch) in branches {
+                        let next = branch.next.as_deref().filter(|n| results.contains_key(*n));
+                        if let Some(next) = next {
+                            stack.push(TraceStep::Visit(next, indent + 4));
+                            stack.push(TraceStep::Say(format!("{pad}  if {branch_name} →")));
+                        }
+                    }
+                },
+                NodeType::Terminal => {
+                    // End of path
+                },
+            }
         }
     }
 
@@ -357,19 +431,68 @@ impl DecisionTreeEngine {
 
     /// Collect the end points reachable when every decision follows the policy.
     ///
-    /// `(probability, paid)` are the probability of reaching `node` and the
-    /// value accumulated on the way there (costs are negative). Decision nodes
+    /// Each end point's probability is that of reaching it and its value is
+    /// what accumulates on the way there (costs are negative). Decision nodes
     /// follow only their optimal branch; chance nodes follow every branch with
     /// a probability above zero, in name order.
+    ///
+    /// Walked with a stack of its own, as [`Self::evaluate_node`] is.
     fn collect_outcomes(
         &self,
-        name: &str,
-        node: &Node,
+        root: &Node,
         results: &BTreeMap<String, NodeResult>,
-        path: &mut Vec<String>,
+    ) -> Result<Vec<Outcome>, String> {
+        let mut outcomes = Vec::new();
+        let mut path: Vec<String> = Vec::new();
+        let mut stack = vec![Self::reach_node("root", root, results, (1.0, 0.0), 0)?];
+        while let Some(reaching) = stack.last_mut() {
+            let Some((branch_name, branch, branch_probability)) = reaching.branches.next() else {
+                path.truncate(reaching.path_len);
+                stack.pop();
+                continue;
+            };
+            let name = reaching.name;
+            let reach = reaching.probability * branch_probability;
+            let value = reaching.paid - branch.cost;
+            path.push(format!("{name}.{branch_name}"));
+            match (branch.value, &branch.next) {
+                (Some(terminal), _) => {
+                    outcomes.push(Outcome {
+                        path: path.clone(),
+                        value: value + terminal,
+                        probability: reach,
+                    });
+                    path.pop();
+                },
+                (None, Some(next)) => {
+                    let next_node = self
+                        .config
+                        .get_node(next)
+                        .ok_or_else(|| format!("Node '{next}' not found"))?;
+                    let path_len = path.len() - 1;
+                    stack.push(Self::reach_node(
+                        next,
+                        next_node,
+                        results,
+                        (reach, value),
+                        path_len,
+                    )?);
+                },
+                (None, None) => return Err("Branch has neither value nor next node".to_string()),
+            }
+        }
+        Ok(outcomes)
+    }
+
+    /// The branches to follow from a node reached with `(probability, paid)`,
+    /// in name order
+    fn reach_node<'a>(
+        name: &'a str,
+        node: &'a Node,
+        results: &BTreeMap<String, NodeResult>,
         (probability, paid): (f64, f64),
-        outcomes: &mut Vec<Outcome>,
-    ) -> Result<(), String> {
+        path_len: usize,
+    ) -> Result<Reaching<'a>, String> {
         let mut branches: Vec<(&String, &Branch, f64)> = match node.node_type {
             NodeType::Decision => {
                 let choice = results
@@ -391,36 +514,13 @@ impl DecisionTreeEngine {
             NodeType::Terminal => Vec::new(),
         };
         branches.sort_by(|a, b| a.0.cmp(b.0));
-
-        for (branch_name, branch, branch_probability) in branches {
-            let reach = probability * branch_probability;
-            let value = paid - branch.cost;
-            path.push(format!("{name}.{branch_name}"));
-            match (branch.value, &branch.next) {
-                (Some(terminal), _) => outcomes.push(Outcome {
-                    path: path.clone(),
-                    value: value + terminal,
-                    probability: reach,
-                }),
-                (None, Some(next)) => {
-                    let next_node = self
-                        .config
-                        .get_node(next)
-                        .ok_or_else(|| format!("Node '{next}' not found"))?;
-                    self.collect_outcomes(
-                        next,
-                        next_node,
-                        results,
-                        path,
-                        (reach, value),
-                        outcomes,
-                    )?;
-                },
-                (None, None) => return Err("Branch has neither value nor next node".to_string()),
-            }
-            path.pop();
-        }
-        Ok(())
+        Ok(Reaching {
+            name,
+            probability,
+            paid,
+            path_len,
+            branches: branches.into_iter(),
+        })
     }
 
     /// Summarize the outcomes reachable under the optimal policy
@@ -631,27 +731,17 @@ mod engine_tests {
             name: "End".to_string(),
             branches: indexmap::IndexMap::new(),
         };
-        let result = engine.evaluate_node("end", &end, &mut results).unwrap();
-        assert!(result.expected_value.abs() < f64::EPSILON);
-        assert_eq!(result.optimal_choice, None);
-        assert!(results.contains_key("end"));
+        assert_eq!(engine.evaluate_node("end", &end, &mut results), Ok(()));
+        assert!(results["end"].expected_value.abs() < f64::EPSILON);
+        assert_eq!(results["end"].optimal_choice, None);
     }
 
     #[test]
     fn collecting_outcomes_refuses_a_policy_the_tree_cannot_follow() {
         let root = Node::decision("A").with_branch("go", Branch::continuation("ghost"));
         let engine = unchecked(DecisionTreeConfig::new("t").with_root(root.clone()));
-        let mut outcomes = Vec::new();
-        let mut collect = |results: &BTreeMap<String, NodeResult>| {
-            engine.collect_outcomes(
-                "root",
-                &root,
-                results,
-                &mut Vec::new(),
-                (1.0, 0.0),
-                &mut outcomes,
-            )
-        };
+        let collect =
+            |results: &BTreeMap<String, NodeResult>| engine.collect_outcomes(&root, results);
         assert_eq!(
             collect(&BTreeMap::new()).unwrap_err(),
             "No optimal choice for decision node 'root'"
@@ -723,16 +813,7 @@ mod engine_tests {
                 tied_with: Vec::new(),
             },
         )]);
-        let error = engine
-            .collect_outcomes(
-                "root",
-                &root,
-                &at_root,
-                &mut Vec::new(),
-                (1.0, 0.0),
-                &mut Vec::new(),
-            )
-            .unwrap_err();
+        let error = engine.collect_outcomes(&root, &at_root).unwrap_err();
         assert_eq!(error, "No optimal choice for decision node 'B'");
     }
 
@@ -820,9 +901,10 @@ mod engine_tests {
             branch_values: BTreeMap::new(),
             tied_with: Vec::new(),
         };
+        let only_root = |result: NodeResult| BTreeMap::from([("root".to_string(), result)]);
         // `b` has no result: the path ends after the first step
         let mut path = Vec::new();
-        engine.trace_optimal_path("root", &root, &BTreeMap::new(), &mut path);
+        engine.trace_optimal_path(&only_root(root.clone()), &mut path);
         assert_eq!(path, ["A → go"]);
         // A chance node's outcome without a result is left out
         let chance = NodeResult {
@@ -830,20 +912,16 @@ mod engine_tests {
             ..root
         };
         let mut path = Vec::new();
-        engine.trace_optimal_path("root", &chance, &BTreeMap::new(), &mut path);
+        engine.trace_optimal_path(&only_root(chance.clone()), &mut path);
         assert_eq!(path, ["A → (await outcome)"]);
-        // A name the tree does not have lists no outcomes; a decision
-        // without a choice adds nothing
-        let mut path = Vec::new();
-        engine.trace_optimal_path("ghost", &chance, &BTreeMap::new(), &mut path);
-        assert_eq!(path, ["A → (await outcome)"]);
+        // A decision without a choice adds nothing
         let undecided = NodeResult {
             optimal_choice: None,
             node_type: NodeType::Decision,
             ..chance
         };
         let mut path = Vec::new();
-        engine.trace_optimal_path("root", &undecided, &BTreeMap::new(), &mut path);
+        engine.trace_optimal_path(&only_root(undecided), &mut path);
         assert_eq!(path, Vec::<String>::new());
     }
 
@@ -880,15 +958,86 @@ mod engine_tests {
         let root = Node::chance("A").with_branch("x", empty);
         let engine = unchecked(DecisionTreeConfig::new("t").with_root(root.clone()));
         let error = engine
-            .collect_outcomes(
-                "root",
-                &root,
-                &BTreeMap::new(),
-                &mut Vec::new(),
-                (1.0, 0.0),
-                &mut Vec::new(),
-            )
+            .collect_outcomes(&root, &BTreeMap::new())
             .unwrap_err();
         assert_eq!(error, "Branch has neither value nor next node");
+    }
+
+    /// Runs `work` on a thread with the 2 MiB stack of the servers' workers:
+    /// true if it ended without a panic. A stack that overflows ends the
+    /// whole test process instead, which fails every test.
+    fn on_two_mib(work: fn()) -> bool {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(work)
+            .is_ok_and(|thread| thread.join().is_ok())
+    }
+
+    /// A chain of `length` decision nodes: each can stop for 0 or go on to
+    /// the next, and the last pays 7.
+    fn decision_chain(length: usize) -> DecisionTreeConfig {
+        let stop_or_go = |next: String| {
+            Node::decision("step")
+                .with_branch("go", Branch::continuation(&next))
+                .with_branch("stop", Branch::terminal(0.0))
+        };
+        let mut config = DecisionTreeConfig::new("chain").with_root(stop_or_go("n1".to_string()));
+        for i in 1..length - 1 {
+            config = config.with_node(&format!("n{i}"), stop_or_go(format!("n{}", i + 1)));
+        }
+        config.with_node(
+            &format!("n{}", length - 1),
+            Node::decision("last").with_branch("end", Branch::terminal(7.0)),
+        )
+    }
+
+    #[test]
+    fn a_chain_of_100000_decisions_is_analyzed_on_a_thread_of_2_mib() {
+        assert!(on_two_mib(|| {
+            let length = 100_000;
+            let summary = DecisionTreeEngine::new(decision_chain(length))
+                .and_then(|engine| engine.analyze())
+                .map(|result| {
+                    let outcome = &result.risk_profile.outcomes[0];
+                    (
+                        result.node_count,
+                        result.root_expected_value.to_bits(),
+                        (result.optimal_path.len(), result.optimal_path[0].clone()),
+                        result.optimal_path[length - 1].clone(),
+                        result.risk_profile.outcomes.len(),
+                        (
+                            outcome.path.len(),
+                            outcome.path[0].clone(),
+                            outcome.path[1].clone(),
+                        ),
+                    )
+                });
+            assert_eq!(
+                summary,
+                Ok((
+                    length - 1,
+                    7.0_f64.to_bits(),
+                    (length, "step → go".to_string()),
+                    "last → end".to_string(),
+                    1,
+                    (length, "root.go".to_string(), "n1.go".to_string())
+                ))
+            );
+        }));
+    }
+
+    #[test]
+    fn a_chain_of_100000_decisions_that_loops_back_is_refused_on_a_thread_of_2_mib() {
+        assert!(on_two_mib(|| {
+            let length = 100_000;
+            let looped = decision_chain(length).with_node(
+                &format!("n{}", length - 1),
+                Node::decision("last").with_branch("again", Branch::continuation("n1")),
+            );
+            assert_eq!(
+                DecisionTreeEngine::new(looped).err(),
+                Some("Cycle detected involving node 'n1'".to_string())
+            );
+        }));
     }
 }

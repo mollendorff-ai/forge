@@ -9,7 +9,13 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-LIMITS-STACK-PAGES
+    title: "Pages 12, 13 and 16 say a decision tree's walks keep a stack of their own"
+    why: "Found 2026-12-07 by the engine lane (E-DEEP-TREE-STACK): the decision tree's rollback, optimal path, outcomes and cycle check, and the Bayesian network's cycle check and order, are loops with a stack of their own, not recursion; a chain of 100,000 decision nodes, or of network nodes for the check and the order, is walked on a thread of 2 MiB (a test each). Still said as open: 13-LIMITS.md (the forge decision-tree and forge bayesian rows, the paragraph on what ends a request, and the gap row filed as E-DEEP-TREE-STACK), 12-SECURITY.md (the threat row 'A decision tree whose nodes chain deep enough to overflow the stack' and the gap row) and 16-RISKS.md (the row 'A decision tree, or a Bayesian network's order, is walked by recursion')"
+    how: "Change the rows to say the walks keep a stack of their own and that a chain of 100,000 nodes is walked on 2 MiB; drop the three E-DEEP-TREE-STACK gap rows. The Bayesian row keeps E-BAYESIAN-COST's cube of the nodes. One thing is left that this does not fix: the optimal path indents each chance node's branches under it, so the text of a chain of N chance nodes grows with N squared (4 spaces a level on each line); say it in the decision-tree row, and file it if it is worth a limit"
+    acceptance: "No page says the engine walks a tree by recursion, or names E-DEEP-TREE-STACK as open; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: three pages' rows"
 done:
   - id: A-ADR-075-ADD-THRESHOLD
     title: "The ADR index row of ADR-075 names add_threshold"

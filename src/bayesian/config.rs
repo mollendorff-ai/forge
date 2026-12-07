@@ -420,73 +420,57 @@ impl<P> BayesianConfig<P> {
 
     /// Check for cycles (must be a DAG)
     fn check_cycles(&self) -> Result<(), String> {
-        let mut visited = std::collections::HashSet::new();
-        let mut stack = std::collections::HashSet::new();
-
-        for name in self.nodes.keys() {
-            self.dfs_cycle_check(name, &mut visited, &mut stack)?;
-        }
-
-        Ok(())
-    }
-
-    fn dfs_cycle_check(
-        &self,
-        name: &str,
-        visited: &mut std::collections::HashSet<String>,
-        stack: &mut std::collections::HashSet<String>,
-    ) -> Result<(), String> {
-        if stack.contains(name) {
-            return Err(format!("Cycle detected involving node '{name}'"));
-        }
-        if visited.contains(name) {
-            return Ok(());
-        }
-
-        visited.insert(name.to_string());
-        stack.insert(name.to_string());
-
-        if let Some(node) = self.nodes.get(name) {
-            for parent in &node.parents {
-                self.dfs_cycle_check(parent, visited, stack)?;
-            }
-        }
-
-        stack.remove(name);
-        Ok(())
+        self.walk_parents().1.map_or(Ok(()), |name| {
+            Err(format!("Cycle detected involving node '{name}'"))
+        })
     }
 
     /// Get topological order of nodes
     #[must_use]
     pub fn topological_order(&self) -> Vec<String> {
-        fn visit<P>(
-            name: &str,
-            config: &BayesianConfig<P>,
-            visited: &mut std::collections::HashSet<String>,
-            order: &mut Vec<String>,
-        ) {
-            if visited.contains(name) {
-                return;
-            }
-            visited.insert(name.to_string());
+        self.walk_parents().0
+    }
 
-            if let Some(node) = config.nodes.get(name) {
-                for parent in &node.parents {
-                    visit(parent, config, visited, order);
+    /// Walk every node's parents before the node: the nodes in that order,
+    /// and the first node found on its own chain of parents, if any.
+    ///
+    /// The walk keeps a stack of its own, so a chain of any length is walked
+    /// on a thread of any size: a recursive walk of 5,000 nodes overflowed
+    /// the servers' 2 MiB threads.
+    fn walk_parents(&self) -> (Vec<String>, Option<&str>) {
+        let parents_of = |name: &str| {
+            self.nodes
+                .get(name)
+                .map_or(&[][..], |node| node.parents.as_slice())
+                .iter()
+        };
+        let mut order = Vec::new();
+        let mut cycle = None;
+        let mut visited = std::collections::HashSet::new();
+        let mut active = std::collections::HashSet::new();
+        let mut stack = Vec::new();
+        for start in self.nodes.keys() {
+            if !visited.insert(start.as_str()) {
+                continue;
+            }
+            active.insert(start.as_str());
+            stack.push((start.as_str(), parents_of(start)));
+            while let Some((name, parents)) = stack.last_mut() {
+                let Some(parent) = parents.next() else {
+                    active.remove(*name);
+                    order.push((*name).to_string());
+                    stack.pop();
+                    continue;
+                };
+                if active.contains(parent.as_str()) {
+                    cycle.get_or_insert(parent.as_str());
+                } else if visited.insert(parent.as_str()) {
+                    active.insert(parent.as_str());
+                    stack.push((parent.as_str(), parents_of(parent)));
                 }
             }
-
-            order.push(name.to_string());
         }
-
-        let mut order = Vec::new();
-        let mut visited = std::collections::HashSet::new();
-
-        for name in self.nodes.keys() {
-            visit(name, self, &mut visited, &mut order);
-        }
-
-        order
+        (order, cycle)
     }
 
     /// Get root nodes
@@ -716,12 +700,7 @@ mod config_tests {
             config.topological_order(),
             vec!["ghost".to_string(), "child".to_string()]
         );
-        let mut visited = std::collections::HashSet::new();
-        let mut stack = std::collections::HashSet::new();
-        assert_eq!(
-            config.dfs_cycle_check("ghost", &mut visited, &mut stack),
-            Ok(())
-        );
+        assert_eq!(config.check_cycles(), Ok(()));
     }
 
     #[test]
@@ -762,5 +741,83 @@ mod config_tests {
             config.validate(),
             Err("Cycle detected involving node 'a'".to_string())
         );
+    }
+
+    /// Runs `work` on a thread with the 2 MiB stack of the servers' workers:
+    /// true if it ended without a panic. A stack that overflows ends the
+    /// whole test process instead, which fails every test.
+    fn on_two_mib(work: fn()) -> bool {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(work)
+            .is_ok_and(|thread| thread.join().is_ok())
+    }
+
+    /// A chain of `length` nodes, each the child of the next one by name, so
+    /// that the walk starts at the end of the chain and goes all the way up.
+    /// With `ring`, the first node's parent is the last: a cycle.
+    fn chain(length: usize, ring: bool) -> BayesianConfig {
+        let key = |i: usize| format!("n{i:06}");
+        let child = |parent: String| {
+            BayesianNode::discrete(vec!["a", "b"])
+                .with_parents(vec![&parent])
+                .with_cpt_entry("a", vec![0.5, 0.5])
+                .with_cpt_entry("b", vec![0.25, 0.75])
+        };
+        let mut config = BayesianConfig::new("chain");
+        for i in 1..length {
+            config = config.with_node(&key(i), child(key(i + 1)));
+        }
+        if ring {
+            config.with_node(&key(length), child(key(1)))
+        } else {
+            config.with_node(
+                &key(length),
+                BayesianNode::discrete(vec!["a", "b"]).with_prior(vec![0.5, 0.5]),
+            )
+        }
+    }
+
+    #[test]
+    fn a_chain_of_100000_nodes_is_checked_and_ordered_on_a_thread_of_2_mib() {
+        assert!(on_two_mib(|| {
+            let length = 100_000;
+            let config = chain(length, false);
+            assert_eq!(config.validate(), Ok(()));
+            let order = config.topological_order();
+            assert_eq!(order.len(), length);
+            assert_eq!(order[0], "n100000");
+            assert_eq!(order[length - 1], "n000001");
+        }));
+    }
+
+    #[test]
+    fn a_ring_of_100000_nodes_is_refused_on_a_thread_of_2_mib() {
+        assert!(on_two_mib(|| {
+            assert_eq!(
+                chain(100_000, true).validate(),
+                Err("Cycle detected involving node 'n000001'".to_string())
+            );
+        }));
+    }
+
+    #[test]
+    fn a_node_that_two_nodes_have_as_parent_is_ordered_once() {
+        let node = |parents: Vec<&str>| {
+            let entries = parents.len();
+            let mut node = BayesianNode::discrete(vec!["x"]).with_parents(parents);
+            if entries == 0 {
+                node = node.with_prior(vec![1.0]);
+            } else {
+                node = node.with_cpt_entry("x", vec![1.0]);
+            }
+            node
+        };
+        let config = BayesianConfig::new("diamond")
+            .with_node("a", node(vec!["d"]))
+            .with_node("b", node(vec!["d"]))
+            .with_node("d", node(vec![]));
+        assert_eq!(config.validate(), Ok(()));
+        assert_eq!(config.topological_order(), vec!["d", "a", "b"]);
     }
 }
