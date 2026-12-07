@@ -135,6 +135,20 @@ pub mod receipts;
 /// The version of Forge, as in Cargo.toml (`10.0.0-rc.13`)
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// What tests share.
+#[cfg(test)]
+pub(crate) mod testing {
+    /// Runs `work` on a thread with the 2 MiB stack of the servers' workers:
+    /// true if it ended without a panic. A stack that overflows ends the
+    /// whole test process instead, which fails every test.
+    pub fn on_two_mib(work: fn()) -> bool {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(work)
+            .is_ok_and(|thread| thread.join().is_ok())
+    }
+}
+
 // Re-export commonly used types
 pub use error::{ForgeError, ForgeResult};
 pub use types::{Column, ColumnValue, ParsedModel, Table, Variable};
