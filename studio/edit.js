@@ -83,7 +83,7 @@ export function nameFor(typed) {
   return typed.toLowerCase().replace(/[^\p{Alphabetic}\p{N}_\s-]/gu, "").trim().replace(/[\s-]+/gu, "_");
 }
 // Why a name cannot be taken, before Forge is asked; null when it can
-function nameProblem(name) {
+export function nameProblem(name) {
   if (!name) return "A name needs a letter.";
   if (/^\p{N}/u.test(name)) return `${name} starts with a digit: a name starts with a letter or _.`;
   return null;
