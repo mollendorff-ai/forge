@@ -120,6 +120,13 @@ backlog:
     acceptance: "The skill's rival bullet says it, skill.rs runs it on a gyms-like model and gets the threshold and the chance; a Haiku 5.5 round on the gyms question gives the 98 in 100 in more runs than none of two"
     model: "Opus 5.5, medium: what to tell a weak model about a game with a range, checked by a round"
 
+  - id: M-TEST-WORTH-NOT-PERFECT
+    title: "The yaml reference tells a test's worth from what knowing for certain is worth"
+    why: "Found 2026-12-07 by M-HAIKU-LOADS-SKILL: in both rounds the test-market run (fresh-questions F3) gave the test's worth as 1.0M, the value of perfect information, where the most the test is worth is 600,000 (the tree with the test, 1,100,000 before its cost, less 500,000 without it); round 1's agent built a second tree of perfect information to get it. The reference's table offers 'what knowing first is worth' (a decision: section, which gives perfect information's value) and has no row for an imperfect test"
+    how: "In references/yaml.md's table and its tree section: a test or survey that can be wrong is a chance node in the tree, and its worth is the tree with it before its cost less the best without it; what knowing for certain is worth (the decision: section) is the most any test can be worth. Checked against fresh-questions' F3 figures by skill.rs"
+    acceptance: "The reference says both, skill.rs runs the tree and finds 600,000 and 1,000,000; a Haiku 5.5 run of F3 gives 600,000 as the test's worth"
+    model: "Sonnet 5.5, medium: a row, two sentences and a check"
+
 done:
   - id: M-SKILL-STORE-RESULTS
     title: "The skill's steps 3 and 6 done by agents: a file that holds its results, and an answer whose numbers Forge fills in"
