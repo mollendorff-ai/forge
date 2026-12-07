@@ -68,6 +68,8 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 
 - **The skill says what to do when a rival's payoff rests on a range.** `forge game` refuses an `MC.` input, and an agent then held the range at its likely value and gave no chance. The skill's rival bullet and its reference now say: the game at plan (`forge game --plan`), the figure where the best reply changes (`forge break-even --plan`), and its chance (`forge simulate`), with a short model that the repository's checks run.
 
+- **ADR-074 names the function that gates Studio's edits.** Its section 6 said `check` in `studio/app.js`; the call to `validate` is in `applyEditor`.
+
 ### Fixed
 
 - **A decision tree or a Bayesian network of any depth no longer overflows the stack.** A decision tree of 5,000 nodes, each the next one's only branch (660 KB of YAML), ended `forge serve` and `forge mcp` with `thread 'tokio-rt-worker' has overflowed its stack`, and one of 100,000 nodes ended `forge decision-tree`. The rollback, the optimal path, the outcomes and the cycle check of a tree, and a network's cycle check and order, now keep a stack of their own: the answers are the same, and a chain of 100,000 decision nodes is analyzed on a thread of 2 MiB.
@@ -86,6 +88,8 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 - **`forge_calculate` given `content` answers `file_updated: false`.** It used to answer `true`, though no file is written: the calculated model is in `calculated_content`. Two agents read `true` and saved no model file.
 
 - **Four output blocks in `docs/EXAMPLES.md` and the posts are what Forge prints.** The tornado's figures have thousands separators, the ROI's P10 has its five digits (-0.06976), the bagel seasons' table has its "at plan" column, and the second shop's outcomes name their paths.
+
+- **Security: serde_json is updated to 1.0.157.** The version before it, 1.0.154, could overflow the stack while parsing untrusted JSON (RUSTSEC-2026-0650), which `forge serve` and `forge mcp` read from their clients, and let a `RawValue` through without validating it (RUSTSEC-2026-0649).
 
 <a id='changelog-10.0.0-rc.43'></a>
 ## [10.0.0-rc.43] - 2026-12-07
