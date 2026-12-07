@@ -339,9 +339,9 @@ mod tests {
         let ran = crate::guide::check_commands(YAML_REFERENCE, &doc, &mut run, &path);
         assert!(ran.is_ok(), "{ran:?}");
         let (checked, _) = ran.unwrap_or_default();
-        assert_eq!(checked.written, 6);
-        assert_eq!(checked.commands, 7);
-        assert!(checked.lines >= 18, "{checked:?}");
+        assert_eq!(checked.written, 7);
+        assert_eq!(checked.commands, 10);
+        assert!(checked.lines >= 23, "{checked:?}");
     }
 
     #[test]
@@ -586,6 +586,65 @@ mod tests {
         let out = crate::forge_in(dir.path(), &["simulate", "price.yaml"]).printed();
         assert!(out.contains("Mean:      111.10"), "{out}");
         assert!(out.contains("Median:    99.48"), "{out}");
+    }
+
+    /// A Haiku 5.5 agent wrote a game's switchers as `MC.PERT`, was refused
+    /// by `forge_game` and held them at their likely value, so its answer had
+    /// no chance in it (M-SKILL-GAME-RANGE). The skill's rival bullet and the
+    /// reference say what to do, and the reference's model gives the figures
+    /// over MCP as its page shows them on the command line.
+    #[test]
+    fn a_rivals_reply_that_rests_on_a_range_gets_its_threshold_and_chance() {
+        let skill = crate::read(SKILL);
+        for said in [
+            "the game takes it at plan (`forge game --plan`)",
+            "`forge break-even --plan` on what the move adds",
+            "its chance (`forge simulate`)",
+            "Never stop at the plan's equilibrium",
+        ] {
+            assert!(skill.contains(said), "SKILL.md says {said}");
+        }
+        let doc = crate::read(YAML_REFERENCE);
+        let section = doc
+            .split("### A rival's reply that rests on a range")
+            .nth(1)
+            .unwrap_or_default();
+        assert!(section.contains("Do not hold the range at its likely value"));
+        assert!(section.contains("with `plan: true`"));
+        let (dir, path) = crate::guide::page_folder();
+        let model = written_model(section, "rivals_range.yaml").unwrap_or_default();
+        std::fs::write(dir.path().join("rivals_range.yaml"), &model).unwrap();
+        let mut s = Session::start(&path);
+        let file = json!({"file_path": "rivals_range.yaml"});
+        let refused = s.call("forge_game", &file);
+        assert!(refused.failed && refused.text.contains("plan: true"));
+        let game = answer(
+            &mut s,
+            "forge_game",
+            &json!({"file_path": "rivals_range.yaml", "plan": true}),
+        );
+        let payoff = game[0]["equilibria"][0]["players"]["us"]["payoff"]
+            .as_f64()
+            .unwrap_or_default();
+        assert_eq!(payoff.to_bits(), 8000.0_f64.to_bits());
+        let even = answer(
+            &mut s,
+            "forge_break_even",
+            &json!({"file_path": "rivals_range.yaml", "output": "month.cut_pays_alone",
+                    "vary": "market.switchers", "plan": true}),
+        );
+        let at = even["solution"].as_f64().unwrap_or_default();
+        assert!((at - 250.0).abs() < 1e-3, "{even}");
+        let simulated = answer(&mut s, "forge_simulate", &file);
+        let outputs = &simulated["monte_carlo_results"]["outputs"];
+        let chance = |name: &str| {
+            outputs[name]["thresholds"]["> 0"]
+                .as_f64()
+                .unwrap_or_default()
+        };
+        assert!((chance("month.cut_pays_alone") - 0.7188).abs() < 1e-4);
+        assert!((chance("month.cut_pays_answering") - 0.875).abs() < 1e-4);
+        assert!(section.contains("in 72 futures of 100; answering a cut pays in 88"));
     }
 
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the

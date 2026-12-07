@@ -1,7 +1,7 @@
 // Forge Studio's game card edits (ADR-076 decision 5): rename a game, a player
 // or a strategy, and add or delete a strategy or a player. The page writes no
 // YAML: each button is one change of forge-wasm's `edit` (ADR-075), kept only
-// when Forge accepts it, and Forge's refusal is shown as it words it.
+// when Forge accepts it, and Forge's refusal is shown as refusal.js reads it: its own first failure, the rest folded.
 
 import { esc } from "./text.js";
 import { refusalHtml } from "./refusal.js";
@@ -103,9 +103,11 @@ export function listenGameEdits(view, edit) {
     if (form && e.target.closest("[data-cellsave]")) {
       const msg = form.querySelector("[data-cellmsg]"), save = e.target.closest("[data-cellsave]");
       const { change, why } = cellChange(form.dataset.cellform, form.querySelector("[data-cellinput]").value);
-      // `why` is the page's own (no number typed); Forge's refusal is reshaped
-      const refused = why ?? (save.disabled = true, await edit([change]));
-      if (refused) { msg.hidden = false; if (why) msg.textContent = why; else msg.innerHTML = refusalHtml(refused, null, isCard); save.disabled = false; }
+      // `why` is the page's own (no number typed); Forge's refusal is reshaped below
+      if (why) { msg.hidden = false; msg.textContent = why; return; }
+      save.disabled = true;
+      const refused = await edit([change]);
+      if (refused) { msg.hidden = false; msg.innerHTML = refusalHtml(refused, null, isCard); save.disabled = false; }
       return;
     }
     const button = e.target.closest("[data-gop]");
