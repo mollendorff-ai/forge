@@ -94,12 +94,6 @@ backlog:
     how: "A short page or section in docs/guide/ai.md (and the skill's rules): forge simulate model.yaml -o out.json --draws draws.csv, then four lines of Python and four of R that recompute the mean, a percentile, a threshold's probability and the expected shortfall from the CSV, with the quantile definition the percentiles use; validation/repo runs the commands, and the Python or R is in a block the page's check runs or a test asserts"
     acceptance: "A reader or agent recomputes P(profit > 0) and the 5% expected shortfall of examples/bagel/bagel_simulate.yaml from the draws and gets the printed 34.76% and -91,760.43; the page's check runs it"
     model: "Sonnet 5.5, medium"
-  - id: M-STALE-PRINTED-OUTPUT
-    title: "The printed output in docs/EXAMPLES.md and docs/posts/ is what Forge prints"
-    why: "Found 2026-12-07 by an investigator session that ran every command of the two (v10.0.0-rc.43; main at f88453a prints the same). Stale: EXAMPLES.md's tornado (the block after 'forge tornado npv_sensitivity.yaml') prints 'Base value: 287711.48' and swings without thousands separators, where Forge prints 287,711.48; EXAMPLES.md's multi_output simulation shows 'P10: -0.0698' for metrics.roi, Forge prints -0.06976; posts/bagel-seasons.md's 'months.profit by row' table has no 'at plan' column and no separators, Forge's has both (-9,178.19, -7,908.03, ...); posts/second-shop.md's three outcome lines end at the probability, Forge adds the path ('...40.0%: root.popup_first -> popup_result.busy -> ...'). The other 22 compared match; the outputs of EXAMPLES.md that are not right after their command (correlated, real options, Bayesian) were not compared"
-    how: "Paste each from the release's output; E-RUN-EXAMPLES-AND-POSTS then keeps them so"
-    acceptance: "Each printed line in EXAMPLES.md and the posts is in the output of its command"
-    model: "Sonnet 5.5, low: four blocks"
 
   - id: M-WEAK-SERVER-EXAMPLE
     title: "W5 with the MCP server alone on Haiku 5.5 again, once the decision-tree example says every choice is a decision node"
@@ -115,6 +109,13 @@ backlog:
     model: "Opus 5.5, medium: judging weak agents' trees"
 
 done:
+  - id: M-STALE-PRINTED-OUTPUT
+    title: "The printed output in docs/EXAMPLES.md and docs/posts/ is what Forge prints"
+    why: "Found 2026-12-07 by an investigator session that ran every command of the two (v10.0.0-rc.43; main at f88453a prints the same). Stale: EXAMPLES.md's tornado (the block after 'forge tornado npv_sensitivity.yaml') prints 'Base value: 287711.48' and swings without thousands separators, where Forge prints 287,711.48; EXAMPLES.md's multi_output simulation shows 'P10: -0.0698' for metrics.roi, Forge prints -0.06976; posts/bagel-seasons.md's 'months.profit by row' table has no 'at plan' column and no separators, Forge's has both (-9,178.19, -7,908.03, ...); posts/second-shop.md's three outcome lines end at the probability, Forge adds the path ('...40.0%: root.popup_first -> popup_result.busy -> ...'). The other 22 compared match; the outputs of EXAMPLES.md that are not right after their command (correlated, real options, Bayesian) were not compared"
+    how: "Paste each from the release's output; E-RUN-EXAMPLES-AND-POSTS then keeps them so"
+    acceptance: "Each printed line in EXAMPLES.md and the posts is in the output of its command"
+    model: "Sonnet 5.5, low: four blocks"
+    built: "2026-12-07. Each pasted from the output of v10.0.0-rc.43 (main prints the same): EXAMPLES.md's tornado with separators (Base value: 287,711.48 and the blank line after it), its multi_output P10 of metrics.roi as -0.06976, posts/bagel-seasons.md's months.profit table with its at plan column, and posts/second-shop.md's three outcome lines with their paths. Every other line of those blocks checked against the same output, and unchanged"
   - id: M-SKILL-GAME-RANGE
     title: "The skill says how to give a game's uncertain input its chance"
     why: "Found 2026-12-07 by M-HAIKU-LOADS-SKILL, lever 2 (HAIKU-5-5-FINISH.md, F4 gyms): the agent wrote the switchers as MC.PERT(60, 120, 180) in a game, forge_game refused it (a game cannot evaluate MC.), and it held them at 120, so its answer has no 98 in 100. Round 1's F4 held them as three scalars. The skill's step 2 says a rival is a game and a range is forge simulate, but not what to do when the range is in the game: the chance that advertising alone pays is a threshold on the switchers (more than 75), which forge simulate gives on a model of the switchers beside the game, or a game per scenario"
