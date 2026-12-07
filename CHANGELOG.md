@@ -25,6 +25,8 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 
 ### Changed
 
+- **A decision tree with chance nodes nested more than 1,000 deep is refused with a message.** The optimal path indents each chance node's branches under it, so its text grows with the square of the depth (16 MB for 2,000 nested chance nodes, about 20 GB for 100,000, which would end a server out of memory). `forge decision-tree` now says `Chance nodes are nested more than 1000 deep on the optimal path` instead; a tree up to 1,000 deep is written as before.
+
 - **Forge Studio's game editor says a refused change in a sentence.** A strategy, a player, a habit or a payoff that Forge refuses shows Forge's own first line, with the other failures folded under it, and none of the wrapping `forge edit` adds for a command line.
 
 - **The architecture pages name Studio's refusals and its chance form.** Page 06 and ADR-087 name `studio/refusal.js`, which says a refused change in Forge's words, and `studio/chance.js`, which asks how likely a result is to pass a figure; page 15's Studio path says what a refusal shows.
@@ -59,6 +61,8 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 - **Three roadmap items from today's Haiku 5.5 trial rounds.** The MCP server's instructions are to point to the forge-modelling skill, which the runs without it missed. The yaml reference is to tell a test's worth (600,000 on the test-market question) from what knowing for certain is worth (1,000,000), which both rounds confused. And a choice for the maintainer: whether a decision tree should work out the chances after a test itself, which every run did by hand.
 
 ### Fixed
+
+- **A decision tree or a Bayesian network of any depth no longer overflows the stack.** A decision tree of 5,000 nodes, each the next one's only branch (660 KB of YAML), ended `forge serve` and `forge mcp` with `thread 'tokio-rt-worker' has overflowed its stack`, and one of 100,000 nodes ended `forge decision-tree`. The rollback, the optimal path, the outcomes and the cycle check of a tree, and a network's cycle check and order, now keep a stack of their own: the answers are the same, and a chain of 100,000 decision nodes is analyzed on a thread of 2 MiB.
 
 - **`forge serve` no longer stops answering while a slow calculation runs.** `validate`, `calculate`, `audit`, `export` and `import` now run on their own threads, as the tools do, so `/health` and every other request are answered while they work. A body over 2 MB is answered `413` with `{"success": false, "error": ...}`, not axum's plain text.
 

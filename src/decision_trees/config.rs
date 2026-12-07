@@ -224,41 +224,40 @@ impl DecisionTreeConfig {
     }
 
     /// Check for cycles in the tree (must be a DAG)
+    ///
+    /// Walked with a stack of its own: a chain of any length is checked on a
+    /// thread of any size.
     fn check_cycles(&self, root: &Node) -> Result<(), String> {
-        let mut visited = std::collections::HashSet::new();
-        let mut stack = std::collections::HashSet::new();
-        self.dfs_cycle_check("root", root, &mut visited, &mut stack)
+        let mut visited = std::collections::HashSet::from(["root"]);
+        let mut active = std::collections::HashSet::from(["root"]);
+        let mut stack = vec![("root", self.successors(root))];
+        while let Some((name, successors)) = stack.last_mut() {
+            let Some((next, next_node)) = successors.next() else {
+                active.remove(*name);
+                stack.pop();
+                continue;
+            };
+            if active.contains(next.as_str()) {
+                return Err(format!("Cycle detected involving node '{next}'"));
+            }
+            if visited.insert(next.as_str()) {
+                active.insert(next.as_str());
+                stack.push((next.as_str(), self.successors(next_node)));
+            }
+        }
+        Ok(())
     }
 
-    fn dfs_cycle_check(
-        &self,
-        name: &str,
-        node: &Node,
-        visited: &mut std::collections::HashSet<String>,
-        stack: &mut std::collections::HashSet<String>,
-    ) -> Result<(), String> {
-        if stack.contains(name) {
-            return Err(format!("Cycle detected involving node '{name}'"));
-        }
-        if visited.contains(name) {
-            return Ok(());
-        }
-
-        visited.insert(name.to_string());
-        stack.insert(name.to_string());
-
-        // Every reference was checked to exist before this runs
-        let next_nodes = node
-            .branches
+    /// The nodes a node's branches lead to. Every reference was checked to
+    /// exist before this runs.
+    fn successors<'a>(
+        &'a self,
+        node: &'a Node,
+    ) -> impl Iterator<Item = (&'a String, &'a Node)> + 'a {
+        node.branches
             .values()
             .filter_map(|branch| branch.next.as_ref())
-            .filter_map(|next| self.nodes.get_key_value(next));
-        for (next, next_node) in next_nodes {
-            self.dfs_cycle_check(next, next_node, visited, stack)?;
-        }
-
-        stack.remove(name);
-        Ok(())
+            .filter_map(|next| self.nodes.get_key_value(next))
     }
 
     /// Get a node by name
