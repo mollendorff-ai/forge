@@ -148,7 +148,7 @@ $ forge simulate risk.yaml
          P(year.profit > 0) = 74.40%
 ```
 
-The distributions: `MC.Normal(mean, sd)`, `MC.Triangular(min, mode, max)`, `MC.Uniform(min, max)`, `MC.PERT(min, mode, max)`, `MC.Lognormal(mean, sd)` and `MC.Discrete({0, 50, 300}, {0.6, 0.3, 0.1})`, the values and then their chances, each list in braces as an Excel array is, not in square brackets (`forge functions` has the rest). Report the plan and the mean both: they differ. `forge calculate` refuses such a model; `forge calculate --plan` calculates it at its plan.
+The distributions: `MC.Normal(mean, sd)`, `MC.Triangular(min, mode, max)`, `MC.Uniform(min, max)`, `MC.PERT(min, mode, max)`, `MC.Lognormal(mean, sd)` (the value's own mean and sd, not its logarithm's as in R's `rlnorm` and Excel's `LOGNORM.INV`: `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`, the mean `EXP(μ + σ^2/2)` and that times `SQRT(EXP(σ^2) - 1)`) and `MC.Discrete({0, 50, 300}, {0.6, 0.3, 0.1})`, the values and then their chances, each list in braces as an Excel array is, not in square brackets (`forge functions` has the rest). Report the plan and the mean both: they differ. `forge calculate` refuses such a model; `forge calculate --plan` calculates it at its plan.
 
 ## Choices made in turn
 
