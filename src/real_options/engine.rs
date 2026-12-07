@@ -21,8 +21,7 @@ pub struct OptionResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub probability_exercise: Option<f64>,
     /// Rule of thumb for when to exercise (not the optimal exercise boundary)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub optimal_trigger: Option<String>,
+    pub optimal_trigger: String,
     /// Value of the project when it has this option. A defer option already
     /// includes investing today, so this is the option value itself; any other
     /// option is held on top of the project, so this is traditional NPV + value.
@@ -159,7 +158,8 @@ impl RealOptionsEngine {
             best = None;
         }
         let decision = if needs_npv {
-            "UNDECIDED: set traditional_npv to value expand, abandon, contract, switch or compound options".to_string()
+            "UNDECIDED: set traditional_npv to value expand, abandon or contract options"
+                .to_string()
         } else {
             // `validate` asks for an option, and each has a project value here
             let (name, value) = best.as_ref().expect("an option with a project value");
@@ -275,10 +275,6 @@ impl RealOptionsEngine {
                 .with_dividend_yield(u.dividend_yield);
                 bs.put_price()
             },
-            OptionType::Switch | OptionType::Compound => {
-                // Complex options - fallback to binomial
-                self.value_with_binomial(option, self.config.binomial_steps)
-            },
         }
     }
 
@@ -305,44 +301,30 @@ impl RealOptionsEngine {
             OptionType::Contract => {
                 tree.contract_option_value(option.contraction_factor, option.exercise_cost.abs())
             },
-            OptionType::Switch => {
-                // Switch option approximated as max of expand and contract
-                let expand = tree.expand_option_value(1.2, option.exercise_cost);
-                let contract = tree.contract_option_value(0.8, option.exercise_cost.abs());
-                expand.max(contract)
-            },
-            OptionType::Compound => {
-                // Compound option - simplified as defer then expand
-                let defer = tree.defer_option_value(1.0, option.exercise_cost * 0.5);
-                let expand =
-                    tree.expand_option_value(option.expansion_factor, option.exercise_cost);
-                expand.mul_add(0.5, defer)
-            },
         }
     }
 
     /// Determine optimal trigger condition
-    fn determine_trigger(&self, option: &OptionDefinition) -> Option<String> {
+    fn determine_trigger(&self, option: &OptionDefinition) -> String {
         let u = &self.config.underlying;
 
         match option.option_type {
             OptionType::Defer => {
                 let trigger_value = option.exercise_cost * 1.1; // 10% above exercise cost
-                Some(format!("value > {}", money_whole(trigger_value)))
+                format!("value > {}", money_whole(trigger_value))
             },
             OptionType::Expand => {
                 let trigger_value = option.exercise_cost * 2.0; // Good ROI on expansion
-                Some(format!("value > {}", money_whole(trigger_value)))
+                format!("value > {}", money_whole(trigger_value))
             },
             OptionType::Abandon => {
                 let trigger_value = option.salvage_value * 1.2;
-                Some(format!("value < {}", money_whole(trigger_value)))
+                format!("value < {}", money_whole(trigger_value))
             },
             OptionType::Contract => {
                 let trigger_value = u.current_value * option.contraction_factor;
-                Some(format!("value < {}", money_whole(trigger_value)))
+                format!("value < {}", money_whole(trigger_value))
             },
-            _ => None,
         }
     }
 
@@ -390,9 +372,8 @@ impl RealOptionsEngine {
         let mut names: Vec<&String> = options.keys().collect();
         names.sort();
         for name in names {
-            if let Some(ref trigger) = options[name].optimal_trigger {
-                parts.push(format!("{name}: rule of thumb, exercise when {trigger}"));
-            }
+            let trigger = &options[name].optimal_trigger;
+            parts.push(format!("{name}: rule of thumb, exercise when {trigger}"));
         }
 
         parts.join(". ")
@@ -564,45 +545,6 @@ mod engine_tests {
             assert!(
                 (value - want).abs() <= 1e-12 * 10_000_000.0,
                 "{name}: {value}"
-            );
-        }
-    }
-
-    /// Switch and compound options have no closed form here: under
-    /// Black-Scholes they are valued on the binomial tree. A switch is the
-    /// larger of expanding by a fifth and contracting by a fifth (whatever its
-    /// own factors), and a compound option half an expansion plus waiting a
-    /// year at half the cost: approximations, stated here as they are.
-    #[test]
-    fn switch_and_compound_are_approximated_on_the_tree() {
-        let u = underlying();
-        let tree = BinomialTree::new(10_000_000.0, 10_000_000.0, 0.05, 0.30, 3.0, 50)
-            .with_dividend_yield(u.dividend_yield);
-        let base = OptionDefinition::expand("x", 1.5, 2_000_000.0);
-        let switch = OptionDefinition {
-            option_type: OptionType::Switch,
-            ..base.clone()
-        };
-        let compound = OptionDefinition {
-            option_type: OptionType::Compound,
-            ..base
-        };
-        let switch_value = tree
-            .expand_option_value(1.2, 2_000_000.0)
-            .max(tree.contract_option_value(0.8, 2_000_000.0));
-        let compound_value = tree
-            .expand_option_value(1.5, 2_000_000.0)
-            .mul_add(0.5, tree.defer_option_value(1.0, 1_000_000.0));
-        for (method, option, want) in [
-            (ValuationMethod::BlackScholes, switch.clone(), switch_value),
-            (ValuationMethod::Binomial, switch, switch_value),
-            (ValuationMethod::Binomial, compound, compound_value),
-        ] {
-            let value = analyze(method, option, 0.0).options["x"].value;
-            assert_eq!(
-                value.to_bits(),
-                want.to_bits(),
-                "{method:?}: {value} {want}"
             );
         }
     }

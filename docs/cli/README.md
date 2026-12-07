@@ -1370,7 +1370,10 @@ OPTION TYPES:
   expand   - Scale up if successful
   contract - Scale down if weak
   abandon  - Exit and recover salvage value
-  switch   - Change inputs/outputs
+
+switch and compound are refused: they need inputs a real option does not
+take yet (what is switched to; each stage's cost and date). Write such a
+choice as a decision tree.
 
 YAML CONFIGURATION:
   real_options:

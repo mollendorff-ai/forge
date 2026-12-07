@@ -930,7 +930,7 @@ forge real-options examples/real-options.yaml -o options_results.yaml
 How the project value is worked out:
 
 - **Defer** already includes investing today as one choice, so the project value with it is the option value. Adding the NPV would count it twice.
-- **Expand, abandon, contract, switch, compound** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
+- **Expand, abandon, contract** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
 - The options overlap (you cannot both wait and expand a factory you have built), so Forge compares them and reports the best one. It never adds them up.
 - Without `traditional_npv` in `real_options`, Forge still values every option but leaves the decision open.
 

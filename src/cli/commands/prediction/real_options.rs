@@ -176,9 +176,11 @@ fn print_real_options_results(
                 "         Project value with this option: needs traditional_npv"
             ),
         }
-        if let Some(ref trigger) = opt_result.optimal_trigger {
-            outln!(c, "         Rule of thumb: exercise when {trigger}");
-        }
+        outln!(
+            c,
+            "         Rule of thumb: exercise when {}",
+            opt_result.optimal_trigger
+        );
     }
     outln!(c);
 
@@ -424,13 +426,40 @@ mod tests {
             );
         }
 
+        /// The investigator's case of 2026-12-07 (E-REAL-OPTIONS-COMPOUND-WRONG):
+        /// on a 12M project, a compound of `exercise_cost` 10M was printed as
+        /// adding 8,851,290.06 and named best, where 3,659,235 bounds any
+        /// reading of it, and a switch had nothing to switch to. Both are
+        /// refused, with what to write instead, and nothing is valued.
         #[test]
-        fn an_option_with_no_rule_of_thumb_has_no_line_for_one() {
-            let swap = "    - {type: switch, name: Swap, exercise_cost: 10}\n";
-            let (_dir, path) = analysis(Some("5"), &[swap]);
-            let text = forge(&["real-options", &path]).printed();
-            assert!(text.contains("      Swap (Switch)\n"), "{text}");
-            assert!(!text.contains("Rule of thumb"), "{text}");
+        fn a_switch_or_a_compound_option_is_refused_not_valued() {
+            use crate::real_options::{COMPOUND_REFUSED, SWITCH_REFUSED};
+            let head = "_forge_version: \"5.1.0\"\nreal_options:\n  name: Plant\n  method: binomial\n  underlying: {current_value: 12000000, volatility: 0.3, risk_free_rate: 0.05, time_horizon: 3, dividend_yield: 0.02}\n  binomial_steps: 50\n  traditional_npv: 2000000\n  options:\n";
+            for (option, want) in [
+                (
+                    "    - {type: compound, name: Pilot, exercise_cost: 10000000, expansion_factor: 2}\n",
+                    COMPOUND_REFUSED,
+                ),
+                (
+                    "    - {type: switch, name: Swap, exercise_cost: 1000000}\n",
+                    SWITCH_REFUSED,
+                ),
+                (
+                    "    - {type: stage, name: S, exercise_cost: 1}\n",
+                    "unknown option type `stage`: expected defer, expand, contract or abandon",
+                ),
+            ] {
+                let (_dir, path) = file(&format!("{head}{WAIT}{option}"));
+                let ran = forge(&["real-options", &path]);
+                assert!(!ran.success(), "{option}");
+                let text = ran.both();
+                assert!(text.contains(want), "{text}");
+                assert!(!text.contains("ACCEPT"), "{text}");
+                assert!(!text.contains("8,851,290"), "{text}");
+                assert!(real_options_core(Path::new(&path)).is_err(), "{option}");
+            }
+            assert!(COMPOUND_REFUSED.contains("decision tree"));
+            assert!(SWITCH_REFUSED.contains("decision tree"));
         }
 
         #[test]

@@ -115,5 +115,5 @@ Not covered: mixed equilibria of more than two players in which players mix diff
 - When the real options and Bayesian runners were added, 11 expected prices and 2 expected posteriors in the specs turned out to be wrong and were recomputed; Forge matched an independent calculation in every case.
 - The Gnumeric, R and games suites run on pull requests and merges to `main` that change the engine or a suite, and weekly; not on every push to a branch.
 - The expected values in a spec were written by the author or by an AI assistant. Where R or Gnumeric disagreed with them, the disagreement was investigated, but a value on which both Forge and its expected value are wrong in the same way would pass.
-- Real-options switch and compound valuations are rough approximations.
+- Real-options switch and compound options are refused, not valued: they need inputs a real option does not take yet.
 - `cargo audit` reports no vulnerabilities and no warnings.
