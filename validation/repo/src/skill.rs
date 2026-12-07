@@ -478,6 +478,47 @@ mod tests {
     }
 
     #[test]
+    fn the_skills_finish_says_what_a_link_can_name_and_how_to_send_it() {
+        let doc = crate::read(SKILL);
+        for said in [
+            "`?plan` for a model with `MC.` inputs",
+            "as `markdown` alone, with no `file_path` and no `plan`",
+            "It cannot name yet what another command works out",
+            "writes nothing: such a file keeps no results",
+            "`forge_calculate` with `file_path` and without `dry_run`",
+        ] {
+            assert!(doc.contains(said), "SKILL.md says {said}");
+        }
+        let (_dir, path) = crate::guide::page_folder();
+        let mut s = Session::start(&path);
+        let at_plan = "[?](examples/bagel/bagel_simulate.yaml?plan#year.profit)";
+        let filled = answer(&mut s, "forge_calculate", &json!({"markdown": at_plan}));
+        assert_eq!(
+            filled["filled"],
+            "[786.32](examples/bagel/bagel_simulate.yaml?plan#year.profit)"
+        );
+        // Without ?plan, and with plan beside the markdown, it is refused
+        let mean = s.call(
+            "forge_calculate",
+            &json!({"markdown": at_plan.replace("?plan", "")}),
+        );
+        assert!(
+            mean.failed && mean.text.contains("add ?plan"),
+            "{}",
+            mean.text
+        );
+        let planned = s.call(
+            "forge_calculate",
+            &json!({"markdown": at_plan, "plan": true}),
+        );
+        assert!(
+            planned.failed && planned.text.contains("plan is for a model"),
+            "{}",
+            planned.text
+        );
+    }
+
+    #[test]
     fn the_skills_mcp_table_is_calls_the_server_answers() {
         let doc = crate::read(SKILL);
         for cell in [
