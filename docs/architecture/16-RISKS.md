@@ -2,7 +2,7 @@
 
 What is known and not fixed, in one place: each risk with its effect, the lane and roadmap item that own it, and the day it was last read against the code or the source that shows it. The pages before this one found most of them ([12](12-SECURITY.md#gaps-found), [13](13-LIMITS.md#gaps-found), [14](14-CROSSCUTTING.md#gaps-found), [15](15-USER-PATHS.md#gaps-found)); the rest were spread over the roadmaps, `clippy.toml` and [docs/SESSIONS.md](../SESSIONS.md).
 
-A risk with an item is fixed by that item, in its lane. A risk marked _accepted_ was decided and is left as it is, for the reason given; it is here so that the decision is read again, not forgotten. Each release reads this page ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 4): a row whose item is done goes to [Closed](#closed), and a date older than the last release means the row is read again.
+A risk with an item is fixed by that item, in its lane. A risk marked _accepted_ was decided and is left as it is, for the reason given; it is here so that the decision is read again, not forgotten. Each release reads this page ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 4): a row whose item is done goes to [Closed](#closed), and a date older than the last release means the row is read again. `validation/repo/src/risks.rs` fails first when an open row names an item that is in no roadmap, or one that is done in a row not marked accepted.
 
 Read on 2026-12-06, on `main` at 028f21b.
 

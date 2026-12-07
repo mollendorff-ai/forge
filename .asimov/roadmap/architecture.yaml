@@ -17,6 +17,18 @@ backlog:
     acceptance: "No page says the engine walks a tree by recursion, or names E-DEEP-TREE-STACK as open; architecture_docs.rs passes"
     model: "Haiku 5.5, low: three pages' rows"
 done:
+  - id: A-RISKS-CHECK
+    title: "A check holds the risks register to the roadmaps"
+    why: "Found 2026-12-07, after A-RISKS-REGISTER: page 16 names the roadmap item that owns each risk, and only the release's checklist reads it. An item renamed, or done with its row left open, goes unseen until a release"
+    acceptance: "A test in validation/repo fails when an open row of 16-RISKS.md names an item in no roadmap, or one that is done in a row not marked accepted; full coverage; page 07's table of checks names it"
+    model: "Sonnet 5.5, medium: a Rust test with full coverage"
+    built: "2026-12-07: validation/repo/src/risks.rs reads the open tables of 16-RISKS.md (every row before Closed), takes the item ids in each owner cell (a link's target and an ADR's number left out), and fails on an id in no roadmap or one in a lane's done list in a row not marked accepted (E-INSTALL-MACOS-QUEUE, done, owns an accepted risk). Tested on made-up rows and on the register, which passes; 100% of its lines, functions and regions. Page 07's table of checks and its diagram, page 16 and MAINTAINING.md's step 4 name it"
+  - id: A-STUDIO-REFUSALS
+    title: "Pages 06 and 15 and ADR-087 name studio/refusal.js and studio/chance.js"
+    why: "Found 2026-12-07 reading what #649 (F-STUDIO-ERRORS, features lane) changed: Studio shows a refused change through a new module, studio/refusal.js, which no page names, and page 15's step Changes a number says nothing of a refusal. The same reading found studio/chance.js (F-STUDIO-THRESHOLD) missing from page 06's Views and ADR-087's table, though it imports forge.js and sends edit and simulate, so ADR-087's list of the modules that import forge.js is wrong"
+    acceptance: "Page 06's diagram and ADR-087's table name both modules, and ADR-087 says which modules import forge.js as the code does; page 15's Studio path says what a refusal shows; every Mermaid diagram renders"
+    model: "Sonnet 5.5, low: names read in the code"
+    built: "2026-12-07: page 06's diagram of Studio has chance.js among the Views (with its arrow to the Forge client, edit and simulate) and refusal.js in Display, and a bullet, A refusal in Forge's words, on what refusal.js keeps and drops and which forms use it; ADR-087's table names both and lists chance.js among the modules that import forge.js and send edits; page 15's Studio diagram has a note and its step Changes a number says a refusal is shown in Forge's words (studio/refusal.js). docs/SESSIONS.md's Mermaid bullet says a # cuts a sequence diagram's message, and which lines the index check reads"
   - id: A-ADR-075-ADD-THRESHOLD
     title: "The ADR index row of ADR-075 names add_threshold"
     why: "Filed 2026-12-06 by the features lane (F-STUDIO-THRESHOLD): forge edit has a new op, add_threshold, a chance asked of a simulation's output, written as ADR-075's step 8 and in its status line. The index row in docs/architecture/README.md lists the ops built and does not name it"

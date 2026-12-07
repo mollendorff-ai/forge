@@ -66,6 +66,13 @@ async function asked(form, sign, figure) {
 await changed(() => page.click('[data-uncertain="plan.units_per_month"]'));
 const made = await file();
 
+// F-STUDIO-WORDS: the card stays where its line is (second, after price), and a
+// result that does not vary shows no range
+const order = await page.$$eval('[data-card^="plan."]', (els) => els.map((e) => e.dataset.card).slice(0, 2));
+if (order.join() !== "plan.price,plan.units_per_month") fail(`Make uncertain moved the card: the plan starts ${order.join(", ")}`);
+const constant = await page.$$eval('[data-band="totals.revenue"] .band-track, [data-band="totals.revenue"] .band-ends', (els) => els.length);
+if (constant) fail("totals.revenue does not vary, and still shows a range");
+
 // On the card: the model's own runs and seed (make_uncertain wrote 5000 and 7)
 const card = '[data-card="plan.profit"] details[data-chance-of="plan.profit"]';
 await page.click(`${card} > summary`);
@@ -73,6 +80,9 @@ let got = await asked(card, "<", "1,500");
 if (got !== COMMAND_LINE) fail(`the card gives ${got} for plan.profit below 1,500, not forge simulate's ${COMMAND_LINE}`);
 if ((await file()) !== made) fail("asking changed the file");
 if ((await asked(card, "<", "")) !== "Type the figure.") fail("an empty figure is not asked for");
+
+const headings = await page.evaluate(() => { document.querySelector('.tab[data-tab="analyze"]').click(); return [...document.querySelectorAll("#view-analyze .eyebrow")].map((e) => e.textContent.trim()); });
+if (!headings.length || headings.some((h) => /^forge/i.test(h))) fail(`an Analyze heading starts with Forge: ${headings.join(" | ")}`);
 
 // Analyze: its runs and seed, the same chance; above, Forge's own answer
 await page.click('.tab[data-tab="analyze"]');

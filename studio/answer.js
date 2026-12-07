@@ -54,7 +54,7 @@ export function drawAnswer(root, { value, text, range }) {
 export function rangeOf(answer, path, short) {
   const o = answer && answer.monte_carlo_results && answer.monte_carlo_results.outputs[path];
   const p = o && o.percentiles;
-  return p && p.p5 != null && p.p95 != null ? `P5 ${short(p.p5, path)} to P95 ${short(p.p95, path)}` : "";
+  return p && p.p5 != null && p.p95 != null && p.p5 !== p.p95 ? `P5 ${short(p.p5, path)} to P95 ${short(p.p95, path)}` : "";
 }
 
 // A row tapped: its card in view, and marked as a changed card is
