@@ -482,40 +482,74 @@ mod tests {
         let doc = crate::read(SKILL);
         for said in [
             "`?plan` for a model with `MC.` inputs",
-            "as `markdown` alone, with no `file_path` and no `plan`",
+            "or both (`?scenario=name&plan`)",
+            "either the answer's file as `file_path` alone",
+            "or its text as `markdown` alone",
+            "never both, and no `plan`",
             "It cannot name yet what another command works out",
             "writes nothing: such a file keeps no results",
+            "A model without `MC.` inputs holds its results only after this step",
             "`forge_calculate` with `file_path` and without `dry_run`",
         ] {
             assert!(doc.contains(said), "SKILL.md says {said}");
         }
-        let (_dir, path) = crate::guide::page_folder();
+        let (dir, path) = crate::guide::page_folder();
         let mut s = Session::start(&path);
-        let at_plan = "[?](examples/bagel/bagel_simulate.yaml?plan#year.profit)";
+        let model = "examples/bagel/bagel_simulate.yaml";
+        // The figures the skill quotes are the example's, at plan and simulated
+        let planned = answer(
+            &mut s,
+            "forge_calculate",
+            &json!({"file_path": model, "plan": true}),
+        );
+        let plan = planned["scalars"]["year.profit"]
+            .as_f64()
+            .unwrap_or_default();
+        assert!(doc.contains(&format!("writes {plan:.2}, the bagel shop's year at plan")));
+        let simulated = answer(&mut s, "forge_simulate", &json!({"file_path": model}));
+        let chance = simulated["monte_carlo_results"]["outputs"]["year.profit"]["thresholds"]
+            ["> 0"]
+            .as_f64()
+            .unwrap_or_default();
+        let typed = format!("makes money in {:.2}% of 5,000 years", chance * 100.0);
+        assert!(doc.contains(&typed), "SKILL.md types {typed}");
+        // A ?plan link is filled in, as markdown alone or as a file alone
+        let at_plan = format!("[?]({model}?plan#year.profit)");
+        let want = format!("[{plan:.2}]({model}?plan#year.profit)");
         let filled = answer(&mut s, "forge_calculate", &json!({"markdown": at_plan}));
-        assert_eq!(
-            filled["filled"],
-            "[786.32](examples/bagel/bagel_simulate.yaml?plan#year.profit)"
-        );
-        // Without ?plan, and with plan beside the markdown, it is refused
-        let mean = s.call(
+        assert_eq!(filled["filled"], want.as_str());
+        assert_eq!(filled["written"], false);
+        let file = dir.path().join("answer.md");
+        std::fs::write(&file, &at_plan).unwrap();
+        let in_place = answer(
+            &mut s,
             "forge_calculate",
-            &json!({"markdown": at_plan.replace("?plan", "")}),
+            &json!({"file_path": "answer.md"}),
         );
-        assert!(
-            mean.failed && mean.text.contains("add ?plan"),
-            "{}",
-            mean.text
-        );
-        let planned = s.call(
-            "forge_calculate",
-            &json!({"markdown": at_plan, "plan": true}),
-        );
-        assert!(
-            planned.failed && planned.text.contains("plan is for a model"),
-            "{}",
-            planned.text
-        );
+        assert_eq!(in_place["written"], true);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), want);
+        // Refused: no ?plan, both at once, and plan beside a write-up
+        for (arguments, says) in [
+            (
+                json!({"markdown": at_plan.replace("?plan", "")}),
+                "add ?plan",
+            ),
+            (
+                json!({"markdown": at_plan, "file_path": "answer.md"}),
+                "give it without file_path",
+            ),
+            (
+                json!({"markdown": at_plan, "plan": true}),
+                "plan is for a model",
+            ),
+        ] {
+            let refused = s.call("forge_calculate", &arguments);
+            assert!(
+                refused.failed && refused.text.contains(says),
+                "{}",
+                refused.text
+            );
+        }
     }
 
     #[test]

@@ -67,7 +67,7 @@ year:
 Run these in order, and fix what each says before the next:
 
 1. `forge calculate shop.yaml --dry-run` prints every result and writes nothing. A mistake fails here, naming the formula ([Gotchas](#gotchas)).
-2. `forge calculate shop.yaml` writes the results into the file, and keeps the file as it was in `shop.yaml.bak`. The file holds its results only after this step: with the MCP tools, `forge_calculate` with `file_path` and without `dry_run`; given `content`, it answers with the text and writes no file.
+2. `forge calculate shop.yaml` writes the results into the file, and keeps the file as it was in `shop.yaml.bak`. A model without `MC.` inputs holds its results only after this step (one with them keeps none: [Gotchas](#gotchas)): with the MCP tools, `forge_calculate` with `file_path` and without `dry_run`; given `content`, it answers with the text and writes no file.
 3. `forge validate shop.yaml` is the verdict.
 
 ```text
@@ -160,9 +160,9 @@ End your answer with:
 2. The verdict: the last `forge validate` passed (or what it said).
 3. The result you checked another way, and how.
 
-Write each of the model's results in the answer as a link to it, not typed: `[?](shop.yaml#year.profit)`, with `?scenario=name` before the `#` for a scenario, and `?plan` for a model with `MC.` inputs (`[?](solar.yaml?plan#result.lead)`, its result at plan, which is not its mean). Put the answer in a `.md` file beside the model and run `forge calculate answer.md`: Forge writes every number, in the format you wrote it (`[63,600]` stays without decimals, a `?` gets the result's own), and lists each number it changed, so read those sentences again. `forge validate answer.md` fails when a number is not the model's. With the MCP tools, send the answer to `forge_calculate` as `markdown` alone, with no `file_path` and no `plan` (each link says its own), and give the user the `filled` text it returns.
+Write each of the model's results in the answer as a link to it, not typed: `[?](shop.yaml#year.profit)`, with `?scenario=name` before the `#` for a scenario, `?plan` for a model with `MC.` inputs (`[?](bagel_simulate.yaml?plan#year.profit)` writes 786.32, the bagel shop's year at plan, which is not its mean), or both (`?scenario=name&plan`). Put the answer in a `.md` file beside the model and run `forge calculate answer.md`: Forge writes every number, in the format you wrote it (`[63,600]` stays without decimals, a `?` gets the result's own), and lists each number it changed, so read those sentences again. `forge validate answer.md` fails when a number is not the model's. With the MCP tools, give `forge_calculate` either the answer's file as `file_path` alone (`answer.md`: it fills the file in) or its text as `markdown` alone (it answers with the `filled` text and writes nothing), never both, and no `plan` (each link says its own).
 
-A link names a model's result, at plan or in a scenario. It cannot name yet what another command works out: a simulation's mean, chance or percentile, a break-even, a `--seek`, a decision tree's value. Type those, each with the command that gave it ("ahead in 79.95% of 10,000 futures, `forge simulate solar.yaml`"), so that whoever reads the answer can run it again.
+A link names a model's result, at plan or in a scenario. It cannot name yet what another command works out: a simulation's mean, chance or percentile, a break-even, a `--seek`, a decision tree's value. Type those, each with the command that gave it ("makes money in 34.76% of 5,000 years, `forge simulate bagel_simulate.yaml`"), so that whoever reads the answer can run it again.
 
 ## Gotchas
 
