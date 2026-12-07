@@ -1,0 +1,3 @@
+### Changed
+
+- **The forge-modelling skill's YAML reference tells a test's worth from what knowing for certain is worth.** A new section, "A test that can be wrong", says that a test, survey or pilot is a chance node of the decision tree, gives Bayes' rule for the chances after each result (never the test's accuracy itself), and says that its worth is the tree's value with the test free less the best choice without it. What a test that is never wrong would be worth is the most any test could be worth, not the test's own worth. The reference's table has a row for the question, and `forge examples decision-tree`, which agents read more often than the reference, says the same in a few lines.

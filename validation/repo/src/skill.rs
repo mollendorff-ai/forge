@@ -466,6 +466,73 @@ mod tests {
         assert!(help.contains("other branches share what is left"), "{help}");
     }
 
+    /// The test-market question of `fresh-questions` (F3) as a tree: a test
+    /// of accuracy `a` and `b`, the chances after it by the reference's
+    /// Bayes' rule, and the test free.
+    fn test_market(a: f64, b: f64) -> String {
+        let p: f64 = 0.5;
+        let good = p.mul_add(a, (1.0 - p) * (1.0 - b));
+        let after_good = p * a / good;
+        let after_bad = p * (1.0 - a) / (1.0 - good);
+        let market = |chance: f64| {
+            format!(
+                "      branches:\n        success: {{probability: {chance}, value: 3000000}}\n        failure: {{probability: {}, value: -2000000}}\n",
+                1.0 - chance
+            )
+        };
+        format!(
+            "_forge_version: \"5.1.0\"\ndecision_tree:\n  name: Test first or launch now\n  root:\n    type: decision\n    name: Now\n    branches:\n      launch_now: {{next: market_now}}\n      test_first: {{cost: 0, next: test}}\n      drop: {{value: 0}}\n  nodes:\n    market_now:\n      type: chance\n{}    test:\n      type: chance\n      branches:\n        good: {{probability: {good}, next: after_good}}\n        bad: {{probability: {}, next: after_bad}}\n    after_good:\n      type: decision\n      branches:\n        launch: {{next: market_good}}\n        drop: {{value: 0}}\n    after_bad:\n      type: decision\n      branches:\n        launch: {{next: market_bad}}\n        drop: {{value: 0}}\n    market_good:\n      type: chance\n{}    market_bad:\n      type: chance\n{}",
+            market(p),
+            1.0 - good,
+            market(after_good),
+            market(after_bad)
+        )
+    }
+
+    /// Haiku 5.5 gave the test market's worth as 1,000,000, what knowing for
+    /// certain is worth, in every run (M-TEST-WORTH-NOT-PERFECT): the
+    /// reference tells the two apart, and its way gives 600,000 and
+    /// 1,000,000 on that question.
+    #[test]
+    fn the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain() {
+        let doc = crate::read(YAML_REFERENCE);
+        assert!(doc.contains("| What a test, survey or pilot that can be wrong is worth |"));
+        let section = doc
+            .split("### A test that can be wrong")
+            .nth(1)
+            .and_then(|rest| rest.split("\n## ").next())
+            .unwrap_or_default();
+        for said in [
+            "Bayes' rule, never the accuracy itself",
+            "`p·a + (1−p)·(1−b)`",
+            "`p·a / (p·a + (1−p)·(1−b))`",
+            "`p·(1−a) / (p·(1−a) + (1−p)·b)`",
+            "with the test's `cost:` set to 0, less the best branch without the test",
+            "the most any test could be worth",
+        ] {
+            assert!(section.contains(said), "{said}");
+        }
+        let served = crate::forge(&["examples", "decision-tree"]).printed();
+        for said in [
+            "A test that can be wrong is a chance node",
+            "Bayes' rule, never",
+            "with its cost: 0, less the best branch without it",
+            "not this test's worth",
+        ] {
+            assert!(served.contains(said), "{said}");
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (file, a, b, worth) in [
+            ("imperfect.yaml", 0.8, 0.9, "$1,100,000.00"),
+            ("certain.yaml", 1.0, 1.0, "$1,500,000.00"),
+        ] {
+            std::fs::write(dir.path().join(file), test_market(a, b)).expect("a model");
+            let out = crate::forge_in(dir.path(), &["decision-tree", file]).printed();
+            assert!(out.contains(&format!("test_first {worth}")), "{out}");
+            assert!(out.contains("launch_now $500,000.00"), "{out}");
+        }
+    }
+
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the
     /// reference named the function and not how its lists are written: the
     /// reference's own `MC.Discrete` is a model Forge accepts, and the same
