@@ -247,6 +247,27 @@ pub fn index_titles(index: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The modules a crate's `lib.rs` declares (`pub mod name;`) that `text`
+/// does not name as a file in a code span (`` `name.rs` ``), in order.
+#[must_use]
+pub fn modules_not_named(lib: &str, text: &str) -> Vec<String> {
+    lib.lines()
+        .filter_map(|line| line.strip_prefix("pub mod ")?.strip_suffix(';'))
+        .filter(|module| !text.contains(&format!("`{module}.rs`")))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The part of page 07 that lists `validation/repo`'s checks: from its
+/// sentence naming the crate to the next heading.
+#[must_use]
+pub fn repo_checks_section(page: &str) -> &str {
+    let after = page
+        .split_once("(crate `mollendorff-forge-repo`)")
+        .map_or("", |(_, rest)| rest);
+    after.split("\n## ").next().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,6 +443,42 @@ mod tests {
         assert!(
             missing.is_empty(),
             "modules missing from the module map in 01-COMPONENT-ARCHITECTURE.md: {missing:?}"
+        );
+    }
+
+    #[test]
+    fn a_module_is_named_by_its_file_in_a_code_span() {
+        let lib = "//! doc\npub mod lanes;\npub mod risks;\nmod private;\npub mod inline {\n";
+        assert_eq!(
+            modules_not_named(lib, "| `lanes.rs` | ... |\n| risks | ... |"),
+            ["risks"]
+        );
+        assert_eq!(
+            modules_not_named(lib, "`lanes.rs`, `risks.rs`"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn the_repo_checks_section_runs_to_the_next_heading() {
+        let page =
+            "intro `x.rs`\n(crate `mollendorff-forge-repo`) checks:\n| `a.rs` |\n## Next\n`b.rs`";
+        assert_eq!(repo_checks_section(page), " checks:\n| `a.rs` |");
+        assert_eq!(repo_checks_section("no crate named"), "");
+    }
+
+    #[test]
+    fn every_check_of_validation_repo_is_in_page_07s_table() {
+        let page = read("docs/architecture/07-TESTING-ARCHITECTURE.md");
+        let section = repo_checks_section(&page);
+        assert!(
+            section.contains("`lanes.rs`"),
+            "page 07 has no table of validation/repo's checks"
+        );
+        assert_eq!(
+            modules_not_named(&read("validation/repo/src/lib.rs"), section),
+            Vec::<String>::new(),
+            "modules of validation/repo missing from 07-TESTING-ARCHITECTURE.md's table"
         );
     }
 
