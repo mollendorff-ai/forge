@@ -1471,7 +1471,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
     FunctionDef {
         name: "MC.Lognormal",
         category: Category::MonteCarlo,
-        description: "Lognormal distribution, by the value's own mean and sd (not its logarithm's, as R's rlnorm has them)",
+        description: "Lognormal distribution, of the value's own mean and standard deviation, not its logarithm's",
         syntax: "=MC.Lognormal(mean, std_dev)",
         scalar: true,
     },

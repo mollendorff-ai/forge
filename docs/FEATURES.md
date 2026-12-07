@@ -568,8 +568,13 @@ The price barely drives profit: a higher price brings fewer units (the correlati
 | `MC.Triangular(min, mode, max)` | minimum, most likely, maximum | Three-point estimates |
 | `MC.Uniform(min, max)` | minimum, maximum | Anything in a range, equally likely |
 | `MC.PERT(min, mode, max)` | minimum, most likely, maximum | Three-point estimates, smoother than triangular |
-| `MC.Lognormal(mean, std_dev)` | mean, standard deviation | Prices and values that cannot go negative |
+| `MC.Lognormal(mean, std_dev)` | the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm` and Excel's `LOGNORM.INV` have them | Prices and values that cannot go negative |
 | `MC.Discrete({values}, {probabilities})` | two array constants, a row `{0, 0.3}` or a column `{0; 0.3}` | A few specific outcomes: `MC.Discrete({0, 0.3}, {0.9, 0.1})` is 0 nine times in ten and 0.3 the tenth |
+
+`MC.Lognormal(mean, std_dev)` takes the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm(meanlog, sdlog)` and Excel's `LOGNORM.INV(p, mean, standard_dev)` have them: `MC.Lognormal(100, 50)` draws values whose mean is 100 and whose standard deviation is 50. To convert, work out the two numbers once and type them in (an `MC.` function takes numbers, not formulas):
+
+- From R's or Excel's `μ` and `σ` (of the logarithm): the mean is `EXP(μ + σ^2/2)` and the standard deviation is that times `SQRT(EXP(σ^2) - 1)`. `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`, whose median is `EXP(4.6)`, 99.48.
+- From a median `m` and a coefficient of variation `v` (the standard deviation over the mean): the mean is `m * SQRT(1 + v^2)` and the standard deviation is that times `v`. A median of 100 that varies by half is `MC.Lognormal(111.8, 55.9)`.
 
 Every argument is a finite number: `inf`, `NaN` and a literal too large for a number (`1E+400`) are refused with the scalar and the argument named, and so is a distribution whose `max - min` or whose draws would overflow (`MC.Normal(0, 1E+308)`).
 
