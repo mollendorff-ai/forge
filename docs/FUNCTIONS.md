@@ -209,13 +209,8 @@
 | `MC.Triangular` | Triangular distribution | `=MC.Triangular(min, mode, max)` |
 | `MC.Uniform` | Uniform distribution | `=MC.Uniform(min, max)` |
 | `MC.PERT` | PERT distribution | `=MC.PERT(min, mode, max)` |
-| `MC.Lognormal` | Lognormal distribution, of the value's own mean and standard deviation | `=MC.Lognormal(mean, std_dev)` |
+| `MC.Lognormal` | Lognormal distribution | `=MC.Lognormal(mean, std_dev)` |
 | `MC.Discrete` | Discrete distribution | `=MC.Discrete({values}, {probabilities})` |
-
-`MC.Lognormal(mean, std_dev)` takes the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm(meanlog, sdlog)` and Excel's `LOGNORM.INV(p, mean, standard_dev)` have them: `MC.Lognormal(100, 50)` draws values whose mean is 100 and whose standard deviation is 50. To convert, work out the two numbers once and type them in (an `MC.` function takes numbers, not formulas):
-
-- From R's or Excel's `μ` and `σ` (of the logarithm): the mean is `EXP(μ + σ^2/2)` and the standard deviation is that times `SQRT(EXP(σ^2) - 1)`. `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`, whose median is `EXP(4.6)`, 99.48.
-- From a median `m` and a coefficient of variation `v` (the standard deviation over the mean): the mean is `m * SQRT(1 + v^2)` and the standard deviation is that times `v`. A median of 100 that varies by half is `MC.Lognormal(111.8, 55.9)`.
 
 ## Statistical (30 functions)
 
