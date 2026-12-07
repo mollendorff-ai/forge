@@ -1,7 +1,7 @@
 {
   "scenarios": {
     "title": "Scenarios",
-    "text": "A scenario is a named set of changes to the inputs, applied without changing the file. Tap one to see the whole model under it; plan is the file as written. When the scenarios have probabilities that add up to 1, Analyze also weighs them into expected values.",
+    "text": "A scenario is a named set of changes to the inputs, applied without changing the file. Tap one to see the whole model under it; plan is the file as written. When the scenarios have probabilities that add up to 1, Analyze also weighs them into expected values. On the command line: forge scenarios.",
     "terms": [["plan", "the model as written, before any scenario"], ["probability", "how likely a scenario is, when it is a chance rather than a choice"]],
     "doc": "docs/FEATURES.md#scenario-analysis"
   },
@@ -46,18 +46,18 @@
   },
   "insights": {
     "title": "What is surprising",
-    "text": "Forge runs the checks an analyst would make and reports only what passes a threshold: an output that reaches 0 when an input moves by 10% or less, a turning point near the plan, a simulated mean far from the plan, a driver whose sign comes through a correlation, and a game with more than one equilibrium, one every player would leave together, or one a scenario changes. Each finding has the command that shows it, to run as printed.",
+    "text": "Forge runs the checks an analyst would make and reports only what passes a threshold: an output that reaches 0 when an input moves by 10% or less, a turning point near the plan, a simulated mean far from the plan, a driver whose sign comes through a correlation, and a game with more than one equilibrium, one every player would leave together, or one a scenario changes. Each finding has the command that shows it, to run as printed. On the command line: forge insights.",
     "examples": [["bagel", "bagel_simulate.yaml", "the bagel shop, simulated"], ["bagel", "price_war.yaml", "the price war"]],
     "doc": "docs/guide/insights.md"
   },
   "goal-seek": {
     "title": "Goal seek and break-even",
-    "text": "Goal seek finds the value an input must take for a result to reach a target; break-even is the same with a target of 0. The model is not changed until you tap Use this value.",
+    "text": "Goal seek finds the value an input must take for a result to reach a target; break-even is the same with a target of 0. The model is not changed until you tap Use this value. On the command line: forge goal-seek and forge break-even.",
     "doc": "docs/FEATURES.md#goal-seek-break-even-and-sensitivity"
   },
   "tornado": {
     "title": "Tornado",
-    "text": "Each input is moved from its low to its high value, one at a time, and the inputs are ranked by how far they move a result. The longest bar is the input the result depends on most.",
+    "text": "Each input is moved from its low to its high value, one at a time, and the inputs are ranked by how far they move a result. The longest bar is the input the result depends on most. On the command line: forge tornado.",
     "doc": "docs/FEATURES.md#tornado-diagrams"
   },
   "simulate": {
@@ -69,7 +69,7 @@
   },
   "variance": {
     "title": "Budget against actual",
-    "text": "The plan beside what happened, name by name: each difference, in money and in percent, marked favourable or unfavourable by whether more is better for that line.",
+    "text": "The plan beside what happened, name by name: each difference, in money and in percent, marked favourable or unfavourable by whether more is better for that line. On the command line: forge variance.",
     "examples": [["household", "budget.yaml", "a household's October"]],
     "doc": "docs/FEATURES.md#budget-vs-actual-forge-variance"
   },

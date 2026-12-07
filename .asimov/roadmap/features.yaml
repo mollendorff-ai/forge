@@ -14,12 +14,6 @@ backlog:
     title: "A hosted Forge MCP endpoint, which a chat with nothing installed adds by its URL"
     why: "Decided by the maintainer 2026-12-05: not now, since no one pays for hosting. The transport alone gains no agent: every client the guide names (Claude Code and its plugin, Claude Desktop, Cursor, Codex, Gemini CLI, Copilot) starts forge mcp over standard input and output. The clients that need HTTP are hosted ones (claude.ai and Claude on a phone with custom connectors, ChatGPT's connectors, agents built on the API), and they need a public URL that someone runs and pays for. Until then a chat with a code sandbox runs the command line from one prompt, claude.ai with code execution takes the skill, and a chat with nothing gets a Studio link (docs/guide/ai.md)"
     how: "Only once someone will host it: an ADR first, saying where it runs and who pays; MCP's streamable HTTP transport (the older HTTP and SSE transport is deprecated); every tool inline, with no file_path and no folder; limits on each request (a simulation's iterations, a model's size, time); OAuth for claude.ai's connectors or no sign-in; and that every model leaves the user's device, which ADR-055 refused for Studio. Then the server"
-  - id: F-STUDIO-WORDS
-    title: "Studio says what a person needs, not the command that does it"
-    why: "Found 2026-12-06 by the engine lane's Studio trial: the banner of an uncertain model says the ranges come 'from forge simulate with the model's runs and seed'; Analyze's headings are FORGE INSIGHTS, FORGE GOAL-SEEK · BREAK-EVEN, FORGE SIMULATE · LATIN HYPERCUBE, FORGE VARIANCE; a constant result of an uncertain model shows a range P5 200, mean 200, P95 200. And Make uncertain moves the input's card below the inputs still fixed, though its line in the YAML stays where it was"
-    how: "Headings by the question (How likely, Break-even, What drives it); the command named once in the ?. A result that does not vary shows no range. The card stays where its line is"
-    acceptance: "No heading of Analyze starts with FORGE; the starter with units_per_month uncertain shows no range under totals.revenue, and units_per_month stays second; studio/tests updated"
-    model: "Sonnet 5.5, low: words and two small rules"
   - id: F-STUDIO-NEW-MODEL
     title: "Studio starts a model of one's own"
     why: "Found 2026-12-06 by the engine lane's Studio trial: Files offers sixteen examples and opening a file; a person with a question of their own (a job offer, a budget) must find 'Starter model', the last of the sixteen, then delete what it holds. There is no New"
@@ -110,6 +104,13 @@ backlog:
     model: "Opus 5.5, medium: a choice between a page and a format"
 
 done:
+  - id: F-STUDIO-WORDS
+    title: "Studio says what a person needs, not the command that does it"
+    why: "Found 2026-12-06 by the engine lane's Studio trial: the banner of an uncertain model says the ranges come 'from forge simulate with the model's runs and seed'; Analyze's headings are FORGE INSIGHTS, FORGE GOAL-SEEK · BREAK-EVEN, FORGE SIMULATE · LATIN HYPERCUBE, FORGE VARIANCE; a constant result of an uncertain model shows a range P5 200, mean 200, P95 200. And Make uncertain moves the input's card below the inputs still fixed, though its line in the YAML stays where it was"
+    how: "Headings by the question (How likely, Break-even, What drives it); the command named once in the ?. A result that does not vary shows no range. The card stays where its line is"
+    acceptance: "No heading of Analyze starts with FORGE; the starter with units_per_month uncertain shows no range under totals.revenue, and units_per_month stays second; studio/tests updated"
+    model: "Sonnet 5.5, low: words and two small rules"
+    built: "2026-12-07. Analyze's headings are the question (break-even, what drives it, how likely) with a plain tag, and none starts with Forge; the command is named once, in each heading's ?. The uncertain banner says the ranges come from simulating the model. A result that does not vary (totals.revenue of the starter with units_per_month uncertain) shows no range, in its card or in the answer. scalarCards keeps the cards in the order of their lines, so units_per_month stays second. chance.mjs and uncertain.mjs hold it"
   - id: F-CALC-CONTENT-FILE-UPDATED
     title: "forge_calculate given content says file_updated: false, as no file is written"
     why: "Filed 2026-12-07 by the manual lane (M-SKILL-STORE-RESULTS): forge_calculate with content and no file_path answers \"dry_run\": false, \"file_updated\": true, \"values_updated\": 1 and the new text in calculated_content, but writes no file (checked on main with forge mcp: content '_forge_version: \"5.1.0\"' and one formula). Two Haiku 5.5 agents of the round calculated only content, read file_updated: true and wrote no model file (H1, H5 on branch skill-store-fresh of forge-agent-trial); the skill's step 3 now says that content writes no file, which the answer contradicts"

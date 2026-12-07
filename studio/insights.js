@@ -33,7 +33,7 @@ const boxHtml = (model) => {
 
 // The card, with the last answer for this model when there is one; `model`:
 // the open model's main file and generation
-export const insightsCard = (model) => `<div class="eyebrow" id="an-ins"><h2>what is surprising</h2><span class="tag">forge insights</span><span data-help-slot="insights"></span></div>
+export const insightsCard = (model) => `<div class="eyebrow" id="an-ins"><h2>what is surprising</h2><span class="tag">checks</span><span data-help-slot="insights"></span></div>
   <div class="card row"><p class="note">Forge moves each input across its range, looks for a break-even near the plan, a turning point, a mean far from the plan, a borrowed sign and a game's equilibrium worth a second look, and says only what passes its thresholds, each with the command that shows it.</p>
   <div class="btns"><button class="btn primary" type="button" id="ins-run"${held.pending ? " disabled" : ""}>Look for surprises</button></div><div id="ins-box">${boxHtml(model)}</div></div>`;
 
