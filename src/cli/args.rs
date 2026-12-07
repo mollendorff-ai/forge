@@ -715,7 +715,7 @@ YAML CONFIGURATION:
     seed: 12345
     data: [0.05, -0.02, 0.08, 0.03, -0.05, 0.12]
     statistic: mean  # or median, std, var, min, max, percentile
-    # percentile_value: 90  # with statistic: percentile
+    # percentile_value: 90  # with statistic: percentile, interpolated as PERCENTILE()
     method: bca      # the interval: percentile (default), basic or bca
 
 OUTPUT:

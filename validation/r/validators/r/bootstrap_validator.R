@@ -9,7 +9,8 @@
 # JSON params format:
 #   {
 #     "data": [1, 2, 3, 4, 5],
-#     "statistic": "mean|median|std|var",
+#     "statistic": "mean|median|std|var|percentile",
+#     "percentile_value": 90,  (with percentile: 0 to 100, R's quantile type 7)
 #     "method": "percentile|bca|basic",
 #     "confidence_levels": [0.90, 0.95, 0.99],
 #     "seed": 42,
@@ -39,8 +40,11 @@ RESET <- "\033[0m"
 # Bootstrap Functions
 # ─────────────────────────────────────────────────────────────────────────────
 
-get_statistic_function <- function(statistic) {
+get_statistic_function <- function(statistic, percentile_value = 50) {
   switch(tolower(statistic),
+    "percentile" = function(d, i) {
+      quantile(d[i], percentile_value / 100, type = 7, names = FALSE)
+    },
     "mean" = function(d, i) mean(d[i]),
     "median" = function(d, i) median(d[i]),
     "std" = function(d, i) sd(d[i]),
@@ -72,7 +76,8 @@ run_json_mode <- function(params_json) {
 
     set.seed(seed)
 
-    stat_func <- get_statistic_function(statistic)
+    percentile_value <- if (!is.null(params$percentile_value)) params$percentile_value else 50
+    stat_func <- get_statistic_function(statistic, percentile_value)
     boot_results <- boot(data, stat_func, R = n)
 
     # Calculate original estimate

@@ -26,6 +26,11 @@ pub(super) fn run(spec: &AnalyticsTestSpec, env: &Env) -> TestResult {
         .get("confidence_levels")
         .and_then(yaml_f64_list)
         .unwrap_or_else(|| vec![0.95]);
+    // Only with `statistic: percentile`: which percentile, 0 to 100
+    let percentile = spec
+        .raw
+        .get("percentile_value")
+        .and_then(yaml_serde::Value::as_f64);
 
     let join = |values: &[f64]| {
         values
@@ -42,13 +47,13 @@ pub(super) fn run(spec: &AnalyticsTestSpec, env: &Env) -> TestResult {
         join(&data),
         statistic,
         method
-    );
+    ) + &percentile.map_or_else(String::new, |p| format!("  percentile_value: {p}\n"));
     let forge = match forge_json(env, "bootstrap", &model) {
         Ok(j) => j,
         Err(e) => return error(spec, e),
     };
 
-    let r_params = json!({
+    let mut r_params = json!({
         "data": data,
         "statistic": statistic,
         "method": method,
@@ -56,6 +61,9 @@ pub(super) fn run(spec: &AnalyticsTestSpec, env: &Env) -> TestResult {
         "seed": spec.seed,
         "iterations": spec.iterations,
     });
+    if let Some(p) = percentile {
+        r_params["percentile_value"] = json!(p);
+    }
     let r = match r_results(env, "bootstrap_validator.R", &r_params) {
         Ok(r) => r,
         Err(e) => return error(spec, e),
@@ -196,6 +204,24 @@ mod tests {
             rig.seen("model"),
             "_forge_version: \"5.0.0\"\n\nbootstrap:\n  iterations: 5\n  seed: 42\n  confidence_levels: [0.9, 0.95]\n  data: [1.5]\n  statistic: median\n  method: bca\n"
         );
+    }
+
+    #[test]
+    fn a_percentile_statistic_gives_both_its_percentile() {
+        let rig = rig_of(FORGE, R);
+        run_with(
+            &rig,
+            "{data: [1, 2], iterations: 5, statistic: percentile, percentile_value: 85}",
+        );
+        assert!(
+            rig.seen("model").ends_with(
+                "  statistic: percentile\n  method: percentile\n  percentile_value: 85\n"
+            ),
+            "{}",
+            rig.seen("model")
+        );
+        let params: Json = serde_json::from_str(&rig.seen("params")).unwrap_or_default();
+        assert_eq!(params["percentile_value"], json!(85.0));
     }
 
     #[test]
