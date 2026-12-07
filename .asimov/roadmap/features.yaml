@@ -52,6 +52,13 @@ backlog:
     acceptance: "forge schema --summary games lists tournament, dynamics and the many-player form with their keys; the plain summary does not grow past its test's limit; a fresh agent writes a two-player game with a tournament from the summary and --help alone"
     model: "Sonnet 5.5, medium: a small command change and its tests"
 
+  - id: F-RECEIPTS-RUN
+    title: "A write-up links to what a simulation, a seek, a break-even or a decision tree works out (ADR-085's ?run=)"
+    why: "Filed 2026-12-07 after three trial rounds of the skill (M-SKILL-STORE-RESULTS): most answers to a real question are a chance, a percentile, a break-even, a seek or a tree's value, and a receipt names only a result of the model at plan or in a scenario. ADR-085 (question 2) left these for a later ?run= and refuses a link with run=, so the skill's step 6 has an agent type them with the command that gave them (the bagel's 34.76%), which is the hand-typed number ADR-085 was written to end; no trial run linked a single figure"
+    how: "An ADR first, for the maintainer to decide before any code: the names (?run=simulate with the percentile, mean or chance in the #, such as #p_below.year.profit.0; ?run=breakeven, ?run=goal-seek with its target, ?run=decision-tree with &vary=), each answer's name taken from what the tool already prints; that a simulation's figure is exact only for its runs and seed, and how a link pins them (the model's monte_carlo, or ?runs=&seed=); the time a write-up may now take; and whether the Studio link opens at that analysis. Then src/receipts/ calls the cores the tools call, once for each run its links name"
+    acceptance: "The ADR accepted or changed by the maintainer; then a write-up of examples/bagel with a chance of a loss, a break-even and a tree's value filled in by forge calculate memo.md and by forge_calculate with the figures forge simulate, forge breakeven and forge decision-tree print, and forge validate memo.md failing on each when an input changes"
+    model: "Opus 5.5, medium for the ADR: names a user writes for years, and what a seeded figure promises; Sonnet 5.5, medium for each run once decided"
+
 done:
   - id: F-CALC-CONTENT-FILE-UPDATED
     title: "forge_calculate given content says file_updated: false, as no file is written"
