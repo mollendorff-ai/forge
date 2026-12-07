@@ -99,6 +99,30 @@ backlog:
     how: "Give export a fixed creation time (rust_xlsxwriter's DocProperties) so that one model gives the same bytes, or have the test compare what does not depend on time (the sheets), not the byte count"
     acceptance: "The two exports of the test are byte for byte the same, or the test no longer compares their sizes; it passes run 50 times"
     model: "Sonnet 5.5, low: one test and perhaps one property"
+  - id: E-SAMPLER-GOODNESS-OF-FIT
+    title: "Each Monte Carlo distribution, its Latin hypercube draws and its correlations are tested against the exact distribution in validation/r"
+    why: "Found 2026-12-07 by a session that drew 100,000 samples of each of the six distributions with forge simulate (v10.0.0-rc.43, sampling: monte_carlo, seed 1) and compared the mean, standard deviation and the 1st to 99th percentiles with scipy's exact ones: all within sampling noise (Normal(10, 2) 10.01 and 2.00; Triangular(40, 55, 90) 61.62 and 10.49 against 61.67 and 10.47; PERT(40, 55, 90) 58.30 and 9.09 against 58.33 and 9.11, the lambda = 4 form; Lognormal(100, 50) 100.18 and 50.07; Discrete {0, 50, 300} 45.58 and 88.50 against 45.00 and 87.89). That was by hand. validation/r compares Monte Carlo results in 12 specs (2 skipped for the exponential) but no spec tests a sampler on its own, nor sampling: latin_hypercube, nor correlated inputs, so a change to a sampler that shifts a distribution slightly would pass"
+    how: "A validation/r category 'Samplers': for each MC.* distribution a spec of 100,000 draws (several seeds), compared with R's exact mean, sd and quantiles (qnorm, qtriangle from the triangle package or the closed form, qbeta for PERT, qlnorm with the mean and sd converted, a discrete table) and a Kolmogorov-Smirnov test whose tolerance is chosen from the run's own standard error, so that it does not flake; the same for sampling: latin_hypercube (and that its strata are filled once each); correlated inputs against a Gaussian copula in R (rank correlation within the tolerance); the numbers in VALIDATION.md's section 4 table"
+    acceptance: "Six distributions, two samplings and one correlation in validation/r, passing in the Validation workflow; a deliberately skewed sampler (a mutated lambda) fails one"
+    model: "Opus 5.5, medium: tolerances from the standard error need care"
+  - id: E-BAYESIAN-EXACT
+    title: "The Bayesian comparison with R is exact, not within 2 to 5 percentage points"
+    why: "Found 2026-12-07 reading VALIDATION.md's Known limits: the Bayesian networks are compared with bnlearn by sampling with a fixed seed, so they agree 'within 2 to 5 percentage points'; a posterior wrong by 3 points would pass. The networks in the specs are small enough for exact inference"
+    how: "Compare each spec with an exact posterior: R's gRain (junction tree) where it installs, or by enumerating the joint distribution in the validator (as the bagel example's tests already do by hand), to 1e-9; keep bnlearn for the structure checks"
+    acceptance: "The ten Bayesian specs agree with an exact posterior to 1e-9 in the Validation workflow, and VALIDATION.md drops the 2 to 5 points"
+    model: "Sonnet 5.5, medium: small networks, one right answer"
+  - id: E-REAL-OPTIONS-QUANTLIB
+    title: "Real options are compared with QuantLib, Greeks and the switch and compound options included, or the rough ones say so"
+    why: "Found 2026-12-07 reading VALIDATION.md: real options are compared on price only (15 specs against derivmkts; 'Forge's command does not print Greeks'), and its Known limits say 'Real-options switch and compound valuations are rough approximations'; src/real_options/engine.rs:309 approximates a switch option as the max of expand and contract. A user deciding on a flexibility reads the number, not the caveat in a page they may not open"
+    how: "1. Compare the binomial prices of defer, expand, contract and abandon with QuantLib's lattice (CRR and the same step count) and the Black-Scholes closed form where one applies, to the tree's own error, in validation/ (Python with QuantLib, as the games suite uses pygambit). 2. Compound options against Geske's closed form (QuantLib's CompoundOption); a switch against a lattice that carries both states. 3. If the approximations are wrong by more than the tree's error, either implement them (the lattice of both states) or have the command's output and --help say 'approximate' and give the error bound. 4. Whether delta is worth printing is a features question, filed there if wanted"
+    acceptance: "Each real-option kind has QuantLib specs in the Validation workflow; a switch or compound valuation either matches within the tree's error or prints that it is approximate; VALIDATION.md's limit is replaced by the numbers"
+    model: "Opus 5.5, high: a possible wrong answer in the engine"
+  - id: E-RISK-METRICS-VS-R
+    title: "Expected shortfall, the probability seek and goal-seek are compared with R on skewed outputs"
+    why: "Found 2026-12-07 reading VALIDATION.md section 4: the analytics compared with R are Monte Carlo statistics, bootstrap, tornado, sensitivity, trees, options and Bayesian networks; expected shortfall (forge simulate's 'Mean of the worst 5%'), simulate --seek and goal-seek are not in the lists, and a quantile estimate in a skewed tail is where implementations differ (the definition of the tail's mean, interpolation of a quantile). VOI's EVPI is already hand-checked (done: F-DECISION-SIMULATION)"
+    how: "Specs on a skewed output (lognormal, discrete with a heavy tail) with R's quantile types 1 to 9 stated, compared with Forge's percentile and expected shortfall; the seek's probability recomputed at its answer by R; goal-seek's answer put back in the model"
+    acceptance: "Specs for expected shortfall, the seek and goal-seek in validation/r; VALIDATION.md says which quantile definition Forge uses"
+    model: "Sonnet 5.5, medium"
 
 done:
   - id: E-SESSIONS-STUDIO-LIMIT

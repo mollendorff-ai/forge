@@ -58,6 +58,24 @@ backlog:
     how: "A section argument, forge schema --summary games (and forge_schema with summary: true and a section), that prints that section's keys, one level down and the kinds of game each belongs to, within the summary's size budget (the full schema is 43 KB; the summary is about 2 KB, and the MCP tool list stays under 28,000 bytes); the games section's keys include the three forms"
     acceptance: "forge schema --summary games lists tournament, dynamics and the many-player form with their keys; the plain summary does not grow past its test's limit; a fresh agent writes a two-player game with a tournament from the summary and --help alone"
     model: "Sonnet 5.5, medium: a small command change and its tests"
+  - id: F-LOGNORMAL-LOG-PARAMETERS-WARNING
+    title: "MC.Lognormal warns when its arguments look like the logarithm's mean and sd"
+    why: "Found 2026-12-07 by a session that compared the six distributions with scipy (v10.0.0-rc.43): MC.Lognormal(mean, std_dev) takes the mean and standard deviation of the value itself (Lognormal(100, 50) draws a mean of 100.18 and an sd of 50.07). R's rlnorm and Excel's LOGNORM.INV take the mean and sd of the value's logarithm, so a reader from either who writes MC.Lognormal(4.6, 0.47), meaning a median near 100, gets values near 4.6 with a coefficient of variation of 10%, and no error. It is a silent wrong answer, and the docs only say (mean, std_dev) (manual's item M-LOGNORMAL-DOCS)"
+    how: "A warning, not an error (the arguments can be right): when the sd is below the mean by a factor under 0.5 and the mean is under about 20, or whenever mean < 10 and sd < 1 together, say 'MC.Lognormal(4.6, 0.47) has a mean of 4.6 and an sd of 0.47: these are the value's own, not its logarithm's as R and Excel have them; for a median of 100 and a spread of 50% write MC.Lognormal(112, 56)'. Where the warning shows (calculate, simulate, validate, the MCP result) follows how other warnings show. Decide the thresholds with the numbers before writing them"
+    acceptance: "The call above warns in forge validate and forge simulate with the conversion; MC.Lognormal(100, 50) does not; a test of each, and the MCP result carries the warning"
+    model: "Sonnet 5.5, medium: thresholds to choose with the numbers"
+  - id: F-AUDIT-ASSUMPTIONS
+    title: "forge audit lists the inputs a model never says where they came from, and says when a model has no expect:"
+    why: "Found 2026-12-07 by a session that wrote two models of its own (a rescue plan and a game) and had to label every invented input by hand: inputs take source:, notes: and validation_status: (VALIDATED, PROJECTED, ESTIMATED), and a file can pin its results with expect: (ADR-074), but nothing shows an agent or a reader which inputs have no source, nor that a model has nothing pinned. The numbers an agent invents are the model's biggest uncertainty (the session's decision ranked which guess mattered: the rival's kind, worth 4,750 a year, and the others 0)"
+    how: "forge audit (and forge_audit) ends with 'Inputs with no source: a, b, c (9 of 15)' and 'No expect: in this file; forge validate cannot say the results are the ones you meant', with a count of those labelled ESTIMATED. Not a failure; a line. The skill's rules for an agent get one sentence to label each input it makes up"
+    acceptance: "forge audit on examples/bagel/bagel.yaml prints the inputs without a source; a model with every input sourced and an expect: prints neither line; the MCP tool list stays under its 28,000-byte test"
+    model: "Sonnet 5.5, medium: a small report and its tests"
+  - id: F-EXPONENTIAL-DISTRIBUTION
+    title: "MC.Exponential, and an elasticity command, which the R comparison already has specs for"
+    why: "Found 2026-12-07 in VALIDATION.md's analytics table: 2 Monte Carlo specs are not compared because 'they use the exponential distribution, which Forge does not have', and 3 sensitivity specs because 'elasticity' has no Forge command. Time to failure, the days between orders and the gaps between events are exponential; an agent with such a model today approximates it with MC.Lognormal or a Triangular"
+    how: "ADR first (a change to what Forge promises): MC.Exponential(mean) (the mean, to match the other distributions' arguments, noting that R's rexp takes a rate), drawn by inverse transform; the 2 skipped specs run. Elasticity: whether it is a command or a line in forge tornado's output (percentage change in the output for 1% in the input) is the ADR's question; the 3 specs decide"
+    acceptance: "MC.Exponential in the function list, FUNCTIONS.md, the schema and the MCP tool, tested against R's qexp; the 2 skipped specs pass; the elasticity decision is written in the ADR"
+    model: "Opus 5.5, medium for the ADR; Sonnet 5.5, medium for the code"
 
 done:
   - id: F-STUDIO-ERRORS
