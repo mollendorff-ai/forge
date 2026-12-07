@@ -553,12 +553,12 @@ mod tests {
             format!("{from_median:.2} {:.2}", from_median * v),
             "111.80 55.90"
         );
-        for page in [YAML_REFERENCE, "docs/FUNCTIONS.md"] {
+        for page in [YAML_REFERENCE, "docs/FEATURES.md"] {
             let doc = crate::read(page);
             assert!(doc.contains("`MC.Lognormal(111.1, 55.24)`"), "{page}");
             assert!(doc.contains("logarithm"), "{page}");
         }
-        assert!(crate::read("docs/FUNCTIONS.md").contains("`MC.Lognormal(111.8, 55.9)`"));
+        assert!(crate::read("docs/FEATURES.md").contains("`MC.Lognormal(111.8, 55.9)`"));
         for page in [
             "docs/FEATURES.md",
             "docs/FPA-PREDICTION-METHODS.md",
