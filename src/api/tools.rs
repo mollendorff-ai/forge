@@ -802,4 +802,23 @@ mod tests {
             Some("the engine met a bug in m")
         );
     }
+
+    /// An endpoint that panics on its blocking thread goes on with its own
+    /// message, as a tool does
+    #[tokio::test]
+    async fn an_endpoint_that_panics_off_the_thread_goes_on_with_its_own_message() {
+        use futures_util::FutureExt;
+        let ok = off_response(Box::new(|| StatusCode::NO_CONTENT.into_response())).await;
+        assert_eq!(ok.status(), StatusCode::NO_CONTENT);
+        let panic = std::panic::AssertUnwindSafe(off_response(Box::new(|| {
+            panic!("the engine met a bug in {}", std::hint::black_box("m"))
+        })))
+        .catch_unwind()
+        .await
+        .expect_err("it panics");
+        assert_eq!(
+            panic.downcast_ref::<String>().map(String::as_str),
+            Some("the engine met a bug in m")
+        );
+    }
 }
