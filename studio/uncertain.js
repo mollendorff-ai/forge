@@ -153,7 +153,7 @@ function bandHtml(name, o, short) {
   const pos = (v) => ((v - lo) / (hi - lo || 1)) * 100;
   const mark = (cls, v) => `<div class="${cls}" style="left:${pos(v).toFixed(2)}%"></div>`;
   // An output that does not vary has no range to show
-  const varies = p.p5 !== p.p95 || o.mean !== p.p5 || (plan != null && plan !== p.p5);
+  const varies = p.p5 !== p.p95;
   return `<div class="band" data-band="${esc(name)}">
     ${varies ? `<div class="band-track" aria-hidden="true"><div class="band-bar" style="left:${pos(p.p5).toFixed(2)}%;width:${Math.max(0.5, pos(p.p95) - pos(p.p5)).toFixed(2)}%"></div>${mark("band-mean", o.mean)}${plan == null ? "" : mark("band-plan", plan)}</div>
     <div class="band-ends"><span>P5 ${num(at("percentiles", "p5"), p.p5, short(p.p5, name))}</span><span>mean ${num(at("mean"), o.mean, short(o.mean, name))}</span><span>P95 ${num(at("percentiles", "p95"), p.p95, short(p.p95, name))}</span></div>` : ""}
@@ -192,5 +192,5 @@ export function drawBands(root, answer, short, open) {
     el.innerHTML = input && input.mean != null ? `mean of the runs ${num(pointer("monte_carlo_results", "inputs", card.dataset.dist, "mean"), input.mean, short(input.mean, card.dataset.dist))}` : "";
   }
   const note = r.iterations.toLocaleString("en-US") + " runs" + (r.seed != null ? `, seed ${r.seed}` : "") + `, ${r.sampling.replace("_", " ")}`;
-  for (const band of root.querySelectorAll(".band:has(.band-track)")) band.insertAdjacentHTML("beforeend", `<div class="band-note">The dark line is the plan, the green one the mean. ${esc(note)}.</div>`);
+  for (const band of root.querySelectorAll(".band")) band.insertAdjacentHTML("beforeend", `<div class="band-note">The dark line is the plan, the green one the mean. ${esc(note)}.</div>`);
 }

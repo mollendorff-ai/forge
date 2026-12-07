@@ -70,6 +70,7 @@ const made = await file();
 // result that does not vary shows no range
 const order = await page.$$eval('[data-card^="plan."]', (els) => els.map((e) => e.dataset.card).slice(0, 2));
 if (order.join() !== "plan.price,plan.units_per_month") fail(`Make uncertain moved the card: the plan starts ${order.join(", ")}`);
+await page.waitForSelector('[data-band="totals.revenue"]', { state: "attached", timeout: 60000 });
 const constant = await page.$$eval('[data-band="totals.revenue"] .band-track, [data-band="totals.revenue"] .band-ends', (els) => els.length);
 if (constant) fail("totals.revenue does not vary, and still shows a range");
 
