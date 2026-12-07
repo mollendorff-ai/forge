@@ -230,6 +230,10 @@ pub async fn validate(
     State(state): State<Arc<AppState>>,
     Json(req): Json<ValidateRequest>,
 ) -> axum::response::Response {
+    super::tools::off_response(Box::new(move || validate_now(&state, &req))).await
+}
+
+fn validate_now(state: &AppState, req: &ValidateRequest) -> axum::response::Response {
     let model_only = [
         ("content", req.source.content.is_some()),
         ("includes", req.source.includes.is_some()),
@@ -247,7 +251,7 @@ pub async fn validate(
     let file_path = req.source.label();
     let outcome = req
         .source
-        .resolve(&state)
+        .resolve(state)
         .and_then(|(path, _tmp)| validate_core(&path).map_err(|e| e.to_string()));
 
     Json(ApiResponse::ok(validate_response(file_path, outcome))).into_response()
@@ -346,6 +350,10 @@ pub async fn calculate(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CalculateRequest>,
 ) -> axum::response::Response {
+    super::tools::off_response(Box::new(move || calculate_now(&state, &req))).await
+}
+
+fn calculate_now(state: &AppState, req: &CalculateRequest) -> axum::response::Response {
     let model_only = [
         ("content", req.source.content.is_some()),
         ("includes", req.source.includes.is_some()),
@@ -365,7 +373,7 @@ pub async fn calculate(
     let file_path = req.source.label();
     let dry_run = req.dry_run || req.plan;
     let is_inline = req.source.content.is_some();
-    let outcome = req.source.resolve(&state).and_then(|(path, _tmp)| {
+    let outcome = req.source.resolve(state).and_then(|(path, _tmp)| {
         let result = if req.plan {
             calculate_plan_core(&path, req.scenario.as_deref())
         } else {
@@ -440,10 +448,14 @@ pub struct AuditResponse {
 pub async fn audit(
     State(state): State<Arc<AppState>>,
     Json(req): Json<AuditRequest>,
-) -> impl IntoResponse {
+) -> axum::response::Response {
+    super::tools::off_response(Box::new(move || audit_now(&state, &req))).await
+}
+
+fn audit_now(state: &AppState, req: &AuditRequest) -> axum::response::Response {
     let file_path = req.source.label();
     let (variable, plan) = (req.variable.clone(), req.plan);
-    let outcome = req.source.resolve(&state).and_then(|(path, _tmp)| {
+    let outcome = req.source.resolve(state).and_then(|(path, _tmp)| {
         audit_core(&path, &variable, plan).map_err(|e| format!("Error: {e}"))
     });
 
@@ -463,6 +475,7 @@ pub async fn audit(
             result: None,
         },
     }))
+    .into_response()
 }
 
 /// Import request
@@ -487,7 +500,11 @@ pub struct ImportResponse {
 pub async fn import_excel(
     State(state): State<Arc<AppState>>,
     Json(req): Json<ImportRequest>,
-) -> impl IntoResponse {
+) -> axum::response::Response {
+    super::tools::off_response(Box::new(move || import_excel_now(&state, req))).await
+}
+
+fn import_excel_now(state: &AppState, req: ImportRequest) -> axum::response::Response {
     let outcome = state.root.as_ref().map_or_else(
         || {
             Ok((
@@ -502,20 +519,17 @@ pub async fn import_excel(
         .and_then(|(excel_path, yaml_path)| {
             import_core(&excel_path, &yaml_path, false, false).map(drop)
         });
-    match outcome {
-        Ok(()) => Json(ApiResponse::ok(ImportResponse {
-            imported: true,
-            excel_path: req.excel_path,
-            yaml_path: req.yaml_path,
-            message: "Import completed".to_string(),
-        })),
-        Err(e) => Json(ApiResponse::ok(ImportResponse {
-            imported: false,
-            excel_path: req.excel_path,
-            yaml_path: req.yaml_path,
-            message: format!("Error: {e}"),
-        })),
-    }
+    let (imported, message) = match outcome {
+        Ok(()) => (true, "Import completed".to_string()),
+        Err(e) => (false, format!("Error: {e}")),
+    };
+    Json(ApiResponse::ok(ImportResponse {
+        imported,
+        excel_path: req.excel_path,
+        yaml_path: req.yaml_path,
+        message,
+    }))
+    .into_response()
 }
 
 #[cfg(test)]

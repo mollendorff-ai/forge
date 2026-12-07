@@ -17,6 +17,8 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 
 ### Added
 
+- **Page 07 of the architecture docs lists every check of `validation/repo`.** It now has a row for `wasm_tools.rs`, and a test fails when a new check is left out of the table.
+
 - **A check holds the register of known risks to the roadmaps.** `validation/repo` fails when an open risk in `docs/architecture/16-RISKS.md` names a roadmap item that does not exist, or one that is done while the risk is still listed as open.
 
 - **Forge Studio starts a model of your own.** New model, on the welcome card and on Files, asks for a group and its first input, opens the model and leaves Add open on the group for the next one.
@@ -55,6 +57,8 @@ Four wrong or silent answers fixed: `forge real-options` refuses switch and comp
 - **Three roadmap items from today's Haiku 5.5 trial rounds.** The MCP server's instructions are to point to the forge-modelling skill, which the runs without it missed. The yaml reference is to tell a test's worth (600,000 on the test-market question) from what knowing for certain is worth (1,000,000), which both rounds confused. And a choice for the maintainer: whether a decision tree should work out the chances after a test itself, which every run did by hand.
 
 ### Fixed
+
+- **`forge serve` no longer stops answering while a slow calculation runs.** `validate`, `calculate`, `audit`, `export` and `import` now run on their own threads, as the tools do, so `/health` and every other request are answered while they work. A body over 2 MB is answered `413` with `{"success": false, "error": ...}`, not axum's plain text.
 
 - **`forge bootstrap` with `statistic: percentile` interpolates, as `PERCENTILE()`, `forge simulate` and R do.** It took the nearest rank: on the data 1 to 10 the 85th percentile was 9, not 8.65, and on the six returns of the command's own `--help` the 90th was 0.12, the largest, not 0.10. Every resample was read the same way, so the intervals move too. A spec of the percentile statistic now compares it with R's `boot` in the Validation workflow.
 
