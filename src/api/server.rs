@@ -272,6 +272,8 @@ fn routed(config: &ApiConfig, extra: Router<Arc<AppState>>) -> Result<Router, St
             listed_origin,
         ))
         .with_state(state)
+        // A body over axum's limit is answered in the envelope, not as text
+        .layer(middleware::from_fn(too_large))
         // A panic ends its request with a 500, not the server (ADR-089)
         .layer(CatchPanicLayer::custom(stopped));
 
@@ -285,6 +287,20 @@ fn routed(config: &ApiConfig, extra: Router<Arc<AppState>>) -> Result<Router, St
             .allow_methods([Method::GET, Method::POST])
             .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]),
     ))
+}
+
+/// The answer to a request whose body is over the limit (2 MB, axum's
+/// default, on every route): `413 {success: false, error}`, as every other
+/// refusal, in place of axum's plain text.
+async fn too_large(request: Request, next: Next) -> Response {
+    let response = next.run(request).await;
+    if response.status() == StatusCode::PAYLOAD_TOO_LARGE {
+        return super::tools::failed(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "The body is over 2 MB: send a smaller model, or its file_path",
+        );
+    }
+    response
 }
 
 /// The answer to a request that stopped on a panic: 500, with what the
@@ -1175,5 +1191,86 @@ mod tests {
         }
         let response = app.oneshot(get("/health")).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    /// A body over 2 MB is 413 in the envelope, on an endpoint and on a tool
+    #[tokio::test]
+    async fn a_body_over_the_limit_is_answered_in_the_envelope() {
+        use axum::body::Body;
+        use tower::ServiceExt;
+        let app = routed(&ApiConfig::default(), Router::new()).unwrap();
+        let big = format!(r#"{{"content": "{}"}}"#, "x".repeat(3 * 1024 * 1024));
+        for path in ["/api/v1/calculate", "/api/v1/simulate"] {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::post(path)
+                        .header(header::HOST, "localhost:8080")
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(big.clone()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE, "{path}");
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["success"], false, "{path}: {body}");
+            assert_eq!(
+                body["error"],
+                "The body is over 2 MB: send a smaller model, or its file_path"
+            );
+        }
+    }
+
+    /// A slow calculation does not hold up the server: on a runtime of one
+    /// thread, `/health` answers while each of the four endpoints that
+    /// calculate is still at work on a model of 250,000 rows
+    #[tokio::test]
+    async fn health_answers_while_a_slow_calculation_runs() {
+        use axum::body::Body;
+        use tower::ServiceExt;
+        let model = format!(
+            "_forge_version: \"5.1.0\"\nt:\n  x: [{}]\n  y: \"=x * 2 + x\"\n  z: \"=y * y - x\"\ntotal: {{formula: \"=SUM(t.z)\"}}\n",
+            vec!["1"; 250_000].join(",")
+        );
+        let app = routed(&ApiConfig::default(), Router::new()).unwrap();
+        let post = |path: &str, body: serde_json::Value| {
+            Request::post(path)
+                .header(header::HOST, "localhost:8080")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap()
+        };
+        for (path, body) in [
+            ("/api/v1/validate", serde_json::json!({"content": model})),
+            (
+                "/api/v1/calculate",
+                serde_json::json!({"content": model, "dry_run": true}),
+            ),
+            (
+                "/api/v1/audit",
+                serde_json::json!({"content": model, "variable": "total"}),
+            ),
+            ("/api/v1/export", serde_json::json!({"content": model})),
+        ] {
+            let slow = tokio::spawn(app.clone().oneshot(post(path, body)));
+            tokio::task::yield_now().await;
+            let health = app
+                .clone()
+                .oneshot(
+                    Request::get("/health")
+                        .header(header::HOST, "localhost:8080")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(health.status(), StatusCode::OK, "{path}");
+            assert!(!slow.is_finished(), "{path} held the runtime's thread");
+            assert_eq!(slow.await.unwrap().unwrap().status(), StatusCode::OK);
+        }
     }
 }

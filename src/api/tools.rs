@@ -107,6 +107,16 @@ async fn off_thread(
         .unwrap_or_else(|failure| std::panic::resume_unwind(failure.into_panic()))
 }
 
+/// Run `work`, an endpoint's answer, on a blocking thread, as [`off_thread`]
+/// runs a tool: a calculation holds one of the runtime's few worker threads
+/// no longer, so `/health` answers while the slow ones run. A panic goes on
+/// as the same panic, to the server's `CatchPanicLayer`.
+pub(super) async fn off_response(work: Box<dyn FnOnce() -> Response + Send>) -> Response {
+    tokio::task::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|failure| std::panic::resume_unwind(failure.into_panic()))
+}
+
 /// An answer that says why nothing was done
 pub(super) fn failed(status: StatusCode, error: &str) -> Response {
     (
