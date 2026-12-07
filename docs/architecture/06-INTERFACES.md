@@ -154,12 +154,12 @@ flowchart TB
     subgraph pageb["Studio page [Container: HTML, JavaScript modules]"]
         app["<b>Page</b><br/>[Component: studio/app.js, index.html]<br/>the six views' routing and layout,<br/>the YAML editor, storage, events"]:::component
         state["<b>State</b><br/>[Component: studio/state.js]<br/>the page's state and what every view<br/>reads of it; the function list, the templates"]:::component
-        views["<b>Views</b><br/>[Component: answer.js, cards.js, edit.js, grid.js, analyze.js]<br/>the answer card, the Model view's cards,<br/>a formula edited, an element added or deleted,<br/>the grid, the Analyze view"]:::component
+        views["<b>Views</b><br/>[Component: answer.js, cards.js, edit.js, chance.js,<br/>grid.js, analyze.js]<br/>the answer card, the Model view's cards,<br/>a formula edited, an element added or deleted,<br/>a chance asked of a result, the grid, the Analyze view"]:::component
         cards["<b>Cards</b><br/>[Component: uncertain.js, games.js, gameedit.js, analyses.js,<br/>bayesscenario.js, insights.js, decision.js, drivers.js, templates.js]<br/>draw a tool's answer; call Forge through<br/>the call the page passes them"]:::component
         tools["<b>Tools view</b><br/>[Component: studio/tools.js]<br/>the MCP tools on the open files"]:::component
         link["<b>Links</b><br/>[Component: studio/link.js]<br/>a model after the # (ADR-080)"]:::component
         guide["<b>Guidance</b><br/>[Component: sets.js, help.js, suggest.js]<br/>a set's questions, help, suggestions"]:::component
-        display["<b>Display</b><br/>[Component: format.js, text.js]<br/>rounding for the screen, escaping;<br/>no number derived"]:::component
+        display["<b>Display</b><br/>[Component: format.js, text.js, refusal.js]<br/>rounding for the screen, escaping,<br/>a refusal in a sentence; no number derived"]:::component
         client["<b>Forge client</b><br/>[Component: studio/forge.js]<br/>one promise per call:<br/>the page's only way to a number"]:::component
     end
     subgraph workerb["Forge worker [Container: forge-wasm in a Web Worker]"]
@@ -180,7 +180,7 @@ flowchart TB
     app -- "draws<br/>[in process]" --> views
     views -- "reads, sets" --> state
     app -- "reads, sets" --> state
-    views -- "edit, the Analyze tools<br/>(edit.js, analyze.js)" --> client
+    views -- "edit, simulate, the Analyze tools<br/>(edit.js, chance.js, analyze.js)" --> client
     state -- "functions, templates" --> client
     app -- "keeps the open files" --> store
     app -- "call(tool, request)" --> client
@@ -226,6 +226,7 @@ sequenceDiagram
 - **One function.** `call(tool, request)` takes the tool's name and JSON text, and returns JSON text. `TOOLS` in `forge-wasm/src/lib.rs` lists them: the MCP tools' names without `forge_`, and two that are not MCP tools, `probability_seek` (MCP's `forge_simulate` with `seek`) and `report` (`report_core`, which Studio shows); `STUDIO_TOOLS` adds `model`, the parsed structure Studio draws its cards from, which reads the model with `parse_model` and no core. Its `outputs` (the scalars `monte_carlo:` asks the simulation about) and `objective` (the scalar `decision:` chooses by) are the rows of the answer card the Model view opens on (`studio/answer.js`, ADR-077's addendum of 2026-12-06).
 - **The decision.** `simulate` takes the same `decision` argument (true unless false; a value that is not true or false is refused). Studio's ranges send `decision: false`, and its simulate card draws the figures (`studio/decision.js`).
 - **Files in memory, not on disk.** The request's `files` map (the main model and every file it includes, by the path written in `_includes`) is held in a thread-local for the length of the call (`src/parser/memory.rs`). `parse_model` and `read_model_text` read from it, so every core runs unchanged. Nothing is written back: Studio's changes to the YAML text are forge-wasm's `edit` (ADR-075) and calls `calculate` again.
+- **A refusal in Forge's words.** A rejected promise carries Forge's message as `edit` words it for a command line (`Validation error: delete assumptions.price_per_dozen: Forge refuses the model with this change: ...`). `studio/refusal.js` drops that wrapping and keeps every other word: the failed formula's message first, the other failures as a list, the names not calculated folded under it, and for a delete which formulas use the name (`months.revenue uses price_per_dozen`), each a link to its card. The formula editor, the Add form, Delete, an input's value and Make uncertain show it; a game's editor shows the message whole. It reads text and derives no number (`studio/tests/refusal.mjs`).
 - **A worker.** A long simulation runs off the page's thread; `forge.js` matches answers to requests by `id`.
 - **The same answers.** CI's `forge-wasm` job runs every case of `forge-wasm/tests/cases.json` through the WebAssembly module in Node and natively, and fails on any difference; Studio's screen tests compare what the page shows with `forge calculate` run natively ([07](07-TESTING-ARCHITECTURE.md#webassembly-and-studio)).
 - **A budget.** The gzipped module must stay under the ceiling of ADR-070; the CI summary prints its size.
