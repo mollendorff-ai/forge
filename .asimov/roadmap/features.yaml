@@ -45,13 +45,6 @@ backlog:
     how: "gameedit.js shows refusalHtml(why, null, isCard) where it now shows why; refusal.js reads a game's failures if they differ in shape from a formula's (check what forge edit --add-strategy and --set-habit give when refused)"
     acceptance: "A refused game edit (studio/tests/gameedit.mjs's strategy for the game a tournament plays) shows no wrapping, and its first line is Forge's own; gameedit.mjs compares with the message as refusal.js reads it, not the raw text"
     model: "Sonnet 5.5, low: one module uses another, and a test changes"
-  - id: F-CALC-CONTENT-FILE-UPDATED
-    title: "forge_calculate given content says file_updated: false, as no file is written"
-    why: "Filed 2026-12-07 by the manual lane (M-SKILL-STORE-RESULTS): forge_calculate with content and no file_path answers \"dry_run\": false, \"file_updated\": true, \"values_updated\": 1 and the new text in calculated_content, but writes no file (checked on main with forge mcp: content '_forge_version: \"5.1.0\"' and one formula). Two Haiku 5.5 agents of the round calculated only content, read file_updated: true and wrote no model file (H1, H5 on branch skill-store-fresh of forge-agent-trial); the skill's step 3 now says that content writes no file, which the answer contradicts"
-    how: "With content and no file_path, file_updated is false (or the field is left out) and the answer names calculated_content as the result; a test in src/mcp/server of a content call that asserts it, and MCP.md's forge_calculate section if it names file_updated"
-    acceptance: "forge_calculate with content answers file_updated: false; a test holds it"
-    model: "Sonnet 5.5, low: one field of one answer, and its test"
-
   - id: F-SCHEMA-SUMMARY-KEYS
     title: "forge schema --summary names the keys an agent needs to write a game, and can open one section"
     why: "Found 2026-12-07 by a session that wrote a game from nothing (v10.0.0-rc.43): the summary lists games: with the keys description, dynamics, payoffs, players, strategies and symmetric, but not tournament:, round:, continuation:, self_play: or dynamics' start:, generations: and baseline:, which the model had to find by reading examples/bagel/price_war.yaml. A game of many players, a tournament and a population have different keys, and the summary shows one shape"
@@ -60,6 +53,13 @@ backlog:
     model: "Sonnet 5.5, medium: a small command change and its tests"
 
 done:
+  - id: F-CALC-CONTENT-FILE-UPDATED
+    title: "forge_calculate given content says file_updated: false, as no file is written"
+    why: "Filed 2026-12-07 by the manual lane (M-SKILL-STORE-RESULTS): forge_calculate with content and no file_path answers \"dry_run\": false, \"file_updated\": true, \"values_updated\": 1 and the new text in calculated_content, but writes no file (checked on main with forge mcp: content '_forge_version: \"5.1.0\"' and one formula). Two Haiku 5.5 agents of the round calculated only content, read file_updated: true and wrote no model file (H1, H5 on branch skill-store-fresh of forge-agent-trial); the skill's step 3 now says that content writes no file, which the answer contradicts"
+    how: "With content and no file_path, file_updated is false (or the field is left out) and the answer names calculated_content as the result; a test in src/mcp/server of a content call that asserts it, and MCP.md's forge_calculate section if it names file_updated"
+    acceptance: "forge_calculate with content answers file_updated: false; a test holds it"
+    model: "Sonnet 5.5, low: one field of one answer, and its test"
+    built: "2026-12-07. forge_calculate given content answers file_updated: false, dry run or not, as no file of the caller's is written; values_updated still counts the results filled in calculated_content. test_inline_calculate_write_back holds it, and docs/MCP.md says it in its section on content and in forge_calculate's"
   - id: F-STUDIO-ERRORS
     title: "Studio shows a refused change in a sentence, not the engine's error whole"
     why: "Found 2026-12-06 by the engine lane's Studio trial. Deleting price_per_dozen in the bagel opens 'Not deleted' with 'Validation error: delete assumptions.price_per_dozen: Forge refuses the model with this change: Formula evaluation error: 1 formula failed: - months.revenue row 1: Unknown name: ...' and ten 'Not calculated' names run into one paragraph, the list's hyphens inline. A formula typo opens the same three prefixes. What the person needs is the first line: months.revenue uses price_per_dozen"
