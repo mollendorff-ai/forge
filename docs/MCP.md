@@ -102,7 +102,7 @@ If the model YAML contains `_includes` entries but no `includes` map is provided
 
 ### Write-Back with Inline Content
 
-When calling `forge_calculate` with `content` and `dry_run: false`, the server cannot update a persistent file (there is none). Instead, the response includes a `calculated_content` field containing the full YAML with computed values filled in. The client can use this content for subsequent calls.
+When calling `forge_calculate` with `content` and `dry_run: false`, the server cannot update a persistent file (there is none). Instead, the response includes a `calculated_content` field containing the full YAML with computed values filled in. Its `file_updated` is `false`: no file is written, and `calculated_content` is the result to save. The client can use this content for subsequent calls.
 
 ```json
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"forge_calculate","arguments":{"content":"_forge_version: \"5.1.0\"\nassumptions:\n  price: 100\n  cost: 60\n  profit:\n    formula: \"=assumptions.price - assumptions.cost\"\n","dry_run":false}}}
@@ -152,7 +152,7 @@ Calculate all formulas in a Forge YAML model and optionally update the file.
 | `scenario` | string | no | Scenario name to apply |
 | `plan` | boolean | no | Calculate an uncertain model at plan: each `MC.*` input at its plan figure, as `forge_simulate` does for `at_plan`; the answer's `at_plan` lists the inputs and their figures, and nothing is written (default: false, which refuses an uncertain model) |
 
-*One of `file_path` or `content` is required. With `file_path` and `dry_run: false`, the results are written into the file in place, with no `.bak` (the command line's `forge calculate` keeps one). When using `content` with `dry_run: false`, the response includes a `calculated_content` field. Under a `scenario` nothing is written, and there is no `calculated_content`: a scenario's results are not the file's (ADR-074). When the run has an `expect:` (the file's, or the scenario's), `expectations` lists each, checked as `forge_validate` checks it, with its full name (`path`) and `met`.
+*One of `file_path` or `content` is required. With `file_path` and `dry_run: false`, the results are written into the file in place, with no `.bak` (the command line's `forge calculate` keeps one). When using `content` with `dry_run: false`, the response includes a `calculated_content` field, and `file_updated` is `false`: no file is written. Under a `scenario` nothing is written, and there is no `calculated_content`: a scenario's results are not the file's (ADR-074). When the run has an `expect:` (the file's, or the scenario's), `expectations` lists each, checked as `forge_validate` checks it, with its full name (`path`) and `met`.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_calculate","arguments":{"file_path":"/path/to/model.yaml","dry_run":true}}}
