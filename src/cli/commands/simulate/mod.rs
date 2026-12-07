@@ -55,6 +55,8 @@ pub fn simulate_core(
     options: SimulateOptions<'_>,
 ) -> ForgeResult<crate::monte_carlo::SimulationResult> {
     let (config, model) = prepare(file, options)?;
+    let deciding = options.decision && model.decision.is_some();
+    outputs::something_to_simulate(&config, &model, (deciding, options.scenario.is_some()))?;
     let plan = crate::core::array_calculator::CalcPlan::new();
     let mut result = run_model(&config, &model, &plan, false)?;
     if let Some(decision) = model.decision.as_ref().filter(|_| options.decision) {
