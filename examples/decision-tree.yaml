@@ -24,6 +24,14 @@
 # - Optimal decision at each node
 # - Expected value of optimal strategy
 # - Risk profile (best/worst case)
+#
+# Every choice is a decision node, a later one too. An offer that may come
+# after a chance (they offer more, or go to trial) is a decision whose
+# branches are accept (its value:) and refuse (next: what follows), never a
+# value: on the chance branch, which takes the offer even when refusing pays.
+#
+# The chance at which a choice changes: add --vary tech_outcome.success.
+# The node's other branches share what is left, so failure is 1 - success.
 
 _forge_version: "5.1.0"
 
