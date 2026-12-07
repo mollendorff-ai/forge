@@ -11,6 +11,12 @@ previous: {}
 
 backlog: []
 done:
+  - id: A-RISKS-CHECK
+    title: "A check holds the risks register to the roadmaps"
+    why: "Found 2026-12-07, after A-RISKS-REGISTER: page 16 names the roadmap item that owns each risk, and only the release's checklist reads it. An item renamed, or done with its row left open, goes unseen until a release"
+    acceptance: "A test in validation/repo fails when an open row of 16-RISKS.md names an item in no roadmap, or one that is done in a row not marked accepted; full coverage; page 07's table of checks names it"
+    model: "Sonnet 5.5, medium: a Rust test with full coverage"
+    built: "2026-12-07: validation/repo/src/risks.rs reads the open tables of 16-RISKS.md (every row before Closed), takes the item ids in each owner cell (a link's target and an ADR's number left out), and fails on an id in no roadmap or one in a lane's done list in a row not marked accepted (E-INSTALL-MACOS-QUEUE, done, owns an accepted risk). Tested on made-up rows and on the register, which passes; 100% of its lines, functions and regions. Page 07's table of checks and its diagram, page 16 and MAINTAINING.md's step 4 name it"
   - id: A-STUDIO-REFUSALS
     title: "Pages 06 and 15 and ADR-087 name studio/refusal.js and studio/chance.js"
     why: "Found 2026-12-07 reading what #649 (F-STUDIO-ERRORS, features lane) changed: Studio shows a refused change through a new module, studio/refusal.js, which no page names, and page 15's step Changes a number says nothing of a refusal. The same reading found studio/chance.js (F-STUDIO-THRESHOLD) missing from page 06's Views and ADR-087's table, though it imports forge.js and sends edit and simulate, so ADR-087's list of the modules that import forge.js is wrong"
