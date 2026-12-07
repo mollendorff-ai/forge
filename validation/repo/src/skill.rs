@@ -507,7 +507,7 @@ mod tests {
             "`p·a + (1−p)·(1−b)`",
             "`p·a / (p·a + (1−p)·(1−b))`",
             "`p·(1−a) / (p·(1−a) + (1−p)·b)`",
-            "with the test's `cost:` set to 0, less the best branch without the test",
+            "the value of its branch with the test's `cost:` set to 0, less the best branch without the test",
             "the most any test could be worth",
         ] {
             assert!(section.contains(said), "{said}");
@@ -516,7 +516,8 @@ mod tests {
         for said in [
             "A test that can be wrong is a chance node",
             "Bayes' rule, never",
-            "with its cost: 0, less the best branch without it",
+            "p*a / g, and\n# after a bad result p*(1-a) / (1-g)",
+            "with the test's cost: 0, less the best branch without it",
             "not this test's worth",
         ] {
             assert!(served.contains(said), "{said}");
@@ -586,6 +587,7 @@ mod tests {
                 "breakeven",
                 "monte-carlo",
                 "scenarios",
+                "decision-tree",
                 "decision-tree",
                 "chicken"
             ]
