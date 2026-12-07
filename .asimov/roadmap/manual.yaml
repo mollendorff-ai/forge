@@ -80,6 +80,12 @@ backlog:
     how: "In skills/forge-modelling/references/yaml.md's games section and the guide's lesson, a first step before the example: forge templates, then forge edit model.yaml --insert game_of_two=duel, and the example that matches each kind (chicken, hawk-dove, public-goods, axelrod). The dynamics' baseline: one sentence, with the case that needs it (a payoff that can be negative) and the error's wording"
     acceptance: "Both pages name forge templates and the --insert command before their first game; validation/repo passes (the commands on the pages run); a fresh agent asked for a game of its own reaches for a template, not an example's file"
     model: "Sonnet 5.5, medium: two pages and a check"
+  - id: M-HAIKU-LOADS-SKILL
+    title: "Haiku 5.5 loads the skill for each kind of question, and finishes it"
+    why: "Found 2026-12-07 by M-AGENT-WEAK-FIXES, M-AGENT-SONNET-FRESH and M-SKILL-STORE-RESULTS: on the fresh questions, Sonnet 5.5 loaded the skill five times of five and got every figure; Haiku 5.5 loaded it three of five, then two of five on the same setup, and each run that did not load it left out a part step 2 names (a range held at its likely value, the rival not played, a tree written as scalars) or gave a chance it had not calculated (HAIKU-5-5-STORE.md, H1). No Haiku run of fifteen did step 6. So the misses are whether the skill is loaded and followed to its end, not its text once read"
+    how: "Try one lever at a time, each with one round of the five fresh questions on Haiku 5.5 (branch from the commit before any record, docs/SESSIONS.md): the skill's description, naming the kinds it missed (a choice then chance, a rival, a range); a first screen of the skill that says what the answer must end with; the MCP server's instructions (features lane: file it there if that is the lever). Record each round beside the earlier ones"
+    acceptance: "Rounds recorded in this item; a lever kept only if it raises the skill's loading or step 6 above the first round's (three of five, none) in a round of five, and held by skill.rs; or a written decision that Haiku is not a target worth more rounds"
+    model: "Opus 5.5, medium: designing each lever and judging weak agents' runs"
 
 done:
   - id: M-SKILL-STORE-RESULTS
