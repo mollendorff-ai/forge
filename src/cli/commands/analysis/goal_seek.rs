@@ -43,9 +43,13 @@ pub fn goal_seek_core(
 fn refuse_a_formula(model: &crate::types::ParsedModel, vary: &str) -> ForgeResult<()> {
     if crate::cli::commands::scalar(model, vary).is_some_and(|s| s.formula.is_some()) {
         let inputs = crate::core::ArrayCalculator::new(model.clone()).inputs_of_scalar(vary);
+        let instead = if inputs.is_empty() {
+            "it reads no input: write it as a value to vary it".to_string()
+        } else {
+            format!("vary an input it reads: {}", inputs.join(", "))
+        };
         return Err(ForgeError::Validation(format!(
-            "'{vary}' is a formula, so it cannot be varied; vary an input it reads: {}",
-            inputs.join(", ")
+            "'{vary}' is a formula, so it cannot be varied; {instead}"
         )));
     }
     Ok(())
@@ -72,21 +76,22 @@ pub fn seek(
         .and_then(|s| s.value)
         .unwrap_or(1.0);
 
-    let lower = min.unwrap_or_else(|| {
-        if current_value > 0.0 {
-            current_value * 0.01
-        } else if current_value < 0.0 {
-            current_value * 100.0
-        } else {
-            -1000.0
+    if let (Some(min), Some(max)) = bounds {
+        if min >= max {
+            return Err(ForgeError::Validation(format!(
+                "The lowest value to try ({min}) must be below the highest ({max})"
+            )));
         }
+    }
+    // An end not given starts from the input's value, or from the end that
+    // is given when the input's would fall on its wrong side
+    let lower = min.unwrap_or_else(|| match max {
+        Some(max) if below(current_value) >= max => below(max),
+        _ => below(current_value),
     });
-    let upper = max.unwrap_or(if current_value > 0.0 {
-        current_value * 100.0
-    } else if current_value < 0.0 {
-        current_value * 0.01
-    } else {
-        1000.0
+    let upper = max.unwrap_or_else(|| match min {
+        Some(min) if above(current_value) <= min => above(min),
+        _ => above(current_value),
     });
 
     // The output at each end of the interval, as calculated
@@ -152,6 +157,30 @@ pub fn seek(
     })
 }
 
+/// Where a search starts below `value` when no `--min` is given: a hundredth
+/// of a positive value, a hundred times a negative one, -1,000 for zero.
+fn below(value: f64) -> f64 {
+    if value > 0.0 {
+        value * 0.01
+    } else if value < 0.0 {
+        value * 100.0
+    } else {
+        -1000.0
+    }
+}
+
+/// Where a search starts above `value` when no `--max` is given: the
+/// mirror of [`below`].
+fn above(value: f64) -> f64 {
+    if value > 0.0 {
+        value * 100.0
+    } else if value < 0.0 {
+        value * 0.01
+    } else {
+        1000.0
+    }
+}
+
 /// Widen the interval 10, 100 and then 1,000 times, away from zero at each
 /// end, until the output crosses the target inside it: the two ends, each
 /// with its output. An end the user gave (`--min`, `--max`) is kept where it
@@ -196,7 +225,7 @@ fn expand_search_range_quiet(
     }
 
     let range = match (low_given, high_given) {
-        (true, true) => "the range --min and --max give",
+        (true, true) => "the range given",
         (false, false) => "the widest range tried",
         _ => "the widest range tried within the bound given",
     };
@@ -516,8 +545,25 @@ mod tests {
         fn the_bounds_given_are_kept() {
             assert_eq!(
                 seek_within("150", "=x * 100 - 1500", 0.0, (Some(100.0), Some(200.0))),
-                Err("Validation error: No solution found. Varying 'x' from 100 to 200, the range --min and --max give, 'y' is 8500 at 100 and 18500 at 200, and does not cross the target value 0.".to_string())
+                Err("Validation error: No solution found. Varying 'x' from 100 to 200, the range given, 'y' is 8500 at 100 and 18500 at 200, and does not cross the target value 0.".to_string())
             );
+            assert_eq!(
+                seek_within("150", "=x", 0.0, (Some(5.0), Some(5.0))),
+                Err(
+                    "Validation error: The lowest value to try (5) must be below the highest (5)"
+                        .to_string()
+                )
+            );
+            // The review's case: x = 150 and only --max -5. The default low
+            // end (1.5) is above it, so the search starts below -5 instead:
+            // y = -100 is at x = -1, above the max, so there is none; -100,000
+            // is at -1,000, below it. The mirror for --min
+            let low = seek_within("150", "=x * 100", -100.0, (None, Some(-5.0)));
+            assert_eq!(low, Err("Validation error: No solution found. Varying 'x' from -500000 to -5, the widest range tried within the bound given, 'y' is -50000000 at -500000 and -500 at -5, and does not cross the target value -100.".to_string()));
+            let low = seek_within("150", "=x * 100", -100_000.0, (None, Some(-5.0))).unwrap();
+            assert!((low + 1000.0).abs() < 1e-9, "{low}");
+            let high = seek_within("-150", "=x * 100", 100_000.0, (Some(5.0), None)).unwrap();
+            assert!((high - 1000.0).abs() < 1e-9, "{high}");
             assert_eq!(
                 seek_within("150", "=x * 100 - 1500", 0.0, (Some(100.0), None)),
                 Err("Validation error: No solution found. Varying 'x' from 100 to 15000000, the widest range tried within the bound given, 'y' is 8500 at 100 and 1499998500 at 15000000, and does not cross the target value 0.".to_string())
@@ -539,6 +585,25 @@ mod tests {
                 "_forge_version: \"5.0.0\"\nassumptions:\n  price:\n    value: 20\n  units:\n    value: 100\nresult:\n  profit:\n    value: 0\n    formula: \"=assumptions.price * assumptions.units - 1500\"\n",
             )
             .unwrap();
+            let constant = dir.path().join("c.yaml");
+            std::fs::write(
+                &constant,
+                "_forge_version: \"5.0.0\"\nrate:\n  value: 0.05\n  formula: \"=0.05\"\ny:\n  value: 0\n  formula: \"=rate * 2\"\n",
+            )
+            .unwrap();
+            let said = super::super::goal_seek_core(
+                &constant,
+                "y",
+                1.0,
+                "rate",
+                (None, None),
+                1e-9,
+                false,
+            );
+            assert_eq!(
+                said.map(|_| ()).unwrap_err().to_string(),
+                "Validation error: 'rate' is a formula, so it cannot be varied; it reads no input: write it as a value to vary it"
+            );
             for vary in ["result.profit", "profit"] {
                 let ran = crate::cli::forge(&[
                     "goal-seek",

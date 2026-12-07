@@ -964,4 +964,37 @@ scalars:
             "--seek 'nonsense': write it as \"P(year.profit > 0) = 0.8\" (or = 80%)"
         );
     }
+
+    /// `forge_simulate` refuses a model with no output, as the command does
+    /// (E-SIMULATE-NOTHING-TO-REPORT): it answered `outputs: {}` with no error
+    #[test]
+    fn simulate_says_when_there_is_nothing_to_report() {
+        use crate::mcp::types::SimulateRequest;
+        use rmcp::handler::server::wrapper::Parameters;
+        let said = err_text(ForgeMcpServer::new().simulate(
+            Parameters(SimulateRequest {
+                file_path: None,
+                content: Some(
+                    "_forge_version: \"5.1.0\"\nprice: {formula: \"=MC.Normal(4, 1)\"}\nprofit: {formula: \"=price * 100\"}\n"
+                        .to_string(),
+                ),
+                includes: None,
+                iterations: Some(10),
+                seed: None,
+                sampling: None,
+                scenario: None,
+                seek: None,
+                vary: None,
+                min: None,
+                max: None,
+                outputs: None,
+                decision: None,
+            }),
+        ));
+        assert!(
+            said.contains("Nothing to report: monte_carlo: names no output. Name one under it"),
+            "{said}"
+        );
+        assert!(said.contains("- variable: profit"), "{said}");
+    }
 }

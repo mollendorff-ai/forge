@@ -65,6 +65,13 @@ pub(super) struct Simulated {
 pub(super) fn check(run: &mut Run<'_>) -> (Vec<Finding>, Option<Simulated>) {
     let prepared = prepare(run.file, SimulateOptions::default());
     let config = match prepared {
+        // Nothing uncertain: no mean to tell from the plan, and nothing to say
+        Ok((_, model))
+            if crate::monte_carlo::uncertain::uncertain_inputs(&model)
+                .is_ok_and(|u| u.is_empty()) =>
+        {
+            return (Vec::new(), None);
+        },
         Ok((config, _)) => config,
         Err(e) => {
             run.skip("monte_carlo", format!("was not simulated: {e}"));
@@ -396,6 +403,32 @@ monte_carlo:
 ",
         )]);
         assert_eq!(of(&file).checked.runs, 0);
+    }
+
+    /// A model with a simulation and no uncertain input has no mean apart
+    /// from its plan: insights says nothing of it, as before simulate refused
+    /// such a model (E-SIMULATE-NOTHING-TO-REPORT)
+    #[test]
+    fn a_simulation_with_nothing_uncertain_is_passed_over_quietly() {
+        let (_dir, file) = files(&[(
+            "m.yaml",
+            "_forge_version: \"5.1.0\"
+a:
+  x: 4
+  y: {formula: \"=x * 2\"}
+monte_carlo:
+  iterations: 100
+  outputs:
+    - variable: a.y
+",
+        )]);
+        let found = of(&file);
+        assert!(
+            !found.not_checked.iter().any(|n| n.name == "monte_carlo"),
+            "{:?}",
+            found.not_checked
+        );
+        assert_eq!(found.checked.runs, 0);
     }
 
     #[test]

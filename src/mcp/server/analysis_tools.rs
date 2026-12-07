@@ -401,21 +401,21 @@ scenarios:
         }));
     }
 
+    /// `forge_goal_seek` keeps to the min and max it is given, and refuses a
+    /// formula as vary, as the command does (E-GOAL-SEEK-KEEPS-ITS-BOUNDS)
     #[test]
-    fn test_call_goal_seek() {
-        let server = ForgeMcpServer::new();
-        let _ = server.goal_seek(Parameters(GoalSeekRequest {
-            plan: false,
-            file_path: Some("test-data/budget.yaml".into()),
-            content: None,
-            includes: None,
-            target: "assumptions.profit".into(),
-            value: 0.0,
-            vary: "assumptions.revenue".into(),
-            min: Some(50_000.0),
-            max: Some(200_000.0),
-            tolerance: 0.01,
-        }));
+    fn goal_seek_keeps_its_bounds_and_refuses_a_formula() {
+        let content =
+            "_forge_version: \"5.1.0\"\nprice: 150\nprofit: {formula: \"=price*100-1500\"}\n";
+        let ask = |vary: &str| {
+            let asked = serde_json::json!({"content": content, "target": "profit", "value": 0.0,
+                "vary": vary, "min": 100.0, "max": 200.0, "tolerance": 0.01});
+            ForgeMcpServer::new().goal_seek(request(asked)).unwrap_err()
+        };
+        assert!(ask("price").contains("from 100 to 200, the range given,"));
+        let formula =
+            "'profit' is a formula, so it cannot be varied; vary an input it reads: price";
+        assert!(ask("profit").contains(formula), "{}", ask("profit"));
     }
 
     #[test]

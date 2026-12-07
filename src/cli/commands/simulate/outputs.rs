@@ -8,8 +8,9 @@ use crate::error::{ForgeError, ForgeResult};
 /// saying what to add (E-SIMULATE-NOTHING-TO-REPORT): it used to run 10,000
 /// times and print "Simulation complete" over no figures. A model with a
 /// `decision:` section being decided reports that, so it needs no output,
-/// and compares its options even with nothing uncertain; so does a scenario
-/// that sets the uncertain inputs (`fixed`).
+/// and compares its options even with nothing uncertain. Whether anything is
+/// uncertain is asked of the model as written (`as_read`), before a scenario
+/// that may fix its uncertain inputs.
 ///
 /// # Errors
 ///
@@ -17,12 +18,12 @@ use crate::error::{ForgeError, ForgeResult};
 /// nothing is reported.
 pub(super) fn something_to_simulate(
     config: &crate::monte_carlo::MonteCarloConfig,
-    model: &crate::types::ParsedModel,
-    (deciding, fixed): (bool, bool),
+    (model, as_read): (&crate::types::ParsedModel, &crate::types::ParsedModel),
+    deciding: bool,
 ) -> ForgeResult<()> {
     // A distribution that cannot be read is said where it is drawn
-    let drawn = crate::monte_carlo::uncertain::uncertain_inputs(model);
-    if !(deciding || fixed) && drawn.is_ok_and(|u| u.is_empty()) {
+    let drawn = crate::monte_carlo::uncertain::uncertain_inputs(as_read);
+    if !deciding && drawn.is_ok_and(|u| u.is_empty()) {
         return Err(ForgeError::Validation(
             "Nothing to simulate: no input of the model is drawn from a distribution, so every \
              run would give the same figures. Write an uncertain input as one, as in \
@@ -44,8 +45,8 @@ fn nothing_to_report(ends: &[String]) -> String {
         .first()
         .map_or("<a formula of the model>", String::as_str);
     let said = format!(
-        "Nothing to report: monte_carlo: names no output. Add\n  monte_carlo:\n    outputs:\n      \
-         - variable: {first}"
+        "Nothing to report: monte_carlo: names no output. Name one under it, as in\n  \
+         monte_carlo:\n    outputs:\n      - variable: {first}"
     );
     match ends.len() {
         0 => said,
@@ -201,10 +202,28 @@ mod tests {
             refused("fixed.yaml", fixed),
             "Validation error: Nothing to simulate: no input of the model is drawn from a distribution, so every run would give the same figures. Write an uncertain input as one, as in price: {value: 4, formula: \"=MC.Triangular(3.5, 4, 5)\"}"
         );
+        // A scenario does not excuse a model with nothing uncertain as written
+        let path = write(
+            dir.path(),
+            "scenario.yaml",
+            &format!("{fixed}scenarios:\n  dear:\n    price: 5\n"),
+        );
+        let options = SimulateOptions {
+            scenario: Some("dear"),
+            ..SimulateOptions::default()
+        };
+        let said = simulate_core(&path, options)
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        assert!(
+            said.starts_with("Validation error: Nothing to simulate:"),
+            "{said}"
+        );
         let silent = "_forge_version: \"5.1.0\"\nprice:\n  formula: \"=MC.Triangular(3.5, 4, 5)\"\nunits: 100\nrevenue:\n  formula: \"=price * units\"\nprofit:\n  formula: \"=revenue - 300\"\n";
         assert_eq!(
             refused("silent.yaml", silent),
-            "Validation error: Nothing to report: monte_carlo: names no output. Add\n  monte_carlo:\n    outputs:\n      - variable: profit\nnaming a result of the model: profit"
+            "Validation error: Nothing to report: monte_carlo: names no output. Name one under it, as in\n  monte_carlo:\n    outputs:\n      - variable: profit\nnaming a result of the model: profit"
         );
     }
 
@@ -214,7 +233,7 @@ mod tests {
     fn the_results_to_choose_from_are_listed_up_to_eight() {
         assert_eq!(
             super::nothing_to_report(&[]),
-            "Nothing to report: monte_carlo: names no output. Add\n  monte_carlo:\n    outputs:\n      - variable: <a formula of the model>"
+            "Nothing to report: monte_carlo: names no output. Name one under it, as in\n  monte_carlo:\n    outputs:\n      - variable: <a formula of the model>"
         );
         let ends: Vec<String> = (1..=10).map(|i| format!("r{i}")).collect();
         assert!(super::nothing_to_report(&ends).ends_with(
