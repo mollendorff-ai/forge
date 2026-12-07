@@ -1,3 +1,0 @@
-### Changed
-
-- **Forge Studio says a refused change in a sentence.** A formula Forge refuses, or a delete of a name other formulas use, used to open Forge's whole command-line message (`Validation error: delete assumptions.price_per_dozen: Forge refuses the model with this change: Formula evaluation error: 1 formula failed: ...`), its list run into one paragraph. Studio now shows the failed formula's message first (a typo's `Did you mean 'revenue'?` with it), the names not calculated as a list folded under it, and for a delete which formulas use the name (`months.revenue uses price_per_dozen`), each a link to its card. The words are still Forge's.

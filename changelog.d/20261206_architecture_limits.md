@@ -1,3 +1,0 @@
-### Added
-
-- **A page on Forge's limits and what they cost** ([docs/architecture/13-LIMITS.md](docs/architecture/13-LIMITS.md)). Each limit on a model, an analysis, a way in and what Forge ships, the code that holds it and what a user meets past it, what ends a request, and the times of `forge calculate` and `forge simulate` measured on every example and on large models, with the script that measures them. Five gaps it found are filed: a deep decision tree ends a server with a stack overflow, a Bayesian network and `forge import` grow faster than their size, two keys are checked and not used, and `forge serve`'s own endpoints hold up other requests while they calculate.
