@@ -27,8 +27,8 @@ export function renderAnalyze() {
   const v = $("#view-analyze");
   if (!S.structure) { v.innerHTML = `<div class="msg bad">${esc(S.error || "No model")}</div>`; return; }
   const A = defaults(), outs = results(), ins = inputs();
-  v.innerHTML = `<div class="jump"><a href="#an-ins">Surprises</a><a href="#an-seek">Goal seek</a><a href="#an-scn">Scenarios</a><a href="#an-tor">Tornado</a><a href="#an-sim">Simulate</a><a href="#an-var">Budget against actual</a></div>${insightsCard({ main: S.main, generation: S.generation })}
-  <div class="eyebrow" id="an-seek"><h2>goal seek</h2><span class="tag">forge goal-seek · break-even</span><span data-help-slot="goal-seek"></span></div>
+  v.innerHTML = `<div class="jump"><a href="#an-ins">Surprises</a><a href="#an-seek">Break-even</a><a href="#an-scn">Scenarios</a><a href="#an-tor">What drives it</a><a href="#an-sim">How likely</a><a href="#an-var">Budget against actual</a></div>${insightsCard({ main: S.main, generation: S.generation })}
+  <div class="eyebrow" id="an-seek"><h2>break-even</h2><span class="tag">what value reaches a target</span><span data-help-slot="goal-seek"></span></div>
   <div class="card row form">
     ${outs.length && ins.length ? `<div><label class="lab" for="sk-out">Result</label><select class="sel" id="sk-out">${outs.map((s) => opt(s.path, A.out)).join("")}</select></div>
     <div class="grid2"><div><label class="lab" for="sk-target">Target</label><input class="txt" id="sk-target" inputmode="decimal" value="${esc(A.target ?? "")}" placeholder="0 for break-even"></div>
@@ -37,17 +37,17 @@ export function renderAnalyze() {
     <div class="btns"><button class="btn primary" type="button" id="sk-run">Find the value</button><button class="btn" type="button" id="be-run">Break-even</button></div>
     <div id="sk-result"></div>` : `<p class="note">Goal seek needs an input and a result in the model's scalars.</p>`}
   </div>
-  <div class="eyebrow" id="an-scn"><h2>scenarios</h2><span class="tag">forge scenarios</span><span data-help-slot="scenarios"></span></div>
+  <div class="eyebrow" id="an-scn"><h2>scenarios</h2><span class="tag">side by side</span><span data-help-slot="scenarios"></span></div>
   <div class="card row" id="scn-box">${S.scenarios ? "" : S.scenarioError ? scenarioWhy(S.scenarioError) : `<p class="note">This model has no scenarios section.</p>`}</div>
-  <div class="eyebrow" id="an-tor"><h2>tornado</h2><span class="tag">forge tornado</span><span data-help-slot="tornado"></span></div>
+  <div class="eyebrow" id="an-tor"><h2>what drives it</h2><span class="tag">tornado</span><span data-help-slot="tornado"></span></div>
   <div class="card row"><div class="btns"><button class="btn" type="button" id="tor-run">Rank the inputs</button></div><div id="tor-box"></div></div>
-  <div class="eyebrow" id="an-sim"><h2>simulate</h2><span class="tag">forge simulate · Latin hypercube</span><span data-help-slot="simulate"></span></div>
+  <div class="eyebrow" id="an-sim"><h2>how likely</h2><span class="tag">simulation</span><span data-help-slot="simulate"></span></div>
   <div class="card row form">
     <div class="grid2"><div><label class="lab" for="sim-n">Runs</label><select class="sel" id="sim-n">${[1000, 5000, 10000].map((n) => `<option ${n === (A.runs || 5000) ? "selected" : ""}>${n}</option>`).join("")}</select></div>
     <div><label class="lab" for="sim-seed">Seed</label><input class="txt" id="sim-seed" inputmode="numeric" value="${A.seed ?? 7}"></div></div>
     <div class="btns"><button class="btn primary" type="button" id="sim-run">Run the simulation</button></div><div id="sim-box"></div>
   </div>
-  <div class="eyebrow" id="an-var"><h2>budget against actual</h2><span class="tag">forge variance</span><span data-help-slot="variance"></span></div>
+  <div class="eyebrow" id="an-var"><h2>budget against actual</h2><span class="tag">variance</span><span data-help-slot="variance"></span></div>
   <div class="card row form">${A.others.length ? `<div class="grid2"><div><label class="lab" for="var-file">Actual</label><select class="sel" id="var-file">${A.others.map((f) => `<option ${f === A.actual ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></div>
     <div><label class="lab" for="var-th">Alert above (%)</label><input class="txt" id="var-th" inputmode="decimal" value="${A.threshold ?? 10}"></div></div>
     <div class="btns"><button class="btn primary" type="button" id="var-run">Compare with ${esc(S.main)}</button></div><div id="var-box"></div>`

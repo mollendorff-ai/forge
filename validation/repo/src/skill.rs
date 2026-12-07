@@ -447,6 +447,23 @@ mod tests {
         assert_eq!(section.matches("type: decision").count(), 2);
         assert_eq!(section.matches("type: chance").count(), 2);
         assert!(section.contains("At \"second_offer\": choose"));
+        assert!(section.contains("other branches share what is left"));
+    }
+
+    /// Two Haiku 5.5 agents of three read `forge_examples name=decision-tree`
+    /// rather than the reference and wrote the settlement's later offer as a
+    /// `value:` (M-WEAK-SERVER-TREE); the third doubted `--vary`, thinking
+    /// the other branch kept its probability. The example says both.
+    #[test]
+    fn the_decision_tree_example_says_every_choice_is_a_decision_node() {
+        let served = crate::forge(&["examples", "decision-tree"]).printed();
+        let said = served.split("_forge_version").next().unwrap_or_default();
+        assert!(said.contains("Every choice is a decision node, a later one too"));
+        assert!(said.contains("value: on the chance branch"));
+        assert!(said.contains("--vary tech_outcome.success"));
+        assert!(said.contains("keep their proportions and share what is left"));
+        let help = crate::forge(&["decision-tree", "--help"]).printed();
+        assert!(help.contains("other branches share what is left"), "{help}");
     }
 
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the

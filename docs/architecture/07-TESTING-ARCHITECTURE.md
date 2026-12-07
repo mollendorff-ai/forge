@@ -20,7 +20,7 @@ flowchart TB
         games["validation/games<br/>vs Gambit, axelrod, egttools, R"]
     end
     subgraph claims["Forge's own claims"]
-        repo["validation/repo<br/>README commands, doc counts, doc examples,<br/>posts, the guide, install.sh, lanes,<br/>conventions, metadata files,<br/>these architecture pages"]
+        repo["validation/repo<br/>README commands, doc counts, doc examples,<br/>posts, the guide, install.sh, lanes,<br/>conventions, metadata files,<br/>these architecture pages, the risks"]
     end
     subgraph browser["The browser"]
         wasmcmp["forge-wasm cases<br/>WebAssembly vs native, in Node"]
@@ -113,6 +113,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `metadata.rs` | `CITATION.cff`, `.well-known/security.txt`, `server.json` (the MCP Registry's entry), `.claude-plugin/marketplace.json`, `skills/.claude-plugin/plugin.json` and `plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json` (the Claude Code plugins, ADR-086) agree with `Cargo.toml`, `SECURITY.md` and the binary |
 | `studio_links.rs` | Each Forge Studio link in the docs carries its model byte for byte (ADR-080) |
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |
+| `risks.rs` | The register of known risks ([16](16-RISKS.md)): each roadmap item an open risk names is in a roadmap, and is not done unless the row is marked accepted |
 | `no_skipping.rs` | The budgets above |
 
 ## WebAssembly and Studio

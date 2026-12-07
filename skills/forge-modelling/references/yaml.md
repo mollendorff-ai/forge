@@ -212,7 +212,7 @@ $ forge decision-tree offer.yaml --vary verdict.win
       At "root": choose "accept" up to 62.50%, "refuse" above
 ```
 
-Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars.
+Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars. The node's other branches share what is left, so here `lose` is 1 − `win`, and the figures `--vary` prints need no correction.
 
 ## Which option
 

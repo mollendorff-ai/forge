@@ -30,6 +30,7 @@ pub mod no_skipping;
 pub mod pipeline;
 pub mod posts;
 pub mod readme_commands;
+pub mod risks;
 pub mod roles;
 pub mod skill;
 pub mod studio_guide;

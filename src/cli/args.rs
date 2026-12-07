@@ -610,6 +610,7 @@ OUTPUT:
   - Decision policy (what to do at each decision node)
   - Risk profile (best/worst case)
   - With --vary node.branch: the probability at which each choice changes
+    (the node's other branches share what is left)
 
 EXAMPLES:
   forge decision-tree model.yaml              # Analyze tree

@@ -512,6 +512,10 @@ jobs:
         working-directory: studio
         run: node tests/welcome.mjs ../studio-site
 
+      - name: Studio starts a model of one's own from New model
+        working-directory: studio
+        run: node tests/newmodel.mjs ../studio-site
+
       - name: Studio shows a set's models as questions, with the kinds Forge gives
         working-directory: studio
         run: node tests/sets.mjs ../studio-site
