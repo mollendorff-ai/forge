@@ -109,6 +109,13 @@ backlog:
     acceptance: "The maintainer's choice recorded here; then either the reference's tree shows a test written as formulas and a round on the test-market question writes them, or the ADR"
     model: "Opus 5.5, medium: a choice between a page and a format"
 
+  - id: F-TREE-VARY-REST
+    title: "forge_decision_tree's description and the printed Varying line say the node's other branches share what is left"
+    why: "Found 2026-12-07 by the manual lane (M-WEAK-SERVER-TREE): a Haiku 5.5 agent ran forge_decision_tree with vary verdict.win, got the right 65.38%, then called it invalid because 'it moves only the win branch and leaves the loss branch at 0.4, so the probabilities no longer sum to 1'. Forge rescales the other branches (src/decision_trees/vary.rs, rescaled: they keep their proportions and share 1 - p), but neither the tool's description ('vary (node.branch): the chance at which each choice changes') nor the output ('Varying verdict.win (now 60.0%):') says so. The manual lane said it in --help, the reference and examples/decision-tree.yaml"
+    how: "The description: 'vary (node.branch): the chance at which each choice changes; the node's other branches share what is left'. The output's line, for a node of two branches: 'Varying verdict.win (now 60.0%; verdict.lose is the rest):', and for more, 'the other branches share the rest'. Then git grep 'Varying ' in docs/ and skills/ for quoted output (the reference's offer.yaml block, held by skill.rs) and tell the manual lane"
+    acceptance: "Both say it, held by tests; the tool list stays under its ceiling"
+    model: "Sonnet 5.5, low: a description and a printed line"
+
 done:
   - id: F-CALC-CONTENT-FILE-UPDATED
     title: "forge_calculate given content says file_updated: false, as no file is written"
