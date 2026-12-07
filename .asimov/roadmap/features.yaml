@@ -76,6 +76,12 @@ backlog:
     how: "ADR first (a change to what Forge promises): MC.Exponential(mean) (the mean, to match the other distributions' arguments, noting that R's rexp takes a rate), drawn by inverse transform; the 2 skipped specs run. Elasticity: whether it is a command or a line in forge tornado's output (percentage change in the output for 1% in the input) is the ADR's question; the 3 specs decide"
     acceptance: "MC.Exponential in the function list, FUNCTIONS.md, the schema and the MCP tool, tested against R's qexp; the 2 skipped specs pass; the elasticity decision is written in the ADR"
     model: "Opus 5.5, medium for the ADR; Sonnet 5.5, medium for the code"
+  - id: F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS
+    title: "Switch and compound real options take the inputs a valuation needs, and are valued by the methods that fit them"
+    why: "Found 2026-12-07 by an investigator session: a compound option takes only exercise_cost and expansion_factor, and a switch only exercise_cost, so neither can be valued (E-REAL-OPTIONS-COMPOUND-WRONG has the numbers: a compound printed at 8.85M where 3.66M bounds any reading). A compound needs each stage's cost and date (a pilot of K1 at t1 opening the plant at K2 by T); a switch needs the other mode's value, its volatility and correlation, and the cost of switching each way"
+    how: "ADR first. Compound: stages: [{cost, at}], valued on the binomial tree by backward induction stage by stage (American) and by Geske's closed form under black_scholes (European, two stages); compared with QuantLib's CompoundOption and AnalyticCompoundOptionEngine. Switch: a second underlying (value, volatility, correlation) and switching costs, valued on a two-state lattice (Kulatilaka) and, for a one-time free switch, Margrabe's exchange formula (QuantLib's MargrabeOption); compared with both. Until then E-REAL-OPTIONS-COMPOUND-WRONG refuses them"
+    acceptance: "Both kinds have their inputs in the schema, the guide and --help, and QuantLib specs in the Validation workflow agree within the tree's error; the old single-cost form is refused with a message saying what to add"
+    model: "Opus 5.5, high: new valuations to get right"
 
 done:
   - id: F-STUDIO-ERRORS
