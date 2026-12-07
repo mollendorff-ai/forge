@@ -45,13 +45,6 @@ backlog:
     how: "gameedit.js shows refusalHtml(why, null, isCard) where it now shows why; refusal.js reads a game's failures if they differ in shape from a formula's (check what forge edit --add-strategy and --set-habit give when refused)"
     acceptance: "A refused game edit (studio/tests/gameedit.mjs's strategy for the game a tournament plays) shows no wrapping, and its first line is Forge's own; gameedit.mjs compares with the message as refusal.js reads it, not the raw text"
     model: "Sonnet 5.5, low: one module uses another, and a test changes"
-  - id: F-CALC-CONTENT-FILE-UPDATED
-    title: "forge_calculate given content says file_updated: false, as no file is written"
-    why: "Filed 2026-12-07 by the manual lane (M-SKILL-STORE-RESULTS): forge_calculate with content and no file_path answers \"dry_run\": false, \"file_updated\": true, \"values_updated\": 1 and the new text in calculated_content, but writes no file (checked on main with forge mcp: content '_forge_version: \"5.1.0\"' and one formula). Two Haiku 5.5 agents of the round calculated only content, read file_updated: true and wrote no model file (H1, H5 on branch skill-store-fresh of forge-agent-trial); the skill's step 3 now says that content writes no file, which the answer contradicts"
-    how: "With content and no file_path, file_updated is false (or the field is left out) and the answer names calculated_content as the result; a test in src/mcp/server of a content call that asserts it, and MCP.md's forge_calculate section if it names file_updated"
-    acceptance: "forge_calculate with content answers file_updated: false; a test holds it"
-    model: "Sonnet 5.5, low: one field of one answer, and its test"
-
   - id: F-SCHEMA-SUMMARY-KEYS
     title: "forge schema --summary names the keys an agent needs to write a game, and can open one section"
     why: "Found 2026-12-07 by a session that wrote a game from nothing (v10.0.0-rc.43): the summary lists games: with the keys description, dynamics, payoffs, players, strategies and symmetric, but not tournament:, round:, continuation:, self_play: or dynamics' start:, generations: and baseline:, which the model had to find by reading examples/bagel/price_war.yaml. A game of many players, a tournament and a population have different keys, and the summary shows one shape"
@@ -83,7 +76,21 @@ backlog:
     acceptance: "Both kinds have their inputs in the schema, the guide and --help, and QuantLib specs in the Validation workflow agree within the tree's error; the old single-cost form is refused with a message saying what to add"
     model: "Opus 5.5, high: new valuations to get right"
 
+  - id: F-RECEIPTS-RUN
+    title: "A write-up links to what a simulation, a seek, a break-even or a decision tree works out (ADR-085's ?run=)"
+    why: "Filed 2026-12-07 after three trial rounds of the skill (M-SKILL-STORE-RESULTS): most answers to a real question are a chance, a percentile, a break-even, a seek or a tree's value, and a receipt names only a result of the model at plan or in a scenario. ADR-085 (question 2) left these for a later ?run= and refuses a link with run=, so the skill's step 6 has an agent type them with the command that gave them (the bagel's 34.76%), which is the hand-typed number ADR-085 was written to end; no trial run linked a single figure"
+    how: "An ADR first, for the maintainer to decide before any code: the names (?run=simulate with the percentile, mean or chance in the #, such as #p_below.year.profit.0; ?run=breakeven, ?run=goal-seek with its target, ?run=decision-tree with &vary=), each answer's name taken from what the tool already prints; that a simulation's figure is exact only for its runs and seed, and how a link pins them (the model's monte_carlo, or ?runs=&seed=); the time a write-up may now take; and whether the Studio link opens at that analysis. Then src/receipts/ calls the cores the tools call, once for each run its links name"
+    acceptance: "The ADR accepted or changed by the maintainer; then a write-up of examples/bagel with a chance of a loss, a break-even and a tree's value filled in by forge calculate memo.md and by forge_calculate with the figures forge simulate, forge breakeven and forge decision-tree print, and forge validate memo.md failing on each when an input changes"
+    model: "Opus 5.5, medium for the ADR: names a user writes for years, and what a seeded figure promises; Sonnet 5.5, medium for each run once decided"
+
 done:
+  - id: F-CALC-CONTENT-FILE-UPDATED
+    title: "forge_calculate given content says file_updated: false, as no file is written"
+    why: "Filed 2026-12-07 by the manual lane (M-SKILL-STORE-RESULTS): forge_calculate with content and no file_path answers \"dry_run\": false, \"file_updated\": true, \"values_updated\": 1 and the new text in calculated_content, but writes no file (checked on main with forge mcp: content '_forge_version: \"5.1.0\"' and one formula). Two Haiku 5.5 agents of the round calculated only content, read file_updated: true and wrote no model file (H1, H5 on branch skill-store-fresh of forge-agent-trial); the skill's step 3 now says that content writes no file, which the answer contradicts"
+    how: "With content and no file_path, file_updated is false (or the field is left out) and the answer names calculated_content as the result; a test in src/mcp/server of a content call that asserts it, and MCP.md's forge_calculate section if it names file_updated"
+    acceptance: "forge_calculate with content answers file_updated: false; a test holds it"
+    model: "Sonnet 5.5, low: one field of one answer, and its test"
+    built: "2026-12-07. forge_calculate given content answers file_updated: false, dry run or not, as no file of the caller's is written; values_updated still counts the results filled in calculated_content. test_inline_calculate_write_back holds it, and docs/MCP.md says it in its section on content and in forge_calculate's"
   - id: F-STUDIO-ERRORS
     title: "Studio shows a refused change in a sentence, not the engine's error whole"
     why: "Found 2026-12-06 by the engine lane's Studio trial. Deleting price_per_dozen in the bagel opens 'Not deleted' with 'Validation error: delete assumptions.price_per_dozen: Forge refuses the model with this change: Formula evaluation error: 1 formula failed: - months.revenue row 1: Unknown name: ...' and ten 'Not calculated' names run into one paragraph, the list's hyphens inline. A formula typo opens the same three prefixes. What the person needs is the first line: months.revenue uses price_per_dozen"

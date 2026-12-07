@@ -95,6 +95,11 @@ impl ForgeMcpServer {
             json_val["calculated_content"] =
                 serde_json::Value::String(std::fs::read_to_string(&path).unwrap_or_default());
         }
+        // Content is calculated in a temporary copy: no file of the caller's is
+        // written, and calculated_content is the result (F-CALC-CONTENT-FILE-UPDATED)
+        if is_inline {
+            json_val["file_updated"] = serde_json::Value::Bool(false);
+        }
 
         Ok(to_json(&json_val))
     }
@@ -454,6 +459,11 @@ mod tests {
         assert!(parsed.get("calculated_content").is_some());
         let calculated = parsed["calculated_content"].as_str().unwrap();
         assert!(calculated.contains("profit"));
+        // The values are filled in calculated_content, but no file is written:
+        // two agents read file_updated: true and wrote no model file
+        assert_eq!(parsed["dry_run"], false, "{parsed}");
+        assert_eq!(parsed["file_updated"], false, "{parsed}");
+        assert_ne!(parsed["values_updated"], 0, "{parsed}");
     }
 
     /// Every inline-content example in `docs/MCP.md` must run against the server,
