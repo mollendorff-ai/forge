@@ -423,11 +423,7 @@ monte_carlo:
 ",
         )]);
         let found = of(&file);
-        assert!(
-            !found.not_checked.iter().any(|n| n.name == "monte_carlo"),
-            "{:?}",
-            found.not_checked
-        );
+        assert!(found.not_checked.is_empty(), "{:?}", found.not_checked);
         assert_eq!(found.checked.runs, 0);
     }
 

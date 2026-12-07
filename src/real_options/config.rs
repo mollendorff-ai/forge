@@ -334,6 +334,19 @@ impl RealOptionsConfig {
 mod config_tests {
     use super::*;
 
+    /// Each kind a real option can be is read by its name
+    #[test]
+    fn the_four_kinds_are_read_by_name() {
+        for (name, kind) in [
+            ("defer", OptionType::Defer),
+            ("expand", OptionType::Expand),
+            ("contract", OptionType::Contract),
+            ("abandon", OptionType::Abandon),
+        ] {
+            assert_eq!(OptionType::try_from(name.to_string()), Ok(kind));
+        }
+    }
+
     #[test]
     fn a_tree_has_at_most_65535_steps() {
         let yaml = |steps: u64| {
