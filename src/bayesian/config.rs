@@ -514,6 +514,7 @@ fn combinations_of<'a>(parent_states: &[&'a [String]]) -> Vec<Vec<&'a str>> {
 #[cfg(test)]
 mod config_tests {
     use super::*;
+    use crate::testing::on_two_mib;
 
     fn create_credit_risk_network() -> BayesianConfig {
         BayesianConfig::new("Credit Risk")
@@ -743,16 +744,6 @@ mod config_tests {
         );
     }
 
-    /// Runs `work` on a thread with the 2 MiB stack of the servers' workers:
-    /// true if it ended without a panic. A stack that overflows ends the
-    /// whole test process instead, which fails every test.
-    fn on_two_mib(work: fn()) -> bool {
-        std::thread::Builder::new()
-            .stack_size(2 * 1024 * 1024)
-            .spawn(work)
-            .is_ok_and(|thread| thread.join().is_ok())
-    }
-
     /// A chain of `length` nodes, each the child of the next one by name, so
     /// that the walk starts at the end of the chain and goes all the way up.
     /// With `ring`, the first node's parent is the last: a cycle.
@@ -803,20 +794,15 @@ mod config_tests {
 
     #[test]
     fn a_node_that_two_nodes_have_as_parent_is_ordered_once() {
-        let node = |parents: Vec<&str>| {
-            let entries = parents.len();
-            let mut node = BayesianNode::discrete(vec!["x"]).with_parents(parents);
-            if entries == 0 {
-                node = node.with_prior(vec![1.0]);
-            } else {
-                node = node.with_cpt_entry("x", vec![1.0]);
-            }
-            node
+        let child = || {
+            BayesianNode::discrete(vec!["x"])
+                .with_parents(vec!["d"])
+                .with_cpt_entry("x", vec![1.0])
         };
         let config = BayesianConfig::new("diamond")
-            .with_node("a", node(vec!["d"]))
-            .with_node("b", node(vec!["d"]))
-            .with_node("d", node(vec![]));
+            .with_node("a", child())
+            .with_node("b", child())
+            .with_node("d", BayesianNode::discrete(vec!["x"]).with_prior(vec![1.0]));
         assert_eq!(config.validate(), Ok(()));
         assert_eq!(config.topological_order(), vec!["d", "a", "b"]);
     }

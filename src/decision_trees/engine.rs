@@ -100,6 +100,11 @@ impl TreeResult {
     }
 }
 
+/// Chance nodes nested at most this deep on the optimal path: its text
+/// indents each level under the one above, so a chain of `n` chance nodes
+/// writes text that grows with `n` squared (16 MB at 2,000, 20 GB at 100,000).
+const MOST_CHANCE_LEVELS: usize = 1_000;
+
 /// A node being rolled back: the branches not valued yet and the values of
 /// those that are
 struct Rolling<'a> {
@@ -170,7 +175,8 @@ impl DecisionTreeEngine {
     ///
     /// # Errors
     ///
-    /// Returns an error if the tree has no root or a branch references a missing node.
+    /// Returns an error if the tree has no root, a branch references a missing
+    /// node, or chance nodes are nested more than [`MOST_CHANCE_LEVELS`] deep.
     ///
     /// # Panics
     ///
@@ -181,7 +187,7 @@ impl DecisionTreeEngine {
 
         // Build optimal path
         let mut optimal_path = Vec::new();
-        self.trace_optimal_path(&node_results, &mut optimal_path);
+        self.trace_optimal_path(&node_results, &mut optimal_path)?;
 
         // Build decision policy
         let decision_policy = Self::build_decision_policy(&node_results);
@@ -367,7 +373,16 @@ impl DecisionTreeEngine {
     /// awaited, a chance node's branches indented under it.
     ///
     /// Walked with a stack of its own, as [`Self::evaluate_node`] is.
-    fn trace_optimal_path(&self, results: &BTreeMap<String, NodeResult>, path: &mut Vec<String>) {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if chance nodes are nested more than
+    /// [`MOST_CHANCE_LEVELS`] deep.
+    fn trace_optimal_path(
+        &self,
+        results: &BTreeMap<String, NodeResult>,
+        path: &mut Vec<String>,
+    ) -> Result<(), String> {
         let mut stack = vec![TraceStep::Visit("root", 0)];
         while let Some(step) = stack.pop() {
             let (name, indent) = match step {
@@ -377,6 +392,13 @@ impl DecisionTreeEngine {
                 },
                 TraceStep::Visit(name, indent) => (name, indent),
             };
+            if indent > 4 * MOST_CHANCE_LEVELS {
+                return Err(format!(
+                    "Chance nodes are nested more than {MOST_CHANCE_LEVELS} deep on the optimal \
+                     path: each level is written indented under the one above, so the text of a \
+                     deeper tree is too long to write"
+                ));
+            }
             let pad = " ".repeat(indent);
             let result = &results[name];
             let node = self.node(name);
@@ -413,6 +435,7 @@ impl DecisionTreeEngine {
                 },
             }
         }
+        Ok(())
     }
 
     /// Build decision policy
@@ -553,6 +576,7 @@ impl DecisionTreeEngine {
 // Financial math: exact float comparison validated against Excel/Gnumeric/R
 mod engine_tests {
     use super::*;
+    use crate::testing::on_two_mib;
 
     fn create_rnd_tree() -> DecisionTreeConfig {
         DecisionTreeConfig::new("R&D Investment")
@@ -904,7 +928,10 @@ mod engine_tests {
         let only_root = |result: NodeResult| BTreeMap::from([("root".to_string(), result)]);
         // `b` has no result: the path ends after the first step
         let mut path = Vec::new();
-        engine.trace_optimal_path(&only_root(root.clone()), &mut path);
+        assert_eq!(
+            engine.trace_optimal_path(&only_root(root.clone()), &mut path),
+            Ok(())
+        );
         assert_eq!(path, ["A → go"]);
         // A chance node's outcome without a result is left out
         let chance = NodeResult {
@@ -912,7 +939,10 @@ mod engine_tests {
             ..root
         };
         let mut path = Vec::new();
-        engine.trace_optimal_path(&only_root(chance.clone()), &mut path);
+        assert_eq!(
+            engine.trace_optimal_path(&only_root(chance.clone()), &mut path),
+            Ok(())
+        );
         assert_eq!(path, ["A → (await outcome)"]);
         // A decision without a choice adds nothing
         let undecided = NodeResult {
@@ -921,7 +951,10 @@ mod engine_tests {
             ..chance
         };
         let mut path = Vec::new();
-        engine.trace_optimal_path(&only_root(undecided), &mut path);
+        assert_eq!(
+            engine.trace_optimal_path(&only_root(undecided), &mut path),
+            Ok(())
+        );
         assert_eq!(path, Vec::<String>::new());
     }
 
@@ -961,16 +994,6 @@ mod engine_tests {
             .collect_outcomes(&root, &BTreeMap::new())
             .unwrap_err();
         assert_eq!(error, "Branch has neither value nor next node");
-    }
-
-    /// Runs `work` on a thread with the 2 MiB stack of the servers' workers:
-    /// true if it ended without a panic. A stack that overflows ends the
-    /// whole test process instead, which fails every test.
-    fn on_two_mib(work: fn()) -> bool {
-        std::thread::Builder::new()
-            .stack_size(2 * 1024 * 1024)
-            .spawn(work)
-            .is_ok_and(|thread| thread.join().is_ok())
     }
 
     /// A chain of `length` decision nodes: each can stop for 0 or go on to
@@ -1037,6 +1060,66 @@ mod engine_tests {
             assert_eq!(
                 DecisionTreeEngine::new(looped).err(),
                 Some("Cycle detected involving node 'n1'".to_string())
+            );
+        }));
+    }
+
+    /// A chain of `length` chance nodes, each certain to lead to the next,
+    /// the last paying 1.
+    fn chance_chain(length: usize) -> DecisionTreeConfig {
+        let on_to = |next: String| {
+            Node::chance("step")
+                .with_branch("on", Branch::continuation(&next).with_probability(1.0))
+        };
+        let mut config = DecisionTreeConfig::new("chain").with_root(on_to("n1".to_string()));
+        for i in 1..length - 1 {
+            config = config.with_node(&format!("n{i}"), on_to(format!("n{}", i + 1)));
+        }
+        config.with_node(
+            &format!("n{}", length - 1),
+            Node::chance("last").with_branch("end", Branch::terminal(1.0).with_probability(1.0)),
+        )
+    }
+
+    #[test]
+    fn chance_nodes_nested_1000_deep_are_written_and_one_deeper_is_refused() {
+        // The root is level 0: 1,001 nodes reach level 1,000
+        let result = DecisionTreeEngine::new(chance_chain(1_001))
+            .and_then(|engine| engine.analyze())
+            .map(|result| {
+                (
+                    result.optimal_path.len(),
+                    result.optimal_path[1].clone(),
+                    result.optimal_path[3].clone(),
+                )
+            });
+        assert_eq!(
+            result,
+            Ok((2_001, "  if on →".to_string(), "      if on →".to_string()))
+        );
+        let refused = DecisionTreeEngine::new(chance_chain(1_002))
+            .and_then(|engine| engine.analyze())
+            .err();
+        assert_eq!(
+            refused,
+            Some(
+                "Chance nodes are nested more than 1000 deep on the optimal path: each level \
+                 is written indented under the one above, so the text of a deeper tree is too \
+                 long to write"
+                    .to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn a_chain_of_100000_chance_nodes_is_refused_on_a_thread_of_2_mib() {
+        assert!(on_two_mib(|| {
+            let refused = DecisionTreeEngine::new(chance_chain(100_000))
+                .and_then(|engine| engine.analyze())
+                .err();
+            assert_eq!(
+                refused.map(|e| e.starts_with("Chance nodes are nested more than 1000")),
+                Some(true)
             );
         }));
     }
