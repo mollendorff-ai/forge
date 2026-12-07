@@ -189,6 +189,13 @@ backlog:
     how: "Where the import decides a formula is kept, read the cell's cached result: text means the formula is imported as that value and listed ('inputs.flag: imported as a value (the formula gives text, a scalar's formula gives a number): =IF(...)'), and a formula that reads it follows the same rule (len keeps its formula over a text it can no longer read, so it is imported as its value too)"
     acceptance: "The workbook above imports with flag, label and len as values and a list that names them, and forge calculate on the result passes; a test holds it"
     model: "Sonnet 5.5, medium: the import's decision, plus the formulas that read a text cell"
+  - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
+    title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
+    why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"
+    how: "A line in docs/SESSIONS.md under What CI checks: docs/FUNCTIONS.md is rewritten from forge functions (src/functions/definitions.rs) after each push to main; a change to it goes in the definitions, and prose about a function goes in docs/FEATURES.md. Optionally the generated header says so too (ci.yml's HEADER)"
+    acceptance: "docs/SESSIONS.md says it; if the header changes, the generated file carries it"
+    model: "Haiku 5.5, low: one line"
+
 
 done:
   - id: E-SIMULATE-NOTHING-TO-REPORT

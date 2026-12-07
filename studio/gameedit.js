@@ -4,6 +4,8 @@
 // when Forge accepts it, and Forge's refusal is shown as it words it.
 
 import { esc } from "./text.js";
+import { refusalHtml } from "./refusal.js";
+import { isCard } from "./edit.js";
 
 // The nine habits a tournament's player can play (the schema's `plays`)
 export const HABITS = ["always_cooperate", "always_defect", "tit_for_tat", "suspicious_tit_for_tat", "tit_for_two_tats", "grim_trigger", "win_stay_lose_shift", "generous_tit_for_tat", "random"];
@@ -91,7 +93,7 @@ export function listenGameEdits(view, edit) {
     const msg = pick.closest("[data-game]").querySelector("[data-gmsg]");
     pick.disabled = true;
     const why = await edit([{ op: "set_habit", path: pick.dataset.habitpath, plays: pick.value }]);
-    if (why) { msg.hidden = false; msg.textContent = why; pick.value = pick.dataset.was; pick.disabled = false; }
+    if (why) { msg.hidden = false; msg.innerHTML = refusalHtml(why, null, isCard); pick.value = pick.dataset.was; pick.disabled = false; }
   });
   view.addEventListener("click", async (e) => {
     const cell = e.target.closest("[data-cellpath]");
@@ -101,8 +103,9 @@ export function listenGameEdits(view, edit) {
     if (form && e.target.closest("[data-cellsave]")) {
       const msg = form.querySelector("[data-cellmsg]"), save = e.target.closest("[data-cellsave]");
       const { change, why } = cellChange(form.dataset.cellform, form.querySelector("[data-cellinput]").value);
+      // `why` is the page's own (no number typed); Forge's refusal is reshaped
       const refused = why ?? (save.disabled = true, await edit([change]));
-      if (refused) { msg.hidden = false; msg.textContent = refused; save.disabled = false; }
+      if (refused) { msg.hidden = false; if (why) msg.textContent = why; else msg.innerHTML = refusalHtml(refused, null, isCard); save.disabled = false; }
       return;
     }
     const button = e.target.closest("[data-gop]");
@@ -110,6 +113,6 @@ export function listenGameEdits(view, edit) {
     const box = button.closest("[data-gedit]"), msg = box.querySelector("[data-gmsg]");
     button.disabled = true;
     const why = await edit([changeOf(box.dataset.gedit, button.dataset.gop, button.closest("[data-grow]"))]);
-    if (why) { msg.hidden = false; msg.textContent = why; button.disabled = false; }
+    if (why) { msg.hidden = false; msg.innerHTML = refusalHtml(why, null, isCard); button.disabled = false; }
   });
 }
