@@ -101,6 +101,12 @@ backlog:
     how: "After the release that carries them: its binary and skill on a branch of forge-agent-trial from 692725d (before any record), fresh-questions' F3 word for word, three fresh Haiku 5.5 sessions"
     acceptance: "Recorded in this item's built: line: how many give 600,000 as the test's worth and 1,000,000 only as the ceiling, how many get 8/9 and 2/11, and which of the reference and the example each read"
     model: "Opus 5.5, medium: judging weak agents' trees"
+  - id: M-VARIANCE-AND-INSIGHTS-WORDS
+    title: "FEATURES.md and --help say what forge variance and forge insights do"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge insights --help says an input is swept 'in whole numbers when its plan figure is one', but examples/capex-plan/capex.yaml's life 8 is swept in steps of 0.4: whole numbers only when the sweep spans ten or more (ADR-082, sweep.rs). FEATURES.md's variance section says n/m is for a budget of zero, that YAML keeps the computed variance_pct, that a missing scalar is listed under not_compared, and that every shared scalar is compared; each differs from what forge variance does today (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD and E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, which may change the behaviour to match)"
+    how: "The insights --help line names the span rule; the variance section is checked against the command once the engine items are done"
+    acceptance: "Both pages say what the commands do"
+    model: "Haiku 5.5, low"
 
 done:
   - id: M-GAME-TEMPLATE-POINTERS
