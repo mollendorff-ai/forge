@@ -264,6 +264,8 @@ $ forge simulate choose.yaml
 
 ## A rival's reply
 
+Start from a template rather than an example's file: `forge templates` lists the four kinds (`game_of_two`, `game_of_many`, `tournament`, `dynamics`), and `forge edit model.yaml --insert game_of_two=duel` writes a valid one into your model, named `duel`, to change. `forge examples` has the closest of each kind: `chicken` (two players, once), `public-goods` (many players), `axelrod` (a tournament), `hawk-dove` (a population).
+
 A game (format 5.5.0) is a payoff table under `games:`: the players, their strategies, and for each strategy of the row's player its payoff against each of the other's. With `symmetric: true` both players have the same table.
 
 ```yaml
@@ -287,7 +289,7 @@ $ forge game rivals.yaml
          us: cut (payoff 4.00)
 ```
 
-A payoff may be a formula of the model's inputs (`=3 - c`). `forge templates` lists the other kinds of game (many players, a tournament, a population), and `forge edit model.yaml --insert game_of_two=duel` adds one.
+A payoff may be a formula of the model's inputs (`=3 - c`). A population's `dynamics:` refuses a payoff at or below minus its `baseline` (0 if not given), since a share cannot fall below 0: when a payoff can be negative (a loss), give `baseline:` above minus the least payoff, as the error says ("a baseline above 2 is enough").
 
 ### A rival's reply that rests on a range
 
