@@ -59,7 +59,7 @@ scalars:
 | MC.Triangular | Expert estimates (min/likely/max) | Project costs, timelines |
 | MC.PERT | Smoother expert estimates | Duration estimates |
 | MC.Uniform | Complete ignorance within bounds | Exchange rates |
-| MC.Lognormal | Non-negative, right-skewed; the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm` and Excel's `LOGNORM.INV` have them | Revenue, asset prices |
+| MC.Lognormal | Non-negative, right-skewed | Revenue, asset prices |
 | MC.Discrete | Specific scenarios with probabilities | Market states |
 
 ---

@@ -1077,7 +1077,7 @@ mod tests {
         let message = engine.parse_distributions_from_model(&model).unwrap_err();
         assert_eq!(message, "m.x: MC.PERT max must be a finite number, not inf");
     }
-    /// The conversion docs/FUNCTIONS.md and the skill give (M-LOGNORMAL-DOCS):
+    /// The conversion from a median and a spread (M-LOGNORMAL-DOCS):
     /// for a median m and a spread v, `MC.Lognormal(m * SQRT(1 + v^2), that * v)`
     /// has median m and the coefficient of variation v; and R's meanlog and
     /// sdlog of 4.6 and 0.47 are a mean of 111.1 and a sd of 55.2

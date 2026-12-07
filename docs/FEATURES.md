@@ -568,7 +568,7 @@ The price barely drives profit: a higher price brings fewer units (the correlati
 | `MC.Triangular(min, mode, max)` | minimum, most likely, maximum | Three-point estimates |
 | `MC.Uniform(min, max)` | minimum, maximum | Anything in a range, equally likely |
 | `MC.PERT(min, mode, max)` | minimum, most likely, maximum | Three-point estimates, smoother than triangular |
-| `MC.Lognormal(mean, std_dev)` | the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm` and Excel's `LOGNORM.INV` have them | Prices and values that cannot go negative |
+| `MC.Lognormal(mean, std_dev)` | mean, standard deviation | Prices and values that cannot go negative |
 | `MC.Discrete({values}, {probabilities})` | two array constants, a row `{0, 0.3}` or a column `{0; 0.3}` | A few specific outcomes: `MC.Discrete({0, 0.3}, {0.9, 0.1})` is 0 nine times in ten and 0.3 the tenth |
 
 Every argument is a finite number: `inf`, `NaN` and a literal too large for a number (`1E+400`) are refused with the scalar and the argument named, and so is a distribution whose `max - min` or whose draws would overflow (`MC.Normal(0, 1E+308)`).
