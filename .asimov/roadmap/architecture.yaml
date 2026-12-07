@@ -17,6 +17,12 @@ backlog:
     acceptance: "No page says the engine walks a tree by recursion, or names E-DEEP-TREE-STACK as open; architecture_docs.rs passes"
     model: "Haiku 5.5, low: two pages' rows"
 done:
+  - id: A-ADR-074-EDIT-GATE
+    title: "ADR-074 names the function that gates Studio's edits"
+    why: "Found 2026-12-07 reading studio/app.js for A-STUDIO-REFUSALS: ADR-074 section 6 says Studio's edit gate is `check` in app.js, which does not exist; the call to validate with expectations: false is in applyEditor"
+    acceptance: "ADR-074 names applyEditor; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one word"
+    built: "2026-12-07: ADR-074 section 6 names applyEditor, the function that calls validate with expectations: false before an edit is kept"
   - id: A-REPO-CHECKS-LISTED
     title: "Page 07's table of validation/repo's checks names every module"
     why: "Found 2026-12-07 adding risks.rs: page 07's table of what validation/repo checks is kept by hand, and nothing fails when a module is left out. wasm_tools.rs (forge-wasm's README has a row for each tool) was missing"
