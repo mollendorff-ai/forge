@@ -86,6 +86,24 @@ backlog:
     how: "Try one lever at a time, each with one round of the five fresh questions on Haiku 5.5 (branch from the commit before any record, docs/SESSIONS.md): the skill's description, naming the kinds it missed (a choice then chance, a rival, a range); a first screen of the skill that says what the answer must end with; the MCP server's instructions (features lane: file it there if that is the lever). Record each round beside the earlier ones"
     acceptance: "Rounds recorded in this item; a lever kept only if it raises the skill's loading or step 6 above the first round's (three of five, none) in a round of five, and held by skill.rs; or a written decision that Haiku is not a target worth more rounds"
     model: "Opus 5.5, medium: designing each lever and judging weak agents' runs"
+  - id: M-LOGNORMAL-DOCS
+    title: "Every page that names MC.Lognormal says which mean and sd it takes, and how to convert from R's and Excel's"
+    why: "Found 2026-12-07: MC.Lognormal(mean, std_dev) takes the value's own mean and standard deviation (checked against scipy: Lognormal(100, 50) draws mean 100.18, sd 50.07). docs/FEATURES.md:571 ('mean, standard deviation'), docs/FUNCTIONS.md:212, docs/FPA-PREDICTION-METHODS.md:58, docs/MCP.md:351 and skills/forge-modelling/references/yaml.md:151 name it without saying whether it is the value's or the logarithm's, and R's rlnorm and Excel's LOGNORM.INV take the logarithm's. A reader or agent from either writes MC.Lognormal(4.6, 0.47) and gets values near 4.6 with no error (features lane: F-LOGNORMAL-LOG-PARAMETERS-WARNING)"
+    how: "'the mean and standard deviation of the value itself, not of its logarithm as R's rlnorm and Excel's LOGNORM.INV have them' in each page's row, and the conversion once, in FUNCTIONS.md and the skill: for a median m and a coefficient of variation v the arguments are m * sqrt(1 + v^2) and that times v. forge functions' description line says the same"
+    acceptance: "Each of the five pages and forge functions say it; the conversion is run by a command on a page (validation/repo runs the guide's blocks) or asserted in a test; the skill test passes"
+    model: "Sonnet 5.5, low: five sentences and a check"
+  - id: M-FRESH-TRIAL-GAMES-DECISION
+    title: "A trial of fresh agents on a game, a decision: section and a model in included files, with the release as it is"
+    why: "Found 2026-12-07: a session that wrote a rival's game and a decision: model from nothing found the syntax by reading examples (the games' tournament and dynamics keys are not in the schema summary; F-SCHEMA-SUMMARY-KEYS, M-GAME-TEMPLATE-POINTERS), and the trials so far (docs/SESSIONS.md, the fresh-questions branch) ask questions that examples/questions/ answers, or that need no game"
+    how: "Three questions on fresh-questions/ that no example answers: a rival's reply to a price cut with a repeated game (a tournament and the continuation that holds a cooperation); a choice between three options with a decision: section and what to find out first; an uncertain model split over _includes. Each run by a fresh agent (Sonnet 5.5, medium) with the release's binary and the skill, nothing else; record where it reaches for a template or an example, the syntax it gets wrong at first, and whether its conclusion matches the figures it printed (the session's own slip: a summary of a payoff table that its numbers contradicted, found only because a conclusion written as a formula said otherwise)"
+    acceptance: "Three trial reports, each friction either fixed or filed; the questions are in the trial repository's fresh-questions folder"
+    model: "Sonnet 5.5, medium for the trials; Opus 5.5, high to choose the questions"
+  - id: M-VERIFY-REPORTED-FIGURES
+    title: "A documented way to check any reported figure without Forge, from the draws file"
+    why: "Found 2026-12-07: forge simulate --draws writes the draws and VALIDATION.md says the analytics are checked against R, but no page tells a user or an agent how to recompute a figure it reported (a mean, P(profit > 0), an expected shortfall) from the draws in Python or R, which is the check the README's agent prompt asks for with 'recompute them from the inputs'"
+    how: "A short page or section in docs/guide/ai.md (and the skill's rules): forge simulate model.yaml -o out.json --draws draws.csv, then four lines of Python and four of R that recompute the mean, a percentile, a threshold's probability and the expected shortfall from the CSV, with the quantile definition the percentiles use; validation/repo runs the commands, and the Python or R is in a block the page's check runs or a test asserts"
+    acceptance: "A reader or agent recomputes P(profit > 0) and the 5% expected shortfall of examples/bagel/bagel_simulate.yaml from the draws and gets the printed 34.76% and -91,760.43; the page's check runs it"
+    model: "Sonnet 5.5, medium"
 
 done:
   - id: M-SKILL-STORE-RESULTS
