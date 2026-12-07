@@ -466,6 +466,57 @@ mod tests {
         assert!(help.contains("other branches share what is left"), "{help}");
     }
 
+    /// `MC.Lognormal` takes the value's own mean and standard deviation, and
+    /// R's `rlnorm` and Excel's `LOGNORM.INV` the logarithm's: the pages'
+    /// conversion is the formulas they give, and Forge draws what they say
+    /// (M-LOGNORMAL-DOCS).
+    #[test]
+    fn the_lognormal_conversion_the_pages_give_is_what_forge_draws() {
+        let (mu, sigma): (f64, f64) = (4.6, 0.47);
+        let mean = (sigma.mul_add(sigma / 2.0, mu)).exp();
+        let sd = mean * (sigma * sigma).exp_m1().sqrt();
+        assert_eq!(
+            format!("{mean:.2} {sd:.2} {:.2}", mu.exp()),
+            "111.10 55.24 99.48"
+        );
+        let (median, v): (f64, f64) = (100.0, 0.5);
+        let from_median = median * v.mul_add(v, 1.0).sqrt();
+        assert_eq!(
+            format!("{from_median:.2} {:.2}", from_median * v),
+            "111.80 55.90"
+        );
+        for page in [YAML_REFERENCE, "docs/FUNCTIONS.md"] {
+            let doc = crate::read(page);
+            assert!(doc.contains("`MC.Lognormal(111.1, 55.24)`"), "{page}");
+            assert!(doc.contains("logarithm"), "{page}");
+        }
+        assert!(crate::read("docs/FUNCTIONS.md").contains("`MC.Lognormal(111.8, 55.9)`"));
+        for page in [
+            "docs/FEATURES.md",
+            "docs/FPA-PREDICTION-METHODS.md",
+            "docs/MCP.md",
+        ] {
+            let doc = crate::read(page);
+            let row = doc
+                .lines()
+                .find(|l| l.contains("Lognormal"))
+                .unwrap_or_default();
+            assert!(
+                row.contains("not") && row.contains("logarithm"),
+                "{page}: {row}"
+            );
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        std::fs::write(
+            dir.path().join("price.yaml"),
+            "_forge_version: \"5.1.0\"\nr:\n  price: {formula: \"=MC.Lognormal(111.1, 55.24)\", value: 100}\nmonte_carlo:\n  iterations: 50000\n  seed: 7\n  outputs:\n    - variable: r.price\n",
+        )
+        .expect("a model");
+        let out = crate::forge_in(dir.path(), &["simulate", "price.yaml"]).printed();
+        assert!(out.contains("Mean:      111.10"), "{out}");
+        assert!(out.contains("Median:    99.48"), "{out}");
+    }
+
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the
     /// reference named the function and not how its lists are written: the
     /// reference's own `MC.Discrete` is a model Forge accepts, and the same
