@@ -113,12 +113,12 @@ For the five own endpoints, a model that fails to validate, calculate, export or
 | `403` | the guard: a `Host` header that does not name this machine, when listening on loopback | `{"error": "Host header must name this machine"}` |
 | `401` | the guard: a token is configured and the request to `/api/` has none, or another | `{"error": "Missing or invalid API token"}`, with `WWW-Authenticate: Bearer` |
 | `415`, `400`, `422` | axum's `Json`: no `Content-Type: application/json`, JSON that does not parse, JSON that is not the request's shape | axum's message, as text |
-| `413` | axum's default body limit, 2 MB, on every endpoint that reads a body (`Json` and the tools' `Bytes` alike) | axum's message, as text |
+| `413` | axum's default body limit, 2 MB, on every endpoint that reads a body (`Json` and the tools' `Bytes` alike); `too_large` in `src/api/server.rs` answers it | `{"success": false, "error": "The body is over 2 MB: send a smaller model, or its file_path"}` |
 | `404`, `405` | axum's router: no such path, or not its method | empty |
 
 A request that panics, at any endpoint, ends alone and the server goes on serving (ADR-089): tower-http's `CatchPanicLayer`, the outermost layer of `build_router` but CORS (`serve_until` adds the request log, `TraceLayer`, outside both), answers **`500`** with the envelope, `success: false` and `error` that says the request stopped on a bug in Forge, with the panic's message and where to report it (`stopped` in `src/api/server.rs`). A tool runs on a blocking thread (`off_thread` in `src/api/tools.rs`), and its panic is resumed on the request's task, so the layer reads the panic's own message.
 
-No request has a time limit, and one whose client has gone still runs to its end. The five endpoints of their own (validate, calculate, audit, export, import) run their core on the runtime's worker threads, not a blocking thread, so as many slow calculations as the machine has cores hold up every other request (F-SERVE-SLOW-ENDPOINTS); [13](13-LIMITS.md#limits-of-the-ways-in) has the sizes and times of each way in.
+No request has a time limit, and one whose client has gone still runs to its end. The five endpoints of their own (validate, calculate, audit, export, import) run their core on a blocking thread, as a tool does (`off_response` in `src/api/tools.rs`), so a slow calculation holds none of the runtime's worker threads and `/health` answers while it runs; [13](13-LIMITS.md#limits-of-the-ways-in) has the sizes and times of each way in.
 
 ## The OpenAPI document
 
