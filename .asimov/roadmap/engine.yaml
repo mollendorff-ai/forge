@@ -225,6 +225,13 @@ backlog:
     how: "Name the input and the end; refuse or warn on a formula as goal-seek does; #DIV/0! for a rate of -1; no empty description"
     acceptance: "Each case answers plainly; tests of each"
     model: "Sonnet 5.5, low"
+  - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
+    title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
+    why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"
+    how: "A line in docs/SESSIONS.md under What CI checks: docs/FUNCTIONS.md is rewritten from forge functions (src/functions/definitions.rs) after each push to main; a change to it goes in the definitions, and prose about a function goes in docs/FEATURES.md. Optionally the generated header says so too (ci.yml's HEADER)"
+    acceptance: "docs/SESSIONS.md says it; if the header changes, the generated file carries it"
+    model: "Haiku 5.5, low: one line"
+
 
 done:
   - id: E-SIMULATE-NOTHING-TO-REPORT
