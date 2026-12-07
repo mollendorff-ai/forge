@@ -371,6 +371,25 @@ mod tests {
         assert!(description.chars().count() <= 1024);
     }
 
+    /// No Haiku 5.5 run of twenty did step 6; with the skill's first screen
+    /// saying what an answer ends with, each run that loaded the skill ended
+    /// with the model, the validate verdict and a check (M-HAIKU-LOADS-SKILL)
+    #[test]
+    fn the_first_screen_says_what_an_answer_ends_with() {
+        let doc = crate::read(SKILL);
+        let first = doc.split("## 1. Get Forge").next().unwrap_or_default();
+        for said in [
+            "An answer is finished only by step 6",
+            "the model file in full",
+            "what `forge validate` said",
+            "the result you checked another way",
+            "with the command that gave it",
+        ] {
+            assert!(first.contains(said), "{said}");
+        }
+        assert!(doc.contains("## 6. Finish"));
+    }
+
     /// Haiku 5.5 left these out of its models (M-AGENT-WEAK-MODEL): step 2
     /// names each before it offers the starter.
     #[test]

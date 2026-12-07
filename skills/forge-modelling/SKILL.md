@@ -11,6 +11,8 @@ metadata:
 
 You write the model; Forge does the arithmetic. Never work out a result yourself and type it into the file, and never report a result Forge did not calculate (your own working is a check of it, step 5, not a replacement).
 
+An answer is finished only by step 6, and a figure is not the end: it ends with the model file in full, what `forge validate` said, the result you checked another way, and each figure as a link to its result or with the command that gave it. Without them the user has numbers no one can check or run again.
+
 ## 1. Get Forge
 
 If the `forge_*` tools are in your tool list (the MCP server), use them and skip the install: the table in [With the MCP tools](#with-the-mcp-tools) gives the tool for each command below.
