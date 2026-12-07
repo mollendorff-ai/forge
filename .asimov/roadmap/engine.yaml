@@ -153,6 +153,24 @@ backlog:
     how: "As guide.rs does for docs/guide/: each forge command in a fenced block, run in a copy of examples/, its yaml block written first when the page gives one, and each printed line (after '...' or 'trimmed') found in the output. A post's command and output share one block"
     acceptance: "validation/repo fails on a stale printed line in EXAMPLES.md or a post, with the page and line; it passes once M-STALE-PRINTED-OUTPUT is done"
     model: "Sonnet 5.5, medium: guide.rs is the pattern"
+  - id: E-DECISION-TREE-INPUT-CHECKS
+    title: "forge decision-tree refuses a probability outside 0 to 1 and a branch with both value: and next:, and names an unnamed node by its id"
+    why: "Found 2026-12-07 by an investigator session solving trees by hand (v10.0.0-rc.43). Forge's roll-back matches the hand figures on a tree of decision, chance, decision, chance with costs on both kinds of branch (20.00 at the root, 'a' 9.00, d2's expand 55.00 against stop 50.00), --vary c1.hi switches at 58.33% (35/60 by hand), a node shared by two branches rolls back to 63.00 as by hand, and ties are flagged. But: (1) a chance node with probabilities -0.4 and 1.4 is accepted because they sum to 1 (src/decision_trees/config.rs checks the sum only), and rolled back to -39.00; (2) a branch with value: 1000 and next: c1 is valued 990 (1000 less its cost) and its subtree silently dropped (engine.rs, evaluate_branch: value wins over next); (3) a node with no name: prints 'Chance node '' probabilities must sum to 1.0' and an optimal path of '→  → (await outcome)', where its id (c1) would say which"
+    how: "validate refuses a probability below 0 or above 1 ('c1.lo: a probability is between 0 and 1, not 1.4') and a branch with both value: and next: ('a: give value: for an end or next: for a node, not both'); messages and the path fall back to the node's id. A test of each, in the command and forge_decision_tree"
+    acceptance: "The three cases above are refused or named by id; tests hold them"
+    model: "Sonnet 5.5, low: two checks and a fallback name"
+  - id: E-EMPTY-COLUMN-MESSAGE
+    title: "An empty table column gets a message that says it is empty"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43): a column written a: [] is refused with ''t.a' mixes : a column's values must all be numbers, all text, ...' (src/parser/schema_errors.rs:445), the list of kinds it mixes being empty"
+    how: "An empty column: ''t.a' has no values: give it one per row, as [1, 2, 3]'"
+    acceptance: "t: {a: []} gets that message in calculate and validate; a test holds it"
+    model: "Sonnet 5.5, low: one message"
+  - id: E-EXAMPLES-IN-LIBREOFFICE
+    title: "Every example that calculates is exported and recalculated in LibreOffice in the Validation workflow"
+    why: "Found 2026-12-07 by an investigator session: the Gnumeric suite checks each function case by case, and the Excel round trip in src/cli/commands/excel_io/mod.rs reads the workbook back with Forge, but no check has another engine calculate a whole example (cross-sheet references, an included file's sheet, array formulas over tables). Done by hand: the 56 of 73 examples that forge calculate takes (the others are uncertain or analysis-only) were exported, every cached value stripped from the formula cells, and recalculated by LibreOffice 26.2 with recalculation on load; all 4,893 scalars and table cells equal Forge's to 1e-9 (dates compared as dates). The tornado and scenarios of examples/acquisition/deal.yaml were also recomputed by setting each input in the workbook: every low, high and swing equal to the cent, and the probability-weighted value created 139.49 against Forge's 139"
+    how: "A job in validation.yml (LibreOffice from noble-backports is already installed there for the Gnumeric suite): for each example, forge calculate (JSON) and forge export, strip the <v> of formula cells, soffice --convert-to xlsx with the OOXMLRecalcMode profile of validation/gnumeric/src/engine.rs, compare every named cell. Optionally the tornado of each example with tornado: by editing the workbook"
+    acceptance: "The job passes on main and fails on a deliberately wrong export (a formula's reference shifted by a row)"
+    model: "Sonnet 5.5, medium: a runner modelled on the Gnumeric suite's"
 
 done:
   - id: E-SESSIONS-STUDIO-LIMIT
