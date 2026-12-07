@@ -10,6 +10,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.44'></a>
+## [10.0.0-rc.44] - 2026-12-07
+
+Four wrong or silent answers fixed: `forge real-options` refuses switch and compound options instead of printing a value no input gives (a compound was named the best option at more than twice the most it could be worth), the bootstrap's percentile statistic interpolates as `PERCENTILE()` does, goal-seek and break-even keep to the bounds they are given, and `forge simulate` says when a model has nothing to simulate or report. The two weeks of `docs/STABILITY.md` start again from this candidate.
+
+### Added
+
+- **A check holds the register of known risks to the roadmaps.** `validation/repo` fails when an open risk in `docs/architecture/16-RISKS.md` names a roadmap item that does not exist, or one that is done while the risk is still listed as open.
+
+- **Forge Studio starts a model of your own.** New model, on the welcome card and on Files, asks for a group and its first input, opens the model and leaves Add open on the group for the next one.
+
+### Changed
+
+- **The architecture pages name Studio's refusals and its chance form.** Page 06 and ADR-087 name `studio/refusal.js`, which says a refused change in Forge's words, and `studio/chance.js`, which asks how likely a result is to pass a figure; page 15's Studio path says what a refusal shows.
+
+- **Five roadmap items from checking Forge's answers by hand.** The bootstrap's percentile statistic is a nearest rank where every other percentile in Forge interpolates; goal-seek and break-even answer outside the `--min` and `--max` they are given without saying so; `forge simulate` reports success when a model has nothing to simulate; and four printed outputs in `docs/EXAMPLES.md` and the posts are stale, with a check to keep them current. Expected shortfall, percentiles and the probability seek matched their exact values on a skewed output.
+
+- **Two roadmap items on switch and compound real options.** Compared with QuantLib, a compound option printed a value more than twice the most it could be worth and was named the best option, and a switch option's value depends on no input describing the switch: the engine lane is to stop printing them, and the features lane to give them the inputs a valuation needs. Defer, expand and abandon matched.
+
+- **Five roadmap items from a second round of checking Forge's answers.** Decision trees accept probabilities outside 0 to 1 and drop the subtree of a branch that has both `value:` and `next:`; an empty table column gets a garbled message; a value of information the runs cannot tell from zero is printed as 0; `IFERROR` cannot catch an error in another cell as a spreadsheet does; and a check is to run every example in LibreOffice. The value of information, the Excel export of 56 examples, a tornado and scenarios all matched an outside calculation.
+
+- **Six roadmap items from a third round of checking Forge's answers.** A workbook in the 1904 date system imports with every date four years and a day early; a column whose last cells are empty imports short, so the model fails `forge validate`; a scalar with no value is called an unknown name; `forge bayesian` prints a posterior of zeros for evidence that cannot happen; a YAML file Forge writes leaves `yes` and `no` unquoted, which older YAML readers take as booleans; and the games suite judges stability wrongly at a tie, so some weekly seeds would fail with no fault in Forge. Games against Gambit beyond the suite's draws, Bayesian networks solved exactly, and Studio against the native build on every uncertain example all matched.
+
+- **Eleven roadmap items from a review of Forge's checks and first-user paths.** Samplers, exact Bayesian answers, real options against QuantLib and risk metrics against R (engine lane); a warning and a documentation fix for `MC.Lognormal`, which takes the value's own mean and standard deviation where R and Excel take the logarithm's; an exponential distribution; assumptions listed by `forge audit`; a trial of games and decisions with fresh agents; and a page on checking a reported figure without Forge.
+
+- **Forge Studio says what a person needs, not the command that does it.** Analyze's headings are the questions (break-even, what drives it, how likely) and none starts with "Forge"; the command is named in each heading's help. A result that does not vary shows no range, and making an input uncertain keeps its card where its line is.
+
+- **Two roadmap items for writing a game.** `forge schema --summary` is filed to show a game's tournament and dynamics keys (features lane), and the skill and the guide are filed to send a reader to `forge templates` first (manual lane).
+
+- **The pages that name `MC.Lognormal` say which mean and standard deviation it takes.** They are the value's own, not its logarithm's as R's `rlnorm` and Excel's `LOGNORM.INV` have them, so `MC.Lognormal(4.6, 0.47)` copied from R draws values near 4.6. `docs/FUNCTIONS.md` and the forge-modelling skill's YAML reference give the conversion: R's `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`. `docs/FUNCTIONS.md` also converts from a median and a coefficient of variation.
+
+- **`forge functions` says `MC.Lognormal` takes the value's own mean and standard deviation, not its logarithm's**, and so does the function list in `docs/FUNCTIONS.md`, which CI writes from it. The conversion from R's or Excel's parameters and from a median moved to `docs/FEATURES.md`, beside the distributions: CI's regeneration of `docs/FUNCTIONS.md` had deleted it, and `main`'s repository checks failed.
+
+- **The forge-modelling skill's last step asks only for what Forge can fill in.** It asked for every number of an answer as a link to its result, but a link names a model's result at plan or in a scenario, not a simulation's chance, a break-even or a decision tree's value. It now asks for `?plan` links to the results of a model with `MC.` inputs, says how to send the answer to `forge_calculate` (its file as `file_path`, or its text as `markdown`, never both), and has the agent type what a link cannot name, with the command that gave it. Step 3 says that a model's file holds its results only after `forge_calculate` with `file_path` and without `dry_run`, and that a model with `MC.` inputs keeps none.
+
+- **The forge-modelling skill's description says to read it before the first `forge_*` tool call**, and what the tools alone leave out (the chance across a range, the rival's reply, a choice made after a test). Over two rounds of five fresh questions, Haiku 5.5 loaded the skill in eight runs of ten, where it had loaded it in five of ten.
+- **The skill's first screen says what an answer ends with**: the model file in full, what `forge validate` said, a result checked another way, and each figure as a link or with the command that gave it. Each Haiku 5.5 run that loaded the skill then ended its answer so, where none of twenty had.
+
+- **The forge-modelling skill's YAML reference tells a test's worth from what knowing for certain is worth.** A new section, "A test that can be wrong", says that a test, survey or pilot is a chance node of the decision tree, gives Bayes' rule for the chances after each result (never the test's accuracy itself), and says that its worth is the tree's value with the test free less the best choice without it. What a test that is never wrong would be worth is the most any test could be worth, not the test's own worth. The reference's table has a row for the question, and `forge examples decision-tree`, which agents read more often than the reference, says the same in a few lines.
+
+- **The decision-tree example says how to write a later choice.** `forge examples decision-tree`, which agents read through `forge_examples`, now says that every choice is a decision node, a later offer included (accept and refuse, never a `value:` on the chance branch, which takes the offer even when refusing pays), and that `--vary node.branch` shares what is left among the node's other branches. `forge decision-tree --help` and the forge-modelling skill's YAML reference say the latter too.
+
+- **Three roadmap items from today's Haiku 5.5 trial rounds.** The MCP server's instructions are to point to the forge-modelling skill, which the runs without it missed. The yaml reference is to tell a test's worth (600,000 on the test-market question) from what knowing for certain is worth (1,000,000), which both rounds confused. And a choice for the maintainer: whether a decision tree should work out the chances after a test itself, which every run did by hand.
+
+### Fixed
+
+- **`forge bootstrap` with `statistic: percentile` interpolates, as `PERCENTILE()`, `forge simulate` and R do.** It took the nearest rank: on the data 1 to 10 the 85th percentile was 9, not 8.65, and on the six returns of the command's own `--help` the 90th was 0.12, the largest, not 0.10. Every resample was read the same way, so the intervals move too. A spec of the percentile statistic now compares it with R's `boot` in the Validation workflow.
+
+- **`forge goal-seek` and `forge break-even` keep to the `--min` and `--max` they are given.** The search widened the range up to 1,000 times even when the user set it, so a price said to lie between 100 and 200 was answered 15.00, "within tolerance", with nothing said; `forge_goal_seek` and `forge_break_even` did the same. Now an end that is given stays where it is, and when the output does not cross the target inside the range the error says so, with the output at each end. Without bounds the search widens as before, and with one bound it widens only the other end, from the right side of the one given.
+- **A formula given as `--vary` is refused, naming the inputs it reads.** Varying `result.profit` used to end in "does not cross the target value", which did not say why.
+
+- **`forge real-options` refuses a `switch` or `compound` option instead of printing a value no reading of its inputs gives.** A compound option was valued as half an expansion plus a one-year wait at half the cost, and a switch as the larger of an expansion by 1.2 and a contraction to 0.8, whatever the file said: on a 12M project a compound of exercise cost 10M was printed as adding 8,851,290 and named the best option, where the right to build the whole project for 10M at any time is worth 3,659,235 (QuantLib). Neither has the inputs a valuation needs (each stage's cost and date; what the project switches to), so the command, its MCP tool and Forge Studio now stop with a message that says so and names what to write instead: a decision tree, or the options valued apart. Each option's rule of thumb is now always printed, and `optimal_trigger` is always in the JSON.
+
+- **`forge simulate` says when a model has nothing to simulate or nothing to report.** A model with no `MC.` input, or with no `monte_carlo:` outputs, ran 10,000 times and printed "Simulation complete" over no figures, and `forge_simulate` answered `outputs: {}` with no error. Now the first is refused because every run would give the same figures, with an uncertain input written out to copy; the second is refused with the `monte_carlo: outputs:` section to add and the model's results to choose from. A model with a `decision:` section, or a scenario that sets the uncertain inputs, still runs.
+
+- **`forge_calculate` given `content` answers `file_updated: false`.** It used to answer `true`, though no file is written: the calculated model is in `calculated_content`. Two agents read `true` and saved no model file.
+
 <a id='changelog-10.0.0-rc.43'></a>
 ## [10.0.0-rc.43] - 2026-12-07
 

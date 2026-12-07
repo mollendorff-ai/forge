@@ -103,6 +103,12 @@ backlog:
     how: "The description: 'vary (node.branch): the chance at which each choice changes; the node's other branches share what is left'. The output's line, for a node of two branches: 'Varying verdict.win (now 60.0%; verdict.lose is the rest):', and for more, 'the other branches share the rest'. Then git grep 'Varying ' in docs/ and skills/ for quoted output (the reference's offer.yaml block, held by skill.rs) and tell the manual lane"
     acceptance: "Both say it, held by tests; the tool list stays under its ceiling"
     model: "Sonnet 5.5, low: a description and a printed line"
+  - id: F-TREE-VARY-VALUES
+    title: "forge decision-tree --vary gives the expected values on each side of a switch"
+    why: "Found 2026-12-07 by an investigator session that checked 11 switch points on 10 trees against the exact algebra (all agree to 15 digits): the vary result gives only at, below and above, so a reader who wants how much the choice is worth either side reruns the tree with the probabilities changed by hand; a tie region also hides a change of policy (ADR-084 documents it, and the output does not)"
+    how: "Each switch carries the decision's value at it and the two options' values a step either side; a tie region is printed as one"
+    acceptance: "The JSON and the printed table carry the values; a test on a tree with a tie"
+    model: "Sonnet 5.5, medium"
 
 done:
   - id: F-STUDIO-NEW-MODEL
