@@ -349,6 +349,47 @@ mod tests {
         assert!(crate::read(SKILL).contains("(references/yaml.md)"));
     }
 
+    /// Haiku 5.5 loaded the skill in two or three runs of five and went to
+    /// the tools alone in the others; with its description saying to read it
+    /// before the first tool, and what the tools alone leave out, it loaded
+    /// it in five of five (M-HAIKU-LOADS-SKILL)
+    #[test]
+    fn the_description_says_to_read_the_skill_before_the_first_tool() {
+        let doc = crate::read(SKILL);
+        let front = split(&doc).map(|(front, _)| front).unwrap_or_default();
+        let description = front
+            .lines()
+            .find_map(|line| line.strip_prefix("description: "))
+            .unwrap_or_default();
+        for said in [
+            "Read it before the first forge_* tool call",
+            "the chance across a range, the rival's reply, a choice made after a test",
+            "how many sales a day to break even",
+        ] {
+            assert!(description.contains(said), "{said}");
+        }
+        assert!(description.chars().count() <= 1024);
+    }
+
+    /// No Haiku 5.5 run of twenty did step 6; with the skill's first screen
+    /// saying what an answer ends with, each run that loaded the skill ended
+    /// with the model, the validate verdict and a check (M-HAIKU-LOADS-SKILL)
+    #[test]
+    fn the_first_screen_says_what_an_answer_ends_with() {
+        let doc = crate::read(SKILL);
+        let first = doc.split("## 1. Get Forge").next().unwrap_or_default();
+        for said in [
+            "An answer is finished only by step 6",
+            "the model file in full",
+            "what `forge validate` said",
+            "the result you checked another way",
+            "with the command that gave it",
+        ] {
+            assert!(first.contains(said), "{said}");
+        }
+        assert!(doc.contains("## 6. Finish"));
+    }
+
     /// Haiku 5.5 left these out of its models (M-AGENT-WEAK-MODEL): step 2
     /// names each before it offers the starter.
     #[test]

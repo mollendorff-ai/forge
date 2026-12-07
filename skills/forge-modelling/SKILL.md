@@ -1,6 +1,6 @@
 ---
 name: forge-modelling
-description: Works out questions that need numbers, such as which job offer pays more, settle or go to court, pay down the mortgage or invest, how many sales a day to break even, how likely a plan is to lose money, or whether to match a rival's price cut, and builds budgets, forecasts, prices, unit economics, scenarios and simulations, with Forge (mollendorff-ai/forge). Use it rather than mental arithmetic or a one-off script whenever the answer rests on assumptions, even when the reply must be one line or a JSON object for a program. Forge calculates the figures from a YAML model with Excel-style formulas, and the user keeps a file they can read, change, run again and open in Forge Studio in a browser. Forge also rolls a decision tree back at every choice, finds a break-even, simulates uncertain inputs with the plan beside the mean, and finds a game's equilibria. Use it too when the user names Forge, a Forge YAML model, forge calculate or the forge_* MCP tools.
+description: Works out questions that need numbers, such as which job offer pays more, settle or go to court, pay down the mortgage or invest, how many sales a day to break even, how likely a plan is to lose money, or whether to match a rival's price cut, and builds budgets, forecasts, prices, scenarios and simulations, with Forge (mollendorff-ai/forge). Use it rather than mental arithmetic or a one-off script whenever the answer rests on assumptions, even when the reply must be one line or a JSON object for a program. Read it before the first forge_* tool call, since the tools alone leave out what such answers turn on (the chance across a range, the rival's reply, a choice made after a test), and its steps put them in. The user keeps a YAML model, with Excel-style formulas, to change, run again and open in Forge Studio. It rolls a decision tree back at every choice, finds a break-even, simulates uncertain inputs and finds a game's equilibria. Use it too when the user names Forge, a Forge YAML model or forge calculate.
 license: MIT OR Apache-2.0
 compatibility: Needs a shell that can reach github.com (Linux or macOS) to install the release binary, or the forge_* tools of the forge mcp server. Without either, the YAML can still be written and opened in Forge Studio in a browser.
 metadata:
@@ -10,6 +10,8 @@ metadata:
 # Modelling with Forge
 
 You write the model; Forge does the arithmetic. Never work out a result yourself and type it into the file, and never report a result Forge did not calculate (your own working is a check of it, step 5, not a replacement).
+
+An answer is finished only by step 6, and a figure is not the end: it ends with the model file in full, what `forge validate` said, the result you checked another way, and each figure as a link to its result or with the command that gave it. Without them the user has numbers no one can check or run again.
 
 ## 1. Get Forge
 
