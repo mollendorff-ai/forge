@@ -49,7 +49,13 @@ await page.fill("[data-nm-name]", "price");
 await page.fill("[data-nm-value]", "abc");
 await page.click("[data-newmodel-form] button[type=submit]");
 if ((await page.textContent("[data-nm-msg]")) !== "The value must be a number.") fail("a value that is no number is not refused");
+// A name Forge cannot take leaves the model that is open, and says why
+await page.fill("[data-nm-group]", "_forge_version");
 await page.fill("[data-nm-value]", "40");
+await page.click("[data-newmodel-form] button[type=submit]");
+await page.waitForFunction(() => document.querySelector("[data-nm-msg]") && !document.querySelector("[data-nm-msg]").hidden && document.querySelector("[data-nm-msg]").textContent.length > 0);
+if (!(await page.evaluate(() => JSON.parse(localStorage.getItem("forge-studio-v3") || "{}").files?.["my_model.yaml"] === undefined))) fail("a refused name replaced the open model");
+await page.fill("[data-nm-group]", "plan");
 await page.click("[data-newmodel-form] button[type=submit]");
 await page.waitForFunction(() => document.body.dataset.state !== "loading" && document.querySelector('[data-scalar="plan.price"]'), null, { timeout: 120000 });
 
@@ -75,6 +81,13 @@ await page.reload();
 await page.waitForSelector('[data-card="plan.revenue"]', { timeout: 120000 });
 await page.click('.tab[data-tab="files"]');
 if (!(await page.isVisible("#view-files [data-newmodel]"))) fail("Files has no New model");
+await page.click("#view-files [data-newmodel]");
+await page.fill("[data-nm-group]", "budget");
+await page.fill("[data-nm-name]", "rent");
+await page.fill("[data-nm-value]", "1200");
+await page.click("[data-newmodel-form] button[type=submit]");
+await page.waitForSelector('[data-scalar="budget.rent"]', { timeout: 60000 });
+if (await page.isVisible('[data-card="plan.revenue"]')) fail("Files' New model kept the old model");
 
 await browser.close();
 server.close();
