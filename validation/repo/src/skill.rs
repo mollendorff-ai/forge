@@ -647,6 +647,49 @@ mod tests {
         assert!(section.contains("in 72 futures of 100; answering a cut pays in 88"));
     }
 
+    /// A session that wrote a game from `price_war.yaml` found the templates
+    /// only after its model was written, and met the dynamics' baseline with
+    /// no page saying a loss needs one (M-GAME-TEMPLATE-POINTERS): the
+    /// reference and the games lesson name both before their first game.
+    #[test]
+    fn the_game_pages_send_a_reader_to_a_template_first() {
+        let lesson = crate::read("docs/guide/06-what-will-they-do.md");
+        let reference = crate::read(YAML_REFERENCE);
+        let rival = reference
+            .split("## A rival's reply\n")
+            .nth(1)
+            .unwrap_or_default();
+        for (page, first_game) in [(lesson.as_str(), "## The game"), (rival, "games:")] {
+            let before = page.split(first_game).next().unwrap_or_default();
+            assert!(before.len() < page.len(), "{first_game}");
+            for said in [
+                "`forge templates`",
+                "`forge edit model.yaml --insert game_of_two=duel`",
+                "`chicken`",
+                "`public-goods`",
+                "`axelrod`",
+                "`hawk-dove`",
+            ] {
+                assert!(before.contains(said), "{said} before {first_game}");
+            }
+            assert!(page.contains("a baseline above 2 is enough"));
+        }
+        let listed = crate::forge(&["templates"]).printed();
+        for kind in ["game_of_two", "game_of_many", "tournament", "dynamics"] {
+            assert!(listed.contains(kind), "{kind}");
+        }
+        // The error the pages quote, on a population whose table has a loss
+        let (dir, path) = crate::guide::page_folder();
+        let model = "_forge_version: \"5.5.0\"\ngames:\n  street:\n    players: [us, them]\n    strategies: [hold, cut]\n    symmetric: true\n    payoffs:\n      hold: {hold: 10, cut: -2}\n      cut: {hold: 12, cut: 4}\n    dynamics:\n      start: {hold: 0.9, cut: 0.1}\n      generations: 20\n";
+        std::fs::write(dir.path().join("loss.yaml"), model).unwrap();
+        let refused = crate::forge_in(&path, &["game".to_string(), "loss.yaml".to_string()]);
+        assert!(
+            refused.err.contains("a baseline above 2 is enough"),
+            "{}",
+            refused.err
+        );
+    }
+
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the
     /// reference named the function and not how its lists are written: the
     /// reference's own `MC.Discrete` is a model Forge accepts, and the same
