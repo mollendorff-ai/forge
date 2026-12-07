@@ -152,6 +152,7 @@ sequenceDiagram
     Person->>Page: a new price
     Page->>Worker: call edit, then calculate
     Worker-->>Page: one line of YAML changed, every result again
+    Note over Page,Worker: or Forge's refusal, said in a sentence by refusal.js
     Person->>Page: Files, Copy
     Page-->>Person: a link with the model gzipped after the hash
     Person->>Page: Files, Save
@@ -166,7 +167,7 @@ sequenceDiagram
 | Opens a link | Studio page | `studio/link.js`: the fragment read whole or not at all; the query carries only `?example=` and `&model=` | [studio.md](../guide/studio.md#open-a-model), [write-ups.md](../guide/write-ups.md#a-link-to-the-model-in-studio) |
 | Keeps the model | Studio's storage | `localStorage`, `app.js` alone ([06](06-INTERFACES.md#the-browser-forge-wasm-and-forge-studio)) | [studio.md](../guide/studio.md#keep-your-work) |
 | Calculates | Forge worker | `studio/forge.js`, `studio/worker.js`, `call` in `forge-wasm/src/lib.rs` on files in memory | [studio.md](../guide/studio.md#open-a-model) |
-| Changes a number | Studio page, Forge worker | `edit` then `calculate` (ADR-075) | [studio.md](../guide/studio.md#change-a-number) |
+| Changes a number | Studio page, Forge worker | `edit` then `calculate` (ADR-075); a change Forge refuses is shown in its words, the failed formula first, without the command line's wrapping (`studio/refusal.js`) | [studio.md](../guide/studio.md#change-a-number) |
 | Shares a link | Studio page | Copy on Files, the `gzip=` form (`studio/link.js`) | [studio.md](../guide/studio.md#keep-your-work) |
 | Saves the YAML or a workbook | Studio page, Forge worker | `export` (`export_bytes_core`), the share sheet where there is one (`studio/app.js`) | [studio.md](../guide/studio.md#keep-your-work) |
 
