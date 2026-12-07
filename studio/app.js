@@ -845,6 +845,9 @@ $("#sheet-body").addEventListener("submit", async (e) => {
   e.preventDefault();
   const made = newModelOf(form);
   if (made.problem) { showProblem(form, made.problem); return; }
+  // Forge reads the lines first: a name it cannot take (a reserved one, say)
+  // is refused here, and the model that is open stays
+  try { await call("calculate", { files: { [MODEL_FILE]: made.text }, main: MODEL_FILE }); } catch (err) { showProblem(form, String(err.message || err)); return; }
   Object.assign(S, { set: null, files: { [MODEL_FILE]: made.text }, main: MODEL_FILE, title: "New model", kinds: {} });
   setWelcome(true);
   forget(); $("#sheet").hidden = true;
