@@ -83,6 +83,20 @@ backlog:
     acceptance: "The ADR accepted or changed by the maintainer; then a write-up of examples/bagel with a chance of a loss, a break-even and a tree's value filled in by forge calculate memo.md and by forge_calculate with the figures forge simulate, forge breakeven and forge decision-tree print, and forge validate memo.md failing on each when an input changes"
     model: "Opus 5.5, medium for the ADR: names a user writes for years, and what a seeded figure promises; Sonnet 5.5, medium for each run once decided"
 
+  - id: F-MCP-POINTS-TO-SKILL
+    title: "The MCP server's instructions point to the forge-modelling skill, where an agent has it"
+    why: "Filed 2026-12-07 by M-HAIKU-LOADS-SKILL (manual): with the skill's description saying to read it before the first forge_* tool, Haiku 5.5 loaded it in eight runs of ten (HAIKU-5-5-DESC.md, HAIKU-5-5-FINISH.md on forge-agent-trial); the two that did not went straight to the tools (forge_examples, then forge_game; or no tool at all) and missed what the skill's step 2 names: the chance across a range, and a test's worth. The server's instructions are what an agent reads before any tool, and they do not name the skill"
+    how: "One sentence in the instructions: if a forge-modelling skill is among your skills, read it before the first tool; it says what a question needs and what an answer ends with. Paid for within the_tool_list_stays_short. The manual lane then runs a round of the five fresh questions on Haiku 5.5 (M-HAIKU-LOADS-SKILL, lever 3) on a binary built with it"
+    acceptance: "The instructions say it, held by a test of get_info; a round of five on Haiku 5.5 loads the skill in five of five, or the item records that it did not and the sentence is taken out"
+    model: "Sonnet 5.5, low for the sentence; Opus 5.5, medium for the round's judgement (manual lane)"
+
+  - id: F-TREE-TEST-ACCURACY
+    title: "A decision tree takes a test's accuracy and works out the chances after it (needs the maintainer's decision)"
+    why: "Found 2026-12-07 by M-HAIKU-LOADS-SKILL: in every Haiku 5.5 run of the test-market question that built a tree (three rounds), the agent worked out the chances after the test by Bayes' rule by hand (0.4 / 0.45 = 8/9, 0.1 / 0.55 = 2/11) and typed them in. They were right each time, but it is arithmetic outside Forge in a skill whose first rule is that Forge does the arithmetic, and the step a weaker model can get wrong (the miss fresh-questions names: the test's 80% used as the chance of success). A chance node's probability may already be a formula over scalars (ADR-074), so the agent could write the posterior as a formula; none did"
+    how: "First decide whether this is worth a format change: either the reference shows the chances after a test written as formulas over the prior and the test's accuracy (manual lane, no code), or a tree's chance node takes a signal with its accuracy and Forge works out the branch chances (an ADR). The first is cheaper and may be enough"
+    acceptance: "The maintainer's choice recorded here; then either the reference's tree shows a test written as formulas and a round on the test-market question writes them, or the ADR"
+    model: "Opus 5.5, medium: a choice between a page and a format"
+
 done:
   - id: F-CALC-CONTENT-FILE-UPDATED
     title: "forge_calculate given content says file_updated: false, as no file is written"
