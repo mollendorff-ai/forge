@@ -120,6 +120,12 @@ backlog:
     how: "After the release that carries the example's new header: its binary on branch weak-server5 of forge-agent-trial (from weak-server4's parent, with the new binary), round W's W5 prompt word for word, three fresh Haiku 5.5 sessions; once F-TREE-VARY-REST (features) is built too, or else say that the tool's description and output still do not say how --vary moves the other branches"
     acceptance: "Recorded in this item's built: line: how many of the three write the later offer as a decision node and give 65.4%, against one of three, and whether any doubts --vary"
     model: "Opus 5.5, medium: judging a tree's structure"
+  - id: M-FUNCTIONS-MD-GENERATED
+    title: "docs/FUNCTIONS.md is generated, so the lognormal text of M-LOGNORMAL-DOCS lives in the generator, not in the page"
+    why: "Found 2026-12-07 by the features lane: #676 edited docs/FUNCTIONS.md by hand, and the CI job that regenerates it ('docs: auto-update FUNCTIONS.md [skip ci]', .github/workflows/ci.yml) overwrote the MC.Lognormal row and its two conversion paragraphs at 20:35 UTC (commit 54089269). validation/repo's skill::tests::the_lognormal_conversion_the_pages_give_is_what_forge_draws then fails on main, and on every pull request's merge with it (Repository checks job)"
+    how: "Put the description (src/functions/definitions.rs, 'Lognormal distribution') and the two paragraphs where the generator takes them from, or have the test read the pages the generator does not write; then docs/FUNCTIONS.md is regenerated with the text and the test passes. The generator is the engine lane's, the pages' words the manual lane's"
+    acceptance: "main's Repository checks job passes with the text in docs/FUNCTIONS.md after a regeneration"
+    model: "Sonnet 5.5, low: moving a paragraph to where it is generated from"
 
 done:
   - id: M-LOGNORMAL-DOCS
