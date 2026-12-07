@@ -20,7 +20,7 @@ export const uncertainText = (n) => `uncertain: ${n} input${n === 1 ? " is a ran
 // The note at the top of the Model view of an uncertain model
 export function uncertainNote(n, band) {
   const failed = band && band.error ? `<br>The ranges could not be worked out: ${esc(band.error)}` : "";
-  return `<b>${esc(uncertainText(n))}.</b> Each card shows the plan, and each result the simulation asks about has its range under it, from <span class="mono">forge simulate</span> with the model's runs and seed. <a href="#an-sim" data-show="analyze">Analyze</a> runs other outputs and seeds.${failed}`;
+  return `<b>${esc(uncertainText(n))}.</b> Each card shows the plan, and each result the simulation asks about has its range under it, from simulating the model with its own runs and seed. <a href="#an-sim" data-show="analyze">Analyze</a> runs other outputs and seeds.${failed}`;
 }
 
 // Forge's reason for not weighing a model's scenarios, said in the page's
@@ -152,9 +152,11 @@ function bandHtml(name, o, short) {
   const lo = Math.min(p.p5, plan ?? p.p5, o.mean), hi = Math.max(p.p95, plan ?? p.p95, o.mean);
   const pos = (v) => ((v - lo) / (hi - lo || 1)) * 100;
   const mark = (cls, v) => `<div class="${cls}" style="left:${pos(v).toFixed(2)}%"></div>`;
+  // An output that does not vary has no range to show
+  const varies = p.p5 !== p.p95 || o.mean !== p.p5 || (plan != null && plan !== p.p5);
   return `<div class="band" data-band="${esc(name)}">
-    <div class="band-track" aria-hidden="true"><div class="band-bar" style="left:${pos(p.p5).toFixed(2)}%;width:${Math.max(0.5, pos(p.p95) - pos(p.p5)).toFixed(2)}%"></div>${mark("band-mean", o.mean)}${plan == null ? "" : mark("band-plan", plan)}</div>
-    <div class="band-ends"><span>P5 ${num(at("percentiles", "p5"), p.p5, short(p.p5, name))}</span><span>mean ${num(at("mean"), o.mean, short(o.mean, name))}</span><span>P95 ${num(at("percentiles", "p95"), p.p95, short(p.p95, name))}</span></div>
+    ${varies ? `<div class="band-track" aria-hidden="true"><div class="band-bar" style="left:${pos(p.p5).toFixed(2)}%;width:${Math.max(0.5, pos(p.p95) - pos(p.p5)).toFixed(2)}%"></div>${mark("band-mean", o.mean)}${plan == null ? "" : mark("band-plan", plan)}</div>
+    <div class="band-ends"><span>P5 ${num(at("percentiles", "p5"), p.p5, short(p.p5, name))}</span><span>mean ${num(at("mean"), o.mean, short(o.mean, name))}</span><span>P95 ${num(at("percentiles", "p95"), p.p95, short(p.p95, name))}</span></div>` : ""}
     ${Object.entries(o.thresholds || {}).map(([k, v]) => `<div class="band-th">${esc(k)}: ${num(at("thresholds", k), v, `${(v * 100).toFixed(1)}%`)}</div>`).join("")}${chanceForm(name, "card")}</div>`;
 }
 // The rows of a column the simulation asks about, as a table of ranges
@@ -190,5 +192,5 @@ export function drawBands(root, answer, short, open) {
     el.innerHTML = input && input.mean != null ? `mean of the runs ${num(pointer("monte_carlo_results", "inputs", card.dataset.dist, "mean"), input.mean, short(input.mean, card.dataset.dist))}` : "";
   }
   const note = r.iterations.toLocaleString("en-US") + " runs" + (r.seed != null ? `, seed ${r.seed}` : "") + `, ${r.sampling.replace("_", " ")}`;
-  for (const band of root.querySelectorAll(".band")) band.insertAdjacentHTML("beforeend", `<div class="band-note">The dark line is the plan, the green one the mean. ${esc(note)}.</div>`);
+  for (const band of root.querySelectorAll(".band:has(.band-track)")) band.insertAdjacentHTML("beforeend", `<div class="band-note">The dark line is the plan, the green one the mean. ${esc(note)}.</div>`);
 }

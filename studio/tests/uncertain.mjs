@@ -97,7 +97,9 @@ for (const { set, file, key } of models) {
   const enc = (s) => s.replace(/~/g, "~0").replace(/\//g, "~1");
   for (const name of r.output_order) {
     const o = r.outputs[name], out = `/monte_carlo_results/outputs/${enc(name)}`;
-    for (const p of [`${out}/percentiles/p5`, `${out}/mean`, `${out}/percentiles/p95`, ...Object.keys(o.thresholds).map((t) => `${out}/thresholds/${enc(t)}`)]) {
+    // An output that does not vary shows no range (F-STUDIO-WORDS)
+    const p5 = o.percentiles.p5, flat = p5 === o.percentiles.p95 && o.mean === p5 && (o.at_plan == null || o.at_plan === p5);
+    for (const p of [...(flat ? [] : [`${out}/percentiles/p5`, `${out}/mean`, `${out}/percentiles/p95`]), ...Object.keys(o.thresholds).map((t) => `${out}/thresholds/${enc(t)}`)]) {
       if (!pointers.has(p)) fail(`${label}: ${p} is not on screen`);
     }
   }

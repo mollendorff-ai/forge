@@ -26,38 +26,39 @@ const unitOf = (s) => (s.unit ? ` <span class="unit">${esc(s.unit)}</span>` : ""
 // `idp`: the start of each field's id, so that a card drawn twice (in a
 // game's "what moves it" too) keeps ids of its own
 export function scalarCards(list, idp = "in-") {
-  let h = "";
+  // Cards stay in the order of their lines in the YAML, whatever their kind
+  const cards = new Map();
   for (const s of list.filter((x) => x.formula == null && x.date)) {
     // A date: typed as 2026-10-31, with no slider (ADR-060)
     const id = idp + s.path.replace(/[^A-Za-z0-9_-]/g, "_");
-    h += `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${s.path.startsWith("@") ? "" : ` data-scalar="${esc(s.path)}"`}>
+    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${s.path.startsWith("@") ? "" : ` data-scalar="${esc(s.path)}"`}>
       <div class="inp-head"><label class="inp-name" for="${id}">${esc(leaf(s.path))}</label><span class="inp-hint" data-hint></span>
       <input class="field" id="${id}" data-input="${esc(s.path)}" data-date="1" inputmode="numeric" autocomplete="off" placeholder="yyyy-mm-dd" value="${esc(s.value ?? "")}"></div>
       <div class="slide-row">${deleteButton(s.path, true)}</div>
       ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ""}
-      <div class="by-scn" data-byscn hidden></div><div class="err-msg" data-err hidden></div></div>`;
+      <div class="by-scn" data-byscn hidden></div><div class="err-msg" data-err hidden></div></div>`);
   }
   for (const s of list.filter((x) => x.formula == null && !x.date)) {
     const r = sliderRange(s.value, leaf(s.path), s.unit);
     const id = idp + s.path.replace(/[^A-Za-z0-9_-]/g, "_");
-    h += `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${s.path.startsWith("@") ? "" : ` data-scalar="${esc(s.path)}"`}>
+    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${s.path.startsWith("@") ? "" : ` data-scalar="${esc(s.path)}"`}>
       <div class="inp-head"><label class="inp-name" for="${id}">${esc(leaf(s.path))}${unitOf(s)}</label><span class="inp-hint" data-hint></span>
       <input class="field" id="${id}" data-input="${esc(s.path)}" inputmode="decimal" autocomplete="off" value="${s.value ?? ""}"></div>
       <div class="slide-row"><input type="range" data-range="${esc(s.path)}" min="${r.min}" max="${r.max}" step="${r.step}" value="${s.value ?? r.min}" aria-label="${esc(leaf(s.path))}">${deleteButton(s.path, true)}</div>
       ${s.better ? `<div class="note">better ${esc(s.better)}</div>` : ""}${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ""}
       <div class="slide-row"><button type="button" class="edit-btn" data-uncertain="${esc(s.path)}" aria-label="Make ${esc(s.path)} uncertain">Make uncertain</button></div>
-      <div class="by-scn" data-byscn hidden></div><div class="err-msg" data-err hidden></div></div>`;
+      <div class="by-scn" data-byscn hidden></div><div class="err-msg" data-err hidden></div></div>`);
   }
   for (const s of list.filter((x) => x.formula != null)) {
     const d = distributionOf(s.formula);
-    if (d) { h += distCard(s, d, distributionsOf(functionList), { name: leaf(s.path), unit: unitOf(s), deleteButton: deleteButton(s.path, true), editButton: editButton(s.path), idp: idp.replace(/^in-/, "dp-") }); continue; }
+    if (d) { cards.set(s, distCard(s, d, distributionsOf(functionList), { name: leaf(s.path), unit: unitOf(s), deleteButton: deleteButton(s.path, true), editButton: editButton(s.path), idp: idp.replace(/^in-/, "dp-") })); continue; }
     const calculated = !s.path.startsWith("@");
-    h += `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${calculated ? ` data-scalar="${esc(s.path)}"` : ""}><div class="res-top"><div class="res-name">${esc(leaf(s.path))}${unitOf(s)}</div>${deleteButton(s.path, true)}</div>
+    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${calculated ? ` data-scalar="${esc(s.path)}"` : ""}><div class="res-top"><div class="res-name">${esc(leaf(s.path))}${unitOf(s)}</div>${deleteButton(s.path, true)}</div>
       <div class="res-val" data-val>${calculated ? "" : '<span class="note">used by the model</span>'}</div>
       <div class="expect note" data-expect hidden></div>
-      <div class="formula-row" data-fslot="${esc(s.path)}"><div class="formula">${esc(s.formula)}</div>${editButton(s.path)}</div></div>`;
+      <div class="formula-row" data-fslot="${esc(s.path)}"><div class="formula">${esc(s.formula)}</div>${editButton(s.path)}</div></div>`);
   }
-  return h;
+  return list.map((s) => cards.get(s)).join("");
 }
 export const editButton = (path, label = "Edit") => `<button type="button" class="edit-btn" data-edit="${esc(path)}" aria-label="Edit the formula of ${esc(path)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>${esc(label)}</button>`;
 // `icon`: only the bin, so that the card keeps its height (the column's
