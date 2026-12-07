@@ -74,6 +74,13 @@ backlog:
     acceptance: "Both pages name it, their $ forge blocks pass validation/repo"
     model: "Sonnet 5.5, low: two pages, words the feature already uses"
 
+  - id: M-GAME-TEMPLATE-POINTERS
+    title: "The pages and the errors about a game send a reader to forge templates and the matching example"
+    why: "Found 2026-12-07 by a session that wrote a game by reading price_war.yaml: forge templates (game_of_two, game_of_many, tournament, dynamics) and forge edit --insert game_of_two=duel write valid syntax in one command, and forge examples lists chicken, hawk-dove, public-goods and axelrod, but the skill's references/yaml.md mentions them once, in its last line about games, and the guide's lesson on games builds from price_war.yaml without saying that a template exists. The session reached them only after the model was written. The same session met the dynamics' baseline error (a payoff at or below 0 with baseline 0): the message is clear, but no page says that a game with a loss needs a baseline"
+    how: "In skills/forge-modelling/references/yaml.md's games section and the guide's lesson, a first step before the example: forge templates, then forge edit model.yaml --insert game_of_two=duel, and the example that matches each kind (chicken, hawk-dove, public-goods, axelrod). The dynamics' baseline: one sentence, with the case that needs it (a payoff that can be negative) and the error's wording"
+    acceptance: "Both pages name forge templates and the --insert command before their first game; validation/repo passes (the commands on the pages run); a fresh agent asked for a game of its own reaches for a template, not an example's file"
+    model: "Sonnet 5.5, medium: two pages and a check"
+
 done:
   - id: M-SKILL-STORE-RESULTS
     title: "The skill's steps 3 and 6 done by agents: a file that holds its results, and an answer whose numbers Forge fills in"

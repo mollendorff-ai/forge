@@ -52,6 +52,13 @@ backlog:
     acceptance: "forge_calculate with content answers file_updated: false; a test holds it"
     model: "Sonnet 5.5, low: one field of one answer, and its test"
 
+  - id: F-SCHEMA-SUMMARY-KEYS
+    title: "forge schema --summary names the keys an agent needs to write a game, and can open one section"
+    why: "Found 2026-12-07 by a session that wrote a game from nothing (v10.0.0-rc.43): the summary lists games: with the keys description, dynamics, payoffs, players, strategies and symmetric, but not tournament:, round:, continuation:, self_play: or dynamics' start:, generations: and baseline:, which the model had to find by reading examples/bagel/price_war.yaml. A game of many players, a tournament and a population have different keys, and the summary shows one shape"
+    how: "A section argument, forge schema --summary games (and forge_schema with summary: true and a section), that prints that section's keys, one level down and the kinds of game each belongs to, within the summary's size budget (the full schema is 43 KB; the summary is about 2 KB, and the MCP tool list stays under 28,000 bytes); the games section's keys include the three forms"
+    acceptance: "forge schema --summary games lists tournament, dynamics and the many-player form with their keys; the plain summary does not grow past its test's limit; a fresh agent writes a two-player game with a tournament from the summary and --help alone"
+    model: "Sonnet 5.5, medium: a small command change and its tests"
+
 done:
   - id: F-STUDIO-ERRORS
     title: "Studio shows a refused change in a sentence, not the engine's error whole"
