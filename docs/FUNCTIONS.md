@@ -209,8 +209,10 @@
 | `MC.Triangular` | Triangular distribution | `=MC.Triangular(min, mode, max)` |
 | `MC.Uniform` | Uniform distribution | `=MC.Uniform(min, max)` |
 | `MC.PERT` | PERT distribution | `=MC.PERT(min, mode, max)` |
-| `MC.Lognormal` | Lognormal distribution | `=MC.Lognormal(mean, std_dev)` |
+| `MC.Lognormal` | Lognormal distribution, by the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm` and Excel's `LOGNORM.INV` have them (see below) | `=MC.Lognormal(mean, std_dev)` |
 | `MC.Discrete` | Discrete distribution | `=MC.Discrete({values}, {probabilities})` |
+
+`MC.Lognormal(mean, std_dev)` takes the mean and standard deviation of the value itself: `MC.Lognormal(100, 50)` draws values whose mean is 100 and whose standard deviation is 50. R's `rlnorm(meanlog, sdlog)` and Excel's `LOGNORM.INV(p, mean, sd)` take those of the value's logarithm instead, so `MC.Lognormal(4.6, 0.47)`, written to mean a median near 100, draws values near 4.6. For a median `m` and a spread `v` (the standard deviation over the mean, 0.5 for 50%), write `MC.Lognormal(m * SQRT(1 + v^2), m * SQRT(1 + v^2) * v)`: a median of 100 and a spread of 50% is `MC.Lognormal(111.80, 55.90)`. From R's `meanlog` and `sdlog`, the mean is `EXP(meanlog + sdlog^2 / 2)` and the standard deviation that times `SQRT(EXP(sdlog^2) - 1)`.
 
 ## Statistical (30 functions)
 
