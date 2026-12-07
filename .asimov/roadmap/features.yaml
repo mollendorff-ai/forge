@@ -14,12 +14,6 @@ backlog:
     title: "A hosted Forge MCP endpoint, which a chat with nothing installed adds by its URL"
     why: "Decided by the maintainer 2026-12-05: not now, since no one pays for hosting. The transport alone gains no agent: every client the guide names (Claude Code and its plugin, Claude Desktop, Cursor, Codex, Gemini CLI, Copilot) starts forge mcp over standard input and output. The clients that need HTTP are hosted ones (claude.ai and Claude on a phone with custom connectors, ChatGPT's connectors, agents built on the API), and they need a public URL that someone runs and pays for. Until then a chat with a code sandbox runs the command line from one prompt, claude.ai with code execution takes the skill, and a chat with nothing gets a Studio link (docs/guide/ai.md)"
     how: "Only once someone will host it: an ADR first, saying where it runs and who pays; MCP's streamable HTTP transport (the older HTTP and SSE transport is deprecated); every tool inline, with no file_path and no folder; limits on each request (a simulation's iterations, a model's size, time); OAuth for claude.ai's connectors or no sign-in; and that every model leaves the user's device, which ADR-055 refused for Studio. Then the server"
-  - id: F-STUDIO-NEW-MODEL
-    title: "Studio starts a model of one's own"
-    why: "Found 2026-12-06 by the engine lane's Studio trial: Files offers sixteen examples and opening a file; a person with a question of their own (a job offer, a budget) must find 'Starter model', the last of the sixteen, then delete what it holds. There is no New"
-    how: "A New model on Files and on the welcome card: an empty plan group named by the person, with Add open on it; the starter stays among the examples"
-    acceptance: "From a first visit, New model then two Adds gives a model that calculates, in three taps and the typing; a test of it"
-    model: "Sonnet 5.5, medium: a small flow and its test"
   - id: F-PLUGIN-DIRECTORY
     title: "The Claude Code plugin is listed in Anthropic's plugin directory"
     why: "Decided by the maintainer 2026-12-06: submit now, so the review runs during the two weeks before the stable release. The trials found that an agent uses Forge when it is installed with instructions that say when, and the directory is where Claude Code's users look for plugins. The first try in the portal (claude.ai/directory/manage, repository mollendorff-ai/forge) failed: 'Checking the plugin took too long', since the plugin's folder was the whole repository (source ./, 895 tracked files)"
@@ -111,6 +105,13 @@ backlog:
     model: "Sonnet 5.5, low: a description and a printed line"
 
 done:
+  - id: F-STUDIO-NEW-MODEL
+    title: "Studio starts a model of one's own"
+    why: "Found 2026-12-06 by the engine lane's Studio trial: Files offers sixteen examples and opening a file; a person with a question of their own (a job offer, a budget) must find 'Starter model', the last of the sixteen, then delete what it holds. There is no New"
+    how: "A New model on Files and on the welcome card: an empty plan group named by the person, with Add open on it; the starter stays among the examples"
+    acceptance: "From a first visit, New model then two Adds gives a model that calculates, in three taps and the typing; a test of it"
+    model: "Sonnet 5.5, medium: a small flow and its test"
+    built: "2026-12-07. New model on the welcome card and on Files opens a sheet asking a group (plan) and a first input with its value, refuses a name that starts with a digit or a value that is no number, and opens my_model.yaml of three lines. Found while building it: forge edit adds to neither an empty group (plan: {} is a table, an empty mapping is refused) nor the top level of a model with nothing in it, so a model cannot start empty; the first input is asked for, and Add opens on the group for the second. studio/newmodel.js, tests/newmodel.mjs (in ci.yml)"
   - id: F-STUDIO-WORDS
     title: "Studio says what a person needs, not the command that does it"
     why: "Found 2026-12-06 by the engine lane's Studio trial: the banner of an uncertain model says the ranges come 'from forge simulate with the model's runs and seed'; Analyze's headings are FORGE INSIGHTS, FORGE GOAL-SEEK · BREAK-EVEN, FORGE SIMULATE · LATIN HYPERCUBE, FORGE VARIANCE; a constant result of an uncertain model shows a range P5 200, mean 200, P95 200. And Make uncertain moves the input's card below the inputs still fixed, though its line in the YAML stays where it was"
