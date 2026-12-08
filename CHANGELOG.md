@@ -10,6 +10,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.45'></a>
+## [10.0.0-rc.45] - 2026-12-08
+
+Two wrong answers against Excel fixed: `^` groups left to right, so `=2^3^2` is 64 and not 512, and XNPV and XIRR take each date as a whole day. A model with a chain of `^` gives a different answer from this release on. The two weeks of `docs/STABILITY.md` start again from this candidate.
+
+### Added
+
+- **`forge schema --summary games` shows one section of a model format, two levels of keys down.** With a section name (`forge_schema` with `summary: true` and `section`), the summary prints that section's keys, required ones first with `*`, each with its full description and the names it allows, and the keys below them. For `games` that is the game played once (with `dynamics:` and its `start:`, `generations:` and `baseline:`) and the tournament (`round:`, `players:` and the built-in strategies, `rounds:`, `continuation:`, `noise:`, `self_play:`), then the four forms of a game with the template that writes each. The plain summary was one shape of game and left these out.
+
+### Changed
+
+- **Twelve roadmap items from a fifth round of checking Forge's answers.** Booleans and numeric text in a range are counted by SUM, COUNT, AVERAGE and the other aggregates, where Excel leaves them out; a row formula that gives text in some rows turns its numbers into text; INDEX ignores its column argument; XLOOKUP and XMATCH find no approximate text match; UNIQUE is case-sensitive and SORT of text returns nothing; ROWS and COLUMNS do not tell a row from a column; FILTER and SORT give a number where Excel gives an error. `forge export` leaves cells empty in an included file with MC.* inputs, so `examples/bagel/bagel_simulate.yaml` recalculates in LibreOffice to a year profit of 68,978.97 instead of 786.32. In `forge variance`, a budget of 0.0001 or less is treated as zero, an alert at the threshold depends on binary noise, and included scalars are never compared. `forge break-even` and `forge insights` stop within 0.0001 of the output, and give step outputs a break-even point that is not one. Every other cell of the 73 exported examples agreed with LibreOffice, 7,166 in all.
+
+- **Three roadmap items from checking Forge's functions against Excel.** Text cannot be compared with `<` or `>`, and `INDEX(range, 0)` is refused. `forge functions` lists FILTER's `if_empty` and SORT's `order`, but Forge refuses both. Twenty-five Excel functions are missing, among them AVERAGEA, RANK.AVG and LOOKUP.
+
+- **A roadmap item on what `forge insights --help` and FEATURES.md's variance section say.** Each describes the command differently from what it does.
+
+- **Pages 12 and 13 say a decision tree's walks keep a stack of their own.** A chain of 100,000 nodes is walked on 2 MiB, and chance nodes nested more than 1,000 deep are refused; the two rows that filed the stack overflow as open are gone.
+
+- **The architecture pages say what 10.0.0-rc.44 changed.** Pages 06 and 15 and ADR-087 name Studio's New model (`studio/newmodel.js`); page 09 says goal-seek and break-even keep to the bounds given, `forge simulate` refuses a model with nothing to simulate, and the bootstrap's percentile interpolates; ADR-020 notes that switch and compound options are refused, and ADR-039 that `MC.Lognormal` takes the value's own mean and standard deviation, not R's.
+
+- **The register of known risks names every open wrong or silent answer.** Page 16 of the architecture docs has rows for the thirty or so items that the checks of Forge's answers on 2026-12-07 filed, among them dates from 1904-system workbooks, `IFERROR` across cells, `forge serve` answering a failure as 200 and the functions that differ from Excel, which now have a table of their own.
+
+- **Each fix for a wrong answer found on 2026-12-07 now names its test.** The test must reproduce the reported case, fail on main, and take its expected figure from outside Forge. Every item also names an end-to-end case: a Gnumeric or LibreOffice spec, or a run of the command. A new roadmap item adds this as a rule in AGENTS.md, because 100% coverage does not catch a wrong answer: all of these findings were in code that was already fully covered.
+
+- **Three function items now name their tests.** These are text comparisons and `INDEX(…, 0)`, FILTER's `if_empty` and SORT's order, and the missing Excel functions. Each names the unit test and the Gnumeric or LibreOffice case that hold Excel's answer.
+
+- **The item on `forge insights --help` and FEATURES.md's variance section now asks for a test of each claim.** Without one, the page and the command can drift apart again.
+
+- **`docs/FUNCTIONS.md` is checked against `forge functions --json`.** A line written there by hand fails the repository checks, where CI used to delete it after the merge.
+
+### Fixed
+
+- **`^` groups left to right, as in Excel: `=2^3^2` is 64.** Forge read it as `2^(3^2)` and gave 512, while Excel, LibreOffice and the workbook `forge export` writes give 64; `=2^-1^2` is now 0.25, as in Excel. A sign still binds tighter than `^` (`-2^2` is 4). A model with a chain of `^`, written or imported, gives a different answer from this release on: write `2^(3^2)` for the old one.
+- **XNPV and XIRR take each date as a whole day, as Excel does.** A date with a time of day, such as one built as `start + 365.25 * k`, counted its fraction: `XNPV(0.1, {-1000, 600, 700}, {45292.7, 45658.2, 46023.9})` gave 123.7145 where Excel gives 123.6735, and XIRR on the same flows 0.188501 where Excel gives 0.188443. A flow later on the first day, which XNPV refused as before the first date, now counts as on it.
+
+- **The test of `forge --version` accepts a commit of more than seven digits.** `git rev-parse --short=7` gives eight or more when the first seven are shared with another object, and the test then failed on a correct version line.
+
+- **The guide's tornado section says what `forge tornado` does.** `docs/FEATURES.md` showed a `--visualize` flag that does not exist, `steps:` and an input's `base:`, which do not change the result, output keys Forge does not write, and a swing halved; it now shows `examples/tornado.yaml`, its printed diagram, the keys `--output` writes, and that a swing is the whole range. Scenario analysis takes any number of scenarios, not 2 to 10.
+
 <a id='changelog-10.0.0-rc.44'></a>
 ## [10.0.0-rc.44] - 2026-12-07
 

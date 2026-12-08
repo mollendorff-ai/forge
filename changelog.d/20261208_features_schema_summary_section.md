@@ -1,3 +1,0 @@
-### Added
-
-- **`forge schema --summary games` shows one section of a model format, two levels of keys down.** With a section name (`forge_schema` with `summary: true` and `section`), the summary prints that section's keys, required ones first with `*`, each with its full description and the names it allows, and the keys below them. For `games` that is the game played once (with `dynamics:` and its `start:`, `generations:` and `baseline:`) and the tournament (`round:`, `players:` and the built-in strategies, `rounds:`, `continuation:`, `noise:`, `self_play:`), then the four forms of a game with the template that writes each. The plain summary was one shape of game and left these out.
