@@ -1,0 +1,21 @@
+# cargo-mutants' settings, read by scripts/mutants_on_diff.sh, which the
+# Mutants on the diff job of .github/workflows/ci.yml runs on each pull
+# request (roadmap R-MUTANTS-ON-DIFF, ADR-090).
+
+# Only the main crate's code is mutated
+examine_globs = ["src/**/*.rs"]
+
+# Equivalent mutants: no input tells them apart from the code, so no test
+# can catch them. Each is listed with its reason, one to a line.
+# validation/repo/src/no_skipping.rs counts them, and the count may only
+# fall: a new one is rewritten away (a comparison an earlier branch has
+# already settled is written so it has no mutant), not added here. A name
+# holds its line and column, so an edit above it moves the mutant out of the
+# name (it comes back, and is rewritten then) and may move another into it:
+# E-LOOKUP-EQUIVALENT-MUTANTS rewrites both so the list is empty.
+exclude_re = [
+    # match_type 0 took the branch before, so < 0 and <= 0 agree (AU-MUTANTS-FIRST-MODULE)
+    'match_fn\.rs:39:59: replace < with <= in eval_match$',
+    # match_mode is only -1 or 1 here, so < 0 and <= 0 agree (AU-MUTANTS-FIRST-MODULE)
+    'match_fn\.rs:210:42: replace < with <= in xmatch_index$',
+]

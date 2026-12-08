@@ -20,7 +20,7 @@ use std::path::Path;
 
 /// What is left of each kind on 2026-11-16, when the rule was made. Lower a
 /// number when a change removes some; never raise one.
-pub const BUDGET: [(&str, usize); 9] = [
+pub const BUDGET: [(&str, usize); 10] = [
     ("lint allow or expect attributes", 0),
     ("lints allowed in a Cargo.toml", 0),
     ("lint groups a crate does not enable", 0),
@@ -38,6 +38,11 @@ pub const BUDGET: [(&str, usize); 9] = [
     // hashbrown 0.14 and 0.17, since 2026-11-22 (ADR-075): raised by the
     // maintainer's decision to keep yaml-edit, whose rowan brings 0.14
     ("crates clippy.toml allows in two versions", 4),
+    // Two, since 2026-12-08 (roadmap R-MUTANTS-ON-DIFF): the equivalent
+    // mutants the audit lane found in the lookup functions
+    // (AU-MUTANTS-FIRST-MODULE), a comparison an earlier branch has already
+    // settled. Each falls when its line is rewritten so it has no mutant
+    ("mutants left out of cargo-mutants", 2),
 ];
 
 /// The crates: their manifest, and the folders of their Rust code
@@ -259,6 +264,49 @@ pub fn duplicates_allowed(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The mutants cargo-mutants' settings leave out: each quoted item of an
+/// `exclude_re` or `exclude_globs` list, written one to a line, several to
+/// a line, or on the line of its key
+#[must_use]
+pub fn mutants_left_out(text: &str) -> Vec<String> {
+    ["exclude_re", "exclude_globs"]
+        .into_iter()
+        .flat_map(|key| list_items(text, key))
+        .collect()
+}
+
+/// The quoted items of the list a TOML key holds
+fn list_items(text: &str, key: &str) -> Vec<String> {
+    let mut lines = text.lines().map(str::trim);
+    let Some(line) = lines.find(|line| line.starts_with(key)) else {
+        return Vec::new();
+    };
+    let inline = line.split_once('[').map_or("", |(_, rest)| rest);
+    let (inline, closed) = inline
+        .split_once(']')
+        .map_or((inline, false), |(items, _)| (items, true));
+    let rest: Vec<&str> = if closed {
+        Vec::new()
+    } else {
+        lines.take_while(|line| !line.starts_with(']')).collect()
+    };
+    std::iter::once(inline)
+        .chain(rest)
+        .flat_map(|line| line.split(','))
+        .map(str::trim)
+        .filter(|item| item.starts_with(['\'', '"']))
+        .map(str::to_string)
+        .collect()
+}
+
+/// `mutants::skip`, the attribute that leaves a function out of cargo-mutants,
+/// alone or inside a `cfg_attr`
+#[must_use]
+pub fn mutants_skipped(text: &str) -> usize {
+    text.matches(joined(&["mutants", "::skip"]).as_str())
+        .count()
+}
+
 /// The `clippy.toml` of the repository and of each crate that has its own
 #[must_use]
 pub fn clippy_configs() -> Vec<String> {
@@ -356,6 +404,7 @@ pub fn found() -> Found {
             test_modules_elsewhere(&text),
             &file,
         );
+        add(&mut found, BUDGET[9].0, mutants_skipped(&text), &file);
     }
     // Counted even when there are none, so the kind is known to be scanned
     let files = test_folder_files();
@@ -380,6 +429,16 @@ pub fn found() -> Found {
         duplicates.len(),
         &duplicates.join(", "),
     );
+    let mutants = std::fs::read_to_string(root().join(".cargo/mutants.toml")).unwrap();
+    let left_out = mutants_left_out(&mutants);
+    add(
+        &mut found,
+        BUDGET[9].0,
+        left_out.len(),
+        &format!(".cargo/mutants.toml: {}", left_out.join(", ")),
+    );
+    // Counted even when there are none, so the kind is known to be scanned
+    add(&mut found, BUDGET[9].0, 0, "");
     let rustfmt = std::fs::read_to_string(root().join("rustfmt.toml")).unwrap();
     for key in ["ignore", "disable_all_formatting"] {
         let set = rustfmt.lines().any(|line| {
@@ -543,6 +602,61 @@ mod tests {
             Vec::<String>::new()
         );
         assert_eq!(clippy_configs(), vec!["clippy.toml".to_string()]);
+    }
+
+    #[test]
+    fn equivalent_mutants_are_counted_one_to_a_line() {
+        assert_eq!(
+            mutants_left_out("examine_globs = [\"src/**/*.rs\"]\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            mutants_left_out(
+                "exclude_re = [\n    # why\n    'a\\.rs:1:\\d+: replace < with <= in f$',\n    \"g\"\n]\nother = ['x']\n"
+            ),
+            vec![
+                "'a\\.rs:1:\\d+: replace < with <= in f$'".to_string(),
+                "\"g\"".to_string()
+            ]
+        );
+        // Only commented out, or a list with nothing in it, leaves nothing out
+        assert_eq!(
+            mutants_left_out("# exclude_re = [\n# 'a'\n# ]\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            mutants_left_out("exclude_re = [\n]\n"),
+            Vec::<String>::new()
+        );
+        // On the key's own line, one or several
+        assert_eq!(
+            mutants_left_out("exclude_re = ['a', \"b\"]\nother = ['x']\n"),
+            vec!["'a'".to_string(), "\"b\"".to_string()]
+        );
+        assert_eq!(
+            mutants_left_out("exclude_re = ['a',\n  'b',\n]\n"),
+            vec!["'a'".to_string(), "'b'".to_string()]
+        );
+        // Several on one line of the list, and whole files left out
+        assert_eq!(
+            mutants_left_out(
+                "exclude_globs = [\n  'src/a/**', \"src/b.rs\",\n]\nexclude_re = ['c']\n"
+            ),
+            vec![
+                "'c'".to_string(),
+                "'src/a/**'".to_string(),
+                "\"src/b.rs\"".to_string()
+            ]
+        );
+        assert_eq!(
+            mutants_skipped(&joined(&[
+                "#[mutants::",
+                "skip]fn a(){}#[cfg_attr(test,mutants::",
+                "skip)]fn b(){}"
+            ])),
+            2
+        );
+        assert_eq!(mutants_skipped("fn mutants_skipped(){}"), 0);
     }
 
     #[test]
