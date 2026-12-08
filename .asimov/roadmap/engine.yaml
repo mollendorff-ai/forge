@@ -274,6 +274,11 @@ backlog:
     how: "Read the tests of src/core/array_calculator/evaluator/ (financial/ and lookup/ first, then the rest) and list each expected figure with its source: a Gnumeric or LibreOffice case of the same input, Excel's documentation, or a comment with the hand calculation. One with none is checked against LibreOffice or Python and gets the source in a comment; one that disagrees is a wrong answer, filed with its figures. Read by a fresh agent, given the code and not this item's guess"
     acceptance: "Each test of financial/ and lookup/ names its figure's source; every disagreement is a roadmap item with its test; the rest of the evaluator is listed with its count of unsourced figures"
     model: "Opus 5.5, medium: reading many tests and judging each source"
+  - id: E-EXPORT-TEST-BYTE-COUNT-FLAKY
+    title: "inline_content_is_answered_as_a_workbook_in_base64 compares two exports' byte counts, which can differ"
+    why: "Found 2026-12-08 by the features lane (F-REST-FAILURES-LOOK-LIKE-SUCCESS): src/api/export.rs's test failed once at its assert_eq!(tool[\"byte_count\"], data[\"byte_count\"]) and passed on the next three runs, with no change to export. It exports the same model twice, by REST and by forge_export, a moment apart; a workbook holds the time it was made, so its compressed size can change between the two"
+    acceptance: "The test compares what does not depend on the time (the counts, the sheets), or both exports are made at one fixed time; it passes in 20 runs in a row"
+    model: "Sonnet 5.5, low: one test"
   - id: E-R-SPECS-THAT-RUN-NOTHING
     title: "The R comparison's scenarios, variance and break-even specs run no test"
     kind: "A check that holds nothing: a wrong answer in these commands passes the Validation workflow in silence"
