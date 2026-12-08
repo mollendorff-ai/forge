@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use axum::{
     extract::State,
+    http::StatusCode,
     response::{IntoResponse, Response},
     Json,
 };
@@ -21,17 +22,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::cli::commands::results::ExportBufferResult;
 use crate::cli::{export_buffer_core, export_core};
-use crate::error::ForgeError;
 use crate::inline_model::resolve_model_input;
 
 use super::handlers::ApiResponse;
 use super::server::AppState;
+use super::tools::{failed, Arguments};
 
 /// Export request
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ExportRequest {
-    /// The model to export (or `content`)
+    /// The model to export (or `content`, or `file_path`)
     pub yaml_path: Option<String>,
+    /// The model to export, as the other endpoints name it: `yaml_path`
+    pub file_path: Option<String>,
     /// The model as YAML text, instead of `yaml_path`
     pub content: Option<String>,
     /// Text for each `_includes` entry of inline content, keyed by its `as` name
@@ -58,57 +62,58 @@ pub struct ExportResponse {
 /// POST /api/v1/export - Export YAML to Excel
 pub async fn export(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<ExportRequest>,
+    Arguments(req): Arguments<ExportRequest>,
 ) -> Response {
     super::tools::off_response(Box::new(move || export_now(&state, &req))).await
 }
 
 /// What `export` answers, worked out on a blocking thread
 fn export_now(state: &AppState, req: &ExportRequest) -> Response {
-    let yaml_path = req.yaml_path.clone().unwrap_or_default();
+    let yaml_path = req.model().ok().flatten().unwrap_or_default().to_string();
     let excel_path = req.excel_path.clone().unwrap_or_default();
-    let answer = match exported(state, req) {
-        Ok(workbook) => ExportResponse {
+    match exported(state, req) {
+        Ok(workbook) => Json(ApiResponse::ok(ExportResponse {
             exported: true,
             yaml_path,
             excel_path,
             message: "Export completed".to_string(),
             workbook,
-        },
-        Err(e) => ExportResponse {
-            exported: false,
-            yaml_path,
-            excel_path,
-            message: format!("Error: {e}"),
-            workbook: None,
-        },
-    };
-    Json(ApiResponse::ok(answer)).into_response()
+        }))
+        .into_response(),
+        Err(error) => failed(StatusCode::UNPROCESSABLE_ENTITY, &error),
+    }
+}
+
+impl ExportRequest {
+    /// The model's path, named `yaml_path` or `file_path`, or none
+    fn model(&self) -> Result<Option<&str>, String> {
+        match (&self.yaml_path, &self.file_path) {
+            (Some(_), Some(_)) => Err("Provide either yaml_path or file_path, not both".into()),
+            (path, other) => Ok(path.as_deref().or(other.as_deref())),
+        }
+    }
 }
 
 /// The export itself: the workbook written at `excel_path` (`None`), or
-/// made in memory when there is none
-fn exported(
-    state: &AppState,
-    req: &ExportRequest,
-) -> Result<Option<ExportBufferResult>, ForgeError> {
+/// made in memory when there is none; or why not, as `forge_export` says it
+fn exported(state: &AppState, req: &ExportRequest) -> Result<Option<ExportBufferResult>, String> {
     let (model, _tmp) = resolve_model_input(
         state.root.as_ref(),
-        req.yaml_path.as_deref(),
+        req.model()?,
         req.content.as_deref(),
         req.includes.as_ref(),
-    )
-    .map_err(ForgeError::Validation)?;
+    )?;
     match &req.excel_path {
         Some(excel_path) => {
             let excel_path = state.root.as_ref().map_or_else(
                 || Ok(PathBuf::from(excel_path)),
                 |root| root.file(excel_path),
-            );
-            export_core(&model, &excel_path.map_err(ForgeError::Validation)?).map(|_| None)
+            )?;
+            export_core(&model, &excel_path).map(|_| None)
         },
         None => export_buffer_core(&model).map(Some),
     }
+    .map_err(|e| format!("Export failed: {e}"))
 }
 
 #[cfg(test)]
@@ -135,8 +140,22 @@ mod tests {
         json["data"].clone()
     }
 
-    fn request(body: serde_json::Value) -> Json<ExportRequest> {
-        Json(serde_json::from_value(body).unwrap())
+    /// A failure's status and `error`, which says why
+    async fn refused(response: Response) -> (StatusCode, String) {
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap_or_default();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+        assert_eq!(json["success"], false, "{json}");
+        (
+            status,
+            json["error"].as_str().unwrap_or_default().to_string(),
+        )
+    }
+
+    fn request(body: serde_json::Value) -> Arguments<ExportRequest> {
+        Arguments(serde_json::from_value(body).unwrap())
     }
 
     /// Inline content with no `excel_path` answers the workbook as base64:
@@ -212,26 +231,44 @@ mod tests {
     }
 
     /// Neither or both of `yaml_path` and `content`, or content that is not
-    /// a model, is a failure in `data`, as every failure of this endpoint is
+    /// a model, is 422 with what `forge_export` says (ADR-081, addendum of
+    /// 2026-12-08); the model may be named `file_path`, as the other endpoints
+    /// name it, but not twice, and a field export does not know is refused
     #[tokio::test]
     async fn a_request_with_no_model_or_a_bad_one_says_why() {
-        for (body, says) in [
-            (serde_json::json!({}), "required"),
-            (
-                serde_json::json!({ "yaml_path": "a.yaml", "content": "x: 1" }),
-                "not both",
-            ),
-            (serde_json::json!({ "content": "a: [unclosed" }), "Error: "),
+        for body in [
+            serde_json::json!({}),
+            serde_json::json!({ "yaml_path": "a.yaml", "content": "x: 1" }),
+            serde_json::json!({ "content": "a: [unclosed" }),
         ] {
-            let data = data_of(export(state(None), request(body)).await).await;
-            assert_eq!(data["exported"], false, "{data}");
-            assert_eq!(data.get("excel_base64"), None);
-            let message = data["message"].as_str().unwrap_or_default();
-            assert!(
-                message.starts_with("Error: ") && message.contains(says),
-                "{message}"
-            );
+            let tool = crate::mcp::ForgeMcpServer::new()
+                .call("forge_export", body.clone())
+                .unwrap_err();
+            let (status, error) = refused(export(state(None), request(body)).await).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(error, tool);
         }
+        // `file_path`, as the other endpoints name the model, is `yaml_path`;
+        // a field export does not know is refused, not passed over
+        let named: Result<ExportRequest, _> =
+            serde_json::from_value(serde_json::json!({ "file_path": "m.yaml" }));
+        assert_eq!(
+            named.as_ref().ok().map(ExportRequest::model),
+            Some(Ok(Some("m.yaml")))
+        );
+        let (status, error) = refused(
+            export(
+                state(None),
+                request(serde_json::json!({ "yaml_path": "a.yaml", "file_path": "b.yaml" })),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(error, "Provide either yaml_path or file_path, not both");
+        let unknown: Result<ExportRequest, _> =
+            serde_json::from_value(serde_json::json!({ "output_path": "out.xlsx" }));
+        assert!(unknown.is_err_and(|e| e.to_string().starts_with("unknown field `output_path`")));
     }
 
     /// With `--root`, inline content may still be exported, but its workbook
@@ -246,7 +283,7 @@ mod tests {
             .join("out.xlsx")
             .to_string_lossy()
             .to_string();
-        let refused = data_of(
+        let (status, error) = refused(
             export(
                 state(Some(root.path())),
                 request(serde_json::json!({ "content": content, "excel_path": outside_xlsx })),
@@ -254,7 +291,8 @@ mod tests {
             .await,
         )
         .await;
-        assert_eq!(refused["exported"], false, "{refused}");
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(error.contains("--root"), "{error}");
         assert!(!outside.path().join("out.xlsx").exists());
 
         let inline = data_of(

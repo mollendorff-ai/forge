@@ -9,7 +9,19 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-REST-FAILURES-422
+    title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
+    why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails as 422 {success: false, request_id, error} with the MCP tool's message (Validation failed: ..., or the path's message), and read a body with no Content-Type as JSON (400 not JSON, 422 Invalid parameters: ...). A model that reads but does not pass is still 200 with valid: false. docs/EMBEDDING.md line 77 says every answer of the five is 200 with success true; page 08 line 108 says the same, and its table's row '415, 400, 422 | axum's Json ... as text' no longer holds (both are JSON, and 415 is gone); the index row of ADR-081 names its addenda up to 2026-12-05"
+    acceptance: "EMBEDDING.md and page 08 say 422 for a failure and 200 with valid: false for a model that does not pass; the 415 row is gone; the index row names the addendum"
+    model: "Sonnet 5.5, low: three pages"
+  - id: A-GUARD-ENVELOPE
+    title: "Page 08 says the guard's 401 and 403 are answered in the envelope, and export reads file_path"
+    why: "Found 2026-12-08 by the features lane (F-REST-FAILURES-LOOK-LIKE-SUCCESS, pull request 709, from its blind cases): the guard's 401 (no token) and 403 (a foreign Host) and listed_origin's 403 (an origin not listed) now answer {success: false, request_id, error}, where page 08's table of statuses (line 114) and its sequence diagram give {error} alone; and forge serve's export reads file_path as yaml_path and refuses a field it does not know with 422 (ADR-081's addendum of 2026-12-08)"
+    how: "Change the 401 and the two 403 rows of page 08's table to the envelope; say export's file_path and its refusal of unknown fields where page 08 lists the five endpoints"
+    acceptance: "Page 08 says it"
+    model: "Sonnet 5.5, low: two rows of a page"
+
 done:
   - id: A-ADR-090-BLIND-CASES-BUILT
     title: "ADR-090's status and the ADR index say blind cases before a merge are built"
