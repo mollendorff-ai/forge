@@ -12,12 +12,24 @@ previous: {}
 backlog:
   - id: A-SIX-LANES
     title: "The architecture pages, MAINTAINING.md and CONTRIBUTING.md name six lanes: release makes the releases, audit runs the trials"
-    why: "Filed 2026-12-08 by the session that split the engine lane: the engine lane is now engine (the answers, their speed, validation/) and release (CI, releases, the supply chain, the repository's hygiene, AGENTS.md and docs/SESSIONS.md), and a new audit lane checks Forge's answers from outside and runs the agents' trials, filing what it finds and fixing nothing (AGENTS.md, .asimov/project.yaml). Moved with their ids: E-WRONG-ANSWER-TEST-RULE, E-SESSIONS-FUNCTIONS-MD-GENERATED, E-VERSION-STAMP-EIGHT-DIGITS, E-STRAY-JSON-FILE, T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS and S-HOME to release.yaml; M-AGENT-OTHER-MODEL and M-FRESH-TRIAL-GAMES-DECISION to audit.yaml"
+    why: "Filed 2026-12-08 by the session that split the engine lane: the engine lane is now engine (the answers, their speed, validation/) and release (CI, releases, the supply chain, the repository's hygiene, AGENTS.md and docs/SESSIONS.md), and a new audit lane checks Forge's answers from outside and runs the agents' trials, filing what it finds and fixing nothing (AGENTS.md, .asimov/project.yaml). Moved with their ids: E-SESSIONS-FUNCTIONS-MD-GENERATED, E-VERSION-STAMP-EIGHT-DIGITS, E-STRAY-JSON-FILE, T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS and S-HOME to release.yaml (E-WRONG-ANSWER-TEST-RULE was built the same day and stays in engine's done list); M-AGENT-OTHER-MODEL and M-FRESH-TRIAL-GAMES-DECISION to audit.yaml"
     how: "CONTRIBUTING.md's list of lanes for a fragment's name (line 72) adds release and audit; docs/MAINTAINING.md says the release lane makes a release; page 14's three ideas resting on review are the engine lane's still; page 15's trials (M-AGENT-* on the manual roadmap) are the audit lane's, M-AGENT-WEAK-FIXES and M-HAIKU-LOADS-SKILL staying the manual lane's; page 16's owners of the moved items say release; page 07 names the audit lane beside the checks against other engines, and the blind cases and mutants once R-BLIND-TESTS and R-MUTANTS-ON-DIFF are built"
     acceptance: "No page in docs/architecture/, MAINTAINING.md or CONTRIBUTING.md gives the engine lane the releases or the manual lane the trials; validation/repo passes"
     model: "Sonnet 5.5, low: wording across five pages"
 
 done:
+  - id: A-CONTRIBUTING-WRONG-ANSWER-TEST
+    title: "CONTRIBUTING.md says a fix for a wrong answer carries a test of the reported case, its figure from outside Forge, and names it in its changelog entry"
+    why: "Filed 2026-12-08 by the engine lane (E-WRONG-ANSWER-TEST-RULE): AGENTS.md has the rule, and validation/repo/src/lanes.rs checks that each ### Fixed entry in changelog.d/ names its test (<!-- test: name -->); an outside contributor reads CONTRIBUTING.md, not AGENTS.md"
+    acceptance: "CONTRIBUTING.md says it in a line beside the changelog fragment, with changelog.d/README.md linked"
+    model: "Haiku 5.5, low: one line"
+    built: "2026-12-08: CONTRIBUTING.md has a line after the changelog entry's: a test of the case reported, written first, its figure from outside Forge, named under ### Fixed in a comment that lanes.rs checks, with changelog.d/README.md linked"
+  - id: A-RISKS-RC45
+    title: "Page 16 is read against release 10.0.0-rc.45"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.45: page 16 was read at c67a2f43, before the release; four open items had no row: F-MORE-EXCEL-FUNCTIONS (25 Excel functions refused), E-WRONG-ANSWER-TEST-RULE (coverage does not catch a wrong answer), F-VALIDATE-GAMES-ONLY (a misleading warning) and E-VERSION-STAMP-EIGHT-DIGITS, which rc.45 fixed. The rc.45 fixes (E-POWER-LEFT-TO-RIGHT, E-XNPV-WHOLE-DAYS) and the FUNCTIONS.md check (functions_page.rs, page 07) were on the pages already"
+    acceptance: "Every open item of the engine and features backlogs that is a wrong answer, a refusal where a spreadsheet calculates, a misleading message or a check that rests on review has a row; risks.rs passes; the page lints"
+    model: "Opus 5.5, medium: judging which items are risks"
+    built: "2026-12-08: 16-RISKS.md says it was read again after rc.45, at 27cb2da4; it has a row for the 25 unknown Excel functions under Answers that differ from a spreadsheet, one for full coverage not showing an answer is right under Checks that rest on review, and forge validate's warning on a file of games alone in the row of messages. E-VERSION-STAMP-EIGHT-DIGITS needs no row: rc.45 fixed it (is_a_commit takes seven digits or more), and the item is left in the engine backlog for that lane to move"
   - id: A-STUDIO-NEW-MODEL
     title: "Pages 06 and 15 and ADR-087 name studio/newmodel.js"
     why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.44: F-STUDIO-NEW-MODEL added studio/newmodel.js, which no architecture page names"

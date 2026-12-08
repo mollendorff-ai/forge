@@ -26,13 +26,6 @@ backlog:
     acceptance: "The job runs on every pull request that changes src/, its time measured on three; the maintainer's decision on failing or warning is written here"
     model: "Sonnet 5.5, medium: a CI job, once the measures are in"
 
-  - id: E-WRONG-ANSWER-TEST-RULE
-    title: "AGENTS.md: a fix for a wrong answer carries a test of the reported case, its expected figure from outside Forge"
-    why: "Asked by the maintainer 2026-12-08, after an investigator session filed 16 findings (E-RANGE-BOOLEANS-AND-TEXT and the rest). Each was in code at 100% coverage: coverage counts which lines and branches ran, not whether the answer was right. The input that fails (a boolean in a range) was never given; code that is missing (INDEX's column argument, XLOOKUP's approximate text match) leaves no line to miss; a test that asserts Forge's own wrong figure passes. After a fix, coverage asks only that some test reach the new branch, not the reported case"
-    how: "A rule under 'Rules that are not negotiable' in AGENTS.md: a fix for a wrong answer (or a roadmap item that reports one) carries a test of the exact case reported, written first and seen to fail, whose expected figure comes from outside Forge (Excel's documentation, LibreOffice, Gnumeric, R, Python, or a hand calculation stated in the test), and an end-to-end case (a Gnumeric or LibreOffice spec, or an in-process run of the command) where one exists. docs/SESSIONS.md under What CI checks says the same in a line; .asimov/project.yaml's rules repeat it; the engine lane files the line for CONTRIBUTING.md at the end of the architecture lane's backlog. A check in validation/repo is weighed: for each fragment in changelog.d/ under ### Fixed, the same change touches a test file or a validation/ spec"
-    acceptance: "AGENTS.md, SESSIONS.md and project.yaml carry the rule; the CONTRIBUTING.md line is filed for the architecture lane; the check is built or its reason not to is written here"
-    model: "Sonnet 5.5, low: a rule in three places and one possible check"
-
   - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
     title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
     why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"
