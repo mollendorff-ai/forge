@@ -492,7 +492,10 @@ mod tests {
     /// Haiku 5.5 gave the test market's worth as 1,000,000, what knowing for
     /// certain is worth, in every run (M-TEST-WORTH-NOT-PERFECT): the
     /// reference tells the two apart, and its way gives 600,000 and
-    /// 1,000,000 on that question.
+    /// 1,000,000 on that question. Asked what the test is worth at most, two
+    /// runs of three answered with the ceiling or with the gain net of the
+    /// test's cost (M-TEST-WORTH-AT-MOST): both texts say which figure
+    /// answers it.
     #[test]
     fn the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain() {
         let doc = crate::read(YAML_REFERENCE);
@@ -509,6 +512,9 @@ mod tests {
             "`p·(1−a) / (p·(1−a) + (1−p)·b)`",
             "the value of its branch with the test's `cost:` set to 0, less the best branch without the test",
             "the most any test could be worth",
+            "Asked what a test is worth at most, answer with that difference, the first figure of the answer",
+            "its cost is not taken off it",
+            "a ceiling for any test: say it after, if at all, never as the answer",
         ] {
             assert!(section.contains(said), "{said}");
         }
@@ -519,6 +525,9 @@ mod tests {
             "p*a / g, and\n# after a bad result p*(1-a) / (1-g)",
             "with the test's cost: 0, less the best branch without it",
             "not this test's worth",
+            "Asked what a test is worth at most, answer with that difference, first",
+            "its cost is not taken off it",
+            "never as the answer",
         ] {
             assert!(served.contains(said), "{said}");
         }

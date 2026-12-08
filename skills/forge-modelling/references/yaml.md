@@ -221,6 +221,8 @@ A test, survey or pilot that can be wrong is a chance node of the tree: its resu
 
 The test is worth the value of its branch with the test's `cost:` set to 0, less the best branch without the test: the most worth paying for it. It is not what knowing for certain is worth: that, the same tree with a test that is never wrong (`a` and `b` of 1), or a `decision:`'s value of information, is the most any test could be worth, and a test that can be wrong is worth less.
 
+Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it (that gives what testing gains at its price, a second figure), and the cost is then set against it. The value of a test that is never wrong is a ceiling for any test: say it after, if at all, never as the answer.
+
 ## Which option
 
 A `decision:` (format 5.7.0) names the result to `maximize:` or `minimize:` and two to twenty `options:`, each setting inputs in `scalars:` (`{}` keeps the model as it is). With uncertain inputs, `forge simulate` gives each option's mean, the best, and what it is worth to know each input before choosing.
