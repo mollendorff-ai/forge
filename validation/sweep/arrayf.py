@@ -225,8 +225,13 @@ DATA = {"n": [3, 1, 2, 3, 4, -1, 2, 0.5], "t": ["b", "A", "a", "B", "c", "b", "C
 PREFIX = {"UNIQUE": "_xlfn.", "SEQUENCE": "_xlfn.", "RANDARRAY": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws."}
 
 
+class Refused(Exception):
+    """Forge refused a formula with a syntax error, which stops its whole run."""
+
+
 def forge(name, cases, workdir):
-    """Forge's value of each case, an error as ERR; a refusal stops the run."""
+    """Forge's value of each case, an error as ERR; a syntax error raises
+    Refused, any other failure stops the script."""
     os.makedirs(workdir, exist_ok=True)
     y = os.path.join(workdir, f"{name}.yaml")
     with open(y, "w") as f:
@@ -242,7 +247,10 @@ def forge(name, cases, workdir):
         if m:
             got[m.group(1)] = to_num(m.group(2))
     if not got:
-        print(out.stdout[-2000:], out.stderr[-2000:])
+        text = out.stdout + out.stderr
+        if "syntax error" in text:
+            raise Refused(text)
+        print(text[-4000:])
         raise SystemExit("forge failed")
     return got
 
@@ -258,6 +266,7 @@ def excel_formula(formula):
 def libreoffice(name, cases, workdir):
     """LibreOffice's value of each case: a workbook written here (forge export
     writes the five as values), each case an array formula of one cell."""
+    os.makedirs(workdir, exist_ok=True)
     wb = openpyxl.Workbook()
     t = wb.active
     t.title = "t"
@@ -274,8 +283,10 @@ def libreoffice(name, cases, workdir):
     wb.save(x)
     out = os.path.join(workdir, "lo_" + name)
     shutil.rmtree(out, ignore_errors=True)
-    subprocess.run(["soffice", "--headless", "--convert-to", "csv", "--outdir", out, x], capture_output=True)
-    rows = list(csv.reader(open(os.path.join(out, f"{name}_lo.csv"))))
+    subprocess.run(["soffice", "--headless", "--convert-to",
+                    "csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,false,false,false,-1",
+                    "--outdir", out, x], capture_output=True)
+    rows = list(csv.reader(open(os.path.join(out, f"{name}_lo-t.csv"))))  # one file a sheet
     return {r[0]: to_num(r[1]) for r in rows}
 
 
@@ -288,15 +299,20 @@ def judge(name, cases):
     for cid, formula, x in cases:
         x = float(x)
         fx, lx = same(f.get(cid), x), same(lo.get(cid), x)
-        if fx and lx:
-            continue
-        bad += 1
-        if fx:
-            why = LIBREOFFICE_DIFFERS.get(cid, "LibreOffice differs: NEW, to judge")
-        else:
-            why = HELD.get(cid, "Forge differs: NEW, to file")
+        why = []
+        if cid not in f or cid not in lo:
+            why.append("MISSING from " + " and ".join(w for w, got in (("Forge", f), ("LibreOffice", lo)) if cid not in got))
+        if not fx and cid in f:
+            why.append(HELD.get(cid, "Forge differs: NEW, to file"))
             new += cid not in HELD
-        print(f"{cid:28} Excel {x:<9g} Forge {str(f.get(cid)):10} LibreOffice {str(lo.get(cid)):10} {why}")
+        if fx and cid in HELD:
+            why.append(f"Forge now agrees: {HELD[cid]} may be done, or its case here is stale")
+        if not lx and cid in lo:
+            why.append(LIBREOFFICE_DIFFERS.get(cid, "LibreOffice differs: NEW, to judge"))
+        if not why:
+            continue
+        bad += not (fx and lx)
+        print(f"{cid:28} Excel {x:<9g} Forge {str(f.get(cid)):10} LibreOffice {str(lo.get(cid)):10} {'; '.join(why)}")
     print(f"== {name}: {len(cases)} cases; {len(cases) - bad} agree with Excel's figure in both; "
           f"{bad} do not; {new} of Forge's differences held by no item")
     return bad
@@ -350,7 +366,7 @@ def main():
     judge("array", CASES)
     try:
         judge("array_left_empty", LEFT_EMPTY)
-    except SystemExit:
+    except Refused:
         print(f"== array_left_empty: {len(LEFT_EMPTY)} cases refused by Forge (E-EMPTY-ARGUMENTS)")
 
 if __name__ == "__main__":
