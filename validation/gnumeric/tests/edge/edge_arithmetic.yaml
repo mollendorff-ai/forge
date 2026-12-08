@@ -32,6 +32,17 @@ assumptions:
     value: 0.5
     formula: =2^(-1)
     expected: 0.5
+  # ^ groups left to right in Excel (documented) and LibreOffice: 2^3^2 is (2^3)^2
+  test_power_chain_left_to_right:
+    value: 64.0
+    formula: =2^3^2
+    expected: 64
+    gnumeric_skip: "Gnumeric 1.12 groups ^ right to left (512); Excel documents left to right, and LibreOffice 24.2 gives 64 (2026-12-08)"
+  test_power_chain_signed_exponent:
+    value: 0.25
+    formula: =2^-1^2
+    expected: 0.25
+    gnumeric_skip: "Gnumeric 1.12 groups ^ right to left (2); Excel documents left to right, and LibreOffice 24.2 gives 0.25 (2026-12-08)"
   test_zero_power_zero:
     value: 1.0
     formula: =0^0

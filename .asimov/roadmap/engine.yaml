@@ -177,18 +177,6 @@ backlog:
     how: "Quote a string that YAML 1.1 reads as a boolean wherever Forge writes YAML for a reader (the -o files of bayesian, decision-tree, simulate and the rest); a test reads the output back with a YAML 1.1 rule"
     acceptance: "The command above writes 'yes' and 'no' quoted; a test holds it"
     model: "Sonnet 5.5, low: one serializer setting or a post-pass"
-  - id: E-POWER-LEFT-TO-RIGHT
-    title: "^ groups left to right, as in Excel: =2^3^2 is 64, not 512"
-    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. =2^3^2 gives 512 (2^(3^2)); Excel and LibreOffice give 64 ((2^3)^2). The parser does it on purpose (src/core/array_calculator/parser.rs, power(), '(right-associative)', with a test asserting it), and forge export writes 2^3^2 into the workbook, so Excel recalculates the same cell to 64. A wrong answer for anyone who reads Forge as Excel's formulas"
-    how: "Parse ^ left to right; the unary minus stays as Excel has it (-2^2 is 4, already right); the test that asserts right-to-left asserts Excel's answer instead; a Gnumeric spec of 2^3^2 and 2^-1^2"
-    acceptance: "=2^3^2 is 64 in calculate and after an export to Excel; a Gnumeric case holds it"
-    model: "Sonnet 5.5, medium: a parser change and its specs; released as a wrong answer"
-  - id: E-XNPV-WHOLE-DAYS
-    title: "XNPV and XIRR take whole days, as Excel truncates their dates"
-    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. XNPV(0.1, {-1000, 600, 700}, {45292.7, 45658.2, 46023.9}) gives 123.714483606696; with the dates truncated, as Excel's documentation says and LibreOffice does, 123.673485967771. XIRR on the same flows: 0.188501 against 0.188443. YEARFRAC, NETWORKDAYS and DAYS360 already truncate. A date column built as start + 365.25 * k meets it"
-    how: "Truncate each date in XNPV and XIRR as the other date functions do; Gnumeric or LibreOffice specs with fractional dates"
-    acceptance: "The two figures above become 123.673485967771 and 0.188443; specs hold them"
-    model: "Sonnet 5.5, low: one truncation and specs"
   - id: E-TYPED-LOGICAL-AND-TEXT-ARGS
     title: "TRUE and numeric text typed as a function's argument count, as in Excel"
     why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. An argument typed in the formula is dropped when it is TRUE or a number in quotes: NPV(0.1, -1000, TRUE, 500, \"700\") gives -495.87 where Excel gives -54.50 (Forge's own NPV(0.1, -1000, 1, 500, 700)), since a dropped flow moves every later one a period earlier; SUM(1, TRUE, \"5\") gives 1 (Excel 7), SUM(1, TRUE) 1 (Excel and LibreOffice 2), COUNT(1, TRUE, \"5\") 1 (Excel 3). Excel ignores logicals and text only in references and arrays, not in typed arguments"
@@ -694,3 +682,17 @@ done:
     acceptance: "cargo audit reports no vulnerability"
     model: "Sonnet 5.5, low: a lockfile bump"
     built: "2026-12-07: Cargo.lock moves serde_json from 1.0.154 to 1.0.157; cargo audit, which found both advisories before, now reports none (two allowed warnings: chrono unmaintained, pin-project-lite yanked)."
+  - id: E-POWER-LEFT-TO-RIGHT
+    title: "^ groups left to right, as in Excel: =2^3^2 is 64, not 512"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. =2^3^2 gives 512 (2^(3^2)); Excel and LibreOffice give 64 ((2^3)^2). The parser does it on purpose (src/core/array_calculator/parser.rs, power(), '(right-associative)', with a test asserting it), and forge export writes 2^3^2 into the workbook, so Excel recalculates the same cell to 64. A wrong answer for anyone who reads Forge as Excel's formulas"
+    how: "Parse ^ left to right; the unary minus stays as Excel has it (-2^2 is 4, already right); the test that asserts right-to-left asserts Excel's answer instead; a Gnumeric spec of 2^3^2 and 2^-1^2"
+    acceptance: "=2^3^2 is 64 in calculate and after an export to Excel; a Gnumeric case holds it"
+    model: "Sonnet 5.5, medium: a parser change and its specs; released as a wrong answer"
+    built: "2026-12-08: the parser's power() reads ^ in a loop, left to right (src/core/array_calculator/parser.rs), so =2^3^2 is 64 and =2^-1^2 is 0.25, with the sign still binding tighter (-2^2 is 4). The printer that writes a formula back after forge export's date rewrite (ADR-054) (src/excel/workbook_refs/dates/print.rs) assumed the old grouping and would have written 2^(3^2) as 2^3^2: it now groups ^ like every other operator and keeps a power on its right in parentheses. Tests: the parse tree, the calculated values, the printed text; two Gnumeric cases in edge_arithmetic.yaml, judged against Forge only because Gnumeric 1.12 groups ^ right to left (512 and 2), where LibreOffice 24.2 gives 64 and 0.25. Released as a wrong answer."
+  - id: E-XNPV-WHOLE-DAYS
+    title: "XNPV and XIRR take whole days, as Excel truncates their dates"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. XNPV(0.1, {-1000, 600, 700}, {45292.7, 45658.2, 46023.9}) gives 123.714483606696; with the dates truncated, as Excel's documentation says and LibreOffice does, 123.673485967771. XIRR on the same flows: 0.188501 against 0.188443. YEARFRAC, NETWORKDAYS and DAYS360 already truncate. A date column built as start + 365.25 * k meets it"
+    how: "Truncate each date in XNPV and XIRR as the other date functions do; Gnumeric or LibreOffice specs with fractional dates"
+    acceptance: "The two figures above become 123.673485967771 and 0.188443; specs hold them"
+    model: "Sonnet 5.5, low: one truncation and specs"
+    built: "2026-12-08: dated_cash_flows (src/core/array_calculator/evaluator/financial/dated.rs) truncates each date, on both ways flows and dates are paired, so XNPV(0.1, {-1000, 600, 700}, {45292.7, 45658.2, 46023.9}) is 123.673485967771 and XIRR 0.188443459082257, the figures of the whole days (computed exactly in Python; LibreOffice 24.2 gives the same). A test holds both pairings; two Gnumeric cases in edge_excel_checks.yaml, judged against Forge only because Gnumeric 1.12 keeps the time of day (123.714483606696)."

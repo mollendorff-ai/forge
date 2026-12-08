@@ -87,17 +87,12 @@ pub(super) fn push(expr: &Expr, tokens: &mut Vec<Token>) {
             wrapped(operand, precedence(operand) < 6, tokens);
         },
         Expr::BinaryOp { op, left, right } => {
+            // Every operator groups to the left, `^` too, as in Excel; a sign
+            // binds tighter than `^`, so `-2^2` is (-2)^2
             let own = precedence(expr);
-            // `^` takes a unary on its left and groups to the right; the
-            // others group to the left
-            let (left_needs, right_needs) = if op == "^" {
-                (precedence(left) < 6, precedence(right) < 5)
-            } else {
-                (precedence(left) < own, precedence(right) <= own)
-            };
-            wrapped(left, left_needs, tokens);
+            wrapped(left, precedence(left) < own, tokens);
             tokens.push(Token::Operator(op.clone()));
-            wrapped(right, right_needs, tokens);
+            wrapped(right, precedence(right) <= own, tokens);
         },
     }
 }
@@ -185,5 +180,16 @@ mod tests {
         assert_eq!(again("(a+b)%"), "(a + b)%");
         assert_eq!(again("-50%^2"), "-50% ^ 2");
         assert_eq!(again("5%%"), "5%%");
+    }
+
+    /// `^` groups to the left as Excel reads it: only a power on its right
+    /// keeps its parentheses, and a sign on its left needs none
+    #[test]
+    fn a_power_is_written_as_excel_groups_it() {
+        assert_eq!(again("2^3^2"), "2 ^ 3 ^ 2");
+        assert_eq!(again("(2^3)^2"), "2 ^ 3 ^ 2");
+        assert_eq!(again("2^(3^2)"), "2 ^ (3 ^ 2)");
+        assert_eq!(again("-2^2"), "-2 ^ 2");
+        assert_eq!(again("2^-1"), "2 ^ -1");
     }
 }

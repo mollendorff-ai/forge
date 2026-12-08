@@ -288,22 +288,25 @@ impl Parser {
         Ok(left)
     }
 
-    /// Power: percent ( "^" power )?   (right-associative)
+    /// Power: `percent ( "^" percent )*`. As in Excel, `^` groups left to
+    /// right: `2^3^2` is (2^3)^2, 64
     fn power(&mut self) -> Result<Expr, ParseError> {
-        let left = self.percent()?;
+        let mut left = self.percent()?;
+        let mut links = 0;
 
-        if self.match_operator("^") {
+        while self.match_operator("^") {
             self.enter()?;
-            let right = self.power()?; // right-associative
-            self.depth -= 1;
-            Ok(Expr::BinaryOp {
+            links += 1;
+            let right = self.percent()?;
+            left = Expr::BinaryOp {
                 op: "^".to_string(),
                 left: Box::new(left),
                 right: Box::new(right),
-            })
-        } else {
-            Ok(left)
+            };
         }
+
+        self.depth -= links;
+        Ok(left)
     }
 
     /// Percent: `unary "%"*`. As in Excel, `%` binds tighter than `^` and
@@ -770,19 +773,23 @@ mod tests {
 
     #[test]
     fn test_parse_operator_precedence_power() {
-        // 2 ^ 3 ^ 2 should be 2 ^ (3 ^ 2) (right-associative)
-        let expr = parse_formula("2 ^ 3 ^ 2").unwrap();
+        // As in Excel, 2 ^ 3 ^ 2 is (2 ^ 3) ^ 2, and a sign binds tighter
+        let pow = |l: Expr, r: Expr| Expr::BinaryOp {
+            op: "^".to_string(),
+            left: Box::new(l),
+            right: Box::new(r),
+        };
         assert_eq!(
-            expr,
-            Expr::BinaryOp {
-                op: "^".to_string(),
-                left: Box::new(Expr::Number(2.0)),
-                right: Box::new(Expr::BinaryOp {
-                    op: "^".to_string(),
-                    left: Box::new(Expr::Number(3.0)),
-                    right: Box::new(Expr::Number(2.0)),
-                }),
-            }
+            parse_formula("2 ^ 3 ^ 2").unwrap(),
+            pow(pow(Expr::Number(2.0), Expr::Number(3.0)), Expr::Number(2.0))
+        );
+        let minus_one = Expr::UnaryOp {
+            op: "-".to_string(),
+            operand: Box::new(Expr::Number(1.0)),
+        };
+        assert_eq!(
+            parse_formula("2^-1^2").unwrap(),
+            pow(pow(Expr::Number(2.0), minus_one), Expr::Number(2.0))
         );
     }
 

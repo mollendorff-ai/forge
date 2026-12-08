@@ -880,12 +880,14 @@ mod tests {
             })
         }
 
+        /// Seven hex digits or more: `git rev-parse --short=7` lengthens a
+        /// commit whose first seven are shared with another object
         fn is_a_commit(commit: &str) -> bool {
-            commit.len() == 7 && commit.chars().all(|c| c.is_ascii_hexdigit())
+            commit.len() >= 7 && commit.chars().all(|c| c.is_ascii_hexdigit())
         }
 
         #[test]
-        fn a_stamp_is_a_seven_digit_commit_with_or_without_modified() {
+        fn a_stamp_is_a_commit_of_seven_digits_or_more_with_or_without_modified() {
             assert_eq!(stamp("forge 1.0.0", "forge 1.0.0"), None);
             assert_eq!(
                 stamp("forge 1.0.0 (a8ec1db)", "forge 1.0.0"),
@@ -894,6 +896,7 @@ mod tests {
             let modified = stamp("forge 1.0.0 (a8ec1db, modified)", "forge 1.0.0");
             assert_eq!(modified, Some("a8ec1db"));
             assert!(is_a_commit("a8ec1db"));
+            assert!(is_a_commit("baf7201b"));
             assert!(!is_a_commit("a8ec1d"));
             assert!(!is_a_commit("a8ec1dz"));
         }
