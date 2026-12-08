@@ -113,6 +113,12 @@ backlog:
     how: "A validation/repo check that docs/FUNCTIONS.md is exactly what the generator writes from the built binary (the same jq), so a hand edit fails before it merges; SESSIONS.md names the page with docs/cli/README.md"
     acceptance: "A hand-written line in docs/FUNCTIONS.md fails validation/repo"
     model: "Sonnet 5.5, low"
+  - id: M-SCHEMA-SUMMARY-SECTION
+    title: "The pages for an agent name forge schema --summary games, once a release has it"
+    why: "Filed 2026-12-08 by the features lane (F-SCHEMA-SUMMARY-KEYS): forge schema --summary <section> (forge_schema with section) prints one section's keys and theirs; for games, the game played once, the tournament, dynamics and the four templates. docs/MCP.md's forge_schema table has no section row, and docs/guide/ai.md, the README and the skill's references/yaml.md send an agent writing a game to the 2 KB summary, which does not show a tournament's keys"
+    how: "After the next release (a page names only what the newest release has): a section row in docs/MCP.md's forge_schema table; one clause in docs/guide/ai.md and references/yaml.md that an agent writing a game reads forge schema --summary games or forge templates first"
+    acceptance: "docs/MCP.md has the section parameter; the guide and the skill name --summary games; validate-docs passes"
+    model: "Sonnet 5.5, low: a few sentences"
   - id: M-VARIANCE-AND-INSIGHTS-WORDS
     title: "FEATURES.md and --help say what forge variance and forge insights do"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge insights --help says an input is swept 'in whole numbers when its plan figure is one', but examples/capex-plan/capex.yaml's life 8 is swept in steps of 0.4: whole numbers only when the sweep spans ten or more (ADR-082, sweep.rs). FEATURES.md's variance section says n/m is for a budget of zero, that YAML keeps the computed variance_pct, that a missing scalar is listed under not_compared, and that every shared scalar is compared; each differs from what forge variance does today (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD and E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, which may change the behaviour to match)"
