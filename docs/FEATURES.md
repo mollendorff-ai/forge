@@ -644,7 +644,7 @@ Scenario Analysis models strategic decision-making through distinct future state
 
 **Key Features:**
 
-- Define 2-10 scenarios with probability weights (must sum to 1.0)
+- Define as many scenarios as the question has, each with a probability between 0 and 1; the probabilities of those weighed must sum to 1
 - Keep choices beside them: a scenario without a probability is left out of the weighting, named in the output, and compared with `forge compare`
 - Override any scalar variable per scenario
 - Calculate expected values across all scenarios
@@ -1006,7 +1006,7 @@ One-way sensitivity analysis with visual ranking of input impact.
 
 ### Overview
 
-Tornado Diagrams identify which input variables have the biggest impact on output variance. Visualizes sensitivity as horizontal bars sorted by magnitude, creating a "tornado" shape.
+Tornado Diagrams identify which input variables have the biggest impact on an output. Each input is moved to its low and then its high value while every other input keeps the model's own value, and the inputs are listed by how far that moves the output, largest first: a "tornado" shape.
 
 **Why Tornado Diagrams for FP&A:**
 
@@ -1021,108 +1021,79 @@ Tornado Diagrams identify which input variables have the biggest impact on outpu
 - One-way sensitivity (vary one input at a time)
 - Automatic ranking by impact magnitude
 - Low/high range testing for each input
-- Visual output format for presentations
+- A bar chart printed in the terminal
 - Integration with existing Forge models
 
 ### Configuration
+
+From [`examples/tornado.yaml`](../examples/tornado.yaml):
 
 ```yaml
 _forge_version: "5.1.0"
 
 tornado:
-  output: "valuation.npv"       # Variable to analyze
-  steps: 2                      # 2 = low/high only, 3+ for gradients
+  output: valuation.npv         # the variable to analyze
 
-  inputs:
-    - name: "revenue_growth"
-      low: 0.02                 # Pessimistic: 2% growth
-      high: 0.08                # Optimistic: 8% growth
-      base: 0.05                # Base case: 5% (optional, defaults to midpoint)
+  inputs:                       # each low must be below its high
+    - name: revenue_growth
+      low: 0.05
+      high: 0.20
 
-    - name: "discount_rate"
-      low: 0.08
-      high: 0.12
-
-    - name: "operating_margin"
+    - name: operating_margin
       low: 0.15
-      high: 0.25
-
-    - name: "tax_rate"
-      low: 0.20
       high: 0.30
 
-    - name: "working_capital_pct"
-      low: 0.10
+    - name: discount_rate
+      low: 0.08
       high: 0.15
+
+    - name: tax_rate
+      low: 0.20
+      high: 0.35
+
+    - name: initial_investment
+      low: 800000
+      high: 1500000
 ```
+
+The base case, the middle of the tornado, is the model's own value of each input (here `assumptions.revenue_growth: 0.10` and the rest), not the midpoint of its range.
 
 ### CLI Usage
 
 ```bash
-# Generate tornado analysis
-forge tornado valuation.yaml --output sensitivity.yaml
+# Print the tornado diagram
+forge tornado tornado.yaml
 
-# Generate visualization (ASCII art)
-forge tornado valuation.yaml --visualize
+# Analyze another output than the section's
+forge tornado tornado.yaml --output-var valuation.npv
+
+# Write the results to a YAML file
+forge tornado tornado.yaml --output sensitivity.yaml
 ```
 
-### Output Format
+### Output
 
-```yaml
-tornado_results:
-  output: "valuation.npv"
-  base_value: 1200000           # NPV at base case
-
-  sensitivities:
-    - variable: "revenue_growth"
-      base: 0.05
-      low_value: 750000         # NPV when revenue_growth = 0.02
-      high_value: 1650000       # NPV when revenue_growth = 0.08
-      swing: 450000             # (1650K - 750K) / 2 = impact range
-
-    - variable: "discount_rate"
-      base: 0.10
-      low_value: 1520000        # NPV when rate = 0.08
-      high_value: 880000        # NPV when rate = 0.12
-      swing: 320000
-
-    - variable: "operating_margin"
-      base: 0.20
-      low_value: 1020000
-      high_value: 1380000
-      swing: 180000
-
-    - variable: "tax_rate"
-      base: 0.25
-      low_value: 1275000
-      high_value: 1125000
-      swing: 75000
-
-    - variable: "working_capital_pct"
-      base: 0.125
-      low_value: 1240000
-      high_value: 1160000
-      swing: 40000
-```
-
-### Visualization
+`forge tornado examples/tornado.yaml` prints:
 
 ```text
-NPV Sensitivity Analysis (Base: $1.2M)
+📊 Tornado Diagram:
+   Base value: -625,000.00
 
-Revenue Growth    |████████████████████| ± $450K
-Discount Rate     |██████████████      | ± $320K
-Operating Margin  |██████████          | ± $180K
-Tax Rate          |████                | ± $75K
-Working Capital   |██                  | ± $40K
+   assumptions.initial_investment |██████████████████████████████| swing 700,000.00  (output -425,000.00 at low, -1,125,000.00 at high)
+   assumptions.operating_margin   |████████████                  | swing 281,250.00  (output -718,750.00 at low, -437,500.00 at high)
+   assumptions.revenue_growth     |███████                       | swing 163,686.79  (output -673,140.94 at low, -509,454.15 at high)
+   assumptions.tax_rate           |███                           | swing 75,000.00  (output -600,000.00 at low, -675,000.00 at high)
+   assumptions.discount_rate      |██                            | swing 67,523.31  (output -603,645.07 at low, -671,168.37 at high)
 ```
+
+The printed swing is the size of the whole range between the output at the input's low and at its high (700,000 from -425,000 to -1,125,000), not half of it. With `--output`, the file holds `output`, `base_value`, and for each input (`bars`, largest first) `input_name`, `input_low`, `input_high`, `output_at_low`, `output_at_high`, `swing` (high less low, so negative when a higher input lowers the output) and `abs_swing`; then `total_variance`, the sum of the `abs_swing`s.
 
 **Interpretation:**
 
-- Revenue growth drives 70% of NPV variance
-- Focus forecasting effort on revenue and discount rate
-- Tax rate and working capital have minimal impact
-- Model is most sensitive to top-line assumptions
+- The investment alone moves NPV by 700,000, more than the next two together
+- Focus estimating effort on the investment and the operating margin
+- Tax rate and discount rate have the least impact over these ranges
+- A swing depends on the range given: a wider range for an input gives a longer bar
 
 ---
 
