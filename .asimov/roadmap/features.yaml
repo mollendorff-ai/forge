@@ -104,12 +104,6 @@ backlog:
     acceptance: "The calls above answer 422 with the tool's message; FEATURES.md, EMBEDDING.md and architecture page 08 say it; tests hold each route and the 415 case"
     model: "Opus 5.5, medium: an API contract a client will rely on, and a break for clients of the old shape"
 
-  - id: F-VALIDATE-GAMES-ONLY
-    title: "forge validate on a file of games alone does not warn that it found nothing"
-    why: "Found 2026-12-08 by a fresh agent in F-SCHEMA-SUMMARY-KEYS's trial: forge validate on a model with only games: (a game and a tournament, which forge calculate solves) printed 'No tables or scalars found in YAML file', a warning that reads as if the file were empty"
-    how: "Count games (and other sections that give results) as content in validate's check; say what was checked, as calculate does"
-    acceptance: "forge validate on a file of one game and a tournament prints no such warning; a file with nothing still warns; a test of each"
-    model: "Sonnet 5.5, low: one check and its tests"
   - id: F-TEXT-ORDER-AND-INDEX-ZERO
     title: "Text compares with <, >, <= and >=, and INDEX(range, 0) is the whole column, as in Excel"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e), against LibreOffice 26.2.5.2 and Gnumeric (ssconvert --recalc), with Excel's documentation deciding where they differ: IF(\"a\" < \"B\", 1, 0) is refused with 'Left operand must be a number' (Excel, LibreOffice and Gnumeric 1, case-insensitive), and so are SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")); COUNTIF and SUMIF with '<c' and = and <> on text already work. SUM(INDEX(d.v, 0)) is refused with 'row_num 0 must be >= 1' (LibreOffice and Excel 15)"
@@ -130,6 +124,13 @@ backlog:
     model: "Sonnet 5.5, medium"
 
 done:
+  - id: F-VALIDATE-GAMES-ONLY
+    title: "forge validate on a file of games alone does not warn that it found nothing"
+    why: "Found 2026-12-08 by a fresh agent in F-SCHEMA-SUMMARY-KEYS's trial: forge validate on a model with only games: (a game and a tournament, which forge calculate solves) printed 'No tables or scalars found in YAML file', a warning that reads as if the file were empty"
+    how: "Count games (and other sections that give results) as content in validate's check; say what was checked, as calculate does"
+    acceptance: "forge validate on a file of one game and a tournament prints no such warning; a file with nothing still warns; a test of each"
+    model: "Sonnet 5.5, low: one check and its tests"
+    built: "2026-12-08. forge validate counts games and a Bayesian network as a model (ModelToValidate::is_empty), so it solves them: a file of one game prints 'Found 0 tables, 0 scalars, 1 game' and 'Solved 1 game: forge game FILE shows each', two print '2 games', and examples/bayesian.yaml 'a Bayesian network'. A game whose payoff names nothing, which passed with the warning before, now fails with the reason. A file with nothing still warns (its test was there). One test holds each; forge_validate already checked them"
   - id: F-SCHEMA-SUMMARY-KEYS
     title: "forge schema --summary names the keys an agent needs to write a game, and can open one section"
     why: "Found 2026-12-07 by a session that wrote a game from nothing (v10.0.0-rc.43): the summary lists games: with the keys description, dynamics, payoffs, players, strategies and symmetric, but not tournament:, round:, continuation:, self_play: or dynamics' start:, generations: and baseline:, which the model had to find by reading examples/bagel/price_war.yaml. A game of many players, a tournament and a population have different keys, and the summary shows one shape"

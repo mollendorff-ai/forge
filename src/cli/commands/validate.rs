@@ -86,25 +86,42 @@ impl ModelToValidate {
         &self.at_plan
     }
 
-    /// Its tables, as the file has them.
+    /// What the file holds, as `forge validate` says it: its tables and
+    /// scalars, then its games and its Bayesian network when it has them
     #[must_use]
-    pub fn table_count(&self) -> usize {
-        self.model.tables.len()
+    pub fn found(&self) -> String {
+        let model = &self.model;
+        let mut found = format!(
+            "{} tables, {} scalars",
+            model.tables.len(),
+            model.scalars.len()
+        );
+        if !model.games.is_empty() {
+            found.push_str(", ");
+            found.push_str(&games(model.games.len()));
+        }
+        if model.network.is_some() {
+            found.push_str(", a Bayesian network");
+        }
+        found
     }
 
-    /// Its scalars, as the file has them.
+    /// How many games it has
     #[must_use]
-    pub fn scalar_count(&self) -> usize {
-        self.model.scalars.len()
+    pub fn game_count(&self) -> usize {
+        self.model.games.len()
     }
 
-    /// Whether there is nothing to check: no table, no scalar and no
-    /// `expect:`, in the file or in a scenario.
+    /// Whether there is nothing to check: no table, no scalar, no game, no
+    /// Bayesian network and no `expect:`, in the file or in a scenario
+    /// (roadmap F-VALIDATE-GAMES-ONLY: games alone are a model).
     #[must_use]
     pub fn is_empty(&self) -> bool {
         let model = &self.model;
         model.tables.is_empty()
             && model.scalars.is_empty()
+            && model.games.is_empty()
+            && model.network.is_none()
             && model.expect.is_empty()
             && model.scenarios.values().all(|s| s.expect.is_empty())
     }
@@ -370,12 +387,7 @@ fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
         return Ok(());
     }
 
-    outln!(
-        c,
-        "   Found {} tables, {} scalars",
-        model.table_count(),
-        model.scalar_count()
-    );
+    outln!(c, "   Found {}", model.found());
     if !model.at_plan().is_empty() {
         outln!(
             c,
@@ -397,7 +409,24 @@ fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
             format!("❌ Formula validation failed: {e}").bold().red()
         );
     })?;
+    if model.game_count() > 0 {
+        outln!(
+            c,
+            "   Solved {}: forge game {} shows each",
+            games(model.game_count()),
+            file.display()
+        );
+    }
     report_validation(c, &result)
+}
+
+/// `1 game`, `2 games`
+fn games(count: usize) -> String {
+    if count == 1 {
+        "1 game".to_string()
+    } else {
+        format!("{count} games")
+    }
 }
 
 /// Whether `file` has a `decision_tree:` section.
@@ -1074,6 +1103,70 @@ mod tests {
             captured
                 .out
                 .contains("✅ 1 expected results match (the file as written)"),
+            "{}",
+            captured.out
+        );
+    }
+
+    /// A file of games alone is a model: its games are solved, and a broken
+    /// one fails, where validate warned it found nothing and passed
+    /// (roadmap F-VALIDATE-GAMES-ONLY); so is a Bayesian network alone
+    #[test]
+    fn a_file_of_games_alone_is_checked_and_says_what_it_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = "  dilemma:\n    players: [me, you]\n    strategies: [cooperate, defect]\n    \
+                    symmetric: true\n    payoffs:\n      cooperate: {cooperate: 3, defect: 0}\n      \
+                    defect: {cooperate: 5, defect: 1}\n";
+        let one = model(
+            dir.path(),
+            "one.yaml",
+            &format!("_forge_version: \"5.6.0\"\ngames:\n{game}"),
+        );
+        let (result, captured) = capture(|c| validate(c, std::slice::from_ref(&one)));
+        result.unwrap();
+        assert!(
+            !captured.out.contains("No tables or scalars"),
+            "{}",
+            captured.out
+        );
+        let solved = format!(
+            "   Found 0 tables, 0 scalars, 1 game\n   Solved 1 game: forge game {} shows each\n",
+            one.display()
+        );
+        assert!(captured.out.contains(&solved), "{}", captured.out);
+        let two = model(
+            dir.path(),
+            "two.yaml",
+            &format!(
+                "_forge_version: \"5.6.0\"\ngames:\n{game}{}",
+                game.replace("dilemma", "again")
+            ),
+        );
+        let (result, captured) = capture(|c| validate(c, &[two]));
+        result.unwrap();
+        assert!(
+            captured.out.contains("Found 0 tables, 0 scalars, 2 games"),
+            "{}",
+            captured.out
+        );
+        let broken = model(
+            dir.path(),
+            "broken.yaml",
+            &format!("_forge_version: \"5.6.0\"\ngames:\n{game}")
+                .replace("cooperate: 5", "cooperate: =nosuch"),
+        );
+        let (result, _) = capture(|c| validate(c, &[broken]));
+        assert!(
+            result.is_err_and(|e| e.to_string().contains("Unknown variable: nosuch")),
+            "a game that does not solve fails"
+        );
+        let (result, captured) =
+            capture(|c| validate(c, &[PathBuf::from("examples/bayesian.yaml")]));
+        result.unwrap();
+        assert!(
+            captured
+                .out
+                .contains("Found 0 tables, 0 scalars, a Bayesian network\n"),
             "{}",
             captured.out
         );
