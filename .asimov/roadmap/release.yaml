@@ -58,6 +58,12 @@ backlog:
     how: "Two lines in docs/SESSIONS.md (What CI checks): a CodeQL alert is proved false with a test, its reason written in the ADR, and the maintainer asked to dismiss it at github.com/<o>/<r>/security/code-scanning/<n> (280 characters of comment); run the 1.100 clippy before pushing API code"
     acceptance: "Both are in docs/SESSIONS.md"
     model: "Sonnet 5.5, low: two lines of a page"
+  - id: R-SESSIONS-WORKTREE-STALE-TESTS
+    title: "docs/SESSIONS.md says a second checkout linked to the first's target can run the other's test binaries"
+    why: "Found 2026-12-08 by the features lane: with a second checkout (git worktree) whose target/ is a link to the first's, cargo ran test binaries built from the OTHER checkout (the backtraces named its paths): #709's merge commit's hook failed two validation/repo checks that passed once rebuilt"
+    how: "A line under Committing: touch the checkout's *.rs before its hook (find src validation forge-wasm -name '*.rs' -exec touch {} +), or give the worktree its own CARGO_TARGET_DIR when the disk allows"
+    acceptance: "docs/SESSIONS.md says it"
+    model: "Sonnet 5.5, low: one line"
 
 done:
   - id: R-BLIND-TESTS

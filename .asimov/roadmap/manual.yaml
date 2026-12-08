@@ -86,6 +86,12 @@ backlog:
     why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails (a missing file, a model that does not parse or calculate, an export with no model named) as 422 {success: false, request_id, error} with the MCP tool's message, such as 'Validation failed: ...'; a model that reads but does not pass is still 200 with valid: false. A body with no Content-Type is read as JSON. docs/FEATURES.md line 396 ('every answer is ... with HTTP 200, also when the model could not be read') and line 480 ('A model that cannot be read answers in the same shape with the operation's flag false') say the old contract"
     acceptance: "FEATURES.md's REST section says 422 with error for a failure, and 200 with valid: false for a model that does not pass"
     model: "Sonnet 5.5, low: two paragraphs"
+  - id: M-TREE-VARY-VALUES
+    title: "The reference's --vary output shows each switch's value and a tie region"
+    why: "Filed 2026-12-08 by F-TREE-VARY-VALUES (features; ADR-084, addendum of 2026-12-08): each switch of forge decision-tree --vary now ends '; worth $40,000.00 at 65.38%' with two lines under it, 'at 65.28%: \"accept\" $40,000.00, \"refuse\" $39,870.00' and the same a step above, and a tie region reads 'choose \"early\" up to 20.00%, \"early\" or \"late\" (worth the same) up to 50.00%, \"late\" above'. The features lane updated the reference's offer.yaml block to the new lines, which skill.rs holds, and wrote no prose about them"
+    acceptance: "The reference says what the values either side of a switch tell, and what a tie region looks like, once a release carries them"
+    model: "Sonnet 5.5, low: one block and a sentence"
+
 done:
   - id: M-STUDIO-HOW-LIKELY
     title: "The guide shows Studio's 'how likely' and forge edit --threshold"

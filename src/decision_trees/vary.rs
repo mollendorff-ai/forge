@@ -12,17 +12,44 @@ const STEPS: u32 = 1_000;
 /// Halvings of a step that has a change in it: far below the 15 digits kept
 const HALVINGS: u32 = 60;
 
+/// One step of the probability: the width below which a tie is no region,
+/// and how far either side of a switch its options' values are given
+const STEP: f64 = 1.0 / 1_000.0;
+
+/// What a switch's two choices are worth at one probability
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Side {
+    /// The probability of the varied branch
+    pub probability: f64,
+    /// What the choice taken below the switch is worth there
+    pub below: f64,
+    /// What the choice taken above the switch is worth there
+    pub above: f64,
+}
+
 /// One decision whose best choice changes as the probability rises
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Switch {
     /// The decision node (`root`, or its name under `nodes:`)
     pub decision: String,
-    /// The probability of the varied branch at which the choice changes
+    /// The probability of the varied branch at which the choice changes, or
+    /// at which the two choices begin to be worth the same
     pub at: f64,
+    /// Where the two choices stop being worth the same, when they are worth
+    /// the same over at least a step (a tie region): `below` is best up to
+    /// `at`, either from `at` to here, `above` past it
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tied_to: Option<f64>,
     /// The best choice below it
     pub below: String,
     /// The best choice above it
     pub above: String,
+    /// What the decision is worth at `at`
+    pub value: f64,
+    /// The two choices' values a step (0.001) below `at`, or at 0
+    pub before: Side,
+    /// The two choices' values a step above `tied_to`, or `at`, or at 1
+    pub after: Side,
 }
 
 /// Where each decision's choice changes as one chance branch's probability
@@ -71,9 +98,37 @@ fn with_node(config: &DecisionTreeConfig, name: &str, node: Node) -> DecisionTre
     tree
 }
 
-/// The best choice at each decision, by decision, with the choices tied with
-/// it (the engine's tolerance)
-type Choices = BTreeMap<String, (String, Vec<String>)>;
+/// A decision at one probability
+#[derive(Debug, Clone)]
+struct Choice {
+    /// The best choice, as the engine names it (the first by name of a tie)
+    best: String,
+    /// The best choice and those tied with it (the engine's tolerance), by name
+    tied: Vec<String>,
+    /// What the decision is worth
+    value: f64,
+    /// What each of its choices is worth
+    options: BTreeMap<String, f64>,
+}
+
+/// Each decision at one probability, by decision
+type Choices = BTreeMap<String, Choice>;
+
+/// One change of a decision's best choices (the best and those tied with
+/// it) between two steps, found to the last halving
+#[derive(Debug, Clone)]
+struct Change {
+    /// The last probability found with the choices before
+    lo: f64,
+    /// The first probability found with the choices after
+    past: f64,
+    /// The best choice before
+    from: String,
+    /// The best choice after
+    to: String,
+    /// Whether two or more choices are tied after
+    to_tie: bool,
+}
 
 /// The tree, the varied chance node's name, the node as written and the branch
 struct Varied<'a> {
@@ -84,7 +139,7 @@ struct Varied<'a> {
 }
 
 impl Varied<'_> {
-    /// The best choice at each decision with the branch at probability `p`
+    /// Each decision with the branch at probability `p`
     fn roll(&self, p: f64) -> Result<Choices, String> {
         let tree = with_node(
             self.config,
@@ -94,7 +149,20 @@ impl Varied<'_> {
         let (_, results) = DecisionTreeEngine::checked(tree).roll_back()?;
         Ok(results
             .into_iter()
-            .filter_map(|(name, r)| r.optimal_choice.map(|best| (name, (best, r.tied_with))))
+            .filter_map(|(name, r)| {
+                r.optimal_choice.map(|best| {
+                    let mut tied = r.tied_with;
+                    tied.push(best.clone());
+                    tied.sort();
+                    let choice = Choice {
+                        best,
+                        tied,
+                        value: r.expected_value,
+                        options: r.branch_values,
+                    };
+                    (name, choice)
+                })
+            })
             .collect())
     }
 
@@ -105,27 +173,91 @@ impl Varied<'_> {
             .expect("a tree that rolled back at one probability rolls back at every one")
     }
 
-    /// The probability, between `lo` and `hi`, past which `chose` is no
-    /// longer `decision`'s best, and the end of the last half that holds it.
-    /// A tie decides only whether a step changed; the point is where the best
-    /// changes, exactly.
-    fn bisect(&self, decision: &str, (mut lo, mut hi): (f64, f64), chose: &str) -> (f64, f64) {
+    /// `decision` at probability `p`
+    fn at(&self, p: f64, decision: &str) -> Choice {
+        self.rolled(p)[decision].clone()
+    }
+
+    /// The last probability, between `lo` and `hi`, at which `decision`
+    /// still `holds`, and the first past it at which it does not, halved
+    /// [`HALVINGS`] times
+    fn bisect(
+        &self,
+        decision: &str,
+        (mut lo, mut hi): (f64, f64),
+        holds: impl Fn(&Choice) -> bool,
+    ) -> (f64, f64) {
         for _ in 0..HALVINGS {
             let mid = f64::midpoint(lo, hi);
-            if self.rolled(mid)[decision].0 == chose {
+            if holds(&self.at(mid, decision)) {
                 lo = mid;
             } else {
                 hi = mid;
             }
         }
-        (f64::midpoint(lo, hi), hi)
+        (lo, hi)
     }
-}
 
-/// Whether `decision` still takes `chose`: its best choice, or tied with it
-fn takes(choices: &Choices, decision: &str, chose: &str) -> bool {
-    let (best, tied) = &choices[decision];
-    best == chose || tied.iter().any(|t| t == chose)
+    /// The switch of `decision` from `below` to `above` at `at` (a tie region
+    /// to `tied_to`), with its value and its choices' values either side
+    fn switch(
+        &self,
+        decision: &str,
+        (at, tied_to): (f64, Option<f64>),
+        below: String,
+        above: String,
+    ) -> Switch {
+        let side = |p: f64| {
+            let options = self.at(p, decision).options;
+            Side {
+                probability: p,
+                below: options[&below],
+                above: options[&above],
+            }
+        };
+        Switch {
+            decision: decision.to_string(),
+            at,
+            tied_to,
+            value: self.at(at, decision).value,
+            before: side((at - STEP).max(0.0)),
+            after: side((tied_to.unwrap_or(at) + STEP).min(1.0)),
+            below,
+            above,
+        }
+    }
+
+    /// The switches of `decision` from its changes, by rising probability. A
+    /// change into a tie and the change out of it are one switch: a tie
+    /// region when the tie spans a step or more, else the exact point where
+    /// the best choice changes. A tie that ends on the choice it began from
+    /// is no switch.
+    fn switches(&self, decision: &str, changes: Vec<Change>) -> Vec<Switch> {
+        let mut open: Option<Change> = None;
+        let mut found = Vec::new();
+        for change in changes {
+            if change.to_tie {
+                open.get_or_insert(change);
+                continue;
+            }
+            let first = open.take().unwrap_or_else(|| change.clone());
+            if first.from == change.to {
+                continue;
+            }
+            let point = if change.lo - first.past >= STEP {
+                (
+                    f64::midpoint(first.lo, first.past),
+                    Some(f64::midpoint(change.lo, change.past)),
+                )
+            } else {
+                let (lo, hi) =
+                    self.bisect(decision, (first.lo, change.past), |c| c.best == first.from);
+                (f64::midpoint(lo, hi), None)
+            };
+            found.push(self.switch(decision, point, first.from, change.to));
+        }
+        found
+    }
 }
 
 /// The chance node `varied` names, split at the dot after which its branch
@@ -155,15 +287,20 @@ fn split<'a>(
     Ok((node, branch, node_named(node)))
 }
 
-/// Where each decision's best choice changes as the probability of
-/// `varied` (`node.branch`, a branch of a chance node) goes from 0 to 1.
+/// Where each decision's best choice changes as `varied` goes from 0 to 1.
+///
+/// `varied` is `node.branch`, a branch of a chance node. Each switch carries
+/// what the decision is worth there and its two choices a step either side.
 ///
 /// The tree is rolled back at 1,000 equal steps of the probability, and each
-/// step where a choice differs from the last is halved down to the exact
-/// point, again from that point for each further change within the step. A
-/// choice tied with the one taken (within the engine's tolerance) is no
-/// change. A decision that changes and changes back within one step is not
-/// seen.
+/// step where a decision's best choices (the best and those tied with it,
+/// within the engine's tolerance) differ from the last is halved down to the
+/// point of the change, again from that point for each further change within
+/// the step. A change into a tie and out of it again is one switch: a tie
+/// region from where the tie begins to where it ends when it spans a step or
+/// more, else the exact point where the best choice changes, halved again on
+/// the best alone. A decision that changes and changes back within one step
+/// is not seen.
 ///
 /// # Errors
 ///
@@ -200,33 +337,36 @@ pub fn vary(config: &DecisionTreeConfig, varied: &str) -> Result<Vary, String> {
         chance,
         branch,
     };
-    let mut taken: BTreeMap<String, String> = at
-        .roll(0.0)?
-        .into_iter()
-        .map(|(decision, (best, _))| (decision, best))
-        .collect();
-    let mut switches = Vec::new();
+    let mut now = at.roll(0.0)?;
+    let mut changes: BTreeMap<String, Vec<Change>> = BTreeMap::new();
     for step in 1..=STEPS {
         let (lo, hi) = (
             f64::from(step - 1) / f64::from(STEPS),
             f64::from(step) / f64::from(STEPS),
         );
         let after = at.rolled(hi);
-        for (decision, chose) in &mut taken {
+        for (decision, choice) in &mut now {
             let mut from = lo;
-            while !takes(&after, decision, chose.as_str()) {
-                let (point, past) = at.bisect(decision, (from, hi), chose.as_str());
-                let above = at.rolled(past)[decision.as_str()].0.clone();
-                switches.push(Switch {
-                    decision: decision.clone(),
-                    at: point,
-                    below: std::mem::replace(chose, above.clone()),
-                    above,
+            while choice.tied != after[decision.as_str()].tied {
+                let held = choice.tied.clone();
+                let (last, past) = at.bisect(decision, (from, hi), |c| c.tied == held);
+                let next = at.at(past, decision);
+                changes.entry(decision.clone()).or_default().push(Change {
+                    lo: last,
+                    past,
+                    from: choice.best.clone(),
+                    to: next.best.clone(),
+                    to_tie: next.tied.len() > 1,
                 });
+                *choice = next;
                 from = past;
             }
         }
     }
+    let mut switches: Vec<Switch> = changes
+        .into_iter()
+        .flat_map(|(decision, changes)| at.switches(&decision, changes))
+        .collect();
     switches.sort_by(|a, b| a.at.total_cmp(&b.at));
     Ok(Vary {
         varied: varied.to_string(),
@@ -305,6 +445,28 @@ mod tests {
             (root.below.as_str(), root.above.as_str()),
             ("accept", "refuse")
         );
+        // At the court door, trial is worth 130,000 p - 30,000 and dropping
+        // it 0: both 0 at 3/13, -130 and 0 a step below, 130 and 0 above
+        let door = &found.switches[0];
+        assert_eq!(door.tied_to, None);
+        assert!(door.value.abs() <= 1e-6, "{}", door.value);
+        let (step_below, step_above) = (3.0 / 13.0 - 0.001, 3.0 / 13.0 + 0.001);
+        assert!((door.before.probability - step_below).abs() <= 1e-12);
+        assert!((door.after.probability - step_above).abs() <= 1e-12);
+        assert_eq!(
+            (door.below.as_str(), door.above.as_str()),
+            ("drop", "trial")
+        );
+        assert!(door.before.below.abs() <= 1e-9);
+        assert!(
+            (door.before.above + 130.0).abs() <= 1e-6,
+            "{:?}",
+            door.before
+        );
+        assert!(door.after.below.abs() <= 1e-9);
+        assert!((door.after.above - 130.0).abs() <= 1e-6, "{:?}", door.after);
+        // Refusing at 85/130: accept 40,000, and refusing is 40,000 there
+        assert!((root.value - 40_000.0).abs() <= 1e-6, "{}", root.value);
     }
 
     #[test]
@@ -419,6 +581,124 @@ mod tests {
         assert!((s.at - 0.5).abs() <= 1e-12, "{}", s.at);
     }
 
+    /// `v` wins 40 with the varied probability p, else 0. `half` rides it
+    /// half the time, so it is worth 20 p; `full` is `v` less 10, 40 p - 10.
+    /// One inner decision is a sure 4 or `half`, max(4, 20 p); the other a
+    /// sure 2, `half` or `full`, max(2, 20 p, 40 p - 10). Worked by hand: the
+    /// first is worth more up to p = 0.2 (4 against at most 4), both are
+    /// worth 20 p from 0.2 to 0.5 (40 p - 10 <= 20 p there), and the second
+    /// more past 0.5. The root takes `first` or `second`, named here.
+    fn two_ways_tied_from_a_fifth_to_a_half(first: &str, second: &str) -> DecisionTreeConfig {
+        let v = Node::chance("v")
+            .with_branch("win", Branch::terminal(40.0).with_probability(0.5))
+            .with_branch("lose", Branch::terminal(0.0).with_probability(0.5));
+        let half = Node::chance("half")
+            .with_branch("rides", Branch::continuation("v").with_probability(0.5))
+            .with_branch("nothing", Branch::terminal(0.0).with_probability(0.5));
+        let early = Node::decision("early")
+            .with_branch("sure", Branch::terminal(4.0))
+            .with_branch("half", Branch::continuation("half"));
+        let late = Node::decision("late")
+            .with_branch("sure", Branch::terminal(2.0))
+            .with_branch("half", Branch::continuation("half"))
+            .with_branch("full", Branch::continuation("v").with_cost(10.0));
+        let root = Node::decision("choose")
+            .with_branch(first, Branch::continuation("early"))
+            .with_branch(second, Branch::continuation("late"));
+        DecisionTreeConfig::new("t")
+            .with_root(root)
+            .with_node("early", early)
+            .with_node("late", late)
+            .with_node("half", half)
+            .with_node("v", v)
+    }
+
+    /// The root's switch, by hand: `early` up to 0.2, the two tied to 0.5,
+    /// `late` above; worth 4 at 0.2; at 0.199 `early` 4 and `late` 20 p =
+    /// 3.98; at 0.501 `early` 20 p = 10.02 and `late` 40 p - 10 = 10.04. The
+    /// engine names `a_late` in a tie, first by name, so without the tie the
+    /// switch would read early to late at 0.2 and hide the half where either
+    /// will do; named the other way round, at 0.5, hiding the fifth.
+    #[test]
+    fn a_tie_region_is_one_switch_with_its_two_ends() {
+        for (first, second) in [("b_early", "a_late"), ("a_early", "b_late")] {
+            let found = vary(
+                &two_ways_tied_from_a_fifth_to_a_half(first, second),
+                "v.win",
+            )
+            .unwrap();
+            let root: Vec<&Switch> = found
+                .switches
+                .iter()
+                .filter(|s| s.decision == "root")
+                .collect();
+            assert_eq!(root.len(), 1, "{root:?}");
+            let s = root[0];
+            assert_eq!((s.below.as_str(), s.above.as_str()), (first, second));
+            assert!((s.at - 0.2).abs() <= 1e-8, "{}", s.at);
+            let to = s.tied_to.unwrap_or_default();
+            assert!((to - 0.5).abs() <= 1e-8, "{to}");
+            assert!((s.value - 4.0).abs() <= 1e-8, "{}", s.value);
+            assert!((s.before.probability - 0.199).abs() <= 1e-8);
+            assert!((s.before.below - 4.0).abs() <= 1e-9);
+            assert!((s.before.above - 3.98).abs() <= 1e-6, "{:?}", s.before);
+            assert!((s.after.probability - 0.501).abs() <= 1e-8);
+            assert!((s.after.below - 10.02).abs() <= 1e-6, "{:?}", s.after);
+            assert!((s.after.above - 10.04).abs() <= 1e-6, "{:?}", s.after);
+        }
+    }
+
+    /// The inner decisions of the same tree, by hand: `early` takes `half`
+    /// past 20 p = 4, 0.2; `late` takes `half` past 20 p = 2, 0.1, and `full`
+    /// past 40 p - 10 = 20 p, 0.5, where the two are tied at the step itself
+    /// and nowhere else: a point, not a region
+    #[test]
+    fn a_tie_at_one_point_is_a_switch_at_that_point() {
+        let found = vary(&two_ways_tied_from_a_fifth_to_a_half("b", "a"), "v.win").unwrap();
+        let inner: Vec<(&str, &str, &str, f64, Option<f64>)> = found
+            .switches
+            .iter()
+            .filter(|s| s.decision != "root")
+            .map(|s| {
+                (
+                    s.decision.as_str(),
+                    s.below.as_str(),
+                    s.above.as_str(),
+                    s.at,
+                    s.tied_to,
+                )
+            })
+            .collect();
+        let want = [
+            ("late", "sure", "half", 0.1),
+            ("early", "sure", "half", 0.2),
+            ("late", "half", "full", 0.5),
+        ];
+        assert_eq!(inner.len(), 3, "{inner:?}");
+        for (got, (decision, below, above, at)) in inner.iter().zip(want) {
+            assert_eq!((got.0, got.1, got.2, got.4), (decision, below, above, None));
+            assert!((got.3 - at).abs() <= 1e-12, "{got:?}");
+        }
+    }
+
+    /// The same values with `full` moved to the first inner decision: it is
+    /// worth more up to 0.2 and past 0.5, and tied between, so its choice
+    /// never changes and the root has no switch
+    #[test]
+    fn a_tie_that_ends_on_the_choice_it_began_from_is_no_switch() {
+        let mut tree = two_ways_tied_from_a_fifth_to_a_half("b_early", "a_late");
+        let full = tree.nodes["late"].branches.shift_remove("full").unwrap();
+        tree.nodes["early"]
+            .branches
+            .insert("full".to_string(), full);
+        let found = vary(&tree, "v.win").unwrap();
+        assert!(
+            found.switches.iter().all(|s| s.decision != "root"),
+            "{:?}",
+            found.switches
+        );
+    }
+
     #[test]
     fn a_node_whose_name_has_a_dot_is_varied() {
         let mut tree = settlement();
@@ -444,5 +724,382 @@ mod tests {
             vary(&tree, "verdict.win").unwrap_err(),
             "Branch has neither value nor next node"
         );
+    }
+
+    /// Blind cases (ADR-090), as a fresh agent wrote them from the roadmap
+    /// item, ADR-084 and `--help` alone, each figure from its algebra by hand
+    /// (written beside each). It named a switch of the root decision by the
+    /// root's `name:`; Forge names it `root`, as ADR-084's JSON does.
+    mod blind {
+        use super::super::*;
+
+        /// The tree of `yaml` (a `decision_tree:` section's body), varied
+        fn varied(yaml: &str, branch: &str) -> Vary {
+            let tree: DecisionTreeConfig = yaml_serde::from_str(yaml).unwrap();
+            vary(&tree, branch).unwrap()
+        }
+
+        /// A side's probability and its two choices' values
+        type Seen = (f64, f64, f64);
+
+        /// `s` is the switch named (decision, below, above) at `at`, tied to
+        /// `tied`, worth `value`, with `before` and `after` either side
+        fn holds(
+            s: &Switch,
+            (decision, below, above): (&str, &str, &str),
+            (at, tied, value): (f64, Option<f64>, f64),
+            before: Seen,
+            after: Seen,
+        ) {
+            assert_eq!(
+                (s.decision.as_str(), s.below.as_str(), s.above.as_str()),
+                (decision, below, above)
+            );
+            assert!((s.at - at).abs() <= 1e-9, "{s:?}");
+            assert_eq!(s.tied_to.is_some(), tied.is_some(), "{s:?}");
+            assert!(
+                (s.tied_to.unwrap_or(0.0) - tied.unwrap_or(0.0)).abs() <= 1e-9,
+                "{s:?}"
+            );
+            assert!((s.value - value).abs() <= 1e-6, "{s:?}");
+            for (side, (p, b, a)) in [(&s.before, before), (&s.after, after)] {
+                assert!((side.probability - p).abs() <= 1e-9, "{s:?}");
+                assert!((side.below - b).abs() <= 1e-6, "{s:?}");
+                assert!((side.above - a).abs() <= 1e-6, "{s:?}");
+            }
+        }
+
+        /// The switches of `decision`
+        fn of(found: &Vary, decision: &str) -> Vec<Switch> {
+            found
+                .switches
+                .iter()
+                .filter(|s| s.decision == decision)
+                .cloned()
+                .collect()
+        }
+
+        const NEAR: &str = "
+root:
+  type: decision
+  name: Choose
+  branches:
+    gamble: {next: C}
+    safe: {value: SAFE}
+nodes:
+  C:
+    type: chance
+    branches:
+      win: {probability: 0.5, value: 1000}
+      lose: {probability: 0.5, value: -1000}
+";
+
+        /// Case 1: gamble 2000 p - 1000 = -999.2 at p = 0.0004; the step
+        /// before is clamped to 0, where gamble is -1000
+        #[test]
+        fn case_1_a_switch_near_0() {
+            let found = varied(&NEAR.replace("SAFE", "-999.2"), "C.win");
+            assert!((found.probability - 0.5).abs() <= 1e-12);
+            assert_eq!(found.switches.len(), 1);
+            holds(
+                &found.switches[0],
+                ("root", "safe", "gamble"),
+                (0.0004, None, -999.2),
+                (0.0, -999.2, -1000.0),
+                (0.0014, -999.2, -997.2),
+            );
+        }
+
+        /// Case 2: 2000 p - 1000 = 999.2 at p = 0.9996; the step after is
+        /// clamped to 1, where gamble is 1000
+        #[test]
+        fn case_2_a_switch_near_1() {
+            let found = varied(&NEAR.replace("SAFE", "999.2"), "C.win");
+            assert_eq!(found.switches.len(), 1);
+            holds(
+                &found.switches[0],
+                ("root", "safe", "gamble"),
+                (0.9996, None, 999.2),
+                (0.9986, 999.2, 997.2),
+                (1.0, 999.2, 1000.0),
+            );
+        }
+
+        /// Case 3: gamble 1000 p >= 0 > -5 everywhere: no switch
+        #[test]
+        fn case_3_no_switch() {
+            let yaml = "
+root:
+  type: decision
+  name: Choose
+  branches:
+    gamble: {next: C}
+    safe: {value: -5}
+nodes:
+  C:
+    type: chance
+    branches:
+      win: {probability: 0.5, value: 1000}
+      lose: {probability: 0.5, value: 0}
+";
+            let found = varied(yaml, "C.win");
+            assert!((found.probability - 0.5).abs() <= 1e-12);
+            assert_eq!(found.switches, Vec::<Switch>::new());
+        }
+
+        /// Case 4: flat 30, half 50 p + 20, direct 100 p: flat to half at
+        /// 0.2, half to direct at 0.4
+        #[test]
+        fn case_4_three_options_two_switches() {
+            let yaml = "
+root:
+  type: decision
+  name: Pick
+  branches:
+    flat: {value: 30}
+    half: {next: Y}
+    direct: {next: X}
+nodes:
+  X:
+    type: chance
+    branches:
+      hit: {probability: 0.5, value: 100}
+      miss: {probability: 0.5, value: 0}
+  Y:
+    type: chance
+    branches:
+      via_x: {probability: 0.5, next: X}
+      fixed: {probability: 0.5, value: 40}
+";
+            let found = varied(yaml, "X.hit");
+            assert_eq!(found.switches.len(), 2, "{:?}", found.switches);
+            holds(
+                &found.switches[0],
+                ("root", "flat", "half"),
+                (0.2, None, 30.0),
+                (0.199, 30.0, 29.95),
+                (0.201, 30.0, 30.05),
+            );
+            holds(
+                &found.switches[1],
+                ("root", "half", "direct"),
+                (0.4, None, 40.0),
+                (0.399, 39.95, 39.9),
+                (0.401, 40.05, 40.1),
+            );
+        }
+
+        /// X is 100 p, Y 50 p + 10 (cases 5, 6 and 9)
+        const X_AND_Y: &str = "  X:
+    type: chance
+    branches:
+      hit: {probability: 0.5, value: 100}
+      miss: {probability: 0.5, value: 0}
+  Y:
+    type: chance
+    branches:
+      via_x: {probability: 0.5, next: X}
+      fixed: {probability: 0.5, value: 20}
+";
+
+        /// Case 5: `E_node` max(40, 50 p + 10) switches at 0.6, `L_node`
+        /// max(50 p + 10, 100 p - 30) at 0.8; the root's early and late are
+        /// tied from 0.6 to 0.8: one switch
+        #[test]
+        fn case_5_a_tie_region_and_nested_switches() {
+            let yaml = format!(
+                "
+root:
+  type: decision
+  name: Route
+  branches:
+    early: {{next: E_node}}
+    late: {{next: L_node}}
+nodes:
+  E_node:
+    type: decision
+    branches:
+      const: {{value: 40}}
+      via_y: {{next: Y}}
+  L_node:
+    type: decision
+    branches:
+      via_y: {{next: Y}}
+      direct: {{next: X, cost: 30}}
+{X_AND_Y}"
+            );
+            let found = varied(&yaml, "X.hit");
+            assert!((found.probability - 0.5).abs() <= 1e-12);
+            let (e, l, root) = (
+                of(&found, "E_node"),
+                of(&found, "L_node"),
+                of(&found, "root"),
+            );
+            assert_eq!(
+                (e.len(), l.len(), root.len()),
+                (1, 1, 1),
+                "{:?}",
+                found.switches
+            );
+            holds(
+                &e[0],
+                ("E_node", "const", "via_y"),
+                (0.6, None, 40.0),
+                (0.599, 40.0, 39.95),
+                (0.601, 40.0, 40.05),
+            );
+            holds(
+                &l[0],
+                ("L_node", "via_y", "direct"),
+                (0.8, None, 50.0),
+                (0.799, 49.95, 49.9),
+                (0.801, 50.05, 50.1),
+            );
+            holds(
+                &root[0],
+                ("root", "early", "late"),
+                (0.6, Some(0.8), 40.0),
+                (0.599, 40.0, 39.95),
+                (0.801, 50.05, 50.1),
+            );
+        }
+
+        /// Case 6: zeta, tied with alpha from 0.6 to 0.8, zeta again: no
+        /// switch at the root; `E_node`'s two
+        #[test]
+        fn case_6_a_tie_that_ends_where_it_began() {
+            let yaml = format!(
+                "
+root:
+  type: decision
+  name: Route
+  branches:
+    alpha: {{next: Y}}
+    zeta: {{next: E_node}}
+nodes:
+  E_node:
+    type: decision
+    branches:
+      const: {{value: 40}}
+      via_y: {{next: Y}}
+      direct: {{next: X, cost: 30}}
+{X_AND_Y}"
+            );
+            let found = varied(&yaml, "X.hit");
+            assert_eq!(found.switches.len(), 2, "{:?}", found.switches);
+            holds(
+                &found.switches[0],
+                ("E_node", "const", "via_y"),
+                (0.6, None, 40.0),
+                (0.599, 40.0, 39.95),
+                (0.601, 40.0, 40.05),
+            );
+            holds(
+                &found.switches[1],
+                ("E_node", "via_y", "direct"),
+                (0.8, None, 50.0),
+                (0.799, 49.95, 49.9),
+                (0.801, 50.05, 50.1),
+            );
+        }
+
+        /// Case 7: launch 180 p - 250 = hold -100 at p = 5/6
+        #[test]
+        fn case_7_negative_values_and_a_cost() {
+            let yaml = "
+root:
+  type: decision
+  name: Plan
+  branches:
+    hold: {value: -100}
+    launch: {next: R, cost: 50}
+nodes:
+  R:
+    type: chance
+    branches:
+      good: {probability: 0.5, value: -20}
+      bad: {probability: 0.5, value: -200}
+";
+            let found = varied(yaml, "R.good");
+            assert_eq!(found.switches.len(), 1);
+            let at = 5.0 / 6.0;
+            holds(
+                &found.switches[0],
+                ("root", "hold", "launch"),
+                (at, None, -100.0),
+                (at - 0.001, -100.0, -100.18),
+                (at + 0.001, -100.0, -99.82),
+            );
+        }
+
+        /// Case 8: b and c share 1 - p as 3 : 2, so T is 90 p + 10 and take
+        /// 90 p - 10 = pass 26 at 0.4
+        #[test]
+        fn case_8_three_branches_share_the_rest() {
+            let yaml = "
+root:
+  type: decision
+  name: Bet
+  branches:
+    pass: {value: 26}
+    take: {next: T, cost: 20}
+nodes:
+  T:
+    type: chance
+    branches:
+      a: {probability: 0.5, value: 100}
+      b: {probability: 0.3, value: 50}
+      c: {probability: 0.2, value: -50}
+";
+            let found = varied(yaml, "T.a");
+            assert_eq!(found.switches.len(), 1);
+            holds(
+                &found.switches[0],
+                ("root", "pass", "take"),
+                (0.4, None, 26.0),
+                (0.399, 26.0, 25.91),
+                (0.401, 26.0, 26.09),
+            );
+        }
+
+        /// Case 9: alpha 40 and beta max(40, 50 p + 10) are tied from 0 to
+        /// 0.6; the engine names alpha in the tie, so its end is a switch
+        /// from alpha to beta at 0.6, with no tie region
+        #[test]
+        fn case_9_a_tie_from_0() {
+            let yaml = format!(
+                "
+root:
+  type: decision
+  name: Hold
+  branches:
+    alpha: {{value: 40}}
+    beta: {{next: E_node}}
+nodes:
+  E_node:
+    type: decision
+    branches:
+      const: {{value: 40}}
+      via_y: {{next: Y}}
+{X_AND_Y}"
+            );
+            let found = varied(&yaml, "X.hit");
+            let (root, e) = (of(&found, "root"), of(&found, "E_node"));
+            assert_eq!((root.len(), e.len()), (1, 1), "{:?}", found.switches);
+            holds(
+                &root[0],
+                ("root", "alpha", "beta"),
+                (0.6, None, 40.0),
+                (0.599, 40.0, 40.0),
+                (0.601, 40.0, 40.05),
+            );
+            holds(
+                &e[0],
+                ("E_node", "const", "via_y"),
+                (0.6, None, 40.0),
+                (0.599, 40.0, 39.95),
+                (0.601, 40.0, 40.05),
+            );
+        }
     }
 }

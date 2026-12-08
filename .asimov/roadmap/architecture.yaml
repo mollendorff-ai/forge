@@ -21,6 +21,11 @@ backlog:
     how: "Change the 401 and the two 403 rows of page 08's table to the envelope; say export's file_path and its refusal of unknown fields where page 08 lists the five endpoints"
     acceptance: "Page 08 says it"
     model: "Sonnet 5.5, low: two rows of a page"
+  - id: A-TREE-VARY-VALUES
+    title: "Page 09 says what vary.rs steps on, and what a switch carries"
+    why: "Filed 2026-12-08 by F-TREE-VARY-VALUES (features; ADR-084, addendum of 2026-12-08): src/decision_trees/vary.rs now steps on each decision's best choices (the best and those tied with it), makes a change into a tie and out of it one switch (a tie region with tied_to when it spans a step), and each switch carries value, before and after. docs/architecture/09-ANALYSIS-ENGINES.md (line 187) says it bisects each change of a decision's best choice and that its answer is the probability and the switches"
+    acceptance: "Page 09's paragraph on vary.rs says it"
+    model: "Sonnet 5.5, low: one paragraph"
 
 done:
   - id: A-ADR-090-BLIND-CASES-BUILT

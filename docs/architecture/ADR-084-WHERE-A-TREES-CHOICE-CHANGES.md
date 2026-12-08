@@ -29,3 +29,13 @@ The other way was to let a tree's probabilities and values be formulas over the 
 - A choice tied with the one taken (within the engine's tolerance, 1e-9 of the value) is no change, so two branches equal up to rounding do not report a change at every step. The point itself is bisected on the strict best, so it is exact to 15 digits.
 - The node is named up to the dot after which its branch begins: the first dot whose left side names a node of the tree, so a node's name may hold a dot.
 - Each step rolls the tree back once, each node once however many branches lead to it, without the path and outcomes an analysis adds: about 1,000 roll-backs, and 60 more for each change.
+
+## Addendum (2026-12-08): what each switch is worth, and a tie region
+
+For roadmap F-TREE-VARY-VALUES. A switch says where the choice changes, but not how much the choice is worth either side of it, so a reader who wanted that rolled the tree back again by hand at other probabilities. And a decision whose two choices are worth the same over a range (a tie region, as two ways into the same subtree give) was reported at one end of it, the end the engine's tie-break by name happened to give, so a change of policy at the other end was hidden.
+
+Each switch now carries `value`, what the decision is worth at the switch, and `before` and `after`, each a `probability` a step (0.001) outside the switch and what its `below` and `above` choices are worth there (within 0 and 1). The printed line ends `; worth $40,000.00 at 65.38%`, and two lines under it give the two choices' values at each side.
+
+The steps now compare a decision's best choices, the best and those tied with it within the engine's tolerance, rather than whether the choice taken is still among them. A change into a tie and the change out of it are one switch. When the tie spans a step or more it is a tie region: `at` is where it begins, `tied_to` where it ends, and the line reads `choose "early" up to 20.00%, "early" or "late" (worth the same) up to 50.00%, "late" above`. A narrower tie, such as the band of the tolerance around a crossing, is a switch at the exact point where the best choice changes, halved again on the best alone, so the point keeps its 15 digits. A tie that ends on the choice it began from is no switch, and so is a tie that runs on to 1. A tie that holds from 0 has no choice below it: its end is a switch from the choice the engine names in it, as before.
+
+Each switch costs about 60 more roll-backs for its exact point and three for its values. `tied_to` is absent from the JSON when there is no tie region.

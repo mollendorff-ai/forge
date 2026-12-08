@@ -226,14 +226,35 @@ fn print_vary(c: &mut Console<'_>, vary: &crate::decision_trees::Vary) {
         .bold()
     );
     for s in &vary.switches {
+        let tie = s.tied_to.map_or_else(String::new, |to| {
+            format!(
+                ", \"{}\" or \"{}\" (worth the same) up to {:.2}%",
+                s.below,
+                s.above,
+                to * 100.0
+            )
+        });
         outln!(
             c,
-            "      At \"{}\": choose \"{}\" up to {:.2}%, \"{}\" above",
+            "      At \"{}\": choose \"{}\" up to {:.2}%{tie}, \"{}\" above; worth {} at {:.2}%",
             s.decision.bright_blue(),
             s.below,
             s.at * 100.0,
-            s.above
+            s.above,
+            money(s.value),
+            s.at * 100.0
         );
+        for side in [&s.before, &s.after] {
+            outln!(
+                c,
+                "         at {:.2}%: \"{}\" {}, \"{}\" {}",
+                side.probability * 100.0,
+                s.below,
+                money(side.below),
+                s.above,
+                money(side.above)
+            );
+        }
     }
     if vary.switches.is_empty() {
         outln!(c, "      No choice changes anywhere between 0% and 100%");
@@ -778,7 +799,17 @@ decision_tree:
             );
             assert!(
                 out.out
-                    .contains("At \"root\": choose \"accept\" up to 65.38%, \"refuse\" above"),
+                    .contains("At \"root\": choose \"accept\" up to 65.38%, \"refuse\" above; worth $40,000.00 at 65.38%"),
+                "{}",
+                out.out
+            );
+            // refusing is 130,000 p - 45,000: 130 less and more a step either side
+            assert!(
+                out.out
+                    .contains("at 65.28%: \"accept\" $40,000.00, \"refuse\" $39,870.00")
+                    && out
+                        .out
+                        .contains("at 65.48%: \"accept\" $40,000.00, \"refuse\" $40,130.00"),
                 "{}",
                 out.out
             );
@@ -800,6 +831,40 @@ decision_tree:
                 "{}",
                 out.out
             );
+        }
+
+        /// A tie region's line, with the values a step either side
+        #[test]
+        fn a_tie_region_is_printed_as_one_switch() {
+            use crate::decision_trees::{Side, Switch};
+            let side = |probability, below, above| Side {
+                probability,
+                below,
+                above,
+            };
+            let vary = crate::decision_trees::Vary {
+                varied: "v.win".to_string(),
+                probability: 0.5,
+                others: vec!["v.lose".to_string()],
+                switches: vec![Switch {
+                    decision: "root".to_string(),
+                    at: 0.2,
+                    tied_to: Some(0.5),
+                    below: "early".to_string(),
+                    above: "late".to_string(),
+                    value: 4.0,
+                    before: side(0.199, 4.0, 3.98),
+                    after: side(0.501, 10.02, 10.04),
+                }],
+            };
+            let ((), out) = capture(|c| print_vary(c, &vary));
+            for line in [
+                "At \"root\": choose \"early\" up to 20.00%, \"early\" or \"late\" (worth the same) up to 50.00%, \"late\" above; worth $4.00 at 20.00%",
+                "at 19.90%: \"early\" $4.00, \"late\" $3.98",
+                "at 50.10%: \"early\" $10.02, \"late\" $10.04",
+            ] {
+                assert!(out.out.contains(line), "{line}\n{}", out.out);
+            }
         }
 
         #[test]
