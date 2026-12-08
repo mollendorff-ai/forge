@@ -23,6 +23,6 @@ What Forge promises once it leaves beta, and what it does not. Forge is at a rel
 
 ## What blocks the first stable release
 
-- A release candidate published for at least two weeks with no open report of a wrong answer. A new wrong answer found in that time is fixed, released as a new candidate, and the two weeks start again.
+- A release candidate published for at least two weeks with no open report of a wrong answer. A new wrong answer found in that time, whether a user reports it or Forge's own audit finds it ([ADR-090](architecture/ADR-090-WHO-CHECKS-AN-ANSWER-IS-NOT-WHO-WROTE-IT.md)), is fixed, released as a new candidate, and the two weeks start again.
 - The Gnumeric, R and games suites green on the release commit.
 - No open report of a wrong answer.
