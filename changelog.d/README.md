@@ -1,7 +1,7 @@
 # Changelog fragments
 
 Every change adds its changelog entry here, as a new file, and never in
-`CHANGELOG.md`. Four lanes merge into main at once (`AGENTS.md`); one file
+`CHANGELOG.md`. Six lanes merge into main at once (`AGENTS.md`); one file
 per change means no two pull requests edit the same lines.
 
 Name the file `<date>_<lane>_<what>.md`, for example
@@ -23,7 +23,7 @@ answer it is the test of the case reported, its figure from outside Forge
 (`AGENTS.md`). `validation/repo/src/lanes.rs` checks that each named test
 exists.
 
-When the engine lane makes a release, `make changelog VERSION=10.0.0-rc.N`
+When the release lane makes a release, `make changelog VERSION=10.0.0-rc.N`
 runs [scriv](https://scriv.readthedocs.io) to move every fragment into
 `CHANGELOG.md` under a dated heading and delete it from here
 (`docs/MAINTAINING.md`). `validation/repo/src/lanes.rs` checks each

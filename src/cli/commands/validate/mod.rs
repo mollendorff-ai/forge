@@ -6,7 +6,7 @@
 
 use super::names::{expected_name, scalar};
 use super::results::{ExpectationCheck, ValidationMismatch, ValidationResult};
-use super::{apply_scenario, format_number, plan};
+use super::{apply_scenario, plan};
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::core::precision::to_15_digits;
@@ -17,6 +17,9 @@ use crate::types::{Expected, ParsedModel};
 use colored::Colorize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+mod report;
+use report::report_validation;
 
 /// How far a stored `value:` may be from its formula's result
 const STORED_TOLERANCE: f64 = 0.0001;
@@ -50,7 +53,8 @@ pub fn validate_core(file: &Path) -> ForgeResult<ValidationResult> {
 /// As [`validate_core`].
 pub fn validate_core_with(file: &Path, expectations: bool) -> ForgeResult<ValidationResult> {
     let model = ModelToValidate::read(file)?;
-    if model.is_empty() && has_decision_tree(file) {
+    // A tree is checked whatever else the file holds (games, a network)
+    if has_decision_tree(file) {
         super::decision_tree_core(file)?;
     }
     model.check_lengths().map_err(ForgeError::Validation)?;
@@ -375,8 +379,12 @@ fn validate_single_file(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
         return super::write_up::validate(c, file);
     }
     let model = ModelToValidate::read(file)?;
-    if model.is_empty() && has_decision_tree(file) {
+    let tree = has_decision_tree(file);
+    if model.is_empty() && tree {
         return validate_tree(c, file);
+    }
+    if tree {
+        super::decision_tree_core(file)?;
     }
     if model.is_empty() {
         outln!(
@@ -463,185 +471,6 @@ fn validate_tree(c: &mut Console<'_>, file: &Path) -> ForgeResult<()> {
         file.display()
     );
     Ok(())
-}
-
-/// What `forge validate` found: the stored values, then the expectations.
-fn report_validation(c: &mut Console<'_>, result: &ValidationResult) -> ForgeResult<()> {
-    outln!(c);
-    let problems: Vec<String> = [report_stored(c, result), report_expectations(c, result)]
-        .into_iter()
-        .flatten()
-        .collect();
-    if result.passed {
-        Ok(())
-    } else {
-        Err(ForgeError::Validation(problems.join("; and ")))
-    }
-}
-
-/// Every formula has its result stored and every stored result matches its
-/// formula, or each one that does not, with what it should be. The problem,
-/// when there is one.
-fn report_stored(c: &mut Console<'_>, result: &ValidationResult) -> Option<String> {
-    let mut problems = Vec::new();
-    if result.mismatches.is_empty() {
-        outln!(c, "{}", "✅ All tables are valid!".bold().green());
-        if result.uncalculated.is_empty() {
-            outln!(
-                c,
-                "{}",
-                "✅ All scalar values match their formulas!".bold().green()
-            );
-            return None;
-        }
-    } else {
-        report_stale(c, result);
-        problems.push("Stored values are out of date (the formulas are valid)".to_string());
-    }
-    if !result.uncalculated.is_empty() {
-        problems.push(report_uncalculated(c, &result.uncalculated));
-    }
-    outln!(
-        c,
-        "{}",
-        "💡 Run 'forge calculate' to update values".bold().yellow()
-    );
-    Some(format!("{}: run forge calculate", problems.join(", and ")))
-}
-
-/// The formulas with no stored result, one a line. The problem, in words.
-fn report_uncalculated(c: &mut Console<'_>, names: &[String]) -> String {
-    let problem = format!(
-        "{} formula(s) have no stored result ({})",
-        names.len(),
-        names.join(", ")
-    );
-    outln!(
-        c,
-        "{}",
-        format!("❌ {} formula(s) have no stored result!", names.len())
-            .bold()
-            .red()
-    );
-    outln!(
-        c,
-        "{}",
-        "   The formulas calculate; the file does not hold their results yet.\n".yellow()
-    );
-    for name in names {
-        outln!(c, "   {}", name.bright_blue().bold());
-    }
-    outln!(c);
-    problem
-}
-
-/// Each stored result that is not what its formula gives, with both numbers.
-fn report_stale(c: &mut Console<'_>, result: &ValidationResult) {
-    outln!(
-        c,
-        "{}",
-        format!("❌ Found {} value mismatches!", result.mismatches.len())
-            .bold()
-            .red()
-    );
-    outln!(
-        c,
-        "{}",
-        "   The formulas are valid; the stored values are out of date.\n".yellow()
-    );
-    for m in &result.mismatches {
-        outln!(c, "   {}", m.name.bright_blue().bold());
-        outln!(
-            c,
-            "      Current:  {}",
-            format_number(m.current_value).red()
-        );
-        outln!(
-            c,
-            "      Expected: {}",
-            format_number(m.expected_value).green()
-        );
-        outln!(c, "      Diff:     {}", format!("{:.6}", m.diff).yellow());
-        outln!(c);
-    }
-}
-
-/// The expectations checked: all met, or each one that is not, under the
-/// scenario it belongs to. The problem, when there is one.
-fn report_expectations(c: &mut Console<'_>, result: &ValidationResult) -> Option<String> {
-    if result.expectations_checked == 0 {
-        return None;
-    }
-    let mut runs = Vec::new();
-    if result.base_checked > 0 {
-        runs.push("the file as written".to_string());
-    }
-    if result.scenarios_checked > 0 {
-        let s = if result.scenarios_checked == 1 {
-            ""
-        } else {
-            "s"
-        };
-        runs.push(format!("{} scenario{s}", result.scenarios_checked));
-    }
-    let runs = runs.join(" and ");
-    let differences = &result.expectation_differences;
-    if differences.is_empty() {
-        outln!(
-            c,
-            "{}",
-            format!(
-                "✅ {} expected results match ({runs})",
-                result.expectations_checked
-            )
-            .bold()
-            .green()
-        );
-        return None;
-    }
-    let problem = format!(
-        "{} of {} expected results differ",
-        differences.len(),
-        result.expectations_checked
-    );
-    outln!(c, "{}\n", format!("❌ {problem} ({runs})").bold().red());
-    let mut heading = None;
-    for d in differences {
-        if heading != Some(&d.scenario) {
-            heading = Some(&d.scenario);
-            let title = d.scenario.as_ref().map_or_else(
-                || "the file as written".to_string(),
-                |s| format!("scenario {s}"),
-            );
-            outln!(c, "   {title}");
-        }
-        let formula = d
-            .formula
-            .as_ref()
-            .map(|f| format!(" ({f})"))
-            .unwrap_or_default();
-        let got = d.got.map_or_else(
-            || d.reason.clone().unwrap_or_default(),
-            |g| format_number(g).red().to_string(),
-        );
-        outln!(c, "      {}", d.name.bright_blue().bold());
-        outln!(
-            c,
-            "         Expected: {}{formula}",
-            format_number(d.expected).green()
-        );
-        outln!(c, "         Forge:    {got}");
-    }
-    outln!(c);
-    outln!(
-        c,
-        "{}",
-        "💡 The model no longer gives what its expect: says. Change the model, or the \
-         expectation if the model is right"
-            .bold()
-            .yellow()
-    );
-    Some(problem)
 }
 
 #[cfg(test)]
@@ -1172,6 +1001,365 @@ mod tests {
         );
     }
 
+    /// What a blind case expects of `forge validate`: pass, fail, or either
+    #[derive(Clone, Copy)]
+    enum Outcome {
+        Passes,
+        Fails,
+        Either,
+    }
+
+    /// A blind case: its file, the outcome, whether the empty-file warning
+    /// shows (`None`: not asserted), and a text the output must hold
+    struct BlindCase {
+        name: &'static str,
+        yaml: String,
+        outcome: Outcome,
+        warns: Option<bool>,
+        shows: Option<&'static str>,
+    }
+
+    const fn blind(
+        name: &'static str,
+        yaml: String,
+        outcome: Outcome,
+        warns: Option<bool>,
+        shows: Option<&'static str>,
+    ) -> BlindCase {
+        BlindCase {
+            name,
+            yaml,
+            outcome,
+            warns,
+            shows,
+        }
+    }
+
+    const W: &str = "No tables or scalars found in YAML file";
+    // Placeholder filled: the format the repository's games use
+    const V: &str = "_forge_version: \"5.6.0\"\n";
+    const DILEMMA: &str = "games:\n  dilemma:\n    description: \"Prisoner's dilemma\"\n    \
+        players: [row, col]\n    strategies: [cooperate, defect]\n    payoffs:\n      \
+        cooperate:\n        cooperate: [3, 3]\n        defect: [0, 5]\n      defect:\n        \
+        cooperate: [5, 0]\n        defect: [1, 1]\n";
+    const TOURNAMENT: &str = "games:\n  pd_round:\n    symmetric: true\n    players: [a, b]\n    \
+        strategies: [cooperate, defect]\n    payoffs:\n      cooperate: {cooperate: 3, defect: 0}\n      \
+        defect: {cooperate: 5, defect: 1}\n  contest:\n    tournament:\n      players:\n        \
+        alice: tit_for_tat\n        bob: always_defect\n        carol: grim_trigger\n      \
+        round: pd_round\n      rounds: 10\n";
+    const CONTINUED: &str = "games:\n  pd_round:\n    symmetric: true\n    players: [a, b]\n    \
+        strategies: [cooperate, defect]\n    payoffs:\n      cooperate: {cooperate: 3, defect: 0}\n      \
+        defect: {cooperate: 5, defect: 1}\n  contest:\n    tournament:\n      players:\n        \
+        r: {plays: random, cooperate: 0.25}\n        \
+        g: {plays: generous_tit_for_tat, forgive: 0.5}\n        t: tit_for_tat\n      \
+        round: pd_round\n      continuation: 0.9\n      noise: 0.01\n";
+    const POPULATION: &str = "games:\n  pop:\n    symmetric: true\n    players: [a, b]\n    \
+        strategies: [hawk, dove]\n    payoffs:\n      hawk: {hawk: -1, dove: 4}\n      \
+        dove: {hawk: 0, dove: 2}\n    \
+        dynamics:\n      generations: 50\n      start: {hawk: 0.5, dove: 0.5}\n      \
+        baseline: 2\n";
+
+    fn v(body: &str) -> String {
+        format!("{V}{body}")
+    }
+
+    /// The cases that pass or only warn, as a fresh agent (Sonnet 5.5) wrote
+    /// them on 2026-12-08 from the roadmap item, `forge validate --help` and
+    /// `forge schema --summary games` alone, numbered as it numbered them.
+    /// The maintainer ruled on 2026-12-08 on those that failed: a symmetric
+    /// game of two players gives a strategy a mapping of the other player's
+    /// strategies, not a list, which does not say which payoff is against
+    /// which (the agent's lists are written as mappings here, and its list is
+    /// held as a refusal in case 28); a file of zero bytes is refused for its
+    /// missing `_forge_version` (case 1 dropped); and a scenario holds
+    /// overrides, not `expect:` (case 25 dropped)
+    fn blind_cases_that_hold() -> Vec<BlindCase> {
+        vec![
+            // 2. "a file with nothing still warns"
+            blind(
+                "2 only _forge_version",
+                V.to_string(),
+                Outcome::Either,
+                Some(true),
+                None,
+            ),
+            // 3. Games count as content; the payoffs are numbers, so nothing is stale
+            blind(
+                "3 one game alone",
+                v(DILEMMA),
+                Outcome::Passes,
+                Some(false),
+                None,
+            ),
+            // 4 and 6. The item's acceptance: one game and a tournament
+            blind(
+                "4 tournament and its round",
+                v(TOURNAMENT),
+                Outcome::Passes,
+                Some(false),
+                None,
+            ),
+            blind(
+                "5 continuation and noise",
+                v(CONTINUED),
+                Outcome::Passes,
+                Some(false),
+                None,
+            ),
+            blind(
+                "6 one game and a tournament",
+                v(TOURNAMENT),
+                Outcome::Passes,
+                Some(false),
+                None,
+            ),
+            // 7. Placeholder filled: a scalar as the repository writes one
+            blind(
+                "7 a game and a scalar",
+                v(&format!(
+                    "discount:\n  value: 0.9\n  formula: null\n{DILEMMA}"
+                )),
+                Outcome::Passes,
+                Some(false),
+                None,
+            ),
+            // 8. Placeholder filled: a payoff over <game>.others.<strategy>
+            blind(
+                "8 a game of three players",
+                v(
+                    "games:\n  commons:\n    symmetric: true\n    players: [p1, p2, p3]\n    \
+                   strategies: [restrain, exploit]\n    payoffs:\n      \
+                   restrain: =3 * commons.others.restrain + 1 * commons.others.exploit\n      \
+                   exploit: =5 * commons.others.restrain + 2 * commons.others.exploit\n",
+                ),
+                Outcome::Either,
+                Some(false),
+                None,
+            ),
+            // 9. -1 > -2: every payoff is above minus the baseline
+            blind(
+                "9 a population",
+                v(POPULATION),
+                Outcome::Passes,
+                Some(false),
+                None,
+            ),
+            // 18. "continuation: Instead of rounds": only the warning is asserted
+            blind(
+                "18 rounds and continuation",
+                v(&TOURNAMENT.replace("rounds: 10\n", "rounds: 10\n      continuation: 0.9\n")),
+                Outcome::Either,
+                Some(false),
+                None,
+            ),
+            // 22. No game to count; nothing asserted but that it answers
+            blind(
+                "22 games: {}",
+                v("games: {}\n"),
+                Outcome::Either,
+                None,
+                None,
+            ),
+            // 27. Placeholder filled: the result names forge calculate prints.
+            // Defect dominates (5 > 3, 1 > 0): one pure equilibrium, (defect,
+            // defect), paying each player 1
+            blind(
+                "27 the equilibrium by hand",
+                v(&format!(
+                    "{DILEMMA}expect:\n  dilemma.pure_equilibria: 1\n  \
+                     dilemma.equilibrium_1.row.payoff: 1\n  dilemma.equilibrium_1.col.payoff: 1\n"
+                )),
+                Outcome::Passes,
+                Some(false),
+                None,
+            ),
+        ]
+    }
+
+    /// The cases that must fail, from the same agent and the same sources
+    fn blind_cases_that_fail() -> Vec<BlindCase> {
+        let fails =
+            |name, yaml: String, warns, shows| blind(name, v(&yaml), Outcome::Fails, warns, shows);
+        vec![
+            // 10. "adding up to 1"
+            fails(
+                "10 shares that add to 1.4",
+                POPULATION.replace("hawk: 0.5, dove: 0.5", "hawk: 0.7, dove: 0.7"),
+                Some(false),
+                None,
+            ),
+            // 11. "a whole number from 1 to 100,000"
+            fails(
+                "11 no generations",
+                POPULATION.replace("generations: 50", "generations: 0"),
+                None,
+                None,
+            ),
+            fails(
+                "11 too many generations",
+                POPULATION.replace("generations: 50", "generations: 100001"),
+                None,
+                None,
+            ),
+            // 12. A payoff that names nothing fails and names it
+            fails(
+                "12 a payoff naming nothing",
+                DILEMMA.replace(
+                    "cooperate: [3, 3]",
+                    "cooperate: [\"=missing_scalar * 2\", 1]",
+                ),
+                Some(false),
+                Some("missing_scalar"),
+            ),
+            // 13. "payoffs nested one level per player"
+            fails(
+                "13 a row missing",
+                DILEMMA.replace(
+                    "      defect:\n        cooperate: [5, 0]\n        defect: [1, 1]\n",
+                    "",
+                ),
+                Some(false),
+                None,
+            ),
+            // 14. "a cell is a list of one payoff per player"
+            fails(
+                "14 three payoffs for two players",
+                DILEMMA.replace("cooperate: [3, 3]", "cooperate: [3, 3, 3]"),
+                None,
+                None,
+            ),
+            // 15. "Two or more players"
+            fails(
+                "15 one player",
+                DILEMMA.replace("players: [row, col]", "players: [row]"),
+                None,
+                None,
+            ),
+            // 16. "starting with a letter"
+            fails(
+                "16 a name starting with a digit",
+                DILEMMA.replace("  dilemma:", "  1dilemma:"),
+                None,
+                None,
+            ),
+            // 17. Not among the built-in strategies
+            fails(
+                "17 an unknown strategy",
+                TOURNAMENT.replace("alice: tit_for_tat", "alice: tit_for_three_tats"),
+                None,
+                Some("tit_for_three_tats"),
+            ),
+            // 19. "from 0 to 0.9999"
+            fails(
+                "19 continuation of 1",
+                CONTINUED.replace("continuation: 0.9", "continuation: 1.0"),
+                None,
+                None,
+            ),
+            // 20. round: names a game that is not there
+            fails(
+                "20 an unknown round",
+                TOURNAMENT.replace("round: pd_round", "round: no_such_game"),
+                None,
+                Some("no_such_game"),
+            ),
+            // 21. "a symmetric game of two strategies"
+            fails(
+                "21 a round of three strategies",
+                TOURNAMENT
+                    .replace("[cooperate, defect]", "[c, d, e]")
+                    .replace(
+                        "cooperate: {cooperate: 3, defect: 0}\n      \
+                         defect: {cooperate: 5, defect: 1}\n",
+                        "c: {c: 3, d: 0, e: 1}\n      d: {c: 5, d: 1, e: 1}\n      \
+                         e: {c: 1, d: 1, e: 1}\n",
+                    ),
+                None,
+                None,
+            ),
+            // 28. The agent's own round, a list for each strategy: refused,
+            // with the mapping that says which payoff is against which
+            fails(
+                "28 a symmetric row as a list",
+                TOURNAMENT.replace(
+                    "cooperate: {cooperate: 3, defect: 0}\n      \
+                     defect: {cooperate: 5, defect: 1}\n",
+                    "cooperate: [3, 0]\n      defect: [5, 1]\n",
+                ),
+                Some(false),
+                Some("as cooperate: {cooperate: ..., defect: ...}"),
+            ),
+        ]
+    }
+
+    /// What is wrong with `case`'s run, if anything
+    fn blind_failure(case: &BlindCase, passed: bool, out: &str) -> Option<String> {
+        let outcome = match case.outcome {
+            Outcome::Passes => passed,
+            Outcome::Fails => !passed,
+            Outcome::Either => true,
+        };
+        let warning = case.warns.is_none_or(|w| out.contains(W) == w);
+        let shown = case.shows.is_none_or(|s| out.contains(s));
+        (!(outcome && warning && shown)).then(|| format!("{}: passed {passed}\n{out}", case.name))
+    }
+
+    #[test]
+    fn blind_cases_of_files_with_games() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut failures = Vec::new();
+        let cases = blind_cases_that_hold()
+            .into_iter()
+            .chain(blind_cases_that_fail());
+        for (i, case) in cases.enumerate() {
+            let file = model(dir.path(), &format!("case{i}.yaml"), &case.yaml);
+            let (result, captured) = capture(|c| validate(c, std::slice::from_ref(&file)));
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            let out = format!("{}{}{error}", captured.out, captured.err);
+            failures.extend(blind_failure(&case, result.is_ok(), &out));
+        }
+        assert_eq!(failures, Vec::<String>::new());
+    }
+
+    #[test]
+    fn blind_case_24_a_batch_warns_of_the_empty_file_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let empty = model(dir.path(), "empty.yaml", V);
+        let games = model(dir.path(), "games_only.yaml", &v(TOURNAMENT));
+        let (result, captured) = capture(|c| validate(c, &[empty, games]));
+        result.unwrap();
+        assert_eq!(captured.out.matches(W).count(), 1, "{}", captured.out);
+        let after_games = captured
+            .out
+            .split("games_only.yaml")
+            .nth(1)
+            .unwrap_or_default();
+        assert!(!after_games.contains(W), "{}", captured.out);
+    }
+
+    #[test]
+    fn a_blind_case_fails_when_its_outcome_warning_or_text_differs() {
+        let case = blind(
+            "made up",
+            String::new(),
+            Outcome::Fails,
+            Some(false),
+            Some("x"),
+        );
+        assert!(blind_failure(&case, true, "x").is_some());
+        assert!(blind_failure(&case, false, W).is_some());
+        assert!(blind_failure(&case, false, "y").is_some());
+        assert!(blind_failure(&case, false, "x").is_none());
+        let either = blind("either", String::new(), Outcome::Either, None, None);
+        assert!(blind_failure(&either, true, "").is_none());
+        let passes = blind("passes", String::new(), Outcome::Passes, None, None);
+        assert!(blind_failure(&passes, false, "").is_some());
+    }
+
     #[test]
     fn the_tolerance_is_absolute_below_1_and_relative_above() {
         assert!(meets(0.5, 0.500_000_9));
@@ -1230,6 +1418,23 @@ mod tests {
         // The MCP server, the REST API and Studio give the same verdict
         assert!(validate_core(&settlement).unwrap().passed);
         assert!(validate_core(&broken).is_err());
+        // Beside a game that solves, the broken tree still fails: games make
+        // the model not empty, and the tree was checked only in an empty one
+        let beside = model(
+            dir.path(),
+            "beside.yaml",
+            &format!(
+                "_forge_version: \"5.6.0\"\ngames:\n  g:\n    players: [me, you]\n    \
+                 strategies: [x, y]\n    symmetric: true\n    payoffs:\n      \
+                 x: {{x: 3, y: 0}}\n      y: {{x: 5, y: 1}}\n{}",
+                "decision_tree:\n  name: t\n  root:\n    type: chance\n    name: r\n    \
+                 branches:\n      a: {probability: 0.5, value: 1}\n      \
+                 b: {probability: 0.4, value: 2}\n"
+            ),
+        );
+        let (result, _) = capture(|c| validate(c, std::slice::from_ref(&beside)));
+        assert!(result.is_err(), "0.5 + 0.4 is not 1");
+        assert!(validate_core(&beside).is_err());
     }
 
     /// A file of scenarios alone has nothing to check unless one of them

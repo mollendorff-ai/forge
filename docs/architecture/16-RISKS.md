@@ -32,7 +32,7 @@ Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again a
 | `forge variance` and `forge compare` leave out included scalars, and variance treats a budget of 0.0001 or less as zero | The one input that changed has no line; a small budget is n/m, and an alert at the threshold depends on binary noise | engine, E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD | 2026-12-08 |
 | `forge serve`'s five endpoints of their own answer a failure as 200 with `success: true` | A client that reads the status or `success` takes a missing file for a result; the other tools answer 422 | features, F-REST-FAILURES-LOOK-LIKE-SUCCESS | 2026-12-08 |
 | A YAML file Forge writes leaves `yes`, `no`, `on` and `off` unquoted | YAML 1.1 readers (PyYAML) read the bagel's states as booleans | engine, E-YAML-OUTPUT-OLD-BOOLEANS | 2026-12-08 |
-| Messages that name the wrong thing or nothing | An empty column 'mixes' no kinds; a scalar with no value is an 'Unknown name'; a tornado end's error names neither input nor end; a scenario or `--vary` that names a formula replaces it in silence; `-0.0%`; a tree's `--vary` does not say the other branches share what is left | engine, E-EMPTY-COLUMN-MESSAGE, E-EMPTY-SCALAR-MESSAGE, E-ANALYSIS-MESSAGES-NAME-THE-PLACE, E-NEGATIVE-ZERO-AND-PRECISION; features, F-TREE-VARY-REST | 2026-12-08 |
+| Messages that name the wrong thing or nothing | An empty column 'mixes' no kinds; a scalar with no value is an 'Unknown name'; a tornado end's error names neither input nor end; a scenario or `--vary` that names a formula replaces it in silence; `-0.0%` | engine, E-EMPTY-COLUMN-MESSAGE, E-EMPTY-SCALAR-MESSAGE, E-ANALYSIS-MESSAGES-NAME-THE-PLACE, E-NEGATIVE-ZERO-AND-PRECISION | 2026-12-08 |
 
 ## Answers that differ from a spreadsheet
 
@@ -76,14 +76,13 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 
 | Risk | Effect | Owner | Last read |
 | --- | --- | --- | --- |
-| Crates allowed in two versions: getrandom and r-efi (jsonschema, ADR-072), syn 2 and 3, hashbrown 0.14 and 0.17 (yaml-edit through rowan, ADR-075) | A larger build and two copies to audit; each allowance ends when its library stops bringing the duplicate (`clippy.toml`, counted in `validation/repo/src/no_skipping.rs`) | the maintainer; engine, T1-NO-SKIPPING | 2026-12-08 |
+| Crates allowed in two versions: getrandom and r-efi (jsonschema, ADR-072), syn 2 and 3, hashbrown 0.14 and 0.17 (yaml-edit through rowan, ADR-075) | A larger build and two copies to audit; each allowance ends when its library stops bringing the duplicate (`clippy.toml`, counted in `validation/repo/src/no_skipping.rs`) | the maintainer; release, T1-NO-SKIPPING | 2026-12-08 |
 | A malicious version of a dependency with no advisory yet | It passes `cargo audit`, Dependabot and CodeQL until one is written | accepted ([12](12-SECURITY.md#the-supply-chain)) | 2026-12-08 |
 | `install.sh` and `forge update` check only the checksum beside the archive | A tampered release with a matching `checksums.txt` installs; only `gh attestation verify` or `cosign verify-blob`, run by hand, proves the workflow built it | accepted (SECURITY.md) | 2026-12-08 |
 | GitHub's shortage of macOS arm64 runners | Install jobs are cancelled with no steps and no log | accepted, E-INSTALL-MACOS-QUEUE: re-run the job ([SESSIONS.md](../SESSIONS.md)) | 2026-12-08 |
 | A GitHub Actions outage | A push gets no run, or a check stays queued for an hour (2026-12-02) | accepted: wait, never push an empty commit ([SESSIONS.md](../SESSIONS.md)) | 2026-12-08 |
-| `.well-known/security.txt` expires on 2027-11-26 and no test fails when it passes | Security reports lose their stated address | engine, at a release before that date ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 2) | 2026-12-08 |
-| Scorecard's Branch-Protection, Code-Review, CII-Best-Practices and Contributors are settings, not code | A low score the code cannot raise | the maintainer, S-SCORECARD-SETTINGS | 2026-12-08 |
-| A tracked file `json` at the root is a debug print committed by mistake | Nothing reads it; it misleads a reader of the tree | engine, E-STRAY-JSON-FILE | 2026-12-08 |
+| `.well-known/security.txt` expires on 2027-11-26 and no test fails when it passes | Security reports lose their stated address | release, at a release before that date ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 2) | 2026-12-08 |
+| Scorecard's Branch-Protection, Code-Review, CII-Best-Practices and Contributors are settings, not code | A low score the code cannot raise | the maintainer; release, S-SCORECARD-SETTINGS | 2026-12-08 |
 | A test of `forge serve`'s export compares two workbooks' sizes, which can differ by a byte (the time each was made) | The pre-commit hook or CI fails once in a while on a change that broke nothing | engine, E-EXPORT-BYTE-COUNT-FLAKE | 2026-12-08 |
 
 ## Reaching users and agents
@@ -92,7 +91,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | --- | --- | --- | --- |
 | An agent with nothing installed never looks for a tool | Forge reaches an agent only once a person installs it or names it ([15](15-USER-PATHS.md#what-the-agent-trials-found)) | manual, decided with M-QUESTION-PAGES-TRIAL | 2026-12-08 |
 | The plugin is not yet in Anthropic's plugin directory; the first try failed | Claude Code's users who look there do not find it | features, F-PLUGIN-DIRECTORY | 2026-12-08 |
-| Outside listings show an old Forge (LobeHub: the Elastic-2.0 licence) | A reader meets the wrong licence and wording | engine, T1-LISTINGS | 2026-12-08 |
+| Outside listings show an old Forge (LobeHub: the Elastic-2.0 licence) | A reader meets the wrong licence and wording | release, T1-LISTINGS | 2026-12-08 |
 | The skill and the docs are read from `main`, the binary is the last release | A flag merged since the release is named where the binary refuses it (`forge schema --summary`, 2026-12-05) | every lane, by [SESSIONS.md](../SESSIONS.md); accepted for the skill, which an agent follows as it reads it ([12](12-SECURITY.md#threats-and-what-stops-each)) | 2026-12-08 |
 | No guide lesson brings a workbook in from Excel | A modeller whose model is a workbook has only the reference ([15](15-USER-PATHS.md#a-modeller-brings-a-workbook-from-excel)) | manual, M-GUIDE-EXCEL | 2026-12-08 |
 
@@ -103,6 +102,8 @@ A risk leaves the tables above when its item is done, with the day and what clos
 | Risk | Closed |
 | --- | --- |
 | `forge validate` on a file of games alone warned 'No tables or scalars found' and passed, a game that does not solve included | 2026-12-08, F-VALIDATE-GAMES-ONLY: games and a Bayesian network are a model to check, and the output names them |
+| A tracked file `json` at the root is a debug print committed by mistake | 2026-12-08, E-STRAY-JSON-FILE: the release lane removed it |
+| A decision tree's `--vary` did not say the node's other branches share what the varied one leaves | 2026-12-08, F-TREE-VARY-REST: the printed line names the rest, and `forge_decision_tree`'s description says so |
 | A fix for a wrong answer needed no test of the reported case | 2026-12-08, E-WRONG-ANSWER-TEST-RULE: the rule is in AGENTS.md and CONTRIBUTING.md, and `lanes.rs` fails a `### Fixed` entry in `changelog.d/` that names no test that exists |
 | `^` grouped right to left: `=2^3^2` was 512 in Forge and 64 in Excel and in the workbook `forge export` writes | 2026-12-08, E-POWER-LEFT-TO-RIGHT: `^` groups left to right, and the printer of `forge export`'s date rewrite keeps a power on its right in parentheses |
 | XNPV and XIRR kept the fraction of a date: 123.7145 where Excel's whole days give 123.6735 | 2026-12-08, E-XNPV-WHOLE-DAYS: each date is truncated to its day, as in Excel and LibreOffice |
