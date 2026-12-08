@@ -367,6 +367,8 @@ pub struct SchemaRequest {
     /// true: a 2 KB summary (sections, keys, how a formula is written), not the schema
     #[serde(default)]
     pub summary: bool,
+    /// With summary: one section's keys and theirs (`games`)
+    pub section: Option<String>,
 }
 
 /// Parameters for the `forge_functions` tool.
