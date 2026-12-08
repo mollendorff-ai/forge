@@ -4,7 +4,7 @@ What is known and not fixed, in one place: each risk with its effect, the lane a
 
 A risk with an item is fixed by that item, in its lane. A risk marked _accepted_ was decided and is left as it is, for the reason given; it is here so that the decision is read again, not forgotten. Each release reads this page ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 4): a row whose item is done goes to [Closed](#closed), and a date older than the last release means the row is read again. `validation/repo/src/risks.rs` fails first when an open row names an item that is in no roadmap, or one that is done in a row not marked accepted.
 
-Read on 2026-12-07, on `main` at f207752.
+Read on 2026-12-08, on `main` at baf7201b, after release 10.0.0-rc.44. The rows read on 2026-12-08 were filed from the investigator sessions of 2026-12-07, which checked Forge's answers against Excel, LibreOffice, Gnumeric, R, scipy, QuantLib and exact solutions; each item holds its figures.
 
 ## Using Forge
 
@@ -17,9 +17,40 @@ Read on 2026-12-07, on `main` at f207752.
 | A Bayesian network's inference takes nearly the cube of its nodes | 43 s for a chain of 2,000 | engine, E-BAYESIAN-COST | 2026-12-07 |
 | `forge import` takes the square of a workbook's rows | 30 s for 100,000 rows; no limit on a workbook's size | engine, E-IMPORT-QUADRATIC | 2026-12-07 |
 | A tornado's `steps` and real options' `monte_carlo_iterations` are checked and not used | A model asks for something Forge does not do, and is not told | engine, E-UNUSED-ANALYSIS-KEYS | 2026-12-07 |
+| `forge import` reads a workbook in the 1904 date system as if it were 1900 | Every date is 1,462 days early, with no warning; differences of dates come out right, so the model looks fine | engine, E-IMPORT-1904-DATES | 2026-12-08 |
+| `forge import` drops a column's empty cells at the bottom | The table it writes has columns of different lengths, and `forge validate` refuses it | engine, E-IMPORT-TRAILING-EMPTY-CELLS | 2026-12-08 |
+| `forge import` keeps a formula whose result is text as a formula | It says the formula was kept, and the model it writes does not calculate | engine, E-IMPORT-TEXT-FORMULAS | 2026-12-08 |
+| `forge import` writes an Excel table's structured reference, or a whole column, as a value | `=SUM(SalesTbl[revenue])` becomes 165, and the model stops following its inputs | features, F-IMPORT-STRUCTURED-REFERENCES | 2026-12-08 |
+| `forge export` leaves empty the cells of an included file with `MC.` inputs | The bagel's year profit is 68,978.97 in LibreOffice against 786.32 at plan, and the export exits 0 | engine, E-EXPORT-INCLUDE-AT-PLAN | 2026-12-08 |
+| A decision tree takes probabilities outside 0 to 1, and drops the subtree of a branch with both `value:` and `next:` | -0.4 and 1.4 are taken because they sum to 1 (rolled back to -39.00); a branch's subtree is left out in silence | engine, E-DECISION-TREE-INPUT-CHECKS | 2026-12-08 |
+| `forge bayesian` answers evidence that cannot happen | It prints a posterior of zeros and a most likely state, where a named query refuses | engine, E-BAYESIAN-IMPOSSIBLE-EVIDENCE | 2026-12-08 |
+| Scenario probabilities within 0.001 of 1 are used as written | A chance of profit of 100.09%, and an input that is 3,000 in every scenario expected at 3,002.7 | engine, E-SCENARIO-PROBABILITIES-NORMALISED | 2026-12-08 |
+| `MC.Lognormal` takes the value's mean and standard deviation, where R and Excel take the logarithm's | `MC.Lognormal(4.6, 0.47)` copied from R draws values near 4.6, with no error; the docs say so since rc.44, and the warning is filed | features, F-LOGNORMAL-LOG-PARAMETERS-WARNING | 2026-12-08 |
+| Switch and compound real options are refused | A flexibility of either kind cannot be valued until they take the inputs a valuation needs | features, F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS | 2026-12-08 |
+| The value of information prints an input the runs cannot tell from zero as 0, and gives Latin hypercube plain Monte Carlo's standard error | An input worth 262 reads as worthless at 5,000 runs; the standard error is about seven times too large | features, F-VALUE-OF-INFORMATION-UNSURE-ZERO; engine, E-VOI-SE-LATIN-HYPERCUBE | 2026-12-08 |
+| A break-even stops within 0.0001 of the output, not at the input's precision, and `forge insights` gives a step output's bisection midpoint | An acquisition's break-even of 49.61 where the root is 49.5845; a status said to reach 0 at 5% away where it does at 3.81% | engine, E-BREAK-EVEN-TOLERANCE, E-INSIGHTS-STEP-OUTPUTS | 2026-12-08 |
+| `forge variance` and `forge compare` leave out included scalars, and variance treats a budget of 0.0001 or less as zero | The one input that changed has no line; a small budget is n/m, and an alert at the threshold depends on binary noise | engine, E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD | 2026-12-08 |
+| `forge serve`'s five endpoints of their own answer a failure as 200 with `success: true` | A client that reads the status or `success` takes a missing file for a result; the other tools answer 422 | features, F-REST-FAILURES-LOOK-LIKE-SUCCESS | 2026-12-08 |
+| A YAML file Forge writes leaves `yes`, `no`, `on` and `off` unquoted | YAML 1.1 readers (PyYAML) read the bagel's states as booleans | engine, E-YAML-OUTPUT-OLD-BOOLEANS | 2026-12-08 |
+| Messages that name the wrong thing or nothing | An empty column 'mixes' no kinds; a scalar with no value is an 'Unknown name'; a tornado end's error names neither input nor end; a scenario or `--vary` that names a formula replaces it in silence; `-0.0%`; a tree's `--vary` does not say the other branches share what is left | engine, E-EMPTY-COLUMN-MESSAGE, E-EMPTY-SCALAR-MESSAGE, E-ANALYSIS-MESSAGES-NAME-THE-PLACE, E-NEGATIVE-ZERO-AND-PRECISION; features, F-TREE-VARY-REST | 2026-12-08 |
+
+## Answers that differ from a spreadsheet
+
+Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on another, or a refusal where they calculate. The workbook `forge export` writes calculates Excel's figure, so the model and its workbook disagree.
+
+| Risk | Effect | Owner | Last read |
+| --- | --- | --- | --- |
 | `^` groups right to left | `=2^3^2` is 512 in Forge and 64 in Excel and in the workbook `forge export` writes | engine, E-POWER-LEFT-TO-RIGHT | 2026-12-07 |
 | XNPV and XIRR keep the fraction of a date | 123.7145 where Excel's whole days give 123.6735, on dates built as `start + 365.25 * k` | engine, E-XNPV-WHOLE-DAYS | 2026-12-07 |
 | `TRUE` and numeric text typed as an argument are dropped | `NPV(0.1, -1000, TRUE, 500, "700")` is -495.87 where Excel's is -54.50 | engine, E-TYPED-LOGICAL-AND-TEXT-ARGS | 2026-12-07 |
+| A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-08 |
+| A range's booleans and numeric text are counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `true, false, true` is 2 in Forge and 0 in Excel | engine, E-RANGE-BOOLEANS-AND-TEXT | 2026-12-08 |
+| A row formula that gives text in some rows turns its numbers into text, and an empty input into an empty text | `COUNT`, `MATCH`, `AVERAGE` and `SUMPRODUCT` over the column differ from Excel's | engine, E-MIXED-FORMULA-COLUMN | 2026-12-08 |
+| `INDEX` ignores its column argument, and `INDEX(range, 0)` is refused | `INDEX({1,2,3}, 1, 3)` is 1 (Excel 3); a column past the last gives a number, not `#REF!` | engine, E-INDEX-COLUMN-ARGUMENT; features, F-TEXT-ORDER-AND-INDEX-ZERO | 2026-12-08 |
+| `XLOOKUP` and `XMATCH` find no next smaller or larger text | All 30 approximate text cases of the sweep give the not-found value | engine, E-XLOOKUP-TEXT-APPROXIMATE | 2026-12-08 |
+| `UNIQUE` tells case apart, `SORT` returns nothing for text and drops empty cells | `ROWS(SORT(d.g))` of four names is 0, so a lookup over it fails | engine, E-UNIQUE-SORT-TEXT | 2026-12-08 |
+| `ROWS`, `COLUMNS` and `SUMPRODUCT` do not tell a row from a column | `ROWS({1,2,3})` is 3 (Excel 1); `SUMPRODUCT` of a row and a column is 14 (`#VALUE!`) | engine, E-ROW-AND-COLUMN-SHAPE | 2026-12-08 |
+| `FILTER`, `SORT`, `SUM` and comparisons give a number where Excel gives an error or another order | A `FILTER` that matches nothing sums to 0 (`#CALC!`); `SUM(1, "x")` is 1 (`#VALUE!`); text is not compared with `<`, and `FILTER`'s `if_empty` and `SORT`'s order are refused | engine, E-EXCEL-ERRORS-FILTER-SORT-TYPES; features, F-TEXT-ORDER-AND-INDEX-ZERO, F-FILTER-SORT-UNIQUE-ARGUMENTS | 2026-12-08 |
 
 ## Checks that rest on review
 
@@ -28,6 +59,11 @@ Read on 2026-12-07, on `main` at f207752.
 | Nothing holds forge-wasm's `TOOLS` to the MCP tools | A tool added to one way in and not the other goes unseen ([14](14-CROSSCUTTING.md#one-engine-behind-four-ways-in)) | engine, E-WASM-TOOLS-HELD | 2026-12-07 |
 | Nothing fails when a `static` or cache that outlives a call is added | Two calls with the same files could give different answers, in a server or in Studio's worker | engine, E-NO-GLOBAL-STATE | 2026-12-07 |
 | No test calculates, exports and imports a model with Unicode names end to end | A regression in one step breaks `hypothèses.coût_unitaire` with every unit test green | engine, E-UNICODE-NAMES-TESTED | 2026-12-07 |
+| No spec tests a Monte Carlo sampler, its Latin hypercube draws or its correlations alone | A sampler that drifts passes while the results built on it stay within the R specs' tolerance; checked by hand against scipy on 2026-12-07 | engine, E-SAMPLER-GOODNESS-OF-FIT | 2026-12-08 |
+| The Bayesian networks are compared with R by sampling, within 2 to 5 points | A posterior 3 points wrong passes; the engine was exact by hand to 5.6e-16 | engine, E-BAYESIAN-EXACT | 2026-12-08 |
+| Real options are compared on price only, and expected shortfall, `simulate --seek` and goal-seek not with R at all | A Greek or a tail figure could drift unseen; each was right by hand against QuantLib and closed forms on 2026-12-07 | engine, E-REAL-OPTIONS-QUANTLIB, E-RISK-METRICS-VS-R | 2026-12-08 |
+| No other engine calculates a whole example, and the printed output in `docs/EXAMPLES.md` and the posts is not run | A cross-sheet or included-file error in an exported workbook, or an output block gone stale (four were), goes unseen | engine, E-EXAMPLES-IN-LIBREOFFICE, E-RUN-EXAMPLES-AND-POSTS | 2026-12-08 |
+| `validation/games` judges a population's stability at a tie by the first difference alone | The suite fails Forge where Forge is right (seed 202641: s62, s68) | engine, E-GAMES-STABLE-AT-A-TIE | 2026-12-08 |
 
 ## Ceilings close to their limit
 
@@ -48,6 +84,7 @@ Read on 2026-12-07, on `main` at f207752.
 | `.well-known/security.txt` expires on 2027-11-26 and no test fails when it passes | Security reports lose their stated address | engine, at a release before that date ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 2) | 2026-12-07 |
 | Scorecard's Branch-Protection, Code-Review, CII-Best-Practices and Contributors are settings, not code | A low score the code cannot raise | the maintainer, S-SCORECARD-SETTINGS | 2026-12-07 |
 | A tracked file `json` at the root is a debug print committed by mistake | Nothing reads it; it misleads a reader of the tree | engine, E-STRAY-JSON-FILE | 2026-12-07 |
+| A test of `forge serve`'s export compares two workbooks' sizes, which can differ by a byte (the time each was made) | The pre-commit hook or CI fails once in a while on a change that broke nothing | engine, E-EXPORT-BYTE-COUNT-FLAKE | 2026-12-08 |
 
 ## Reaching users and agents
 
