@@ -823,6 +823,8 @@ The versions are model formats (_forge_version), not Forge versions:
 
 EXAMPLES:
   forge schema                # List available versions
+  forge schema --summary      # Each section and its keys, about 2 KB
+  forge schema --summary games  # A section's keys and theirs: a game's forms
   forge schema v5.1           # Show the v5.1.0 schema
   forge schema v5.1 > s.json  # Pipe to file for IDE use")]
     /// Display JSON schema for model validation
