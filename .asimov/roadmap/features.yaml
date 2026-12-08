@@ -110,6 +110,24 @@ backlog:
     how: "Count games (and other sections that give results) as content in validate's check; say what was checked, as calculate does"
     acceptance: "forge validate on a file of one game and a tournament prints no such warning; a file with nothing still warns; a test of each"
     model: "Sonnet 5.5, low: one check and its tests"
+  - id: F-TEXT-ORDER-AND-INDEX-ZERO
+    title: "Text compares with <, >, <= and >=, and INDEX(range, 0) is the whole column, as in Excel"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e), against LibreOffice 26.2.5.2 and Gnumeric (ssconvert --recalc), with Excel's documentation deciding where they differ: IF(\"a\" < \"B\", 1, 0) is refused with 'Left operand must be a number' (Excel, LibreOffice and Gnumeric 1, case-insensitive), and so are SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")); COUNTIF and SUMIF with '<c' and = and <> on text already work. SUM(INDEX(d.v, 0)) is refused with 'row_num 0 must be >= 1' (LibreOffice and Excel 15)"
+    how: "An ADR's addendum for the operators on text (case-insensitive, Excel's order) and INDEX's 0; tests and Gnumeric specs"
+    acceptance: "Each test below is written first and seen to fail on main with the figure this item reports, then passes with the fix; coverage alone does not hold a wrong answer. Unit tests inline in src/core/array_calculator/evaluator/operators.rs asserting \"a\" < \"B\" TRUE (case-insensitive), SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")) on a fixture with their figures; in lookup/ SUM(INDEX(d.v, 0)) 15. End to end: each in the Gnumeric suite (validation/gnumeric/tests/functions/), recalculated by Gnumeric, or by LibreOffice with a libreoffice: key where Gnumeric lacks the function, or gnumeric_skip: with the reason where both differ from Excel (as for LibreOffice's booleans); the suite's case counts in the docs follow"
+    model: "Sonnet 5.5, medium"
+  - id: F-FILTER-SORT-UNIQUE-ARGUMENTS
+    title: "FILTER takes if_empty and SORT takes its order, as forge functions says they do"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge functions lists =FILTER(array, include, if_empty) and =SORT(array, sort_index, order), but SUM(FILTER(d.a, d.a > 9, 0)) gives 'FILTER requires 2 argument(s), got 3' and INDEX(SORT(d.a, 1, -1), 1) 'SORT requires 1-2 arguments, got 3' (Excel 0 and 4), so a descending sort cannot be written. UNIQUE takes one argument (no by_col or exactly_once), which its listing says. RANK works but forge functions lists only RANK.EQ"
+    how: "Take the documented arguments (if_empty, order), or list only what is taken; list RANK"
+    acceptance: "Each test below is written first and seen to fail on main with the figure this item reports, then passes with the fix; coverage alone does not hold a wrong answer. Unit tests inline in the evaluator's array/ asserting SUM(FILTER(d.a, d.a > 9, 0)) 0 and INDEX(SORT(d.a, 1, -1), 1) 4 for a 1 to 4; a test that forge functions lists each argument it takes and RANK (or the listing changed to match); end to end: both formulas with a libreoffice: key in the Gnumeric suite"
+    model: "Sonnet 5.5, low"
+  - id: F-MORE-EXCEL-FUNCTIONS
+    title: "The Excel functions a modeller meets that Forge does not have"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): Unknown function for AVERAGEA, STDEVA, STDEVPA, VARA, VARPA, MAXA, MINA, RANK.AVG, MODE.MULT, LOOKUP, EVEN, ODD, CEILING.MATH, FLOOR.MATH, CEILING.PRECISE, FLOOR.PRECISE, FIXED, SUMSQ, DEVSQ, AVEDEV, HARMEAN, PEARSON, COVAR, STEYX and CODE. A workbook that uses one does not import as a formula"
+    how: "Decide which are worth adding (the -A family and RANK.AVG first, as forge import meets them); each with Gnumeric specs"
+    acceptance: "A decision per function, recorded here. Each function added has unit tests inline where its kind lives and cases in the Gnumeric suite (validation/gnumeric/tests/functions/), recalculated by Gnumeric, or by LibreOffice with a libreoffice: key where Gnumeric lacks the function, or gnumeric_skip: with the reason where both differ from Excel (as for LibreOffice's booleans); the suite's case counts in the docs follow, the -A family on a range with booleans and text, so Excel's counting of them is held"
+    model: "Sonnet 5.5, medium"
 
 done:
   - id: F-SCHEMA-SUMMARY-KEYS
