@@ -165,6 +165,8 @@ monte_carlo:
 - `expected_shortfall: [5]`: the average of the worst 5% of years.
 - `months.profit` with `"< 0"`: each month's chance of a loss.
 
+A threshold can be added without opening the file: `forge edit bagel.yaml --threshold "year.profit<-10000"` puts `"< -10000"` at the end of `year.profit`'s list, and refuses one the simulation asks already. [Studio](studio.md#how-likely) asks the same question with a form.
+
 `forge calculate` cannot draw from a distribution, and says so:
 
 ```text

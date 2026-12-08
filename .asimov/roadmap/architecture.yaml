@@ -10,6 +10,11 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-ADR-090-BLIND-CASES-BUILT
+    title: "ADR-090's status and the ADR index say blind cases before a merge are built"
+    why: "Filed 2026-12-08 by the release lane (R-BLIND-TESTS): docs/SESSIONS.md now has the step under Pull requests and the pull request template its box. ADR-090's status line still lists R-BLIND-TESTS under not yet built"
+    acceptance: "ADR-090's status and its index row move blind cases to built (docs/SESSIONS.md, Pull requests); R-MUTANTS-ON-DIFF stays not yet built; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one status line and its index row"
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
     why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails as 422 {success: false, request_id, error} with the MCP tool's message (Validation failed: ..., or the path's message), and read a body with no Content-Type as JSON (400 not JSON, 422 Invalid parameters: ...). A model that reads but does not pass is still 200 with valid: false. docs/EMBEDDING.md line 77 says every answer of the five is 200 with success true; page 08 line 108 says the same, and its table's row '415, 400, 422 | axum's Json ... as text' no longer holds (both are JSON, and 415 is gone); the index row of ADR-081 names its addenda up to 2026-12-05"

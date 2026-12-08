@@ -47,13 +47,6 @@ backlog:
     how: "A page in docs/guide/ (or a lesson) that exports the bagel shop, or a budget sheet, imports it with forge import, shows what came in as formulas and what as values and why, calculates, keeps it in git as lesson 3 does, changes an input and exports a workbook, with what Excel cannot hold; Studio's Files does the same in a browser. Every command run by validation/repo's guide check"
     acceptance: "The page is in docs/guide/README.md's table, each forge command on it is run by the guide check, and page 15's table of the Excel path names it"
     model: "Sonnet 5.5, medium: a page of the guide with its commands run by a test"
-  - id: M-STUDIO-HOW-LIKELY
-    title: "The guide shows Studio's 'how likely' and forge edit --threshold"
-    why: "Filed 2026-12-06 by the features lane (F-STUDIO-THRESHOLD): Studio asks the chance that a result passes a figure, under its range on the card and in Analyze's simulation, and keeps it in the model on request; forge edit --threshold 'year.profit<1500' writes the same threshold. Lesson 5 (docs/guide/05-how-likely.md) teaches thresholds by writing them in the YAML, and docs/guide/studio.md does not name the form. Both need the next release (the flag is not in the binary install.sh gives until then)"
-    how: "In studio.md, the form and Keep it; in lesson 5, a line that forge edit --threshold writes the threshold, once released"
-    acceptance: "Both pages name it, their $ forge blocks pass validation/repo"
-    model: "Sonnet 5.5, low: two pages, words the feature already uses"
-
   - id: M-HAIKU-LOADS-SKILL
     title: "Haiku 5.5 loads the skill for each kind of question, and finishes it"
     why: "Found 2026-12-07 by M-AGENT-WEAK-FIXES, M-AGENT-SONNET-FRESH and M-SKILL-STORE-RESULTS: on the fresh questions, Sonnet 5.5 loaded the skill five times of five and got every figure; Haiku 5.5 loaded it three of five, then two of five on the same setup, and each run that did not load it left out a part step 2 names (a range held at its likely value, the rival not played, a tree written as scalars) or gave a chance it had not calculated (HAIKU-5-5-STORE.md, H1). No Haiku run of fifteen did step 6. So the misses are whether the skill is loaded and followed to its end, not its text once read"
@@ -82,7 +75,7 @@ backlog:
     how: "One sentence in references/yaml.md's 'A test that can be wrong' and in examples/decision-tree.yaml: asked what a test is worth at most, answer the tree's value with the test free less the best without it (the most worth paying for it), then its cost against that; the value of a test never wrong is a ceiling for any test, said after it, never as the answer. skill.rs holds the sentence. Then F3 again on a release that carries the example"
     acceptance: "The sentence is in both, held by skill.rs; a round of three Haiku 5.5 runs of F3 gives 600,000 as the answer in each"
     model: "Opus 5.5, medium: a sentence a weak model reads one way, and a round"
-    built_so_far: "2026-12-08. The sentence is in references/yaml.md's 'A test that can be wrong' (Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it, and the cost is then set against it; the value of a test never wrong is a ceiling, said after, if at all, never as the answer) and in examples/decision-tree.yaml's header, held by the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain in skill.rs. Left: F3 again on three fresh Haiku 5.5 sessions once a release carries the example (trial branch from 692725d, as test-worth2 was)"
+    built_so_far: "2026-12-08. The sentence is in references/yaml.md's 'A test that can be wrong' (Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it, and the cost is then set against it; the value of a test never wrong is a ceiling, said after, if at all, never as the answer) and in examples/decision-tree.yaml's header, held by the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain in skill.rs. Left: F3 again on three fresh Haiku 5.5 sessions once a release carries the example, which is the audit lane's since 2026-12-08 (ADR-090): filed there as AU-TEST-WORTH-F3; this item closes when its result is recorded"
   - id: M-MCP-TREE-VARY-REST
     title: "docs/MCP.md's vary row says the node's other branches share the rest"
     why: "Filed 2026-12-08 by F-TREE-VARY-REST (features): forge_decision_tree's description now ends 'vary: the chance at which each choice changes; the node's other branches share the rest', its JSON's vary carries others (the other branches, as node.branch), and forge decision-tree --vary prints 'Varying verdict.win (now 60.0%; verdict.lose is the rest):' (for more than two branches, 'the other branches share the rest'). docs/MCP.md's row for vary (line 398) says only 'the chance at which each choice changes'; no page quotes the Varying line"
@@ -94,6 +87,13 @@ backlog:
     acceptance: "FEATURES.md's REST section says 422 with error for a failure, and 200 with valid: false for a model that does not pass"
     model: "Sonnet 5.5, low: two paragraphs"
 done:
+  - id: M-STUDIO-HOW-LIKELY
+    title: "The guide shows Studio's 'how likely' and forge edit --threshold"
+    why: "Filed 2026-12-06 by the features lane (F-STUDIO-THRESHOLD): Studio asks the chance that a result passes a figure, under its range on the card and in Analyze's simulation, and keeps it in the model on request; forge edit --threshold 'year.profit<1500' writes the same threshold. Lesson 5 (docs/guide/05-how-likely.md) teaches thresholds by writing them in the YAML, and docs/guide/studio.md does not name the form. Both need the next release (the flag is not in the binary install.sh gives until then)"
+    how: "In studio.md, the form and Keep it; in lesson 5, a line that forge edit --threshold writes the threshold, once released"
+    acceptance: "Both pages name it, their $ forge blocks pass validation/repo"
+    model: "Sonnet 5.5, low: two pages, words the feature already uses"
+    built: "2026-12-08, on v10.0.0-rc.45, which has both. docs/guide/studio.md has How likely: the how likely… fold under a range and Analyze's form (below or above, a figure, How likely?), the chance with its runs and seed as forge simulate gives it, asking changes nothing, Keep it in the model writes the threshold as forge edit --threshold does (what studio/tests/chance.mjs holds; chance.mjs named among the page's sources). Lesson 5 says forge edit bagel.yaml --threshold \"year.profit<-10000\" adds one at the end of the list and refuses one asked already, run by hand on bagel_simulate.yaml"
   - id: M-SCHEMA-SUMMARY-SECTION
     title: "The pages for an agent name forge schema --summary games, once a release has it"
     why: "Filed 2026-12-08 by the features lane (F-SCHEMA-SUMMARY-KEYS): forge schema --summary <section> (forge_schema with section) prints one section's keys and theirs; for games, the game played once, the tournament, dynamics and the four templates. docs/MCP.md's forge_schema table has no section row, and docs/guide/ai.md, the README and the skill's references/yaml.md send an agent writing a game to the 2 KB summary, which does not show a tournament's keys"
