@@ -113,13 +113,16 @@ pub fn named_tests(entry: &str) -> Vec<String> {
         .collect()
 }
 
-/// The entries under `### Fixed` in a fragment, each with its lines joined.
+/// The entries under `### Fixed` in a fragment, each with its lines joined;
+/// a `#` line inside a fenced block is part of its entry, not a heading.
 #[must_use]
 pub fn fixed_entries(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut fixed = false;
+    let mut fenced = false;
     for line in text.lines() {
-        if line.starts_with('#') {
+        fenced ^= line.trim_start().starts_with("```");
+        if line.starts_with('#') && !fenced {
             fixed = line == "### Fixed";
         } else if fixed && line.starts_with("- ") {
             out.push(line.to_string());
@@ -135,7 +138,7 @@ pub fn fixed_entries(text: &str) -> Vec<String> {
 ///
 /// AGENTS.md: a fix for a wrong answer carries a test of the case
 /// reported. Each entry under `### Fixed` names at least one test, and each name is in `known`:
-/// the repository's test functions and the paths of its tracked files.
+/// the repository's test functions and the tracked files of `validation/`.
 #[must_use]
 pub fn fix_test_problems(text: &str, known: &std::collections::BTreeSet<String>) -> Vec<String> {
     let mut problems = Vec::new();
@@ -157,22 +160,28 @@ pub fn fix_test_problems(text: &str, known: &std::collections::BTreeSet<String>)
     problems
 }
 
-/// The names of the test functions in a Rust file: each `fn` or `async fn`
-/// whose attribute line just before it is `#[test]` or `#[tokio::test]`.
+/// The names of the test functions in a Rust file: the first `fn` or
+/// `async fn` after each `#[test]` or `#[tokio::test]`, whatever other
+/// attributes (`#[should_panic(...)]`) stand between them.
 #[must_use]
 pub fn test_names(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut after_test = false;
     for line in text.lines().map(str::trim) {
-        if let Some(name) = line
+        if line == "#[test]" || line.starts_with("#[tokio::test") {
+            after_test = true;
+        } else if let Some(rest) = line
             .trim_start_matches("async ")
             .strip_prefix("fn ")
             .filter(|_| after_test)
-            .and_then(|rest| rest.split_once('('))
         {
-            out.push(name.0.to_string());
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            out.push(name);
+            after_test = false;
         }
-        after_test = line == "#[test]" || line.starts_with("#[tokio::test");
     }
     out
 }
@@ -394,7 +403,7 @@ mod tests {
             .flat_map(|f| test_names(&std::fs::read_to_string(f).unwrap_or_default()))
             .collect();
         let listed = std::process::Command::new("git")
-            .args(["ls-files"])
+            .args(["ls-files", "validation"])
             .current_dir(root())
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
@@ -437,12 +446,21 @@ mod tests {
             fixed_entries("### Changed\n- x\n### Fixed\n- y\n  more\n"),
             ["- y\n  more"]
         );
+        assert_eq!(
+            fixed_entries(
+                "### Fixed\n- y\n  ```yaml\n# a comment\n  ```\n  <!-- test: t -->\n- z\n"
+            ),
+            [
+                "- y\n  ```yaml\n# a comment\n  ```\n  <!-- test: t -->",
+                "- z"
+            ]
+        );
     }
 
     #[test]
     fn test_names_are_the_functions_under_a_test_attribute() {
-        let text = "#[test]\nfn one() {}\nfn helper() {}\n    #[tokio::test]\n    async fn two() {}\n#[test]\nconst X: u8 = 1;\n";
-        assert_eq!(test_names(text), ["one", "two"]);
+        let text = "#[test]\nfn one() {}\nfn helper() {}\n    #[tokio::test]\n    async fn two() {}\n#[test]\n#[should_panic(\n    expected = \"x\"\n)]\nfn three<T>() {}\nfn four() {}\n";
+        assert_eq!(test_names(text), ["one", "two", "three"]);
     }
 
     #[test]
