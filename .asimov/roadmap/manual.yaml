@@ -117,7 +117,7 @@ backlog:
     title: "FEATURES.md and --help say what forge variance and forge insights do"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge insights --help says an input is swept 'in whole numbers when its plan figure is one', but examples/capex-plan/capex.yaml's life 8 is swept in steps of 0.4: whole numbers only when the sweep spans ten or more (ADR-082, sweep.rs). FEATURES.md's variance section says n/m is for a budget of zero, that YAML keeps the computed variance_pct, that a missing scalar is listed under not_compared, and that every shared scalar is compared; each differs from what forge variance does today (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD and E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, which may change the behaviour to match)"
     how: "The insights --help line names the span rule; the variance section is checked against the command once the engine items are done"
-    acceptance: "Both pages say what the commands do"
+    acceptance: "Both pages say what the commands do. A test holds each claim: the forge insights --help line on whole-number sweeps is checked by an in-process test that sweeps examples/capex-plan/capex.yaml's life (8, in steps of 0.4) and one with a span of ten or more (whole numbers); each sentence of FEATURES.md's variance section that names a figure or a list (n/m, not_compared, variance_pct, at least) is run in validation/repo as guide.rs runs the guide's commands, or quoted in a test of the command"
     model: "Haiku 5.5, low"
 
 done:
