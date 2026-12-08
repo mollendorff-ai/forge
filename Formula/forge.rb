@@ -3,28 +3,28 @@
 class Forge < Formula
   desc "Git-native financial modeling in YAML"
   homepage "https://mollendorff.ai/forge"
-  version "10.0.0-rc.43"
+  version "10.0.0-rc.44"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do
     on_arm do
-      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.43/forge-aarch64-apple-darwin.tar.gz"
-      sha256 "01f739a846a0769437ef4e0d76af5e7aad05cf16e159437c376db6d5b4bad105"
+      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.44/forge-aarch64-apple-darwin.tar.gz"
+      sha256 "adaf8ff6c905a7523d495a685844c3996f3218da4c5bfc3eeca66c032f904956"
     end
     on_intel do
-      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.43/forge-x86_64-apple-darwin.tar.gz"
-      sha256 "c779205426293653b39a1782bf1a81685df214d3eb439ec51ed2b8161c38ec64"
+      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.44/forge-x86_64-apple-darwin.tar.gz"
+      sha256 "3dbd16562f9a68fc6bce78fdf67885ffff2817aba769be4e576365de43acecb8"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.43/forge-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "ff62ae6f9a22466c70c2988452da23bb759cdd164f733e1a12f3f431b95a5824"
+      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.44/forge-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "06bad875f09345b0f03611c2dbb58bd0ca5783c9b192137526ae9301d264342a"
     end
     on_intel do
-      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.43/forge-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "442d4b45dd59104d1b5a217c9730b12c10c2d2d3a7621c51b75598f1210a781c"
+      url "https://github.com/mollendorff-ai/forge/releases/download/v10.0.0-rc.44/forge-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "9f3cb65c4adea119172e80f724f8986cf5824b539fd0c3e0175cc9d9594ef567"
     end
   end
 
