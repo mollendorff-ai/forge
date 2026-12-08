@@ -1086,7 +1086,7 @@ forge tornado tornado.yaml --output sensitivity.yaml
    assumptions.discount_rate      |██                            | swing 67,523.31  (output -603,645.07 at low, -671,168.37 at high)
 ```
 
-The swing is the whole range, the output at the input's high less the output at its low (700,000 is -425,000 against -1,125,000), not half of it. With `--output`, the file holds `output`, `base_value`, and for each input (`bars`, largest first) `input_name`, `input_low`, `input_high`, `output_at_low`, `output_at_high`, `swing` (high less low, so negative when a higher input lowers the output) and `abs_swing`; then `total_variance`, the sum of the `abs_swing`s.
+The printed swing is the size of the whole range between the output at the input's low and at its high (700,000 from -425,000 to -1,125,000), not half of it. With `--output`, the file holds `output`, `base_value`, and for each input (`bars`, largest first) `input_name`, `input_low`, `input_high`, `output_at_low`, `output_at_high`, `swing` (high less low, so negative when a higher input lowers the output) and `abs_swing`; then `total_variance`, the sum of the `abs_swing`s.
 
 **Interpretation:**
 

@@ -1,6 +1,6 @@
 ### Fixed
 
-- **The guide's tornado section says what `forge tornado` does.** `docs/FEATURES.md` showed a `--visualize` flag that does not exist, `steps:` and an input's `base:`, which Forge ignores, output keys Forge does not write, and a swing halved; it now shows `examples/tornado.yaml`, its printed diagram, the keys `--output` writes, and that a swing is the whole range. Scenario analysis takes any number of scenarios, not 2 to 10.
+- **The guide's tornado section says what `forge tornado` does.** `docs/FEATURES.md` showed a `--visualize` flag that does not exist, `steps:` and an input's `base:`, which do not change the result, output keys Forge does not write, and a swing halved; it now shows `examples/tornado.yaml`, its printed diagram, the keys `--output` writes, and that a swing is the whole range. Scenario analysis takes any number of scenarios, not 2 to 10.
 
 ### Changed
 

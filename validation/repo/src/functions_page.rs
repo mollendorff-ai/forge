@@ -71,15 +71,21 @@ pub fn difference(file: &str, generated: &str) -> String {
         .unwrap_or_else(|| file.lines().count().min(generated.lines().count()));
     format!(
         "docs/FUNCTIONS.md differs from what CI writes from `forge functions --json` \
-         at line {}:\n  the file: {:?}\n  CI writes: {:?}\n\
+         at line {}:\n  the file: {}\n  CI writes: {}\n\
          CI rewrites the page whole after each push to main, so a line written there \
          by hand is lost: put prose about a function in docs/FEATURES.md. After \
          changing a function, write the page with the \"Generate FUNCTIONS.md\" step \
          of .github/workflows/ci.yml.",
         line + 1,
-        file.lines().nth(line).unwrap_or(""),
-        generated.lines().nth(line).unwrap_or("")
+        shown(file.lines().nth(line)),
+        shown(generated.lines().nth(line))
     )
+}
+
+/// A line quoted, or `(end of file)` where there is none, so a missing
+/// blank line is not shown as an empty one.
+fn shown(line: Option<&str>) -> String {
+    line.map_or_else(|| "(end of file)".to_string(), |line| format!("{line:?}"))
 }
 
 #[cfg(test)]
@@ -136,7 +142,7 @@ mod tests {
         let said = difference(&format!("{generated}A last line.\n"), &generated);
         assert!(said.contains("at line 20:"), "{said}");
         assert!(
-            said.contains("the file: \"A last line.\"\n  CI writes: \"\""),
+            said.contains("the file: \"A last line.\"\n  CI writes: (end of file)"),
             "{said}"
         );
         assert!(said.contains("docs/FEATURES.md"), "{said}");
