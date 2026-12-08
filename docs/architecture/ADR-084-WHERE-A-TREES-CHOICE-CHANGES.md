@@ -43,4 +43,4 @@ The steps now compare a decision's best choices, the best and those tied with it
 
 Any other change into a tie is a switch to the choices tied there: `choose "stay" up to 10.00%, "go1" or "go2" (worth the same) above`. A tie that holds from 0 has no choice below it: its end is a switch from the choice the engine names in it, as before.
 
-`before` and `after` stop at the decision's switches before and after, so two switches within a step do not give each other's choices. Each switch costs three roll-backs for its values, and each band folded 60 for its point. `tied_to` and `tied` are absent from the JSON when empty.
+Within one step a decision's best choices are followed through at most twice as many changes as it has choices (each can come into the best and leave it), so a step can never hold the search. `before` and `after` stop at the decision's switches before and after, so two switches within a step do not give each other's choices. Each switch costs three roll-backs for its values, and each band folded 60 for its point. `tied_to` and `tied` are absent from the JSON when empty.

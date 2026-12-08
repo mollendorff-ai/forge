@@ -440,7 +440,12 @@ pub fn vary(config: &DecisionTreeConfig, varied: &str) -> Result<Vary, String> {
         let after = at.rolled(hi);
         for (decision, choice) in &mut now {
             let mut from = lo;
-            while choice.tied != after[decision.as_str()].tied {
+            // Each choice can come into the best and leave it within a step,
+            // so a step holds at most twice as many changes as choices
+            for () in (0..choice.options.len()).flat_map(|_| [(); 2]) {
+                if choice.tied == after[decision.as_str()].tied {
+                    break;
+                }
                 let held = choice.tied.clone();
                 let (last, past) = at.bisect(decision, (from, hi), |c| c.tied == held);
                 let next = at.at(past, decision);
