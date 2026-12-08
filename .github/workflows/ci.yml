@@ -848,7 +848,8 @@ jobs:
     name: Mutants on the diff
     if: github.event_name == 'pull_request'
     timeout-minutes: 240
-    runs-on: ubuntu-22.04
+    # cargo-mutants' released binary needs glibc 2.39, which 22.04 lacks
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
