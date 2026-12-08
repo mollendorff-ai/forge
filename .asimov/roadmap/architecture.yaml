@@ -20,6 +20,11 @@ backlog:
     why: "Filed 2026-12-08 by the audit lane. Two wrong answers given in silence: E-LOGICAL-ABOVE-NUMBERS (TRUE>100 is 0 in Forge and 1 in Excel and Gnumeric, and the exported workbook says 1) and E-XMATCH-LOGICAL-AS-NUMBER (XMATCH and XLOOKUP's next smaller read TRUE as 1). And a check that holds nothing: E-R-SPECS-THAT-RUN-NOTHING (the R comparison of scenarios, variance and break-even loads 0 tests), which page 16's row on what validation/ compares with R should not count"
     acceptance: "A row for each in page 16's open table, owned by the engine lane and its item; risks.rs passes"
     model: "Haiku 5.5, low: three rows"
+  - id: A-TESTING-MUTANTS-JOB
+    title: "Page 07 names the Mutants on the diff job among the checks"
+    why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): ci.yml has a new job, Mutants on the diff, that runs scripts/mutants_on_diff.sh on each pull request and fails on a mutant no test catches on the lines it changes in src/. docs/architecture/07-TESTING-ARCHITECTURE.md lists CI's jobs and does not name it"
+    acceptance: "Page 07 says what the job checks, its two stages and .cargo/mutants.toml; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a paragraph"
 done:
   - id: A-USER-PATHS-NEW-MODEL-GUIDE
     title: "Page 15's 'Starts a model of their own' row links the guide's section"

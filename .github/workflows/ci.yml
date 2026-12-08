@@ -838,6 +838,49 @@ jobs:
           minColorRange: 0
           maxColorRange: 100
 
+  # Mutants on the lines a pull request changes in src/ (roadmap
+  # R-MUTANTS-ON-DIFF, ADR-090): coverage says each line ran, not that a
+  # wrong line fails a test. A mutant no test catches fails the job (the
+  # maintainer, 2026-12-08). Measured by the audit lane: about 30 s a
+  # mutant against the changed folders' tests, 3 minutes against them all
+  mutants:
+    name: Mutants on the diff
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 120
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: stable
+
+      - name: Cache compiled dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: false
+
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@41e135bca37b18b5a9cc134855b5b3bccbedbf26 # cargo-llvm-cov
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: Mutants on the diff
+        env:
+          BASE: ${{ github.base_ref }}
+        run: scripts/mutants_on_diff.sh "origin/$BASE"
+
+      - name: Keep the mutants' logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mutants-diff
+          path: mutants-diff/
+          if-no-files-found: ignore
+
   update-docs:
     name: Update Generated Docs
     timeout-minutes: 30
