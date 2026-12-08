@@ -43,7 +43,7 @@ pub fn typed_number(value: &Value) -> Option<f64> {
 mod tests {
     //! Expected figures are Excel's, by its documentation of each function
     //! (a logical value or a text representation of a number typed into the
-    //! list is counted), worked by hand here; `LibreOffice` 24.2 gives the same
+    //! list is counted), worked by hand here; `LibreOffice` 26.2 gives the same
     //! for the logical values (`SUM(1, TRUE)` 2, `COUNT(1, TRUE, "5")` 3,
     //! `NPV(0.1, FALSE, 100)` 82.644628). Gnumeric 1.12 leaves both out.
 
@@ -52,18 +52,11 @@ mod tests {
     use super::*;
     use crate::core::array_calculator::parser::Reference;
 
-    fn number(formula: &str) -> Option<f64> {
-        let ctx = table(&[("b", vec![Value::Boolean(true), Value::Number(2.0)])]);
-        match eval(formula, &ctx) {
-            Ok(Value::Number(n)) => Some(n),
-            _ => None,
-        }
-    }
-
     fn close(formula: &str, expected: f64) {
-        let got = number(formula);
+        let ctx = table(&[("b", vec![Value::Boolean(true), Value::Number(2.0)])]);
+        let got = eval(formula, &ctx);
         assert!(
-            got.is_some_and(|n| (n - expected).abs() < 1e-9),
+            matches!(got, Ok(Value::Number(n)) if (n - expected).abs() < 1e-9),
             "{formula}: {got:?}, expected {expected}"
         );
     }
@@ -188,6 +181,7 @@ mod tests {
             args: vec![],
         };
         assert!(is_typed(&call("IF")));
+        assert!(is_typed(&call("ABS")));
         assert!(is_typed(&call("LET")));
         for reference in ["INDEX", "OFFSET", "INDIRECT", "XLOOKUP"] {
             assert!(!is_typed(&call(reference)), "{reference}");
