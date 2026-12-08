@@ -349,6 +349,24 @@ mod tests {
         assert!(crate::read(SKILL).contains("(references/yaml.md)"));
     }
 
+    /// The 2 KB summary does not show a tournament's keys, so the pages for
+    /// an agent send one writing a game to the section's own view, which
+    /// does (M-SCHEMA-SUMMARY-SECTION)
+    #[test]
+    fn the_pages_for_an_agent_send_a_game_to_its_sections_keys() {
+        assert!(
+            crate::read(YAML_REFERENCE).contains("Before a game, `forge schema --summary games`")
+        );
+        assert!(crate::read("docs/guide/ai.md").contains("`forge schema --summary games`"));
+        assert!(crate::read("docs/MCP.md").contains("| `section` | string | no |"));
+        let games = crate::forge(&["schema", "--summary", "games"]).printed();
+        for key in ["tournament", "generations", "payoffs"] {
+            assert!(games.contains(key), "{key}: {games}");
+        }
+        let summary = crate::forge(&["schema", "--summary"]).printed();
+        assert!(!summary.contains("generations"), "{summary}");
+    }
+
     /// Haiku 5.5 loaded the skill in two or three runs of five and went to
     /// the tools alone in the others; with its description saying to read it
     /// before the first tool, and what the tools alone leave out, it loaded
@@ -492,7 +510,10 @@ mod tests {
     /// Haiku 5.5 gave the test market's worth as 1,000,000, what knowing for
     /// certain is worth, in every run (M-TEST-WORTH-NOT-PERFECT): the
     /// reference tells the two apart, and its way gives 600,000 and
-    /// 1,000,000 on that question.
+    /// 1,000,000 on that question. Asked what the test is worth at most, two
+    /// runs of three answered with the ceiling or with the gain net of the
+    /// test's cost (M-TEST-WORTH-AT-MOST): both texts say which figure
+    /// answers it.
     #[test]
     fn the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain() {
         let doc = crate::read(YAML_REFERENCE);
@@ -509,6 +530,9 @@ mod tests {
             "`p·(1−a) / (p·(1−a) + (1−p)·b)`",
             "the value of its branch with the test's `cost:` set to 0, less the best branch without the test",
             "the most any test could be worth",
+            "Asked what a test is worth at most, answer with that difference, the first figure of the answer",
+            "its cost is not taken off it",
+            "a ceiling for any test: say it after, if at all, never as the answer",
         ] {
             assert!(section.contains(said), "{said}");
         }
@@ -519,6 +543,9 @@ mod tests {
             "p*a / g, and\n# after a bad result p*(1-a) / (1-g)",
             "with the test's cost: 0, less the best branch without it",
             "not this test's worth",
+            "Asked what a test is worth at most, answer with that difference, first",
+            "its cost is not taken off it",
+            "never as the answer",
         ] {
             assert!(served.contains(said), "{said}");
         }

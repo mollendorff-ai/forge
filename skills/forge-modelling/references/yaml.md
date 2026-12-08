@@ -9,7 +9,7 @@ The rules every model keeps (step 2 of the skill):
 - In a table every column has the same length, and a column formula is a bare `"=..."` calculated row by row.
 - Write full names, `group.name`. A scalar reduces a column by naming its table: `=SUM(months.cash)`.
 
-With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. Before a first model, `forge schema --summary` (`forge_schema` with `summary: true`) gives a format's sections and keys in about 2 KB; without it, the full JSON Schema. `forge_functions` gives the 204 functions.
+With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. Before a first model, `forge schema --summary` (`forge_schema` with `summary: true`) gives a format's sections and keys in about 2 KB; without it, the full JSON Schema. Before a game, `forge schema --summary games` (`section: "games"`) gives that section's keys and theirs, a tournament's and `dynamics` among them, or start from `forge templates`. `forge_functions` gives the 204 functions.
 
 ## Every part of the question
 
@@ -220,6 +220,8 @@ Forge rolls each choice back at every node: above 56.25% the later offer is refu
 A test, survey or pilot that can be wrong is a chance node of the tree: its results (good, bad) are its branches, each followed by a decision, and the market after each result is a chance node with the chance as it stands after that result. Those chances come from the test's accuracy by Bayes' rule, never the accuracy itself: with a chance `p` of success, a test that says so `a` of the time when it is true and says no `b` of the time when it is false gives a good result with probability `p·a + (1−p)·(1−b)`, after which success has the chance `p·a / (p·a + (1−p)·(1−b))`; after a bad result, `p·(1−a) / (p·(1−a) + (1−p)·b)`.
 
 The test is worth the value of its branch with the test's `cost:` set to 0, less the best branch without the test: the most worth paying for it. It is not what knowing for certain is worth: that, the same tree with a test that is never wrong (`a` and `b` of 1), or a `decision:`'s value of information, is the most any test could be worth, and a test that can be wrong is worth less.
+
+Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it (that gives what testing gains at its price, a second figure), and the cost is then set against it. The value of a test that is never wrong is a ceiling for any test: say it after, if at all, never as the answer.
 
 ## Which option
 

@@ -10,6 +10,11 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-USER-PATHS-NEW-MODEL-GUIDE
+    title: "Page 15's 'Starts a model of their own' row links the guide's section"
+    why: "Filed 2026-12-08 by the manual lane (M-STUDIO-NEW-MODEL): docs/guide/studio.md now has 'A model of your own' (New model, Create, Add open on the group). Page 15's row still points to studio/README.md with '(no guide page yet, M-STUDIO-NEW-MODEL)'"
+    acceptance: "The row links ../guide/studio.md#a-model-of-your-own and drops the note"
+    model: "Haiku 5.5, low: one cell of a table"
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
     why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails as 422 {success: false, request_id, error} with the MCP tool's message (Validation failed: ..., or the path's message), and read a body with no Content-Type as JSON (400 not JSON, 422 Invalid parameters: ...). A model that reads but does not pass is still 200 with valid: false. docs/EMBEDDING.md line 77 says every answer of the five is 200 with success true; page 08 line 108 says the same, and its table's row '415, 400, 422 | axum's Json ... as text' no longer holds (both are JSON, and 415 is gone); the index row of ADR-081 names its addenda up to 2026-12-05"

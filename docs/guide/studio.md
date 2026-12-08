@@ -57,6 +57,10 @@ Every heading has a "?" that opens a few sentences about the section, the terms 
 
 ![The help sheet for Inputs on a phone: what an input is, two terms, and a link to the manual for Forge 10.0.0-rc.34](img/studio-help.png)
 
+## A model of your own
+
+**New model**, on the welcome card and on Files, starts a model from nothing. It asks for a group (`plan` unless you change it), the group's first input and its value, and **Create** opens a model of that one line, with **Add** open on the group for the next. There you add more inputs, and formulas that use them: with a first input `price` of 40, a formula `=price * 2` shows 80. Each line goes through Forge's `edit`, as every change does, and the model is the file `my_model.yaml`, which **Save** on Files gives you.
+
 ## Keep your work
 
 Studio keeps your files in the browser's storage on your device until you save them. **Save** gives you the model's YAML or its Excel workbook (on an iPhone or iPad it opens the share sheet: Save to Files, iCloud Drive), and **Copy** on Files makes a link that opens the same model in another browser. Once the page has loaded it works without a connection, and on an iPhone it can be added to the Home Screen like an app (Share, Add to Home Screen).
@@ -88,4 +92,4 @@ Studio shows these to two places: 411,004.17 and 24,334.44.
 
 ## Where this page's claims come from
 
-Its commands and links are run and followed by `validation/repo`'s `guide` check, like the lessons'. Its pictures are made by `studio/screenshots.mjs`, and `validation/repo`'s `studio_guide` check fails if a picture is missing, is not one the script makes, or the script makes one the page does not show. What the page says Studio does is what [studio/README.md](../../studio/README.md) says and the tests in `studio/tests/` hold: every number on screen is `forge calculate`'s (`screen.mjs`), a change on a card is Forge's `edit` (`formulas.mjs`, `elements.mjs`), the Grid is Forge's cells (`grid.mjs`), the help sheets and their links to the manual (`help.mjs`), the welcome card (`welcome.mjs`), a link that carries a model (`link.mjs`) and the page working offline (`offline.mjs`).
+Its commands and links are run and followed by `validation/repo`'s `guide` check, like the lessons'. Its pictures are made by `studio/screenshots.mjs`, and `validation/repo`'s `studio_guide` check fails if a picture is missing, is not one the script makes, or the script makes one the page does not show. What the page says Studio does is what [studio/README.md](../../studio/README.md) says and the tests in `studio/tests/` hold: every number on screen is `forge calculate`'s (`screen.mjs`), a change on a card is Forge's `edit` (`formulas.mjs`, `elements.mjs`), the Grid is Forge's cells (`grid.mjs`), the help sheets and their links to the manual (`help.mjs`), the welcome card (`welcome.mjs`), a model of your own (`newmodel.mjs`), a link that carries a model (`link.mjs`) and the page working offline (`offline.mjs`).
