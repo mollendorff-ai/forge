@@ -177,6 +177,48 @@ backlog:
     how: "Quote a string that YAML 1.1 reads as a boolean wherever Forge writes YAML for a reader (the -o files of bayesian, decision-tree, simulate and the rest); a test reads the output back with a YAML 1.1 rule"
     acceptance: "The command above writes 'yes' and 'no' quoted; a test holds it"
     model: "Sonnet 5.5, low: one serializer setting or a post-pass"
+  - id: E-POWER-LEFT-TO-RIGHT
+    title: "^ groups left to right, as in Excel: =2^3^2 is 64, not 512"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. =2^3^2 gives 512 (2^(3^2)); Excel and LibreOffice give 64 ((2^3)^2). The parser does it on purpose (src/core/array_calculator/parser.rs, power(), '(right-associative)', with a test asserting it), and forge export writes 2^3^2 into the workbook, so Excel recalculates the same cell to 64. A wrong answer for anyone who reads Forge as Excel's formulas"
+    how: "Parse ^ left to right; the unary minus stays as Excel has it (-2^2 is 4, already right); the test that asserts right-to-left asserts Excel's answer instead; a Gnumeric spec of 2^3^2 and 2^-1^2"
+    acceptance: "=2^3^2 is 64 in calculate and after an export to Excel; a Gnumeric case holds it"
+    model: "Sonnet 5.5, medium: a parser change and its specs; released as a wrong answer"
+  - id: E-XNPV-WHOLE-DAYS
+    title: "XNPV and XIRR take whole days, as Excel truncates their dates"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. XNPV(0.1, {-1000, 600, 700}, {45292.7, 45658.2, 46023.9}) gives 123.714483606696; with the dates truncated, as Excel's documentation says and LibreOffice does, 123.673485967771. XIRR on the same flows: 0.188501 against 0.188443. YEARFRAC, NETWORKDAYS and DAYS360 already truncate. A date column built as start + 365.25 * k meets it"
+    how: "Truncate each date in XNPV and XIRR as the other date functions do; Gnumeric or LibreOffice specs with fractional dates"
+    acceptance: "The two figures above become 123.673485967771 and 0.188443; specs hold them"
+    model: "Sonnet 5.5, low: one truncation and specs"
+  - id: E-TYPED-LOGICAL-AND-TEXT-ARGS
+    title: "TRUE and numeric text typed as a function's argument count, as in Excel"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. An argument typed in the formula is dropped when it is TRUE or a number in quotes: NPV(0.1, -1000, TRUE, 500, \"700\") gives -495.87 where Excel gives -54.50 (Forge's own NPV(0.1, -1000, 1, 500, 700)), since a dropped flow moves every later one a period earlier; SUM(1, TRUE, \"5\") gives 1 (Excel 7), SUM(1, TRUE) 1 (Excel and LibreOffice 2), COUNT(1, TRUE, \"5\") 1 (Excel 3). Excel ignores logicals and text only in references and arrays, not in typed arguments"
+    how: "Follow Excel's rule for typed arguments in SUM, COUNT, AVERAGE, NPV and the others that take value lists; Gnumeric specs of each case"
+    acceptance: "The four cases give Excel's answers; specs hold them"
+    model: "Opus 5.5, medium: a rule that touches many functions"
+  - id: E-SCENARIO-PROBABILITIES-NORMALISED
+    title: "Scenario probabilities within the tolerance of 1 are normalised, or the tolerance is tighter"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. Weights 0.5, 0.3 and 0.2009 are accepted (within 0.001 of 1) and used as written: the expected profit is 1,510.18 where normalised it is 1,508.82, P(profit > 0) is printed as 100.09%, and an input that is 3,000 in every scenario has an expected value of 3,002.7"
+    how: "Divide by the sum once it is accepted, and say so, or accept only a sum within 1e-9"
+    acceptance: "The case above gives a probability no greater than 100% and 3,000 for the constant input; a test holds it"
+    model: "Sonnet 5.5, low"
+  - id: E-NEGATIVE-ZERO-AND-PRECISION
+    title: "No -0.0% in forge decision-tree, and a decision's option means at one precision"
+    why: "Found 2026-12-07 by an investigator session that checked decision trees and the value of information (both matched exact figures): forge decision-tree prints 'P(value > 0): -0.0%', and its JSON probability_positive -0.0, when no outcome is positive (calculate_risk_profile in src/decision_trees/engine.rs sums an empty f64 iterator, -0.0); forge simulate lists a decision's option means at mixed precision (a -0.05536 beside b -1.03)"
+    how: "Add 0.0 to the sum (or start the fold at 0.0); print the option means with one rule"
+    acceptance: "Neither appears on the investigator's models (scratchpad record in the filing session); tests of each"
+    model: "Haiku 5.5, low"
+  - id: E-VOI-SE-LATIN-HYPERCUBE
+    title: "The value of information's standard error says it is the plain Monte Carlo one, or is estimated for Latin hypercube"
+    why: "Found 2026-12-07 by the same investigator: under sampling: latin_hypercube the EVPI's spread over 20 seeds was 0.00046 against a reported standard error of 0.0034, seven times too large, since the formula is plain random sampling's. Cautious rather than wrong, but a reader who compares two options by it is misled"
+    how: "Estimate it from replicate Latin hypercube runs, or name it as the plain-sampling bound in the output and the docs"
+    acceptance: "The reported error under Latin hypercube is within a factor of 2 of the spread over seeds, or says what it is"
+    model: "Opus 5.5, medium: a statistic to get right"
+  - id: E-ANALYSIS-MESSAGES-NAME-THE-PLACE
+    title: "A failed tornado end, and a scenario or --vary that names a formula, say so plainly"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. When a tornado end fails the error repeats 'Formula evaluation error:' twice and names neither the input nor the end (forge sensitivity names its step); a scenario or a --vary in sensitivity and tornado that names a formula replaces its result with no notice (goal-seek now refuses it, E-GOAL-SEEK-KEEPS-ITS-BOUNDS); NPV(-1, ...) says '#NUM!: NPV result is too large' where Excel gives #DIV/0!; a scenario without a description prints a dangling 'p=50%): '"
+    how: "Name the input and the end; refuse or warn on a formula as goal-seek does; #DIV/0! for a rate of -1; no empty description"
+    acceptance: "Each case answers plainly; tests of each"
+    model: "Sonnet 5.5, low"
   - id: E-IMPORT-TEXT-FORMULAS
     title: "forge import writes a formula whose result is text as a value, and lists it, so the model it writes calculates"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43), on a workbook made with openpyxl and recalculated in LibreOffice 26.2: a sheet Name, Value holding income 3200, flag =IF(B2>2000,\"high\",\"ok\"), label =\"Tax: \"&TEXT(B2*0.2,\"0.00\") and len =LEN(B4) imports with 'All 4 formula(s) kept as formulas', and forge calculate then fails: 'inputs.flag: result is not a number', 'inputs.label: result is not a number', and len, which reads label, 'not calculated'. A scalar's formula must give a number (the same error from a plain model: n: 5, t: =IF(n > 2, \"hi\", \"lo\")), so the import's 'kept' list is wrong for any formula whose cached result is text, and one such cell makes the whole model uncalculable. A formula whose result is a boolean is imported right (=B2>2000 gives 1)"
