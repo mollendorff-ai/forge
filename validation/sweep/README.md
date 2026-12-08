@@ -42,6 +42,7 @@ FORGE=../../target/release/forge python3 -I mathf.py   # 1,009 math cases
 FORGE=../../target/release/forge python3 -I lookup.py  # 846 lookup cases
 FORGE=../../target/release/forge python3 -I text.py    # 2,823 text cases
 FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number read as text
+FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
 python3 -I summarize.py work/dates_result.json         # counts by function
 python3 -I samples.py work/dates_result.json 5         # examples of each kind
 ```
@@ -70,3 +71,12 @@ column; `VALUE`), whose cases are in
 `TEXT` with a time or fraction format (refused with a message: Forge has dates
 only), and an approximate `MATCH` or a binary `XMATCH` on values that are not
 sorted the way they need (Excel's answer there comes from its binary search).
+
+`arrayf.py` (UNIQUE, FILTER, SORT, SEQUENCE, RANDARRAY, and functions of one
+value given an array) works otherwise: Gnumeric 1.12 has none of the five and
+`forge export` writes them as values, so it writes its own workbook with
+openpyxl (`python3-openpyxl`), the five under Excel's `_xlfn.` names, for
+LibreOffice 26 to recalculate (Ubuntu's 24.2 lacks them: install it from
+noble-backports as `validation.yml` does). Each case carries Excel's figure;
+the script prints each case where Forge or LibreOffice differs from it, with
+the roadmap item that holds the difference, and counts those no item holds.
