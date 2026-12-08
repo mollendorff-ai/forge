@@ -70,7 +70,7 @@ An agent called from a program takes the same path with Forge installed where th
 
 ### What the agent trials found
 
-The manual lane's trials (`M-AGENT-*` on its roadmap, run in `mollendorff-ai/forge-agent-trial`) are what this path is drawn from:
+The trials of fresh agents (run in `mollendorff-ai/forge-agent-trial`) are what this path is drawn from. The rounds below were the manual lane's (`M-AGENT-*`); since 2026-12-08 the audit lane runs them (ADR-090), and the manual lane makes the fixes they call for (M-AGENT-WEAK-FIXES, M-HAIKU-LOADS-SKILL):
 
 - **Nothing installed, nothing found.** Agents with web search and nothing installed never searched, asked or not whether there is a tool for it (rounds A and the cold search of 2026-12-06): each answered by hand or in its own Python. The listings (Registry, `llms.txt`, Context7) reach an agent only once someone has installed Forge or named it.
 - **Installed is not enough; told when is.** With the server connected and no word on when to use it, none of five called a tool (round M); with the rules of [ai.md](../guide/ai.md#rules-for-an-agent-in-your-model-repository) in `CLAUDE.md`, all five did (round N). The server's instructions now begin with when (F-MCP-WHEN): with them, five of five used the tools on round W's prompts, against one of five on the same prompts without them; Haiku 5.5 with the server alone calculated every model at the first try (M-AGENT-WEAK-MODEL).
@@ -165,7 +165,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | The first visit keeps the page | Offline cache, GitHub Pages | `studio/sw.js`: every file at install, a new release whole when Studio is next opened | [studio.md](../guide/studio.md#keep-your-work), [studio/README.md](../../studio/README.md#a-link-that-carries-a-model) |
 | Opens a link | Studio page | `studio/link.js`: the fragment read whole or not at all; the query carries only `?example=` and `&model=` | [studio.md](../guide/studio.md#open-a-model), [write-ups.md](../guide/write-ups.md#a-link-to-the-model-in-studio) |
-| Starts a model of their own | Studio page, Forge worker | New model, on the welcome card and on Files: a group and its first input written as a file of three lines (`studio/newmodel.js`), which Forge reads like any other, then Add open on the group | [studio/README.md](../../studio/README.md) (no guide page yet, M-STUDIO-NEW-MODEL) |
+| Starts a model of their own | Studio page, Forge worker | New model, on the welcome card and on Files: a group and its first input written as a file of three lines (`studio/newmodel.js`), which Forge reads like any other, then Add open on the group | [studio.md](../guide/studio.md#a-model-of-your-own) |
 | Keeps the model | Studio's storage | `localStorage`, `app.js` alone ([06](06-INTERFACES.md#the-browser-forge-wasm-and-forge-studio)) | [studio.md](../guide/studio.md#keep-your-work) |
 | Calculates | Forge worker | `studio/forge.js`, `studio/worker.js`, `call` in `forge-wasm/src/lib.rs` on files in memory | [studio.md](../guide/studio.md#open-a-model) |
 | Changes a number | Studio page, Forge worker | `edit` then `calculate` (ADR-075); a change Forge refuses is shown in its words, the failed formula first, without the command line's wrapping (`studio/refusal.js`) | [studio.md](../guide/studio.md#change-a-number) |
