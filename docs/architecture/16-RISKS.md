@@ -62,7 +62,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | The Bayesian networks are compared with R by sampling, within 2 to 5 points | A posterior 3 points wrong passes; the engine was exact by hand to 5.6e-16 | engine, E-BAYESIAN-EXACT | 2026-12-08 |
 | Real options are compared on price only, and expected shortfall, `simulate --seek` and goal-seek not with R at all | A Greek or a tail figure could drift unseen; each was right by hand against QuantLib and closed forms on 2026-12-07 | engine, E-REAL-OPTIONS-QUANTLIB, E-RISK-METRICS-VS-R | 2026-12-08 |
 | No other engine calculates a whole example, and the printed output in `docs/EXAMPLES.md` and the posts is not run | A cross-sheet or included-file error in an exported workbook, or an output block gone stale (four were), goes unseen | engine, E-EXAMPLES-IN-LIBREOFFICE, E-RUN-EXAMPLES-AND-POSTS | 2026-12-08 |
-| Full coverage does not show that an answer is right | The sixteen findings that led to the item (E-RANGE-BOOLEANS-AND-TEXT and the rest) were all in code at 100%; a fix's test need not reproduce the reported case nor take its figure from outside Forge | engine, E-WRONG-ANSWER-TEST-RULE | 2026-12-08 |
+| Full coverage does not show that an answer is right, and a test may assert Forge's own figure | The sixteen findings of E-WRONG-ANSWER-TEST-RULE were all in code at 100%; the tests already written are not known to take their figures from outside Forge, and the check on a new fix sees only that its test exists | engine, E-TEST-FIGURES-SOURCED | 2026-12-08 |
 | `validation/games` judges a population's stability at a tie by the first difference alone | The suite fails Forge where Forge is right (seed 202641: s62, s68) | engine, E-GAMES-STABLE-AT-A-TIE | 2026-12-08 |
 
 ## Ceilings close to their limit
@@ -102,6 +102,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| A fix for a wrong answer needed no test of the reported case | 2026-12-08, E-WRONG-ANSWER-TEST-RULE: the rule is in AGENTS.md and CONTRIBUTING.md, and `lanes.rs` fails a `### Fixed` entry in `changelog.d/` that names no test that exists |
 | `^` grouped right to left: `=2^3^2` was 512 in Forge and 64 in Excel and in the workbook `forge export` writes | 2026-12-08, E-POWER-LEFT-TO-RIGHT: `^` groups left to right, and the printer of `forge export`'s date rewrite keeps a power on its right in parentheses |
 | XNPV and XIRR kept the fraction of a date: 123.7145 where Excel's whole days give 123.6735 | 2026-12-08, E-XNPV-WHOLE-DAYS: each date is truncated to its day, as in Excel and LibreOffice |
 | A decision tree, or a Bayesian network's order, was walked by recursion: a chain of 5,000 nodes ended `forge serve` and `forge mcp` with a stack overflow | 2026-12-07, E-DEEP-TREE-STACK: the walks keep a stack of their own; chance nodes nested more than 1,000 deep are refused (`MOST_CHANCE_LEVELS`) |

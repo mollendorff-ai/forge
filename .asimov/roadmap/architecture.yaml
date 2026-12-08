@@ -9,13 +9,14 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+done:
   - id: A-CONTRIBUTING-WRONG-ANSWER-TEST
     title: "CONTRIBUTING.md says a fix for a wrong answer carries a test of the reported case, its figure from outside Forge, and names it in its changelog entry"
     why: "Filed 2026-12-08 by the engine lane (E-WRONG-ANSWER-TEST-RULE): AGENTS.md has the rule, and validation/repo/src/lanes.rs checks that each ### Fixed entry in changelog.d/ names its test (<!-- test: name -->); an outside contributor reads CONTRIBUTING.md, not AGENTS.md"
     acceptance: "CONTRIBUTING.md says it in a line beside the changelog fragment, with changelog.d/README.md linked"
     model: "Haiku 5.5, low: one line"
-done:
+    built: "2026-12-08: CONTRIBUTING.md has a line after the changelog entry's: a test of the case reported, written first, its figure from outside Forge, named under ### Fixed in a comment that lanes.rs checks, with changelog.d/README.md linked"
   - id: A-RISKS-RC45
     title: "Page 16 is read against release 10.0.0-rc.45"
     why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.45: page 16 was read at c67a2f43, before the release; four open items had no row: F-MORE-EXCEL-FUNCTIONS (25 Excel functions refused), E-WRONG-ANSWER-TEST-RULE (coverage does not catch a wrong answer), F-VALIDATE-GAMES-ONLY (a misleading warning) and E-VERSION-STAMP-EIGHT-DIGITS, which rc.45 fixed. The rc.45 fixes (E-POWER-LEFT-TO-RIGHT, E-XNPV-WHOLE-DAYS) and the FUNCTIONS.md check (functions_page.rs, page 07) were on the pages already"
