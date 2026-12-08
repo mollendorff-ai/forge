@@ -122,6 +122,13 @@ backlog:
     how: "Decide which are worth adding (the -A family and RANK.AVG first, as forge import meets them); each with Gnumeric specs"
     acceptance: "A decision per function, recorded here. Each function added has unit tests inline where its kind lives and cases in the Gnumeric suite (validation/gnumeric/tests/functions/), recalculated by Gnumeric, or by LibreOffice with a libreoffice: key where Gnumeric lacks the function, or gnumeric_skip: with the reason where both differ from Excel (as for LibreOffice's booleans); the suite's case counts in the docs follow, the -A family on a range with booleans and text, so Excel's counting of them is held"
     model: "Sonnet 5.5, medium"
+  - id: F-SCHEMA-PAYOFFS-DESCRIPTION-CUT
+    title: "The schema's description of payoffs: ends its sentence"
+    kind: "A message"
+    why: "Found 2026-12-08 by the audit lane (AU-SINCE-LAST-RELEASE, 10.0.0-rc.45). The description of a game's payoffs in schema/forge-v5.5.0, v5.6.0 and v5.7.0 (and their copies in editors/vscode/schemas/) ends mid-sentence: '... over how many of the other players play each (<game>.others.<strategy>, ADR-073); with three or more players it must'. rc.45's forge schema --summary games prints it in full, so an agent reading how to write a game of three players meets a rule cut off before it says what"
+    how: "Finish the sentence from ADR-073 (what a symmetric game of three or more players must give), in each schema and its copy"
+    acceptance: "The payoffs description in every schema and its copy gives the whole rule, and forge schema --summary games prints it; a test asserts the summary's line ends with the rule's last words"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: F-TREE-VARY-REST
