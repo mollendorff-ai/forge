@@ -10,7 +10,6 @@ Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again a
 
 | Risk | Effect | Owner | Last read |
 | --- | --- | --- | --- |
-| `forge validate` on a file of games alone warned 'No tables or scalars found' and passed, a game that does not solve included | 2026-12-08, F-VALIDATE-GAMES-ONLY: games and a Bayesian network are a model to check, and the output names them |
 | `--root` is a limit on what a request names, not a sandbox | A process that changes links inside the root while a request runs can reach past it; the check runs before the command (`src/path_root.rs`) | accepted ([12](12-SECURITY.md#threats-and-what-stops-each)): give no untrusted process write access inside the root | 2026-12-08 |
 | `forge_export` and `forge_import` write over any file inside the root | A request, or an agent misled by a document it read, can replace a file that is not a model | engine, E-EXPORT-IMPORT-TARGETS | 2026-12-08 |
 | Neither server has a timeout or a rate limit | A slow request runs to its end, and so does one whose client has gone | accepted: a proxy in front ([13](13-LIMITS.md)) | 2026-12-08 |
@@ -103,6 +102,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| `forge validate` on a file of games alone warned 'No tables or scalars found' and passed, a game that does not solve included | 2026-12-08, F-VALIDATE-GAMES-ONLY: games and a Bayesian network are a model to check, and the output names them |
 | A fix for a wrong answer needed no test of the reported case | 2026-12-08, E-WRONG-ANSWER-TEST-RULE: the rule is in AGENTS.md and CONTRIBUTING.md, and `lanes.rs` fails a `### Fixed` entry in `changelog.d/` that names no test that exists |
 | `^` grouped right to left: `=2^3^2` was 512 in Forge and 64 in Excel and in the workbook `forge export` writes | 2026-12-08, E-POWER-LEFT-TO-RIGHT: `^` groups left to right, and the printer of `forge export`'s date rewrite keeps a power on its right in parentheses |
 | XNPV and XIRR kept the fraction of a date: 123.7145 where Excel's whole days give 123.6735 | 2026-12-08, E-XNPV-WHOLE-DAYS: each date is truncated to its day, as in Excel and LibreOffice |
