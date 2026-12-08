@@ -11,13 +11,18 @@ use super::{Expr, Value};
 /// Whether `arg` is typed into the list rather than a reference to cells.
 ///
 /// A name (a scalar, a column, a `LET` name) is a reference, and so is what
-/// `INDEX`, `OFFSET` and `INDIRECT` give, or one row of a column (`t.a[2]`).
-/// Anything else (a literal, an operation, another function) is typed.
+/// `INDEX`, `OFFSET`, `INDIRECT` and `XLOOKUP` give, or one row of a column
+/// (`t.a[2]`). `IF`, `IFS`, `CHOOSE`, `SWITCH` and `LET` give one of their
+/// arguments, as Excel hands on a reference: typed only when every argument
+/// they may give is. Anything else (a literal, an operation) is typed.
 pub fn is_typed(arg: &Expr) -> bool {
     match arg {
         Expr::Reference(_) | Expr::ArrayIndex { .. } | Expr::Range { .. } => false,
-        Expr::FunctionCall { name, .. } => {
-            !matches!(name.as_str(), "INDEX" | "OFFSET" | "INDIRECT")
+        Expr::FunctionCall { name, args } => match name.as_str() {
+            "INDEX" | "OFFSET" | "INDIRECT" | "XLOOKUP" => false,
+            "IF" | "IFS" | "CHOOSE" | "SWITCH" => args.iter().skip(1).all(is_typed),
+            "LET" => args.last().is_none_or(is_typed),
+            _ => true,
         },
         _ => true,
     }
@@ -125,6 +130,9 @@ mod tests {
         close("STDEV.S(1, TRUE, \"3\")", (4.0_f64 / 3.0).sqrt());
         // -1000/1.1 + 500/1.21 + 700/1.331
         close("NPV(0.1, -1000, 500, \"700\")", 30.052_592_036_063);
+        // Excel's NPV page: text that cannot be translated into a number is
+        // ignored, so 110 is the first flow: 110/1.1
+        close("NPV(0.1, \"x\", 110)", 100.0);
     }
 
     #[test]
@@ -140,6 +148,15 @@ mod tests {
             ("NPV(0.1, flag, 110)", 100.0),
             ("SUM(INDEX(t.b, 1), 1)", 1.0),
             ("SUM(t.b[0], 1)", 1.0),
+            // CHOOSE and IF hand on the reference they choose
+            ("SUM(CHOOSE(1, flag), 1)", 1.0),
+            ("SUM(IF(1 > 0, flag, 0), 1)", 1.0),
+            ("SUM(IF(1 > 0, five, 0), 1)", 1.0),
+            ("SUM(IF(1 > 0, TRUE, 0), 1)", 2.0),
+            ("SUM(CHOOSE(2, 0, \"5\"), 1)", 6.0),
+            // A LET name is read as a reference (as a model's scalar is)
+            ("SUM(LET(x, TRUE, x), 1)", 1.0),
+            ("SUM(LET(x, 1, TRUE), 1)", 2.0),
         ] {
             let ctx = if formula.contains("t.b") {
                 table(&[("b", vec![Value::Boolean(true), Value::Number(2.0)])])
@@ -155,6 +172,13 @@ mod tests {
     }
 
     #[test]
+    fn an_array_argument_is_no_value_list() {
+        // LARGE's first argument is an array: a typed TRUE gives it no
+        // number (Excel #NUM!), where a value list would read it as 1
+        assert!(eval("LARGE(TRUE, 1)", &EvalContext::new()).is_err());
+    }
+
+    #[test]
     fn what_is_typed_and_what_it_stands_for() {
         let name = Expr::Reference(Reference::Scalar("x".to_string()));
         assert!(!is_typed(&name));
@@ -164,7 +188,8 @@ mod tests {
             args: vec![],
         };
         assert!(is_typed(&call("IF")));
-        for reference in ["INDEX", "OFFSET", "INDIRECT"] {
+        assert!(is_typed(&call("LET")));
+        for reference in ["INDEX", "OFFSET", "INDIRECT", "XLOOKUP"] {
             assert!(!is_typed(&call(reference)), "{reference}");
         }
         assert!(!is_typed(&Expr::Range {

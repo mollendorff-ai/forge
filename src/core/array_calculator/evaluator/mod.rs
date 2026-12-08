@@ -661,6 +661,24 @@ pub(crate) fn collect_numbers_and_dates(
     args: &[Expr],
     ctx: &EvalContext,
 ) -> Result<(Vec<f64>, bool), EvalError> {
+    collect(args, ctx, false)
+}
+
+/// The numbers of a value list (`SUM`, `AVERAGE`, `MAX`, `STDEV`), as
+/// `collect_numbers_and_dates` reads them, and a logical value or numeric
+/// text typed into the list too, as Excel counts it (`typed.rs`).
+pub(crate) fn collect_value_list(
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<(Vec<f64>, bool), EvalError> {
+    collect(args, ctx, true)
+}
+
+fn collect(
+    args: &[Expr],
+    ctx: &EvalContext,
+    value_list: bool,
+) -> Result<(Vec<f64>, bool), EvalError> {
     let mut values = Vec::new();
     let (mut dates, mut plain) = (false, false);
 
@@ -693,7 +711,7 @@ pub(crate) fn collect_numbers_and_dates(
                     } else {
                         plain = true;
                     }
-                } else if let Some(n) = typed::is_typed(arg)
+                } else if let Some(n) = (value_list && typed::is_typed(arg))
                     .then(|| typed::typed_number(&val))
                     .flatten()
                 {
@@ -703,7 +721,7 @@ pub(crate) fn collect_numbers_and_dates(
                 }
             },
             // TRUE typed into the list is 1 (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
-            Value::Boolean(_) if typed::is_typed(arg) => {
+            Value::Boolean(_) if value_list && typed::is_typed(arg) => {
                 values.extend(typed::typed_number(&val));
                 plain = true;
             },
