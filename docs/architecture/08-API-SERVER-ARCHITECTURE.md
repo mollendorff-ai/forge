@@ -65,9 +65,9 @@ sequenceDiagram
 
     C->>G: POST /api/v1/calculate {file_path or content, includes, dry_run, scenario, plan}
     alt Host header not this machine (when listening on loopback)
-        G-->>C: 403 Host header must name this machine
+        G-->>C: 403 {success: false, request_id, error}
     else token configured and missing or wrong
-        G-->>C: 401 Missing or invalid API token
+        G-->>C: 401 {success: false, request_id, error}
     else
         G->>H: the request
         Note over H: markdown, or a .md file_path: a write-up, sent to write_up_in instead (ADR-085)
@@ -75,7 +75,11 @@ sequenceDiagram
         I-->>H: a path
         H->>Core: calculate_core(path, dry_run, scenario) or calculate_plan_core
         Core-->>H: CalculationResult, or an error
-        H-->>C: 200 {success, request_id, data}
+        alt the core failed
+            H-->>C: 422 {success: false, request_id, error}
+        else
+            H-->>C: 200 {success, request_id, data}
+        end
     end
 ```
 
@@ -90,7 +94,7 @@ sequenceDiagram
 | `POST /api/v1/validate` | a model source, or a write-up: `markdown`, or a `.md` `file_path` | `validate_core`; for a write-up, `write_up_in` and what `forge_validate` does with it | `valid`, `file_path`, `message`, `result` (`ValidationResult`); for a write-up, what `forge_validate` answers |
 | `POST /api/v1/calculate` | a model source, `dry_run`, `scenario`, `plan`; or a write-up, as validate, with `dry_run` | `calculate_core`, or `calculate_plan_core` when `plan` (which never writes: `dry_run` is then true); for a write-up, as validate | `calculated`, `file_path`, `dry_run`, `message`, `result` (`CalculationResult`), and `calculated_content` for inline content written back; for a write-up, what `forge_calculate` answers |
 | `POST /api/v1/audit` | a model source, `variable`, `plan` | `audit_core(path, variable, plan)` | `audited`, `file_path`, `variable`, `message`, `result` (`AuditResult`) |
-| `POST /api/v1/export` | `yaml_path`, or `content` with `includes`; `excel_path`, or none | `export_core`, or `export_buffer_core` with no `excel_path` | `exported`, the paths, `message`; with no `excel_path`, also what `forge_export` answers: `excel_base64`, `byte_count`, `table_count`, `scalar_count`, `warnings` (ADR-081, addendum of 2026-12-05) |
+| `POST /api/v1/export` | `yaml_path` (or `file_path`, the name the other four give it), or `content` with `includes`; `excel_path`, or none; a field it does not know is refused (`deny_unknown_fields` in `src/api/export.rs`) | `export_core`, or `export_buffer_core` with no `excel_path` | `exported`, the paths, `message`; with no `excel_path`, also what `forge_export` answers: `excel_base64`, `byte_count`, `table_count`, `scalar_count`, `warnings` (ADR-081, addendum of 2026-12-05) |
 | `POST /api/v1/import` | `excel_path`, `yaml_path` | `import_core` | `imported`, the paths, `message` |
 
 Each of the other 19 tools (24 in all, beside the five own endpoints) has an endpoint made from the tool list when the server starts, so a new tool gets its endpoint, its line in `GET /`, its name in `features` and its path in the document with nothing else to write (ADR-081):
@@ -99,21 +103,20 @@ Each of the other 19 tools (24 in all, beside the five own endpoints) has an end
 | --- | --- | --- | --- |
 | `POST /api/v1/<name>`, the tool's name without `forge_` and with `-` for `_` (`forge_goal_seek` is `/api/v1/goal-seek`) | The tool's arguments, as `tools/call` takes them, read from the raw body as JSON whatever its `Content-Type`; no body is no arguments, for a tool that takes none | `ForgeMcpServer::call(name, arguments)` on a blocking thread (`spawn_blocking`), which reads the request as MCP does and runs the tool's method, which calls the command's core | What the tool answers, as JSON |
 
-The five own endpoints keep their requests and answers, shaped differently from their tools', since clients read them; making them answer as their tools do waits for a version that may break them.
+The five own endpoints keep their requests and answers, shaped differently from their tools', since clients read them; making them answer as their tools do waits for a version that may break them. They fail as their tools do, and read their body as a tool's endpoint does (`Arguments` in `src/api/tools.rs`; ADR-081, addendum of 2026-12-08).
 
-A **model source** is flattened into the request: either `file_path` (a path on the server), or `content` (the YAML text) with `includes` (the text of each `_includes` entry, by its `as` name). Import takes paths only; export takes `yaml_path` or `content`.
+A **model source** is flattened into the request: either `file_path` (a path on the server), or `content` (the YAML text) with `includes` (the text of each `_includes` entry, by its `as` name). Import takes paths only; export takes `yaml_path` (or `file_path`, not both) or `content`.
 
-Every answer from a handler has the same envelope (`ApiResponse`): `success`, a `request_id` (a UUID), and `data`. A tool endpoint's failure has the same envelope with `success: false` and `error`, in place of `data`: **`422`** when the tool fails or its arguments are not its request (the message is the one MCP answers as `isError`), and **`400`** when the body is not JSON. Numbers in `data` are rounded to 15 significant digits, as everywhere Forge writes a number.
+Every answer from a handler has the same envelope (`ApiResponse`): `success`, a `request_id` (a UUID), and `data`. A failure, at any endpoint, has the same envelope with `success: false` and `error`, in place of `data` (`failed` in `src/api/tools.rs`): **`422`** when the tool fails or the body is not its request (`Invalid parameters: ...`, the message MCP answers as `isError`), and **`400`** when the body is not JSON. Every endpoint reads its body as JSON whatever its `Content-Type` says, and no body as no arguments. Numbers in `data` are rounded to 15 significant digits, as everywhere Forge writes a number.
 
-For the five own endpoints, a model that fails to validate, calculate, export or import is not an HTTP error: the answer is `200` with `success: true`, and `data` says so (`valid: false`, `calculated: false`, `exported: false`, ...) with Forge's message in `message`; validate answers a link to a model outside `--root` `passed: false` with its reason among `not_forges`. A write-up refused (the `.md` file outside `--root`, a `scenario` or `content` beside it, `markdown` with a `file_path`; for calculate, a link to a model outside `--root`) is the one exception: calculate and validate answer it **`422`** with `success: false` and `error`, the words `forge_calculate` and `forge_validate` give as their error (`write_up_answer` in `src/api/handlers.rs`; ADR-085, addendum of 2026-12-05), and the OpenAPI document gives the two endpoints that `422`. For these five, every other status comes before a handler, and none of them is in the envelope:
+For the five own endpoints, a request their tool fails is **`422`** with `success: false` and `error`, the words the MCP tool fails with: `Validation failed: ...`, `Calculation failed: ...`, `Audit failed: ...`, `Export failed: ...`, `Import failed: ...`, or the message of a path that cannot be used (a file that is not there, one outside `--root`), unprefixed. The line is the tool's: the core function failing. A model that is read and checked but does not pass (a stored value that differs from its formula, a formula with no stored result, an `expect:` not met) is an answer, `200` with `valid: false` and its `message` and `result`, as `forge_validate` answers `passed: false`; so `calculated`, `audited`, `exported` and `imported` are `true` in every answer, kept for the clients that read them. A write-up refused (the `.md` file outside `--root`, a `scenario` or `content` beside it, `markdown` with a `file_path`; for calculate, a link to a model outside `--root`) is `422` too, with the words `forge_calculate` and `forge_validate` give (`write_up_answer` in `src/api/handlers.rs`; ADR-085, addendum of 2026-12-05); validate answers a link to a model outside `--root` `passed: false` with its reason among `not_forges`. The OpenAPI document gives each of the five its `400` and `422`. Every other status comes before a handler, and each but `404` and `405` is in the envelope, with a `request_id`:
 
 | Status | From | Body |
 | --- | --- | --- |
-| `403` | `listed_origin`: an `Origin` header that is not the server's own (its host and port the `Host` header's) and that `--cors-origin` does not list; a browser sends one from a page, other programs none | `{"error": "Requests from this origin are refused: list it with --cors-origin"}` |
-| `403` | the guard: a `Host` header that does not name this machine, when listening on loopback | `{"error": "Host header must name this machine"}` |
-| `401` | the guard: a token is configured and the request to `/api/` has none, or another | `{"error": "Missing or invalid API token"}`, with `WWW-Authenticate: Bearer` |
-| `415`, `400`, `422` | axum's `Json`: no `Content-Type: application/json`, JSON that does not parse, JSON that is not the request's shape | axum's message, as text |
-| `413` | axum's default body limit, 2 MB, on every endpoint that reads a body (`Json` and the tools' `Bytes` alike); `too_large` in `src/api/server.rs` answers it | `{"success": false, "error": "The body is over 2 MB: send a smaller model, or its file_path"}` |
+| `403` | `listed_origin`: an `Origin` header that is not the server's own (its host and port the `Host` header's) and that `--cors-origin` does not list; a browser sends one from a page, other programs none | `{"success": false, "request_id": ..., "error": "Requests from this origin are refused: list it with --cors-origin"}` |
+| `403` | the guard: a `Host` header that does not name this machine, when listening on loopback | `{"success": false, "request_id": ..., "error": "Host header must name this machine"}` |
+| `401` | the guard: a token is configured and the request to `/api/` has none, or another | `{"success": false, "request_id": ..., "error": "Missing or invalid API token"}`, with `WWW-Authenticate: Bearer` |
+| `413` | axum's default body limit, 2 MB, on every endpoint that reads a body (read as `Bytes`, by the tools' endpoints and the five's `Arguments` alike); `too_large` in `src/api/server.rs` answers it | `{"success": false, "request_id": ..., "error": "The body is over 2 MB: send a smaller model, or its file_path"}` |
 | `404`, `405` | axum's router: no such path, or not its method | empty |
 
 A request that panics, at any endpoint, ends alone and the server goes on serving (ADR-089): tower-http's `CatchPanicLayer`, the outermost layer of `build_router` but CORS (`serve_until` adds the request log, `TraceLayer`, outside both), answers **`500`** with the envelope, `success: false` and `error` that says the request stopped on a bug in Forge, with the panic's message and where to report it (`stopped` in `src/api/server.rs`). A tool runs on a blocking thread (`off_thread` in `src/api/tools.rs`), and its panic is resumed on the request's task, so the layer reads the panic's own message.
@@ -159,7 +162,7 @@ flowchart TB
 | Browser origins | `--cors-origin` (repeatable) | | none |
 | Folder every path stays in | `--root` | | none |
 
-The token holds for every path under `/api/`, the tools' and the OpenAPI document's included; `/`, `/health` and `/version` answer without it (`guard` in `src/api/server.rs`). A request with an `Origin` header of another origin than the server's own, that `--cors-origin` does not list, is refused on every path (`listed_origin` in `src/api/server.rs`); a page served from the API's own host and port, by a proxy in front of it, needs no listing, and a page that rebinds its name to this machine meets the `Host` check instead. Without it, a page of another site could still reach the tool routes, which read their body whatever its `Content-Type`, with a `text/plain` request that a browser sends without asking first. `--root` holds for every endpoint that names a file. It limits what requests name; it is not a sandbox (a process that can change links inside the root while a request runs can get around it, as `src/path_root.rs` says).
+The token holds for every path under `/api/`, the tools' and the OpenAPI document's included; `/`, `/health` and `/version` answer without it (`guard` in `src/api/server.rs`). A request with an `Origin` header of another origin than the server's own, that `--cors-origin` does not list, is refused on every path (`listed_origin` in `src/api/server.rs`); a page served from the API's own host and port, by a proxy in front of it, needs no listing, and a page that rebinds its name to this machine meets the `Host` check instead. Without it, a page of another site could still reach every route that reads a body, since each reads it whatever its `Content-Type`, with a `text/plain` request that a browser sends without asking first. `--root` holds for every endpoint that names a file. It limits what requests name; it is not a sandbox (a process that can change links inside the root while a request runs can get around it, as `src/path_root.rs` says).
 
 [12 - Security](12-SECURITY.md) has every way in, what each trusts, and what stops each threat.
 
