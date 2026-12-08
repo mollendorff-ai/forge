@@ -741,6 +741,34 @@ mod tests {
         }
     }
 
+    /// A body is parsed into JSON values and then a request's own type, never
+    /// a type the body names. What a hostile body can do is bounded and held
+    /// here: 2 MB at most (`a_body_over_the_limit_is_answered_in_the_envelope`),
+    /// and nesting past `serde_json`'s limit of 128 is refused with 400, not a
+    /// stack overflow, on an endpoint of its own and a tool's alike
+    #[tokio::test]
+    async fn a_body_nested_past_the_limit_is_refused_not_followed() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+        for path in ["/api/v1/validate", "/api/v1/functions"] {
+            let (status, answer) = send(&router, Method::POST, path, &deep).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{path}");
+            assert_eq!(
+                answer["error"],
+                "The body is not JSON: send the tool's arguments as an object"
+            );
+        }
+        let just_inside = format!("{}{}", "[".repeat(127), "]".repeat(127));
+        let (status, answer) = send(&router, Method::POST, "/api/v1/validate", &just_inside).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
+        assert!(
+            answer["error"]
+                .as_str()
+                .is_some_and(|e| e.starts_with("Invalid parameters: ")),
+            "{answer}"
+        );
+    }
+
     #[tokio::test]
     async fn the_token_and_the_root_hold_for_every_tool() {
         let folder = tempfile::tempdir().expect("a folder");
