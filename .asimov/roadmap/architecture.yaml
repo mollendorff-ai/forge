@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-USER-PATHS-NEW-MODEL-GUIDE
+    title: "Page 15's 'Starts a model of their own' row links the guide's section"
+    why: "Filed 2026-12-08 by the manual lane (M-STUDIO-NEW-MODEL): docs/guide/studio.md now has 'A model of your own' (New model, Create, Add open on the group). Page 15's row still points to studio/README.md with '(no guide page yet, M-STUDIO-NEW-MODEL)'"
+    acceptance: "The row links ../guide/studio.md#a-model-of-your-own and drops the note"
+    model: "Haiku 5.5, low: one cell of a table"
 done:
   - id: A-STUDIO-NEW-MODEL
     title: "Pages 06 and 15 and ADR-087 name studio/newmodel.js"

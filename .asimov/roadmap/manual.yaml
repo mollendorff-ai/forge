@@ -109,12 +109,13 @@ backlog:
     acceptance: "The sentence is in both, held by skill.rs; a round of three Haiku 5.5 runs of F3 gives 600,000 as the answer in each"
     model: "Opus 5.5, medium: a sentence a weak model reads one way, and a round"
     built_so_far: "2026-12-08. The sentence is in references/yaml.md's 'A test that can be wrong' (Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it, and the cost is then set against it; the value of a test never wrong is a ceiling, said after, if at all, never as the answer) and in examples/decision-tree.yaml's header, held by the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain in skill.rs. Left: F3 again on three fresh Haiku 5.5 sessions once a release carries the example (trial branch from 692725d, as test-worth2 was)"
+done:
   - id: M-STUDIO-NEW-MODEL
     title: "The guide's Studio page says how to start a model of one's own"
     why: "Found 2026-12-08 by the architecture lane reading 10.0.0-rc.44: Studio's New model, on the welcome card and on Files (F-STUDIO-NEW-MODEL, studio/newmodel.js), asks a group and a first input and opens a model of that one line with Add open on the group. docs/guide/studio.md does not name it; only studio/README.md does, and page 15's Studio path points there for now"
     acceptance: "docs/guide/studio.md shows New model and what to do next (Add, a formula); page 15's row links to it"
     model: "Sonnet 5.5, low: one section of the guide"
-done:
+    built: "2026-12-08. docs/guide/studio.md has A model of your own, before Keep your work: New model on the welcome card and on Files, the group (plan), first input and value, Create, Add open on the group, a formula =price * 2 showing 80 with price 40 (what studio/tests/newmodel.mjs holds), and my_model.yaml given by Save; newmodel.mjs named among the page's sources. New model is in v10.0.0-rc.45. No screenshot: studio_guide holds the page to the pictures studio/screenshots.mjs makes. Page 15's row is the architecture lane's, filed as A-USER-PATHS-NEW-MODEL-GUIDE"
   - id: M-WEAK-SERVER-EXAMPLE
     title: "W5 with the MCP server alone on Haiku 5.5 again, once the decision-tree example says every choice is a decision node"
     why: "Filed 2026-12-07 by the manual lane (M-WEAK-SERVER-TREE): two Haiku 5.5 runs of three read forge_examples name=decision-tree, not the reference, and wrote the settlement's later offer as a value: (67.95%); the one that read the reference wrote it as a decision node and gave 65.4%, but doubted --vary. The example now says how a later offer is written and how --vary moves the other branches"
