@@ -983,8 +983,10 @@ Additional endpoints:
 Security:
   The API reads and writes the files that requests name, as your user.
   By default it listens on 127.0.0.1, rejects requests whose Host header
-  is not this machine, and does not allow browser requests from other
-  websites (no CORS). To listen on another address, set a token; requests
+  is not this machine, and refuses with 403 a request that a browser
+  sends from a page of another origin than its own (another site or
+  port, or a file opened in the browser) unless --cors-origin lists that
+  origin. To listen on another address, set a token; requests
   to /api/v1/* must then send 'Authorization: Bearer <token>'.
   --root DIR refuses any path outside DIR, as for forge mcp.
 
