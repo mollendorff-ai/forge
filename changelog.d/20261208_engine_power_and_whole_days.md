@@ -1,4 +1,0 @@
-### Fixed
-
-- **`^` groups left to right, as in Excel: `=2^3^2` is 64.** Forge read it as `2^(3^2)` and gave 512, while Excel, LibreOffice and the workbook `forge export` writes give 64; `=2^-1^2` is now 0.25, as in Excel. A sign still binds tighter than `^` (`-2^2` is 4). A model with a chain of `^`, written or imported, gives a different answer from this release on: write `2^(3^2)` for the old one.
-- **XNPV and XIRR take each date as a whole day, as Excel does.** A date with a time of day, such as one built as `start + 365.25 * k`, counted its fraction: `XNPV(0.1, {-1000, 600, 700}, {45292.7, 45658.2, 46023.9})` gave 123.7145 where Excel gives 123.6735, and XIRR on the same flows 0.188501 where Excel gives 0.188443. A flow later on the first day, which XNPV refused as before the first date, now counts as on it.
