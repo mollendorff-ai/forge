@@ -66,7 +66,7 @@ CI fixes the seed (`PROPTEST_RNG_SEED=1`), so a pull request sees the same cases
 
 ## Against other engines
 
-The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057).
+The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057). The engine lane keeps them; the audit lane checks answers from outside them too, against what Forge says it does, and files each wrong answer for the lane that owns the code, with a figure that does not come from Forge (ADR-090). The blind cases written before a merge (R-BLIND-TESTS) and the mutants run on a diff (R-MUTANTS-ON-DIFF) are not built yet.
 
 ```mermaid
 flowchart LR
