@@ -101,6 +101,18 @@ backlog:
     how: "After the release that carries them: its binary and skill on a branch of forge-agent-trial from 692725d (before any record), fresh-questions' F3 word for word, three fresh Haiku 5.5 sessions"
     acceptance: "Recorded in this item's built: line: how many give 600,000 as the test's worth and 1,000,000 only as the ceiling, how many get 8/9 and 2/11, and which of the reference and the example each read"
     model: "Opus 5.5, medium: judging weak agents' trees"
+  - id: M-TORNADO-SCENARIO-DOCS
+    title: "FEATURES.md's tornado and scenario sections say what Forge does"
+    why: "Found 2026-12-07 by an investigator session that checked Forge (main at 75a6660) against Excel's documented definitions in Python, with LibreOffice 24.2 as a second implementation; re-run by hand by the filing session. The Tornado Diagrams section of docs/FEATURES.md documents steps: and an input's base:, which are accepted and ignored (the base is the model's own value, not a midpoint), a --visualize flag that does not exist, output keys that are not the output's, and an example that halves the swing ((1650K-750K)/2) where Forge's swing is the full high minus low; Scenario Analysis says '2-10 scenarios', a limit Forge does not have"
+    how: "Write the sections from forge tornado --help and a run of each example; drop what does not exist (E-UNUSED-ANALYSIS-KEYS has the ignored keys)"
+    acceptance: "Every key, flag and figure in the two sections is one a command shows"
+    model: "Sonnet 5.5, low"
+  - id: M-FUNCTIONS-PAGE-IS-GENERATED
+    title: "Nothing is written by hand in docs/FUNCTIONS.md, which CI writes from forge functions"
+    why: "Found 2026-12-07: #676 added MC.Lognormal's conversion paragraph to docs/FUNCTIONS.md, and CI's 'Update Generated Docs' job, which writes the page whole from forge functions --json, deleted it minutes later (54089269), leaving main's repository checks red; #674 moved the paragraph to docs/FEATURES.md. The page says 'Auto-generated ... Do not edit manually' in a quoted line a session does not read before editing"
+    how: "A validation/repo check that docs/FUNCTIONS.md is exactly what the generator writes from the built binary (the same jq), so a hand edit fails before it merges; SESSIONS.md names the page with docs/cli/README.md"
+    acceptance: "A hand-written line in docs/FUNCTIONS.md fails validation/repo"
+    model: "Sonnet 5.5, low"
   - id: M-VARIANCE-AND-INSIGHTS-WORDS
     title: "FEATURES.md and --help say what forge variance and forge insights do"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge insights --help says an input is swept 'in whole numbers when its plan figure is one', but examples/capex-plan/capex.yaml's life 8 is swept in steps of 0.4: whole numbers only when the sweep spans ten or more (ADR-082, sweep.rs). FEATURES.md's variance section says n/m is for a budget of zero, that YAML keeps the computed variance_pct, that a missing scalar is listed under not_compared, and that every shared scalar is compared; each differs from what forge variance does today (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD and E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, which may change the behaviour to match)"

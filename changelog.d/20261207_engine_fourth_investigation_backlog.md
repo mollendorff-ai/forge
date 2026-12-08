@@ -1,3 +1,0 @@
-### Changed
-
-- **Three roadmap items from a fourth round of checking Forge's answers.** `forge import` writes a formula whose result is text as a formula and says it kept it, so the model it writes does not calculate; an Excel table's structured reference (`SalesTbl[revenue]`) and a whole-column reference are imported as values; and five of `forge serve`'s endpoints answer a failure as HTTP 200 with `success: true`, where the others answer 422. `forge upgrade` of 41 examples to 5.7.0 gave identical answers, Unicode names worked through calculate, export, import, MCP and REST, and the command line, MCP and REST agreed on every example compared.
