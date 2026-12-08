@@ -108,6 +108,11 @@ backlog:
     how: "One sentence in references/yaml.md's 'A test that can be wrong' and in examples/decision-tree.yaml: asked what a test is worth at most, answer the tree's value with the test free less the best without it (the most worth paying for it), then its cost against that; the value of a test never wrong is a ceiling for any test, said after it, never as the answer. skill.rs holds the sentence. Then F3 again on a release that carries the example"
     acceptance: "The sentence is in both, held by skill.rs; a round of three Haiku 5.5 runs of F3 gives 600,000 as the answer in each"
     model: "Opus 5.5, medium: a sentence a weak model reads one way, and a round"
+  - id: M-STUDIO-NEW-MODEL
+    title: "The guide's Studio page says how to start a model of one's own"
+    why: "Found 2026-12-08 by the architecture lane reading 10.0.0-rc.44: Studio's New model, on the welcome card and on Files (F-STUDIO-NEW-MODEL, studio/newmodel.js), asks a group and a first input and opens a model of that one line with Add open on the group. docs/guide/studio.md does not name it; only studio/README.md does, and page 15's Studio path points there for now"
+    acceptance: "docs/guide/studio.md shows New model and what to do next (Add, a formula); page 15's row links to it"
+    model: "Sonnet 5.5, low: one section of the guide"
 done:
   - id: M-WEAK-SERVER-EXAMPLE
     title: "W5 with the MCP server alone on Haiku 5.5 again, once the decision-tree example says every choice is a decision node"
