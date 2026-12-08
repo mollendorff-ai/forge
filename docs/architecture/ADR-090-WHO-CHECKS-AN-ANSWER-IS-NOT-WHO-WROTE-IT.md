@@ -1,6 +1,6 @@
 # ADR-090: Who Checks an Answer Is Not Who Wrote It
 
-**Status:** Accepted (2026-12-08) by the maintainer; built: the release and audit lanes; not yet built: blind cases before a merge (R-BLIND-TESTS) and mutants on the diff (R-MUTANTS-ON-DIFF)
+**Status:** Accepted (2026-12-08) by the maintainer; built: the release and audit lanes, and blind cases before a merge (R-BLIND-TESTS, a step under Pull requests in `docs/SESSIONS.md`); not yet built: mutants on the diff (R-MUTANTS-ON-DIFF)
 **Date:** 2026-12-08
 **For:** the lanes in `.asimov/project.yaml` and `AGENTS.md`; roadmap items R-BLIND-TESTS, R-MUTANTS-ON-DIFF, AU-AUDIT-MAP, AU-SINCE-LAST-RELEASE and AU-MUTANTS-FIRST-MODULE
 
