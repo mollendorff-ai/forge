@@ -95,7 +95,6 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | The plugin is not yet in Anthropic's plugin directory; the first try failed | Claude Code's users who look there do not find it | features, F-PLUGIN-DIRECTORY | 2026-12-08 |
 | Outside listings show an old Forge (LobeHub: the Elastic-2.0 licence) | A reader meets the wrong licence and wording | release, T1-LISTINGS | 2026-12-08 |
 | The skill and the docs are read from `main`, the binary is the last release | A flag merged since the release is named where the binary refuses it (`forge schema --summary`, 2026-12-05) | every lane, by [SESSIONS.md](../SESSIONS.md); accepted for the skill, which an agent follows as it reads it ([12](12-SECURITY.md#threats-and-what-stops-each)) | 2026-12-08 |
-| No guide lesson brings a workbook in from Excel | A modeller whose model is a workbook has only the reference ([15](15-USER-PATHS.md#a-modeller-brings-a-workbook-from-excel)) | manual, M-GUIDE-EXCEL | 2026-12-08 |
 
 ## Closed
 
@@ -103,6 +102,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| No guide lesson brought a workbook in from Excel | 2026-12-08, M-GUIDE-EXCEL: [From a workbook to a model and back](../guide/excel.md), its commands run by the guide check |
 | `forge serve`'s five endpoints of their own answered a failure as 200 with `success: true`, and a body with no `Content-Type` as a plain-text 415 | 2026-12-08, F-REST-FAILURES-LOOK-LIKE-SUCCESS: 422 `{success: false, error}` with the MCP tool's message, and the body read as the tools' endpoints read it (ADR-081, addendum of 2026-12-08) |
 | A tracked file `json` at the root is a debug print committed by mistake | 2026-12-08, E-STRAY-JSON-FILE: the release lane removed it |
 | A decision tree's `--vary` did not say the node's other branches share what the varied one leaves | 2026-12-08, F-TREE-VARY-REST: the printed line names the rest, and `forge_decision_tree`'s description says so |

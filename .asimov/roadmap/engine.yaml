@@ -314,6 +314,12 @@ backlog:
     how: "A unit test of each case above in the file it tests, each seen to kill its mutant (cargo mutants --file <file> --re <the mutant's line>); the two equivalents and (5, 6) after E-XMATCH-LOGICAL-AS-NUMBER listed with their reason where R-MUTANTS-ON-DIFF keeps them"
     acceptance: "cargo mutants on src/core/array_calculator/evaluator/lookup/ leaves no survivor but the listed equivalents"
     model: "Sonnet 5.5, low: seven tests with their figures given"
+  - id: E-EXPORT-INCLUDE-ALIAS-REFERENCES
+    title: "forge export leaves a cell empty where an included file reads another include (@base)"
+    why: "Found 2026-12-08 by the manual lane writing docs/guide/excel.md, on main 7f78aeb. forge export examples/bagel/bagel_simulate.yaml x.xlsx lists, for costs_risk.yaml (which includes costs.yaml as base), `@costs.ingredients.sesame_per_kg: left empty (unknown name '@base.ingredients.sesame_per_kg'): =@base.ingredients.sesame_per_kg`, and the same for honey_water_per_dozen, payroll_load and maple_wood_per_month: the workbook has an empty cell where the model has a value. A silent loss of a figure that the model reads; the export says so in its list, so the kind is a refusal of a valid input, partly. FEATURES.md says an include of the included file is not followed and a formula that reads one is written as its value"
+    how: "Write the value of such a reference, as FEATURES.md says, and list it as written as its value; or follow the second include"
+    acceptance: "The four cells of the export of bagel_simulate.yaml hold the values costs.yaml has (sesame_per_kg, honey_water_per_dozen, payroll_load, maple_wood_per_month, read from that file, not from Forge's answer), and a test of the export in-process holds them"
+    model: "Sonnet 5.5, medium: a rule of the exporter and its test"
 done:
   - id: E-WRONG-ANSWER-TEST-RULE
     title: "AGENTS.md: a fix for a wrong answer carries a test of the reported case, its expected figure from outside Forge"
