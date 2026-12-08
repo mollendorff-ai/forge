@@ -89,11 +89,11 @@ async fn answer(server: Arc<ForgeMcpServer>, name: String, body: Bytes) -> Respo
 }
 
 /// Why a body was refused: the status, and what `error` says
-struct Refusal(StatusCode, &'static str);
+struct Refusal(StatusCode, String);
 
 impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
-        failed(self.0, self.1)
+        failed(self.0, &self.1)
     }
 }
 
@@ -109,7 +109,7 @@ fn arguments(body: &Bytes) -> Result<Value, Refusal> {
     serde_json::from_slice(body).map_err(|_| {
         Refusal(
             StatusCode::BAD_REQUEST,
-            "The body is not JSON: send the tool's arguments as an object",
+            "The body is not JSON: send the tool's arguments as an object".to_string(),
         )
     })
 }
@@ -127,7 +127,9 @@ impl<T: DeserializeOwned> FromRequest<Arc<AppState>> for Arguments<T> {
     type Rejection = Response;
 
     async fn from_request(request: Request, state: &Arc<AppState>) -> Result<Self, Response> {
-        let value = read(request, state).await?;
+        let value = read(request, state)
+            .await
+            .map_err(IntoResponse::into_response)?;
         serde_json::from_value(value)
             .map(Self)
             .map_err(|e| invalid(&e))
@@ -137,11 +139,11 @@ impl<T: DeserializeOwned> FromRequest<Arc<AppState>> for Arguments<T> {
 /// A request's body as JSON: one that cannot be read (over 2 MB, or cut
 /// off) is refused with axum's status and message in the same shape, and
 /// the rest as [`arguments`]
-async fn read(request: Request, state: &Arc<AppState>) -> Result<Value, Response> {
+async fn read(request: Request, state: &Arc<AppState>) -> Result<Value, Refusal> {
     let body = Bytes::from_request(request, state)
         .await
-        .map_err(|rejection| failed(rejection.status(), &rejection.body_text()))?;
-    arguments(&body).map_err(IntoResponse::into_response)
+        .map_err(|rejection| Refusal(rejection.status(), rejection.body_text()))?;
+    arguments(&body)
 }
 
 /// JSON that is not an endpoint's request: 422, as MCP says it
