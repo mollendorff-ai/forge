@@ -180,6 +180,7 @@ mod tests {
         is_exactly("XIRR({-100, \"a\", 200}, {44197, 44300, 44562})", 1.0);
         is_exactly("XIRR({-100, 50, 200}, {44197, \"x\", 44562})", 1.0);
         is_exactly("XIRR({-100, \"a\", 200}, {44197, 44562})", 1.0);
+        is_exactly("XIRR({-100, 200}, {44197, \"x\", 44562})", 1.0);
         fails_with(
             "XIRR({-100, 200}, {44197, 44300, 44562})",
             "XIRR: values and dates must have same length",
