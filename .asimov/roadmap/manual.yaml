@@ -55,6 +55,7 @@ backlog:
     how: "A short page or section in docs/guide/ai.md (and the skill's rules): forge simulate model.yaml -o out.json --draws draws.csv, then four lines of Python and four of R that recompute the mean, a percentile, a threshold's probability and the expected shortfall from the CSV, with the quantile definition the percentiles use; validation/repo runs the commands, and the Python or R is in a block the page's check runs or a test asserts"
     acceptance: "A reader or agent recomputes P(profit > 0) and the 5% expected shortfall of examples/bagel/bagel_simulate.yaml from the draws and gets the printed 34.76% and -91,760.43; the page's check runs it"
     model: "Sonnet 5.5, medium"
+    blocked: "2026-12-08: forge simulate --draws refuses a model with no decision: section, so bagel_simulate.yaml has no draws to recompute from. Filed for the features lane: F-SIMULATE-DRAWS-FOR-ANY-MODEL. The page waits for it, or is written on a decision model (food_truck_decision.yaml) with the maintainer's say"
 
   - id: M-VARIANCE-AND-INSIGHTS-WORDS
     title: "FEATURES.md and --help say what forge variance and forge insights do"
