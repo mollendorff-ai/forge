@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::{extract::State, response::IntoResponse, Json};
+use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -15,18 +15,21 @@ use crate::cli::commands::results::{AuditResult, CalculationResult, ValidationRe
 use crate::cli::{
     audit_core, calculate_core_with, calculate_plan_core, import_core, validate_core,
 };
-use crate::error::ForgeError;
 use crate::inline_model::resolve_model_input;
 use crate::mcp::server::write_ups::{calculated, validated, write_up_in};
 use crate::writer::Backup;
 
 use super::server::AppState;
+use super::tools::{failed, Arguments};
 
 pub use super::export::{export, ExportRequest, ExportResponse};
 
-/// Standard API response wrapper. Every answer is `ok`: a model that fails
-/// says so in `data` (`valid: false`, `exported: false`, ...), as MCP's tools
-/// do (T1-INTERFACE-PARITY).
+/// Standard API response wrapper, for an answer.
+///
+/// A request that fails is `{success: false, request_id, error}` with its
+/// status instead ([`failed`]), as MCP's tool fails with its message; a
+/// model that is read but does not pass its checks is an answer,
+/// `valid: false` (ADR-081, addendum of 2026-12-08).
 #[derive(Serialize)]
 #[serde(bound = "T: Serialize")]
 pub struct ApiResponse<T> {
@@ -228,7 +231,7 @@ pub struct ValidateResponse {
 /// POST /api/v1/validate - Validate a YAML model
 pub async fn validate(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<ValidateRequest>,
+    Arguments(req): Arguments<ValidateRequest>,
 ) -> axum::response::Response {
     super::tools::off_response(Box::new(move || validate_now(&state, &req))).await
 }
@@ -249,12 +252,13 @@ fn validate_now(state: &AppState, req: &ValidateRequest) -> axum::response::Resp
         Err(e) => return write_up_answer(Err(e)),
     }
     let file_path = req.source.label();
-    let outcome = req
-        .source
-        .resolve(state)
-        .and_then(|(path, _tmp)| validate_core(&path).map_err(|e| e.to_string()));
-
-    Json(ApiResponse::ok(validate_response(file_path, outcome))).into_response()
+    let outcome = req.source.resolve(state).and_then(|(path, _tmp)| {
+        validate_core(&path).map_err(|e| format!("Validation failed: {e}"))
+    });
+    match outcome {
+        Ok(result) => Json(ApiResponse::ok(validate_response(file_path, result))).into_response(),
+        Err(error) => failed(StatusCode::UNPROCESSABLE_ENTITY, &error),
+    }
 }
 
 /// What a write-up request answers: what the write-up code gives (the
@@ -266,47 +270,35 @@ fn write_up_answer(answer: Result<String, String>) -> axum::response::Response {
             serde_json::from_str::<serde_json::Value>(&text).unwrap_or_default(),
         ))
         .into_response(),
-        Err(error) => super::tools::failed(axum::http::StatusCode::UNPROCESSABLE_ENTITY, &error),
+        Err(error) => failed(StatusCode::UNPROCESSABLE_ENTITY, &error),
     }
 }
 
-/// What `POST /api/v1/validate` answers: valid when every stored value
-/// matches its formula and every expectation is met (ADR-074).
-fn validate_response(
-    file_path: String,
-    outcome: Result<ValidationResult, String>,
-) -> ValidateResponse {
-    match outcome {
-        Ok(result) => {
-            let message = if !result.scalars_valid {
-                "Some values differ from their formulas".to_string()
-            } else if !result.uncalculated.is_empty() {
-                format!(
-                    "{} formula(s) have no stored result: run forge calculate",
-                    result.uncalculated.len()
-                )
-            } else if result.expectations_met {
-                "Validation successful".to_string()
-            } else {
-                format!(
-                    "{} of {} expected results differ",
-                    result.expectation_differences.len(),
-                    result.expectations_checked
-                )
-            };
-            ValidateResponse {
-                valid: result.passed,
-                file_path,
-                message,
-                result: Some(result),
-            }
-        },
-        Err(e) => ValidateResponse {
-            valid: false,
-            file_path,
-            message: e,
-            result: None,
-        },
+/// What `POST /api/v1/validate` answers for a model it read: valid when
+/// every stored value matches its formula and every expectation is met
+/// (ADR-074).
+fn validate_response(file_path: String, result: ValidationResult) -> ValidateResponse {
+    let message = if !result.scalars_valid {
+        "Some values differ from their formulas".to_string()
+    } else if !result.uncalculated.is_empty() {
+        format!(
+            "{} formula(s) have no stored result: run forge calculate",
+            result.uncalculated.len()
+        )
+    } else if result.expectations_met {
+        "Validation successful".to_string()
+    } else {
+        format!(
+            "{} of {} expected results differ",
+            result.expectation_differences.len(),
+            result.expectations_checked
+        )
+    };
+    ValidateResponse {
+        valid: result.passed,
+        file_path,
+        message,
+        result: Some(result),
     }
 }
 
@@ -348,7 +340,7 @@ pub struct CalculateResponse {
 /// POST /api/v1/calculate - Calculate formulas
 pub async fn calculate(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<CalculateRequest>,
+    Arguments(req): Arguments<CalculateRequest>,
 ) -> axum::response::Response {
     super::tools::off_response(Box::new(move || calculate_now(&state, &req))).await
 }
@@ -379,7 +371,7 @@ fn calculate_now(state: &AppState, req: &CalculateRequest) -> axum::response::Re
         } else {
             calculate_core_with(&path, dry_run, req.scenario.as_deref(), Backup::None)
         }
-        .map_err(|e| format!("Error: {e}"))?;
+        .map_err(|e| format!("Calculation failed: {e}"))?;
         // Under a scenario nothing is written (ADR-074), as forge_calculate
         let content = if is_inline && !dry_run && req.scenario.is_none() {
             std::fs::read_to_string(&path).ok()
@@ -389,33 +381,27 @@ fn calculate_now(state: &AppState, req: &CalculateRequest) -> axum::response::Re
         Ok((result, content))
     });
 
-    Json(ApiResponse::ok(match outcome {
-        Ok((result, calculated_content)) => CalculateResponse {
-            calculated: true,
-            file_path,
-            dry_run,
-            message: if dry_run {
-                "Dry run completed".to_string()
-            } else if let Some(name) = &req.scenario {
-                format!("Calculated under scenario {name}; nothing was written")
-            } else if is_inline {
-                "Calculation completed".to_string()
-            } else if result.file_updated {
-                "Calculation completed and file updated".to_string()
-            } else {
-                "Calculation completed; the file's values were already current".to_string()
-            },
-            result: Some(result),
-            calculated_content,
+    let (result, calculated_content) = match outcome {
+        Ok(calculated) => calculated,
+        Err(error) => return failed(StatusCode::UNPROCESSABLE_ENTITY, &error),
+    };
+    Json(ApiResponse::ok(CalculateResponse {
+        calculated: true,
+        file_path,
+        dry_run,
+        message: if dry_run {
+            "Dry run completed".to_string()
+        } else if let Some(name) = &req.scenario {
+            format!("Calculated under scenario {name}; nothing was written")
+        } else if is_inline {
+            "Calculation completed".to_string()
+        } else if result.file_updated {
+            "Calculation completed and file updated".to_string()
+        } else {
+            "Calculation completed; the file's values were already current".to_string()
         },
-        Err(e) => CalculateResponse {
-            calculated: false,
-            file_path,
-            dry_run,
-            message: e,
-            result: None,
-            calculated_content: None,
-        },
+        result: Some(result),
+        calculated_content,
     }))
     .into_response()
 }
@@ -447,7 +433,7 @@ pub struct AuditResponse {
 /// POST /api/v1/audit - Audit a variable
 pub async fn audit(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<AuditRequest>,
+    Arguments(req): Arguments<AuditRequest>,
 ) -> axum::response::Response {
     super::tools::off_response(Box::new(move || audit_now(&state, &req))).await
 }
@@ -456,26 +442,19 @@ fn audit_now(state: &AppState, req: &AuditRequest) -> axum::response::Response {
     let file_path = req.source.label();
     let (variable, plan) = (req.variable.clone(), req.plan);
     let outcome = req.source.resolve(state).and_then(|(path, _tmp)| {
-        audit_core(&path, &variable, plan).map_err(|e| format!("Error: {e}"))
+        audit_core(&path, &variable, plan).map_err(|e| format!("Audit failed: {e}"))
     });
-
-    Json(ApiResponse::ok(match outcome {
-        Ok(result) => AuditResponse {
+    match outcome {
+        Ok(result) => Json(ApiResponse::ok(AuditResponse {
             audited: true,
             file_path,
             variable,
             message: "Audit completed".to_string(),
             result: Some(result),
-        },
-        Err(e) => AuditResponse {
-            audited: false,
-            file_path,
-            variable,
-            message: e,
-            result: None,
-        },
-    }))
-    .into_response()
+        }))
+        .into_response(),
+        Err(error) => failed(StatusCode::UNPROCESSABLE_ENTITY, &error),
+    }
 }
 
 /// Import request
@@ -499,7 +478,7 @@ pub struct ImportResponse {
 /// POST /api/v1/import - Import Excel to YAML
 pub async fn import_excel(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<ImportRequest>,
+    Arguments(req): Arguments<ImportRequest>,
 ) -> axum::response::Response {
     super::tools::off_response(Box::new(move || import_excel_now(&state, req))).await
 }
@@ -514,22 +493,21 @@ fn import_excel_now(state: &AppState, req: ImportRequest) -> axum::response::Res
         },
         |root| Ok((root.file(&req.excel_path)?, root.file(&req.yaml_path)?)),
     );
-    let outcome = outcome
-        .map_err(ForgeError::Validation)
-        .and_then(|(excel_path, yaml_path)| {
-            import_core(&excel_path, &yaml_path, false, false).map(drop)
-        });
-    let (imported, message) = match outcome {
-        Ok(()) => (true, "Import completed".to_string()),
-        Err(e) => (false, format!("Error: {e}")),
-    };
-    Json(ApiResponse::ok(ImportResponse {
-        imported,
-        excel_path: req.excel_path,
-        yaml_path: req.yaml_path,
-        message,
-    }))
-    .into_response()
+    let outcome = outcome.and_then(|(excel_path, yaml_path)| {
+        import_core(&excel_path, &yaml_path, false, false)
+            .map(drop)
+            .map_err(|e| format!("Import failed: {e}"))
+    });
+    match outcome {
+        Ok(()) => Json(ApiResponse::ok(ImportResponse {
+            imported: true,
+            excel_path: req.excel_path,
+            yaml_path: req.yaml_path,
+            message: "Import completed".to_string(),
+        }))
+        .into_response(),
+        Err(error) => failed(StatusCode::UNPROCESSABLE_ENTITY, &error),
+    }
 }
 
 #[cfg(test)]
@@ -860,11 +838,11 @@ mod tests {
             },
         };
 
-        let response = validate(no_root(), Json(req)).await;
+        let response = validate(no_root(), Arguments(req)).await;
         let response = response.into_response();
 
-        // Should return 200 with error in body (API convention)
-        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        // A file that cannot be read is a failure (ADR-081, 2026-12-08)
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 
     #[test]
@@ -876,7 +854,7 @@ mod tests {
                     scenarios:\n  short:\n    scalars: {w: 0.4}\n    expect: {out.twice: 0.8}\n";
         let answer = |text: &str| {
             std::fs::write(&path, text).unwrap();
-            validate_response(String::new(), Ok(validate_core(&path).unwrap()))
+            validate_response(String::new(), validate_core(&path).unwrap())
         };
         let met = answer(text);
         assert!(met.valid);
@@ -909,7 +887,7 @@ mod tests {
             },
         };
 
-        let response = validate(no_root(), Json(req)).await;
+        let response = validate(no_root(), Arguments(req)).await;
         let response = response.into_response();
 
         assert_eq!(response.status(), axum::http::StatusCode::OK);
@@ -930,7 +908,7 @@ mod tests {
             plan: false,
         };
 
-        let response = calculate(no_root(), Json(req)).await;
+        let response = calculate(no_root(), Arguments(req)).await;
         let response = response.into_response();
 
         assert_eq!(response.status(), axum::http::StatusCode::OK);
@@ -957,7 +935,7 @@ mod tests {
             serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
         };
         let at_plan = body(
-            calculate(no_root(), Json(request(true)))
+            calculate(no_root(), Arguments(request(true)))
                 .await
                 .into_response(),
         )
@@ -968,7 +946,7 @@ mod tests {
         assert!((profit - 786.320_361_7).abs() < 1e-6, "{at_plan}");
         assert_eq!(at_plan["data"]["dry_run"], true, "{at_plan}");
         let refused = body(
-            calculate(no_root(), Json(request(false)))
+            calculate(no_root(), Arguments(request(false)))
                 .await
                 .into_response(),
         )
@@ -991,10 +969,10 @@ mod tests {
             plan: false,
         };
 
-        let response = calculate(no_root(), Json(req)).await;
+        let response = calculate(no_root(), Arguments(req)).await;
         let response = response.into_response();
 
-        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 
     #[tokio::test]
@@ -1010,7 +988,7 @@ mod tests {
             variable: "profit".to_string(),
         };
 
-        let response = audit(no_root(), Json(req)).await;
+        let response = audit(no_root(), Arguments(req)).await;
         let response = response.into_response();
 
         assert_eq!(response.status(), axum::http::StatusCode::OK);
@@ -1029,16 +1007,17 @@ mod tests {
             variable: "test".to_string(),
         };
 
-        let response = audit(no_root(), Json(req)).await;
+        let response = audit(no_root(), Arguments(req)).await;
         let response = response.into_response();
 
-        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 
     /// An export of the model at `yaml_path` to the workbook at `excel_path`
-    fn files(yaml_path: String, excel_path: String) -> Json<ExportRequest> {
-        Json(ExportRequest {
+    fn files(yaml_path: String, excel_path: String) -> Arguments<ExportRequest> {
+        Arguments(ExportRequest {
             yaml_path: Some(yaml_path),
+            file_path: None,
             content: None,
             includes: None,
             excel_path: Some(excel_path),
@@ -1085,7 +1064,7 @@ mod tests {
         let imported = answer(
             import_excel(
                 no_root(),
-                Json(ImportRequest {
+                Arguments(ImportRequest {
                     excel_path: excel.clone(),
                     yaml_path: yaml.clone(),
                 }),
@@ -1109,11 +1088,11 @@ mod tests {
         );
     }
 
-    /// A failure is not an HTTP error: `success` is true and the flag false,
-    /// with Forge's message (T1-INTERFACE-PARITY)
+    /// A failure is 422 with the message MCP's tool fails with
+    /// (T1-INTERFACE-PARITY; ADR-081, addendum of 2026-12-08)
     #[tokio::test]
     async fn the_export_and_import_handlers_say_why_they_failed() {
-        let exported = answer(
+        let exported = with_status(
             export(
                 no_root(),
                 files(
@@ -1124,15 +1103,14 @@ mod tests {
             .await,
         )
         .await;
-        assert_eq!(exported["success"], true);
-        assert_eq!(exported["data"]["exported"], false);
-        let message = exported["data"]["message"].as_str().unwrap();
-        assert!(message.starts_with("Error: "), "{message}");
+        assert_eq!(exported["status"], 422, "{exported}");
+        let message = exported["error"].as_str().unwrap_or_default();
+        assert!(message.starts_with("Export failed: "), "{message}");
 
-        let imported = answer(
+        let imported = with_status(
             import_excel(
                 no_root(),
-                Json(ImportRequest {
+                Arguments(ImportRequest {
                     excel_path: "/nonexistent/file.xlsx".to_string(),
                     yaml_path: "/nonexistent/test.yaml".to_string(),
                 }),
@@ -1140,10 +1118,9 @@ mod tests {
             .await,
         )
         .await;
-        assert_eq!(imported["success"], true);
-        assert_eq!(imported["data"]["imported"], false);
-        let message = imported["data"]["message"].as_str().unwrap();
-        assert!(message.starts_with("Error: "), "{message}");
+        assert_eq!(imported["status"], 422, "{imported}");
+        let message = imported["error"].as_str().unwrap_or_default();
+        assert!(message.starts_with("Import failed: "), "{message}");
     }
 
     /// The state of a server with `--root`
@@ -1157,7 +1134,7 @@ mod tests {
     }
 
     /// With `--root`, export and import refuse a file outside it, each of the
-    /// two paths on its own, and say so in `message`; inside it, they work
+    /// two paths on its own, and say so in `error`; inside it, they work
     #[tokio::test]
     async fn export_and_import_stay_inside_the_root() {
         let root = tempfile::TempDir::new().unwrap();
@@ -1182,7 +1159,7 @@ mod tests {
             answer(
                 import_excel(
                     rooted(root.path()),
-                    Json(ImportRequest {
+                    Arguments(ImportRequest {
                         excel_path,
                         yaml_path,
                     }),
@@ -1197,11 +1174,10 @@ mod tests {
             ("budget.yaml".to_string(), outside_xlsx.clone()),
         ] {
             let refused = export_of(yaml, excel).await;
-            assert_eq!(refused["data"]["exported"], false, "{refused}");
-            assert!(refused["data"]["message"]
+            assert_eq!(refused["success"], false, "{refused}");
+            assert!(refused["error"]
                 .as_str()
-                .unwrap()
-                .starts_with("Error: "));
+                .is_some_and(|e| e.contains("--root")));
         }
         assert!(!outside.path().join("out.xlsx").exists());
 
@@ -1214,11 +1190,10 @@ mod tests {
             ("out.xlsx".to_string(), outside_yaml),
         ] {
             let refused = import_of(excel, yaml).await;
-            assert_eq!(refused["data"]["imported"], false, "{refused}");
-            assert!(refused["data"]["message"]
+            assert_eq!(refused["success"], false, "{refused}");
+            assert!(refused["error"]
                 .as_str()
-                .unwrap()
-                .starts_with("Error: "));
+                .is_some_and(|e| e.contains("--root")));
         }
 
         let imported = import_of("out.xlsx".to_string(), "back.yaml".to_string()).await;
@@ -1247,14 +1222,14 @@ mod tests {
             scenario: None,
             plan: false,
         };
-        let first = answer(calculate(no_root(), Json(request())).await).await;
+        let first = answer(calculate(no_root(), Arguments(request())).await).await;
         assert_eq!(
             first["data"]["message"],
             "Calculation completed and file updated"
         );
         // A server keeps no .bak, which agents committed (F-MCP-CALC-BAK)
         assert!(!dir.path().join("m.yaml.bak").exists());
-        let again = answer(calculate(no_root(), Json(request())).await).await;
+        let again = answer(calculate(no_root(), Arguments(request())).await).await;
         assert_eq!(again["data"]["calculated"], true, "{again}");
         assert_eq!(
             again["data"]["message"],
@@ -1262,17 +1237,18 @@ mod tests {
         );
     }
 
-    /// A file that is not a model is `valid: false` with Forge's reason, not
-    /// an HTTP error
+    /// A file that is not a model is 422 with Forge's reason, as
+    /// `forge_validate` fails; a model that reads but differs is `valid: false`
+    /// (`a_validate_response_counts_the_expectations`)
     #[tokio::test]
     async fn validating_a_file_that_is_not_a_model_says_why() {
         let dir = tempfile::TempDir::new().unwrap();
         let file = dir.path().join("broken.yaml");
         std::fs::write(&file, "scalars: [unclosed").unwrap();
-        let response = answer(
+        let response = with_status(
             validate(
                 no_root(),
-                Json(ValidateRequest {
+                Arguments(ValidateRequest {
                     markdown: None,
                     source: ModelSource {
                         file_path: Some(file.to_string_lossy().to_string()),
@@ -1283,9 +1259,10 @@ mod tests {
             .await,
         )
         .await;
-        assert_eq!(response["success"], true, "{response}");
-        assert_eq!(response["data"]["valid"], false, "{response}");
-        assert_ne!(response["data"]["message"], "", "{response}");
+        assert_eq!(response["status"], 422, "{response}");
+        assert!(response["error"]
+            .as_str()
+            .is_some_and(|e| e.starts_with("Validation failed: YAML parsing error")));
     }
 
     const PRICE_MODEL: &str = "_forge_version: \"5.4.0\"\nplan:\n  price: 40\n  units: 1234\n  revenue:\n    formula: \"=plan.price * plan.units\"\n";
@@ -1304,7 +1281,7 @@ mod tests {
         request: serde_json::Value,
     ) -> serde_json::Value {
         let req: CalculateRequest = serde_json::from_value(request).unwrap();
-        with_status(calculate(state, Json(req)).await).await
+        with_status(calculate(state, Arguments(req)).await).await
     }
 
     async fn validate_write_up(
@@ -1312,7 +1289,7 @@ mod tests {
         request: serde_json::Value,
     ) -> serde_json::Value {
         let req: ValidateRequest = serde_json::from_value(request).unwrap();
-        with_status(validate(state, Json(req)).await).await
+        with_status(validate(state, Arguments(req)).await).await
     }
 
     /// An answer's JSON, as `answer` gives it, with its HTTP status in

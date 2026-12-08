@@ -4,7 +4,7 @@ What is known and not fixed, in one place: each risk with its effect, the lane a
 
 A risk with an item is fixed by that item, in its lane. A risk marked _accepted_ was decided and is left as it is, for the reason given; it is here so that the decision is read again, not forgotten. Each release reads this page ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 4): a row whose item is done goes to [Closed](#closed), and a date older than the last release means the row is read again. `validation/repo/src/risks.rs` fails first when an open row names an item that is in no roadmap, or one that is done in a row not marked accepted.
 
-Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again after it at 27cb2da4. Most rows were filed from the investigator sessions of 2026-12-07, which checked Forge's answers against Excel, LibreOffice, Gnumeric, R, scipy, QuantLib and exact solutions; each item holds its figures.
+Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again after it at 27cb2da4 and, for the audit lane's findings, at 77b232c4. Most rows were filed from the investigator sessions of 2026-12-07, which checked Forge's answers against Excel, LibreOffice, Gnumeric, R, scipy, QuantLib and exact solutions; each item holds its figures.
 
 ## Using Forge
 
@@ -30,9 +30,8 @@ Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again a
 | The value of information prints an input the runs cannot tell from zero as 0, and gives Latin hypercube plain Monte Carlo's standard error | An input worth 262 reads as worthless at 5,000 runs; the standard error is about seven times too large | features, F-VALUE-OF-INFORMATION-UNSURE-ZERO; engine, E-VOI-SE-LATIN-HYPERCUBE | 2026-12-08 |
 | A break-even stops within 0.0001 of the output, not at the input's precision, and `forge insights` gives a step output's bisection midpoint | An acquisition's break-even of 49.61 where the root is 49.5845; a status said to reach 0 at 5% away where it does at 3.81% | engine, E-BREAK-EVEN-TOLERANCE, E-INSIGHTS-STEP-OUTPUTS | 2026-12-08 |
 | `forge variance` and `forge compare` leave out included scalars, and variance treats a budget of 0.0001 or less as zero | The one input that changed has no line; a small budget is n/m, and an alert at the threshold depends on binary noise | engine, E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD | 2026-12-08 |
-| `forge serve`'s five endpoints of their own answer a failure as 200 with `success: true` | A client that reads the status or `success` takes a missing file for a result; the other tools answer 422 | features, F-REST-FAILURES-LOOK-LIKE-SUCCESS | 2026-12-08 |
 | A YAML file Forge writes leaves `yes`, `no`, `on` and `off` unquoted | YAML 1.1 readers (PyYAML) read the bagel's states as booleans | engine, E-YAML-OUTPUT-OLD-BOOLEANS | 2026-12-08 |
-| Messages that name the wrong thing or nothing | An empty column 'mixes' no kinds; a scalar with no value is an 'Unknown name'; a tornado end's error names neither input nor end; a scenario or `--vary` that names a formula replaces it in silence; `-0.0%`; `forge validate` on a file of games alone warns 'No tables or scalars found', as if it were empty | engine, E-EMPTY-COLUMN-MESSAGE, E-EMPTY-SCALAR-MESSAGE, E-ANALYSIS-MESSAGES-NAME-THE-PLACE, E-NEGATIVE-ZERO-AND-PRECISION; features, F-VALIDATE-GAMES-ONLY | 2026-12-08 |
+| Messages that name the wrong thing or nothing | An empty column 'mixes' no kinds; a scalar with no value is an 'Unknown name'; a tornado end's error names neither input nor end; a scenario or `--vary` that names a formula replaces it in silence; `-0.0%` | engine, E-EMPTY-COLUMN-MESSAGE, E-EMPTY-SCALAR-MESSAGE, E-ANALYSIS-MESSAGES-NAME-THE-PLACE, E-NEGATIVE-ZERO-AND-PRECISION | 2026-12-08 |
 
 ## Answers that differ from a spreadsheet
 
@@ -40,6 +39,8 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 
 | Risk | Effect | Owner | Last read |
 | --- | --- | --- | --- |
+| `TRUE` or `FALSE` compared with a number with `<` or `>` is taken as a number | `TRUE>100` is 0 in Forge and 1 in Gnumeric, by Excel's order of types, and the workbook `forge export` writes says 1 | engine, E-LOGICAL-ABOVE-NUMBERS | 2026-12-08 |
+| `XMATCH` and `XLOOKUP`'s next smaller or larger read `TRUE` as 1 | `XMATCH(1.5, {TRUE, 0.5}, -1)` is 1 where Excel's is 2, under either of its readings of a logical | engine, E-XMATCH-LOGICAL-AS-NUMBER | 2026-12-08 |
 | `TRUE` and numeric text typed as an argument are dropped | `NPV(0.1, -1000, TRUE, 500, "700")` is -495.87 where Excel's is -54.50 | engine, E-TYPED-LOGICAL-AND-TEXT-ARGS | 2026-12-08 |
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-08 |
 | A range's booleans and numeric text are counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `true, false, true` is 2 in Forge and 0 in Excel | engine, E-RANGE-BOOLEANS-AND-TEXT | 2026-12-08 |
@@ -63,6 +64,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | Real options are compared on price only, and expected shortfall, `simulate --seek` and goal-seek not with R at all | A Greek or a tail figure could drift unseen; each was right by hand against QuantLib and closed forms on 2026-12-07 | engine, E-REAL-OPTIONS-QUANTLIB, E-RISK-METRICS-VS-R | 2026-12-08 |
 | No other engine calculates a whole example, and the printed output in `docs/EXAMPLES.md` and the posts is not run | A cross-sheet or included-file error in an exported workbook, or an output block gone stale (four were), goes unseen | engine, E-EXAMPLES-IN-LIBREOFFICE, E-RUN-EXAMPLES-AND-POSTS | 2026-12-08 |
 | Full coverage does not show that an answer is right, and a test may assert Forge's own figure | The sixteen findings of E-WRONG-ANSWER-TEST-RULE were all in code at 100%; the tests already written are not known to take their figures from outside Forge, and the check on a new fix sees only that its test exists | engine, E-TEST-FIGURES-SOURCED | 2026-12-08 |
+| The R comparison's specs of scenarios, variance and break-even load no test, and report no failure | Three commands with four open wrong answers between them are compared with R by nothing; `scenarios.yaml` holds placeholders | engine, E-R-SPECS-THAT-RUN-NOTHING | 2026-12-08 |
 | `validation/games` judges a population's stability at a tie by the first difference alone | The suite fails Forge where Forge is right (seed 202641: s62, s68) | engine, E-GAMES-STABLE-AT-A-TIE | 2026-12-08 |
 
 ## Ceilings close to their limit
@@ -101,6 +103,8 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| `forge validate` on a file of games alone warned 'No tables or scalars found' and passed, a game that does not solve included | 2026-12-08, F-VALIDATE-GAMES-ONLY: games and a Bayesian network are a model to check, and the output names them |
+| `forge serve`'s five endpoints of their own answered a failure as 200 with `success: true`, and a body with no `Content-Type` as a plain-text 415 | 2026-12-08, F-REST-FAILURES-LOOK-LIKE-SUCCESS: 422 `{success: false, error}` with the MCP tool's message, and the body read as the tools' endpoints read it (ADR-081, addendum of 2026-12-08) |
 | A tracked file `json` at the root is a debug print committed by mistake | 2026-12-08, E-STRAY-JSON-FILE: the release lane removed it |
 | A decision tree's `--vary` did not say the node's other branches share what the varied one leaves | 2026-12-08, F-TREE-VARY-REST: the printed line names the rest, and `forge_decision_tree`'s description says so |
 | A fix for a wrong answer needed no test of the reported case | 2026-12-08, E-WRONG-ANSWER-TEST-RULE: the rule is in AGENTS.md and CONTRIBUTING.md, and `lanes.rs` fails a `### Fixed` entry in `changelog.d/` that names no test that exists |

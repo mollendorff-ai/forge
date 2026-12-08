@@ -10,7 +10,7 @@ use axum::{
     extract::{Request, State},
     http::{header, HeaderValue, Method, StatusCode},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::Response,
     routing::{get, post},
     Json, Router,
 };
@@ -143,7 +143,7 @@ fn tokens_match(given: &[u8], expected: &[u8]) -> bool {
 }
 
 fn reject(status: StatusCode, message: &str) -> Response {
-    let mut response = (status, Json(serde_json::json!({ "error": message }))).into_response();
+    let mut response = super::tools::failed(status, message);
     if status == StatusCode::UNAUTHORIZED {
         response
             .headers_mut()
@@ -241,7 +241,7 @@ fn routed(config: &ApiConfig, extra: Router<Arc<AppState>>) -> Result<Router, St
         .map_or_else(crate::mcp::ForgeMcpServer::new, |root| {
             crate::mcp::ForgeMcpServer::new().with_root(root)
         });
-    let document = Arc::new(super::tools::openapi(&server));
+    let document = Arc::new(super::openapi::openapi(&server));
     let state = Arc::new(AppState {
         version: env!("CARGO_PKG_VERSION").to_string(),
         token: config.token.clone(),
@@ -1191,6 +1191,34 @@ mod tests {
         }
         let response = app.oneshot(get("/health")).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    /// The guard's and the origin check's refusals are in the envelope, the
+    /// 401 with the header that names the scheme (ADR-081, addendum of
+    /// 2026-12-08)
+    #[tokio::test]
+    async fn a_refusal_before_any_endpoint_is_in_the_envelope() {
+        for (status, said) in [
+            (StatusCode::UNAUTHORIZED, "Missing or invalid API token"),
+            (StatusCode::FORBIDDEN, "Host header must name this machine"),
+        ] {
+            let response = reject(status, said);
+            assert_eq!(response.status(), status);
+            assert_eq!(
+                response.headers().get(header::WWW_AUTHENTICATE).is_some(),
+                status == StatusCode::UNAUTHORIZED
+            );
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["success"], false, "{body}");
+            assert_eq!(body["error"], said);
+            assert!(
+                body["request_id"].as_str().is_some_and(|id| id.len() == 36),
+                "{body}"
+            );
+        }
     }
 
     /// A body over 2 MB is 413 in the envelope, on an endpoint and on a tool

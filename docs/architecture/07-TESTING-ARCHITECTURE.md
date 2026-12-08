@@ -66,7 +66,7 @@ CI fixes the seed (`PROPTEST_RNG_SEED=1`), so a pull request sees the same cases
 
 ## Against other engines
 
-The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057). The engine lane keeps them; the audit lane checks answers from outside them too, against what Forge says it does, and files each wrong answer for the lane that owns the code, with a figure that does not come from Forge (ADR-090). The blind cases written before a merge (R-BLIND-TESTS) and the mutants run on a diff (R-MUTANTS-ON-DIFF) are not built yet.
+The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057). The engine lane keeps them; the audit lane checks answers from outside them too, against what Forge says it does, and files each wrong answer for the lane that owns the code, with a figure that does not come from Forge (ADR-090). For a change in what Forge answers, a fresh agent writes cases from the item and its documentation before the merge (R-BLIND-TESTS, a step under Pull requests in `docs/SESSIONS.md`); the mutants run on a diff (R-MUTANTS-ON-DIFF) are not built yet.
 
 ```mermaid
 flowchart LR
@@ -84,7 +84,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `validation/gnumeric` | Every formula case in its spec files | Gnumeric, LibreOffice | `validation.yml`, on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly |
 | `validation/sweep` | Generated arguments, drawn from a seed toward the edges | Gnumeric and LibreOffice | `validation.yml`: a few thousand cases per pull request, many more weekly (ADR-062) |
-| `validation/r` | Math, date and financial functions; the analytics (simulation, bootstrap, tornado, ...) | R | `validation.yml` |
+| `validation/r` | Math, date and financial functions; the analytics (simulation, bootstrap, tornado, ...). The specs of scenarios, variance and break-even load no test (E-R-SPECS-THAT-RUN-NOTHING) | R | `validation.yml` |
 | `validation/games` | Equilibria, tournaments, dynamics, games of many players | Gambit, axelrod, egttools, R | `validation.yml` |
 | `validation/mermaid` | Every ` ```mermaid ` block of every Markdown file renders | mermaid 12.3.0 in Chromium, as GitHub draws it | `diagrams.yml`, on pull requests and pushes to main that change a Markdown file |
 
