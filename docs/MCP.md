@@ -518,6 +518,7 @@ Get JSON Schema for Forge YAML model formats.
 |-----------|------|----------|-------------|
 | `version` | string | no | `v1` (scalar-only) or `v5` (full). Omit to list available versions. |
 | `summary` | boolean | no | `true` gives a format's sections and keys, with `*` on a required one, and the two ways a formula is written: about 2 KB, where the full schema is 43 KB. Read it before a first model. |
+| `section` | string | no | One section's keys and theirs, `summary` or not: `games` gives a game played once, a tournament and `dynamics`, which the 2 KB view does not show. An unknown name lists the sections. |
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_schema","arguments":{"summary":true}}}

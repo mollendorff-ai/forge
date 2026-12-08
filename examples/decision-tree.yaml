@@ -43,6 +43,11 @@
 # branch with the test's cost: 0, less the best branch without it: the most
 # worth paying for it. A test that is never wrong gives the most any test
 # could be worth, not this test's worth.
+#
+# Asked what a test is worth at most, answer with that difference, first: it
+# is already the most worth paying, so its cost is not taken off it; then set
+# the cost against it. A test never wrong is a ceiling, said after, if at
+# all, never as the answer.
 
 _forge_version: "5.1.0"
 
