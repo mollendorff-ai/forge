@@ -4,7 +4,7 @@ What is known and not fixed, in one place: each risk with its effect, the lane a
 
 A risk with an item is fixed by that item, in its lane. A risk marked _accepted_ was decided and is left as it is, for the reason given; it is here so that the decision is read again, not forgotten. Each release reads this page ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 4): a row whose item is done goes to [Closed](#closed), and a date older than the last release means the row is read again. `validation/repo/src/risks.rs` fails first when an open row names an item that is in no roadmap, or one that is done in a row not marked accepted.
 
-Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again after it at 27cb2da4. Most rows were filed from the investigator sessions of 2026-12-07, which checked Forge's answers against Excel, LibreOffice, Gnumeric, R, scipy, QuantLib and exact solutions; each item holds its figures.
+Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again after it at 27cb2da4 and, for the audit lane's findings, at 77b232c4. Most rows were filed from the investigator sessions of 2026-12-07, which checked Forge's answers against Excel, LibreOffice, Gnumeric, R, scipy, QuantLib and exact solutions; each item holds its figures.
 
 ## Using Forge
 
@@ -39,6 +39,8 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 
 | Risk | Effect | Owner | Last read |
 | --- | --- | --- | --- |
+| `TRUE` or `FALSE` compared with a number with `<` or `>` is taken as a number | `TRUE>100` is 0 in Forge and 1 in Gnumeric, by Excel's order of types, and the workbook `forge export` writes says 1 | engine, E-LOGICAL-ABOVE-NUMBERS | 2026-12-08 |
+| `XMATCH` and `XLOOKUP`'s next smaller or larger read `TRUE` as 1 | `XMATCH(1.5, {TRUE, 0.5}, -1)` is 1 where Excel's is 2, under either of its readings of a logical | engine, E-XMATCH-LOGICAL-AS-NUMBER | 2026-12-08 |
 | `TRUE` and numeric text typed as an argument are dropped | `NPV(0.1, -1000, TRUE, 500, "700")` is -495.87 where Excel's is -54.50 | engine, E-TYPED-LOGICAL-AND-TEXT-ARGS | 2026-12-08 |
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-08 |
 | A range's booleans and numeric text are counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `true, false, true` is 2 in Forge and 0 in Excel | engine, E-RANGE-BOOLEANS-AND-TEXT | 2026-12-08 |
@@ -62,6 +64,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | Real options are compared on price only, and expected shortfall, `simulate --seek` and goal-seek not with R at all | A Greek or a tail figure could drift unseen; each was right by hand against QuantLib and closed forms on 2026-12-07 | engine, E-REAL-OPTIONS-QUANTLIB, E-RISK-METRICS-VS-R | 2026-12-08 |
 | No other engine calculates a whole example, and the printed output in `docs/EXAMPLES.md` and the posts is not run | A cross-sheet or included-file error in an exported workbook, or an output block gone stale (four were), goes unseen | engine, E-EXAMPLES-IN-LIBREOFFICE, E-RUN-EXAMPLES-AND-POSTS | 2026-12-08 |
 | Full coverage does not show that an answer is right, and a test may assert Forge's own figure | The sixteen findings of E-WRONG-ANSWER-TEST-RULE were all in code at 100%; the tests already written are not known to take their figures from outside Forge, and the check on a new fix sees only that its test exists | engine, E-TEST-FIGURES-SOURCED | 2026-12-08 |
+| The R comparison's specs of scenarios, variance and break-even load no test, and report no failure | Three commands with four open wrong answers between them are compared with R by nothing; `scenarios.yaml` holds placeholders | engine, E-R-SPECS-THAT-RUN-NOTHING | 2026-12-08 |
 | `validation/games` judges a population's stability at a tie by the first difference alone | The suite fails Forge where Forge is right (seed 202641: s62, s68) | engine, E-GAMES-STABLE-AT-A-TIE | 2026-12-08 |
 
 ## Ceilings close to their limit

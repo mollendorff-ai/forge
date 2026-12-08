@@ -10,21 +10,11 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-ADR-090-BLIND-CASES-BUILT
-    title: "ADR-090's status and the ADR index say blind cases before a merge are built"
-    why: "Filed 2026-12-08 by the release lane (R-BLIND-TESTS): docs/SESSIONS.md now has the step under Pull requests and the pull request template its box. ADR-090's status line still lists R-BLIND-TESTS under not yet built"
-    acceptance: "ADR-090's status and its index row move blind cases to built (docs/SESSIONS.md, Pull requests); R-MUTANTS-ON-DIFF stays not yet built; architecture_docs.rs passes"
-    model: "Haiku 5.5, low: one status line and its index row"
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
     why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails as 422 {success: false, request_id, error} with the MCP tool's message (Validation failed: ..., or the path's message), and read a body with no Content-Type as JSON (400 not JSON, 422 Invalid parameters: ...). A model that reads but does not pass is still 200 with valid: false. docs/EMBEDDING.md line 77 says every answer of the five is 200 with success true; page 08 line 108 says the same, and its table's row '415, 400, 422 | axum's Json ... as text' no longer holds (both are JSON, and 415 is gone); the index row of ADR-081 names its addenda up to 2026-12-05"
     acceptance: "EMBEDDING.md and page 08 say 422 for a failure and 200 with valid: false for a model that does not pass; the 415 row is gone; the index row names the addendum"
     model: "Sonnet 5.5, low: three pages"
-  - id: A-RISKS-AUDIT-FINDINGS
-    title: "Page 16 names the open wrong answers the audit lane filed on 2026-12-08, and the R specs that check nothing"
-    why: "Filed 2026-12-08 by the audit lane. Two wrong answers given in silence: E-LOGICAL-ABOVE-NUMBERS (TRUE>100 is 0 in Forge and 1 in Excel and Gnumeric, and the exported workbook says 1) and E-XMATCH-LOGICAL-AS-NUMBER (XMATCH and XLOOKUP's next smaller read TRUE as 1). And a check that holds nothing: E-R-SPECS-THAT-RUN-NOTHING (the R comparison of scenarios, variance and break-even loads 0 tests), which page 16's row on what validation/ compares with R should not count"
-    acceptance: "A row for each in page 16's open table, owned by the engine lane and its item; risks.rs passes"
-    model: "Haiku 5.5, low: three rows"
   - id: A-GUARD-ENVELOPE
     title: "Page 08 says the guard's 401 and 403 are answered in the envelope, and export reads file_path"
     why: "Found 2026-12-08 by the features lane (F-REST-FAILURES-LOOK-LIKE-SUCCESS, pull request 709, from its blind cases): the guard's 401 (no token) and 403 (a foreign Host) and listed_origin's 403 (an origin not listed) now answer {success: false, request_id, error}, where page 08's table of statuses (line 114) and its sequence diagram give {error} alone; and forge serve's export reads file_path as yaml_path and refuses a field it does not know with 422 (ADR-081's addendum of 2026-12-08)"
@@ -33,6 +23,18 @@ backlog:
     model: "Sonnet 5.5, low: two rows of a page"
 
 done:
+  - id: A-ADR-090-BLIND-CASES-BUILT
+    title: "ADR-090's status and the ADR index say blind cases before a merge are built"
+    why: "Filed 2026-12-08 by the release lane (R-BLIND-TESTS): docs/SESSIONS.md now has the step under Pull requests and the pull request template its box. ADR-090's status line still lists R-BLIND-TESTS under not yet built"
+    acceptance: "ADR-090's status and its index row move blind cases to built (docs/SESSIONS.md, Pull requests); R-MUTANTS-ON-DIFF stays not yet built; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one status line and its index row"
+    built: "2026-12-08: ADR-090's status and its index row say blind cases before a merge are built (R-BLIND-TESTS, a step under Pull requests in docs/SESSIONS.md) and mutants on the diff are not (R-MUTANTS-ON-DIFF); page 07's sentence from A-SIX-LANES says the same"
+  - id: A-RISKS-AUDIT-FINDINGS
+    title: "Page 16 names the open wrong answers the audit lane filed on 2026-12-08, and the R specs that check nothing"
+    why: "Filed 2026-12-08 by the audit lane. Two wrong answers given in silence: E-LOGICAL-ABOVE-NUMBERS (TRUE>100 is 0 in Forge and 1 in Excel and Gnumeric, and the exported workbook says 1) and E-XMATCH-LOGICAL-AS-NUMBER (XMATCH and XLOOKUP's next smaller read TRUE as 1). And a check that holds nothing: E-R-SPECS-THAT-RUN-NOTHING (the R comparison of scenarios, variance and break-even loads 0 tests), which page 16's row on what validation/ compares with R should not count"
+    acceptance: "A row for each in page 16's open table, owned by the engine lane and its item; risks.rs passes"
+    model: "Haiku 5.5, low: three rows"
+    built: "2026-12-08: page 16 has rows for E-LOGICAL-ABOVE-NUMBERS and E-XMATCH-LOGICAL-AS-NUMBER under Answers that differ from a spreadsheet, and for E-R-SPECS-THAT-RUN-NOTHING under Checks that rest on review; page 07's row of validation/r says the three specs load no test"
   - id: A-USER-PATHS-NEW-MODEL-GUIDE
     title: "Page 15's 'Starts a model of their own' row links the guide's section"
     why: "Filed 2026-12-08 by the manual lane (M-STUDIO-NEW-MODEL): docs/guide/studio.md now has 'A model of your own' (New model, Create, Add open on the group). Page 15's row still points to studio/README.md with '(no guide page yet, M-STUDIO-NEW-MODEL)'"
