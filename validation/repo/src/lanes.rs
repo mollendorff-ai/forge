@@ -100,6 +100,92 @@ pub fn fragment_problems(text: &str) -> Vec<String> {
     problems
 }
 
+/// The tests an entry names, each in a comment `<!-- test: name -->`: a
+/// test function's name or the path of a validation spec.
+#[must_use]
+pub fn named_tests(entry: &str) -> Vec<String> {
+    entry
+        .split("<!-- test: ")
+        .skip(1)
+        .filter_map(|rest| rest.split_once(" -->"))
+        .map(|(name, _)| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// The entries under `### Fixed` in a fragment, each with its lines joined;
+/// a `#` line inside a fenced block is part of its entry, not a heading.
+#[must_use]
+pub fn fixed_entries(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut fixed = false;
+    let mut fenced = false;
+    for line in text.lines() {
+        fenced ^= line.trim_start().starts_with("```");
+        if line.starts_with('#') && !fenced {
+            fixed = line == "### Fixed";
+        } else if fixed && line.starts_with("- ") {
+            out.push(line.to_string());
+        } else if let Some(entry) = out.last_mut().filter(|_| fixed && !line.trim().is_empty()) {
+            entry.push('\n');
+            entry.push_str(line);
+        }
+    }
+    out
+}
+
+/// What is wrong with the tests a fragment's fixes name.
+///
+/// AGENTS.md: a fix for a wrong answer carries a test of the case
+/// reported. Each entry under `### Fixed` names at least one test, and each name is in `known`:
+/// the repository's test functions and the tracked files of `validation/`.
+#[must_use]
+pub fn fix_test_problems(text: &str, known: &std::collections::BTreeSet<String>) -> Vec<String> {
+    let mut problems = Vec::new();
+    for entry in fixed_entries(text) {
+        let first = entry.lines().next().unwrap_or_default().to_string();
+        let names = named_tests(&entry);
+        if names.is_empty() {
+            problems.push(format!(
+                "a fix names no test (<!-- test: name -->): {first}"
+            ));
+        }
+        problems.extend(
+            names
+                .into_iter()
+                .filter(|name| !known.contains(name))
+                .map(|name| format!("{name} is no test function and no file: {first}")),
+        );
+    }
+    problems
+}
+
+/// The names of the test functions in a Rust file: the first `fn` or
+/// `async fn` after each `#[test]` or `#[tokio::test]`, whatever other
+/// attributes (`#[should_panic(...)]`) stand between them.
+#[must_use]
+pub fn test_names(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut after_test = false;
+    for line in text.lines().map(str::trim) {
+        if line == "#[test]" || line.starts_with("#[tokio::test") {
+            after_test = true;
+        } else if let Some(rest) = line
+            .trim_start_matches("async ")
+            .strip_prefix("fn ")
+            .filter(|_| after_test)
+        {
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            out.push(name);
+            after_test = false;
+        }
+    }
+    out
+}
+
 /// What is wrong with the files of `changelog.d/`, given as (name, text).
 ///
 /// A file that is not a Markdown fragment, or a fragment with a problem;
@@ -153,6 +239,7 @@ mod tests {
     use super::*;
     use crate::{read, root};
     use serde_json::json;
+    use std::collections::BTreeSet;
 
     fn yaml(path: &str) -> Value {
         let parsed = yaml_serde::from_str::<Value>(&read(path));
@@ -304,6 +391,76 @@ mod tests {
                 "AGENTS.md does not name {roadmap}"
             );
         }
+    }
+
+    /// The repository's test functions and tracked files, the names a fix
+    /// may give as its test
+    fn known_tests() -> BTreeSet<String> {
+        let mut files = Vec::new();
+        crate::rust_files(root(), &mut files);
+        let mut known: BTreeSet<String> = files
+            .iter()
+            .flat_map(|f| test_names(&std::fs::read_to_string(f).unwrap_or_default()))
+            .collect();
+        let listed = std::process::Command::new("git")
+            .args(["ls-files", "validation"])
+            .current_dir(root())
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default();
+        known.extend(listed.lines().map(str::to_string));
+        known
+    }
+
+    #[test]
+    fn every_fix_in_changelog_d_names_a_test_that_exists() {
+        let known = known_tests();
+        assert!(known.contains("every_fix_in_changelog_d_names_a_test_that_exists"));
+        assert!(known.contains("validation/gnumeric/tests/edge/edge_arithmetic.yaml"));
+        let wrong: Vec<String> = names("changelog.d")
+            .into_iter()
+            .filter(|name| name != "README.md")
+            .flat_map(|name| fix_test_problems(&read(&format!("changelog.d/{name}")), &known))
+            .collect();
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_fix_that_names_no_test_or_one_that_does_not_exist_is_named() {
+        let known: BTreeSet<String> = [
+            "power_groups_left".to_string(),
+            "validation/x.yaml".to_string(),
+        ]
+        .into();
+        let text = "### Added\n\n- **New.** No test asked.\n\n### Fixed\n\n- **One.** Wrong. <!-- test: power_groups_left -->\n- **Two.** Wrong.\n  <!-- test: validation/x.yaml --> <!-- test: gone -->\n\n- **Three.** Wrong.\n- **Four.** <!-- test:  -->\n";
+        assert_eq!(
+            fix_test_problems(text, &known),
+            [
+                "gone is no test function and no file: - **Two.** Wrong.",
+                "a fix names no test (<!-- test: name -->): - **Three.** Wrong.",
+                "a fix names no test (<!-- test: name -->): - **Four.** <!-- test:  -->",
+            ]
+        );
+        assert_eq!(named_tests("<!-- test: a --> <!-- test: b"), ["a"]);
+        assert_eq!(
+            fixed_entries("### Changed\n- x\n### Fixed\n- y\n  more\n"),
+            ["- y\n  more"]
+        );
+        assert_eq!(
+            fixed_entries(
+                "### Fixed\n- y\n  ```yaml\n# a comment\n  ```\n  <!-- test: t -->\n- z\n"
+            ),
+            [
+                "- y\n  ```yaml\n# a comment\n  ```\n  <!-- test: t -->",
+                "- z"
+            ]
+        );
+    }
+
+    #[test]
+    fn test_names_are_the_functions_under_a_test_attribute() {
+        let text = "#[test]\nfn one() {}\nfn helper() {}\n    #[tokio::test]\n    async fn two() {}\n#[test]\n#[should_panic(\n    expected = \"x\"\n)]\nfn three<T>() {}\nfn four() {}\n";
+        assert_eq!(test_names(text), ["one", "two", "three"]);
     }
 
     #[test]
