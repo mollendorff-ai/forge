@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-ADR-090-BLIND-CASES-BUILT
+    title: "ADR-090's status and the ADR index say blind cases before a merge are built"
+    why: "Filed 2026-12-08 by the release lane (R-BLIND-TESTS): docs/SESSIONS.md now has the step under Pull requests and the pull request template its box. ADR-090's status line still lists R-BLIND-TESTS under not yet built"
+    acceptance: "ADR-090's status and its index row move blind cases to built (docs/SESSIONS.md, Pull requests); R-MUTANTS-ON-DIFF stays not yet built; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one status line and its index row"
 done:
   - id: A-USER-PATHS-NEW-MODEL-GUIDE
     title: "Page 15's 'Starts a model of their own' row links the guide's section"

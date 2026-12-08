@@ -12,38 +12,12 @@ current: {}
 previous: {}
 
 backlog:
-  - id: R-BLIND-TESTS
-    title: "Before a change in behaviour merges, a fresh agent writes its cases from the item and --help alone, and the author may not change their figures"
-    why: "Asked by the maintainer 2026-12-08: the same session that reads a problem one way writes both the code and its tests, so the tests hold its reading, not the right answer. The investigator sessions of 2026-12-07 found about thirty wrong or silent answers in code at 100% coverage. The review step of docs/SESSIONS.md has a fresh agent read the diff, so it sees the author's framing and judges what is there, not what is missing (INDEX's column argument was missing code). E-WRONG-ANSWER-TEST-RULE covers a fix, whose figure the finding already brings from outside; a new function or command has no such figure"
-    how: "A step in docs/SESSIONS.md under Pull requests, before the review: for a change in what Forge answers (a new or changed function, command, analysis or tool), the author starts a fresh agent (the Agent tool, not a fork) given only the roadmap item, the ADR if there is one and the --help text or Excel's documentation of the function, never the diff or the author's tests. It writes cases with expected figures from outside Forge (Excel's documentation, LibreOffice, Gnumeric, R, Python, or a hand derivation written in the test), edges first. They go in the change as they are; a case that fails is a bug in the code or a question in the pull request, and the author does not edit its figure. A different model from the author's where one is at hand. The pull request template gets a box for it. A check in validation/repo is weighed: the template's box ticked or a reason written"
-    acceptance: "docs/SESSIONS.md and the pull request template carry the step; the check is built or its reason not to is written here"
-    model: "Opus 5.5, medium: the wording decides whether sessions follow it"
-
   - id: R-MUTANTS-ON-DIFF
     title: "CI runs cargo-mutants on the lines a pull request changes in src/, and a surviving mutant fails it"
     why: "Asked by the maintainer 2026-12-08: coverage at 100% says every line ran, not that a wrong line fails a test. A mutant (a < turned to <=, a + to -, a function that returns its default) that no test kills is a test that holds nothing. Run on the diff, it costs minutes, and it catches the test that asserts what the code happens to do"
     how: "Wait for AU-MUTANTS-FIRST-MODULE's measures (run time, survivors per hundred lines, the kinds of false survivor). Then a job in ci.yml: cargo mutants --in-diff on the pull request's diff against main, src/ only, with a timeout from those measures. A mutant that cannot be killed (an equivalent one) is listed in .cargo/mutants.toml with its reason, and the list is counted in no_skipping.rs in its manner: it may only fall. Whether a survivor fails the job at once or warns for a first period is the maintainer's"
     acceptance: "The job runs on every pull request that changes src/, its time measured on three; the maintainer's decision on failing or warning is written here"
     model: "Sonnet 5.5, medium: a CI job, once the measures are in"
-
-  - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
-    title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
-    why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"
-    how: "A line in docs/SESSIONS.md under What CI checks: docs/FUNCTIONS.md is rewritten from forge functions (src/functions/definitions.rs) after each push to main; a change to it goes in the definitions, and prose about a function goes in docs/FEATURES.md. Optionally the generated header says so too (ci.yml's HEADER)"
-    acceptance: "docs/SESSIONS.md says it; if the header changes, the generated file carries it"
-    model: "Haiku 5.5, low: one line"
-
-  - id: E-VERSION-STAMP-EIGHT-DIGITS
-    title: "The version stamp's test takes a commit of more than seven digits"
-    why: "Found 2026-12-08 by the architecture lane: on main at baf7201b, the pre-commit hook fails cli::run::tests::version_stamp::the_version_starts_with_the_crate_version_and_a_stamp_is_a_commit with 'forge 10.0.0-rc.44 (baf7201b, modified)'. build.rs asks git rev-parse --short=7 HEAD, and git gives eight digits when seven are ambiguous: baf7201 is also the blob baf7201295d2 (in b1490bd0), so every full clone fails it while main is at that commit. CI passed, its checkout too shallow to hold the blob. is_a_commit in src/cli/run.rs wants exactly seven"
-    acceptance: "is_a_commit takes seven or more hex digits, with a test of an eight-digit stamp; the hook passes on a commit whose seven-digit prefix is ambiguous"
-    model: "Haiku 5.5, low: one comparison and a test"
-
-  - id: E-STRAY-JSON-FILE
-    title: "Remove the file json at the repository's root, a debug print committed by mistake"
-    why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
-    acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
-    model: "Haiku 5.5, low: one file removed"
 
   - id: T1-NO-SKIPPING
     title: "No way round the three rules, in every crate"
@@ -70,4 +44,30 @@ backlog:
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
 
-done: []
+done:
+  - id: R-BLIND-TESTS
+    title: "Before a change in behaviour merges, a fresh agent writes its cases from the item and --help alone, and the author may not change their figures"
+    why: "Asked by the maintainer 2026-12-08: the same session that reads a problem one way writes both the code and its tests, so the tests hold its reading, not the right answer. The investigator sessions of 2026-12-07 found about thirty wrong or silent answers in code at 100% coverage. The review step of docs/SESSIONS.md has a fresh agent read the diff, so it sees the author's framing and judges what is there, not what is missing (INDEX's column argument was missing code). E-WRONG-ANSWER-TEST-RULE covers a fix, whose figure the finding already brings from outside; a new function or command has no such figure"
+    how: "A step in docs/SESSIONS.md under Pull requests, before the review: for a change in what Forge answers (a new or changed function, command, analysis or tool), the author starts a fresh agent (the Agent tool, not a fork) given only the roadmap item, the ADR if there is one and the --help text or Excel's documentation of the function, never the diff or the author's tests. It writes cases with expected figures from outside Forge (Excel's documentation, LibreOffice, Gnumeric, R, Python, or a hand derivation written in the test), edges first. They go in the change as they are; a case that fails is a bug in the code or a question in the pull request, and the author does not edit its figure. A different model from the author's where one is at hand. The pull request template gets a box for it. A check in validation/repo is weighed: the template's box ticked or a reason written"
+    acceptance: "docs/SESSIONS.md and the pull request template carry the step; the check is built or its reason not to is written here"
+    model: "Opus 5.5, medium: the wording decides whether sessions follow it"
+    built: "2026-12-08: a step under Pull requests in docs/SESSIONS.md, before the review: for a change in what Forge answers, a fresh agent (the Agent tool, not a fork; another model where one is at hand) given only the item, its ADR and the --help text or Excel's documentation writes cases, edges first, each naming where its figure came from; they go in as written, and a failing case is a bug or a question in the pull request, never a figure the author changes. A refactor, a page, a roadmap or a CI change needs none. The pull request template has the box, asking which model wrote them or why none. No check in validation/repo: the pull request's body is not in the tree it reads, and a CI step reading the body would see only a box the author ticks; what holds the step is the audit lane, which audits each release's changes from their item and --help without the code (AU-SINCE-LAST-RELEASE) and so finds what blind cases would have"
+  - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
+    title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
+    why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"
+    how: "A line in docs/SESSIONS.md under What CI checks: docs/FUNCTIONS.md is rewritten from forge functions (src/functions/definitions.rs) after each push to main; a change to it goes in the definitions, and prose about a function goes in docs/FEATURES.md. Optionally the generated header says so too (ci.yml's HEADER)"
+    acceptance: "docs/SESSIONS.md says it; if the header changes, the generated file carries it"
+    model: "Haiku 5.5, low: one line"
+    built: "2026-12-08: a line under What CI checks in docs/SESSIONS.md: docs/FUNCTIONS.md is rewritten from forge functions --json after each push to main, a function's entry changes in src/functions/definitions.rs, prose goes in docs/FEATURES.md, and validation/repo's functions_page.rs (M-FUNCTIONS-PAGE-IS-GENERATED) fails a hand edit before it merges. The generated header is left as it is: functions_page.rs compares the page with it byte for byte"
+  - id: E-VERSION-STAMP-EIGHT-DIGITS
+    title: "The version stamp's test takes a commit of more than seven digits"
+    why: "Found 2026-12-08 by the architecture lane: on main at baf7201b, the pre-commit hook fails cli::run::tests::version_stamp::the_version_starts_with_the_crate_version_and_a_stamp_is_a_commit with 'forge 10.0.0-rc.44 (baf7201b, modified)'. build.rs asks git rev-parse --short=7 HEAD, and git gives eight digits when seven are ambiguous: baf7201 is also the blob baf7201295d2 (in b1490bd0), so every full clone fails it while main is at that commit. CI passed, its checkout too shallow to hold the blob. is_a_commit in src/cli/run.rs wants exactly seven"
+    acceptance: "is_a_commit takes seven or more hex digits, with a test of an eight-digit stamp; the hook passes on a commit whose seven-digit prefix is ambiguous"
+    model: "Haiku 5.5, low: one comparison and a test"
+    built: "2026-12-08: already fixed in a5aa134 (released in 10.0.0-rc.45): is_a_commit in src/cli/run.rs takes seven hex digits or more, and a_stamp_is_a_commit_of_seven_digits_or_more_with_or_without_modified asserts baf7201b, the eight-digit stamp reported. Moved here by the release lane"
+  - id: E-STRAY-JSON-FILE
+    title: "Remove the file json at the repository's root, a debug print committed by mistake"
+    why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
+    acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
+    model: "Haiku 5.5, low: one file removed"
+    built: "2026-12-08: git rm json. Nothing read it: no path in the code, validation/repo or the workflows names it, and ci.yml's comment on paths no longer did (E-CI-PATHS)"
