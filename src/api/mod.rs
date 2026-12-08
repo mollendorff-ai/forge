@@ -5,6 +5,7 @@
 
 mod export;
 pub mod handlers;
+pub mod openapi;
 pub mod server;
 pub mod tools;
 

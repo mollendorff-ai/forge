@@ -12,26 +12,13 @@ current: {}
 previous: {}
 
 backlog:
-  - id: AU-AUDIT-MAP
-    title: "The audit map: each function family, command and surface, the source its answers are checked against, and the day it was last audited"
-    why: "Made 2026-12-08 with the lane. The investigator sessions of 2026-12-07 were one pass with no record of what they covered, so nothing says which parts of Forge have never been checked from outside. A roadmap's done: list shows what was audited; only a map shows what was not"
-    how: "An item per part of Forge, appended to this backlog: the function families of forge functions (lookup, text, date, financial, statistical, array and the rest), each command (calculate, simulate, the analyses, decision-tree, bayesian, games, import, export, variance, compare, insights, edit) and each way in (command line, MCP, REST, Studio's wasm). Each names the source of its expected figures (Excel's documentation, LibreOffice, Gnumeric, R, scipy, QuantLib, pygambit, a closed form or a hand derivation), what validation/ already checks there, and the items the 2026-12-07 pass filed for it (their why: lines say what was checked). The engine lane's E-EXCEL-INPUT-SWEEP (a generated sweep of every function against LibreOffice) and E-TEST-FIGURES-SOURCED (the tests whose figure has no source outside Forge) are counted where they reach, once built. Ordered by what a wrong answer there costs a user, and by how little is checked today"
-    acceptance: "Every function family, command and way in has an item here or a line saying why it needs none; each names its source and what validation/ already covers. What the session learned about auditing (which source decides for which kind of answer, how a finding is filed, why the code is read only after the cases are written) is filed for the release lane as an Auditing section of docs/SESSIONS.md"
-    model: "Opus 5.5, high: reading what was checked and judging what was not"
-
   - id: AU-SINCE-LAST-RELEASE
     title: "What changed since the last release is audited before the next one"
     why: "Made 2026-12-08 with the lane. A change in behaviour is the likeliest place for a wrong answer, and the release lane releases a fix for a wrong answer at once. The release lane reads page 16 before a release; this gives it findings to read"
     how: "A standing item, never done: after each release, git log <previous tag>..<tag> for changes to src/ that change an answer (a new function, a fixed one, a new analysis or argument). For each, cases from its item, its ADR and its --help alone, not its code or its tests, with figures from outside Forge, edges first; then the code's own tests read for what they leave out. Each run is a dated line in built_so_far: the tag, the changes audited, the findings filed and where"
     acceptance: "A line in built_so_far for each release from 10.0.0-rc.45"
+    built_so_far: "2026-12-08, 10.0.0-rc.45 (the released x86_64 musl binary, its checksum checked), against rc.44: four commits to src/, three changes: ^ groups left to right and XNPV and XIRR take whole days (a5aa1342, 206dddec), forge schema --summary <section> (63b8d1e7, 5d3f5224). Cases written from Excel's operator table and its XNPV and XIRR pages before reading the code: =2^3^2 64, =-2^2 4, =2^3^2^0.5 8, =2^-2^2 0.0625, =2^3^-1 0.125, =10-2^2 6, =2*3^2 18, =-2^0.5 and =0^0 #NUM!, each also in a table column; forge export writes 2^(3^2) with its parentheses and 2^3^2 bare, so the workbook groups as Forge does. XNPV(0.1, {-1000, 600, 600}, {45000.9, 45182.5, 45365.75}) 117.606795404746 and XIRR 0.278708501256612, the whole-day figures (Python); a date before the first in XNPV, lists of different lengths, flows of one sign and a rate of -1 all #NUM!. All agree. schema --summary games, an unknown section and a mistyped one answer as --help says, but print a description cut mid-sentence (F-SCHEMA-PAYOFFS-DESCRIPTION-CUT, a message). Withdrawn after reading the tests: a message for XIRR with a date before the first; Excel calculates it (measured, dated.rs), and the case had no root, so not converging is right. Findings: 1"
     model: "Opus 5.5, high: deriving the right answer, not reading Forge's"
-
-  - id: AU-MUTANTS-FIRST-MODULE
-    title: "cargo-mutants on the lookup functions: the survivors filed, and its cost measured for R-MUTANTS-ON-DIFF"
-    why: "Made 2026-12-08 with the lane. The lookup functions (src/core/array_calculator/evaluator/lookup/) had INDEX ignoring its column argument and XLOOKUP finding no next text, at 100% coverage (E-INDEX-COLUMN-ARGUMENT, E-XLOOKUP-TEXT-APPROXIMATE). A mutant that survives there is a test that holds nothing. The release lane needs the run time and the kinds of false survivor before it puts mutants in CI"
-    how: "cargo install --locked cargo-mutants, then cargo mutants on that folder alone (--file), nothing committed. For each survivor: an equivalent mutant (no input tells it apart), or a missing test, filed at the end of the engine lane's backlog with the input that kills it and its expected figure from outside Forge, several survivors of one function in one item. Record the run time, the mutants tried, caught, missed and timed out, and the equivalents"
-    acceptance: "The counts and run time written here; each missing test filed for the engine lane; the measures named in R-MUTANTS-ON-DIFF"
-    model: "Sonnet 5.5, medium: running the tool and sorting survivors; Opus 5.5 for a survivor whose expected figure needs a derivation"
 
   - id: M-AGENT-OTHER-MODEL
     title: "A trial of agents that are not Claude, with the MCP server alone, as a Registry user has it"
@@ -49,10 +36,168 @@ backlog:
     acceptance: "Three trial reports, each friction either fixed or filed; the questions are in the trial repository's fresh-questions folder"
     model: "Sonnet 5.5, medium for the trials; Opus 5.5, high to choose the questions"
 
+  # The audit map (AU-AUDIT-MAP, 2026-12-08). One item per part of Forge, in
+  # the order a wrong answer there costs a user and how little is checked
+  # today. Each says the source its figures come from, what validation/
+  # already checks there, and what the 2026-12-07 pass filed. last_audited is
+  # the day the part was last checked from outside, by a person or a session
+  # that wrote its own cases; never is never. Counts of 2026-12-08, on main at
+  # ee42f85: Gnumeric cases are the formula:/expected: pairs of
+  # validation/gnumeric/tests/ that call a function of the family.
+  - id: AU-MAP-OPERATORS
+    title: "The formula grammar against Excel's: precedence, grouping, the unary minus, %, &, and comparisons of text and booleans"
+    why: "The parser is under every answer, and two of the 2026-12-07 findings were in it: ^ grouped right to left (E-POWER-LEFT-TO-RIGHT, done) and text refused by < and > (F-TEXT-ORDER-AND-INDEX-ZERO). The ^ test asserted Forge's own figure and Gnumeric 1.12 agreed with it, so the Gnumeric suite cannot be the judge here. validation/gnumeric/tests/edge/edge_arithmetic.yaml, edge_comparison.yaml, edge_equality.yaml and edge_type_coercion.yaml check single operators; nothing checks the precedence table as a whole. AU-SINCE-LAST-RELEASE's run for 10.0.0-rc.45 checked ^ alone"
+    how: "From Microsoft's page 'Calculation operators and precedence in Excel' (the table: :, space, comma, negation, %, ^, * and /, + and -, &, comparisons), a generated grid of every pair of operators in both orders, with and without parentheses, on numbers, text, TRUE and an empty cell; each judged by LibreOffice (the release in validation.yml), with Excel's table deciding where LibreOffice differs. Edges: -2^2, 2^-1^2, =-A%, 1&2+3, \"a\"<\"B\", TRUE>1, \"\"=0 on an empty input, 1/0 inside IFERROR, 0^0 (Excel #NUM!, LibreOffice 1)"
+    acceptance: "A grid in validation/sweep, its differences each filed or named in known.py with the Excel source; last_audited set"
+    source: "Excel's operator table and documentation; LibreOffice as the second engine, never Gnumeric 1.12 for ^"
+    last_audited: "2026-12-08, a first grid (below); the generated grid of every pair is still to do"
+    built_so_far: "2026-12-08, 10.0.0-rc.45 as released, 48 cases by hand through validation/sweep/harness.py against LibreOffice 24.2 and Gnumeric 1.12, each with Excel's answer from its operator table: the sign, % (5%% included), ^, * and /, + and -, & and the comparisons in each other's company, numeric text and logical values in arithmetic and comparisons, and #NUM! for 0^-1, (-8)^(1/3) and an overflow. 41 agree with Excel. Filed: E-UNARY-PLUS (=+5, =+-2^2 and =2+-+-2 refused; a refusal of a valid input) and E-LOGICAL-ABOVE-NUMBERS (TRUE>100 and FALSE>1E300 give 0, Excel and Gnumeric 1; a wrong answer in silence, the exported workbook says 1). \"a\">100 and \"z\"<FALSE are refused, as F-TEXT-ORDER-AND-INDEX-ZERO already holds, and forge export writes it as a value with a warning. Where the engines split, Forge sides with Excel: 2^0.5^2 is 2 (Gnumeric 1.189, grouping right to left), TRUE=1 is FALSE (LibreOffice TRUE), (-8)^(1/3) is #NUM! (LibreOffice -2)"
+    model: "Opus 5.5, high: deciding which engine is right where they differ"
+
+  - id: AU-MAP-ARRAY
+    title: "The array functions (UNIQUE, FILTER, SORT, SEQUENCE, RANDARRAY) against LibreOffice and Excel's documentation"
+    why: "No case from outside Forge calls any of the five: no Gnumeric spec (Gnumeric 1.12 has none of them), none in validation/sweep/generate.py's catalogue, no hand grid. The 2026-12-07 pass found three wrong answers here without looking for them (E-UNIQUE-SORT-TEXT, E-EXCEL-ERRORS-FILTER-SORT-TYPES, F-FILTER-SORT-UNIQUE-ARGUMENTS), so the rest is likelier wrong than not"
+    how: "Cases from each function's Excel page alone: every argument given and left out (UNIQUE's by_col and exactly_once, SORT's sort_index, order and by_col, FILTER's if_empty, SEQUENCE's rows, columns, start and step with negatives and fractions), on numbers, text in mixed case, booleans, empty cells and errors, a row against a column; then their results fed to SUM, INDEX, ROWS and COUNTA. Judged by LibreOffice 26 (it has all five), Excel's page deciding. RANDARRAY by its shape and bounds only"
+    acceptance: "Every function of the family has cases in validation/sweep or the Gnumeric suite with a libreoffice: key, each difference filed; last_audited set"
+    source: "Excel's function pages; LibreOffice 26 (validation.yml's release), not Ubuntu's 24.2"
+    last_audited: "never (three findings of 2026-12-07 came from other checks)"
+    model: "Opus 5.5, high"
+
+  - id: AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN
+    title: "forge scenarios, forge variance and forge break-even against a hand derivation and R"
+    why: "No outside check reaches these three commands. validation/r/tests/analytics/scenarios.yaml, variance.yaml and breakeven.yaml have no tests: key, so the R runner loads 0 tests from them (filed for the engine lane as E-R-SPECS-THAT-RUN-NOTHING); scenarios.yaml holds placeholders such as =1+1. The VARIANCE and BREAKEVEN_ functions are checked by validation/r/validators/r/financial_validator.R only. The 2026-12-07 pass found four wrong answers here (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD, E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, E-BREAK-EVEN-TOLERANCE, E-SCENARIO-PROBABILITIES-NORMALISED)"
+    how: "From each command's --help and FEATURES.md section alone: scenarios' probability-weighted mean and each scenario's outputs worked by hand (a model small enough to solve on paper); variance's percentages, signs for a cost and a revenue, and the alert at, just under and just over the threshold; break-even on a linear, a stepped and a non-monotonic output, with the closed form for the linear one and R's uniroot for the rest. Each through the command line and forge_ MCP tools in-process"
+    acceptance: "Cases written and run, each difference filed for the engine lane; last_audited set"
+    source: "Hand derivations written in the item; R's uniroot"
+    last_audited: "2026-12-07 (the four items above), by a pass with no list of what it covered"
+    model: "Opus 5.5, high"
+
+  - id: AU-MAP-SEEK-COMPARE-INSIGHTS-AUDIT
+    title: "goal-seek, simulate --seek, forge compare, forge insights and forge audit against their definitions"
+    why: "No spec in validation/ runs them. goal-seek's bounds were wrong (E-GOAL-SEEK-KEEPS-ITS-BOUNDS, done), insights gives a break-even to a step output (E-INSIGHTS-STEP-OUTPUTS), compare leaves out included scalars (E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE); E-RISK-METRICS-VS-R compares the probability seek and goal-seek with R once built"
+    how: "goal-seek: a target with a known root (linear, quadratic with two roots in and out of --min/--max, a flat region, no root), the root from the closed form or R's uniroot, to the input's precision. simulate --seek: a probability target on a normal output, the answer from qnorm. compare: two models differing in one scalar, one table cell and one included scalar, the differences listed by hand. insights: what its --help says each finding means, checked on a model whose findings are known by construction. audit: a model with a known dependency chain, its trace written by hand"
+    acceptance: "Cases run, each difference filed; last_audited set"
+    source: "Closed forms, R (uniroot, qnorm), hand derivations"
+    last_audited: "2026-12-07, in part (the items above)"
+    model: "Opus 5.5, high"
+
+  - id: AU-MAP-LOOKUP
+    title: "The lookup functions: the survivors of cargo-mutants, and OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS, HLOOKUP"
+    why: "229 Gnumeric cases (30 judged by LibreOffice) and the lookup.py grid (846 cases, by hand, never in CI) cover INDEX, MATCH, CHOOSE, VLOOKUP, XMATCH, XLOOKUP and ADDRESS; OFFSET, INDIRECT and ROW() have no outside case, and OFFSET, INDIRECT, ADDRESS, ROW, COLUMN, ROWS and COLUMNS are not in generate.py's catalogue. The 2026-12-07 pass found INDEX ignoring its column (E-INDEX-COLUMN-ARGUMENT), XLOOKUP finding no approximate text (E-XLOOKUP-TEXT-APPROXIMATE), ROWS and COLUMNS not telling a row from a column (E-ROW-AND-COLUMN-SHAPE) and INDEX(range, 0) refused (F-TEXT-ORDER-AND-INDEX-ZERO). AU-MUTANTS-FIRST-MODULE ran cargo-mutants on this folder; its survivors are filed for the engine lane"
+    how: "The seven functions above from their Excel pages, in generate.py's catalogue with LibreOffice 26 as judge: OFFSET with negative and zero height and width, INDIRECT of a table column by name, ROW and COLUMN of a range, HLOOKUP's approximate mode on unsorted rows"
+    acceptance: "Each of the seven has outside cases in CI; each difference filed; last_audited set"
+    source: "Excel's function pages; LibreOffice 26"
+    last_audited: "2026-12-07 (INDEX, MATCH, XLOOKUP, XMATCH, ROWS, COLUMNS); 2026-12-08 mutants (AU-MUTANTS-FIRST-MODULE: E-LOOKUP-TESTS-MUTANTS-SURVIVE, E-XMATCH-LOGICAL-AS-NUMBER)"
+    model: "Sonnet 5.5, medium"
+
+  - id: AU-MAP-LOGICAL-INFORMATION
+    title: "The logical and information functions in the generated sweep: IF, AND, OR, NOT, XOR, IFERROR, IFNA, IS*, N, TYPE, NA"
+    why: "377 logical and 114 information Gnumeric cases exist, but none of the nine logical functions and eleven of the thirteen information functions are in generate.py's catalogue, and no hand grid calls them; no rule in known.py touches them. What Excel does with a boolean typed as an argument or in a range (E-TYPED-LOGICAL-AND-TEXT-ARGS, E-RANGE-BOOLEANS-AND-TEXT) was found here, and IFERROR across cells is a gap (F-ERROR-VALUES-ACROSS-CELLS)"
+    how: "Add the family to generate.py's catalogue with the edges each Excel page names: AND and OR of a range with text and empty cells (Excel ignores both; all text is #VALUE!), XOR of many, IF with a text condition, ISNUMBER of numeric text, N of a date and of TRUE, TYPE of each kind, ISREF and ISFORMULA of a name"
+    acceptance: "The family in the catalogue and run in CI; each difference filed or a known.py rule with its Excel source; last_audited set"
+    source: "Excel's function pages; LibreOffice and Gnumeric (generate.py's judges)"
+    last_audited: "2026-12-07 (booleans in ranges and typed arguments only)"
+    model: "Sonnet 5.5, medium"
+
+  - id: AU-MAP-FORGE-NATIVE-AND-ADVANCED
+    title: "Forge's own functions (PREV, VARIANCE, VARIANCE_PCT, VARIANCE_STATUS, BREAKEVEN_UNITS, BREAKEVEN_REVENUE) and LET, LAMBDA, SCENARIO"
+    why: "No spreadsheet has Forge's own functions, so their only judge is their definition: 34 Gnumeric cases check them against figures written in the spec, and financial_validator.R checks VARIANCE and BREAKEVEN. PREV is checked only in table columns of edge_previous_row.yaml. LET and LAMBDA have 23 cases, all judged by LibreOffice; SCENARIO has none. None is in generate.py's catalogue"
+    how: "Each function's definition from forge functions and its ADR, cases written from that alone with figures by hand: PREV on the first row, with a default, across an included table; VARIANCE_PCT of a zero and negative budget; VARIANCE_STATUS at the threshold (as E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD found for the command); BREAKEVEN_ with a margin of zero or below. LET with a name shadowing a scalar, LAMBDA called with too few arguments, SCENARIO of an unknown scenario"
+    acceptance: "Cases run, each with its derivation; each difference filed; last_audited set"
+    source: "The functions' definitions (forge functions, ADRs), derivations written in the cases; LibreOffice for LET and LAMBDA"
+    last_audited: "never"
+    model: "Sonnet 5.5, medium; Opus 5.5 where a definition is unclear"
+
+  - id: AU-MAP-FINANCIAL
+    title: "The financial functions: the edges the sweep does not draw, dated flows first"
+    why: "The best-checked family: 165 Gnumeric cases, all 25 functions in generate.py's catalogue, fin.py (2,758 cases) and vdb.py (1,368) by hand, and 13 known.py rules. Yet XNPV and XIRR kept the time of day (E-XNPV-WHOLE-DAYS, done in rc.45) because every case used whole days, and Gnumeric 1.12 agrees with the old answer. A wrong rate or payment is a wrong decision with money on it"
+    how: "From Excel's pages: XNPV and XIRR with a date before the first, lists of different lengths, a date as text, all flows of one sign, a rate at or below -1; IRR and RATE with two sign changes (two roots: which one Excel returns from its guess); PMT, PV, FV and NPER with type 1 and a zero rate; ACCRINT, PRICEDISC and YIELDDISC (not in fin.py) on every basis. Judged by LibreOffice 26 and Python, Excel's page deciding. rc.45's audit started this (see AU-SINCE-LAST-RELEASE)"
+    acceptance: "Cases in validation/sweep or the Gnumeric suite; each difference filed; last_audited set"
+    source: "Excel's pages; LibreOffice 26; numpy-financial or a Python derivation"
+    last_audited: "2026-12-08, XNPV and XIRR only"
+    model: "Opus 5.5, high: roots and conventions need derivations"
+
+  - id: AU-MAP-SIMULATE
+    title: "forge simulate: the samplers, the statistics it prints, the decision: section, the value of information and expected shortfall"
+    why: "validation/r/tests/analytics/sampling.yaml (11 tests: KS and chi-squared of Forge's draws against each of the six distributions, Latin hypercube strata, copula correlations) and monte_carlo.yaml (12 tests, means and percentiles within 1% and 5% of R's own draws; 3 skipped, Exponential) and value_of_information.yaml (5, R's voi) check it with a tolerance. The 2026-12-07 pass checked the samplers by hand against scipy and filed E-SAMPLER-GOODNESS-OF-FIT, E-VOI-SE-LATIN-HYPERCUBE, E-RISK-METRICS-VS-R and F-LOGNORMAL-LOG-PARAMETERS-WARNING; E-BOOTSTRAP-PERCENTILE-STATISTIC (done) showed a percentile defined differently in two commands"
+    how: "Write from --help and docs/FEATURES.md what each printed figure is (which percentile definition, P(>x) strict or not, the expected shortfall's tail, the decision's option means), then check each against R on the draws file (--draws) of the same run, exactly, not within a sampling tolerance: the draws are the same, so the statistics must be. Then the decision: section against a hand-solved two-option choice"
+    acceptance: "Each printed statistic checked exactly against R on the same draws; each difference filed; last_audited set"
+    source: "R on Forge's own draws (exact); scipy for the distributions; hand-solved decisions"
+    last_audited: "2026-12-07 (samplers by hand against scipy)"
+    model: "Opus 5.5, high"
+
+  - id: AU-MAP-DECISION-TREE-BAYESIAN
+    title: "forge decision-tree and forge bayesian against exact solutions"
+    why: "decision_trees.yaml (10 tests, R's data.tree) and bayesian.yaml (10 tests, bnlearn, within 2 to 5 percentage points: E-BAYESIAN-EXACT) check them. The 2026-12-07 pass filed E-DECISION-TREE-INPUT-CHECKS, E-BAYESIAN-IMPOSSIBLE-EVIDENCE, E-NEGATIVE-ZERO-AND-PRECISION and E-DEEP-TREE-STACK (done). F-TREE-VARY-VALUES and F-TREE-VARY-REST changed what --vary prints"
+    how: "Trees solved by hand: a decision after a test (Bayes' rule written out), ties between options, a probability summing to 1 within rounding, --vary's switch points by algebra. Bayesian networks small enough to enumerate exactly in Python (fractions), the posteriors compared to the last digit"
+    acceptance: "Cases run, each difference filed; last_audited set"
+    source: "Exact enumeration in Python with fractions; hand-solved trees"
+    last_audited: "2026-12-07"
+    model: "Opus 5.5, high"
+
+  - id: AU-MAP-OTHER-ANALYSES
+    title: "forge real-options, bootstrap, tornado and sensitivity at their edges"
+    why: "Each has an R spec: real_options.yaml (15, derivmkts, price only; E-REAL-OPTIONS-QUANTLIB for the Greeks), bootstrap.yaml (13, R's boot), tornado.yaml (8), sensitivity.yaml (10). The 2026-12-07 pass found the compound and switch options wrong (E-REAL-OPTIONS-COMPOUND-WRONG, done; F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS) and tornado's failed ends unclear (E-ANALYSIS-MESSAGES-NAME-THE-PLACE)"
+    how: "Real options: each kind at expiry, at zero volatility and deep in and out of the money, against the closed form (Black-Scholes, Margrabe for the switch) and QuantLib. Bootstrap: each statistic and interval on a sample small enough to enumerate every resample. Tornado and sensitivity: a model linear in each input, whose swings are written by hand, and one with an interaction"
+    acceptance: "Cases run, each difference filed; last_audited set"
+    source: "Closed forms, QuantLib, exhaustive resampling in Python"
+    last_audited: "2026-12-07"
+    model: "Opus 5.5, high"
+
+  - id: AU-MAP-IMPORT-EXPORT
+    title: "forge import and forge export: a workbook in and out keeps every value"
+    why: "The Gnumeric runner exports each spec, has Gnumeric recalculate it and imports it back (validation/gnumeric/src/runner.rs), and the 2026-12-07 pass recalculated all 73 examples in LibreOffice (7,166 cells agreed). It found E-EXPORT-INCLUDE-AT-PLAN, E-IMPORT-1904-DATES, E-IMPORT-TRAILING-EMPTY-CELLS and E-IMPORT-TEXT-FORMULAS; E-EXAMPLES-IN-LIBREOFFICE puts the examples' check in CI. Workbooks made by Excel, not by Forge, are the gap: forge import has been fed mostly its own exports"
+    how: "Workbooks written by LibreOffice and by openpyxl (not Forge) with what a modeller's sheet holds: merged cells, a structured reference (F-IMPORT-STRUCTURED-REFERENCES), absolute and mixed references, a 1904 date system, a formula giving text, an error cell, a named range, a second sheet. Each imported, calculated, and compared cell by cell with LibreOffice's recalculation of the same file"
+    acceptance: "Cases run, each difference filed; last_audited set"
+    source: "LibreOffice's recalculation of the same workbook"
+    last_audited: "2026-12-07"
+    model: "Sonnet 5.5, medium"
+
+  - id: AU-MAP-WAYS-IN
+    title: "The MCP server, forge serve, Studio and forge report give the command line's answer, on every example"
+    why: "Studio is well held: studio/tests/screen.mjs compares every scalar on screen with forge calculate for every example, uncertain.mjs with --plan and simulate, and forge-wasm's 80 cases and compare.mjs hold wasm to native. The MCP tools and forge serve are held on examples/bagel alone, with literal figures (src/mcp/server/model_tools.rs, analysis_tools.rs, uncertainty_tools.rs, src/api/server.rs bagel_over_http), not side by side with the command. forge report puts figures in a page; nothing compares them with calculate. F-CALC-CONTENT-FILE-UPDATED and F-REST-FAILURES-LOOK-LIKE-SUCCESS were found on these surfaces"
+    how: "For every example and every analysis each surface offers, run the command in-process and the tool's handler (MCP and REST) on the same model and compare every number, the defaults of each argument included (a default that differs between the command and a tool is a wrong answer given in silence). forge report: each figure in its output against calculate"
+    acceptance: "Each difference filed; if none, a parity test proposed for the owning lane; last_audited set"
+    source: "The command line's own answer, itself audited by the items above (this item checks sameness, not rightness)"
+    last_audited: "never"
+    model: "Sonnet 5.5, medium"
+
+  - id: AU-MAP-MODEL-CHANGERS
+    title: "forge upgrade and forge edit change only what they are asked to"
+    why: "Neither is checked from outside. An upgrade that changes a value, or an edit that touches another cell, is a wrong answer the user never sees computed: the model they keep is not the one they wrote. src/edit/games/ tests count the games they change, against Forge's own figures"
+    how: "Every example and every Gnumeric spec upgraded to the newest format, then calculated: every value equal to before. forge edit: each kind of edit on every example, then a diff of the calculated values, only the edited name and its dependants may change (the dependants listed by hand for a few)"
+    acceptance: "Each difference filed; last_audited set"
+    source: "The model's own values before the change"
+    last_audited: "never"
+    model: "Sonnet 5.5, medium"
+
+  - id: AU-MAP-SWEPT-FAMILIES
+    title: "Math, trigonometric, text, date, statistical, aggregation and conditional functions: the gaps the generated sweep leaves"
+    why: "These seven families are checked from outside most: 561 math, 96 trigonometric, 268 text, 303 date, 212 statistical, 267 aggregation and 90 conditional Gnumeric cases; every function in generate.py's catalogue but POW, PI, E, CONCATENATE, AVG, COUNTUNIQUE, TODAY, NOW, IFS and SWITCH; the hand grids dates.py, mathf.py, text.py, numtext.py and stats.py; 20 known.py rules; E-EXCEL-INPUT-SWEEP will add booleans, numeric text and dates with a time to every one. They need no audit of their own beyond these gaps: COUNTBLANK, AVG and DAYS360 are in no hand grid; IFS and SWITCH, CONCATENATE and the aliases (AVG, POW) are not in the catalogue; NOW has no case; the hand grids are not run in CI. The 2026-12-07 pass found E-RANGE-BOOLEANS-AND-TEXT and E-MIXED-FORMULA-COLUMN here"
+    how: "Add the listed functions to generate.py's catalogue (an alias is checked to give its name's answer); NOW and TODAY by their relation to each other and to DATE. Count E-EXCEL-INPUT-SWEEP's reach when built"
+    acceptance: "Every function of these families in the catalogue or with a line why not; last_audited set"
+    source: "LibreOffice and Gnumeric (generate.py's judges), Excel's pages deciding"
+    last_audited: "2026-12-07 (ranges with booleans and text)"
+    model: "Sonnet 5.5, low: catalogue entries"
+
   - id: AU-TEST-WORTH-F3
     title: "F3, the test market, on three fresh Haiku 5.5 sessions, once a release carries the decision-tree example's line on 'at most'"
     why: "Filed 2026-12-08 by the manual lane (M-TEST-WORTH-AT-MOST, ADR-090: who checks an answer is not who wrote it). In M-TEST-WORTH-AGAIN's round all three Haiku runs had 600,000 and the 1,000,000 ceiling right, but only one gave 600,000 as the answer to 'what is the test worth at most': one answered 1.0M and called it a ceiling, one led with 400,000 net of the test's cost. references/yaml.md's 'A test that can be wrong' and examples/decision-tree.yaml now say: answer with the tree's value with the test free less the best without it, first, not net of its cost; a test never wrong is a ceiling, said after (#708, after 10.0.0-rc.45)"
     how: "A Forge built from the first release tag that carries #708 (git tag --contains dab79a45), with its skill and references/yaml.md, on a trial branch of forge-agent-trial from 692725d (before any record, as test-worth2 was); fresh-questions' F3 word for word: 'We can launch our new product nationally now. We think it has a 50% chance of succeeding: if it does we make 3 million, and if it fails we lose 2 million. Or we can first run a test market, which costs 200,000. When the product would succeed, the test says so 80% of the time; when it would fail, the test says so 90% of the time. After the test we can still launch or drop it, and dropping costs nothing more. Should we test first, launch now, or drop it? And what is the test worth at most?' Three fresh Haiku 5.5 sessions; transcripts read in full by a fresh agent; pushed models run again"
     acceptance: "Recorded in this item's built: line and filed at the end of the manual backlog if it misses: how many of three give 600,000 as the answer to 'at most' (one of three before), and whether any leads with 1,000,000 or 400,000. Right figures: test first 900,000 (1,100,000 with the test free), launch now 500,000, drop 0; after a good test 8/9, after a bad one 2/11; a test never wrong 1,500,000 free, so 1,000,000 the ceiling"
     model: "Opus 5.5, medium: judging what a weak model answered"
-done: []
+done:
+  - id: AU-MUTANTS-FIRST-MODULE
+    title: "cargo-mutants on the lookup functions: the survivors filed, and its cost measured for R-MUTANTS-ON-DIFF"
+    why: "Made 2026-12-08 with the lane. The lookup functions (src/core/array_calculator/evaluator/lookup/) had INDEX ignoring its column argument and XLOOKUP finding no next text, at 100% coverage (E-INDEX-COLUMN-ARGUMENT, E-XLOOKUP-TEXT-APPROXIMATE). A mutant that survives there is a test that holds nothing. The release lane needs the run time and the kinds of false survivor before it puts mutants in CI"
+    how: "cargo install --locked cargo-mutants, then cargo mutants on that folder alone (--file), nothing committed. For each survivor: an equivalent mutant (no input tells it apart), or a missing test, filed at the end of the engine lane's backlog with the input that kills it and its expected figure from outside Forge, several survivors of one function in one item. Record the run time, the mutants tried, caught, missed and timed out, and the equivalents"
+    acceptance: "The counts and run time written here; each missing test filed for the engine lane; the measures named in R-MUTANTS-ON-DIFF"
+    model: "Sonnet 5.5, medium: running the tool and sorting survivors; Opus 5.5 for a survivor whose expected figure needs a derivation"
+    built: "2026-12-08, cargo-mutants 27.1.0 on main at ee42f85, the five files of src/core/array_calculator/evaluator/lookup/ (3,738 lines with their tests), 4 CPUs, -j 2, nothing committed. 181 mutants: 149 caught, 18 unviable (they do not build), 5 timeouts (the midpoint of approximate_match's binary search changed: the loop never ends, which counts as caught), 9 missed. Run time: with the main crate's full cargo test, the baseline is 130 s to build and 190 s to test, and each mutant 16 to 200 s to build and 250 to 400 s to test, so the 181 would take about nine hours; it was run in two stages instead. Stage one, cargo mutants ... -- --lib -- array_calculator (the evaluator's tests alone, 30 s): 181 mutants in 86 minutes. Stage two, the 9 survivors alone (--re with each one's full name) on the full suite: 36 minutes, all 9 survive again, so the filter lost nothing here. Of the 9: 2 equivalent (match_fn.rs:39 and :210, < turned to <= at a value an earlier branch has already taken: match_type 0, and a match_mode that is only -1 or 1 there), 7 missing tests, filed as E-LOOKUP-TESTS-MUTANTS-SURVIVE with the input that kills each and its figure from LibreOffice, Gnumeric or Excel's XMATCH page. Sorting them found a wrong answer: XMATCH and XLOOKUP's next smaller read TRUE as 1 (E-XMATCH-LOGICAL-AS-NUMBER). 5 survivors per 100 mutants, 0.24 per 100 lines. The measures are written in R-MUTANTS-ON-DIFF"
+  - id: AU-AUDIT-MAP
+    title: "The audit map: each function family, command and surface, the source its answers are checked against, and the day it was last audited"
+    why: "Made 2026-12-08 with the lane. The investigator sessions of 2026-12-07 were one pass with no record of what they covered, so nothing says which parts of Forge have never been checked from outside. A roadmap's done: list shows what was audited; only a map shows what was not"
+    how: "An item per part of Forge, appended to this backlog: the function families of forge functions (lookup, text, date, financial, statistical, array and the rest), each command (calculate, simulate, the analyses, decision-tree, bayesian, games, import, export, variance, compare, insights, edit) and each way in (command line, MCP, REST, Studio's wasm). Each names the source of its expected figures (Excel's documentation, LibreOffice, Gnumeric, R, scipy, QuantLib, pygambit, a closed form or a hand derivation), what validation/ already checks there, and the items the 2026-12-07 pass filed for it (their why: lines say what was checked). The engine lane's E-EXCEL-INPUT-SWEEP (a generated sweep of every function against LibreOffice) and E-TEST-FIGURES-SOURCED (the tests whose figure has no source outside Forge) are counted where they reach, once built. Ordered by what a wrong answer there costs a user, and by how little is checked today"
+    acceptance: "Every function family, command and way in has an item here or a line saying why it needs none; each names its source and what validation/ already covers. What the session learned about auditing (which source decides for which kind of answer, how a finding is filed, why the code is read only after the cases are written) is filed for the release lane as an Auditing section of docs/SESSIONS.md"
+    model: "Opus 5.5, high: reading what was checked and judging what was not"
+    built: "2026-12-08: fifteen AU-MAP- items at the end of this backlog, one per part, each with its source, what validation/ checks there (counted on main at ee42f85: 2,216 Gnumeric cases, 184 judged by LibreOffice; generate.py's 148 functions; the hand grids; 11 R spec files, of which scenarios, variance and break-even load no test, filed as E-R-SPECS-THAT-RUN-NOTHING), the 2026-12-07 items that reached it and the day it was last audited. Parts that need no item of their own: games (validation/games compares 25 named games and 3,000 generated ones a week with Gambit, tournaments with axelrod, dynamics with egttools, closed forms in R; E-GAMES-STABLE-AT-A-TIE is the open gap); validate, schema, functions, templates, examples, watch, update (they give no figure of their own: watch is calculate, and the text they print is the manual lane's); Studio (screen.mjs, uncertain.mjs and forge-wasm's 80 cases hold it to the command line). E-EXCEL-INPUT-SWEEP and E-TEST-FIGURES-SOURCED are counted in AU-MAP-SWEPT-FAMILIES, AU-MAP-FINANCIAL and AU-MAP-LOOKUP, where they reach. The lessons are filed for the release lane as R-SESSIONS-AUDITING"

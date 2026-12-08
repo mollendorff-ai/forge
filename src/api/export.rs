@@ -30,9 +30,12 @@ use super::tools::{failed, Arguments};
 
 /// Export request
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ExportRequest {
-    /// The model to export (or `content`)
+    /// The model to export (or `content`, or `file_path`)
     pub yaml_path: Option<String>,
+    /// The model to export, as the other endpoints name it: `yaml_path`
+    pub file_path: Option<String>,
     /// The model as YAML text, instead of `yaml_path`
     pub content: Option<String>,
     /// Text for each `_includes` entry of inline content, keyed by its `as` name
@@ -66,7 +69,7 @@ pub async fn export(
 
 /// What `export` answers, worked out on a blocking thread
 fn export_now(state: &AppState, req: &ExportRequest) -> Response {
-    let yaml_path = req.yaml_path.clone().unwrap_or_default();
+    let yaml_path = req.model().ok().flatten().unwrap_or_default().to_string();
     let excel_path = req.excel_path.clone().unwrap_or_default();
     match exported(state, req) {
         Ok(workbook) => Json(ApiResponse::ok(ExportResponse {
@@ -81,12 +84,22 @@ fn export_now(state: &AppState, req: &ExportRequest) -> Response {
     }
 }
 
+impl ExportRequest {
+    /// The model's path, named `yaml_path` or `file_path`, or none
+    fn model(&self) -> Result<Option<&str>, String> {
+        match (&self.yaml_path, &self.file_path) {
+            (Some(_), Some(_)) => Err("Provide either yaml_path or file_path, not both".into()),
+            (path, other) => Ok(path.as_deref().or(other.as_deref())),
+        }
+    }
+}
+
 /// The export itself: the workbook written at `excel_path` (`None`), or
 /// made in memory when there is none; or why not, as `forge_export` says it
 fn exported(state: &AppState, req: &ExportRequest) -> Result<Option<ExportBufferResult>, String> {
     let (model, _tmp) = resolve_model_input(
         state.root.as_ref(),
-        req.yaml_path.as_deref(),
+        req.model()?,
         req.content.as_deref(),
         req.includes.as_ref(),
     )?;
@@ -219,14 +232,14 @@ mod tests {
 
     /// Neither or both of `yaml_path` and `content`, or content that is not
     /// a model, is 422 with what `forge_export` says (ADR-081, addendum of
-    /// 2026-12-08); `output_path`, which is not `excel_path`, names no model
+    /// 2026-12-08); the model may be named `file_path`, as the other endpoints
+    /// name it, but not twice, and a field export does not know is refused
     #[tokio::test]
     async fn a_request_with_no_model_or_a_bad_one_says_why() {
         for body in [
             serde_json::json!({}),
             serde_json::json!({ "yaml_path": "a.yaml", "content": "x: 1" }),
             serde_json::json!({ "content": "a: [unclosed" }),
-            serde_json::json!({ "output_path": "out.xlsx" }),
         ] {
             let tool = crate::mcp::ForgeMcpServer::new()
                 .call("forge_export", body.clone())
@@ -235,6 +248,27 @@ mod tests {
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(error, tool);
         }
+        // `file_path`, as the other endpoints name the model, is `yaml_path`;
+        // a field export does not know is refused, not passed over
+        let named: Result<ExportRequest, _> =
+            serde_json::from_value(serde_json::json!({ "file_path": "m.yaml" }));
+        assert_eq!(
+            named.as_ref().ok().map(ExportRequest::model),
+            Some(Ok(Some("m.yaml")))
+        );
+        let (status, error) = refused(
+            export(
+                state(None),
+                request(serde_json::json!({ "yaml_path": "a.yaml", "file_path": "b.yaml" })),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(error, "Provide either yaml_path or file_path, not both");
+        let unknown: Result<ExportRequest, _> =
+            serde_json::from_value(serde_json::json!({ "output_path": "out.xlsx" }));
+        assert!(unknown.is_err_and(|e| e.to_string().starts_with("unknown field `output_path`")));
     }
 
     /// With `--root`, inline content may still be exported, but its workbook

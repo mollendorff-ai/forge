@@ -1017,6 +1017,7 @@ mod tests {
     fn files(yaml_path: String, excel_path: String) -> Arguments<ExportRequest> {
         Arguments(ExportRequest {
             yaml_path: Some(yaml_path),
+            file_path: None,
             content: None,
             includes: None,
             excel_path: Some(excel_path),

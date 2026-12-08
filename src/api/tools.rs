@@ -1,4 +1,4 @@
-//! Every MCP tool over REST, and the `OpenAPI` document of the API (ADR-081).
+//! Every MCP tool over REST (ADR-081); the document of the API is `openapi`.
 //!
 //! An MCP tool that has no endpoint of its own is served at
 //! `POST /api/v1/<name>` (`forge_goal_seek` at `/api/v1/goal-seek`): the body
@@ -19,12 +19,11 @@ use axum::{
     routing::post,
     Json, Router,
 };
-use rmcp::schemars::{self, JsonSchema};
 use serde::de::DeserializeOwned;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::handlers::{self, ApiResponse};
+use super::handlers::ApiResponse;
 use super::server::AppState;
 use crate::mcp::ForgeMcpServer;
 
@@ -188,216 +187,6 @@ pub(super) fn failed(status: StatusCode, error: &str) -> Response {
         })),
     )
         .into_response()
-}
-
-/// The `OpenAPI` 3.1 document of the API.
-///
-/// It is made from the tools and the request types of the endpoints of their
-/// own: each body's schema is the one MCP's `tools/list` gives the tool, or
-/// schemars' for the request, so it cannot say something else than what the
-/// server reads.
-#[must_use]
-pub fn openapi(server: &ForgeMcpServer) -> Value {
-    let mut schemas = Map::new();
-    let mut paths = Map::new();
-    let own: [(&str, &str, Value); 5] = [
-        (
-            "validate",
-            "Check each stored value against its formula, and each expectation; `valid` says whether all hold",
-            schema::<handlers::ValidateRequest>(),
-        ),
-        (
-            "calculate",
-            "Calculate the model's formulas; the file is written unless `dry_run`, and inline content is answered calculated",
-            schema::<handlers::CalculateRequest>(),
-        ),
-        (
-            "audit",
-            "A variable's dependency tree and its calculated value",
-            schema::<handlers::AuditRequest>(),
-        ),
-        (
-            "export",
-            "Write the model as an Excel workbook at `excel_path`, or answer it as base64 in `excel_base64` when there is none",
-            schema::<handlers::ExportRequest>(),
-        ),
-        (
-            "import",
-            "Read an Excel workbook into a model at `yaml_path`",
-            schema::<handlers::ImportRequest>(),
-        ),
-    ];
-    for (name, description, body) in own {
-        let mut operation = operation(name, description, body, &mut schemas, true);
-        // The model could not be read or worked out (ADR-081, addendum of
-        // 2026-12-08), or a write-up was refused (ADR-085, addendum of 2026-12-05)
-        operation["responses"]["422"] = failure(if name == "validate" || name == "calculate" {
-            "The request is not the endpoint's, the model could not be read or worked out, or a write-up was refused: `error` says why, as the MCP tool does"
-        } else {
-            "The request is not the endpoint's, or the model could not be read or worked out: `error` says why, as the MCP tool does"
-        });
-        paths.insert(format!("/api/v1/{name}"), json!({ "post": operation }));
-    }
-    for tool in served(server) {
-        let description = tool.description.as_deref().unwrap_or_default();
-        let name = tool.name.trim_start_matches("forge_");
-        let body = Value::Object((*tool.input_schema).clone());
-        let operation = operation(name, description, body, &mut schemas, false);
-        paths.insert(path_of(&tool.name), json!({ "post": operation }));
-    }
-    fixed(&mut paths);
-    envelopes(&mut schemas);
-    json!({
-        "openapi": "3.1.0",
-        "info": {
-            "title": "Forge API",
-            "version": env!("CARGO_PKG_VERSION"),
-            "description": "Forge's REST API (forge serve): every MCP tool at /api/v1/<name>, its body the tool's arguments and its answer the tool's JSON in `data` (ADR-081). Requests name files on the machine running Forge, or send the model as `content`.",
-        },
-        "paths": paths,
-        "components": {
-            "schemas": schemas,
-            "securitySchemes": {"token": {
-                "type": "http",
-                "scheme": "bearer",
-                "description": "Required on /api/v1/* when the server has a token (FORGE_API_TOKEN, --token)",
-            }},
-        },
-        // A server on this machine may have no token
-        "security": [{}, {"token": []}],
-    })
-}
-
-/// The endpoints that are not tools: the root, health, version and this
-/// document
-fn fixed(paths: &mut Map<String, Value>) {
-    for (path, description) in [
-        ("/", "The endpoints"),
-        ("/health", "Whether the server is running"),
-        ("/version", "The server's version"),
-    ] {
-        paths.insert(
-            path.to_string(),
-            json!({"get": {
-                "operationId": (if path == "/" { "root" } else { path.trim_start_matches('/') }),
-                "description": description,
-                "security": [],
-                "responses": {"200": answered("The answer, in `data`")},
-            }}),
-        );
-    }
-    paths.insert(
-        "/api/v1/openapi.json".to_string(),
-        json!({"get": {
-            "operationId": "openapi",
-            "description": "This document",
-            "responses": {"200": {
-                "description": "The OpenAPI document",
-                "content": {"application/json": {"schema": {"type": "object"}}},
-            }},
-        }}),
-    );
-}
-
-/// The answers' two shapes: `Answer` and `Failure`
-fn envelopes(schemas: &mut Map<String, Value>) {
-    schemas.insert(
-        "Answer".to_string(),
-        json!({
-            "type": "object",
-            "required": ["success", "request_id", "data"],
-            "properties": {
-                "success": {"const": true},
-                "request_id": {"type": "string"},
-                "data": {"description": "The answer: for a tool's endpoint, the JSON its MCP tool answers"},
-            },
-        }),
-    );
-    schemas.insert(
-        "Failure".to_string(),
-        json!({
-            "type": "object",
-            "required": ["success", "request_id", "error"],
-            "properties": {
-                "success": {"const": false},
-                "request_id": {"type": "string"},
-                "error": {"type": "string", "description": "Why nothing was done"},
-            },
-        }),
-    );
-}
-
-/// The JSON Schema of a request type, as schemars writes it for MCP
-fn schema<T: JsonSchema>() -> Value {
-    serde_json::to_value(schemars::schema_for!(T)).expect("a schema is JSON")
-}
-
-/// An operation whose body is `body`: its `$defs` go into the document's
-/// schemas, and its references with them. Each fails with 400 and 422; the
-/// body of an endpoint of its own is `required`, a tool's may be left out
-fn operation(
-    name: &str,
-    description: &str,
-    mut body: Value,
-    schemas: &mut Map<String, Value>,
-    required: bool,
-) -> Value {
-    let object = body
-        .as_object_mut()
-        .expect("a request's schema is an object");
-    object.remove("$schema");
-    let mut defs = object.remove("$defs").unwrap_or_default();
-    refer_to_components(&mut defs);
-    for (key, def) in defs.as_object().into_iter().flatten() {
-        schemas.insert(key.clone(), def.clone());
-    }
-    refer_to_components(&mut body);
-    let responses = json!({
-        "200": answered("The answer, in `data`"),
-        "400": failure("The body is not JSON"),
-        "422": failure("The arguments are not the tool's, or the tool failed: `error` says why"),
-    });
-    json!({
-        "operationId": name.replace('-', "_"),
-        "description": description,
-        "requestBody": {
-            "required": required,
-            "content": {"application/json": {"schema": body}},
-        },
-        "responses": responses,
-    })
-}
-
-/// `#/$defs/X` as `#/components/schemas/X`, everywhere in `value`
-fn refer_to_components(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            for (key, inner) in map.iter_mut() {
-                if let (true, Value::String(target)) = (key == "$ref", &mut *inner) {
-                    *target = target.replace("#/$defs/", "#/components/schemas/");
-                }
-                refer_to_components(inner);
-            }
-        },
-        Value::Array(items) => items.iter_mut().for_each(refer_to_components),
-        _ => {},
-    }
-}
-
-/// A 200 answer
-fn answered(description: &str) -> Value {
-    json!({
-        "description": description,
-        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Answer"}}},
-    })
-}
-
-/// A failure's answer
-fn failure(description: &str) -> Value {
-    json!({
-        "description": description,
-        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Failure"}}},
-    })
 }
 
 #[cfg(test)]
@@ -684,8 +473,6 @@ mod tests {
                 "forge_export",
                 json!({"yaml_path": "nowhere.yaml", "excel_path": "nowhere.xlsx"}),
             ),
-            // `output_path` is not `excel_path`: no model is named
-            ("export", "forge_export", json!({"output_path": "x.xlsx"})),
             (
                 "import",
                 "forge_import",
@@ -744,8 +531,9 @@ mod tests {
     /// A body is parsed into JSON values and then a request's own type, never
     /// a type the body names. What a hostile body can do is bounded and held
     /// here: 2 MB at most (`a_body_over_the_limit_is_answered_in_the_envelope`),
-    /// and nesting past `serde_json`'s limit of 128 is refused with 400, not a
-    /// stack overflow, on an endpoint of its own and a tool's alike
+    /// and nesting of 128 levels or more (`serde_json`'s limit) is refused
+    /// with 400, not a stack overflow, on an endpoint of its own and a tool's
+    /// alike
     #[tokio::test]
     async fn a_body_nested_past_the_limit_is_refused_not_followed() {
         let router = build_router(&ApiConfig::default()).expect("the default starts");
@@ -807,138 +595,6 @@ mod tests {
                 .contains("outside"),
             "{body}"
         );
-    }
-
-    /// Each reference of `value` names a schema the document has
-    fn references_resolve(value: &Value, document: &Value, count: &mut usize) {
-        match value {
-            Value::Object(map) => {
-                if let Some(Value::String(target)) = map.get("$ref") {
-                    *count += 1;
-                    assert!(
-                        document.pointer(target.trim_start_matches('#')).is_some(),
-                        "{target}"
-                    );
-                }
-                map.values()
-                    .for_each(|v| references_resolve(v, document, count));
-            },
-            Value::Array(items) => items
-                .iter()
-                .for_each(|v| references_resolve(v, document, count)),
-            _ => {},
-        }
-    }
-
-    #[tokio::test]
-    async fn the_document_describes_every_endpoint_from_its_schema() {
-        let server = ForgeMcpServer::new();
-        let document = openapi(&server);
-        assert_eq!(document["openapi"], "3.1.0");
-        let paths = document["paths"].as_object().expect("paths");
-        // Every tool, the root, health, version and the document itself
-        assert_eq!(paths.len(), server.tools().len() + 4);
-        let mut ids: Vec<&str> = paths
-            .values()
-            .flat_map(|ops| ops.as_object().expect("operations").values())
-            .map(|op| op["operationId"].as_str().expect("an id"))
-            .collect();
-        let count = ids.len();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), count, "operation ids are unique");
-        // Each tool's body is the schema MCP lists for it, its $defs moved
-        let edit = &paths["/api/v1/edit"]["post"];
-        assert_eq!(edit["operationId"], "edit");
-        let body = &edit["requestBody"]["content"]["application/json"]["schema"];
-        assert_eq!(
-            body["properties"]["changes"]["items"]["$ref"],
-            "#/components/schemas/Change"
-        );
-        assert!(body.get("$defs").is_none() && body.get("$schema").is_none());
-        let tool = server
-            .tools()
-            .into_iter()
-            .find(|t| t.name == "forge_goal_seek")
-            .expect("goal seek");
-        let goal = &paths["/api/v1/goal-seek"]["post"];
-        assert_eq!(
-            goal["description"],
-            tool.description.as_deref().unwrap_or_default()
-        );
-        let mut listed = Value::Object((*tool.input_schema).clone());
-        listed.as_object_mut().expect("an object").remove("$schema");
-        assert_eq!(
-            goal["requestBody"]["content"]["application/json"]["schema"],
-            listed
-        );
-        assert_eq!(
-            goal["responses"]["422"]["content"]["application/json"]["schema"]["$ref"],
-            "#/components/schemas/Failure"
-        );
-        // An endpoint of its own: its request type's schema, its body required
-        let audit = &paths["/api/v1/audit"]["post"];
-        assert_eq!(audit["requestBody"]["required"], true);
-        let fields = &audit["requestBody"]["content"]["application/json"]["schema"]["properties"];
-        assert!(
-            fields["variable"].is_object() && fields["file_path"].is_object(),
-            "{fields}"
-        );
-        // Each fails as its tool does (ADR-081, addendum of 2026-12-08), and
-        // validate and calculate refuse a write-up too
-        for refuses in OWN {
-            let responses = &paths[&format!("/api/v1/{refuses}")]["post"]["responses"];
-            for status in ["400", "422"] {
-                assert_eq!(
-                    responses[status]["content"]["application/json"]["schema"]["$ref"],
-                    "#/components/schemas/Failure",
-                    "{refuses}"
-                );
-            }
-            let says = responses["422"]["description"].as_str().unwrap_or_default();
-            assert_eq!(
-                says.contains("write-up"),
-                refuses == "validate" || refuses == "calculate",
-                "{refuses}: {says}"
-            );
-        }
-        // Export takes the model inline, and says it answers it as base64
-        let export = &paths["/api/v1/export"]["post"];
-        let fields = &export["requestBody"]["content"]["application/json"]["schema"];
-        assert!(fields["properties"]["content"].is_object(), "{fields}");
-        assert_eq!(fields.get("required"), None, "{fields}");
-        assert!(export["description"]
-            .as_str()
-            .is_some_and(|d| d.contains("excel_base64")));
-        assert!(fields["properties"]["excel_path"]["description"]
-            .as_str()
-            .is_some_and(|d| d.contains("excel_base64")));
-        // Every reference resolves, and every schema is JSON Schema 2020-12
-        let mut refs = 0;
-        references_resolve(&document, &document, &mut refs);
-        assert!(refs > 20, "{refs}");
-        for schema in document["components"]["schemas"]
-            .as_object()
-            .expect("schemas")
-            .values()
-        {
-            assert!(jsonschema::draft202012::meta::is_valid(schema), "{schema}");
-        }
-        for op in paths
-            .values()
-            .flat_map(|ops| ops.as_object().expect("operations").values())
-        {
-            let body = &op["requestBody"]["content"]["application/json"]["schema"];
-            assert!(
-                body.is_null() || jsonschema::draft202012::meta::is_valid(body),
-                "{body}"
-            );
-        }
-        // The server answers it as it is
-        let router = build_router(&ApiConfig::default()).expect("the default starts");
-        let (status, answer) = send(&router, Method::GET, "/api/v1/openapi.json", "").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(answer, document);
     }
 
     #[tokio::test]
@@ -1004,5 +660,528 @@ mod tests {
             panic.downcast_ref::<String>().map(String::as_str),
             Some("the engine met a bug in m")
         );
+    }
+
+    // Blind cases: written by a fresh agent (Sonnet 5.5) on 2026-12-08 from
+    // the roadmap item, ADR-081's decision and its addendum of 2026-12-08 and
+    // `forge serve --help` alone, numbered as it numbered them. Field names it
+    // marked as guesses are kept as it wrote them; its placeholder fixtures
+    // are filled (A a copy of starter.yaml, C a stored value out of date).
+    // The maintainer ruled on 2026-12-08 on the cases that failed: export
+    // reads file_path as yaml_path and refuses a field it does not know, so
+    // case 6's message is that refusal; import's fields are excel_path and
+    // yaml_path, which its cases 7, 9, 11 and 19 now send; a failure is answered in
+    // the envelope with the token too (case 20); and serde_json refuses
+    // nesting from 128 levels, so case 18's deepest accepted body is 127.
+
+    /// What `router` answers to a POST of `body` to `path`, with `content_type`
+    /// (none if `None`) and `extra` headers: its status and JSON
+    async fn raw(
+        router: &Router,
+        path: &str,
+        content_type: Option<&str>,
+        extra: &[(header::HeaderName, &str)],
+        body: String,
+    ) -> (StatusCode, Value) {
+        let mut request = Request::builder()
+            .method(Method::POST)
+            .uri(path)
+            .header(header::HOST, "localhost");
+        if let Some(kind) = content_type {
+            request = request.header(header::CONTENT_TYPE, kind);
+        }
+        for (name, value) in extra {
+            request = request.header(name, *value);
+        }
+        let response = router
+            .clone()
+            .oneshot(request.body(Body::from(body)).expect("a request"))
+            .await
+            .expect("the router answers");
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("a body");
+        (status, serde_json::from_slice(&bytes).unwrap_or_default())
+    }
+
+    /// The fixtures: A a model that passes, B not YAML, C a stored value out
+    /// of date, D a file that is not there
+    struct Fixtures {
+        dir: tempfile::TempDir,
+        ok: String,
+        broken: String,
+        stale: String,
+        nope: String,
+    }
+
+    fn fixtures() -> Fixtures {
+        let dir = tempfile::tempdir().expect("a folder");
+        let at = |name: &str| dir.path().join(name).display().to_string();
+        let (ok, broken, stale, nope) = (
+            at("ok.yaml"),
+            at("broken.yaml"),
+            at("stale.yaml"),
+            at("nope.yaml"),
+        );
+        std::fs::copy(example("starter.yaml"), &ok).expect("a copy");
+        std::fs::write(&broken, "this: is: [not valid yaml").expect("a file");
+        std::fs::write(
+            &stale,
+            "_forge_version: \"5.0.0\"\ninputs:\n  a:\n    value: 2\n    formula: null\n\
+             outputs:\n  b:\n    value: 5\n    formula: \"=a * 2\"\n",
+        )
+        .expect("a file");
+        std::fs::write(dir.path().join("broken.xlsx"), "not a workbook").expect("a file");
+        Fixtures {
+            dir,
+            ok,
+            broken,
+            stale,
+            nope,
+        }
+    }
+
+    impl Fixtures {
+        fn at(&self, name: &str) -> String {
+            self.dir.path().join(name).display().to_string()
+        }
+
+        /// Case 11's body for each endpoint, for a run that succeeds
+        fn good(&self) -> Vec<(&'static str, Value)> {
+            vec![
+                ("validate", json!({"file_path": self.ok})),
+                ("calculate", json!({"file_path": self.ok})),
+                (
+                    "audit",
+                    json!({"file_path": self.ok, "variable": "plan.profit"}),
+                ),
+                (
+                    "export",
+                    json!({"file_path": self.ok, "excel_path": self.at("out.xlsx")}),
+                ),
+                (
+                    "import",
+                    json!({"excel_path": self.at("out.xlsx"), "yaml_path": self.at("back.yaml")}),
+                ),
+            ]
+        }
+    }
+
+    /// A failure in the envelope: `{success: false, request_id, error}`, no `data`
+    fn is_failure(answer: &Value) -> bool {
+        answer["success"] == false
+            && answer["request_id"]
+                .as_str()
+                .is_some_and(|id| !id.is_empty())
+            && answer["error"].is_string()
+            && answer.get("data").is_none()
+    }
+
+    fn error_of(answer: &Value) -> &str {
+        answer["error"].as_str().unwrap_or_default()
+    }
+
+    /// Cases 1 to 5: bodies that are not the request
+    #[tokio::test]
+    async fn blind_cases_of_bodies_that_are_not_the_request() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let mut wrong = Vec::new();
+        for path in OWN {
+            let path = format!("/api/v1/{path}");
+            // 1. No body, no Content-Type; 2. {}: 422 (the message is uncertain)
+            for (body, kind) in [("", None), ("{}", Some("application/json"))] {
+                let (status, answer) = raw(&router, &path, kind, &[], body.to_string()).await;
+                wrong.extend(
+                    (status != StatusCode::UNPROCESSABLE_ENTITY || !is_failure(&answer))
+                        .then_some(format!("1/2 {path} {body:?}: {status} {answer}")),
+                );
+            }
+            // 3. Not JSON: 400
+            let (status, answer) = raw(
+                &router,
+                &path,
+                Some("application/json"),
+                &[],
+                "this is not json".into(),
+            )
+            .await;
+            wrong.extend(
+                (status != StatusCode::BAD_REQUEST || !is_failure(&answer))
+                    .then_some(format!("3 {path}: {status} {answer}")),
+            );
+        }
+        // 4 and 5. JSON of the wrong shape: 422 'Invalid parameters'
+        for (path, body) in [
+            ("audit", "[1,2,3]"),
+            ("validate", "\"a string\""),
+            ("validate", "42"),
+            ("validate", r#"{"file_path": 123}"#),
+        ] {
+            let (status, answer) =
+                send(&router, Method::POST, &format!("/api/v1/{path}"), body).await;
+            wrong.extend(
+                (status != StatusCode::UNPROCESSABLE_ENTITY
+                    || !is_failure(&answer)
+                    || !error_of(&answer).starts_with("Invalid parameters"))
+                .then_some(format!("4/5 {path} {body}: {status} {answer}")),
+            );
+        }
+        // 4. null: 400 or 422
+        let (status, answer) = send(&router, Method::POST, "/api/v1/validate", "null").await;
+        wrong.extend(
+            (![StatusCode::BAD_REQUEST, StatusCode::UNPROCESSABLE_ENTITY].contains(&status)
+                || !is_failure(&answer))
+            .then_some(format!("4 null: {status} {answer}")),
+        );
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    /// Cases 6 to 9 and 24: requests the tool fails are 422
+    #[tokio::test]
+    async fn blind_cases_of_requests_the_tool_fails() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let f = fixtures();
+        let mut wrong = Vec::new();
+        // 6. The item's case: output_path for excel_path
+        let out = f.at("out.xlsx");
+        let (status, answer) = send(
+            &router,
+            Method::POST,
+            "/api/v1/export",
+            &json!({"file_path": f.ok, "output_path": out}).to_string(),
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::UNPROCESSABLE_ENTITY
+                || !is_failure(&answer)
+                || !error_of(&answer).contains("unknown field `output_path`")
+                || std::path::Path::new(&out).exists())
+            .then_some(format!("6: {status} {answer}")),
+        );
+        let (status, answer) = send(
+            &router,
+            Method::POST,
+            "/api/v1/export",
+            &json!({"excel_path": out}).to_string(),
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::UNPROCESSABLE_ENTITY || !is_failure(&answer))
+                .then_some(format!("6 without a model: {status} {answer}")),
+        );
+        // 7 and 24. A missing file: 422, none of the old answer's keys
+        for (path, body) in [
+            ("validate", json!({"file_path": f.nope})),
+            ("calculate", json!({"file_path": f.nope})),
+            ("audit", json!({"file_path": f.nope, "variable": "x"})),
+            (
+                "export",
+                json!({"file_path": f.nope, "excel_path": f.at("x.xlsx")}),
+            ),
+            (
+                "import",
+                json!({"excel_path": f.at("nope.xlsx"), "yaml_path": f.at("b.yaml")}),
+            ),
+        ] {
+            let (status, answer) = send(
+                &router,
+                Method::POST,
+                &format!("/api/v1/{path}"),
+                &body.to_string(),
+            )
+            .await;
+            wrong.extend(
+                (status != StatusCode::UNPROCESSABLE_ENTITY || !is_failure(&answer))
+                    .then_some(format!("7 {path}: {status} {answer}")),
+            );
+        }
+        // 8 and 9. A file that is not a model: the tool's prefix
+        for (path, body, prefix) in [
+            (
+                "validate",
+                json!({"file_path": f.broken}),
+                "Validation failed:",
+            ),
+            (
+                "calculate",
+                json!({"file_path": f.broken}),
+                "Calculation failed:",
+            ),
+            (
+                "audit",
+                json!({"file_path": f.broken, "variable": "x"}),
+                "Audit failed:",
+            ),
+            (
+                "export",
+                json!({"file_path": f.broken, "excel_path": f.at("x.xlsx")}),
+                "Export failed:",
+            ),
+            (
+                "import",
+                json!({"excel_path": f.at("broken.xlsx"), "yaml_path": f.at("b.yaml")}),
+                "Import failed:",
+            ),
+        ] {
+            let (status, answer) = send(
+                &router,
+                Method::POST,
+                &format!("/api/v1/{path}"),
+                &body.to_string(),
+            )
+            .await;
+            wrong.extend(
+                (status != StatusCode::UNPROCESSABLE_ENTITY
+                    || !is_failure(&answer)
+                    || !error_of(&answer).starts_with(prefix))
+                .then_some(format!("8/9 {path}: {status} {answer}")),
+            );
+        }
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    /// Case 25: the tools' endpoints already answer a missing file so
+    #[tokio::test]
+    async fn blind_case_a_tools_endpoint_fails_the_same_way() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let f = fixtures();
+        let mut wrong = Vec::new();
+        let (status, answer) = send(
+            &router,
+            Method::POST,
+            "/api/v1/goal-seek",
+            &json!({"file_path": f.nope, "target": "a", "value": 0, "vary": "b"}).to_string(),
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::UNPROCESSABLE_ENTITY || answer["success"] != false)
+                .then_some(format!("25: {status} {answer}")),
+        );
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    /// Cases 10 to 16: answers, whatever the Content-Type
+    #[tokio::test]
+    async fn blind_cases_of_answers() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let f = fixtures();
+        let mut wrong = Vec::new();
+        // 10. A model that reads but does not pass is an answer
+        let (status, answer) = send(
+            &router,
+            Method::POST,
+            "/api/v1/validate",
+            &json!({"file_path": f.stale}).to_string(),
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::OK
+                || answer["success"] != true
+                || answer["data"]["valid"] != false
+                || answer["data"]["message"].as_str().is_none_or(str::is_empty)
+                || answer["data"].get("result").is_none()
+                || answer.get("error").is_some())
+            .then_some(format!("10: {status} {answer}")),
+        );
+        // 12. A dry run leaves the file as it was
+        let before = std::fs::read(&f.ok).expect("the model");
+        let (status, answer) = send(
+            &router,
+            Method::POST,
+            "/api/v1/calculate",
+            &json!({"file_path": f.ok, "dry_run": true}).to_string(),
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::OK
+                || answer["data"]["calculated"] != true
+                || std::fs::read(&f.ok).ok() != Some(before))
+            .then_some(format!("12: {status} {answer}")),
+        );
+        // 11 and 13. Each endpoint's run, with JSON, with no Content-Type and
+        // with curl -d's form type
+        let flags = [
+            ("validate", "valid"),
+            ("calculate", "calculated"),
+            ("audit", "audited"),
+            ("export", "exported"),
+            ("import", "imported"),
+        ];
+        for kind in [
+            Some("application/json"),
+            None,
+            Some("application/x-www-form-urlencoded"),
+        ] {
+            for ((path, body), (_, flag)) in f.good().into_iter().zip(flags) {
+                let (status, answer) = raw(
+                    &router,
+                    &format!("/api/v1/{path}"),
+                    kind,
+                    &[],
+                    body.to_string(),
+                )
+                .await;
+                wrong.extend(
+                    (status != StatusCode::OK
+                        || answer["success"] != true
+                        || answer["data"][flag] != true)
+                        .then_some(format!("11/13 {path} {kind:?}: {status} {answer}")),
+                );
+            }
+        }
+        wrong.extend(
+            (!std::path::Path::new(&f.at("out.xlsx")).exists())
+                .then_some("11: export wrote no workbook".to_string()),
+        );
+        // 14 and 16. text/plain and application/xml are read as JSON
+        let ok = json!({"file_path": f.ok}).to_string();
+        for kind in ["text/plain", "application/xml"] {
+            let (status, answer) =
+                raw(&router, "/api/v1/validate", Some(kind), &[], ok.clone()).await;
+            wrong.extend(
+                (status != StatusCode::OK || answer["data"]["valid"] != true)
+                    .then_some(format!("14/16 {kind}: {status} {answer}")),
+            );
+        }
+        // 14. ... but not from an origin that is not listed
+        let (status, answer) = raw(
+            &router,
+            "/api/v1/validate",
+            Some("text/plain"),
+            &[(header::ORIGIN, "http://evil.example")],
+            ok,
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::FORBIDDEN)
+                .then_some(format!("14 evil origin: {status} {answer}")),
+        );
+        // 15. text/plain that is not JSON: 400
+        let (status, answer) = raw(
+            &router,
+            "/api/v1/validate",
+            Some("text/plain"),
+            &[],
+            "not json".into(),
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::BAD_REQUEST || !is_failure(&answer))
+                .then_some(format!("15: {status} {answer}")),
+        );
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    /// Cases 17, 18 and 23: the body's size and depth, and request ids
+    #[tokio::test]
+    async fn blind_cases_of_size_depth_and_ids() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let mut wrong = Vec::new();
+        // 17. Just over 2 MB: 413 in the envelope
+        let big = json!({"file_path": "a".repeat(2_100_000)}).to_string();
+        for path in OWN {
+            for kind in [Some("application/json"), Some("text/plain"), None] {
+                let (status, answer) =
+                    raw(&router, &format!("/api/v1/{path}"), kind, &[], big.clone()).await;
+                wrong.extend(
+                    (status != StatusCode::PAYLOAD_TOO_LARGE || !is_failure(&answer))
+                        .then_some(format!("17 {path} {kind:?}: {status} {answer}")),
+                );
+            }
+        }
+        // 18. 200 levels: refused, and the server goes on
+        let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        let (status, answer) = send(&router, Method::POST, "/api/v1/validate", &deep).await;
+        wrong.extend(
+            (![StatusCode::BAD_REQUEST, StatusCode::UNPROCESSABLE_ENTITY].contains(&status)
+                || !is_failure(&answer))
+            .then_some(format!("18 deep: {status} {answer}")),
+        );
+        let (status, _) = send(&router, Method::GET, "/health", "").await;
+        wrong.extend((status != StatusCode::OK).then_some(format!("18 health: {status}")));
+        // 18. 127 levels: not refused for depth, but for its shape
+        let inside = format!("{}{}", "[".repeat(127), "]".repeat(127));
+        let (status, answer) = send(&router, Method::POST, "/api/v1/validate", &inside).await;
+        wrong.extend(
+            (status != StatusCode::UNPROCESSABLE_ENTITY
+                || !error_of(&answer).starts_with("Invalid parameters"))
+            .then_some(format!("18 127 levels: {status} {answer}")),
+        );
+        // 23. Two requests, two ids
+        let (_, first) = send(&router, Method::POST, "/api/v1/validate", "{}").await;
+        let (_, second) = send(&router, Method::POST, "/api/v1/validate", "{}").await;
+        wrong.extend(
+            (first["request_id"] == second["request_id"])
+                .then_some(format!("23: {first} {second}")),
+        );
+        assert_eq!(wrong, Vec::<String>::new());
+    }
+
+    /// Cases 19 and 20: the root and the token
+    #[tokio::test]
+    async fn blind_cases_of_the_root_and_the_token() {
+        let f = fixtures();
+        let mut wrong = Vec::new();
+        let rooted = build_router(&ApiConfig {
+            root: Some(f.dir.path().to_path_buf()),
+            ..ApiConfig::default()
+        })
+        .expect("a root starts");
+        // 19. A path outside the root: 422
+        for (path, body) in [
+            ("validate", json!({"file_path": "/etc/passwd"})),
+            ("calculate", json!({"file_path": "/etc/passwd"})),
+            (
+                "audit",
+                json!({"file_path": "/etc/passwd", "variable": "x"}),
+            ),
+            (
+                "export",
+                json!({"file_path": "/etc/passwd", "excel_path": f.at("x.xlsx")}),
+            ),
+            (
+                "import",
+                json!({"excel_path": "/etc/passwd", "yaml_path": "b.yaml"}),
+            ),
+        ] {
+            let (status, answer) = send(
+                &rooted,
+                Method::POST,
+                &format!("/api/v1/{path}"),
+                &body.to_string(),
+            )
+            .await;
+            wrong.extend(
+                (status != StatusCode::UNPROCESSABLE_ENTITY || !is_failure(&answer))
+                    .then_some(format!("19 {path}: {status} {answer}")),
+            );
+        }
+        // 20. No token: 401 (a guess; 403 allowed); with it, the answer
+        let guarded = build_router(&ApiConfig {
+            token: Some("T".to_string()),
+            ..ApiConfig::default()
+        })
+        .expect("a token starts");
+        let ok = json!({"file_path": f.ok}).to_string();
+        let (status, answer) = send(&guarded, Method::POST, "/api/v1/validate", &ok).await;
+        wrong.extend(
+            (![StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN].contains(&status)
+                || answer["success"] != false)
+                .then_some(format!("20 no token: {status} {answer}")),
+        );
+        let (status, answer) = raw(
+            &guarded,
+            "/api/v1/validate",
+            Some("application/json"),
+            &[(header::AUTHORIZATION, "Bearer T")],
+            ok,
+        )
+        .await;
+        wrong.extend(
+            (status != StatusCode::OK || answer["data"]["valid"] != true)
+                .then_some(format!("20 with the token: {status} {answer}")),
+        );
+        assert_eq!(wrong, Vec::<String>::new());
     }
 }
