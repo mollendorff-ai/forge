@@ -11,6 +11,12 @@ previous: {}
 
 backlog: []
 done:
+  - id: A-RISKS-RC44
+    title: "Page 16 names every open wrong or silent answer the roadmaps hold"
+    why: "Found 2026-12-08 reading the arch docs after release 10.0.0-rc.44: page 16 was read at f207752, before the investigator sessions of 2026-12-07 filed about thirty items of wrong or silent answers (1904 dates on import, IFERROR across cells, forge serve answering a failure as 200, a decision tree taking a probability of 1.4, the range and lookup functions that differ from Excel, the checks that compare by sampling). risks.rs fails only on a row that is there, so nothing caught the rows that were not"
+    acceptance: "Every open item of the engine and features backlogs that is a wrong answer, a silent one, a misleading message or a check that rests on review has a row; risks.rs passes; the page lints"
+    model: "Opus 5.5, medium: thirty rows to judge and write"
+    built: "2026-12-08: 16-RISKS.md has 16 new rows under Using Forge (import, export, trees, Bayesian, scenarios, MC.Lognormal, real options, value of information, break-even, variance, forge serve's 200s, YAML booleans, messages), a new table, Answers that differ from a spreadsheet (the three rows that were under Using Forge, and eight more), five rows under Checks that rest on review and one under Dependencies and the build; it says it was read after rc.44"
   - id: A-LIMITS-STACK-PAGES
     title: "Pages 12 and 13 say a decision tree's walks keep a stack of their own"
     why: "Found 2026-12-07 by the engine lane (E-DEEP-TREE-STACK): the decision tree's rollback, optimal path, outcomes and cycle check, and the Bayesian network's cycle check and order, are loops with a stack of their own, not recursion; a chain of 100,000 decision nodes, or of network nodes for the check and the order, is walked on a thread of 2 MiB (a test each). Still said as open: 13-LIMITS.md (the forge decision-tree and forge bayesian rows, the paragraph on what ends a request, and the gap row filed as E-DEEP-TREE-STACK), 12-SECURITY.md (the threat row 'A decision tree whose nodes chain deep enough to overflow the stack' and the gap row); 16-RISKS.md's row moved to Closed in the same change, which risks.rs required"
