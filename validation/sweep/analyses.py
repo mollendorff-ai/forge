@@ -38,7 +38,8 @@ import yaml
 
 FORGE = os.path.abspath(os.environ["FORGE"]) if "FORGE" in os.environ else "forge"
 REFUSED = "refused"   # the command exits non-zero, the tool answers isError
-NONE = "no root"      # refused, or a search that says it did not converge
+NONE = "no root"      # the command refuses (exit 1), the tool says converged: false or refuses
+FOUND_OFF = "said found, not within tolerance"  # exit 0 with an Error: line: no answer, and not said so
 
 V = '_forge_version: "5.6.0"\n'
 
@@ -322,7 +323,8 @@ BREAK_EVEN = [
     ("be_plan", "be_plan.yaml", "r.profit", "a.units", None, None, True, [2000]),
     ("be_ambiguous", "be_ambiguous.yaml", "r.profit", "units", None, None, False, [REFUSED]),
     ("be_min_above_max", "be_linear.yaml", "r.profit", "a.fixed", 6000, 4000, False, [REFUSED]),
-    # Exact in binary (margin 12.5 - 7.5 = 5): profit is 0 at the bound itself.
+    # The same model with a margin of 5: profit is 0 on the bound itself (as be_linear's is at
+    # fixed 5,200: 12.5 - 7.3 is the double nearest 5.2, and 1000 times it rounds to 5200).
     ("be_exact_root_at_min", "be_exact.yaml", "r.profit", "a.fixed", 5000, 6000, False, [5000]),
     ("be_exact_root_at_max", "be_exact.yaml", "r.profit", "a.fixed", 4000, 5000, False, [5000]),
     ("be_exact_units_at_min", "be_exact.yaml", "r.profit", "a.units", 2000, 3000, False, [2000]),
@@ -411,7 +413,8 @@ def run_variance(cwd, mcp):
                 rows.append((f"v{threshold:g}_{name}_{field}", w, got(rep.get(name)), got(by.get(name)), ""))
         if threshold == 10:
             for name in NOT_COMPARED:
-                rows.append((f"v_not_compared_{name}", True, "not in the YAML report" if name not in rep else False,
+                in_cli = (name in report["not_compared"]) if "not_compared" in report else "not in the YAML report"
+                rows.append((f"v_not_compared_{name}", True, in_cli,
                              name in ans.get("not_compared", []) if ans != REFUSED else REFUSED, ""))
             counts = {"favorable": 0, "unfavorable": 0, "no_direction": 0, "on_target": 0, "alert": 0}
             for name, b, a, var, pct, fav, alert10, _ in LINES + [CALCULATED]:
@@ -435,24 +438,28 @@ def run_break_even(cwd, mcp):
         args += (["--min", lo] if lo is not None else []) + (["--max", hi] if hi is not None else [])
         args += ["--plan"] if plan else []
         code, text = cli(cwd, *args)
-        m = re.search(r"= [-\d,.]+ \((-?[\d.e+-]+)\)", text)
+        # "a.fixed = 5,000.00 → ..." or, when the figure is not exact to two places,
+        # "a.units = 1,923.08 (1923.07693196926) → ..."
+        m = re.search(r" = (-?[\d,.]+)(?: \((-?[\d.e+-]+)\))? →", text)
         if code:
             got_cli = REFUSED
         elif m and "Within tolerance" in text:
-            got_cli = float(m.group(1))
+            got_cli = float(m.group(2) or m.group(1).replace(",", ""))
         else:
-            got_cli = NONE
+            got_cli = FOUND_OFF
         t = {"file_path": f, "output": out, "vary": vary, "plan": plan}
         t |= ({"min": lo} if lo is not None else {}) | ({"max": hi} if hi is not None else {})
         ans, mtext = mcp.tool("forge_break_even", t)
         got_mcp = REFUSED if ans == REFUSED else ans["solution"] if ans.get("converged") else NONE
 
-        def ok(g):
-            return any(same(g, w, 1e-6) or (w == NONE and g == REFUSED and "No solution" in (text + mtext))
-                       for w in want)
+        def ok(g, cli_side):
+            # No root: the command refuses, the tool refuses or says converged: false.
+            none = g == REFUSED or (not cli_side and g == NONE)
+            return any(same(g, w, 1e-6) or (w == NONE and none) for w in want)
         shown = [w if isinstance(w, str) else round(w, 9) for w in want]
         rows.append((cid, shown if len(want) > 1 else shown[0], got_cli, got_mcp,
-                     "" if ok(got_cli) and ok(got_mcp) else text.strip().splitlines()[-1], ok(got_cli), ok(got_mcp)))
+                     "" if ok(got_cli, True) and ok(got_mcp, False) else text.strip().splitlines()[-1],
+                     ok(got_cli, True), ok(got_mcp, False)))
     return rows
 
 
@@ -469,7 +476,9 @@ HELD = {
     # Found by this file (2026-12-08):
     "s_mode_lognormal": "M-PLAN-FIGURE-WORDS: Lognormal's plan is its mean, --help says likeliest",
     "be_exact_root_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND",
-    "be_linear_root_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND (-9e-13 at the bound, within the tolerance)",
+    "be_linear_root_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND",
+    "be_step_jump_only": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI)",
+    "be_if_jump": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI)",
     "be_exact_units_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND",
     "be_quad_unbounded": "E-BREAK-EVEN-SEARCH-FROM-THE-INPUT",
 }
