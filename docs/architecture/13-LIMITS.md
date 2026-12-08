@@ -49,7 +49,7 @@ The calculation order is found with stacks of its own, not recursion (`src/core/
 | `forge bootstrap` | at least one draw, no ceiling | `BootstrapConfig::validate` in `src/bootstrap/config.rs` | it resamples the data, not the model: 100,000,000 draws of `examples/bootstrap.yaml` took 10.5 s |
 | `forge real-options` | a binomial tree of 1 to 65,535 steps (a `u16`) | `src/real_options/config.rs` | the square of the steps: on `examples/real-options.yaml`, 1,000 steps 0.14 s, 4,000 2.0 s, 16,000 40 s; 65,535 had not ended after 2 minutes. `monte_carlo_iterations` is checked but not used: the Monte Carlo method is a tree of 200 steps (`src/real_options/engine.rs`) |
 | `forge tornado` | `steps` at least 2, checked but not used: each input is calculated at its low and its high | `src/tornado/config.rs` | two calculations an input |
-| `forge decision-tree` | no limit on nodes; `--vary` sweeps 1,000 steps (`STEPS` in `src/decision_trees/vary.rs`) | | each node is walked by recursion (`src/decision_trees/engine.rs`, the cycle check in `src/decision_trees/config.rs`): a chain of 100,000 nodes overflows the command line's stack, and a chain of 5,000 (660 KB of YAML) the servers' smaller threads, which ends the process (see [What ends a request](#what-ends-a-request)) |
+| `forge decision-tree` | no limit on nodes; `--vary` sweeps 1,000 steps (`STEPS` in `src/decision_trees/vary.rs`) | | the walks (rollback, optimal path, outcomes, the cycle check) are loops with a stack of their own, not recursion (`src/decision_trees/engine.rs`, `src/decision_trees/config.rs`): a chain of 100,000 nodes is walked on a thread of 2 MiB. The optimal path indents each chance node's branches under it, so its text grows with the square of a chain of chance nodes (1.0 MB at 500 nested, 4.1 MB at 1,000, 16.1 MB at 2,000), and chance nodes nested more than 1,000 deep (`MOST_CHANCE_LEVELS`) are refused with `Chance nodes are nested more than 1000 deep on the optimal path` |
 | `forge bayesian` | no limit on nodes | | each node's query runs variable elimination over the whole network again (`src/bayesian/inference.rs`): a chain of 300 nodes took 0.3 s, of 1,000 7.2 s, of 2,000 43 s, nearly the cube of the nodes |
 | `forge game` | a game of at most 10,000 cells; mixed equilibria are sought only in a game of two players with at most 10 strategies each, else `mixed_searched` is false; dynamics of 1 to 100,000 generations; a tournament of 1 to 100,000 rounds, a continuation of at most 0.9999 | `MOST_CELLS` in `src/games/model.rs`, `MOST_STRATEGIES_FOR_MIXED` in `src/games/mixed.rs`, `MOST_GENERATIONS` in `src/games/dynamics.rs`, `MOST_ROUNDS` and `MOST_CONTINUATION` in `src/games/tournament.rs` | small: every example with a game calculates in under 8 ms |
 
@@ -66,7 +66,7 @@ The calculation order is found with stacks of its own, not recursion (`src/core/
 
 A bug that panics ends the one request that met it, and the server goes on: `forge serve` answers `500`, `forge mcp` a JSON-RPC `internal_error` (ADR-089, `panic = "unwind"` in the release profile of `Cargo.toml`). A command exits. In the browser the module is built with `panic = "abort"`, so a panic stops the call and the worker answers `Forge stopped:` with its message (`studio/worker.js`).
 
-Two failures are not panics and end the whole process, whichever way in: running out of memory, and a stack that overflows. The second is reached by a decision tree whose nodes chain deep enough (above): over MCP and REST a model of 660 KB ended the server, `thread 'tokio-rt-worker' has overflowed its stack`. Filed as E-DEEP-TREE-STACK.
+Two failures are not panics and end the whole process, whichever way in: running out of memory, and a stack that overflows. No input is known to reach the second: a formula is refused past 128 levels, YAML past its recursion limit, and a decision tree's and a Bayesian network's walks keep a stack of their own, so a chain of 100,000 nodes is walked on a thread of 2 MiB (a test each).
 
 ## Limits on what Forge ships
 
@@ -150,7 +150,6 @@ Found while writing this page (2026-12-06), each filed for the lane that owns it
 
 | Gap | Filed |
 | --- | --- |
-| A decision tree of 5,000 chained nodes ends `forge serve` and `forge mcp` with a stack overflow, and one of 100,000 the command line: the engine walks the tree, and a Bayesian network's order, by recursion | E-DEEP-TREE-STACK in the engine backlog |
 | A Bayesian network's inference takes nearly the cube of its nodes: 43 s for a chain of 2,000 | E-BAYESIAN-COST in the engine backlog |
 | `forge import` takes the square of a workbook's rows: 30 s for 100,000 | E-IMPORT-QUADRATIC in the engine backlog |
 | A tornado's `steps` and real options' `monte_carlo_iterations` are checked and then not used | E-UNUSED-ANALYSIS-KEYS in the engine backlog |
