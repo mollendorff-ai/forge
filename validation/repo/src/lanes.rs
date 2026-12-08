@@ -250,7 +250,17 @@ mod tests {
     #[test]
     fn every_lane_has_a_roadmap_and_every_roadmap_a_lane() {
         let lanes = lane_ids(&yaml(".asimov/project.yaml"));
-        assert_eq!(lanes, ["engine", "manual", "features", "architecture"]);
+        assert_eq!(
+            lanes,
+            [
+                "engine",
+                "release",
+                "manual",
+                "features",
+                "architecture",
+                "audit"
+            ]
+        );
         let mut expected: Vec<String> = lanes.iter().map(|id| format!("{id}.yaml")).collect();
         expected.sort();
         assert_eq!(names(".asimov/roadmap"), expected);
@@ -266,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn each_lane_owns_paths_and_only_the_engine_releases() {
+    fn each_lane_owns_paths_and_only_the_release_lane_releases() {
         let project = yaml(".asimov/project.yaml");
         let lanes = project["lanes"].as_array().cloned().unwrap_or_default();
         for lane in &lanes {
@@ -278,7 +288,7 @@ mod tests {
             .filter(|l| l["releases"] == json!(true))
             .collect();
         assert_eq!(releasing.len(), 1);
-        assert_eq!(releasing[0]["id"], "engine");
+        assert_eq!(releasing[0]["id"], "release");
         assert_eq!(project["changelog"]["fragments"], "changelog.d/");
     }
 

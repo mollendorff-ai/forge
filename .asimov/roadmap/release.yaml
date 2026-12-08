@@ -1,0 +1,80 @@
+# Roadmap of the release lane (CI, releases, the supply chain, the repository's hygiene and the rules every session works by).
+# Lanes: .asimov/project.yaml and AGENTS.md. Schema: asimov's roadmap.yaml
+# (current, previous, backlog), plus done:, where this lane's finished items
+# go, each with its dated built: line. Take work from here only; work found
+# for another lane goes at the end of that lane's backlog.
+# Split from the engine lane on 2026-12-08: the items under the first two
+# were the engine lane's and keep their ids. Items done before then are in
+# engine.yaml's done: list and in ../roadmap.yaml.
+
+current: {}
+
+previous: {}
+
+backlog:
+  - id: R-BLIND-TESTS
+    title: "Before a change in behaviour merges, a fresh agent writes its cases from the item and --help alone, and the author may not change their figures"
+    why: "Asked by the maintainer 2026-12-08: the same session that reads a problem one way writes both the code and its tests, so the tests hold its reading, not the right answer. The investigator sessions of 2026-12-07 found about thirty wrong or silent answers in code at 100% coverage. The review step of docs/SESSIONS.md has a fresh agent read the diff, so it sees the author's framing and judges what is there, not what is missing (INDEX's column argument was missing code). E-WRONG-ANSWER-TEST-RULE covers a fix, whose figure the finding already brings from outside; a new function or command has no such figure"
+    how: "A step in docs/SESSIONS.md under Pull requests, before the review: for a change in what Forge answers (a new or changed function, command, analysis or tool), the author starts a fresh agent (the Agent tool, not a fork) given only the roadmap item, the ADR if there is one and the --help text or Excel's documentation of the function, never the diff or the author's tests. It writes cases with expected figures from outside Forge (Excel's documentation, LibreOffice, Gnumeric, R, Python, or a hand derivation written in the test), edges first. They go in the change as they are; a case that fails is a bug in the code or a question in the pull request, and the author does not edit its figure. A different model from the author's where one is at hand. The pull request template gets a box for it. A check in validation/repo is weighed: the template's box ticked or a reason written"
+    acceptance: "docs/SESSIONS.md and the pull request template carry the step; the check is built or its reason not to is written here"
+    model: "Opus 5.5, medium: the wording decides whether sessions follow it"
+
+  - id: R-MUTANTS-ON-DIFF
+    title: "CI runs cargo-mutants on the lines a pull request changes in src/, and a surviving mutant fails it"
+    why: "Asked by the maintainer 2026-12-08: coverage at 100% says every line ran, not that a wrong line fails a test. A mutant (a < turned to <=, a + to -, a function that returns its default) that no test kills is a test that holds nothing. Run on the diff, it costs minutes, and it catches the test that asserts what the code happens to do"
+    how: "Wait for AU-MUTANTS-FIRST-MODULE's measures (run time, survivors per hundred lines, the kinds of false survivor). Then a job in ci.yml: cargo mutants --in-diff on the pull request's diff against main, src/ only, with a timeout from those measures. A mutant that cannot be killed (an equivalent one) is listed in .cargo/mutants.toml with its reason, and the list is counted in no_skipping.rs in its manner: it may only fall. Whether a survivor fails the job at once or warns for a first period is the maintainer's"
+    acceptance: "The job runs on every pull request that changes src/, its time measured on three; the maintainer's decision on failing or warning is written here"
+    model: "Sonnet 5.5, medium: a CI job, once the measures are in"
+
+  - id: E-WRONG-ANSWER-TEST-RULE
+    title: "AGENTS.md: a fix for a wrong answer carries a test of the reported case, its expected figure from outside Forge"
+    why: "Asked by the maintainer 2026-12-08, after an investigator session filed 16 findings (E-RANGE-BOOLEANS-AND-TEXT and the rest). Each was in code at 100% coverage: coverage counts which lines and branches ran, not whether the answer was right. The input that fails (a boolean in a range) was never given; code that is missing (INDEX's column argument, XLOOKUP's approximate text match) leaves no line to miss; a test that asserts Forge's own wrong figure passes. After a fix, coverage asks only that some test reach the new branch, not the reported case"
+    how: "A rule under 'Rules that are not negotiable' in AGENTS.md: a fix for a wrong answer (or a roadmap item that reports one) carries a test of the exact case reported, written first and seen to fail, whose expected figure comes from outside Forge (Excel's documentation, LibreOffice, Gnumeric, R, Python, or a hand calculation stated in the test), and an end-to-end case (a Gnumeric or LibreOffice spec, or an in-process run of the command) where one exists. docs/SESSIONS.md under What CI checks says the same in a line; .asimov/project.yaml's rules repeat it; the engine lane files the line for CONTRIBUTING.md at the end of the architecture lane's backlog. A check in validation/repo is weighed: for each fragment in changelog.d/ under ### Fixed, the same change touches a test file or a validation/ spec"
+    acceptance: "AGENTS.md, SESSIONS.md and project.yaml carry the rule; the CONTRIBUTING.md line is filed for the architecture lane; the check is built or its reason not to is written here"
+    model: "Sonnet 5.5, low: a rule in three places and one possible check"
+
+  - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
+    title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
+    why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"
+    how: "A line in docs/SESSIONS.md under What CI checks: docs/FUNCTIONS.md is rewritten from forge functions (src/functions/definitions.rs) after each push to main; a change to it goes in the definitions, and prose about a function goes in docs/FEATURES.md. Optionally the generated header says so too (ci.yml's HEADER)"
+    acceptance: "docs/SESSIONS.md says it; if the header changes, the generated file carries it"
+    model: "Haiku 5.5, low: one line"
+
+  - id: E-VERSION-STAMP-EIGHT-DIGITS
+    title: "The version stamp's test takes a commit of more than seven digits"
+    why: "Found 2026-12-08 by the architecture lane: on main at baf7201b, the pre-commit hook fails cli::run::tests::version_stamp::the_version_starts_with_the_crate_version_and_a_stamp_is_a_commit with 'forge 10.0.0-rc.44 (baf7201b, modified)'. build.rs asks git rev-parse --short=7 HEAD, and git gives eight digits when seven are ambiguous: baf7201 is also the blob baf7201295d2 (in b1490bd0), so every full clone fails it while main is at that commit. CI passed, its checkout too shallow to hold the blob. is_a_commit in src/cli/run.rs wants exactly seven"
+    acceptance: "is_a_commit takes seven or more hex digits, with a test of an eight-digit stamp; the hook passes on a commit whose seven-digit prefix is ambiguous"
+    model: "Haiku 5.5, low: one comparison and a test"
+
+  - id: E-STRAY-JSON-FILE
+    title: "Remove the file json at the repository's root, a debug print committed by mistake"
+    why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
+    acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
+    model: "Haiku 5.5, low: one file removed"
+
+  - id: T1-NO-SKIPPING
+    title: "No way round the three rules, in every crate"
+    why: "Counted 2026-11-16 by validation/repo/src/no_skipping.rs: 218 lint allow or expect attributes, 16 lints allowed in Cargo.toml files, 31 places of code compiled only for or only without coverage, 2 ignored tests. Counted again 2026-11-24: every budget in no_skipping.rs is 0 except the crates clippy.toml allows in two versions (4: syn, getrandom, r-efi, hashbrown), each held by a library the maintainer decided to keep (ADR-072, ADR-075). None can be lowered today: tracing-attributes 0.1.31, zeroize_derive 1.5.0 and strum_macros 0.28 are the latest releases and are on syn 2; ahash 0.8.13 and jsonschema 0.63.1 still bring getrandom 0.3 (tried 2026-11-24, nothing removed); yaml-edit 0.3.6 is the latest and its rowan 0.16 is on hashbrown 0.14. Checked again 2026-11-26 against the newest release of each holder: tracing-attributes 0.1.31, zeroize_derive 1.5.0 and strum_macros 0.28.0 are on syn ^2 (and zerocopy-derive 0.8.63, windows-implement and windows-interface hold it too); rowan 0.17.0 (and yaml-edit 0.3.6, on rowan ^0.16) take hashbrown ^0.14.3; and getrandom 0.3 is held on wasm32 by jsonschema, jsonschema-value and referencing, which take getrandom ^0.3.4 with wasm_js (0.60.2, which the lockfile has, and 0.63.2, the latest). ahash 0.8.14 no longer brings getrandom 0.3 where 0.8.12 did, so on a host build it is gone, but clippy reads every target and the three crates keep it on wasm32 (removing Forge's getrandom_03 line breaks the wasm32 build, tried 2026-11-26), so no budget can fall. Checked again 2026-12-03: jsonschema 0.64.1 (released 2026-12-02; the lockfile has 0.63) and its referencing 0.64.1 still take getrandom ^0.3.4 on wasm32, so the getrandom and r-efi budgets cannot fall; tracing-attributes 0.1.31, zeroize_derive 1.5.0, strum_macros 0.28.0, rowan 0.17.0 and yaml-edit 0.3.6 are still the newest"
+    how: "What is left is not in Forge's code: no #[allow] or #[expect], no lint set to allow, no coverage-only code, no ignored test, no formatting skip and no tests outside their file are left (every other budget in no_skipping.rs is 0). The four crates clippy.toml allows in two versions fall when a library stops bringing the duplicate: syn when tracing-attributes, zeroize_derive and strum_macros move to syn 3; getrandom and r-efi when jsonschema (its wasm32 dependency) moves to getrandom 0.4; hashbrown when rowan moves to hashbrown 0.17. Check the newest release of each holder when a Dependabot pull request touches one, lower the budget in the same change, and remove the line in clippy.toml"
+    acceptance: "Every budget in validation/repo/src/no_skipping.rs is 0 and the test passes; CLAUDE.md and project.yaml name no exception"
+
+  - id: T1-LISTINGS
+    title: "Outside listings show today's Forge"
+    why: "The LobeHub MCP listing (royalbit forge) still shows the Elastic-2.0 licence and the battle-tested wording of an old README"
+    how: "The maintainer asks LobeHub to refresh or remove it; check other listings (ecosyste.ms, docs.rs for old versions) at the same time"
+    acceptance: "The listing shows MIT OR Apache-2.0 and the current description, or is gone"
+
+  - id: S-SCORECARD-SETTINGS
+    title: "Scorecard checks that are the maintainer's: Branch-Protection, CII-Best-Practices, Code-Review, Contributors (user)"
+    why: "Scorecard 2026-11-25 scores Branch-Protection 0, Code-Review 0, CII-Best-Practices 0 and Contributors 6. None is a change to the code Found 2026-11-29 (engine lane, reading ossf/scorecard): Signed-Releases also gives 10 to a release GitHub marks immutable (Settings, General, Releases: immutable releases), the same as a provenance file; whether release.yml, which creates the release and then uploads to it, works with that setting is untried"
+    how: "Branch-Protection: in Settings, Rules, protect main (require a pull request and the CI checks, block force pushes). CII-Best-Practices: register the repository at https://www.bestpractices.dev and answer the passing-level questions; the engine lane can supply the evidence for each. Code-Review: Scorecard wants a reviewer other than the author to approve each pull request; with one maintainer it stays 0, and the proposal is to leave it. Contributors: counts contributors from several organisations; with one maintainer it stays below 10, and the proposal is to leave it"
+    acceptance: "Branch-Protection and CII-Best-Practices are done by the maintainer, or each is refused with a reason; Code-Review and Contributors are accepted as they are or the maintainer says otherwise"
+    decided: "The maintainer, 2026-11-28, on Code-Review: accepted at 0. Agents open, merge and release under the maintainer's account, GitHub lets no account approve its own pull request, and the maintainer does not want to be the reviewer each one waits for. What stands in for review is CI: 100% coverage, the pedantic lints and the Gnumeric, R and games suites (docs/SESSIONS.md, Pull requests). A fresh agent reads a code change before it merges, for quality and not for the score. The engine lane decides when to release. Branch-Protection: the maintainer may protect main without a required approval (a pull request and the CI checks required, force pushes blocked, a bypass for the release's Homebrew commit), and calls it pro forma in this workflow, so it is not pressing. CII-Best-Practices and Contributors are still open"
+
+  - id: S-HOME
+    title: "mollendorff.ai: the page is up; the www certificate and the .com/.ca forwards are left (user)"
+    why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
+    how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
+    acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+
+done: []

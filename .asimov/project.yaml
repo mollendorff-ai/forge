@@ -36,19 +36,33 @@ conventions:
   - "No Rust file over 1,500 lines, its inline tests included, in any crate (validation/repo/src/conventions.rs): a longer file is split into modules by what it does, never emptied of its tests"
   - "MIT OR Apache-2.0 license (Cargo.toml, LICENSE-MIT, LICENSE-APACHE)"
 
-# Forge is worked on in four lanes at once, each by its own session
+# Forge is worked on in six lanes at once, each by its own session
 # (asimov 3.6.0 lanes; AGENTS.md says the same for agents not launched by
 # asimov). A lane takes work only from .asimov/roadmap/<id>.yaml and changes
-# only what it owns and the shared paths; work for another lane goes at the
-# end of that lane's backlog. engine and features both own src/: engine
-# makes what exists better, features adds what does not exist yet.
+# only what it owns, its own roadmap and the shared paths; work for another
+# lane goes at the end of that lane's backlog. engine and features both own
+# src/: engine makes what exists better, features adds what does not exist
+# yet. release makes the releases and keeps CI and the rules. audit changes
+# no code: it checks Forge's answers from outside and files what it finds
+# (split and added 2026-12-08).
 lanes:
   - id: engine
-    title: "Engine: the engine as it is, validation, CI, releases, repository hygiene"
-    releases: true
+    title: "Engine: the engine as it is, its answers and speed, and validation/"
     owns:
       - src/
       - validation/
+      - test-data/
+      - proptest-regressions/
+      - forge-wasm/
+      - Cargo.toml
+      - Cargo.lock
+      - clippy.toml
+      - rustfmt.toml
+      - VALIDATION.md
+  - id: release
+    title: "Release: CI, releases, the supply chain, the repository's hygiene and the rules sessions work by"
+    releases: true
+    owns:
       - .github/
       - .asimov/
       - .cargo/
@@ -56,21 +70,16 @@ lanes:
       - .claude/
       - scripts/
       - Formula/
-      - test-data/
-      - proptest-regressions/
-      - forge-wasm/
       - Cargo.toml
       - Cargo.lock
       - build.rs
       - clippy.toml
-      - rustfmt.toml
       - Makefile
       - install.sh
       - AGENTS.md
       - CLAUDE.md
       - CHANGELOG.md
       - SECURITY.md
-      - VALIDATION.md
       - docs/SESSIONS.md
       - docs/STABILITY.md
   - id: manual
@@ -112,6 +121,10 @@ lanes:
       - docs/MAINTAINING.md
       - docs/EMBEDDING.md
       - CONTRIBUTING.md
+  - id: audit
+    title: "Audit: Forge's answers checked from outside, and agents' trials; it files findings and fixes nothing"
+    owns:
+      - validation/sweep/
 
 # Any lane may change these: a change's changelog fragment, and the check in
 # validation/repo that holds the page or code it changed.

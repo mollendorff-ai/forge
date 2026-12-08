@@ -9,7 +9,14 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-SIX-LANES
+    title: "The architecture pages, MAINTAINING.md and CONTRIBUTING.md name six lanes: release makes the releases, audit runs the trials"
+    why: "Filed 2026-12-08 by the session that split the engine lane: the engine lane is now engine (the answers, their speed, validation/) and release (CI, releases, the supply chain, the repository's hygiene, AGENTS.md and docs/SESSIONS.md), and a new audit lane checks Forge's answers from outside and runs the agents' trials, filing what it finds and fixing nothing (AGENTS.md, .asimov/project.yaml). Moved with their ids: E-WRONG-ANSWER-TEST-RULE, E-SESSIONS-FUNCTIONS-MD-GENERATED, E-VERSION-STAMP-EIGHT-DIGITS, E-STRAY-JSON-FILE, T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS and S-HOME to release.yaml; M-AGENT-OTHER-MODEL and M-FRESH-TRIAL-GAMES-DECISION to audit.yaml"
+    how: "CONTRIBUTING.md's list of lanes for a fragment's name (line 72) adds release and audit; docs/MAINTAINING.md says the release lane makes a release; page 14's three ideas resting on review are the engine lane's still; page 15's trials (M-AGENT-* on the manual roadmap) are the audit lane's, M-AGENT-WEAK-FIXES and M-HAIKU-LOADS-SKILL staying the manual lane's; page 16's owners of the moved items say release; page 07 names the audit lane beside the checks against other engines, and the blind cases and mutants once R-BLIND-TESTS and R-MUTANTS-ON-DIFF are built"
+    acceptance: "No page in docs/architecture/, MAINTAINING.md or CONTRIBUTING.md gives the engine lane the releases or the manual lane the trials; validation/repo passes"
+    model: "Sonnet 5.5, low: wording across five pages"
+
 done:
   - id: A-STUDIO-NEW-MODEL
     title: "Pages 06 and 15 and ADR-087 name studio/newmodel.js"

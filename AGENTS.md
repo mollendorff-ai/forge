@@ -24,14 +24,17 @@ Forge is worked on by several sessions at once, each in one lane. A lane owns so
 
 | Lane | Its work | Roadmap |
 | --- | --- | --- |
-| `engine` | What exists, made better: the engine's answers and speed, `validation/`, CI, releases, the repository's hygiene (supply chain, SBOM, Scorecard, metadata) | `.asimov/roadmap/engine.yaml` |
+| `engine` | What exists, made better: the engine's answers and speed, and `validation/` | `.asimov/roadmap/engine.yaml` |
+| `release` | Releases, CI, the supply chain, the repository's hygiene (SBOM, Scorecard, metadata), and the rules every session works by (this page, `docs/SESSIONS.md`) | `.asimov/roadmap/release.yaml` |
 | `manual` | The guide, the examples, the READMEs, `--help` text, the skill, the prompts: for people and agents using Forge | `.asimov/roadmap/manual.yaml` |
 | `features` | New behaviour in the engine and its surfaces (command line, Studio, MCP, REST), with its ADR and its `--help` | `.asimov/roadmap/features.yaml` |
 | `architecture` | `docs/architecture/` and the ADR index, `MAINTAINING.md`, `EMBEDDING.md`, `CONTRIBUTING.md` | `.asimov/roadmap/architecture.yaml` |
+| `audit` | Forge's answers checked from outside, against what Forge says it does, and the trials of fresh agents: it files what it finds and fixes nothing | `.asimov/roadmap/audit.yaml` |
 
 - Take work only from your lane's roadmap, as it is on `main` (fetch first). Work you find that is another lane's goes at the end of that lane's `backlog`, saying what you found; you do not do it.
-- Change only the paths your lane owns, the shared ones (`changelog.d/`, `validation/repo/`) and other lanes' backlogs. A new feature's guide page and architecture page are items the features lane files for the manual and architecture lanes.
-- A change's changelog entry is a new file in `changelog.d/` ([how](changelog.d/README.md)). Only the engine lane edits `CHANGELOG.md`, changes the version and makes a release.
+- Change only the paths your lane owns, your lane's roadmap, the shared paths (`changelog.d/`, `validation/repo/`) and other lanes' backlogs. A new feature's guide page and architecture page are items the features lane files for the manual and architecture lanes.
+- A change's changelog entry is a new file in `changelog.d/` ([how](changelog.d/README.md)). Only the release lane edits `CHANGELOG.md`, changes the version and makes a release.
+- The audit lane changes only its roadmap, `validation/sweep/` and other lanes' backlogs: no code and no page. Each finding goes at the end of the backlog of the lane that owns the code: the exact input, Forge's answer, the right answer and where that came from (another engine, a documented definition, or a derivation written in the item), never from Forge itself, and the test that will hold it. A finding names its kind: a wrong answer given in silence, a refusal of an input that is valid, or a message.
 - A finished item moves to its lane's `done:` list with a dated `built:` line. `.asimov/roadmap.yaml` keeps the project's state and what was done before the lanes.
 - [docs/SESSIONS.md](docs/SESSIONS.md) has how a session works here: committing, the checks CI runs, pull requests, the handoff.
 
