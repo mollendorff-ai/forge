@@ -134,12 +134,13 @@ impl<T: DeserializeOwned> FromRequest<Arc<AppState>> for Arguments<T> {
     }
 }
 
-/// A request's body as JSON: over 2 MB is axum's 413 (which the server
-/// answers as JSON), and the rest as [`arguments`]
+/// A request's body as JSON: one that cannot be read (over 2 MB, or cut
+/// off) is refused with axum's status and message in the same shape, and
+/// the rest as [`arguments`]
 async fn read(request: Request, state: &Arc<AppState>) -> Result<Value, Response> {
     let body = Bytes::from_request(request, state)
         .await
-        .map_err(IntoResponse::into_response)?;
+        .map_err(|rejection| failed(rejection.status(), &rejection.body_text()))?;
     arguments(&body).map_err(IntoResponse::into_response)
 }
 

@@ -304,6 +304,11 @@ backlog:
     why: "Found 2026-12-08 by the architecture lane: on main at baf7201b, the pre-commit hook fails cli::run::tests::version_stamp::the_version_starts_with_the_crate_version_and_a_stamp_is_a_commit with 'forge 10.0.0-rc.44 (baf7201b, modified)'. build.rs asks git rev-parse --short=7 HEAD, and git gives eight digits when seven are ambiguous: baf7201 is also the blob baf7201295d2 (in b1490bd0), so every full clone fails it while main is at that commit. CI passed, its checkout too shallow to hold the blob. is_a_commit in src/cli/run.rs wants exactly seven"
     acceptance: "is_a_commit takes seven or more hex digits, with a test of an eight-digit stamp; the hook passes on a commit whose seven-digit prefix is ambiguous"
     model: "Haiku 5.5, low: one comparison and a test"
+  - id: E-EXPORT-TEST-BYTE-COUNT-FLAKY
+    title: "inline_content_is_answered_as_a_workbook_in_base64 compares two exports' byte counts, which can differ"
+    why: "Found 2026-12-08 by the features lane (F-REST-FAILURES-LOOK-LIKE-SUCCESS): src/api/export.rs's test failed once at its assert_eq!(tool[\"byte_count\"], data[\"byte_count\"]) and passed on the next three runs, with no change to export. It exports the same model twice, by REST and by forge_export, a moment apart; a workbook holds the time it was made, so its compressed size can change between the two"
+    acceptance: "The test compares what does not depend on the time (the counts, the sheets), or both exports are made at one fixed time; it passes in 20 runs in a row"
+    model: "Sonnet 5.5, low: one test"
 done:
   - id: E-DEEP-TREE-STACK
     title: "A decision tree or a Bayesian network of any depth is walked without overflowing the stack"
