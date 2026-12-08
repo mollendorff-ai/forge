@@ -13,12 +13,12 @@
 #
 # Usage: scripts/mutants_on_diff.sh [base]    (base: origin/main)
 # MUTANTS_DIFF=<patch> tries the lines of that patch instead.
-# Writes to $MUTANTS_OUT (mutants-diff), and to $GITHUB_STEP_SUMMARY in CI.
+# Writes to $MUTANTS_OUT (target/mutants-diff), and to $GITHUB_STEP_SUMMARY in CI.
 
 set -euo pipefail
 
 base="${1:-origin/main}"
-out="${MUTANTS_OUT:-mutants-diff}"
+out="${MUTANTS_OUT:-target/mutants-diff}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 mkdir -p "$out"
 
@@ -26,7 +26,8 @@ mkdir -p "$out"
 if [ -n "${MUTANTS_DIFF:-}" ]; then
   cp "$MUTANTS_DIFF" "$out/diff.patch"
 else
-  git diff "$base"...HEAD -- src/ >"$out/diff.patch"
+  # Fixed prefixes, whatever the local git config says, for the file list below
+  git diff --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base"...HEAD -- src/ >"$out/diff.patch"
 fi
 if [ ! -s "$out/diff.patch" ]; then
   echo "No change in src/: no mutant to try"
@@ -63,6 +64,11 @@ missed() {
   cat "$1/mutants.out/missed.txt" 2>/dev/null || true
 }
 
+# How many mutants a stage tried, whatever became of each
+tried() {
+  cat "$1"/mutants.out/{caught,missed,timeout,unviable}.txt 2>/dev/null | wc -l
+}
+
 echo "Stage one: the tests of ${filters[*]:-every module}"
 if [ "${#filters[@]}" -gt 0 ]; then
   run --output "$out/one" -- --lib -- "${filters[@]}"
@@ -83,6 +89,12 @@ for mutant in "${survivors[@]}"; do
   examine+=(--re "^$(printf '%s' "$mutant" | sed 's/[][\.*^$+?(){}|]/\\&/g')\$")
 done
 run --output "$out/two" "${examine[@]}"
+# Each survivor must be tried again: a name that matched nothing would
+# otherwise pass as caught
+if [ "$(tried "$out/two")" -ne "${#survivors[@]}" ]; then
+  echo "Stage two tried $(tried "$out/two") mutants of the ${#survivors[@]} survivors: their names did not match"
+  exit 1
+fi
 mapfile -t left < <(missed "$out/two")
 if [ "${#left[@]}" -eq 0 ]; then
   echo "Every mutant on the diff is caught"

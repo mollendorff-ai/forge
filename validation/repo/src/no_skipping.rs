@@ -42,7 +42,7 @@ pub const BUDGET: [(&str, usize); 10] = [
     // mutants the audit lane found in the lookup functions
     // (AU-MUTANTS-FIRST-MODULE), a comparison an earlier branch has already
     // settled. Each falls when its line is rewritten so it has no mutant
-    ("equivalent mutants .cargo/mutants.toml leaves out", 2),
+    ("mutants left out of cargo-mutants", 2),
 ];
 
 /// The crates: their manifest, and the folders of their Rust code
@@ -264,16 +264,24 @@ pub fn duplicates_allowed(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The mutants an `exclude_re` list of cargo-mutants' settings leaves out:
-/// each quoted pattern of the list, written one to a line or on the line of
-/// its key
+/// The mutants cargo-mutants' settings leave out: each quoted item of an
+/// `exclude_re` or `exclude_globs` list, written one to a line, several to
+/// a line, or on the line of its key
 #[must_use]
 pub fn mutants_left_out(text: &str) -> Vec<String> {
+    ["exclude_re", "exclude_globs"]
+        .into_iter()
+        .flat_map(|key| list_items(text, key))
+        .collect()
+}
+
+/// The quoted items of the list a TOML key holds
+fn list_items(text: &str, key: &str) -> Vec<String> {
     let mut lines = text.lines().map(str::trim);
-    let Some(key) = lines.find(|line| line.starts_with("exclude_re")) else {
+    let Some(line) = lines.find(|line| line.starts_with(key)) else {
         return Vec::new();
     };
-    let inline = key.split_once('[').map_or("", |(_, rest)| rest);
+    let inline = line.split_once('[').map_or("", |(_, rest)| rest);
     let (inline, closed) = inline
         .split_once(']')
         .map_or((inline, false), |(items, _)| (items, true));
@@ -282,13 +290,21 @@ pub fn mutants_left_out(text: &str) -> Vec<String> {
     } else {
         lines.take_while(|line| !line.starts_with(']')).collect()
     };
-    inline
-        .split(',')
+    std::iter::once(inline)
         .chain(rest)
-        .map(|item| item.trim().trim_end_matches(','))
+        .flat_map(|line| line.split(','))
+        .map(str::trim)
         .filter(|item| item.starts_with(['\'', '"']))
         .map(str::to_string)
         .collect()
+}
+
+/// `mutants::skip`, the attribute that leaves a function out of cargo-mutants,
+/// alone or inside a `cfg_attr`
+#[must_use]
+pub fn mutants_skipped(text: &str) -> usize {
+    text.matches(joined(&["mutants", "::skip"]).as_str())
+        .count()
 }
 
 /// The `clippy.toml` of the repository and of each crate that has its own
@@ -388,6 +404,7 @@ pub fn found() -> Found {
             test_modules_elsewhere(&text),
             &file,
         );
+        add(&mut found, BUDGET[9].0, mutants_skipped(&text), &file);
     }
     // Counted even when there are none, so the kind is known to be scanned
     let files = test_folder_files();
@@ -412,7 +429,6 @@ pub fn found() -> Found {
         duplicates.len(),
         &duplicates.join(", "),
     );
-    // Counted even when there are none, so the kind is known to be scanned
     let mutants = std::fs::read_to_string(root().join(".cargo/mutants.toml")).unwrap();
     let left_out = mutants_left_out(&mutants);
     add(
@@ -421,6 +437,8 @@ pub fn found() -> Found {
         left_out.len(),
         &format!(".cargo/mutants.toml: {}", left_out.join(", ")),
     );
+    // Counted even when there are none, so the kind is known to be scanned
+    add(&mut found, BUDGET[9].0, 0, "");
     let rustfmt = std::fs::read_to_string(root().join("rustfmt.toml")).unwrap();
     for key in ["ignore", "disable_all_formatting"] {
         let set = rustfmt.lines().any(|line| {
@@ -619,6 +637,26 @@ mod tests {
             mutants_left_out("exclude_re = ['a',\n  'b',\n]\n"),
             vec!["'a'".to_string(), "'b'".to_string()]
         );
+        // Several on one line of the list, and whole files left out
+        assert_eq!(
+            mutants_left_out(
+                "exclude_globs = [\n  'src/a/**', \"src/b.rs\",\n]\nexclude_re = ['c']\n"
+            ),
+            vec![
+                "'c'".to_string(),
+                "'src/a/**'".to_string(),
+                "\"src/b.rs\"".to_string()
+            ]
+        );
+        assert_eq!(
+            mutants_skipped(&joined(&[
+                "#[mutants::",
+                "skip]fn a(){}#[cfg_attr(test,mutants::",
+                "skip)]fn b(){}"
+            ])),
+            2
+        );
+        assert_eq!(mutants_skipped("fn mutants_skipped(){}"), 0);
     }
 
     #[test]
