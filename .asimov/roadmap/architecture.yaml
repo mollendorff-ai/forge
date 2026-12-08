@@ -11,6 +11,24 @@ previous: {}
 
 backlog: []
 done:
+  - id: A-STUDIO-NEW-MODEL
+    title: "Pages 06 and 15 and ADR-087 name studio/newmodel.js"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.44: F-STUDIO-NEW-MODEL added studio/newmodel.js, which no architecture page names"
+    acceptance: "Page 06's diagram and ADR-087's Views row name it; page 15's Studio path has a step for it; the diagram renders"
+    model: "Sonnet 5.5, low: names read in the code"
+    built: "2026-12-08: newmodel.js is among the Views of page 06's diagram and ADR-087's table (a new model's first line, app.js opening it), and page 15's Studio path has a step, Starts a model of their own, pointing to studio/README.md until the guide has it (M-STUDIO-NEW-MODEL, filed for the manual lane)"
+  - id: A-ANALYSIS-RC44
+    title: "Page 09 says what rc.44 changed in goal-seek, simulate and bootstrap"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.44: goal-seek and break-even keep to the bounds they are given (E-GOAL-SEEK-KEEPS-ITS-BOUNDS), forge simulate refuses a model with nothing to simulate or report, and bootstrap's percentile interpolates; page 09 says none of it"
+    acceptance: "Page 09's rows and simulation notes say each, naming the code"
+    model: "Haiku 5.5, low: three rows"
+    built: "2026-12-08: page 09's goal-seek row says an end given stays, an end not given widens (expand_search_range_quiet), no crossing is refused with each end's output (no_crossing), and a formula as the input is refused; the simulation's notes say nothing to simulate is refused (something_to_simulate); the bootstrap row says its percentile interpolates (percentile_sorted)"
+  - id: A-ADR-NOTES-RC44
+    title: "ADR-020 and ADR-039 carry notes on what rc.44 changed"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.44: ADR-020 is Implemented and lists switch and compound options, now refused; ADR-039 maps MC.Lognormal(mean, sd) to rlnorm(meanlog, sdlog), the mix-up rc.44 documented"
+    acceptance: "Each ADR has a dated note at its top saying what holds now"
+    model: "Haiku 5.5, low: two notes"
+    built: "2026-12-08: ADR-020's status has a note that switch and compound are refused since rc.44, with the figure and the two items; ADR-039 has a note on MC.Lognormal's parameters with the conversion (rlnorm(n, 4.6, 0.47) is MC.Lognormal(111.1, 55.24)), and its mapping line points to it"
   - id: A-LIMITS-STACK-PAGES
     title: "Pages 12 and 13 say a decision tree's walks keep a stack of their own"
     why: "Found 2026-12-07 by the engine lane (E-DEEP-TREE-STACK): the decision tree's rollback, optimal path, outcomes and cycle check, and the Bayesian network's cycle check and order, are loops with a stack of their own, not recursion; a chain of 100,000 decision nodes, or of network nodes for the check and the order, is walked on a thread of 2 MiB (a test each). Still said as open: 13-LIMITS.md (the forge decision-tree and forge bayesian rows, the paragraph on what ends a request, and the gap row filed as E-DEEP-TREE-STACK), 12-SECURITY.md (the threat row 'A decision tree whose nodes chain deep enough to overflow the stack' and the gap row); 16-RISKS.md's row moved to Closed in the same change, which risks.rs required"

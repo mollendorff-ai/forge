@@ -154,7 +154,7 @@ flowchart TB
     subgraph pageb["Studio page [Container: HTML, JavaScript modules]"]
         app["<b>Page</b><br/>[Component: studio/app.js, index.html]<br/>the six views' routing and layout,<br/>the YAML editor, storage, events"]:::component
         state["<b>State</b><br/>[Component: studio/state.js]<br/>the page's state and what every view<br/>reads of it; the function list, the templates"]:::component
-        views["<b>Views</b><br/>[Component: answer.js, cards.js, edit.js, chance.js,<br/>grid.js, analyze.js]<br/>the answer card, the Model view's cards,<br/>a formula edited, an element added or deleted,<br/>a chance asked of a result, the grid, the Analyze view"]:::component
+        views["<b>Views</b><br/>[Component: answer.js, cards.js, edit.js, chance.js,<br/>newmodel.js, grid.js, analyze.js]<br/>the answer card, the Model view's cards,<br/>a formula edited, an element added or deleted,<br/>a chance asked of a result, a new model's first line,<br/>the grid, the Analyze view"]:::component
         cards["<b>Cards</b><br/>[Component: uncertain.js, games.js, gameedit.js, analyses.js,<br/>bayesscenario.js, insights.js, decision.js, drivers.js, templates.js]<br/>draw a tool's answer; call Forge through<br/>the call the page passes them"]:::component
         tools["<b>Tools view</b><br/>[Component: studio/tools.js]<br/>the MCP tools on the open files"]:::component
         link["<b>Links</b><br/>[Component: studio/link.js]<br/>a model after the # (ADR-080)"]:::component

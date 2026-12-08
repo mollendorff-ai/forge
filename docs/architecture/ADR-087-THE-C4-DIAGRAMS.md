@@ -120,7 +120,7 @@ Studio page:
 | --- | --- | --- |
 | Page | `studio/app.js`, `studio/index.html` | The six views' routing and layout (Model, Analyze, Tools, Files, the grid, the YAML editor), storage and events |
 | State | `studio/state.js` | The page's state and what every view reads of it: a name's group and leaf, a value as Forge answered it, the function list and the templates |
-| Views | `answer.js`, `cards.js`, `edit.js`, `chance.js`, `grid.js`, `analyze.js` | The answer card (ADR-077's addendum), the Model view's cards, a formula edited and an element added or deleted (Forge's `edit`), a chance asked of a result (`add_threshold`, then `simulate`), the grid, the Analyze view |
+| Views | `answer.js`, `cards.js`, `edit.js`, `chance.js`, `newmodel.js`, `grid.js`, `analyze.js` | The answer card (ADR-077's addendum), the Model view's cards, a formula edited and an element added or deleted (Forge's `edit`), a chance asked of a result (`add_threshold`, then `simulate`), a new model's first line (a group and one input, since `edit` cannot add to an empty model; `app.js` opens it), the grid, the Analyze view |
 | Forge client | `studio/forge.js` | The page's only way to a number: one promise per call to the worker |
 | Cards | `uncertain.js`, `games.js`, `gameedit.js`, `analyses.js`, `bayesscenario.js`, `insights.js`, `decision.js`, `drivers.js`, `templates.js` | Draw a tool's answer; call Forge through the `call` the page passes them (of the page's modules, only `app.js`, `state.js`, `edit.js`, `chance.js` and `analyze.js` import `forge.js`; `app.js`, `edit.js` and `chance.js` send the edits) |
 | Tools view | `studio/tools.js` | The MCP tools, run on the open files with the same arguments |

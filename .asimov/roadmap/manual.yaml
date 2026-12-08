@@ -120,6 +120,11 @@ backlog:
     acceptance: "Both pages say what the commands do. A test holds each claim: the forge insights --help line on whole-number sweeps is checked by an in-process test that sweeps examples/capex-plan/capex.yaml's life (8, in steps of 0.4) and one with a span of ten or more (whole numbers); each sentence of FEATURES.md's variance section that names a figure or a list (n/m, not_compared, variance_pct, at least) is run in validation/repo as guide.rs runs the guide's commands, or quoted in a test of the command"
     model: "Haiku 5.5, low"
 
+  - id: M-STUDIO-NEW-MODEL
+    title: "The guide's Studio page says how to start a model of one's own"
+    why: "Found 2026-12-08 by the architecture lane reading 10.0.0-rc.44: Studio's New model, on the welcome card and on Files (F-STUDIO-NEW-MODEL, studio/newmodel.js), asks a group and a first input and opens a model of that one line with Add open on the group. docs/guide/studio.md does not name it; only studio/README.md does, and page 15's Studio path points there for now"
+    acceptance: "docs/guide/studio.md shows New model and what to do next (Add, a formula); page 15's row links to it"
+    model: "Sonnet 5.5, low: one section of the guide"
 done:
   - id: M-GAME-TEMPLATE-POINTERS
     title: "The pages and the errors about a game send a reader to forge templates and the matching example"
