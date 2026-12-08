@@ -51,6 +51,13 @@ backlog:
     how: "A section 'Auditing', after 'What CI checks', with these points, reworded as the page is written. (1) Which source decides: where engines differ, Excel decides; but Excel's documentation is not always Excel. Microsoft's XIRR page says a date before the first is #NUM!, and Excel (iOS, measured 2026-11-19, the comment in src/core/array_calculator/evaluator/financial/dated.rs) calculates it. Write the cases from the definition first, then read the code's tests and comments for a measured Excel answer before filing; where the page and a measurement differ, the measurement decides, and where neither exists, ask the maintainer for Excel. (2) Gnumeric 1.12 is no judge for ^ (it groups right to left) nor for a date's time of day in XNPV and XIRR (it keeps it); Ubuntu's LibreOffice 24.2 has no XLOOKUP, XMATCH, LET or the array functions, so use the backports' release. (3) Audit the released binary, not main: gh release download uses GraphQL and is refused; take the asset with gh api repos/{o}/{r}/releases/tags/<tag> for its id, then gh api -H 'Accept: application/octet-stream' repos/{o}/{r}/releases/assets/<id>, and check it against checksums.txt. (4) A check can hold nothing: count what a spec runner loaded before trusting its green (three R spec files loaded 0 tests, E-R-SPECS-THAT-RUN-NOTHING). (5) A finding names its kind (a wrong answer given in silence, a refusal of a valid input, a message), its input word for word, Forge's answer, the right answer and its source, and the test that will hold it; it goes at the end of the owning lane's backlog. (6) cargo-mutants: the measures and the two-stage run of AU-MUTANTS-FIRST-MODULE"
     acceptance: "The section is in docs/SESSIONS.md, and its points agree with .asimov/roadmap/audit.yaml"
     model: "Sonnet 5.5, low: a page section from a written list"
+
+  - id: R-RELEASE-TYPED-ARGS
+    title: "Release the fix of typed TRUE and numeric text in value lists"
+    why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): a wrong answer against Excel, fixed (NPV(0.1, -1000, TRUE, 500, \"700\") gave -495.87 where Excel gives -54.50; SUM(1, TRUE, \"5\") 1 where Excel gives 7). AGENTS.md: a fix for a wrong answer is released at once"
+    how: "docs/MAINTAINING.md, once the engine lane's pull request has merged (changelog.d/20261208_engine_typed_logical_args.md)"
+    acceptance: "The next release candidate carries it"
+    model: "Sonnet 5.5, low: a release by the book"
 done:
   - id: R-BLIND-TESTS
     title: "Before a change in behaviour merges, a fresh agent writes its cases from the item and --help alone, and the author may not change their figures"

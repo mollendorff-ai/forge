@@ -41,7 +41,6 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | --- | --- | --- | --- |
 | `TRUE` or `FALSE` compared with a number with `<` or `>` is taken as a number | `TRUE>100` is 0 in Forge and 1 in Gnumeric, by Excel's order of types, and the workbook `forge export` writes says 1 | engine, E-LOGICAL-ABOVE-NUMBERS | 2026-12-08 |
 | `XMATCH` and `XLOOKUP`'s next smaller or larger read `TRUE` as 1 | `XMATCH(1.5, {TRUE, 0.5}, -1)` is 1 where Excel's is 2, under either of its readings of a logical | engine, E-XMATCH-LOGICAL-AS-NUMBER | 2026-12-08 |
-| `TRUE` and numeric text typed as an argument are dropped | `NPV(0.1, -1000, TRUE, 500, "700")` is -495.87 where Excel's is -54.50 | engine, E-TYPED-LOGICAL-AND-TEXT-ARGS | 2026-12-08 |
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-08 |
 | A range's booleans and numeric text are counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `true, false, true` is 2 in Forge and 0 in Excel | engine, E-RANGE-BOOLEANS-AND-TEXT | 2026-12-08 |
 | A row formula that gives text in some rows turns its numbers into text, and an empty input into an empty text | `COUNT`, `MATCH`, `AVERAGE` and `SUMPRODUCT` over the column differ from Excel's | engine, E-MIXED-FORMULA-COLUMN | 2026-12-08 |
@@ -103,6 +102,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| `TRUE` and numeric text typed as an argument were dropped: `NPV(0.1, -1000, TRUE, 500, "700")` was -495.87 where Excel's is -54.50 | 2026-12-08, E-TYPED-LOGICAL-AND-TEXT-ARGS: a logical value or a number in text typed into a value list counts, as in Excel. Those in a column or an array, which Excel leaves out, are still counted: E-RANGE-BOOLEANS-AND-TEXT |
 | `forge serve`'s five endpoints of their own answered a failure as 200 with `success: true`, and a body with no `Content-Type` as a plain-text 415 | 2026-12-08, F-REST-FAILURES-LOOK-LIKE-SUCCESS: 422 `{success: false, error}` with the MCP tool's message, and the body read as the tools' endpoints read it (ADR-081, addendum of 2026-12-08) |
 | A tracked file `json` at the root is a debug print committed by mistake | 2026-12-08, E-STRAY-JSON-FILE: the release lane removed it |
 | A decision tree's `--vary` did not say the node's other branches share what the varied one leaves | 2026-12-08, F-TREE-VARY-REST: the printed line names the rest, and `forge_decision_tree`'s description says so |

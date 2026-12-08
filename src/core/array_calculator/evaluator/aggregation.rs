@@ -70,6 +70,10 @@ pub fn try_evaluate(
                     Value::Number(_) => count += 1,
                     // A date counts as the number it is (ADR-054)
                     Value::Text(text) if super::date_serial(&text).is_some() => count += 1,
+                    // TRUE and "5" typed into the list count (E-TYPED-LOGICAL-AND-TEXT-ARGS)
+                    other if super::typed::is_typed(arg) => {
+                        count += usize::from(super::typed::typed_number(&other).is_some());
+                    },
                     _ => {},
                 }
             }

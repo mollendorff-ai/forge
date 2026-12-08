@@ -23,6 +23,7 @@ mod serial;
 mod statistical;
 pub(crate) mod text;
 mod trig;
+mod typed;
 mod values;
 pub(crate) mod wildcard;
 pub use scope::{evaluate_without_row, Aliases};
@@ -692,7 +693,19 @@ pub(crate) fn collect_numbers_and_dates(
                     } else {
                         plain = true;
                     }
+                } else if let Some(n) = typed::is_typed(arg)
+                    .then(|| typed::typed_number(&val))
+                    .flatten()
+                {
+                    // Text typed into the list is its number: SUM(1, "5")
+                    values.push(n);
+                    plain = true;
                 }
+            },
+            // TRUE typed into the list is 1 (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
+            Value::Boolean(_) if typed::is_typed(arg) => {
+                values.extend(typed::typed_number(&val));
+                plain = true;
             },
             _ => {},
         }
