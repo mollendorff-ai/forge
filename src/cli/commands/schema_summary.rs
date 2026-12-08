@@ -111,7 +111,141 @@ pub fn summarize(schema: &Value) -> String {
         lines.push(FORMULAS.to_string());
     }
     lines.push(String::new());
+    lines.push(
+        "One section's keys and theirs, described: forge schema --summary <section> (forge_schema with section)"
+            .to_string(),
+    );
+    lines.push(String::new());
     lines.join("\n")
+}
+
+/// How deep a section's view goes: its keys, and two levels of keys below.
+const DEEPEST: usize = 3;
+
+/// What `node` names through its `$ref`, or itself.
+fn resolved<'a>(schema: &'a Value, node: &'a Value) -> &'a Value {
+    node["$ref"]
+        .as_str()
+        .and_then(|r| r.strip_prefix("#/definitions/"))
+        .map_or(node, |name| &schema["definitions"][name])
+}
+
+/// A description in full, on one line, or the one its `$ref` names.
+fn said(schema: &Value, node: &Value) -> String {
+    node["description"]
+        .as_str()
+        .or_else(|| resolved(schema, node)["description"].as_str())
+        .unwrap_or_default()
+        .trim_end_matches('.')
+        .to_string()
+}
+
+/// The names a value may take, when the schema lists them.
+fn choices(node: &Value) -> Option<String> {
+    let names: Vec<&str> = node["enum"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    Some(format!("one of {}", names.join(", ")))
+}
+
+/// The view of one node: the forms of an `anyOf` whose forms have keys, the
+/// keys of an object (the required ones first, marked `*`), or what each
+/// entry of a map holds. `depth` counts the levels of keys above it.
+fn view(schema: &Value, node: &Value, indent: usize, depth: usize, lines: &mut Vec<String>) {
+    let node = resolved(schema, node);
+    let pad = " ".repeat(indent);
+    if let Some(forms) = node["anyOf"].as_array() {
+        if forms
+            .iter()
+            .any(|f| resolved(schema, f)["properties"].is_object())
+        {
+            for form in forms {
+                let form = resolved(schema, form);
+                let text = choices(form).unwrap_or_else(|| said(schema, form));
+                let text = if text.is_empty() {
+                    "or a mapping:".to_string()
+                } else {
+                    text
+                };
+                lines.push(format!("{pad}- {text}"));
+                view(schema, form, indent + 2, depth, lines);
+            }
+        }
+        return;
+    }
+    if let Some(properties) = node["properties"].as_object() {
+        if depth >= DEEPEST {
+            return;
+        }
+        let required = |key: &str| {
+            node["required"]
+                .as_array()
+                .is_some_and(|r| r.iter().any(|n| n == key))
+        };
+        let (first, rest): (Vec<_>, Vec<_>) = properties.iter().partition(|(k, _)| required(k));
+        for (key, value) in first.into_iter().chain(rest) {
+            let star = if required(key) { "*" } else { "" };
+            let text = [Some(said(schema, value)), choices(resolved(schema, value))]
+                .into_iter()
+                .flatten()
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join("; ");
+            let colon = if text.is_empty() {
+                String::new()
+            } else {
+                format!(": {text}")
+            };
+            lines.push(format!("{pad}{key}{star}{colon}"));
+            view(schema, value, indent + 2, depth + 1, lines);
+        }
+        return;
+    }
+    for (field, word) in [
+        ("additionalProperties", "each entry, by a name of your own:"),
+        ("items", "each item:"),
+    ] {
+        let before = lines.len();
+        if node[field].is_object() {
+            view(schema, &node[field], indent + 2, depth, lines);
+        }
+        if lines.len() > before {
+            lines.insert(before, format!("{pad}{word}"));
+        }
+    }
+}
+
+/// What a section's keys alone do not say: the forms a game takes, each
+/// with the template that writes one.
+const NOTES: [(&str, &str); 1] = [(
+    "games",
+    "Its forms, each a block to copy from forge templates <name> (forge_templates):
+  two players: game_of_two; payoffs nested one level per player, a cell a list of payoffs
+  many players alike: game_of_many; symmetric: true, one payoff for each strategy over <game>.others.<strategy>
+  a tournament: tournament; an entry of its own beside the game, whose round: names it; that game
+    is symmetric: true, with two strategies, the cooperative one first
+  a population: dynamics; a symmetric game with dynamics:",
+)];
+
+/// One section of a format's schema, its keys and theirs, or `None` when
+/// the format has no such section.
+#[must_use]
+pub fn summarize_section(schema: &Value, name: &str) -> Option<String> {
+    let node = schema["properties"].get(name)?;
+    let mut lines = vec![format!("{name}: {}", said(schema, node))];
+    let more = said(schema, resolved(schema, node));
+    if !more.is_empty() && more != lines[0][name.len() + 2..] {
+        lines.push(format!("  {more}"));
+    }
+    view(schema, node, 2, 0, &mut lines);
+    for (_, note) in NOTES.iter().filter(|(section, _)| *section == name) {
+        lines.push(String::new());
+        lines.push((*note).to_string());
+    }
+    lines.push(String::new());
+    Some(lines.join("\n"))
 }
 
 #[cfg(test)]
@@ -152,11 +286,11 @@ mod tests {
 
     #[test]
     fn the_summary_of_the_newest_format_is_short_and_says_what_each_section_takes() {
-        let summary = schema_summary_core(None).unwrap_or_default();
+        let summary = schema_summary_core(None, None).unwrap_or_default();
         assert!(summary.len() < 4096, "{} bytes\n{summary}", summary.len());
         assert_eq!(
             summary,
-            schema_summary_core(Some("5.7.0")).unwrap_or_default()
+            schema_summary_core(Some("5.7.0"), None).unwrap_or_default()
         );
         assert!(summary.starts_with("Model format 5.7.0: "), "{summary}");
         for line in [
@@ -174,10 +308,10 @@ mod tests {
     #[test]
     fn the_first_formats_have_no_formula_forms_and_a_date_needs_5_4() {
         for version in ["v1", "v5"] {
-            let summary = schema_summary_core(Some(version)).unwrap_or_default();
+            let summary = schema_summary_core(Some(version), None).unwrap_or_default();
             assert!(!summary.contains("A formula is written"), "{summary}");
         }
-        let v1 = schema_summary_core(Some("v1")).unwrap_or_default();
+        let v1 = schema_summary_core(Some("v1"), None).unwrap_or_default();
         assert!(v1.starts_with("Model format 1.0.0: "), "{v1}");
         for (version, date) in [
             ("v5.1", false),
@@ -185,7 +319,7 @@ mod tests {
             ("v5.4", true),
             ("v5.7", true),
         ] {
-            let summary = schema_summary_core(Some(version)).unwrap_or_default();
+            let summary = schema_summary_core(Some(version), None).unwrap_or_default();
             assert!(
                 summary.contains("A formula is written two ways:"),
                 "{version}"
@@ -193,7 +327,7 @@ mod tests {
             assert_eq!(summary.contains("(a number or a date)"), date, "{version}");
             assert_eq!(summary.contains("(a number)"), !date, "{version}");
         }
-        assert!(schema_summary_core(Some("v9")).is_err());
+        assert!(schema_summary_core(Some("v9"), None).is_err());
     }
 
     #[test]
@@ -220,7 +354,8 @@ mod tests {
              \n\
              d: \n  keys: p*\n\
              \n\
-             e: \n"
+             e: \n\n\
+             One section's keys and theirs, described: forge schema --summary <section> (forge_schema with section)\n"
         );
         assert_eq!(first_sentence("Ends here."), "Ends here");
         let long = "word ".repeat(30);
@@ -230,6 +365,95 @@ mod tests {
         assert_eq!(
             first_sentence(&"x".repeat(LONGEST + 1)),
             format!("{}...", "x".repeat(LONGEST))
+        );
+    }
+
+    #[test]
+    fn each_section_of_each_format_has_a_view_and_games_shows_every_form() {
+        for version in FORMATS {
+            let schema = schema_of(version);
+            for name in schema["properties"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, _)| k)
+            {
+                let view = summarize_section(&schema, name).unwrap_or_default();
+                assert!(
+                    view.starts_with(&format!("{name}: ")),
+                    "{version} {name}\n{view}"
+                );
+            }
+            assert_eq!(summarize_section(&schema, "nope"), None);
+        }
+        let games = schema_summary_core(None, Some("games")).unwrap_or_default();
+        for line in [
+            "\n      payoffs*: The first player's strategy",
+            "<game>.others.<strategy>",
+            "\n      dynamics: In a symmetric game",
+            "\n        generations*: How many times",
+            "\n        start*: Every strategy's share",
+            "\n        baseline: Added to every payoff",
+            "\n      tournament*\n        players*: ",
+            "\n            - or a mapping:\n              plays*: one of always_cooperate,",
+            "\n        round*: A symmetric game",
+            "\n        continuation: Instead of rounds",
+            "\n        self_play: Whether",
+            "\n  many players alike: game_of_many;",
+            "\n  a tournament: tournament;",
+            "\n  a population: dynamics;",
+        ] {
+            assert!(games.contains(line), "{line}\n{games}");
+        }
+        assert!(games.len() < 4096, "{} bytes", games.len());
+        let plain = schema_summary_core(None, None).unwrap_or_default();
+        assert!(plain.ends_with("(forge_schema with section)\n"), "{plain}");
+        assert!(!plain.contains("game_of_many"), "{plain}");
+    }
+
+    #[test]
+    fn a_section_is_read_as_a_format_when_it_names_one_and_refused_when_unknown() {
+        assert_eq!(
+            schema_summary_core(None, Some("v5.5")).unwrap_or_default(),
+            schema_summary_core(Some("v5.5"), None).unwrap_or_default()
+        );
+        let err = schema_summary_core(Some("v5.4"), Some("games"))
+            .map_err(|e| e.to_string())
+            .err()
+            .unwrap_or_default();
+        assert!(err.contains("This format has no section 'games'"), "{err}");
+        assert!(err.contains("_forge_version, _includes"), "{err}");
+        assert!(!err.contains("expect"), "{err}");
+        assert!(schema_summary_core(Some("v9"), Some("games")).is_err());
+    }
+
+    #[test]
+    fn a_made_up_section_shows_forms_names_items_and_stops_three_levels_down() {
+        let schema = json!({
+            "properties": {
+                "s": {"description": "Own.", "$ref": "#/definitions/S"},
+                "t": {"description": "Same", "$ref": "#/definitions/T"}
+            },
+            "definitions": {
+                "S": {"description": "Defined", "additionalProperties": {"anyOf": [
+                    {"enum": ["x", "y"]},
+                    {"properties": {"k": {"enum": ["p"]}}, "required": ["k"]},
+                    {"$ref": "#/definitions/L"}
+                ]}},
+                "L": {"description": "Deep", "properties": {"a": {"properties": {"b": {
+                    "properties": {"c": {"properties": {"d": {}}}}}}}}},
+                "T": {"description": "Same", "items": {"anyOf": [{"type": "number"}]},
+                      "additionalProperties": {"type": "number"}}
+            }
+        });
+        assert_eq!(
+            summarize_section(&schema, "s").unwrap_or_default(),
+            "s: Own\n  Defined\n  each entry, by a name of your own:\n    - one of x, y\n    \
+             - or a mapping:\n      k*: one of p\n    - Deep\n      a\n        b\n          c\n"
+        );
+        assert_eq!(
+            summarize_section(&schema, "t").unwrap_or_default(),
+            "t: Same\n"
         );
     }
 

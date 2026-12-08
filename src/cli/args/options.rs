@@ -517,9 +517,10 @@ pub struct SchemaArgs {
     #[arg(short, long)]
     pub list: bool,
 
-    /// Print each section of the format, its keys and one line on it (about 2 KB, not the whole schema)
-    #[arg(long, conflicts_with = "list")]
-    pub summary: bool,
+    /// Print each section of the format, its keys and one line on it (about 2 KB, not the whole
+    /// schema); with a section (--summary games), that section's keys and theirs, each described
+    #[arg(long, conflicts_with = "list", value_name = "SECTION")]
+    pub summary: Option<Option<String>>,
 }
 
 #[derive(Args)]

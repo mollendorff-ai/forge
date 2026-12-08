@@ -14,12 +14,12 @@ use crate::cli::{examples_core, functions_core, schema_core, schema_summary_core
 impl ForgeMcpServer {
     #[tool(
         name = "forge_schema",
-        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. Later formats add a period column (5.2.0), an empty cell, null (5.3.0), a date scalar and format: beside unit: (5.4.0); with no summary, version omitted lists them."
+        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model; with section (games), that section's keys and theirs. Inputs are plain numbers (price: 16), formula scalars {formula: \"=...\"}, tables lists and row-formula strings. With no summary, version omitted lists the formats."
     )]
     pub(super) fn schema(Parameters(req): Parameters<SchemaRequest>) -> Result<String, String> {
         let version = req.version.as_deref();
         if req.summary {
-            schema_summary_core(version)
+            schema_summary_core(version, req.section.as_deref())
         } else {
             schema_core(version)
         }
@@ -69,6 +69,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5".into()),
             summary: false,
+            section: None,
         })));
         assert!(text.contains("$schema"));
     }
@@ -78,14 +79,33 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5.7".into()),
             summary: true,
+            section: None,
         })));
         assert!(text.starts_with("Model format 5.7.0: "), "{text}");
         assert!(text.len() < 4096);
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v99".into()),
             summary: true,
+            section: None,
         }))
         .is_err());
+    }
+
+    #[test]
+    fn test_call_schema_summary_of_a_section() {
+        let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: None,
+            summary: true,
+            section: Some("games".into()),
+        })));
+        assert!(text.starts_with("games: "), "{text}");
+        assert!(text.contains("game_of_many"), "{text}");
+        let err = ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: None,
+            summary: true,
+            section: Some("nope".into()),
+        }));
+        assert!(err.is_err_and(|e| e.contains("no section 'nope'")));
     }
 
     #[test]
@@ -93,6 +113,7 @@ mod tests {
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v1".into()),
             summary: false,
+            section: None,
         }))
         .is_ok());
     }
@@ -102,6 +123,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: None,
             summary: false,
+            section: None,
         })));
         assert!(text.contains("available_versions"));
     }
@@ -111,6 +133,7 @@ mod tests {
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v99".into()),
             summary: false,
+            section: None,
         }))
         .is_err());
     }
@@ -208,6 +231,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5.4".into()),
             summary: false,
+            section: None,
         })));
         let validator = jsonschema::validator_for(&json(&text)).unwrap();
         let plan = example("bagel", "bagel.yaml");
@@ -226,6 +250,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: None,
             summary: false,
+            section: None,
         })));
         let versions = json(&text)["available_versions"].clone();
         assert!(versions

@@ -1,6 +1,6 @@
 //! Schema command - display JSON schemas for Forge model formats
 
-use super::schema_summary::summarize;
+use super::schema_summary::{summarize, summarize_section};
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::error::{ForgeError, ForgeResult};
@@ -57,17 +57,42 @@ pub fn schema_core(version: Option<&str>) -> ForgeResult<String> {
     }
 }
 
-/// The short view of a model format (the newest without a version): each
-/// section of its schema, its keys and one line on it.
+/// The short view of a model format, or of one of its sections.
+///
+/// Without a version, the newest format. Without a section, each section of
+/// its schema, its keys and one line on it; with one, that section's keys and
+/// theirs, each with its description.
+///
+/// A section that is the name of a format is read as the format, so
+/// `forge schema --summary v5.5` gives the summary of 5.5.0.
 ///
 /// # Errors
 ///
-/// Returns an error if an unsupported schema version is requested.
-pub fn schema_summary_core(version: Option<&str>) -> ForgeResult<String> {
+/// Returns an error if an unsupported schema version is requested, or a
+/// section the format does not have.
+pub fn schema_summary_core(version: Option<&str>, section: Option<&str>) -> ForgeResult<String> {
     let newest = FORMATS[FORMATS.len() - 1].0;
+    let (version, section) = match section {
+        Some(s) if version.is_none() && schema_core(Some(s)).is_ok() => (Some(s), None),
+        _ => (version, section),
+    };
     let text = schema_core(Some(version.unwrap_or(newest)))?;
     let schema: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-    Ok(summarize(&schema))
+    let Some(section) = section else {
+        return Ok(summarize(&schema));
+    };
+    summarize_section(&schema, section).ok_or_else(|| {
+        let names: Vec<&str> = schema["properties"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(name, _)| name.as_str())
+            .collect();
+        ForgeError::Validation(format!(
+            "This format has no section '{section}'. Its sections: {}",
+            names.join(", ")
+        ))
+    })
 }
 
 /// Display JSON schema for Forge model formats.
@@ -79,10 +104,10 @@ pub fn schema(
     c: &mut Console<'_>,
     version: Option<&str>,
     list: bool,
-    summary: bool,
+    summary: Option<Option<&str>>,
 ) -> ForgeResult<()> {
-    if summary && !list {
-        outln!(c, "{}", schema_summary_core(version)?.trim_end());
+    if let Some(section) = summary.filter(|_| !list) {
+        outln!(c, "{}", schema_summary_core(version, section)?.trim_end());
         return Ok(());
     }
     let Some(version) = version.filter(|_| !list) else {
@@ -263,7 +288,7 @@ mod tests {
     #[test]
     fn the_list_names_every_format() {
         for (version, list) in [(None, false), (None, true), (Some("v1"), true)] {
-            let (result, printed) = capture(|c| schema(c, version, list, false));
+            let (result, printed) = capture(|c| schema(c, version, list, None));
             result.unwrap();
             assert!(
                 printed
@@ -304,7 +329,7 @@ mod tests {
         }
         for (names, expected) in formats {
             for name in names {
-                let (result, printed) = capture(|c| schema(c, Some(name), false, false));
+                let (result, printed) = capture(|c| schema(c, Some(name), false, None));
                 result.unwrap();
                 assert_eq!(printed.out, format!("{expected}\n"), "{name}");
             }
@@ -313,7 +338,7 @@ mod tests {
 
     #[test]
     fn an_unknown_format_is_refused_with_the_known_ones() {
-        let (result, printed) = capture(|c| schema(c, Some("v9"), false, false));
+        let (result, printed) = capture(|c| schema(c, Some("v9"), false, None));
         let err = result.unwrap_err().to_string();
         assert!(err.contains("Unknown model format 'v9'"), "{err}");
         assert!(err.contains("'v5.7'"), "{err}");
@@ -326,7 +351,7 @@ mod tests {
 
     #[test]
     fn summary_prints_the_short_view_and_the_list_wins_over_it() {
-        let (result, printed) = capture(|c| schema(c, Some("v5.7"), false, true));
+        let (result, printed) = capture(|c| schema(c, Some("v5.7"), false, Some(None)));
         result.unwrap();
         assert!(
             printed.out.starts_with("Model format 5.7.0: "),
@@ -334,18 +359,36 @@ mod tests {
             printed.out
         );
         assert!(
-            printed.out.ends_with("(one string, applied to each row)\n"),
+            printed.out.ends_with("(forge_schema with section)\n"),
             "{}",
             printed.out
         );
-        let (none, newest) = capture(|c| schema(c, None, false, true));
+        let (none, newest) = capture(|c| schema(c, None, false, Some(None)));
         none.unwrap();
         assert_eq!(newest.out, printed.out);
-        let (listed, list) = capture(|c| schema(c, None, true, true));
+        let (listed, list) = capture(|c| schema(c, None, true, Some(None)));
         listed.unwrap();
         assert!(list.out.starts_with("Forge Model Formats"), "{}", list.out);
-        let (bad, _) = capture(|c| schema(c, Some("v9"), false, true));
+        let (bad, _) = capture(|c| schema(c, Some("v9"), false, Some(None)));
         assert!(bad.is_err());
+    }
+
+    #[test]
+    fn summary_takes_a_section_on_the_command_line() {
+        let (result, printed) =
+            capture(|c| crate::cli::run_from(["forge", "schema", "--summary", "games"], c));
+        assert_eq!(result, 0);
+        assert!(printed.out.starts_with("games: "), "{}", printed.out);
+        assert!(printed.out.contains("tournament*"), "{}", printed.out);
+        let (result, printed) =
+            capture(|c| crate::cli::run_from(["forge", "schema", "v5.4", "--summary", "games"], c));
+        assert_eq!(result, 1);
+        assert!(
+            printed.err.contains("no section 'games'"),
+            "{}",
+            printed.err
+        );
+        assert_eq!(printed.out, "");
     }
 
     #[test]
