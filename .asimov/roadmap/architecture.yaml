@@ -10,13 +10,18 @@ current: {}
 previous: {}
 
 backlog:
+
+  - id: A-TESTING-MUTANTS-JOB
+    title: "Page 07 names the Mutants on the diff job among the checks"
+    why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): ci.yml has a new job, Mutants on the diff, that runs scripts/mutants_on_diff.sh on each pull request and fails on a mutant no test catches on the lines it changes in src/. docs/architecture/07-TESTING-ARCHITECTURE.md lists CI's jobs and does not name it"
+    acceptance: "Page 07 says what the job checks, its two stages and .cargo/mutants.toml; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a paragraph"
   - id: A-CONTRIBUTING-LIBREOFFICE-COUNT
     title: "CONTRIBUTING.md gives the 193 cases LibreOffice judges"
     why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): validation/gnumeric/tests/functions/typed_arguments.yaml adds 9 cases judged by LibreOffice, so the suite has 193 (validation/gnumeric's doc_counts test holds README.md, VALIDATION.md and validation/gnumeric/README.md at 193); CONTRIBUTING.md's table of tools still says 184"
     how: "Write 193 in CONTRIBUTING.md (or no count, pointing at VALIDATION.md)"
     acceptance: "CONTRIBUTING.md agrees with VALIDATION.md"
     model: "Haiku 5.5, low: one number"
-
 done:
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
