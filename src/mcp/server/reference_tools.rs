@@ -14,11 +14,11 @@ use crate::cli::{examples_core, functions_core, schema_core, schema_summary_core
 impl ForgeMcpServer {
     #[tool(
         name = "forge_schema",
-        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model; with section (games), that section's keys and theirs. Inputs are plain numbers (price: 16), formula scalars {formula: \"=...\"}, tables lists and row-formula strings. With no summary, version omitted lists the formats."
+        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model; with section (games), that section's keys and theirs. New models: _forge_version \"5.1.0\" (5.5.0 for games); inputs plain numbers, formula scalars {formula: \"=...\"}. With no summary, version omitted lists the formats."
     )]
     pub(super) fn schema(Parameters(req): Parameters<SchemaRequest>) -> Result<String, String> {
         let version = req.version.as_deref();
-        if req.summary {
+        if req.summary || req.section.is_some() {
             schema_summary_core(version, req.section.as_deref())
         } else {
             schema_core(version)
@@ -106,6 +106,12 @@ mod tests {
             section: Some("nope".into()),
         }));
         assert!(err.is_err_and(|e| e.contains("no section 'nope'")));
+        let implied = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: None,
+            summary: false,
+            section: Some("decision".into()),
+        })));
+        assert!(implied.starts_with("decision: "), "{implied}");
     }
 
     #[test]

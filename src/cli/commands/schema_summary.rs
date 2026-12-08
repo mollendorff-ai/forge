@@ -136,6 +136,9 @@ fn said(schema: &Value, node: &Value) -> String {
         .as_str()
         .or_else(|| resolved(schema, node)["description"].as_str())
         .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
         .trim_end_matches('.')
         .to_string()
 }
@@ -154,6 +157,11 @@ fn choices(node: &Value) -> Option<String> {
 /// keys of an object (the required ones first, marked `*`), or what each
 /// entry of a map holds. `depth` counts the levels of keys above it.
 fn view(schema: &Value, node: &Value, indent: usize, depth: usize, lines: &mut Vec<String>) {
+    // a definition that names itself through forms, entries or items would
+    // otherwise be followed for ever: the indent grows on every step down
+    if indent > 4 * DEEPEST + 8 {
+        return;
+    }
     let node = resolved(schema, node);
     let pad = " ".repeat(indent);
     if let Some(forms) = node["anyOf"].as_array() {
@@ -425,6 +433,23 @@ mod tests {
         assert!(err.contains("_forge_version, _includes"), "{err}");
         assert!(!err.contains("expect"), "{err}");
         assert!(schema_summary_core(Some("v9"), Some("games")).is_err());
+        for word in ["v9", "5.8.0", "v5.8"] {
+            let err = schema_summary_core(None, Some(word))
+                .map_err(|e| e.to_string())
+                .err()
+                .unwrap_or_default();
+            assert!(
+                err.contains(&format!("Unknown model format '{word}'")),
+                "{err}"
+            );
+        }
+        for word in ["v", "v5..1", "va", ""] {
+            let err = schema_summary_core(None, Some(word))
+                .map_err(|e| e.to_string())
+                .err()
+                .unwrap_or_default();
+            assert!(err.contains("This format has no section"), "{word}: {err}");
+        }
     }
 
     #[test]
@@ -455,6 +480,17 @@ mod tests {
             summarize_section(&schema, "t").unwrap_or_default(),
             "t: Same\n"
         );
+    }
+
+    #[test]
+    fn a_definition_that_names_itself_ends_and_a_description_stays_on_one_line() {
+        let schema = json!({
+            "properties": {"n": {"description": "First.\n  Second.", "$ref": "#/definitions/N"}},
+            "definitions": {"N": {"items": {"$ref": "#/definitions/N"}}}
+        });
+        let view = summarize_section(&schema, "n").unwrap_or_default();
+        assert!(view.starts_with("n: First. Second\n"), "{view}");
+        assert_eq!(view.lines().count(), 1, "{view}");
     }
 
     /// The two forms the summary names are the ones the parser reads, in

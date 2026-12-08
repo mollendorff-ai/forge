@@ -73,7 +73,7 @@ pub fn schema_core(version: Option<&str>) -> ForgeResult<String> {
 pub fn schema_summary_core(version: Option<&str>, section: Option<&str>) -> ForgeResult<String> {
     let newest = FORMATS[FORMATS.len() - 1].0;
     let (version, section) = match section {
-        Some(s) if version.is_none() && schema_core(Some(s)).is_ok() => (Some(s), None),
+        Some(s) if version.is_none() && names_a_format(s) => (Some(s), None),
         _ => (version, section),
     };
     let text = schema_core(Some(version.unwrap_or(newest)))?;
@@ -93,6 +93,15 @@ pub fn schema_summary_core(version: Option<&str>, section: Option<&str>) -> Forg
             names.join(", ")
         ))
     })
+}
+
+/// Whether a word is written as a format is (`v5.5`, `5.5.0`), known or not.
+fn names_a_format(word: &str) -> bool {
+    let digits = word.strip_prefix('v').unwrap_or(word);
+    !digits.is_empty()
+        && digits
+            .split('.')
+            .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Display JSON schema for Forge model formats.
