@@ -113,6 +113,11 @@ backlog:
     why: "Found 2026-12-08 by the architecture lane reading 10.0.0-rc.44: Studio's New model, on the welcome card and on Files (F-STUDIO-NEW-MODEL, studio/newmodel.js), asks a group and a first input and opens a model of that one line with Add open on the group. docs/guide/studio.md does not name it; only studio/README.md does, and page 15's Studio path points there for now"
     acceptance: "docs/guide/studio.md shows New model and what to do next (Add, a formula); page 15's row links to it"
     model: "Sonnet 5.5, low: one section of the guide"
+  - id: M-MCP-TREE-VARY-REST
+    title: "docs/MCP.md's vary row says the node's other branches share the rest"
+    why: "Filed 2026-12-08 by F-TREE-VARY-REST (features): forge_decision_tree's description now ends 'vary: the chance at which each choice changes; the node's other branches share the rest', its JSON's vary carries others (the other branches, as node.branch), and forge decision-tree --vary prints 'Varying verdict.win (now 60.0%; verdict.lose is the rest):' (for more than two branches, 'the other branches share the rest'). docs/MCP.md's row for vary (line 398) says only 'the chance at which each choice changes'; no page quotes the Varying line"
+    acceptance: "docs/MCP.md's vary row says the other branches share the rest, and names others in the result"
+    model: "Sonnet 5.5, low: one row"
 done:
   - id: M-WEAK-SERVER-EXAMPLE
     title: "W5 with the MCP server alone on Haiku 5.5 again, once the decision-tree example says every choice is a decision node"
