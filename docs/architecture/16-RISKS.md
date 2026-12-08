@@ -31,7 +31,7 @@ Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again a
 | A break-even stops within 0.0001 of the output, not at the input's precision, and `forge insights` gives a step output's bisection midpoint | An acquisition's break-even of 49.61 where the root is 49.5845; a status said to reach 0 at 5% away where it does at 3.81% | engine, E-BREAK-EVEN-TOLERANCE, E-INSIGHTS-STEP-OUTPUTS | 2026-12-08 |
 | `forge variance` and `forge compare` leave out included scalars, and variance treats a budget of 0.0001 or less as zero | The one input that changed has no line; a small budget is n/m, and an alert at the threshold depends on binary noise | engine, E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD | 2026-12-08 |
 | A YAML file Forge writes leaves `yes`, `no`, `on` and `off` unquoted | YAML 1.1 readers (PyYAML) read the bagel's states as booleans | engine, E-YAML-OUTPUT-OLD-BOOLEANS | 2026-12-08 |
-| Messages that name the wrong thing or nothing | An empty column 'mixes' no kinds; a scalar with no value is an 'Unknown name'; a tornado end's error names neither input nor end; a scenario or `--vary` that names a formula replaces it in silence; `-0.0%`; `forge validate` on a file of games alone warns 'No tables or scalars found', as if it were empty | engine, E-EMPTY-COLUMN-MESSAGE, E-EMPTY-SCALAR-MESSAGE, E-ANALYSIS-MESSAGES-NAME-THE-PLACE, E-NEGATIVE-ZERO-AND-PRECISION; features, F-VALIDATE-GAMES-ONLY | 2026-12-08 |
+| Messages that name the wrong thing or nothing | An empty column 'mixes' no kinds; a scalar with no value is an 'Unknown name'; a tornado end's error names neither input nor end; a scenario or `--vary` that names a formula replaces it in silence; `-0.0%` | engine, E-EMPTY-COLUMN-MESSAGE, E-EMPTY-SCALAR-MESSAGE, E-ANALYSIS-MESSAGES-NAME-THE-PLACE, E-NEGATIVE-ZERO-AND-PRECISION | 2026-12-08 |
 
 ## Answers that differ from a spreadsheet
 
@@ -103,6 +103,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 | Risk | Closed |
 | --- | --- |
 | `TRUE` and numeric text typed as an argument were dropped: `NPV(0.1, -1000, TRUE, 500, "700")` was -495.87 where Excel's is -54.50 | 2026-12-08, E-TYPED-LOGICAL-AND-TEXT-ARGS: a logical value or a number in text typed into a value list counts, as in Excel. Those in a column or an array, which Excel leaves out, are still counted: E-RANGE-BOOLEANS-AND-TEXT |
+| `forge validate` on a file of games alone warned 'No tables or scalars found' and passed, a game that does not solve included | 2026-12-08, F-VALIDATE-GAMES-ONLY: games and a Bayesian network are a model to check, and the output names them |
 | `forge serve`'s five endpoints of their own answered a failure as 200 with `success: true`, and a body with no `Content-Type` as a plain-text 415 | 2026-12-08, F-REST-FAILURES-LOOK-LIKE-SUCCESS: 422 `{success: false, error}` with the MCP tool's message, and the body read as the tools' endpoints read it (ADR-081, addendum of 2026-12-08) |
 | A tracked file `json` at the root is a debug print committed by mistake | 2026-12-08, E-STRAY-JSON-FILE: the release lane removed it |
 | A decision tree's `--vary` did not say the node's other branches share what the varied one leaves | 2026-12-08, F-TREE-VARY-REST: the printed line names the rest, and `forge_decision_tree`'s description says so |
