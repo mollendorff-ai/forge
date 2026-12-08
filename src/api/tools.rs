@@ -13,12 +13,14 @@ use std::sync::Arc;
 
 use axum::{
     body::Bytes,
+    extract::{FromRequest, Request},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::post,
     Json, Router,
 };
 use rmcp::schemars::{self, JsonSchema};
+use serde::de::DeserializeOwned;
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
@@ -70,17 +72,9 @@ pub fn routes(server: &ForgeMcpServer) -> Router<Arc<AppState>> {
 /// tool's JSON; a body that is not JSON is 400, and a tool that fails, or
 /// arguments that are not its request, 422 with the tool's message
 async fn answer(server: Arc<ForgeMcpServer>, name: String, body: Bytes) -> Response {
-    // No body is no arguments, as for a tool that takes none
-    let arguments = if body.is_empty() {
-        Ok(json!({}))
-    } else {
-        serde_json::from_slice::<Value>(&body)
-    };
-    let Ok(arguments) = arguments else {
-        return failed(
-            StatusCode::BAD_REQUEST,
-            "The body is not JSON: send the tool's arguments as an object",
-        );
+    let arguments = match arguments(&body) {
+        Ok(arguments) => arguments,
+        Err(refused) => return refused.into_response(),
     };
     // A tool reads files and calculates: it runs off the server's threads
     let outcome = off_thread(Box::new(move || server.call(&name, arguments))).await;
@@ -92,6 +86,69 @@ async fn answer(server: Arc<ForgeMcpServer>, name: String, body: Bytes) -> Respo
         },
         Err(message) => failed(StatusCode::UNPROCESSABLE_ENTITY, &message),
     }
+}
+
+/// Why a body was refused: the status, and what `error` says
+struct Refusal(StatusCode, &'static str);
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        failed(self.0, self.1)
+    }
+}
+
+/// A body's JSON, whatever its `Content-Type` says.
+///
+/// `curl -d` sends `application/x-www-form-urlencoded`. No body is no
+/// arguments, as for a tool that takes none, and a body that is not JSON
+/// is 400.
+fn arguments(body: &Bytes) -> Result<Value, Refusal> {
+    if body.is_empty() {
+        return Ok(json!({}));
+    }
+    serde_json::from_slice(body).map_err(|_| {
+        Refusal(
+            StatusCode::BAD_REQUEST,
+            "The body is not JSON: send the tool's arguments as an object",
+        )
+    })
+}
+
+/// The request of an endpoint of its own, read as a tool's arguments are.
+///
+/// Validate, calculate, audit, export and import read their body with or
+/// without `Content-Type: application/json`, and refuse it as
+/// `{success: false, error}`: 400 when it is not JSON, 422 when it is not
+/// the request, with the message MCP gives for arguments that are not a
+/// tool's (ADR-081, addendum of 2026-12-08).
+pub struct Arguments<T>(pub T);
+
+impl<T: DeserializeOwned> FromRequest<Arc<AppState>> for Arguments<T> {
+    type Rejection = Response;
+
+    async fn from_request(request: Request, state: &Arc<AppState>) -> Result<Self, Response> {
+        let value = read(request, state).await?;
+        serde_json::from_value(value)
+            .map(Self)
+            .map_err(|e| invalid(&e))
+    }
+}
+
+/// A request's body as JSON: over 2 MB is axum's 413 (which the server
+/// answers as JSON), and the rest as [`arguments`]
+async fn read(request: Request, state: &Arc<AppState>) -> Result<Value, Response> {
+    let body = Bytes::from_request(request, state)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    arguments(&body).map_err(IntoResponse::into_response)
+}
+
+/// JSON that is not an endpoint's request: 422, as MCP says it
+fn invalid(error: &serde_json::Error) -> Response {
+    failed(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        &format!("Invalid parameters: {error}"),
+    )
 }
 
 /// Run `work` on a blocking thread. A panic there goes on as the same panic,
@@ -168,18 +225,21 @@ pub fn openapi(server: &ForgeMcpServer) -> Value {
         ),
     ];
     for (name, description, body) in own {
-        let mut operation = operation(name, description, body, &mut schemas, false);
-        // A refused write-up (ADR-085, addendum of 2026-12-05)
-        if name == "validate" || name == "calculate" {
-            operation["responses"]["422"] = failure("A write-up was refused: `error` says why");
-        }
+        let mut operation = operation(name, description, body, &mut schemas, true);
+        // The model could not be read or worked out (ADR-081, addendum of
+        // 2026-12-08), or a write-up was refused (ADR-085, addendum of 2026-12-05)
+        operation["responses"]["422"] = failure(if name == "validate" || name == "calculate" {
+            "The request is not the endpoint's, the model could not be read or worked out, or a write-up was refused: `error` says why, as the MCP tool does"
+        } else {
+            "The request is not the endpoint's, or the model could not be read or worked out: `error` says why, as the MCP tool does"
+        });
         paths.insert(format!("/api/v1/{name}"), json!({ "post": operation }));
     }
     for tool in served(server) {
         let description = tool.description.as_deref().unwrap_or_default();
         let name = tool.name.trim_start_matches("forge_");
         let body = Value::Object((*tool.input_schema).clone());
-        let operation = operation(name, description, body, &mut schemas, true);
+        let operation = operation(name, description, body, &mut schemas, false);
         paths.insert(path_of(&tool.name), json!({ "post": operation }));
     }
     fixed(&mut paths);
@@ -270,14 +330,14 @@ fn schema<T: JsonSchema>() -> Value {
 }
 
 /// An operation whose body is `body`: its `$defs` go into the document's
-/// schemas, and its references with them; a tool's endpoint fails with 400
-/// and 422 (`fails`), an endpoint of its own answers its failures in `data`
+/// schemas, and its references with them. Each fails with 400 and 422; the
+/// body of an endpoint of its own is `required`, a tool's may be left out
 fn operation(
     name: &str,
     description: &str,
     mut body: Value,
     schemas: &mut Map<String, Value>,
-    fails: bool,
+    required: bool,
 ) -> Value {
     let object = body
         .as_object_mut()
@@ -289,17 +349,16 @@ fn operation(
         schemas.insert(key.clone(), def.clone());
     }
     refer_to_components(&mut body);
-    let mut responses = json!({"200": answered("The answer, in `data`")});
-    if fails {
-        responses["400"] = failure("The body is not JSON");
-        responses["422"] =
-            failure("The arguments are not the tool's, or the tool failed: `error` says why");
-    }
+    let responses = json!({
+        "200": answered("The answer, in `data`"),
+        "400": failure("The body is not JSON"),
+        "422": failure("The arguments are not the tool's, or the tool failed: `error` says why"),
+    });
     json!({
         "operationId": name.replace('-', "_"),
         "description": description,
         "requestBody": {
-            "required": !fails,
+            "required": required,
             "content": {"application/json": {"schema": body}},
         },
         "responses": responses,
@@ -594,6 +653,91 @@ mod tests {
         assert!(body["data"]["categories"].is_array(), "{body}");
     }
 
+    /// The endpoints of their own fail as their tools do (ADR-081, addendum
+    /// of 2026-12-08): 422 with the message MCP's tool fails with, where
+    /// they answered 200 with `success: true` and a flag false
+    #[tokio::test]
+    async fn an_endpoint_of_its_own_fails_with_its_tools_message() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let server = ForgeMcpServer::new();
+        for (path, tool, body) in [
+            (
+                "validate",
+                "forge_validate",
+                json!({"file_path": "nowhere.yaml"}),
+            ),
+            (
+                "calculate",
+                "forge_calculate",
+                json!({"file_path": "nowhere.yaml"}),
+            ),
+            (
+                "audit",
+                "forge_audit",
+                json!({"file_path": "nowhere.yaml", "variable": "a.b"}),
+            ),
+            (
+                "export",
+                "forge_export",
+                json!({"yaml_path": "nowhere.yaml", "excel_path": "nowhere.xlsx"}),
+            ),
+            // `output_path` is not `excel_path`: no model is named
+            ("export", "forge_export", json!({"output_path": "x.xlsx"})),
+            (
+                "import",
+                "forge_import",
+                json!({"excel_path": "nowhere.xlsx", "yaml_path": "nowhere.yaml"}),
+            ),
+        ] {
+            let said = server.call(tool, body.clone()).expect_err("the tool fails");
+            let (status, answer) = send(
+                &router,
+                Method::POST,
+                &format!("/api/v1/{path}"),
+                &body.to_string(),
+            )
+            .await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{path}: {answer}");
+            assert_eq!(answer["success"], false, "{path}");
+            assert_eq!(answer["error"], said, "{path}");
+            assert!(answer["request_id"].is_string(), "{path}");
+        }
+    }
+
+    /// The endpoints of their own read their body as the tools' endpoints do:
+    /// with no `Content-Type`, as `curl -d` sends it; a body that is not JSON
+    /// is 400, and JSON that is not the request 422, each `{success: false}`
+    #[tokio::test]
+    async fn an_endpoint_of_its_own_reads_its_body_as_a_tools() {
+        let router = build_router(&ApiConfig::default()).expect("the default starts");
+        let starter = example("starter.yaml");
+        let plain = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/validate")
+            .header(header::HOST, "localhost")
+            .body(Body::from(json!({ "file_path": starter }).to_string()))
+            .expect("a request");
+        let response = router.clone().oneshot(plain).await.expect("an answer");
+        assert_eq!(response.status(), StatusCode::OK);
+        for path in OWN {
+            let path = format!("/api/v1/{path}");
+            let (status, answer) = send(&router, Method::POST, &path, "file_path: m.yaml").await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{path}");
+            assert_eq!(
+                answer["error"],
+                "The body is not JSON: send the tool's arguments as an object"
+            );
+            let (status, answer) = send(&router, Method::POST, &path, r#"{"content": 1}"#).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{path}");
+            assert!(
+                answer["error"]
+                    .as_str()
+                    .is_some_and(|e| e.starts_with("Invalid parameters: ")),
+                "{path}: {answer}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn the_token_and_the_root_hold_for_every_tool() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -709,13 +853,22 @@ mod tests {
             fields["variable"].is_object() && fields["file_path"].is_object(),
             "{fields}"
         );
-        assert!(audit["responses"].get("422").is_none());
-        for refuses in ["validate", "calculate"] {
-            let failure = &paths[&format!("/api/v1/{refuses}")]["post"]["responses"]["422"];
+        // Each fails as its tool does (ADR-081, addendum of 2026-12-08), and
+        // validate and calculate refuse a write-up too
+        for refuses in OWN {
+            let responses = &paths[&format!("/api/v1/{refuses}")]["post"]["responses"];
+            for status in ["400", "422"] {
+                assert_eq!(
+                    responses[status]["content"]["application/json"]["schema"]["$ref"],
+                    "#/components/schemas/Failure",
+                    "{refuses}"
+                );
+            }
+            let says = responses["422"]["description"].as_str().unwrap_or_default();
             assert_eq!(
-                failure["content"]["application/json"]["schema"]["$ref"],
-                "#/components/schemas/Failure",
-                "{refuses}"
+                says.contains("write-up"),
+                refuses == "validate" || refuses == "calculate",
+                "{refuses}: {says}"
             );
         }
         // Export takes the model inline, and says it answers it as base64

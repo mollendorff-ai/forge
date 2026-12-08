@@ -113,6 +113,11 @@ backlog:
     why: "Found 2026-12-08 by the architecture lane reading 10.0.0-rc.44: Studio's New model, on the welcome card and on Files (F-STUDIO-NEW-MODEL, studio/newmodel.js), asks a group and a first input and opens a model of that one line with Add open on the group. docs/guide/studio.md does not name it; only studio/README.md does, and page 15's Studio path points there for now"
     acceptance: "docs/guide/studio.md shows New model and what to do next (Add, a formula); page 15's row links to it"
     model: "Sonnet 5.5, low: one section of the guide"
+  - id: M-REST-FAILURES-422
+    title: "FEATURES.md says the five REST endpoints of their own fail with 422"
+    why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails (a missing file, a model that does not parse or calculate, an export with no model named) as 422 {success: false, request_id, error} with the MCP tool's message, such as 'Validation failed: ...'; a model that reads but does not pass is still 200 with valid: false. A body with no Content-Type is read as JSON. docs/FEATURES.md line 396 ('every answer is ... with HTTP 200, also when the model could not be read') and line 480 ('A model that cannot be read answers in the same shape with the operation's flag false') say the old contract"
+    acceptance: "FEATURES.md's REST section says 422 with error for a failure, and 200 with valid: false for a model that does not pass"
+    model: "Sonnet 5.5, low: two paragraphs"
 done:
   - id: M-WEAK-SERVER-EXAMPLE
     title: "W5 with the MCP server alone on Haiku 5.5 again, once the decision-tree example says every choice is a decision node"

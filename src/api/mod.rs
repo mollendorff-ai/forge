@@ -144,11 +144,10 @@ mod tests {
                 serde_json::json!({ "content": model, "includes": { "rates": "a: 1" } }),
             )
             .await;
-            assert_eq!(out["data"]["calculated"], false, "{out}");
-            assert!(out["data"]["message"]
+            assert_eq!(out["success"], false, "{out}");
+            assert!(out["error"]
                 .as_str()
-                .unwrap()
-                .contains("not allowed"));
+                .is_some_and(|e| e.contains("not allowed")));
         }
 
         #[tokio::test]
@@ -158,21 +157,19 @@ mod tests {
                 serde_json::json!({ "file_path": "a.yaml", "content": MODEL }),
             )
             .await;
-            assert_eq!(out["data"]["valid"], false);
-            assert!(out["data"]["message"]
+            assert_eq!(out["success"], false);
+            assert!(out["error"]
                 .as_str()
-                .unwrap()
-                .contains("not both"));
+                .is_some_and(|e| e.contains("not both")));
         }
 
         #[tokio::test]
         async fn test_neither_file_path_nor_content_is_an_error() {
             let out = post("/api/v1/validate", serde_json::json!({})).await;
-            assert_eq!(out["data"]["valid"], false);
-            assert!(out["data"]["message"]
+            assert_eq!(out["success"], false);
+            assert!(out["error"]
                 .as_str()
-                .unwrap()
-                .contains("required"));
+                .is_some_and(|e| e.contains("required")));
         }
     }
 
@@ -229,10 +226,11 @@ mod tests {
             (base, root, secret)
         }
 
-        fn says_outside(out: &serde_json::Value, field: &str) {
-            let message = out["data"]["message"].as_str().unwrap_or_default();
+        /// A refusal, `{success: false, error}`, that names the root
+        fn says_outside(out: &serde_json::Value) {
+            let message = out["error"].as_str().unwrap_or_default();
             assert!(message.contains("outside"), "{out}");
-            assert_eq!(out["data"][field], false, "{out}");
+            assert_eq!(out["success"], false, "{out}");
         }
 
         #[tokio::test]
@@ -261,7 +259,7 @@ mod tests {
                     serde_json::json!({"file_path": path}),
                 )
                 .await;
-                says_outside(&out, "valid");
+                says_outside(&out);
             }
         }
 
@@ -275,20 +273,14 @@ mod tests {
                 serde_json::json!({"file_path": path}),
             )
             .await;
-            says_outside(&out, "calculated");
+            says_outside(&out);
             let out = post(
                 &root,
                 "/api/v1/audit",
                 serde_json::json!({"file_path": path, "variable": "a.y"}),
             )
             .await;
-            assert!(
-                out["data"]["message"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .contains("outside"),
-                "{out}"
-            );
+            says_outside(&out);
         }
 
         #[tokio::test]
@@ -300,7 +292,7 @@ mod tests {
                 serde_json::json!({"yaml_path": "m.yaml", "excel_path": "out/x.xlsx"}),
             )
             .await;
-            says_outside(&out, "exported");
+            says_outside(&out);
             assert!(!secret.join("x.xlsx").exists());
 
             let out = post(
@@ -317,7 +309,7 @@ mod tests {
                 serde_json::json!({"excel_path": "m.xlsx", "yaml_path": "../secret/back.yaml"}),
             )
             .await;
-            says_outside(&out, "imported");
+            says_outside(&out);
             assert!(!secret.join("back.yaml").exists());
 
             // The model to export and the workbook to import are read inside too
@@ -327,14 +319,14 @@ mod tests {
                 serde_json::json!({"yaml_path": "../secret/s.yaml", "excel_path": "m.xlsx"}),
             )
             .await;
-            says_outside(&out, "exported");
+            says_outside(&out);
             let out = post(
                 &root,
                 "/api/v1/import",
                 serde_json::json!({"excel_path": "../secret/s.xlsx", "yaml_path": "back.yaml"}),
             )
             .await;
-            says_outside(&out, "imported");
+            says_outside(&out);
         }
 
         #[tokio::test]
