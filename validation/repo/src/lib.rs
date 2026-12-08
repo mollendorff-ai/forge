@@ -21,6 +21,7 @@ pub mod doc_counts;
 pub mod doc_examples;
 pub mod docs_index;
 pub mod function_cases;
+pub mod functions_page;
 pub mod guide;
 pub mod help_examples;
 pub mod install_script;
