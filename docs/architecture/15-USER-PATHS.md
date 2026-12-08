@@ -165,6 +165,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | The first visit keeps the page | Offline cache, GitHub Pages | `studio/sw.js`: every file at install, a new release whole when Studio is next opened | [studio.md](../guide/studio.md#keep-your-work), [studio/README.md](../../studio/README.md#a-link-that-carries-a-model) |
 | Opens a link | Studio page | `studio/link.js`: the fragment read whole or not at all; the query carries only `?example=` and `&model=` | [studio.md](../guide/studio.md#open-a-model), [write-ups.md](../guide/write-ups.md#a-link-to-the-model-in-studio) |
+| Starts a model of their own | Studio page, Forge worker | New model, on the welcome card and on Files: a group and its first input written as a file of three lines (`studio/newmodel.js`), which Forge reads like any other, then Add open on the group | [studio/README.md](../../studio/README.md) (no guide page yet, M-STUDIO-NEW-MODEL) |
 | Keeps the model | Studio's storage | `localStorage`, `app.js` alone ([06](06-INTERFACES.md#the-browser-forge-wasm-and-forge-studio)) | [studio.md](../guide/studio.md#keep-your-work) |
 | Calculates | Forge worker | `studio/forge.js`, `studio/worker.js`, `call` in `forge-wasm/src/lib.rs` on files in memory | [studio.md](../guide/studio.md#open-a-model) |
 | Changes a number | Studio page, Forge worker | `edit` then `calculate` (ADR-075); a change Forge refuses is shown in its words, the failed formula first, without the command line's wrapping (`studio/refusal.js`) | [studio.md](../guide/studio.md#change-a-number) |
