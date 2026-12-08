@@ -349,6 +349,24 @@ mod tests {
         assert!(crate::read(SKILL).contains("(references/yaml.md)"));
     }
 
+    /// The 2 KB summary does not show a tournament's keys, so the pages for
+    /// an agent send one writing a game to the section's own view, which
+    /// does (M-SCHEMA-SUMMARY-SECTION)
+    #[test]
+    fn the_pages_for_an_agent_send_a_game_to_its_sections_keys() {
+        assert!(
+            crate::read(YAML_REFERENCE).contains("Before a game, `forge schema --summary games`")
+        );
+        assert!(crate::read("docs/guide/ai.md").contains("`forge schema --summary games`"));
+        assert!(crate::read("docs/MCP.md").contains("| `section` | string | no |"));
+        let games = crate::forge(&["schema", "--summary", "games"]).printed();
+        for key in ["tournament", "generations", "payoffs"] {
+            assert!(games.contains(key), "{key}: {games}");
+        }
+        let summary = crate::forge(&["schema", "--summary"]).printed();
+        assert!(!summary.contains("generations"), "{summary}");
+    }
+
     /// Haiku 5.5 loaded the skill in two or three runs of five and went to
     /// the tools alone in the others; with its description saying to read it
     /// before the first tool, and what the tools alone leave out, it loaded

@@ -84,12 +84,6 @@ backlog:
     acceptance: "A reader or agent recomputes P(profit > 0) and the 5% expected shortfall of examples/bagel/bagel_simulate.yaml from the draws and gets the printed 34.76% and -91,760.43; the page's check runs it"
     model: "Sonnet 5.5, medium"
 
-  - id: M-SCHEMA-SUMMARY-SECTION
-    title: "The pages for an agent name forge schema --summary games, once a release has it"
-    why: "Filed 2026-12-08 by the features lane (F-SCHEMA-SUMMARY-KEYS): forge schema --summary <section> (forge_schema with section) prints one section's keys and theirs; for games, the game played once, the tournament, dynamics and the four templates. docs/MCP.md's forge_schema table has no section row, and docs/guide/ai.md, the README and the skill's references/yaml.md send an agent writing a game to the 2 KB summary, which does not show a tournament's keys"
-    how: "After the next release (a page names only what the newest release has): a section row in docs/MCP.md's forge_schema table; one clause in docs/guide/ai.md and references/yaml.md that an agent writing a game reads forge schema --summary games or forge templates first"
-    acceptance: "docs/MCP.md has the section parameter; the guide and the skill name --summary games; validate-docs passes"
-    model: "Sonnet 5.5, low: a few sentences"
   - id: M-VARIANCE-AND-INSIGHTS-WORDS
     title: "FEATURES.md and --help say what forge variance and forge insights do"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge insights --help says an input is swept 'in whole numbers when its plan figure is one', but examples/capex-plan/capex.yaml's life 8 is swept in steps of 0.4: whole numbers only when the sweep spans ten or more (ADR-082, sweep.rs). FEATURES.md's variance section says n/m is for a budget of zero, that YAML keeps the computed variance_pct, that a missing scalar is listed under not_compared, and that every shared scalar is compared; each differs from what forge variance does today (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD and E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, which may change the behaviour to match)"
@@ -105,6 +99,13 @@ backlog:
     model: "Opus 5.5, medium: a sentence a weak model reads one way, and a round"
     built_so_far: "2026-12-08. The sentence is in references/yaml.md's 'A test that can be wrong' (Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it, and the cost is then set against it; the value of a test never wrong is a ceiling, said after, if at all, never as the answer) and in examples/decision-tree.yaml's header, held by the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain in skill.rs. Left: F3 again on three fresh Haiku 5.5 sessions once a release carries the example (trial branch from 692725d, as test-worth2 was)"
 done:
+  - id: M-SCHEMA-SUMMARY-SECTION
+    title: "The pages for an agent name forge schema --summary games, once a release has it"
+    why: "Filed 2026-12-08 by the features lane (F-SCHEMA-SUMMARY-KEYS): forge schema --summary <section> (forge_schema with section) prints one section's keys and theirs; for games, the game played once, the tournament, dynamics and the four templates. docs/MCP.md's forge_schema table has no section row, and docs/guide/ai.md, the README and the skill's references/yaml.md send an agent writing a game to the 2 KB summary, which does not show a tournament's keys"
+    how: "After the next release (a page names only what the newest release has): a section row in docs/MCP.md's forge_schema table; one clause in docs/guide/ai.md and references/yaml.md that an agent writing a game reads forge schema --summary games or forge templates first"
+    acceptance: "docs/MCP.md has the section parameter; the guide and the skill name --summary games; validate-docs passes"
+    model: "Sonnet 5.5, low: a few sentences"
+    built: "2026-12-08, on v10.0.0-rc.45, which has forge schema --summary <section> and forge_schema's section. docs/MCP.md's forge_schema table has a section row (one section's keys and theirs, summary or not; an unknown name lists the sections); docs/guide/ai.md, references/yaml.md and the README send an agent writing a game to forge schema --summary games (section: \"games\") or forge templates. Held by the_pages_for_an_agent_send_a_game_to_its_sections_keys in skill.rs, which also runs both views: the section's shows a tournament and dynamics' generations, the 2 KB one does not"
   - id: M-CORS-ORIGIN-HELP
     title: "forge serve's --help and FEATURES.md say --cors-origin decides which web pages may call it at all"
     why: "Filed 2026-12-06 by the architecture lane (A-SECURITY-VIEW, with the fix of forge serve's Origin check): forge serve now refuses, with 403 on every route, a request whose Origin header is neither the server's own (the Host header's host and port) nor one --cors-origin lists, so that a page of another site cannot reach the tool routes with a text/plain body. The help of --cors-origin (src/cli/args/options.rs) and forge serve's Security paragraph (src/cli/args.rs), and docs/FEATURES.md, present the flag as allowing CORS only; a page opened from a file (Origin null) or another port of this machine now needs listing, and nothing says why it gets 403"
