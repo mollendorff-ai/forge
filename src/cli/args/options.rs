@@ -593,7 +593,8 @@ pub struct ServeArgs {
     pub token: Option<String>,
 
     /// Browser origin allowed to call the API, e.g. <http://localhost:3000>
-    /// (repeatable; none by default)
+    /// (repeatable; none by default). A page of any other origin than the
+    /// server's own, a file opened in the browser included, gets 403
     #[arg(long = "cors-origin", value_name = "ORIGIN")]
     pub cors_origins: Vec<String>,
     /// Folder every file path must stay inside (none by default)

@@ -50,11 +50,6 @@ backlog:
     acceptance: "docs/guide/studio.md names the answer card; validation/repo passes"
     model: "Sonnet 5.5, low: a sentence and two screenshots"
 
-  - id: M-CORS-ORIGIN-HELP
-    title: "forge serve's --help and FEATURES.md say --cors-origin decides which web pages may call it at all"
-    why: "Filed 2026-12-06 by the architecture lane (A-SECURITY-VIEW, with the fix of forge serve's Origin check): forge serve now refuses, with 403 on every route, a request whose Origin header is neither the server's own (the Host header's host and port) nor one --cors-origin lists, so that a page of another site cannot reach the tool routes with a text/plain body. The help of --cors-origin (src/cli/args/options.rs) and forge serve's Security paragraph (src/cli/args.rs), and docs/FEATURES.md, present the flag as allowing CORS only; a page opened from a file (Origin null) or another port of this machine now needs listing, and nothing says why it gets 403"
-    acceptance: "The help of --cors-origin and the Security paragraph say a browser page of another origin is refused unless listed; docs/cli/README.md rebuilt; FEATURES.md agrees"
-    model: "Haiku 5.5, low: two sentences of help"
   - id: M-GUIDE-EXCEL
     title: "A guide page for the modeller who brings a workbook from Excel"
     why: "Found 2026-12-06 by the architecture lane (A-USER-PATHS-VIEW, docs/architecture/15-USER-PATHS.md): page 00 draws the modeller and the spreadsheet beside Forge, and no lesson takes them from a workbook to a model and back. forge import and forge export are taught only by FEATURES.md's reference, one line of WORKFLOWS.md and PROMPTS.md's second prompt, which is for an AI"
@@ -89,12 +84,6 @@ backlog:
     acceptance: "A reader or agent recomputes P(profit > 0) and the 5% expected shortfall of examples/bagel/bagel_simulate.yaml from the draws and gets the printed 34.76% and -91,760.43; the page's check runs it"
     model: "Sonnet 5.5, medium"
 
-  - id: M-SCHEMA-SUMMARY-SECTION
-    title: "The pages for an agent name forge schema --summary games, once a release has it"
-    why: "Filed 2026-12-08 by the features lane (F-SCHEMA-SUMMARY-KEYS): forge schema --summary <section> (forge_schema with section) prints one section's keys and theirs; for games, the game played once, the tournament, dynamics and the four templates. docs/MCP.md's forge_schema table has no section row, and docs/guide/ai.md, the README and the skill's references/yaml.md send an agent writing a game to the 2 KB summary, which does not show a tournament's keys"
-    how: "After the next release (a page names only what the newest release has): a section row in docs/MCP.md's forge_schema table; one clause in docs/guide/ai.md and references/yaml.md that an agent writing a game reads forge schema --summary games or forge templates first"
-    acceptance: "docs/MCP.md has the section parameter; the guide and the skill name --summary games; validate-docs passes"
-    model: "Sonnet 5.5, low: a few sentences"
   - id: M-VARIANCE-AND-INSIGHTS-WORDS
     title: "FEATURES.md and --help say what forge variance and forge insights do"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge insights --help says an input is swept 'in whole numbers when its plan figure is one', but examples/capex-plan/capex.yaml's life 8 is swept in steps of 0.4: whole numbers only when the sweep spans ten or more (ADR-082, sweep.rs). FEATURES.md's variance section says n/m is for a budget of zero, that YAML keeps the computed variance_pct, that a missing scalar is listed under not_compared, and that every shared scalar is compared; each differs from what forge variance does today (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD and E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, which may change the behaviour to match)"
@@ -108,12 +97,27 @@ backlog:
     how: "One sentence in references/yaml.md's 'A test that can be wrong' and in examples/decision-tree.yaml: asked what a test is worth at most, answer the tree's value with the test free less the best without it (the most worth paying for it), then its cost against that; the value of a test never wrong is a ceiling for any test, said after it, never as the answer. skill.rs holds the sentence. Then F3 again on a release that carries the example"
     acceptance: "The sentence is in both, held by skill.rs; a round of three Haiku 5.5 runs of F3 gives 600,000 as the answer in each"
     model: "Opus 5.5, medium: a sentence a weak model reads one way, and a round"
+    built_so_far: "2026-12-08. The sentence is in references/yaml.md's 'A test that can be wrong' (Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it, and the cost is then set against it; the value of a test never wrong is a ceiling, said after, if at all, never as the answer) and in examples/decision-tree.yaml's header, held by the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain in skill.rs. Left: F3 again on three fresh Haiku 5.5 sessions once a release carries the example (trial branch from 692725d, as test-worth2 was)"
+done:
+  - id: M-SCHEMA-SUMMARY-SECTION
+    title: "The pages for an agent name forge schema --summary games, once a release has it"
+    why: "Filed 2026-12-08 by the features lane (F-SCHEMA-SUMMARY-KEYS): forge schema --summary <section> (forge_schema with section) prints one section's keys and theirs; for games, the game played once, the tournament, dynamics and the four templates. docs/MCP.md's forge_schema table has no section row, and docs/guide/ai.md, the README and the skill's references/yaml.md send an agent writing a game to the 2 KB summary, which does not show a tournament's keys"
+    how: "After the next release (a page names only what the newest release has): a section row in docs/MCP.md's forge_schema table; one clause in docs/guide/ai.md and references/yaml.md that an agent writing a game reads forge schema --summary games or forge templates first"
+    acceptance: "docs/MCP.md has the section parameter; the guide and the skill name --summary games; validate-docs passes"
+    model: "Sonnet 5.5, low: a few sentences"
+    built: "2026-12-08, on v10.0.0-rc.45, which has forge schema --summary <section> and forge_schema's section. docs/MCP.md's forge_schema table has a section row (one section's keys and theirs, summary or not; an unknown name lists the sections); docs/guide/ai.md, references/yaml.md and the README send an agent writing a game to forge schema --summary games (section: \"games\") or forge templates. Held by the_pages_for_an_agent_send_a_game_to_its_sections_keys in skill.rs, which also runs both views: the section's shows a tournament and dynamics' generations, the 2 KB one does not"
+  - id: M-CORS-ORIGIN-HELP
+    title: "forge serve's --help and FEATURES.md say --cors-origin decides which web pages may call it at all"
+    why: "Filed 2026-12-06 by the architecture lane (A-SECURITY-VIEW, with the fix of forge serve's Origin check): forge serve now refuses, with 403 on every route, a request whose Origin header is neither the server's own (the Host header's host and port) nor one --cors-origin lists, so that a page of another site cannot reach the tool routes with a text/plain body. The help of --cors-origin (src/cli/args/options.rs) and forge serve's Security paragraph (src/cli/args.rs), and docs/FEATURES.md, present the flag as allowing CORS only; a page opened from a file (Origin null) or another port of this machine now needs listing, and nothing says why it gets 403"
+    acceptance: "The help of --cors-origin and the Security paragraph say a browser page of another origin is refused unless listed; docs/cli/README.md rebuilt; FEATURES.md agrees"
+    model: "Haiku 5.5, low: two sentences of help"
+    built: "2026-12-08. The help of --cors-origin (src/cli/args/options.rs) says a page of any other origin than the server's own, a file opened in the browser included, gets 403; forge serve's Security paragraph (src/cli/args.rs) that a browser's request from a page of another origin (another site or port, or a file opened in the browser) is refused with 403 unless --cors-origin lists it; docs/FEATURES.md the same, with 403 on every route (listed_origin is a layer over the whole router); docs/cli/README.md rebuilt. The Origin check is in v10.0.0-rc.45"
   - id: M-STUDIO-NEW-MODEL
     title: "The guide's Studio page says how to start a model of one's own"
     why: "Found 2026-12-08 by the architecture lane reading 10.0.0-rc.44: Studio's New model, on the welcome card and on Files (F-STUDIO-NEW-MODEL, studio/newmodel.js), asks a group and a first input and opens a model of that one line with Add open on the group. docs/guide/studio.md does not name it; only studio/README.md does, and page 15's Studio path points there for now"
     acceptance: "docs/guide/studio.md shows New model and what to do next (Add, a formula); page 15's row links to it"
     model: "Sonnet 5.5, low: one section of the guide"
-done:
+    built: "2026-12-08. docs/guide/studio.md has A model of your own, before Keep your work: New model on the welcome card and on Files, the group (plan), first input and value, Create, Add open on the group, a formula =price * 2 showing 80 with price 40 (what studio/tests/newmodel.mjs holds), and my_model.yaml given by Save; newmodel.mjs named among the page's sources. New model is in v10.0.0-rc.45. No screenshot: studio_guide holds the page to the pictures studio/screenshots.mjs makes. Page 15's row is the architecture lane's, filed as A-USER-PATHS-NEW-MODEL-GUIDE"
   - id: M-WEAK-SERVER-EXAMPLE
     title: "W5 with the MCP server alone on Haiku 5.5 again, once the decision-tree example says every choice is a decision node"
     why: "Filed 2026-12-07 by the manual lane (M-WEAK-SERVER-TREE): two Haiku 5.5 runs of three read forge_examples name=decision-tree, not the reference, and wrote the settlement's later offer as a value: (67.95%); the one that read the reference wrote it as a decision node and gave 65.4%, but doubted --vary. The example now says how a later offer is written and how --vary moves the other branches"
