@@ -75,14 +75,14 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 
 | Risk | Effect | Owner | Last read |
 | --- | --- | --- | --- |
-| Crates allowed in two versions: getrandom and r-efi (jsonschema, ADR-072), syn 2 and 3, hashbrown 0.14 and 0.17 (yaml-edit through rowan, ADR-075) | A larger build and two copies to audit; each allowance ends when its library stops bringing the duplicate (`clippy.toml`, counted in `validation/repo/src/no_skipping.rs`) | the maintainer; engine, T1-NO-SKIPPING | 2026-12-08 |
+| Crates allowed in two versions: getrandom and r-efi (jsonschema, ADR-072), syn 2 and 3, hashbrown 0.14 and 0.17 (yaml-edit through rowan, ADR-075) | A larger build and two copies to audit; each allowance ends when its library stops bringing the duplicate (`clippy.toml`, counted in `validation/repo/src/no_skipping.rs`) | the maintainer; release, T1-NO-SKIPPING | 2026-12-08 |
 | A malicious version of a dependency with no advisory yet | It passes `cargo audit`, Dependabot and CodeQL until one is written | accepted ([12](12-SECURITY.md#the-supply-chain)) | 2026-12-08 |
 | `install.sh` and `forge update` check only the checksum beside the archive | A tampered release with a matching `checksums.txt` installs; only `gh attestation verify` or `cosign verify-blob`, run by hand, proves the workflow built it | accepted (SECURITY.md) | 2026-12-08 |
 | GitHub's shortage of macOS arm64 runners | Install jobs are cancelled with no steps and no log | accepted, E-INSTALL-MACOS-QUEUE: re-run the job ([SESSIONS.md](../SESSIONS.md)) | 2026-12-08 |
 | A GitHub Actions outage | A push gets no run, or a check stays queued for an hour (2026-12-02) | accepted: wait, never push an empty commit ([SESSIONS.md](../SESSIONS.md)) | 2026-12-08 |
-| `.well-known/security.txt` expires on 2027-11-26 and no test fails when it passes | Security reports lose their stated address | engine, at a release before that date ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 2) | 2026-12-08 |
-| Scorecard's Branch-Protection, Code-Review, CII-Best-Practices and Contributors are settings, not code | A low score the code cannot raise | the maintainer, S-SCORECARD-SETTINGS | 2026-12-08 |
-| A tracked file `json` at the root is a debug print committed by mistake | Nothing reads it; it misleads a reader of the tree | engine, E-STRAY-JSON-FILE | 2026-12-08 |
+| `.well-known/security.txt` expires on 2027-11-26 and no test fails when it passes | Security reports lose their stated address | release, at a release before that date ([MAINTAINING.md](../MAINTAINING.md#making-a-release), step 2) | 2026-12-08 |
+| Scorecard's Branch-Protection, Code-Review, CII-Best-Practices and Contributors are settings, not code | A low score the code cannot raise | the maintainer; release, S-SCORECARD-SETTINGS | 2026-12-08 |
+| A tracked file `json` at the root is a debug print committed by mistake | Nothing reads it; it misleads a reader of the tree | release, E-STRAY-JSON-FILE | 2026-12-08 |
 | A test of `forge serve`'s export compares two workbooks' sizes, which can differ by a byte (the time each was made) | The pre-commit hook or CI fails once in a while on a change that broke nothing | engine, E-EXPORT-BYTE-COUNT-FLAKE | 2026-12-08 |
 
 ## Reaching users and agents
@@ -91,7 +91,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | --- | --- | --- | --- |
 | An agent with nothing installed never looks for a tool | Forge reaches an agent only once a person installs it or names it ([15](15-USER-PATHS.md#what-the-agent-trials-found)) | manual, decided with M-QUESTION-PAGES-TRIAL | 2026-12-08 |
 | The plugin is not yet in Anthropic's plugin directory; the first try failed | Claude Code's users who look there do not find it | features, F-PLUGIN-DIRECTORY | 2026-12-08 |
-| Outside listings show an old Forge (LobeHub: the Elastic-2.0 licence) | A reader meets the wrong licence and wording | engine, T1-LISTINGS | 2026-12-08 |
+| Outside listings show an old Forge (LobeHub: the Elastic-2.0 licence) | A reader meets the wrong licence and wording | release, T1-LISTINGS | 2026-12-08 |
 | The skill and the docs are read from `main`, the binary is the last release | A flag merged since the release is named where the binary refuses it (`forge schema --summary`, 2026-12-05) | every lane, by [SESSIONS.md](../SESSIONS.md); accepted for the skill, which an agent follows as it reads it ([12](12-SECURITY.md#threats-and-what-stops-each)) | 2026-12-08 |
 | No guide lesson brings a workbook in from Excel | A modeller whose model is a workbook has only the reference ([15](15-USER-PATHS.md#a-modeller-brings-a-workbook-from-excel)) | manual, M-GUIDE-EXCEL | 2026-12-08 |
 

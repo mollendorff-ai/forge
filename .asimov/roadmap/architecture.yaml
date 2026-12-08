@@ -10,23 +10,25 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-USER-PATHS-NEW-MODEL-GUIDE
-    title: "Page 15's 'Starts a model of their own' row links the guide's section"
-    why: "Filed 2026-12-08 by the manual lane (M-STUDIO-NEW-MODEL): docs/guide/studio.md now has 'A model of your own' (New model, Create, Add open on the group). Page 15's row still points to studio/README.md with '(no guide page yet, M-STUDIO-NEW-MODEL)'"
-    acceptance: "The row links ../guide/studio.md#a-model-of-your-own and drops the note"
-    model: "Haiku 5.5, low: one cell of a table"
-  - id: A-SIX-LANES
-    title: "The architecture pages, MAINTAINING.md and CONTRIBUTING.md name six lanes: release makes the releases, audit runs the trials"
-    why: "Filed 2026-12-08 by the session that split the engine lane: the engine lane is now engine (the answers, their speed, validation/) and release (CI, releases, the supply chain, the repository's hygiene, AGENTS.md and docs/SESSIONS.md), and a new audit lane checks Forge's answers from outside and runs the agents' trials, filing what it finds and fixing nothing (AGENTS.md, .asimov/project.yaml). Moved with their ids: E-SESSIONS-FUNCTIONS-MD-GENERATED, E-VERSION-STAMP-EIGHT-DIGITS, E-STRAY-JSON-FILE, T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS and S-HOME to release.yaml (E-WRONG-ANSWER-TEST-RULE was built the same day and stays in engine's done list); M-AGENT-OTHER-MODEL and M-FRESH-TRIAL-GAMES-DECISION to audit.yaml"
-    how: "CONTRIBUTING.md's list of lanes for a fragment's name (line 72) adds release and audit; docs/MAINTAINING.md says the release lane makes a release; page 14's three ideas resting on review are the engine lane's still; page 15's trials (M-AGENT-* on the manual roadmap) are the audit lane's, M-AGENT-WEAK-FIXES and M-HAIKU-LOADS-SKILL staying the manual lane's; page 16's owners of the moved items say release; page 07 names the audit lane beside the checks against other engines, and the blind cases and mutants once R-BLIND-TESTS and R-MUTANTS-ON-DIFF are built"
-    acceptance: "No page in docs/architecture/, MAINTAINING.md or CONTRIBUTING.md gives the engine lane the releases or the manual lane the trials; validation/repo passes"
-    model: "Sonnet 5.5, low: wording across five pages"
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
     why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails as 422 {success: false, request_id, error} with the MCP tool's message (Validation failed: ..., or the path's message), and read a body with no Content-Type as JSON (400 not JSON, 422 Invalid parameters: ...). A model that reads but does not pass is still 200 with valid: false. docs/EMBEDDING.md line 77 says every answer of the five is 200 with success true; page 08 line 108 says the same, and its table's row '415, 400, 422 | axum's Json ... as text' no longer holds (both are JSON, and 415 is gone); the index row of ADR-081 names its addenda up to 2026-12-05"
     acceptance: "EMBEDDING.md and page 08 say 422 for a failure and 200 with valid: false for a model that does not pass; the 415 row is gone; the index row names the addendum"
     model: "Sonnet 5.5, low: three pages"
 done:
+  - id: A-USER-PATHS-NEW-MODEL-GUIDE
+    title: "Page 15's 'Starts a model of their own' row links the guide's section"
+    why: "Filed 2026-12-08 by the manual lane (M-STUDIO-NEW-MODEL): docs/guide/studio.md now has 'A model of your own' (New model, Create, Add open on the group). Page 15's row still points to studio/README.md with '(no guide page yet, M-STUDIO-NEW-MODEL)'"
+    acceptance: "The row links ../guide/studio.md#a-model-of-your-own and drops the note"
+    model: "Haiku 5.5, low: one cell of a table"
+    built: "2026-12-08: page 15's row links ../guide/studio.md#a-model-of-your-own, and the note on M-STUDIO-NEW-MODEL is gone"
+  - id: A-SIX-LANES
+    title: "The architecture pages, MAINTAINING.md and CONTRIBUTING.md name six lanes: release makes the releases, audit runs the trials"
+    why: "Filed 2026-12-08 by the session that split the engine lane: the engine lane is now engine (the answers, their speed, validation/) and release (CI, releases, the supply chain, the repository's hygiene, AGENTS.md and docs/SESSIONS.md), and a new audit lane checks Forge's answers from outside and runs the agents' trials, filing what it finds and fixing nothing (AGENTS.md, .asimov/project.yaml). Moved with their ids: E-SESSIONS-FUNCTIONS-MD-GENERATED, E-VERSION-STAMP-EIGHT-DIGITS, E-STRAY-JSON-FILE, T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS and S-HOME to release.yaml (E-WRONG-ANSWER-TEST-RULE was built the same day and stays in engine's done list); M-AGENT-OTHER-MODEL and M-FRESH-TRIAL-GAMES-DECISION to audit.yaml"
+    how: "CONTRIBUTING.md's list of lanes for a fragment's name (line 72) adds release and audit; docs/MAINTAINING.md says the release lane makes a release; page 14's three ideas resting on review are the engine lane's still; page 15's trials (M-AGENT-* on the manual roadmap) are the audit lane's, M-AGENT-WEAK-FIXES and M-HAIKU-LOADS-SKILL staying the manual lane's; page 16's owners of the moved items say release; page 07 names the audit lane beside the checks against other engines, and the blind cases and mutants once R-BLIND-TESTS and R-MUTANTS-ON-DIFF are built"
+    acceptance: "No page in docs/architecture/, MAINTAINING.md or CONTRIBUTING.md gives the engine lane the releases or the manual lane the trials; validation/repo passes"
+    model: "Sonnet 5.5, low: wording across five pages"
+    built: "2026-12-08: CONTRIBUTING.md's list for a fragment's name has the six lanes; MAINTAINING.md says the release lane's session makes a release; page 07's Against other engines says the engine lane keeps the suites, the audit lane checks from outside them (ADR-090), and the blind cases and mutants are not built (R-BLIND-TESTS, R-MUTANTS-ON-DIFF); page 15's trials are the audit lane's since 2026-12-08, with the manual lane's fixes named; page 16's rows of T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS, E-STRAY-JSON-FILE and security.txt say release. Page 14's three ideas stay the engine lane's, which keeps validation/"
   - id: A-CONTRIBUTING-WRONG-ANSWER-TEST
     title: "CONTRIBUTING.md says a fix for a wrong answer carries a test of the reported case, its figure from outside Forge, and names it in its changelog entry"
     why: "Filed 2026-12-08 by the engine lane (E-WRONG-ANSWER-TEST-RULE): AGENTS.md has the rule, and validation/repo/src/lanes.rs checks that each ### Fixed entry in changelog.d/ names its test (<!-- test: name -->); an outside contributor reads CONTRIBUTING.md, not AGENTS.md"
