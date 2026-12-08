@@ -1,50 +1,26 @@
-# Roadmap of the engine lane (the engine as it is, validation, CI, releases, repository hygiene).
+# Roadmap of the engine lane (the engine as it is: its answers, its speed and validation/).
 # Lanes: .asimov/project.yaml and AGENTS.md. Schema: asimov's roadmap.yaml
 # (current, previous, backlog), plus done:, where this lane's finished items
 # go, each with its dated built: line. Take work from here only; work found
 # for another lane goes at the end of that lane's backlog.
-# Items done before the split (2026-11-25) are in ../roadmap.yaml.
+# Items done before the split (2026-11-25) are in ../roadmap.yaml. CI, releases
+# and the repository's hygiene went to the release lane on 2026-12-08, with
+# their open items; the done ones stay here.
 
 current: {}
 
 previous: {}
 
 backlog:
-  - id: T1-NO-SKIPPING
-    title: "No way round the three rules, in every crate"
-    why: "Counted 2026-11-16 by validation/repo/src/no_skipping.rs: 218 lint allow or expect attributes, 16 lints allowed in Cargo.toml files, 31 places of code compiled only for or only without coverage, 2 ignored tests. Counted again 2026-11-24: every budget in no_skipping.rs is 0 except the crates clippy.toml allows in two versions (4: syn, getrandom, r-efi, hashbrown), each held by a library the maintainer decided to keep (ADR-072, ADR-075). None can be lowered today: tracing-attributes 0.1.31, zeroize_derive 1.5.0 and strum_macros 0.28 are the latest releases and are on syn 2; ahash 0.8.13 and jsonschema 0.63.1 still bring getrandom 0.3 (tried 2026-11-24, nothing removed); yaml-edit 0.3.6 is the latest and its rowan 0.16 is on hashbrown 0.14. Checked again 2026-11-26 against the newest release of each holder: tracing-attributes 0.1.31, zeroize_derive 1.5.0 and strum_macros 0.28.0 are on syn ^2 (and zerocopy-derive 0.8.63, windows-implement and windows-interface hold it too); rowan 0.17.0 (and yaml-edit 0.3.6, on rowan ^0.16) take hashbrown ^0.14.3; and getrandom 0.3 is held on wasm32 by jsonschema, jsonschema-value and referencing, which take getrandom ^0.3.4 with wasm_js (0.60.2, which the lockfile has, and 0.63.2, the latest). ahash 0.8.14 no longer brings getrandom 0.3 where 0.8.12 did, so on a host build it is gone, but clippy reads every target and the three crates keep it on wasm32 (removing Forge's getrandom_03 line breaks the wasm32 build, tried 2026-11-26), so no budget can fall. Checked again 2026-12-03: jsonschema 0.64.1 (released 2026-12-02; the lockfile has 0.63) and its referencing 0.64.1 still take getrandom ^0.3.4 on wasm32, so the getrandom and r-efi budgets cannot fall; tracing-attributes 0.1.31, zeroize_derive 1.5.0, strum_macros 0.28.0, rowan 0.17.0 and yaml-edit 0.3.6 are still the newest"
-    how: "What is left is not in Forge's code: no #[allow] or #[expect], no lint set to allow, no coverage-only code, no ignored test, no formatting skip and no tests outside their file are left (every other budget in no_skipping.rs is 0). The four crates clippy.toml allows in two versions fall when a library stops bringing the duplicate: syn when tracing-attributes, zeroize_derive and strum_macros move to syn 3; getrandom and r-efi when jsonschema (its wasm32 dependency) moves to getrandom 0.4; hashbrown when rowan moves to hashbrown 0.17. Check the newest release of each holder when a Dependabot pull request touches one, lower the budget in the same change, and remove the line in clippy.toml"
-    acceptance: "Every budget in validation/repo/src/no_skipping.rs is 0 and the test passes; CLAUDE.md and project.yaml name no exception"
-  - id: S-SCORECARD-SETTINGS
-    title: "Scorecard checks that are the maintainer's: Branch-Protection, CII-Best-Practices, Code-Review, Contributors (user)"
-    why: "Scorecard 2026-11-25 scores Branch-Protection 0, Code-Review 0, CII-Best-Practices 0 and Contributors 6. None is a change to the code Found 2026-11-29 (engine lane, reading ossf/scorecard): Signed-Releases also gives 10 to a release GitHub marks immutable (Settings, General, Releases: immutable releases), the same as a provenance file; whether release.yml, which creates the release and then uploads to it, works with that setting is untried"
-    how: "Branch-Protection: in Settings, Rules, protect main (require a pull request and the CI checks, block force pushes). CII-Best-Practices: register the repository at https://www.bestpractices.dev and answer the passing-level questions; the engine lane can supply the evidence for each. Code-Review: Scorecard wants a reviewer other than the author to approve each pull request; with one maintainer it stays 0, and the proposal is to leave it. Contributors: counts contributors from several organisations; with one maintainer it stays below 10, and the proposal is to leave it"
-    acceptance: "Branch-Protection and CII-Best-Practices are done by the maintainer, or each is refused with a reason; Code-Review and Contributors are accepted as they are or the maintainer says otherwise"
-    decided: "The maintainer, 2026-11-28, on Code-Review: accepted at 0. Agents open, merge and release under the maintainer's account, GitHub lets no account approve its own pull request, and the maintainer does not want to be the reviewer each one waits for. What stands in for review is CI: 100% coverage, the pedantic lints and the Gnumeric, R and games suites (docs/SESSIONS.md, Pull requests). A fresh agent reads a code change before it merges, for quality and not for the score. The engine lane decides when to release. Branch-Protection: the maintainer may protect main without a required approval (a pull request and the CI checks required, force pushes blocked, a bypass for the release's Homebrew commit), and calls it pro forma in this workflow, so it is not pressing. CII-Best-Practices and Contributors are still open"
   - id: T3-BENCH
     title: "Per-function benchmarks"
     why: "Content for a talk, not a user need"
-  - id: T1-LISTINGS
-    title: "Outside listings show today's Forge"
-    why: "The LobeHub MCP listing (royalbit forge) still shows the Elastic-2.0 licence and the battle-tested wording of an old README"
-    how: "The maintainer asks LobeHub to refresh or remove it; check other listings (ecosyste.ms, docs.rs for old versions) at the same time"
-    acceptance: "The listing shows MIT OR Apache-2.0 and the current description, or is gone"
-  - id: S-HOME
-    title: "mollendorff.ai: the page is up; the www certificate and the .com/.ca forwards are left (user)"
-    why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
-    how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
-    acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
   - id: E-PERCENT-CELL-CASES
     title: "Gnumeric cases of % after a name or a parenthesis"
     why: "E-PERCENT-LITERAL added =10% and its kin; =price%, =(price + 20)% and =50%% passed in Gnumeric and after an export and import (2026-12-06), but were left out of edge_percent.yaml because the VS Code grammar test (editors/vscode/test/grammar.js) finds no Forge scope for that %"
     how: "Once M-GRAMMAR-PERCENT is merged, add them to validation/gnumeric/tests/edge/edge_percent.yaml (items.hundredth = price%, items.grouped = (price + 20)%, 50%%: 1.2, 2.7 and 0.005) and the counts of the suite"
     acceptance: "The three cases pass in Gnumeric and the grammar test passes"
     model: "Sonnet 5.5, low: three cases and the counts"
-  - id: E-STRAY-JSON-FILE
-    title: "Remove the file json at the repository's root, a debug print committed by mistake"
-    why: "Found 2026-12-06 by the architecture lane (A-CONTEXT-COMPLETE): the tracked file json (1,304 bytes) is a Rust Debug print of a BayesianResult (Credit Risk Assessment), committed in ac5bf5d6 with a validation change; nothing reads it (ci.yml's paths list names json/ as read by nothing, E-CI-PATHS)"
-    acceptance: "git rm json; ci.yml's comment no longer names it; validation/repo passes"
-    model: "Haiku 5.5, low: one file removed"
   - id: E-EXPORT-IMPORT-TARGETS
     title: "forge_export writes only a workbook's name, and forge_import does not write over a file that is not a model"
     why: "Found 2026-12-06 by the architecture lane (A-SECURITY-VIEW): inside --root, POST /api/v1/export with excel_path notes.txt replaced that text file with a workbook, and POST /api/v1/import wrote its YAML over an existing model (costs.yaml) without a word; forge_export and forge_import over MCP take the same paths. An agent, or a prompt injected into one, can so overwrite any file in the folder forge mcp starts in, source files included"
@@ -213,13 +189,6 @@ backlog:
     how: "Where the import decides a formula is kept, read the cell's cached result: text means the formula is imported as that value and listed ('inputs.flag: imported as a value (the formula gives text, a scalar's formula gives a number): =IF(...)'), and a formula that reads it follows the same rule (len keeps its formula over a text it can no longer read, so it is imported as its value too)"
     acceptance: "The workbook above imports with flag, label and len as values and a list that names them, and forge calculate on the result passes; a test holds it"
     model: "Sonnet 5.5, medium: the import's decision, plus the formulas that read a text cell"
-  - id: E-SESSIONS-FUNCTIONS-MD-GENERATED
-    title: "docs/SESSIONS.md says docs/FUNCTIONS.md is generated, and where its text comes from"
-    why: "Found 2026-12-07 by the manual lane (M-LOGNORMAL-DOCS, #676): a paragraph added to docs/FUNCTIONS.md by hand passed the hook and CI, then ci.yml's Update Generated Docs job rewrote the file from forge functions after the merge (54089269, [skip ci]) and dropped it, so a validation/repo check that read it failed on main until #674 moved the text to docs/FEATURES.md. Nothing in docs/SESSIONS.md or the file itself says it is generated"
-    how: "A line in docs/SESSIONS.md under What CI checks: docs/FUNCTIONS.md is rewritten from forge functions (src/functions/definitions.rs) after each push to main; a change to it goes in the definitions, and prose about a function goes in docs/FEATURES.md. Optionally the generated header says so too (ci.yml's HEADER)"
-    acceptance: "docs/SESSIONS.md says it; if the header changes, the generated file carries it"
-    model: "Haiku 5.5, low: one line"
-
   - id: E-RANGE-BOOLEANS-AND-TEXT
     title: "A range's booleans and numeric text are left out of SUM, COUNT, AVERAGE and the other aggregates, as in Excel"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e), comparing functions with LibreOffice 26.2.5.2 and Gnumeric (ssconvert --recalc), with Excel's documentation deciding where they differ. Excel: 'If an argument is an array or reference, only numbers in that array or reference are counted. Empty cells, logical values, or text in the array or reference are ignored.' Forge counts TRUE as 1, FALSE as 0 and numeric text as its number in a boolean column, a boolean formula column (=n > 3), a text column and an array constant. Model: d: {n: [4, 1, 7], b: [true, false, true], t: ['x', '3', 'y'], gt: '=n > 3'}; forge calculate f.yaml --dry-run gives SUM(d.b) 2 (Excel 0), COUNT(d.b) 3 (0), AVERAGE(d.b) 0.667 (#DIV/0!), MAX(d.b) 1 (0), MEDIAN(d.b) 1 (#NUM!), SUM(d.gt) 2 (0), SUM(d.n, d.b) 14 (12), AVERAGE(d.n, d.b) 2.333 (4), COUNTIF(d.b, 1) 2 (0), SUM({1,TRUE,2}) 4 (3), MEDIAN({1,TRUE,3}) 1 (2), GEOMEAN({2,TRUE,8}) 2.52 (4); SUM(d.t) 3 (0), COUNT(d.t) 1 (0), AVERAGE(d.t) 3 (#DIV/0!), MAX(d.t) 3 (0), COUNTIF(d.t, '>2') 1 (0). The same in STDEV, VAR (every variant), MODE, LARGE, SMALL, PERCENTILE and QUARTILE. Gnumeric gives Excel's figure on every case (LibreOffice has no boolean type and agrees with Forge on the boolean ones). SUMPRODUCT, MIN and PRODUCT of a boolean column and COUNTA already agree. Typed arguments are E-TYPED-LOGICAL-AND-TEXT-ARGS (PR #686), the other half of the same rule. Likely cause: collect_numbers_and_dates (src/core/array_calculator/evaluator/mod.rs) takes v.as_number() for every array element. Date text counting as a date stays (ADR-054, ADR-060). Not settled without Excel, for the maintainer's Excel for iPhone: INT((0.1+0.7)*10) (Forge 7, LibreOffice and Gnumeric 8) and INT(4.35*100*10) (Forge 4349, both 4350)"
@@ -293,11 +262,6 @@ backlog:
     acceptance: "Each test below is written first and seen to fail on main with the figure this item reports, then passes with the fix; coverage alone does not hold a wrong answer. In-process tests of forge insights on examples/variance.yaml and examples/acquisition/actual.yaml: variance.cogs_status, variance.opex_status and eps.first_accretive_year get no break-even (or 404,000 at 3.81%, budget.opex 282,828.28 at 5.72% as the nearest, and 25.99 at 8.28%); every merged 'The same for' sentence names a count true of each output it lists; examples/acquisition/deal.yaml's finding does not print 'any of 1 of'"
     model: "Opus 5.5, medium: a finding a reader acts on"
 
-  - id: E-VERSION-STAMP-EIGHT-DIGITS
-    title: "The version stamp's test takes a commit of more than seven digits"
-    why: "Found 2026-12-08 by the architecture lane: on main at baf7201b, the pre-commit hook fails cli::run::tests::version_stamp::the_version_starts_with_the_crate_version_and_a_stamp_is_a_commit with 'forge 10.0.0-rc.44 (baf7201b, modified)'. build.rs asks git rev-parse --short=7 HEAD, and git gives eight digits when seven are ambiguous: baf7201 is also the blob baf7201295d2 (in b1490bd0), so every full clone fails it while main is at that commit. CI passed, its checkout too shallow to hold the blob. is_a_commit in src/cli/run.rs wants exactly seven"
-    acceptance: "is_a_commit takes seven or more hex digits, with a test of an eight-digit stamp; the hook passes on a commit whose seven-digit prefix is ambiguous"
-    model: "Haiku 5.5, low: one comparison and a test"
   - id: E-EXCEL-INPUT-SWEEP
     title: "Every function against LibreOffice on the inputs no one thought to write: booleans, numeric text, dates with a time of day, each optional argument, a row against a column"
     why: "Asked by the maintainer 2026-12-08, on why wrong answers pass 100% coverage. Read in the code: the ^ parser test asserted 2^(3^2) (right-associative), and Gnumeric 1.12 agreed; every XNPV and XIRR test used whole-day dates, so the fraction was never seen; INDEX takes a third argument (require_args_range 2..3 in src/core/array_calculator/evaluator/lookup/index.rs) and never reads it, so there is no line to miss. The 2026-12-07 sweep found most of the open wrong answers this way; it was run once, by hand, on the inputs its session chose"
