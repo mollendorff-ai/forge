@@ -203,15 +203,25 @@ fn print_decision_tree_result(c: &mut Console<'_>, result: &crate::decision_tree
     }
 }
 
+/// What the varied branch's node does with what it leaves: its one other
+/// branch is the rest, or its others share it
+fn the_rest(vary: &crate::decision_trees::Vary) -> String {
+    match vary.others.as_slice() {
+        [other] => format!("{other} is the rest"),
+        _ => "the other branches share the rest".to_string(),
+    }
+}
+
 /// Where each decision's choice changes as the varied probability rises
 fn print_vary(c: &mut Console<'_>, vary: &crate::decision_trees::Vary) {
     outln!(
         c,
         "   {}",
         format!(
-            "Varying {} (now {:.1}%):",
+            "Varying {} (now {:.1}%; {}):",
             vary.varied,
-            vary.probability * 100.0
+            vary.probability * 100.0,
+            the_rest(vary)
         )
         .bold()
     );
@@ -697,7 +707,9 @@ decision_tree:
         //! refuse(85 / 130)   # 40000.0: the trial is then worth 55,000
         //! ```
 
-        use super::super::{decision_tree, decision_tree_core, decision_tree_vary_core};
+        use super::super::{
+            decision_tree, decision_tree_core, decision_tree_vary_core, print_vary,
+        };
         use crate::cli::console::capture;
         use std::path::Path;
 
@@ -759,13 +771,32 @@ decision_tree:
             });
             result.unwrap();
             assert!(
-                out.out.contains("Varying verdict.win (now 60.0%):"),
+                out.out
+                    .contains("Varying verdict.win (now 60.0%; verdict.lose is the rest):"),
                 "{}",
                 out.out
             );
             assert!(
                 out.out
                     .contains("At \"root\": choose \"accept\" up to 65.38%, \"refuse\" above"),
+                "{}",
+                out.out
+            );
+        }
+
+        #[test]
+        fn a_node_of_three_branches_says_the_others_share_the_rest() {
+            let vary = crate::decision_trees::Vary {
+                varied: "market.boom".to_string(),
+                probability: 0.2,
+                others: vec!["market.flat".to_string(), "market.bust".to_string()],
+                switches: Vec::new(),
+            };
+            let ((), out) = capture(|c| print_vary(c, &vary));
+            assert!(
+                out.out.contains(
+                    "Varying market.boom (now 20.0%; the other branches share the rest):"
+                ),
                 "{}",
                 out.out
             );
@@ -785,7 +816,9 @@ decision_tree:
             });
             result.unwrap();
             assert!(
-                out.out.contains("Varying second_offer.better_offer"),
+                out.out.contains(
+                    "Varying second_offer.better_offer (now 40.0%; second_offer.no_new_offer is the rest):"
+                ),
                 "{}",
                 out.out
             );
