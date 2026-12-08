@@ -118,6 +118,20 @@ backlog:
     acceptance: "A test in studio/tests/ on a tree with a tie region"
     model: "Sonnet 5.5, low: one row of a card"
 
+  - id: F-UNIQUE-SORT-BY-COLUMN
+    title: "UNIQUE takes by_col and exactly_once, and SORT takes by_col, as Excel's do"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-ARRAY, main at 7f78aebd; validation/sweep/arrayf.py, cases u_once_*, u_bycol_*, u_row_bycol*, u_explicit_defaults, s_row_bycol*, s_column_bycol). Excel's UNIQUE is UNIQUE(array, [by_col], [exactly_once]) and its SORT is SORT(array, [sort_index], [sort_order], [by_col]). Forge refuses the rest: SUM(UNIQUE(d.n, FALSE, TRUE)) with d.n 3, 1, 2, 3, 4, -1, 2, 0.5 'UNIQUE requires 1 argument(s), got 3' (Excel and LibreOffice 26: 4.5, the values met once: 1, 4, -1 and 0.5), even UNIQUE(d.n, FALSE, FALSE), which is UNIQUE(d.n) (9.5); SUM(UNIQUE({1,2,1}, TRUE)) (3: the columns 1 and 2); UNIQUE({\"x\",\"y\",\"X\"}, TRUE, TRUE) (\"y\"); INDEX(SORT({3,1,2}, 1, 1, TRUE), 1) 'SORT requires 1-2 arguments, got 4' (1). F-FILTER-SORT-UNIQUE-ARGUMENTS holds FILTER's if_empty and SORT's sort_order; this is the rest of the family's arguments. forge functions lists RANDARRAY(rows, cols, min, max) though RANDARRAY takes Excel's fifth, integer (MIN(RANDARRAY(500, 1, 1, 3, TRUE)) 1, MAX 3: agreed)"
+    how: "Take the arguments, or list in forge functions only what is taken (with RANDARRAY's integer). by_col needs an array that keeps its rows and columns (E-ROW-AND-COLUMN-SHAPE, E-ARRAY-FUNCTIONS-ON-A-ROW)"
+    acceptance: "Each test below is written first and seen to fail on main (the refusal), then passes. Unit tests inline in the evaluator's array/ asserting SUM(UNIQUE(d.n, FALSE, TRUE)) 4.5, SUM(UNIQUE(d.n, FALSE, FALSE)) 9.5, SUM(UNIQUE({1,2,1}, TRUE)) 3 and INDEX(SORT({3,1,2}, 1, 1, TRUE), 1) 1; a test that forge functions lists each argument taken; end to end, those cases with a libreoffice: key in the Gnumeric suite, and validation/sweep/arrayf.py reporting none of these cases"
+    model: "Sonnet 5.5, medium, after E-ROW-AND-COLUMN-SHAPE"
+  - id: F-EXPORT-ARRAY-FUNCTIONS
+    title: "forge export writes UNIQUE, FILTER, SORT, SEQUENCE and RANDARRAY as formulas, under Excel's names for them"
+    kind: "A message, and a workbook that loses its formulas"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-ARRAY, main at 7f78aebd). forge export writes a formula that calls any of the five as its value, with the warning 'written as a value (function UNIQUE has no Excel equivalent)', and the same for FILTER, SORT, SEQUENCE and RANDARRAY. Excel has each since Excel 2021 and Microsoft 365; a workbook stores them as _xlfn.UNIQUE, _xlfn._xlws.FILTER, _xlfn._xlws.SORT, _xlfn.SEQUENCE and _xlfn.RANDARRAY (LibreOffice 26 reads each so: validation/sweep/arrayf.py writes its workbook with those names, and LibreOffice recalculates every case). So the warning is untrue, the exported workbook keeps a number where the model had a formula, and validation/sweep's harness cannot judge the family through forge export (its LibreOffice answers were Forge's own until arrayf.py wrote its own workbook)"
+    how: "Write the five as formulas with their prefixes (src/excel/excel_functions.rs lists what export writes), as an array formula where the result is an array; forge import reads the same names back"
+    acceptance: "A test that forge export of a model with SUM(UNIQUE(t.a)), SUM(FILTER(t.a, t.a > 1)), INDEX(SORT(t.a), 1), SUM(SEQUENCE(3)) and ROWS(RANDARRAY(2)) writes each as a formula with its prefix and no warning; the round trip through forge import gives the same model; validation/sweep's harness, given the five, gets LibreOffice's own answers"
+    model: "Sonnet 5.5, medium"
 done:
   - id: F-VALIDATE-GAMES-ONLY
     title: "forge validate on a file of games alone does not warn that it found nothing"
