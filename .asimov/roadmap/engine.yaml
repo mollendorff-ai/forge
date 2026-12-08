@@ -314,6 +314,12 @@ backlog:
     how: "A unit test of each case above in the file it tests, each seen to kill its mutant (cargo mutants --file <file> --re <the mutant's line>); the two equivalents and (5, 6) after E-XMATCH-LOGICAL-AS-NUMBER listed with their reason where R-MUTANTS-ON-DIFF keeps them"
     acceptance: "cargo mutants on src/core/array_calculator/evaluator/lookup/ leaves no survivor but the listed equivalents"
     model: "Sonnet 5.5, low: seven tests with their figures given"
+  - id: E-LOOKUP-EQUIVALENT-MUTANTS
+    title: "Rewrite the three comparisons in match_fn.rs whose mutants are equivalent (two listed in .cargo/mutants.toml, one not), so none is left"
+    why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): .cargo/mutants.toml lists two mutants no input can catch (AU-MUTANTS-FIRST-MODULE): match_fn.rs:39, match_type < 0.0 after match_type == 0.0 has taken its branch, and match_fn.rs:210, match_mode < 0 where match_mode is only -1 or 1. no_skipping.rs counts them at 2, and the count may only fall. A third of the same kind is not listed, since the list may not grow: match_fn.rs:215:69, the same match_mode < 0 in the closest's tie-break, which the job's trial run saw survive the full suite; until it is rewritten, a pull request that changes line 215 fails the Mutants on the diff job on it. A line moved by an edit above it also brings its mutant back into the Mutants on the diff job"
+    how: "Write each of the three (lines 39, 210 and 215:69) so it has no equivalent mutant (match_mode == -1; the sign of match_type tested by a match on its three cases, or the like), with no change in answer; remove both lines from .cargo/mutants.toml and lower the budget in validation/repo/src/no_skipping.rs to 0 in the same change; scripts/mutants_on_diff.sh origin/main passes"
+    acceptance: ".cargo/mutants.toml's exclude_re is empty, the budget is 0, and the lookup tests pass unchanged"
+    model: "Sonnet 5.5, low: two comparisons, no change in answer"
   - id: E-TEXT-FUNCTIONS-OF-AN-ARRAY
     title: "LEN, UPPER and the other functions of one text, given an array, work on the array's printed form"
     kind: "A wrong answer given in silence"
