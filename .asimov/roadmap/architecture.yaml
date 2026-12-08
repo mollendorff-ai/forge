@@ -9,7 +9,12 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-CONTRIBUTING-WRONG-ANSWER-TEST
+    title: "CONTRIBUTING.md says a fix for a wrong answer carries a test of the reported case, its figure from outside Forge, and names it in its changelog entry"
+    why: "Filed 2026-12-08 by the engine lane (E-WRONG-ANSWER-TEST-RULE): AGENTS.md has the rule, and validation/repo/src/lanes.rs checks that each ### Fixed entry in changelog.d/ names its test (<!-- test: name -->); an outside contributor reads CONTRIBUTING.md, not AGENTS.md"
+    acceptance: "CONTRIBUTING.md says it in a line beside the changelog fragment, with changelog.d/README.md linked"
+    model: "Haiku 5.5, low: one line"
 done:
   - id: A-STUDIO-NEW-MODEL
     title: "Pages 06 and 15 and ADR-087 name studio/newmodel.js"
