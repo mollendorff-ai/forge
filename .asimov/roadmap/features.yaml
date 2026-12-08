@@ -110,6 +110,24 @@ backlog:
     acceptance: "The calls above answer 422 with the tool's message; FEATURES.md, EMBEDDING.md and architecture page 08 say it; tests hold each route and the 415 case"
     model: "Opus 5.5, medium: an API contract a client will rely on, and a break for clients of the old shape"
 
+  - id: F-TEXT-ORDER-AND-INDEX-ZERO
+    title: "Text compares with <, >, <= and >=, and INDEX(range, 0) is the whole column, as in Excel"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e), against LibreOffice 26.2.5.2 and Gnumeric (ssconvert --recalc), with Excel's documentation deciding where they differ: IF(\"a\" < \"B\", 1, 0) is refused with 'Left operand must be a number' (Excel, LibreOffice and Gnumeric 1, case-insensitive), and so are SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")); COUNTIF and SUMIF with '<c' and = and <> on text already work. SUM(INDEX(d.v, 0)) is refused with 'row_num 0 must be >= 1' (LibreOffice and Excel 15)"
+    how: "An ADR's addendum for the operators on text (case-insensitive, Excel's order) and INDEX's 0; tests and Gnumeric specs"
+    acceptance: "Both give Excel's answers; specs hold them"
+    model: "Sonnet 5.5, medium"
+  - id: F-FILTER-SORT-UNIQUE-ARGUMENTS
+    title: "FILTER takes if_empty and SORT takes its order, as forge functions says they do"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge functions lists =FILTER(array, include, if_empty) and =SORT(array, sort_index, order), but SUM(FILTER(d.a, d.a > 9, 0)) gives 'FILTER requires 2 argument(s), got 3' and INDEX(SORT(d.a, 1, -1), 1) 'SORT requires 1-2 arguments, got 3' (Excel 0 and 4), so a descending sort cannot be written. UNIQUE takes one argument (no by_col or exactly_once), which its listing says. RANK works but forge functions lists only RANK.EQ"
+    how: "Take the documented arguments (if_empty, order), or list only what is taken; list RANK"
+    acceptance: "Both formulas give 0 and 4, or forge functions lists what is taken; tests hold them"
+    model: "Sonnet 5.5, low"
+  - id: F-MORE-EXCEL-FUNCTIONS
+    title: "The Excel functions a modeller meets that Forge does not have"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): Unknown function for AVERAGEA, STDEVA, STDEVPA, VARA, VARPA, MAXA, MINA, RANK.AVG, MODE.MULT, LOOKUP, EVEN, ODD, CEILING.MATH, FLOOR.MATH, CEILING.PRECISE, FLOOR.PRECISE, FIXED, SUMSQ, DEVSQ, AVEDEV, HARMEAN, PEARSON, COVAR, STEYX and CODE. A workbook that uses one does not import as a formula"
+    how: "Decide which are worth adding (the -A family and RANK.AVG first, as forge import meets them); each with Gnumeric specs"
+    acceptance: "A decision per function; those added pass Gnumeric specs"
+    model: "Sonnet 5.5, medium"
 
 done:
   - id: F-STUDIO-ERRORS-GAMES
