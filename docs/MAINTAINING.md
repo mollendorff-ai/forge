@@ -1,6 +1,6 @@
 # Maintaining Forge
 
-For the person who makes releases and merges pull requests. A contributor reads [CONTRIBUTING.md](../CONTRIBUTING.md); the design is in [docs/architecture/](architecture/README.md). This page says what the workflows do when a release is made, so that each step can be checked against them.
+For the person who makes releases and merges pull requests: the release lane's session, by [AGENTS.md](../AGENTS.md#working-in-lanes). A contributor reads [CONTRIBUTING.md](../CONTRIBUTING.md); the design is in [docs/architecture/](architecture/README.md). This page says what the workflows do when a release is made, so that each step can be checked against them.
 
 Every claim below is read from `.github/workflows/ci.yml` or `.github/workflows/release.yml`, and `validation/repo/src/roles.rs` fails when a job, a script, a secret or a file this page names is not there.
 
