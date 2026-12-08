@@ -105,7 +105,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_decision_tree",
-        description = "Backward induction on a decision tree: optimal path, expected value, policy, risk profile. vary (node.branch): the chance at which each choice changes."
+        description = "Backward induction on a decision tree: optimal path, expected value, policy, risk profile. vary: the chance at which each choice changes; the node's other branches share the rest."
     )]
     pub(super) fn decision_tree(
         &self,
@@ -384,6 +384,10 @@ scalars:
         assert!((root["at"].as_f64().unwrap() - 85.0 / 130.0).abs() <= 1e-12);
         assert_eq!(root["below"], "accept");
         assert_eq!(root["above"], "refuse");
+        assert_eq!(
+            parsed["vary"]["others"],
+            serde_json::json!(["verdict.lose"])
+        );
         let refused = err_text(server.decision_tree(Parameters(DecisionTreeRequest {
             file_path: Some("examples/questions/settlement.yaml".into()),
             content: None,
@@ -391,6 +395,24 @@ scalars:
             vary: Some("verdict".into()),
         })));
         assert!(refused.contains("--vary takes node.branch"), "{refused}");
+    }
+
+    /// An agent that varies one branch is told the others give way, so it
+    /// does not take the answer for one whose chances no longer sum to 1
+    #[test]
+    fn the_tree_tools_description_says_the_other_branches_share_the_rest() {
+        let server = ForgeMcpServer::new();
+        let tree = server
+            .tool_router
+            .list_all()
+            .into_iter()
+            .find(|t| t.name == "forge_decision_tree")
+            .and_then(|t| t.description)
+            .unwrap_or_default();
+        assert!(
+            tree.ends_with("the node's other branches share the rest."),
+            "{tree}"
+        );
     }
 
     #[test]

@@ -79,12 +79,6 @@ backlog:
     acceptance: "The maintainer's choice recorded here; then either the reference's tree shows a test written as formulas and a round on the test-market question writes them, or the ADR"
     model: "Opus 5.5, medium: a choice between a page and a format"
 
-  - id: F-TREE-VARY-REST
-    title: "forge_decision_tree's description and the printed Varying line say the node's other branches share what is left"
-    why: "Found 2026-12-07 by the manual lane (M-WEAK-SERVER-TREE): a Haiku 5.5 agent ran forge_decision_tree with vary verdict.win, got the right 65.38%, then called it invalid because 'it moves only the win branch and leaves the loss branch at 0.4, so the probabilities no longer sum to 1'. Forge rescales the other branches (src/decision_trees/vary.rs, rescaled: they keep their proportions and share 1 - p), but neither the tool's description ('vary (node.branch): the chance at which each choice changes') nor the output ('Varying verdict.win (now 60.0%):') says so. The manual lane said it in --help, the reference and examples/decision-tree.yaml"
-    how: "The description: 'vary (node.branch): the chance at which each choice changes; the node's other branches share what is left'. The output's line, for a node of two branches: 'Varying verdict.win (now 60.0%; verdict.lose is the rest):', and for more, 'the other branches share the rest'. Then git grep 'Varying ' in docs/ and skills/ for quoted output (the reference's offer.yaml block, held by skill.rs) and tell the manual lane"
-    acceptance: "Both say it, held by tests; the tool list stays under its ceiling"
-    model: "Sonnet 5.5, low: a description and a printed line"
   - id: F-TREE-VARY-VALUES
     title: "forge decision-tree --vary gives the expected values on each side of a switch"
     why: "Found 2026-12-07 by an investigator session that checked 11 switch points on 10 trees against the exact algebra (all agree to 15 digits): the vary result gives only at, below and above, so a reader who wants how much the choice is worth either side reruns the tree with the probabilities changed by hand; a tie region also hides a change of policy (ADR-084 documents it, and the output does not)"
@@ -130,6 +124,13 @@ backlog:
     model: "Sonnet 5.5, medium"
 
 done:
+  - id: F-TREE-VARY-REST
+    title: "forge_decision_tree's description and the printed Varying line say the node's other branches share what is left"
+    why: "Found 2026-12-07 by the manual lane (M-WEAK-SERVER-TREE): a Haiku 5.5 agent ran forge_decision_tree with vary verdict.win, got the right 65.38%, then called it invalid because 'it moves only the win branch and leaves the loss branch at 0.4, so the probabilities no longer sum to 1'. Forge rescales the other branches (src/decision_trees/vary.rs, rescaled: they keep their proportions and share 1 - p), but neither the tool's description ('vary (node.branch): the chance at which each choice changes') nor the output ('Varying verdict.win (now 60.0%):') says so. The manual lane said it in --help, the reference and examples/decision-tree.yaml"
+    how: "The description: 'vary (node.branch): the chance at which each choice changes; the node's other branches share what is left'. The output's line, for a node of two branches: 'Varying verdict.win (now 60.0%; verdict.lose is the rest):', and for more, 'the other branches share the rest'. Then git grep 'Varying ' in docs/ and skills/ for quoted output (the reference's offer.yaml block, held by skill.rs) and tell the manual lane"
+    acceptance: "Both say it, held by tests; the tool list stays under its ceiling"
+    model: "Sonnet 5.5, low: a description and a printed line"
+    built: "2026-12-08. forge_decision_tree's description ends 'vary: the chance at which each choice changes; the node's other branches share the rest' (the (node.branch) went, which the field's own doc says, to stay under the 28,000-byte tool list; a test holds the sentence). The vary result carries others, the node's other branches as node.branch, in the JSON and the MCP answer; forge decision-tree --vary prints 'Varying verdict.win (now 60.0%; verdict.lose is the rest):' for a node of two branches and 'the other branches share the rest' for more, tested on settlement.yaml's two chance nodes and a node of three. No page of docs/ or skills/ quotes the Varying line; docs/MCP.md's vary row is the manual lane's (M-MCP-TREE-VARY-REST)"
   - id: F-SCHEMA-SUMMARY-KEYS
     title: "forge schema --summary names the keys an agent needs to write a game, and can open one section"
     why: "Found 2026-12-07 by a session that wrote a game from nothing (v10.0.0-rc.43): the summary lists games: with the keys description, dynamics, payoffs, players, strategies and symmetric, but not tournament:, round:, continuation:, self_play: or dynamics' start:, generations: and baseline:, which the model had to find by reading examples/bagel/price_war.yaml. A game of many players, a tournament and a population have different keys, and the summary shows one shape"

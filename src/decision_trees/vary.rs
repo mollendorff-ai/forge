@@ -33,6 +33,9 @@ pub struct Vary {
     pub varied: String,
     /// The branch's probability in the tree as written
     pub probability: f64,
+    /// The node's other branches, as `node.branch`, which share what the
+    /// varied one leaves in the proportions they are written with
+    pub others: Vec<String>,
     /// Every change of choice, by rising probability
     pub switches: Vec<Switch>,
 }
@@ -228,6 +231,12 @@ pub fn vary(config: &DecisionTreeConfig, varied: &str) -> Result<Vary, String> {
     Ok(Vary {
         varied: varied.to_string(),
         probability,
+        others: chance
+            .branches
+            .keys()
+            .filter(|name| name.as_str() != branch)
+            .map(|name| format!("{node}.{name}"))
+            .collect(),
         switches,
     })
 }
@@ -273,6 +282,7 @@ mod tests {
         let found = vary(&settlement(), "verdict.win").unwrap();
         assert_eq!(found.varied, "verdict.win");
         assert!((found.probability - 0.6).abs() <= 1e-12);
+        assert_eq!(found.others, vec!["verdict.lose".to_string()]);
         let at: Vec<(&str, f64)> = found
             .switches
             .iter()
@@ -307,6 +317,7 @@ mod tests {
         let tree = DecisionTreeConfig::new("t").with_root(lottery);
         let found = vary(&tree, "root.big").unwrap();
         assert_eq!(found.switches, Vec::<Switch>::new());
+        assert_eq!(found.others, vec!["root.small", "root.none"]);
         let half = rescaled(tree.root.as_ref().unwrap(), "big", 0.5);
         let probabilities: Vec<f64> = half.branches.values().map(|b| b.probability).collect();
         assert!((probabilities[0] - 0.5).abs() <= 1e-12);
