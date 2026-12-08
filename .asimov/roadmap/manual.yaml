@@ -41,12 +41,6 @@ backlog:
     acceptance: "docs/guide/studio.md names the answer card; validation/repo passes"
     model: "Sonnet 5.5, low: a sentence and two screenshots"
 
-  - id: M-GUIDE-EXCEL
-    title: "A guide page for the modeller who brings a workbook from Excel"
-    why: "Found 2026-12-06 by the architecture lane (A-USER-PATHS-VIEW, docs/architecture/15-USER-PATHS.md): page 00 draws the modeller and the spreadsheet beside Forge, and no lesson takes them from a workbook to a model and back. forge import and forge export are taught only by FEATURES.md's reference, one line of WORKFLOWS.md and PROMPTS.md's second prompt, which is for an AI"
-    how: "A page in docs/guide/ (or a lesson) that exports the bagel shop, or a budget sheet, imports it with forge import, shows what came in as formulas and what as values and why, calculates, keeps it in git as lesson 3 does, changes an input and exports a workbook, with what Excel cannot hold; Studio's Files does the same in a browser. Every command run by validation/repo's guide check"
-    acceptance: "The page is in docs/guide/README.md's table, each forge command on it is run by the guide check, and page 15's table of the Excel path names it"
-    model: "Sonnet 5.5, medium: a page of the guide with its commands run by a test"
   - id: M-HAIKU-LOADS-SKILL
     title: "Haiku 5.5 loads the skill for each kind of question, and finishes it"
     why: "Found 2026-12-07 by M-AGENT-WEAK-FIXES, M-AGENT-SONNET-FRESH and M-SKILL-STORE-RESULTS: on the fresh questions, Sonnet 5.5 loaded the skill five times of five and got every figure; Haiku 5.5 loaded it three of five, then two of five on the same setup, and each run that did not load it left out a part step 2 names (a range held at its likely value, the rival not played, a tree written as scalars) or gave a chance it had not calculated (HAIKU-5-5-STORE.md, H1). No Haiku run of fifteen did step 6. So the misses are whether the skill is loaded and followed to its end, not its text once read"
@@ -61,6 +55,7 @@ backlog:
     how: "A short page or section in docs/guide/ai.md (and the skill's rules): forge simulate model.yaml -o out.json --draws draws.csv, then four lines of Python and four of R that recompute the mean, a percentile, a threshold's probability and the expected shortfall from the CSV, with the quantile definition the percentiles use; validation/repo runs the commands, and the Python or R is in a block the page's check runs or a test asserts"
     acceptance: "A reader or agent recomputes P(profit > 0) and the 5% expected shortfall of examples/bagel/bagel_simulate.yaml from the draws and gets the printed 34.76% and -91,760.43; the page's check runs it"
     model: "Sonnet 5.5, medium"
+    blocked: "2026-12-08: forge simulate --draws refuses a model with no decision: section, so bagel_simulate.yaml has no draws to recompute from. Filed for the features lane: F-SIMULATE-DRAWS-FOR-ANY-MODEL. The page waits for it, or is written on a decision model (food_truck_decision.yaml) with the maintainer's say"
 
   - id: M-VARIANCE-AND-INSIGHTS-WORDS
     title: "FEATURES.md and --help say what forge variance and forge insights do"
@@ -93,6 +88,13 @@ backlog:
     model: "Sonnet 5.5, low: one block and a sentence"
 
 done:
+  - id: M-GUIDE-EXCEL
+    title: "A guide page for the modeller who brings a workbook from Excel"
+    why: "Found 2026-12-06 by the architecture lane (A-USER-PATHS-VIEW, docs/architecture/15-USER-PATHS.md): page 00 draws the modeller and the spreadsheet beside Forge, and no lesson takes them from a workbook to a model and back. forge import and forge export are taught only by FEATURES.md's reference, one line of WORKFLOWS.md and PROMPTS.md's second prompt, which is for an AI"
+    how: "A page in docs/guide/ (or a lesson) that exports the bagel shop, or a budget sheet, imports it with forge import, shows what came in as formulas and what as values and why, calculates, keeps it in git as lesson 3 does, changes an input and exports a workbook, with what Excel cannot hold; Studio's Files does the same in a browser. Every command run by validation/repo's guide check"
+    acceptance: "The page is in docs/guide/README.md's table, each forge command on it is run by the guide check, and page 15's table of the Excel path names it"
+    model: "Sonnet 5.5, medium: a page of the guide with its commands run by a test"
+    built: "2026-12-08, on v10.0.0-rc.45. docs/guide/excel.md (in the guide README's table of other pages and in docs/README.md): export of examples/bagel/bagel.yaml and what the workbook cannot hold (scenarios, tornado, comments), import of it (18 formulas kept, costs.yaml back as an include), an uncertain input written as its plan value (a stall.yaml the reader writes, 100 cups), edit, calculate, report at a price of 17 (profit 786.32 to 24,334.44) and export again; a challenge on first_year_return (0.2562). Each forge block is run by validation/repo's guide check. Page 15 names the lesson in its Excel path and drops its gap. Not done: a workbook made in Excel by hand, which the check has no file of, and Studio's Files, which the page only points to (studio.md)"
   - id: M-STUDIO-HOW-LIKELY
     title: "The guide shows Studio's 'how likely' and forge edit --threshold"
     why: "Filed 2026-12-06 by the features lane (F-STUDIO-THRESHOLD): Studio asks the chance that a result passes a figure, under its range on the card and in Analyze's simulation, and keeps it in the model on request; forge edit --threshold 'year.profit<1500' writes the same threshold. Lesson 5 (docs/guide/05-how-likely.md) teaches thresholds by writing them in the YAML, and docs/guide/studio.md does not name the form. Both need the next release (the flag is not in the binary install.sh gives until then)"

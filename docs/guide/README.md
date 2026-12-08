@@ -17,6 +17,7 @@ And for the other ways in:
 
 | Page | What it is for |
 | --- | --- |
+| [From a workbook to a model and back](excel.md) | `forge import` a workbook, what comes in as formulas and what as values, `forge export` one back and what Excel cannot hold |
 | [Forge Studio, a tour](studio.md) | Forge in a browser tab: open a model, change a number, the six views, the help on each heading, saving and links; with pictures taken from the page |
 | [What Forge finds surprising](insights.md) | `forge insights`: the plan near break-even, the mean below the plan, a game's equilibrium both would leave, each with the command that shows it |
 | [Forge with an AI](ai.md) | A chat that runs commands, the MCP server in an AI client, rules to put in `AGENTS.md` or `CLAUDE.md` for an agent that works on your models, and an agent called from a program |
