@@ -263,6 +263,17 @@ assumptions:
     value: null
     formula: "=RATE(5,1,-100)"
     expected: -0.553500302130926
+  # XNPV and XIRR drop a date's time of day (Excel's documentation; LibreOffice 24.2 gives 123.673485967771 and 0.188443, 2026-12-07)
+  test_excel_xn_whole_days_npv:
+    value: null
+    formula: "=XNPV(0.1,{-1000,600,700},{45292.7,45658.2,46023.9})"
+    expected: 123.673485967771
+    gnumeric_skip: "Gnumeric 1.12 keeps the time of day (123.714483606696); Excel documents whole days, as LibreOffice 24.2 gives (2026-12-07)"
+  test_excel_xn_whole_days_irr:
+    value: null
+    formula: "=XIRR({-1000,600,700},{45292.7,45658.2,46023.9})"
+    expected: 0.188443459082257
+    gnumeric_skip: "Gnumeric 1.12 keeps the time of day (0.188500989100275); Excel documents whole days, as LibreOffice 24.2 gives 0.188443 (2026-12-07)"
   # XNPV with a date before the first (2021-01-01, 2020-01-01, 2022-01-01); Microsoft documents #NUM!, and Excel gives #NUM! (ERROR.TYPE 6)
   test_excel_xn1:
     value: null

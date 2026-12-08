@@ -17,8 +17,6 @@ Read on 2026-12-07, on `main` at f207752.
 | A Bayesian network's inference takes nearly the cube of its nodes | 43 s for a chain of 2,000 | engine, E-BAYESIAN-COST | 2026-12-07 |
 | `forge import` takes the square of a workbook's rows | 30 s for 100,000 rows; no limit on a workbook's size | engine, E-IMPORT-QUADRATIC | 2026-12-07 |
 | A tornado's `steps` and real options' `monte_carlo_iterations` are checked and not used | A model asks for something Forge does not do, and is not told | engine, E-UNUSED-ANALYSIS-KEYS | 2026-12-07 |
-| `^` groups right to left | `=2^3^2` is 512 in Forge and 64 in Excel and in the workbook `forge export` writes | engine, E-POWER-LEFT-TO-RIGHT | 2026-12-07 |
-| XNPV and XIRR keep the fraction of a date | 123.7145 where Excel's whole days give 123.6735, on dates built as `start + 365.25 * k` | engine, E-XNPV-WHOLE-DAYS | 2026-12-07 |
 | `TRUE` and numeric text typed as an argument are dropped | `NPV(0.1, -1000, TRUE, 500, "700")` is -495.87 where Excel's is -54.50 | engine, E-TYPED-LOGICAL-AND-TEXT-ARGS | 2026-12-07 |
 
 ## Checks that rest on review
@@ -65,6 +63,8 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| `^` grouped right to left: `=2^3^2` was 512 in Forge and 64 in Excel and in the workbook `forge export` writes | 2026-12-08, E-POWER-LEFT-TO-RIGHT: `^` groups left to right, and the printer of `forge export`'s date rewrite keeps a power on its right in parentheses |
+| XNPV and XIRR kept the fraction of a date: 123.7145 where Excel's whole days give 123.6735 | 2026-12-08, E-XNPV-WHOLE-DAYS: each date is truncated to its day, as in Excel and LibreOffice |
 | A decision tree, or a Bayesian network's order, was walked by recursion: a chain of 5,000 nodes ended `forge serve` and `forge mcp` with a stack overflow | 2026-12-07, E-DEEP-TREE-STACK: the walks keep a stack of their own; chance nodes nested more than 1,000 deep are refused (`MOST_CHANCE_LEVELS`) |
 | `forge serve`'s own endpoints calculated on the runtime's threads, so a slow request held up `/health`, and a body over 2 MB was answered in plain text | 2026-12-07, F-SERVE-SLOW-ENDPOINTS (`off_response`, `too_large`) |
 | A page of another origin could call `forge serve`'s tool routes with a `text/plain` body | 2026-12-06, #638 (`listed_origin`) |

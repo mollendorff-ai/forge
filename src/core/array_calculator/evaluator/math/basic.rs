@@ -237,9 +237,20 @@ mod tests {
             "n".to_string(),
             Variable::new("n".to_string(), None, Some("=2^(-1)".to_string())),
         );
+        // As in Excel and LibreOffice, `^` groups left to right
+        model.add_scalar(
+            "chain".to_string(),
+            Variable::new("chain".to_string(), None, Some("=2^3^2".to_string())),
+        );
+        model.add_scalar(
+            "signed".to_string(),
+            Variable::new("signed".to_string(), None, Some("=2^-1^2".to_string())),
+        );
         let result = ArrayCalculator::new(model).calculate_all().unwrap();
         assert_eq!(result.scalars.get("p").unwrap().value, Some(1024.0));
         assert_eq!(result.scalars.get("n").unwrap().value, Some(0.5));
+        assert_eq!(result.scalars.get("chain").unwrap().value, Some(64.0));
+        assert_eq!(result.scalars.get("signed").unwrap().value, Some(0.25));
     }
 
     #[test]
