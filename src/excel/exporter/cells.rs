@@ -485,10 +485,12 @@ r:
                 r.get_value((5, 1)).unwrap(),
                 "SUMPRODUCT('t'!$B$2:$B$5, 't'!$C$2:$C$5)"
             );
-            // Forge's values, with no formula
+            // Forge's values, with no formula: since E-RANGE-BOOLEANS-AND-TEXT
+            // the 0 and 0 that Gnumeric and `LibreOffice` give (text in a
+            // range is no number, by Excel's documentation of SUM and COUNTIF)
             assert_eq!(r.get_value((1, 1)).map_or("", String::as_str), "");
-            assert_eq!(values.get_value((1, 1)), Some(&Data::Float(7.0)));
-            assert_eq!(values.get_value((2, 1)), Some(&Data::Float(1.0)));
+            assert_eq!(values.get_value((1, 1)), Some(&Data::Float(0.0)));
+            assert_eq!(values.get_value((2, 1)), Some(&Data::Float(0.0)));
         }
     }
 

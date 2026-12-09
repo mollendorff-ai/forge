@@ -1,5 +1,6 @@
 //! The criteria of SUMIF, COUNTIFS and the like (`">=5"`, `""`, `0`)
 
+use super::range::range_number;
 use super::{criterion_number, date_serial, wildcard, Value};
 use crate::core::precision::{excel_equal, excel_order};
 use std::cmp::Ordering;
@@ -62,16 +63,22 @@ impl Criterion {
         let text = criteria.as_text();
         let comparison = Test::of(&text);
         Self {
-            number: criteria.as_number(),
+            // A logical criterion meets logical values only: TRUE is no 1
+            number: match criteria {
+                Value::Boolean(_) => None,
+                other => other.as_number(),
+            },
             test: comparison,
             text,
         }
     }
 
     /// Whether `val` meets the criterion. A comparison whose sides are not
-    /// both numbers falls back to equality with the criterion's text.
+    /// both numbers falls back to equality with the criterion's text. Only a
+    /// number or a date of the range is a number: a logical value is no 1
+    /// and "3" is no 3 to compare with, as in Excel (`range.rs`).
     pub fn matches(&self, val: &Value) -> bool {
-        let v = val.as_number();
+        let v = range_number(val);
         match (&self.test, v) {
             // Numbers to 15 significant digits, as the operators (ADR-065)
             (Test::AtLeast(_, Some(c)), Some(v)) => {

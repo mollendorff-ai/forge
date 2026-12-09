@@ -334,7 +334,13 @@ fn eval_irr(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
             let guess = evaluate(guess, ctx)?
                 .as_cell_number()
                 .ok_or_else(|| EvalError::new("IRR guess must be a number"))?;
-            (flows.iter().filter_map(Value::as_number).collect(), guess)
+            (
+                flows
+                    .iter()
+                    .filter_map(super::range::range_number)
+                    .collect(),
+                guess,
+            )
         },
         _ => (collect_numeric_values(args, ctx)?, 0.1),
     };
