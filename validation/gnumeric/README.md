@@ -90,7 +90,7 @@ src/
 ├── verdict.rs   # A case's verdict from Forge's, the engine's and the round trip's values
 
 tests/
-├── functions/   # 33 YAML files: Excel function tests
+├── functions/   # 35 YAML files: Excel function tests
 └── edge/        # 31 YAML files: edge cases, 2 in edge/includes
 ```
 

@@ -16,12 +16,23 @@ backlog:
     why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): ci.yml has a new job, Mutants on the diff, that runs scripts/mutants_on_diff.sh on each pull request and fails on a mutant no test catches on the lines it changes in src/. docs/architecture/07-TESTING-ARCHITECTURE.md lists CI's jobs and does not name it"
     acceptance: "Page 07 says what the job checks, its two stages and .cargo/mutants.toml; architecture_docs.rs passes"
     model: "Haiku 5.5, low: a paragraph"
+  - id: A-TREE-VARY-VALUES
+    title: "Page 09 says what vary.rs steps on, and what a switch carries"
+    why: "Filed 2026-12-08 by F-TREE-VARY-VALUES (features; ADR-084, addendum of 2026-12-08): src/decision_trees/vary.rs now steps on each decision's best choices (the best and those tied with it), makes a change into a tie and out of it one switch (a tie region with tied_to when it spans a step), and each switch carries value, before and after. docs/architecture/09-ANALYSIS-ENGINES.md (line 187) says it bisects each change of a decision's best choice and that its answer is the probability and the switches"
+    acceptance: "Page 09's paragraph on vary.rs says it"
+    model: "Sonnet 5.5, low: one paragraph"
   - id: A-CONTRIBUTING-LIBREOFFICE-COUNT
     title: "CONTRIBUTING.md gives the 193 cases LibreOffice judges"
     why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): validation/gnumeric/tests/functions/typed_arguments.yaml adds 9 cases judged by LibreOffice, so the suite has 193 (validation/gnumeric's doc_counts test holds README.md, VALIDATION.md and validation/gnumeric/README.md at 193); CONTRIBUTING.md's table of tools still says 184"
     how: "Write 193 in CONTRIBUTING.md (or no count, pointing at VALIDATION.md)"
     acceptance: "CONTRIBUTING.md agrees with VALIDATION.md"
     model: "Haiku 5.5, low: one number"
+  - id: A-PLAN-FIGURE-WORDS
+    title: "Page 09's plan_of box names the mode, the mean or the midpoint, not 'the likeliest value'"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN, main at 9f0919fb; validation/sweep/analyses.py, case s_mode_lognormal). docs/architecture/09-ANALYSIS-ENGINES.md's diagram says plan_of gives 'the distribution's likeliest value'; Lognormal is planned at its mean (forge simulate prints 'plan=100.00 (mean)' for MC.Lognormal(100, 50), whose likeliest value is 71.55) and Uniform at its midpoint. The manual lane has the same words in --help (M-PLAN-FIGURE-WORDS)"
+    acceptance: "The box says mode, mean or midpoint by distribution; the diagram renders (validation/mermaid)"
+    model: "Haiku 5.5, low: one box"
+
 done:
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"

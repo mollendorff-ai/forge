@@ -47,12 +47,26 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: R-SESSIONS-WORKTREE-STALE-TESTS
+    title: "docs/SESSIONS.md says a second checkout linked to the first's target can run the other's test binaries"
+    why: "Found 2026-12-08 by the features lane: with a second checkout (git worktree) whose target/ is a link to the first's, cargo ran test binaries built from the OTHER checkout (the backtraces named its paths): #709's merge commit's hook failed two validation/repo checks that passed once rebuilt"
+    how: "A line under Committing: touch the checkout's *.rs before its hook (find src validation forge-wasm -name '*.rs' -exec touch {} +), or give the worktree its own CARGO_TARGET_DIR when the disk allows"
+    acceptance: "docs/SESSIONS.md says it"
+    model: "Sonnet 5.5, low: one line"
+
   - id: R-RELEASE-TYPED-ARGS
     title: "Release the fix of typed TRUE and numeric text in value lists"
     why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): a wrong answer against Excel, fixed (NPV(0.1, -1000, TRUE, 500, \"700\") gave -495.87 where Excel gives -54.50; SUM(1, TRUE, \"5\") 1 where Excel gives 7). AGENTS.md: a fix for a wrong answer is released at once"
     how: "docs/MAINTAINING.md, once the engine lane's pull request has merged (changelog.d/20261208_engine_typed_logical_args.md)"
     acceptance: "The next release candidate carries it"
     model: "Sonnet 5.5, low: a release by the book"
+  - id: R-SESSIONS-AUDITING-MORE
+    title: "docs/SESSIONS.md's Auditing section (R-SESSIONS-AUDITING) carries three more lessons of the audit lane"
+    why: "Filed 2026-12-08 by the audit lane (AU-MAP-ARRAY, AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN). Each cost a session time to find"
+    how: "Three points, with R-SESSIONS-AUDITING's or after it. (1) support.microsoft.com does not resolve from the cloud container, so Excel's function pages cannot be fetched: write Excel's documented rules into the cases, and ask the maintainer where LibreOffice disagrees. (2) forge export writes UNIQUE, FILTER, SORT, SEQUENCE and RANDARRAY as values (F-EXPORT-ARRAY-FUNCTIONS), so a LibreOffice judge through harness.py only echoes Forge for them: for any function export writes as a value, write the workbook with openpyxl, as validation/sweep/arrayf.py does. (3) A command no spreadsheet has is judged through forge mcp too (validation/sweep/analyses.py starts it with its working folder the fixtures' folder: the server refuses a path outside its --root, which is the folder it starts in)"
+    acceptance: "The three points are in docs/SESSIONS.md"
+    model: "Haiku 5.5, low: three sentences"
+
 done:
   - id: R-SESSIONS-AUDITING
     title: "docs/SESSIONS.md has an Auditing section: what the audit lane learnt about checking Forge from outside"

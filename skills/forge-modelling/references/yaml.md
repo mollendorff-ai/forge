@@ -209,11 +209,15 @@ $ forge decision-tree offer.yaml --vary verdict.win
       At "second_offer": choose "refuse"
          refuse $48,000.00  ← chosen
          accept $45,000.00
-      At "second_offer": choose "accept" up to 56.25%, "refuse" above
-      At "root": choose "accept" up to 62.50%, "refuse" above
+      At "second_offer": choose "accept" up to 56.25%, "refuse" above; worth $45,000.00 at 56.25%
+         at 56.15%: "accept" $45,000.00, "refuse" $44,920.00
+         at 56.35%: "accept" $45,000.00, "refuse" $45,080.00
+      At "root": choose "accept" up to 62.50%, "refuse" above; worth $40,000.00 at 62.50%
+         at 62.40%: "accept" $40,000.00, "refuse" $39,920.00
+         at 62.60%: "accept" $40,000.00, "refuse" $40,080.00
 ```
 
-Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars. The node's other branches share what is left, so here `lose` is 1 − `win`, and the figures `--vary` prints need no correction.
+The figures under each switch, and its `worth`, need a Forge after 10.0.0-rc.45: what the two choices are worth a step either side. Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars. The node's other branches share what is left, so here `lose` is 1 − `win`, and the figures `--vary` prints need no correction.
 
 ### A test that can be wrong
 
