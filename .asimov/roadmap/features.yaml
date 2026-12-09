@@ -139,6 +139,7 @@ backlog:
     how: "With F-TEXT-ORDER-AND-INDEX-ZERO: column 0 of a one-column array is column 1, and row 0 of a one-row constant is row 1"
     acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
+done:
   - id: F-EXPORT-TEST-CLOCK
     title: "api::export's test of an inline workbook compares two exports' byte counts, which the clock can make differ by one"
     kind: "A test that fails by chance"
@@ -153,7 +154,7 @@ backlog:
     how: "Where MC.Lognormal's mean is refused, add the sentence and the conversion of src/monte_carlo/warnings.rs (lognormal_message), within F-LOGNORMAL-SD-CAP's sd under 2; an sd of 0 or below stays refused as it is, since it is no logarithm's either"
     acceptance: "A test beside the warning's: forge validate of MC.Lognormal(0, 0.5) fails naming the logarithm and MC.Lognormal(1.133, 0.6039), and of (-1, 0.5) MC.Lognormal(0.4169, 0.2222); the MCP result carries the same; MC.Lognormal(0, 3) (sd over F-LOGNORMAL-SD-CAP's 2) is refused as now"
     model: "Sonnet 5.5, low: one message and its tests"
-done:
+    built: "2026-12-09. The second way: src/api/export.rs inline_content_is_answered_as_a_workbook_in_base64 no longer compares the REST and the forge_export byte counts; it decodes forge_export's own base64 and asserts its byte_count is that length and that it is a zip, and still compares scalar_count. No clock is left in the test"
   - id: F-LOGNORMAL-SD-CAP
     title: "The MC.Lognormal warning also needs an sd under 2, so it no longer suggests a 5.9e12"
     kind: "A message"
