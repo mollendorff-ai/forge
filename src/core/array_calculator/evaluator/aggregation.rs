@@ -62,7 +62,7 @@ pub fn try_evaluate(
                 let val = evaluate(arg, ctx)?;
                 match val {
                     Value::Array(arr) => {
-                        count += arr.iter().filter(|v| v.as_number().is_some()).count();
+                        count += arr.iter().filter_map(super::range::range_number).count();
                     },
                     Value::Number(_) => count += 1,
                     // A date counts as the number it is (ADR-054)
