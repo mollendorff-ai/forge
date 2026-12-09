@@ -36,7 +36,7 @@ uniroot (tol 1e-12), judged to a relative 1e-6. Where the output never equals
 Prints each case where Forge does not give the figure written here, with the
 roadmap item that holds it, or NEW.
 """
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, math, os, re, shutil, subprocess, sys, tempfile
 import yaml
 
 FORGE = os.path.abspath(os.environ["FORGE"]) if "FORGE" in os.environ else "forge"
@@ -371,7 +371,30 @@ r:
   v: {formula: "=MAX(0, a.u - 100) - MAX(0, 50 - a.u)"}
 """,
 })
+FILES["gs_round.yaml"] = V + """a:
+  price: 10
+r:
+  profit: {formula: "=1000 * (ROUND(a.price, 0) - 6) - 3000"}
+"""
 IRR = 0.130662386291807
+# Each case's output as a function of the input it varies, written from its model, so that an
+# answer is judged as --help defines it: the output within the tolerance of the target.
+_profit = lambda price=10, units=1000, fixed=3000: units * (price - 6) - fixed
+OUTPUT = {
+    "gs_price": lambda x: _profit(price=x), "gs_bare_names": lambda x: _profit(price=x),
+    "gs_bounded": lambda x: _profit(price=x), "gs_root_at_min": lambda x: _profit(price=x),
+    "gs_root_at_max": lambda x: _profit(price=x), "gs_already_there": lambda x: _profit(price=x),
+    "gs_units": lambda x: _profit(units=x), "gs_fixed_negative": lambda x: _profit(fixed=x),
+    "gs_negative_value": lambda x: _profit(fixed=x), "gs_negative_min": lambda x: _profit(fixed=x),
+    "gs_margin": lambda x: _profit(price=x) / (1000 * x),
+    "gs_tolerance_10": lambda x: 1000 * (math.floor(x + 0.5) - 6) - 3000,
+    **{c: (lambda x: -50 * x * x + 1300 * x - 7500) for c in ("gs_quad_lower", "gs_quad_upper", "gs_quad_unbounded")},
+    "gs_irr": lambda r: -1000 + 600 / (1 + r) + 600 / (1 + r) ** 2,
+    "gs_irr_bounded": lambda r: -1000 + 600 / (1 + r) + 600 / (1 + r) ** 2,
+    **{c: (lambda u: max(0, u - 100) - max(0, 50 - u)) for c in ("gs_flat_slope", "gs_flat_region", "gs_flat_region_at_min")},
+    "gs_plan": lambda u: u * 5 - 10000,
+    "gs_included_input": lambda c: 1000 * (10 - c) - 3000,
+}
 WITHIN = "within"   # ("within", lo, hi): any answer in [lo, hi]
 GOAL_SEEK = [
     # (case, file, target, value, vary, min, max, tolerance, plan, acceptable answers)
@@ -390,8 +413,10 @@ GOAL_SEEK = [
     ("gs_root_at_min", "gs.yaml", "r.profit", 5000, "a.price", 14, 20, None, False, [14]),
     ("gs_root_at_max", "gs.yaml", "r.profit", 5000, "a.price", 10, 14, None, False, [14]),
     ("gs_no_root_in_bounds", "gs.yaml", "r.profit", 5000, "a.price", 0, 11, None, False, [NONE]),
-    # --tolerance 10: the profit within 10 of 5000, so the price within 0.01 of 14.
-    ("gs_tolerance_10", "gs.yaml", "r.profit", 5000, "a.price", None, None, 10, False, [(WITHIN, 13.99, 14.01)]),
+    # profit = 1000 * (ROUND(price, 0) - 6) - 3000 steps by 1000: 5000 for a price from 13.5 to
+    # 14.5. A target of 5005 is met within --tolerance 10 there, and never within 0.0001.
+    ("gs_tolerance_10", "gs_round.yaml", "r.profit", 5005, "a.price", 10, 20, 10, False, [(WITHIN, 13.5, 14.5)]),
+    ("gs_tolerance_default", "gs_round.yaml", "r.profit", 5005, "a.price", 10, 20, None, False, [NONE]),
     ("gs_vary_formula", "gs.yaml", "r.profit", 5000, "r.margin", None, None, None, False, [REFUSED]),
     ("gs_unknown_target", "gs.yaml", "r.nothing", 5000, "a.price", None, None, None, False, [REFUSED]),
     ("gs_min_above_max", "gs.yaml", "r.profit", 5000, "a.price", 20, 0, None, False, [REFUSED]),
@@ -495,7 +520,8 @@ COMPARE = [
 #   vc 6.2 (3.33%), units 950 (5%), fixed 4000 (5.26%): one finding, those four nearest first.
 # - ins_far: fixed 1000, profit 3000: 0 at price 7 (30%), vc 9 (50%), units 250 (75%), fixed
 #   4000 (300%): none within 10%.
-# - ins_turn: p swept from half to one and a half times 10, 21 points (5, 5.5, ... 15).
+# - ins_turn: p swept from half to one and a half times 10, in whole numbers since 10 is one
+#   (5, 6, ... 15).
 #   profit = (p - 11)^2 + 50, higher is better, is lowest at 11, inside the sweep and 1 from
 #   the plan, within a quarter of its width (2.5): a finding. profit_far = (p - 14)^2 + 50 is
 #   lowest at 14, 4 from the plan: none. Neither reaches 0.
@@ -503,8 +529,10 @@ COMPARE = [
 #   73.3: the mean is not the plan, naming a.x. ins_mean_sym: y = 2 * MC.Normal(100, 10):
 #   plan 200, mean 200: none.
 # - ins_sign: out = 100 + xa - 0.5 xb, xa and xb Normal(0, 10) with rank correlation 0.9.
-#   xb alone lowers out, but cov(out, xb) = 0.9 * 100 - 0.5 * 100 = 40 > 0: its sign is
-#   borrowed. cov(out, xa) = 100 - 45 > 0, its own sign: none for xa.
+#   xb alone lowers out (108.5 at xb -17 and 91.5 at 17, the ends of its sweep), but with a
+#   rank correlation of 0.9 (Pearson 2 sin(0.9 pi / 6) = 0.908 for normal inputs),
+#   cov(out, xb) = 90.8 - 50 > 0: its sign is borrowed. cov(out, xa) = 100 - 45.4 > 0, its
+#   own sign: none for xa.
 # - ins_games: a prisoner's dilemma, whose one equilibrium (defect, defect) is beaten for
 #   both by (cooperate, cooperate); a battle of the sexes, with two pure equilibria.
 FILES.update({
@@ -581,16 +609,24 @@ monte_carlo:
 """,
 })
 INSIGHTS = [
-    # (case, file, check's word, output, the inputs named in order, or None for no finding)
-    ("ins_be", "ins_be.yaml", "break_even", "r.profit", ["a.price", "a.vc", "a.units", "a.fixed"]),
+    # (case, file, check's word, output, what the finding says, or None for no finding)
+    ("ins_be", "ins_be.yaml", "break_even", "r.profit", {"inputs": ["a.price", "a.vc", "a.units", "a.fixed"]}),
     ("ins_far", "ins_far.yaml", "break_even", "r.profit", None),
-    ("ins_turn", "ins_turn.yaml", "turning", "r.profit", []),
+    ("ins_turn", "ins_turn.yaml", "turning", "r.profit", {"kind": "lowest", "at": 11, "value": 50}),
     ("ins_turn_far", "ins_turn.yaml", "turning", "r.profit_far", None),
-    ("ins_mean", "ins_mean.yaml", "mean", "r.y", ["a.x"]),
+    ("ins_mean", "ins_mean.yaml", "mean", "r.y", {"plan": 20, "lopsided": ["a.x"]}),
     ("ins_mean_sym", "ins_mean_sym.yaml", "mean", "r.y", None),
-    ("ins_sign_xb", "ins_sign.yaml", "sign", "r.out", ["a.xb"]),
-    ("ins_games_dilemma", "ins_games.yaml", "equilibri", "dilemma", []),
-    ("ins_games_sexes", "ins_games.yaml", "equilibri", "sexes", []),
+    ("ins_sign_xb", "ins_sign.yaml", "sign", "r.out", {"input": "a.xb", "alone": [108.5, 91.5]}),
+    ("ins_sign_xa", "ins_sign.yaml", "sign", "r.out", None),
+    ("ins_games_dilemma", "ins_games.yaml", "equilibri", "dilemma",
+     {"kind": "left_together", "equilibria": [(["defect", "defect"], [1, 1])],
+      "better": (["cooperate", "cooperate"], [3, 3])}),
+    # Two pure equilibria and a mixed one. Each mixes so the other is indifferent: with ann at
+    # opera p, bob gets p from opera and 2 (1 - p) from match, so p = 2/3; with bob at opera q,
+    # ann gets 2q and 1 - q, so q = 1/3. Ann gets 2q = 2/3, bob p = 2/3.
+    ("ins_games_sexes", "ins_games.yaml", "equilibri", "sexes",
+     {"kind": "several", "equilibria": [(["opera", "opera"], [2, 1]), (["match", "match"], [1, 2]),
+                                        (None, [2 / 3, 2 / 3])]}),
 ]
 # The break-evens of ins_be, as fractions of the plan figure moved (to a relative 1e-6).
 INSIGHTS_MOVED = {"a.price": 0.02, "a.vc": 0.2 / 6, "a.units": 0.05, "a.fixed": 200 / 3800}
@@ -771,20 +807,29 @@ def run_break_even(cwd, mcp):
     return rows
 
 
-def accepts(g, want, rel=1e-6, slack=0.0):
-    """Whether an answer is one of the acceptable ones: a figure (to rel, or within slack),
-    a (WITHIN, lo, hi) range, or NONE, which a refusal also meets."""
+def number(g):
+    return isinstance(g, (int, float)) and not isinstance(g, bool)
+
+
+def accepts(g, want, rel=1e-6, slack=0.0, f=None, value=None, tol=None):
+    """Whether an answer is one of the acceptable ones: near a figure (to rel, or within
+    slack), inside a (WITHIN, lo, hi) range (give or take slack), or NONE. With f, a number
+    must also give an output within tol of value, the definition of goal-seek's answer: the
+    figure then only says which root."""
     for w in want:
         if isinstance(w, tuple) and w[0] == WITHIN:
-            if isinstance(g, float) and w[1] - slack <= g <= w[2] + slack:
-                return True
+            hit = number(g) and w[1] - slack <= g <= w[2] + slack
         elif w == NONE:
-            if g in (NONE, REFUSED):
-                return True
-        elif isinstance(w, str) or isinstance(g, str):
-            if g == w:
-                return True
-        elif same(g, w, rel) or abs(g - w) <= slack:
+            hit = g == NONE
+        elif isinstance(w, str) or not number(g):
+            hit = g == w
+        else:
+            hit = same(g, w, rel) or abs(g - w) <= slack
+            if f is not None:
+                hit = same(g, w, 1e-3)   # the root meant; its precision is the output's
+        if hit and f is not None and number(g):
+            hit = abs(f(g) - value) <= tol * (1 + 1e-9)
+        if hit:
             return True
     return False
 
@@ -803,7 +848,8 @@ def run_goal_seek(cwd, mcp):
         code, text = cli(cwd, *args)
         m = re.search(r" = (-?[\d,.]+)(?: \((-?[\d.e+-]+)\))? →", text)
         if code:
-            got_cli = REFUSED
+            # No root: the command's own refusal, not the parser's
+            got_cli = NONE if "No solution found" in text else REFUSED
         elif m and "Within tolerance" in text:
             got_cli = float(m.group(2) or m.group(1).replace(",", ""))
         else:
@@ -811,9 +857,15 @@ def run_goal_seek(cwd, mcp):
         t = {"file_path": f, "target": target, "value": value, "vary": vary, "plan": plan}
         t |= ({"min": lo} if lo is not None else {}) | ({"max": hi} if hi is not None else {})
         t |= {"tolerance": tol} if tol is not None else {}
-        ans, _ = mcp.tool("forge_goal_seek", t)
-        got_mcp = REFUSED if ans == REFUSED else ans["solution"] if ans.get("converged") else NONE
-        ok_cli, ok_mcp = accepts(got_cli, want), accepts(got_mcp, want)
+        ans, mtext = mcp.tool("forge_goal_seek", t)
+        if ans == REFUSED:
+            got_mcp = NONE if "No solution found" in mtext else REFUSED
+        else:
+            got_mcp = ans["solution"] if ans.get("converged") else NONE
+        judge_by = dict(f=OUTPUT[cid], value=value, tol=tol or 0.0001) if cid in OUTPUT else {}
+        slack = 0.0001 if any(isinstance(w, tuple) for w in want) else 0.0
+        ok_cli = accepts(got_cli, want, slack=slack, **judge_by)
+        ok_mcp = accepts(got_mcp, want, slack=slack, **judge_by)
         note = "" if ok_cli and ok_mcp else text.strip().splitlines()[-1] if text.strip() else ""
         rows.append((cid, shown(want), got_cli, got_mcp, note, ok_cli, ok_mcp))
     return rows
@@ -843,65 +895,116 @@ def run_seek(cwd, mcp):
             want = [answer]
         code, text = cli(cwd, "simulate", "sk.yaml", "--seek", goal, "--vary", vary, "--min", lo, "--max", hi)
         m = re.search(rf"^\s*{re.escape(vary)} = (-?[\d,.]+)\s*$", text, re.M)
-        got_cli = REFUSED if code else float(m.group(1).replace(",", "")) if m else NONE
-        ans, _ = mcp.tool("forge_simulate", {"file_path": "sk.yaml", "seek": goal, "vary": vary,
-                                             "min": lo, "max": hi})
-        got_mcp = REFUSED if ans == REFUSED else ans.get("value", NONE) if isinstance(ans, dict) else NONE
+        if code:
+            got_cli = NONE if "not crossed" in text else REFUSED
+        else:
+            got_cli = float(m.group(1).replace(",", "")) if m else "no value printed"
+        ans, mtext = mcp.tool("forge_simulate", {"file_path": "sk.yaml", "seek": goal, "vary": vary,
+                                                 "min": lo, "max": hi})
+        if ans == REFUSED:
+            got_mcp = NONE if "not crossed" in mtext else REFUSED
+        else:
+            got_mcp = ans.get("value", "no value") if isinstance(ans, dict) else "no value"
         # The command prints the value to two places.
         ok_cli, ok_mcp = accepts(got_cli, want, slack=slack + 0.005), accepts(got_mcp, want, slack=slack)
         note = "" if ok_cli and ok_mcp else text.strip().splitlines()[-1] if text.strip() else ""
         rows.append((cid, shown(want), got_cli, got_mcp, note, ok_cli, ok_mcp))
+        if cid == "sk_not_crossed":
+            # "it says what the probability is at each end": the share of draws above each
+            at_lo = sum(x > lo for x in xs) / len(xs) * 100
+            at_hi = sum(x > hi for x in xs) / len(xs) * 100
+            said = f"is {at_lo:.2f}% at {lo} and {at_hi:.2f}% at {hi}"
+            rows.append(("sk_not_crossed_ends", said, said in text, said in mtext, "",
+                         said in text, said in mtext))
     return rows
+
+
+def cli_out(cwd, *args):
+    """The exit code and standard output alone."""
+    r = subprocess.run([FORGE, *map(str, args)], cwd=cwd, capture_output=True, text=True)
+    return r.returncode, r.stdout, r.stderr
 
 
 def run_compare(cwd, mcp):
     rows = []
     for cid, scen, var, which, want in COMPARE:
-        code, text = cli(cwd, "compare", "cmp.yaml", "--scenarios", ",".join(scen), "--format", "json")
-        got_cli = REFUSED if code else dig(json.loads(text[text.index("{"):]), ("values", var, which))
+        code, out, err = cli_out(cwd, "compare", "cmp.yaml", "--scenarios", ",".join(scen), "--format", "json")
+        got_cli = REFUSED if code else dig(json.loads(out), ("values", var, which))
         ans, _ = mcp.tool("forge_compare", {"file_path": "cmp.yaml", "scenarios": scen})
         got_mcp = REFUSED if ans == REFUSED else dig(ans, ("values", var, which))
-        rows.append((cid, want, got_cli, got_mcp, "" if code == 0 or want == REFUSED else text.strip()[-160:]))
-    # csv prints 15 significant digits: price / 3 is 3.33333333333333.
-    code, text = cli(cwd, "compare", "cmp.yaml", "--scenarios", "same,up", "--format", "csv")
-    line = next((l for l in text.splitlines() if l.startswith("r.third,")), "")
-    rows.append(("cmp_csv_digits", "3.33333333333333", line.split(",")[1] if line else "missing", "3.33333333333333", ""))
+        rows.append((cid, want, got_cli, got_mcp, "" if code == 0 or want == REFUSED else err.strip()[-160:]))
+    # csv prints 15 significant digits: price / 3 is 3.33333333333333. The tool has no csv.
+    code, out, _ = cli_out(cwd, "compare", "cmp.yaml", "--scenarios", "same,up", "--format", "csv")
+    line = next((l for l in out.splitlines() if l.startswith("r.third,")), "")
+    got = line.split(",")[1] if line else "missing"
+    rows.append(("cmp_csv_digits", "3.33333333333333", got, "n/a", "", got == "3.33333333333333", True))
     return rows
 
 
-def finding_of(answer, word, output):
+def finding_of(answer, word, output, subject=None):
+    """The finding of a check about an output (and, for a check about an input, that input)."""
     for f in answer.get("findings", []) if isinstance(answer, dict) else []:
-        if word in f.get("check", "") and f'"{output}"' in json.dumps(f):
+        if word in f.get("check", "") and f.get("output") == output and (subject is None or f.get("input") == subject):
             return f
     return None
 
 
-def insight(f, word, want):
-    """What a finding says, in the terms of the case: None for no finding, else the inputs it
-    names, in order for a break-even."""
-    if f is None:
-        return None
-    if word == "break_even":
-        return [i["input"] for i in f["figures"]["inputs"]]
-    return [w for w in want if f'"{w}"' in json.dumps(f)]
+def equilibria(fig):
+    return [(e["plays"], e["payoffs"]) for e in fig.get("equilibria", [])]
+
+
+def insight_ok(f, want):
+    """Whether a finding says what the case worked out: None for no finding."""
+    if want is None or f is None:
+        return want is None and f is None
+    fig = f.get("figures", {})
+    checks = []
+    if "inputs" in want:
+        checks.append([i["input"] for i in fig.get("inputs", [])] == want["inputs"])
+    if "kind" in want:
+        checks.append(fig.get("kind") == want["kind"])
+    for k in ("at", "value"):
+        if k in want:
+            checks.append(same(fig.get(k), want[k]))
+    if "plan" in want:
+        checks.append(same(f.get("plan"), want["plan"]))
+    if "lopsided" in want:
+        checks.append([i["input"] for i in fig.get("lopsided", [])] == want["lopsided"])
+    if "input" in want:
+        checks.append(f.get("input") == want["input"])
+    if "alone" in want:
+        checks.append(len(fig.get("alone", [])) == 2 and all(map(same, fig["alone"], want["alone"])))
+    if "equilibria" in want:
+        got = equilibria(fig)
+        checks.append(len(got) == len(want["equilibria"]) and all(
+            (wp is None or gp == wp) and all(same(a, b) for a, b in zip(gy, wy))
+            for (gp, gy), (wp, wy) in zip(got, want["equilibria"])))
+    if "better" in want:
+        b = fig.get("better", {})
+        checks.append(b.get("plays") == want["better"][0] and all(map(same, b.get("payoffs", []), want["better"][1])))
+    return all(checks)
 
 
 def run_insights(cwd, mcp):
     rows = []
+    out = os.path.join(cwd, "ins.json")
     for cid, file, word, output, want in INSIGHTS:
+        subject = want.get("input") if isinstance(want, dict) else ("a.xa" if cid == "ins_sign_xa" else None)
+        if os.path.exists(out):
+            os.remove(out)
         code, text = cli(cwd, "insights", file, "--all", "-o", "ins.json")
-        answer = json.load(open(os.path.join(cwd, "ins.json"))) if code == 0 else REFUSED
-        f_cli = finding_of(answer, word, output)
+        answer = json.load(open(out)) if code == 0 and os.path.exists(out) else REFUSED
+        f_cli = finding_of(answer, word, output, subject)
         ans, _ = mcp.tool("forge_insights", {"file_path": file})
-        f_mcp = finding_of(ans, word, output)
-        rows.append((cid, want, REFUSED if answer == REFUSED else insight(f_cli, word, want or []),
-                     REFUSED if ans == REFUSED else insight(f_mcp, word, want or []), ""))
+        f_mcp = finding_of(ans, word, output, subject)
+        rows.append((cid, want, f_cli and f_cli.get("figures"), f_mcp and f_mcp.get("figures"), "",
+                     answer != REFUSED and insight_ok(f_cli, want), ans != REFUSED and insight_ok(f_mcp, want)))
         if cid == "ins_be":
             for side, f in (("cli", f_cli), ("mcp", f_mcp)):
                 moved = {i["input"]: i["moved"] for i in f["figures"]["inputs"]} if f else {}
                 for name, w in INSIGHTS_MOVED.items():
                     g = moved.get(name, "missing")
-                    ok = same(g, w, 1e-5)
+                    ok = number(g) and abs(g - w) <= 1e-6 * abs(w)
                     rows.append((f"ins_be_moved_{name}_{side}", w, g, g, "", ok, ok))
     return rows
 
@@ -914,15 +1017,42 @@ def audit_value(node):
     return None
 
 
-def audit_cli_value(text):
-    """The command's "Calculated:" line: a number, or a column's (rows, first, last)."""
-    m = re.search(r"Calculated: (.+)", text)
-    if not m:
-        return "missing"
-    c = re.fullmatch(r"(\d+) rows: (\S+) … (\S+)", m.group(1).strip())
+def cli_value(s):
+    """A value as the command prints it: a number, or a column's (rows, first, last)."""
+    s = s.strip()
+    c = re.fullmatch(r"(\d+) rows: (\S+) … (\S+)", s)
     if c:
         return (int(c.group(1)), float(c.group(2)), float(c.group(3)))
-    return float(m.group(1).replace(",", ""))
+    try:
+        return float(s.replace(",", ""))
+    except ValueError:
+        return s
+
+
+def as_cli(w):
+    """A figure in the terms the command prints it."""
+    if isinstance(w, list):
+        return (len(w), w[0], w[-1])
+    if isinstance(w, dict):
+        return {k: as_cli(v) for k, v in w.items()}
+    return w
+
+
+def audit_cli(text):
+    """The command's "Calculated:" value, its first level {name: value}, and the level under
+    each first-level name."""
+    m = re.search(r"Calculated: (.+)", text)
+    lines = [(len(s), n, cli_value(v)) for s, n, v in
+             re.findall(r"^(\s*)└─ (\S+) \([^)]*\) = (.+?)(?: =| \[|$)", text, re.M)]
+    least = min((d for d, _, _ in lines), default=0)
+    first, under, cur = {}, {}, None
+    for d, n, v in lines:
+        if d == least:
+            first[n], cur = v, n
+            under.setdefault(n, {})
+        elif cur is not None and d == min(dd for dd, _, _ in lines if dd > least):
+            under[cur][n] = v
+    return (cli_value(m.group(1)) if m else "missing"), first, under
 
 
 def run_audit(cwd, mcp):
@@ -933,27 +1063,27 @@ def run_audit(cwd, mcp):
         if value == REFUSED:
             rows.append((cid, REFUSED, REFUSED if code else "answered", ans if ans == REFUSED else "answered", ""))
             continue
-        # The command's first level: the lines of the tree at the least indent.
-        tree = re.findall(r"^(\s*)└─ (\S+) \(", text, re.M)
-        least = min((len(s) for s, _ in tree), default=0)
-        first_cli = sorted(n for s, n in tree if len(s) == least)
-        rows.append((f"{cid}_names", sorted(deps), REFUSED if code else first_cli,
+        top, first, under = audit_cli(text) if code == 0 else (REFUSED, {}, {})
+        rows.append((f"{cid}_names", sorted(deps), sorted(first) if code == 0 else REFUSED,
                      REFUSED if ans == REFUSED else sorted(d["name"] for d in ans["dependencies"]), ""))
         if ans == REFUSED:
             continue
-        w = (len(value), value[0], value[-1]) if isinstance(value, list) else value
-        g = audit_cli_value(text)
-        rows.append((f"{cid}_value", value, g, audit_value(ans), "", same(g, w), same(audit_value(ans), value)))
+        rows.append((f"{cid}_value", value, top, audit_value(ans), "",
+                     same(top, as_cli(value)), same(audit_value(ans), value)))
         by = {d["name"]: d for d in ans["dependencies"]}
         for name, w in deps.items():
             g = audit_value(by[name]) if name in by else "missing"
-            rows.append((f"{cid}_{name}", w, w, g, ""))
+            gc = first.get(name, "missing")
+            rows.append((f"{cid}_{name}", w, gc, g, "", same(gc, as_cli(w)), same(g, w)))
         if children is not None and deps:
-            first = by.get(next(iter(deps)), {})
-            kids = {c["name"]: audit_value(c) for c in first.get("children", [])}
-            rows.append((f"{cid}_children", children, children, kids, ""))
-        if cid == "au_stale":
-            rows.append(("au_stale_said", True, "forge calculate" in text, ans.get("is_valid") is False, ""))
+            head = next(iter(deps))
+            kids = {c["name"]: audit_value(c) for c in by.get(head, {}).get("children", [])}
+            kc = under.get(head, {})
+            rows.append((f"{cid}_children", children, kc, kids, "", same(kc, as_cli(children)), same(kids, children)))
+        if cid in ("au_stale", "au_chain"):
+            # The stale file says so; the calculated one does not.
+            stale = cid == "au_stale"
+            rows.append((f"{cid}_says_stale", stale, "forge calculate" in text, ans.get("is_valid") is False, ""))
         if cid == "au_included":
             src = by.get("@costs.c.unit_cost", {}).get("source")
             rows.append(("au_included_source", True, "costs.yaml" in text, bool(src) and "costs.yaml" in str(src), ""))
@@ -987,6 +1117,7 @@ HELD = {
     "gs_negative_min": "E-NEGATIVE-OPTION-VALUES (CLI)",
     "be_negative_min": "E-NEGATIVE-OPTION-VALUES (CLI)",
     "gs_fixed_negative": "E-GOAL-SEEK-ROOT-OF-THE-OTHER-SIGN",
+    "gs_tolerance_default": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI; goal-seek shares the root finder)",
 }
 
 
