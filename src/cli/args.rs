@@ -131,7 +131,7 @@ A WRITE-UP (a .md file, ADR-085): each number is a link to the result it is,
     // Its help is EditArgs' own: a doc comment here would replace it
     Edit(crate::cli::commands::EditArgs),
 
-    /// Show audit trail for a specific variable
+    /// Show audit trail for a specific variable, and the inputs with no source
     Audit(AuditArgs),
 
     #[command(
