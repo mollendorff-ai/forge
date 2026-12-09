@@ -25,10 +25,16 @@ const SMALL_SD_BELOW: f64 = 1.0;
 /// median is 10 or more.
 const SD_PER_MEAN_BELOW: f64 = 0.5;
 
+/// A logarithm's sd is rarely this or more: one sd of 2 is a factor of
+/// `exp(2)`, 7.4. A larger sd is the value's own whatever its mean, and
+/// converting it would suggest `MC.Lognormal(5.9e12, 2.1e20)`
+/// (F-LOGNORMAL-SD-CAP, the maintainer's decision of 2026-12-09).
+const SD_BELOW: f64 = 2.0;
+
 /// Whether `MC.Lognormal(mean, sd)` reads as a logarithm's mean and sd: both
-/// small, or the sd under half the mean.
+/// small, or the sd under half the mean, and the sd under [`SD_BELOW`].
 fn looks_like_logarithms(mean: f64, sd: f64) -> bool {
-    mean < LOG_MEAN_BELOW && (sd < SMALL_SD_BELOW || sd < mean * SD_PER_MEAN_BELOW)
+    mean < LOG_MEAN_BELOW && sd < SD_BELOW && (sd < SMALL_SD_BELOW || sd < mean * SD_PER_MEAN_BELOW)
 }
 
 /// A positive number to 4 significant figures, as `111.1` and `55.24`.
@@ -84,7 +90,7 @@ mod tests {
     }
 
     /// The boundary of each comparison, one case either side, each worked by
-    /// hand from the rule: warn when mean < 20 and either sd < 1 or
+    /// hand from the rule: warn when mean < 20, sd < 2 and either sd < 1 or
     /// sd < mean / 2.
     #[test]
     fn the_rule_is_held_at_each_edge() {
@@ -101,9 +107,13 @@ mod tests {
             // sd < 1 (mean 1.5, so half of it is under 1): .99 warns, 1 does not
             (1.5, 0.99, true),
             (1.5, 1.0, false),
-            // sd < mean / 2 on a mean of 19 (half of it 9.5)
-            (19.0, 9.4, true),
+            // sd < mean / 2 on a mean of 19 (half of it 9.5), and sd < 2:
+            // 9.4 is over 2 and no longer warns (F-LOGNORMAL-SD-CAP)
+            (19.0, 9.4, false),
             (19.0, 9.5, false),
+            // sd < 2: 1.99 warns (under half of 19), 2 does not
+            (19.0, 1.99, true),
+            (19.0, 2.0, false),
             // sd < mean / 2 (sd 1.5): mean 3.1 warns, 3 and 2.9 do not
             (3.1, 1.5, true),
             (3.0, 1.5, false),
@@ -144,9 +154,11 @@ mod tests {
         let cases: [(&str, bool, &str); 14] = [
             ("4.6, 0.47", true, "111.1, 55.24"),
             ("100, 50", false, ""),
-            ("12, 5.9", true, "5894000000000, 213500000000000000000"),
+            // The item's rule warned of these two; the maintainer's sd cap of
+            // 2 (F-LOGNORMAL-SD-CAP, 2026-12-09) changed them to no warning
+            ("12, 5.9", false, ""),
             ("12, 6", false, ""),
-            ("19.9, 9.9", true, ""),
+            ("19.9, 9.9", false, ""),
             ("20, 9.9", false, ""),
             ("9.99, 0.999", true, "35920, 47010"),
             ("9.9, 1", true, "32860, 43070"),
