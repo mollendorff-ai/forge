@@ -32,6 +32,12 @@ backlog:
     why: "Found 2026-12-08 by the audit lane (AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN, main at 9f0919fb; validation/sweep/analyses.py, case s_mode_lognormal). docs/architecture/09-ANALYSIS-ENGINES.md's diagram says plan_of gives 'the distribution's likeliest value'; Lognormal is planned at its mean (forge simulate prints 'plan=100.00 (mean)' for MC.Lognormal(100, 50), whose likeliest value is 71.55) and Uniform at its midpoint. The manual lane has the same words in --help (M-PLAN-FIGURE-WORDS)"
     acceptance: "The box says mode, mean or midpoint by distribution; the diagram renders (validation/mermaid)"
     model: "Haiku 5.5, low: one box"
+  - id: A-RISKS-INDEX-COLUMN
+    title: "Page 16's INDEX row keeps only INDEX(range, 0)"
+    why: "Filed 2026-12-09 by the engine lane (E-INDEX-COLUMN-ARGUMENT): INDEX reads its column argument now, INDEX({1,2,3}, 1, 3) is 3 and a column past the array is #REF!, so the first half of docs/architecture/16-RISKS.md's row 'INDEX ignores its column argument, and INDEX(range, 0) is refused' is fixed; INDEX(range, 0) is still refused (features, F-TEXT-ORDER-AND-INDEX-ZERO)"
+    how: "Move the column half to the fixed table with its date and item; keep the row's INDEX(range, 0) half open"
+    acceptance: "Page 16 names E-INDEX-COLUMN-ARGUMENT as fixed on 2026-12-09"
+    model: "Haiku 5.5, low: one row"
 
 done:
   - id: A-REST-FAILURES-422
