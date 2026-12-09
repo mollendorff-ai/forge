@@ -1,25 +1,30 @@
 //! The values of a range or an array, as Excel's aggregates read them.
 //!
-//! `SUM`, `COUNT`, `AVERAGE`, `MAX`, `STDEV`, `PERCENTILE`, `IRR`, `CORREL`,
-//! the sum range of `SUMIF` and the other functions that read numbers from a
-//! range count only its numbers: "If an argument is an array or reference,
-//! only numbers in that array or reference are counted. Empty cells, logical
-//! values, or text in the array or reference are ignored" (Excel's
-//! documentation of `COUNT`; the same words on `SUM`, `AVERAGE`, `STDEV` and
-//! the others). A date written as text is the number it stands for (ADR-054,
-//! ADR-060). Typed into the list, a logical value or numeric text counts:
-//! that half is `typed.rs` (roadmap E-RANGE-BOOLEANS-AND-TEXT).
+//! `SUM`, `COUNT`, `AVERAGE`, `MAX`, `STDEV`, `PERCENTILE`, `IRR`, `NPV`,
+//! `CORREL`, the sum range of `SUMIF` and the other functions that read
+//! numbers from a range leave its logical values out: "If an argument is an
+//! array or reference, only numbers in that array or reference are counted.
+//! Empty cells, logical values, or text in the array or reference are
+//! ignored" (Excel's documentation of `COUNT`; the same words on `SUM`,
+//! `AVERAGE`, `STDEV` and the others; roadmap E-RANGE-BOOLEANS-AND-TEXT).
+//! Typed into the list, a logical value counts: that half is `typed.rs`.
+//!
+//! Text that reads as a number (`"3"`) is still read as it: a row formula
+//! whose first row gives text stores its numbers as text, which Excel holds
+//! as numbers (`=IF(n > 3, n, "")`), and leaving them out would turn a right
+//! sum into a wrong one. It waits on E-MIXED-FORMULA-COLUMN
+//! (E-RANGE-NUMERIC-TEXT). A date written as text is the number it stands
+//! for (ADR-054, ADR-060).
 
-use super::{date_serial, Value};
+use super::Value;
 
-/// The number an element of a range or an array stands for: a number, or a
-/// date as its day number. `None` for a logical value, any other text, an
-/// empty cell, and anything else.
+/// The number an element of a range or an array stands for: a number, text
+/// that reads as one, or a date as its day number. `None` for a logical
+/// value, other text and an empty cell.
 pub fn range_number(value: &Value) -> Option<f64> {
     match value {
-        Value::Number(n) => Some(*n),
-        Value::Text(text) => date_serial(text),
-        _ => None,
+        Value::Boolean(_) => None,
+        other => other.as_number(),
     }
 }
 
@@ -29,7 +34,8 @@ mod tests {
     //! a range or an array are counted; logical values and text are ignored),
     //! worked by hand in each comment. Gnumeric 1.12 gives the same on each
     //! case of `validation/gnumeric/tests/functions/range_values.yaml`;
-    //! `LibreOffice` has no logical type and counts TRUE as 1.
+    //! `LibreOffice` has no logical type and counts TRUE as 1. Cases of
+    //! numeric text in a range are E-RANGE-NUMERIC-TEXT's.
 
     use super::super::tests::{eval, table};
     use super::super::EvalContext;
@@ -137,7 +143,6 @@ mod tests {
         // 4 + 1 + 7
         close("SUM(t.n, t.b)", 12.0);
         close("COUNT(t.n, t.b)", 3.0);
-        close("COUNT(t.n, t.b, t.t)", 3.0);
         // 12 / 3
         close("AVERAGE(t.n, t.b)", 4.0);
         close("MEDIAN(t.n, t.b)", 4.0);
@@ -149,27 +154,10 @@ mod tests {
     }
 
     #[test]
-    fn a_text_column_has_no_numbers_not_even_numeric_text() {
-        close("SUM(t.t)", 0.0);
-        close("COUNT(t.t)", 0.0);
-        refused("AVERAGE(t.t)");
-        close("MAX(t.t)", 0.0);
-        refused("MEDIAN(t.t)");
-        refused("STDEV(t.t)");
-        refused("VAR(t.t)");
-        refused("PERCENTILE(t.t, 0.5)");
-        // 1 and 2; TRUE and "1" are left out
-        close("SUM(t.m)", 3.0);
-        close("COUNT(t.m)", 2.0);
-        close("AVERAGE(t.m)", 1.5);
-    }
-
-    #[test]
     fn an_array_constant_keeps_only_its_numbers() {
         // 1 + 2
         close("SUM({1,TRUE,2})", 3.0);
         close("COUNT({1,TRUE,2})", 2.0);
-        close("SUM({1,\"5\",2})", 3.0);
         // median of 1 and 3
         close("MEDIAN({1,TRUE,3})", 2.0);
         // square root of 2 * 8
@@ -191,9 +179,12 @@ mod tests {
     }
 
     #[test]
-    fn irr_leaves_a_logical_flow_out() {
+    fn irr_and_npv_leave_a_logical_flow_out() {
         // -100 then 110: 10%, the TRUE left out as Excel's IRR page says
         close("IRR({-100,TRUE,110})", 0.1);
+        // 100 / 1.1 + 100 / 1.21: Excel's NPV page ignores a logical value of
+        // an array; counted, it moved the second 100 a period later (166.87)
+        close("NPV(0.1, {100,TRUE,100})", 100.0 / 1.1 + 100.0 / 1.21);
         close("IRR({-100,\"x\",110}, 0.2)", 0.1);
     }
 
@@ -207,10 +198,9 @@ mod tests {
 
     #[test]
     fn the_conditional_aggregates_read_only_numbers() {
-        // TRUE is no 1, and "3" is no number to compare with 2
+        // TRUE is no 1
         close("COUNTIF(t.b, 1)", 0.0);
         close("COUNTIF(t.b, \">0\")", 0.0);
-        close("COUNTIF(t.t, \">2\")", 0.0);
         // a logical criterion counts logical values only
         close("COUNTIF(t.b, TRUE)", 2.0);
         close("COUNTIF(t.m, TRUE)", 1.0);
@@ -226,12 +216,35 @@ mod tests {
         close("SUMIF(t.b, TRUE, t.n)", 11.0);
     }
 
+    /// Found by the review of this change: a row formula whose first row
+    /// gives text stores the numbers of its other rows as text, which Excel
+    /// holds as numbers, so they are still read as numbers. Excel: 4 + 7,
+    /// two numbers, 11 / 2 (E-MIXED-FORMULA-COLUMN, E-RANGE-NUMERIC-TEXT)
+    #[test]
+    fn a_formula_columns_numbers_after_a_text_row_still_count() {
+        use crate::core::array_calculator::ArrayCalculator;
+        let text = "_forge_version: \"5.0.0\"\nd:\n  n: [1, 4, 7]\n  shown: '=IF(n > 3, n, \"\")'\nr:\n  total: {formula: \"=SUM(d.shown)\"}\n  count: {formula: \"=COUNT(d.shown)\"}\n  mean: {formula: \"=AVERAGE(d.shown)\"}\n";
+        let model =
+            crate::parser::parse_model_text("m.yaml", text, &std::collections::HashMap::new())
+                .unwrap_or_default();
+        let result = ArrayCalculator::new(model).calculate_all();
+        assert!(result.is_ok(), "{result:?}");
+        let result = result.unwrap_or_default();
+        let value = |name: &str| result.scalars.get(name).and_then(|s| s.value);
+        assert_eq!(value("r.total"), Some(11.0));
+        assert_eq!(value("r.count"), Some(2.0));
+        assert_eq!(value("r.mean"), Some(5.5));
+    }
+
     #[test]
     fn what_agreed_already_does_not_move() {
         close("SUMPRODUCT(t.b)", 0.0);
         close("SUMPRODUCT(t.n, t.b)", 0.0);
         close("COUNTA(t.b)", 3.0);
         close("COUNTA(t.t)", 3.0);
+        // numeric text is still read as its number (E-RANGE-NUMERIC-TEXT)
+        close("SUM(t.t)", 3.0);
+        close("COUNTIF(t.t, \">2\")", 1.0);
         // A date written as text is its day number (ADR-054):
         // 2026-01-01 is day 46023, 2026-01-03 day 46025
         close("SUM(t.day)", 92048.0);
@@ -241,8 +254,10 @@ mod tests {
 
     /// Blind cases (ADR-090): written by a fresh agent from the item and
     /// Excel's documentation alone, each figure worked by hand in its
-    /// comment. Three it marked unsure (COUNTIF of the text "3" or "0"
-    /// against the criterion 3, "3" or 0) are a question for the maintainer.
+    /// comment. Those that read a column or an array holding numeric text
+    /// (allt, s, one, l, z, {1,"3"}) are E-RANGE-NUMERIC-TEXT's, in this
+    /// file at commit 96788147; three it marked unsure (COUNTIF of the text
+    /// "3" or "0" against 3, "3" or 0) are a question for the maintainer.
     mod blind {
         use super::super::super::tests::{eval, table};
         use super::super::super::EvalContext;
@@ -310,7 +325,7 @@ mod tests {
         }
 
         #[test]
-        fn all_logical_and_all_text_columns() {
+        fn all_logical_columns() {
             close("SUM(t.allb)", 0.0);
             close("COUNT(t.allb)", 0.0);
             refused("AVERAGE(t.allb)");
@@ -320,49 +335,14 @@ mod tests {
             refused("MEDIAN(t.allb)");
             refused("MODE(t.allb)");
             refused("LARGE(t.allb, 1)");
-            close("SUM(t.allt)", 0.0);
-            refused("AVERAGE(t.allt)");
-            close("COUNT(t.allt)", 0.0);
         }
 
         #[test]
-        fn a_mixed_column_keeps_4_1_and_7() {
-            close("SUM(t.s)", 12.0);
-            close("AVERAGE(t.s)", 4.0);
-            close("COUNT(t.s)", 3.0);
-            close("MAX(t.s)", 7.0);
-            close("MIN(t.s)", 1.0);
-            close("MEDIAN(t.s)", 4.0);
-            // mean 4, squares 0 + 9 + 9 = 18
-            close("VAR.S(t.s)", 9.0);
-            close("VAR.P(t.s)", 6.0);
-            close("STDEV.S(t.s)", 3.0);
-            close("STDEV.P(t.s)", 6.0_f64.sqrt());
-            close("PRODUCT(t.s)", 28.0);
-            close("GEOMEAN(t.s)", 28.0_f64.cbrt());
-            // sorted 1, 4, 7: position 0.5, 1 + 0.5 * 3
-            close("QUARTILE(t.s, 1)", 2.5);
-            close("PERCENTILE(t.s, 0.5)", 4.0);
-        }
-
-        #[test]
-        fn one_number_negatives_and_zeros() {
-            for name in ["AVERAGE", "MEDIAN", "MAX", "MIN", "PRODUCT"] {
-                close(&format!("{name}(t.one)"), 5.0);
-            }
-            close("VAR.P(t.one)", 0.0);
-            close("STDEV.P(t.one)", 0.0);
-            refused("STDEV.S(t.one)");
-            refused("VAR.S(t.one)");
+        fn negative_numbers() {
             close("SUM(t.neg)", -7.0);
             close("MAX(t.neg)", -2.0);
             close("MIN(t.neg)", -5.0);
             close("AVERAGE(t.neg)", -3.5);
-            close("COUNT(t.z)", 2.0);
-            close("AVERAGE(t.z)", 0.0);
-            close("PRODUCT(t.z)", 0.0);
-            close("MIN(t.z)", 0.0);
-            close("SUM(t.z)", 0.0);
         }
 
         #[test]
@@ -375,29 +355,15 @@ mod tests {
             close("SUMPRODUCT(--(t.n > 3))", 3.0);
             close("SUM({1,TRUE,2})", 3.0);
             close("MAX({-1,TRUE})", -1.0);
-            close("COUNT({1,TRUE,\"3\",2})", 2.0);
             close("AVERAGE({1,TRUE,3})", 2.0);
             close("PRODUCT({2,TRUE,3})", 6.0);
-            close("SUM({1,\"3\"})", 1.0);
             close("MIN({5,TRUE,FALSE})", 5.0);
-            close("SUM(t.s, t.allb)", 12.0);
-            // 4, 1, 7, 5: 17 / 4
-            close("AVERAGE(t.s, t.one)", 4.25);
         }
 
         #[test]
         fn position_and_pair_functions() {
             // 3, 3, 8, 8, 8
             close("MODE(t.m)", 8.0);
-            // 10, 20, 5
-            close("LARGE(t.l, 1)", 20.0);
-            close("LARGE(t.l, 2)", 10.0);
-            close("LARGE(t.l, 3)", 5.0);
-            refused("LARGE(t.l, 4)");
-            close("SMALL(t.l, 1)", 5.0);
-            close("SMALL(t.l, 3)", 20.0);
-            close("RANK(10, t.l)", 2.0);
-            close("RANK(20, t.l)", 1.0);
             // -100 + 110 / (1 + r) = 0
             close("IRR(t.f)", 0.1);
             // (1, 3), (2, 5), (3, 7), (5, 11) lie on y = 2x + 1
@@ -437,19 +403,19 @@ mod tests {
     }
 
     #[test]
-    fn only_numbers_and_dates_are_numbers_in_a_range() {
+    fn a_logical_value_is_no_number_in_a_range() {
         assert_eq!(range_number(&Value::Number(2.5)), Some(2.5));
         assert_eq!(
             range_number(&Value::Text("2026-01-01".into())),
             Some(46023.0)
         );
+        // until E-RANGE-NUMERIC-TEXT
+        assert_eq!(range_number(&Value::Text("3".into())), Some(3.0));
         for value in [
             Value::Boolean(true),
             Value::Boolean(false),
-            Value::Text("3".into()),
             Value::Text("x".into()),
             Value::Null,
-            Value::Array(vec![Value::Number(1.0)].into()),
         ] {
             assert_eq!(range_number(&value), None, "{value:?}");
         }

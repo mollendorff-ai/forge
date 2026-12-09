@@ -291,9 +291,10 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
     for arg in &args[1..] {
         let val = evaluate(arg, ctx)?;
         match val {
+            // A logical value of a range is no flow (`range.rs`)
             Value::Array(arr) => {
                 for v in arr.iter() {
-                    if let Some(n) = v.as_number() {
+                    if let Some(n) = super::range::range_number(v) {
                         npv += n / (1.0 + rate).powi(period);
                         period += 1;
                     }

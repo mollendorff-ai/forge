@@ -75,8 +75,8 @@ impl Criterion {
 
     /// Whether `val` meets the criterion. A comparison whose sides are not
     /// both numbers falls back to equality with the criterion's text. Only a
-    /// number or a date of the range is a number: a logical value is no 1
-    /// and "3" is no 3 to compare with, as in Excel (`range.rs`).
+    /// range's cell that `range.rs` reads as a number is one: a logical
+    /// value is no 1, as in Excel.
     pub fn matches(&self, val: &Value) -> bool {
         let v = range_number(val);
         match (&self.test, v) {
