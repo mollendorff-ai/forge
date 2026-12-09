@@ -52,7 +52,29 @@ backlog:
     acceptance: "docs/SESSIONS.md holds the merge rule and the loop cap; a session can show from the job runs and git which earlier head's passing run counts; ADR-090's addendum is merged first or with it"
     model: "Sonnet 5.5, medium: a check of which heads a run covers, then two bullets"
 
+  - id: R-CI-PAGES-ONLY
+    title: "A pull request of pages and roadmaps alone runs only the CI jobs it can fail"
+    why: "Asked by the maintainer 2026-12-09 with R-FAST-PAGE-COMMITS. Such a pull request waits about 35 minutes for coverage, the tests on three systems, the WebAssembly build and the mutants job, none of which reads what it changed; it can fail the Repository checks, the Markdown lint, the diagrams and the few tests of the code that name a page"
+    how: "A first job in ci.yml runs scripts/hook_changes.sh on the pull request's changed paths and gives its answer as an output; the heavy jobs carry if: on it. A job that is skipped concludes skipped, which the merge rule in docs/SESSIONS.md already counts as green. Never a paths filter on the workflow: a pull request that starts no run looks like one whose run is lost. Pushes to main keep every job. Try it on a pull request of a page alone and on one of code, and read each job's conclusion"
+    acceptance: "A pull request of a roadmap alone is green in under ten minutes with the heavy jobs skipped; one that changes src/ runs every job, measured once each"
+    model: "Opus 5.5, medium: a wrong condition skips a check in silence"
+
+  - id: R-LANES-IN-FLIGHT
+    title: "A session sees what the other lanes have in flight, and the release lane can ask them to hold merges"
+    why: "Asked by the maintainer 2026-12-09: the sessions are disconnected. Findings already cross lanes through the backlogs; what no session sees is what another is doing now. #722 merged while rc.46's changelog was being made, and its fragment was folded in by hand; two pull requests that move items in the same roadmap conflict"
+    progress: "2026-12-09: both lines are in docs/SESSIONS.md (Starting, step 4; Pull requests), the maintainer having agreed. Left: a release made with the hold message"
+    how: "Two lines in docs/SESSIONS.md. Starting: read the open pull requests and their files (gh api repos/{o}/{r}/pulls, then pulls/{n}/files), and open your own early as a draft with the lane first in its title. Releases: the release lane says 'release branch open, hold merges' and 'released' to the running sessions (list_sessions, send_message), and nothing else is sent between sessions: what a lane decides stays on main"
+    acceptance: "docs/SESSIONS.md holds both lines, and one release was made with the hold message"
+    model: "Haiku 5.5, low: a few lines of a page"
+
 done:
+  - id: R-FAST-PAGE-COMMITS
+    title: "A commit of pages and roadmaps alone runs only what it can fail, and the code's tests run before the push"
+    why: "Asked by the maintainer 2026-12-09: commits take too long, even for a simple change to a page. The pre-commit hook ran format, clippy, every test of the code and validation/repo on every commit, 4 to 8 minutes, though a page or a roadmap can fail only validation/repo and the Markdown lint"
+    how: "scripts/hook_changes.sh reads the changed paths and prints pages (every path is *.md, .asimov/ or a changelog.d fragment, and no test of the code names it) or code. The pre-commit hook runs the Markdown lint and validation/repo for pages, and format, clippy and validation/repo for code; a new pre-push hook runs cargo test --all-features when the branch differs from origin/main in code. CI is unchanged: every check on every pull request"
+    acceptance: "A commit of a page alone runs no clippy and no test of the code; a commit of code still fails on a format or clippy error, and its push on a failing test"
+    model: "Sonnet 5.5, medium: a small script, but it guards every commit"
+    built: "2026-12-09: scripts/hook_changes.sh, .cargo-husky/hooks/pre-commit and a new pre-push; docs/SESSIONS.md's Committing section says what each runs. A page a test of the code names (docs/MCP.md, docs/REPORT.md, README.md) counts as code. cargo-husky installs the hooks once in a checkout, so an existing one copies them by hand. Measured on this change, 4 CPUs: 2m06s for a commit of code (4 to 8 minutes before) and 1m31s for one of pages, which is the time of validation/repo itself"
   - id: R-MUTANTS-ON-DIFF
     title: "CI runs cargo-mutants on the lines a pull request changes in src/, and a surviving mutant fails it"
     why: "Asked by the maintainer 2026-12-08: coverage at 100% says every line ran, not that a wrong line fails a test. A mutant (a < turned to <=, a + to -, a function that returns its default) that no test kills is a test that holds nothing. Run on the diff, it costs minutes, and it catches the test that asserts what the code happens to do"
