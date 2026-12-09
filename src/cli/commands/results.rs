@@ -282,6 +282,18 @@ pub struct AuditResult {
     /// The calculated value as a date, when it is one (ADR-060)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calculated_date: Option<String>,
+    /// How many inputs the file has: scalars typed in, with no formula
+    #[serde(default)]
+    pub input_count: usize,
+    /// The inputs that say no `source:`, in name order
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs_without_source: Vec<String>,
+    /// How many inputs are labelled `validation_status: ESTIMATED`
+    #[serde(default)]
+    pub estimated_inputs: usize,
+    /// The file pins none of its results with a top-level `expect:` (ADR-074)
+    #[serde(default)]
+    pub no_expect: bool,
 }
 
 /// One name a formula reads, with what it reads in turn
