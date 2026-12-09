@@ -11,7 +11,7 @@ All validation comes from trusted third-party sources.
 
 ### Test Coverage
 
-- **2,234 formula tests** across 67 YAML files (`VALIDATION.md` has the latest run)
+- **2,261 formula tests** across 68 YAML files (`VALIDATION.md` has the latest run)
 - **34 function test files** covering math, text, date, financial, lookup, aggregation, statistical, trigonometric, logical, and information functions
 - **33 edge case test files** (2 of them in `edge/includes`) covering boundary conditions, type coercion, error propagation, and numeric precision
 
@@ -90,7 +90,7 @@ src/
 ├── verdict.rs   # A case's verdict from Forge's, the engine's and the round trip's values
 
 tests/
-├── functions/   # 33 YAML files: Excel function tests
+├── functions/   # 35 YAML files: Excel function tests
 └── edge/        # 31 YAML files: edge cases, 2 in edge/includes
 ```
 

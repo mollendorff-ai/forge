@@ -138,6 +138,13 @@ backlog:
     how: "Let --draws write, for a model with no decision:, one row per draw: each uncertain input, then each output of monte_carlo.outputs; keep the decision's columns as they are; say so in --help"
     acceptance: "The draws file of bagel_simulate.yaml, read in Python or R, gives P(year.profit > 0) of 34.76% and the 5% expected shortfall -91,760.43 (the figures forge simulate prints); an in-process test holds the columns; M-VERIFY-REPORTED-FIGURES then writes the page"
     model: "Sonnet 5.5, medium: one writer and its --help"
+  - id: F-EXPORT-TEST-BY-THE-CLOCK
+    title: "api::export's test of inline content does not fail when its two exports fall in different seconds"
+    kind: "A test that fails by the clock"
+    why: "Found 2026-12-09 by the audit lane: Test (stable) failed on #727 (head 103a5679, a pull request of a roadmap and a script in validation/sweep, no Rust) in api::export::tests::inline_content_is_answered_as_a_workbook_in_base64 (src/api/export.rs:191): left Number(5568), right Number(5569). The test exports test-data/budget.yaml through POST /api/v1/export and again through forge_export, and asserts their byte_count equal; each workbook's docProps/core.xml holds its dcterms:created and dcterms:modified to the second (forge export of budget.yaml writes 2026-12-09T01:33:39Z), so two exports either side of a second compress to sizes a byte apart. main's run of the same code passed. Any pull request can meet it, and a re-run hides it"
+    how: "Compare what does not depend on the moment: the two workbooks' sheets (unzip both and compare every part but docProps/core.xml), or the scalar and table counts alone; or write a fixed creation time when a request asks for one, if a reproducible workbook is wanted (an ADR's addendum then)"
+    acceptance: "The test compares no byte count of two workbooks written at different moments; a test that writes two exports across a second boundary (or with the time given) passes"
+    model: "Sonnet 5.5, low: one test"
   - id: F-INDEX-COLUMN-ZERO
     title: "INDEX(range, row, 0) is the row's value of a one-column range, as in Excel"
     kind: "A refusal of an input that is valid"
@@ -145,7 +152,6 @@ backlog:
     how: "With F-TEXT-ORDER-AND-INDEX-ZERO: column 0 of a one-column array is column 1, and row 0 of a one-row constant is row 1"
     acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
-
 done:
   - id: F-VALIDATE-GAMES-ONLY
     title: "forge validate on a file of games alone does not warn that it found nothing"
