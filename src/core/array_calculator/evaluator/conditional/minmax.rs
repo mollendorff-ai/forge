@@ -7,6 +7,7 @@
 //! - `MINIFS(min_range`, `criteria_range1`, criteria1, [`criteria_range2`, criteria2], ...)
 //! - `MAXIFS(max_range`, `criteria_range1`, criteria1, [`criteria_range2`, criteria2], ...)
 
+use super::super::range::range_number;
 use super::super::{
     collect_values_as_vec, is_a_date, number_or_date, EvalContext, EvalError, Expr, Value,
 };
@@ -24,7 +25,7 @@ pub fn eval_maxifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
         .iter()
         .enumerate()
         .filter(|(i, _)| matches[*i])
-        .filter_map(|(_, v)| Some((v.as_number()?, is_a_date(v))))
+        .filter_map(|(_, v)| Some((range_number(v)?, is_a_date(v))))
         .collect();
     // The result is a date when every number it chose from is one
     let dates = matching.iter().all(|(_, date)| *date);
@@ -54,7 +55,7 @@ pub fn eval_minifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
         .iter()
         .enumerate()
         .filter(|(i, _)| matches[*i])
-        .filter_map(|(_, v)| Some((v.as_number()?, is_a_date(v))))
+        .filter_map(|(_, v)| Some((range_number(v)?, is_a_date(v))))
         .collect();
     // The result is a date when every number it chose from is one
     let dates = matching.iter().all(|(_, date)| *date);

@@ -16,6 +16,7 @@ mod math;
 pub(crate) use criterion::Criterion;
 mod normal;
 pub(crate) use normal::standard_cdf;
+mod range;
 mod regression;
 mod schedule;
 mod scope;
@@ -685,9 +686,11 @@ fn collect(
     for arg in args {
         let val = evaluate(arg, ctx)?;
         match val {
+            // Only the numbers and dates of a range or an array: its logical
+            // values and text are left out, as in Excel (`range.rs`)
             Value::Array(arr) => {
                 for v in arr.iter() {
-                    if let Some(n) = v.as_number() {
+                    if let Some(n) = range::range_number(v) {
                         values.push(n);
                         if is_a_date(v) {
                             dates = true;

@@ -70,6 +70,8 @@ pub struct Scalar {
 pub enum TableColumn {
     /// Column of numeric values; `None` is an empty cell (model format 5.3.0).
     Numbers(Vec<Option<f64>>),
+    /// Column of logical values (`[true, false]`).
+    Booleans(Vec<bool>),
     /// Column of string values.
     Strings(Vec<String>),
     /// Column defined by a formula.
@@ -219,6 +221,10 @@ pub fn extract_table_data_yaml(spec: &TestSpec) -> String {
                             .collect();
                         let _ = writeln!(yaml, "  {col_name}: [{}]", nums_str.join(", "));
                     },
+                    TableColumn::Booleans(truths) => {
+                        let truths: Vec<String> = truths.iter().map(ToString::to_string).collect();
+                        let _ = writeln!(yaml, "  {col_name}: [{}]", truths.join(", "));
+                    },
                     TableColumn::Strings(strs) => {
                         let strs_escaped: Vec<String> =
                             strs.iter().map(|s| format!("\"{s}\"")).collect();
@@ -361,11 +367,12 @@ t:
   alpha: "=zeta * \"a\\b\""
   mid: ["b", "a"]
   omega: [3, 4]
+  flag: [true, false]
 "#,
         );
         assert_eq!(
             extract_table_data_yaml(&spec),
-            "t:\n  zeta: [1, null]\n  alpha: \"=zeta * \\\"a\\\\b\\\"\"\n  mid: [\"b\", \"a\"]\n  omega: [3, 4]\n"
+            "t:\n  zeta: [1, null]\n  alpha: \"=zeta * \\\"a\\\\b\\\"\"\n  mid: [\"b\", \"a\"]\n  omega: [3, 4]\n  flag: [true, false]\n"
         );
     }
 
