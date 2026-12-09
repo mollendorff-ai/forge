@@ -81,6 +81,14 @@ backlog:
     why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails (a missing file, a model that does not parse or calculate, an export with no model named) as 422 {success: false, request_id, error} with the MCP tool's message, such as 'Validation failed: ...'; a model that reads but does not pass is still 200 with valid: false. A body with no Content-Type is read as JSON. docs/FEATURES.md line 396 ('every answer is ... with HTTP 200, also when the model could not be read') and line 480 ('A model that cannot be read answers in the same shape with the operation's flag false') say the old contract"
     acceptance: "FEATURES.md's REST section says 422 with error for a failure, and 200 with valid: false for a model that does not pass"
     model: "Sonnet 5.5, low: two paragraphs"
+  - id: M-PLAN-FIGURE-WORDS
+    title: "--plan's help says which figure each distribution is planned at: the mode, the mean or the midpoint"
+    kind: "A message"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN, main at 9f0919fb; validation/sweep/analyses.py, case s_mode_lognormal). --plan's text (WHAT_IF_PLAN and its doc comment in src/cli/args/options.rs, in the --help of scenarios, compare, goal-seek, break-even, sensitivity, tornado, audit and game, and docs/cli/README.md) says each MC.* input is at 'its value:, or else its distribution's likeliest value'. MC.Lognormal(100, 50)'s likeliest value is its mode, exp(mu - s2) with s2 = ln(1.25), mu = ln(100) - s2 / 2: 71.5541752799933 (R), and forge scenarios --plan uses 100, its mean; forge simulate prints 'plan=100.00 (mean)' and MCP.md says 'mode, mean, midpoint or likeliest value'. MC.Uniform(2, 4) has no likeliest value and is planned at 3 (midpoint). Triangular, PERT and Discrete are at their likeliest value, as written (cases s_plan_e and s_mode_discrete agree)"
+    how: "Say it as simulate prints it: its value:, or else its distribution's mode (Triangular, PERT, Discrete), mean (Normal, Lognormal) or midpoint (Uniform)"
+    acceptance: "The --plan help and docs/cli/README.md name the rule for each distribution; a test reads the help text and the plan figure of each distribution (MC.Lognormal(100, 50) at 100, MC.Uniform(2, 4) at 3) from the same table, or validation/sweep/analyses.py's s_mode_lognormal takes 100 with the help as its source"
+    model: "Haiku 5.5, low: one sentence in two places"
+
 done:
   - id: M-GUIDE-EXCEL
     title: "A guide page for the modeller who brings a workbook from Excel"

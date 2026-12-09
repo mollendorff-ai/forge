@@ -53,6 +53,13 @@ backlog:
     how: "docs/MAINTAINING.md, once the engine lane's pull request has merged (changelog.d/20261208_engine_typed_logical_args.md)"
     acceptance: "The next release candidate carries it"
     model: "Sonnet 5.5, low: a release by the book"
+  - id: R-SESSIONS-AUDITING-MORE
+    title: "docs/SESSIONS.md's Auditing section (R-SESSIONS-AUDITING) carries three more lessons of the audit lane"
+    why: "Filed 2026-12-08 by the audit lane (AU-MAP-ARRAY, AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN). Each cost a session time to find"
+    how: "Three points, with R-SESSIONS-AUDITING's or after it. (1) support.microsoft.com does not resolve from the cloud container, so Excel's function pages cannot be fetched: write Excel's documented rules into the cases, and ask the maintainer where LibreOffice disagrees. (2) forge export writes UNIQUE, FILTER, SORT, SEQUENCE and RANDARRAY as values (F-EXPORT-ARRAY-FUNCTIONS), so a LibreOffice judge through harness.py only echoes Forge for them: for any function export writes as a value, write the workbook with openpyxl, as validation/sweep/arrayf.py does. (3) A command no spreadsheet has is judged through forge mcp too (validation/sweep/analyses.py starts it with its working folder the fixtures' folder: the server refuses a path outside its --root, which is the folder it starts in)"
+    acceptance: "The three points are in docs/SESSIONS.md"
+    model: "Haiku 5.5, low: three sentences"
+
 done:
   - id: R-SESSIONS-AUDITING
     title: "docs/SESSIONS.md has an Auditing section: what the audit lane learnt about checking Forge from outside"
