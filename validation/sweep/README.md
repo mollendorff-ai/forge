@@ -8,7 +8,7 @@ with both spreadsheet engines. A confirmed case goes into
 
 `generate.py` draws each function's arguments from a seed, weighted toward the
 edges (month ends, Feb 29, zero, halves, 1E±12, multi-byte text, wildcards,
-columns with empty cells), over a catalogue of 148 functions, and judges each
+columns with empty cells), over a catalogue of 152 functions, and judges each
 case against both engines (LibreOffice alone where `JUDGES` says why). Forge
 alone against the judges, or all three different, fails unless a rule in
 `known.py` covers it: one class of input each, with its reason and where it is
@@ -43,6 +43,7 @@ FORGE=../../target/release/forge python3 -I lookup.py  # 846 lookup cases
 FORGE=../../target/release/forge python3 -I text.py    # 2,823 text cases
 FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number read as text
 FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
+FORGE=../../target/release/forge python3 -I refs.py    # 79 cases of OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS and ADDRESS, each with Excel's figure
 FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
 FORGE=../../target/release/forge python3 -I excel_asked.py  # 24 cases only Excel could judge, against the maintainer's Excel (2026-12-09)

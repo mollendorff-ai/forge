@@ -174,6 +174,11 @@ CATALOGUE = {
     # be a column), so it is judged over row constants only.
     "VLOOKUP": (NUM, "sn scol i:0:2 ?c:TRUE|FALSE"),
     "HLOOKUP": (NUM, "sn c:{-5,0,3,10,60}|{1,2,3}|{150} i:0:2 ?c:TRUE|FALSE"),
+    # A table column's height and width, and its column as forge export lays
+    # the table out (AU-MAP-LOOKUP); OFFSET, INDIRECT and ROW of a reference,
+    # which export writes as values, are judged in refs.py.
+    "ROWS": (NUM, "anycol"), "COLUMNS": (NUM, "anycol"), "COLUMN": (NUM, "anycol"),
+    "ADDRESS": (TXT, "i:1:1048576 i:1:16384 ?i:1:4 ?c:TRUE|FALSE ?c:\"Data\"|\"My␠Data\""),
     # information
     "ISEVEN": (NUM, "n"), "ISODD": (NUM, "n"),
 }
