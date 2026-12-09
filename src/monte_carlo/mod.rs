@@ -37,6 +37,7 @@ pub mod sampler;
 pub mod sensitivity;
 pub mod statistics;
 pub mod uncertain;
+pub mod warnings;
 
 // Re-exports
 pub use config::MonteCarloConfig;

@@ -4,21 +4,22 @@
 //! [`validate_core`], does the checking for the command line, the MCP
 //! server, the REST API and Forge Studio; the command prints what it returns.
 
-use super::names::{expected_name, scalar};
-use super::results::{ExpectationCheck, ValidationMismatch, ValidationResult};
-use super::{apply_scenario, plan};
+use super::plan;
+use super::results::ValidationResult;
 use crate::cli::console::outln;
 use crate::cli::Console;
-use crate::core::precision::to_15_digits;
 use crate::core::ArrayCalculator;
 use crate::error::{ForgeError, ForgeResult};
 use crate::parser;
-use crate::types::{Expected, ParsedModel};
+use crate::types::ParsedModel;
 use colored::Colorize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod expectations;
 mod report;
+pub(in crate::cli::commands) use expectations::checks;
+use expectations::{check_expectations, stale_values};
 use report::report_validation;
 
 /// How far a stored `value:` may be from its formula's result
@@ -66,6 +67,8 @@ pub fn validate_core_with(file: &Path, expectations: bool) -> ForgeResult<Valida
 pub struct ModelToValidate {
     model: ParsedModel,
     at_plan: BTreeMap<String, f64>,
+    /// Read before the distributions are set at plan, which replaces them
+    warnings: Vec<String>,
 }
 
 impl ModelToValidate {
@@ -79,8 +82,13 @@ impl ModelToValidate {
     /// not parse.
     pub fn read(file: &Path) -> ForgeResult<Self> {
         let mut model = parser::parse_model(file)?;
+        let warnings = crate::monte_carlo::warnings::lognormal_warnings(&model);
         let at_plan = plan::set_at_plan(&mut model)?;
-        Ok(Self { model, at_plan })
+        Ok(Self {
+            model,
+            at_plan,
+            warnings,
+        })
     }
 
     /// The plan figure of each uncertain input, by name; empty when the
@@ -181,6 +189,7 @@ impl ModelToValidate {
             expectations_met: true,
             expectation_differences: Vec::new(),
             at_plan: self.at_plan.clone(),
+            warnings: self.warnings.clone(),
         };
         if expectations {
             check_expectations(model, &calculated, &mut result)?;
@@ -189,101 +198,6 @@ impl ModelToValidate {
             result.scalars_valid && result.uncalculated.is_empty() && result.expectations_met;
         Ok(result)
     }
-}
-
-/// Each stored value that is not what its formula gives. A formula with no
-/// stored value has nothing to compare; it is in `uncalculated`.
-fn stale_values(model: &ParsedModel, calculated: &ParsedModel) -> Vec<ValidationMismatch> {
-    model
-        .scalars
-        .iter()
-        .filter_map(|(name, original)| {
-            let expected = calculated.scalars.get(name).and_then(|v| v.value);
-            let (current_value, expected_value) = original.value.zip(expected)?;
-            let diff = (current_value - expected_value).abs();
-            (diff > STORED_TOLERANCE).then(|| ValidationMismatch {
-                name: name.clone(),
-                current_value,
-                expected_value,
-                diff,
-            })
-        })
-        .collect()
-}
-
-/// The expectations of the file as written, against `base` (the model as
-/// calculated), then of each scenario that has some, calculated under it, in
-/// the order of their names.
-fn check_expectations(
-    model: &ParsedModel,
-    base: &ParsedModel,
-    result: &mut ValidationResult,
-) -> ForgeResult<()> {
-    let mut differences = unmet(checks(None, &model.expect, base));
-    let mut checked = model.expect.len();
-    let mut names: Vec<&String> = model
-        .scenarios
-        .iter()
-        .filter(|(_, s)| !s.expect.is_empty())
-        .map(|(name, _)| name)
-        .collect();
-    names.sort_unstable();
-    for name in &names {
-        let mut under = model.clone();
-        apply_scenario(&mut under, name)?;
-        let calculated = ArrayCalculator::new(under).calculate_all().map_err(|e| {
-            ForgeError::Validation(format!("Scenario '{name}' does not calculate: {e}"))
-        })?;
-        let expect = &model.scenarios[*name].expect;
-        differences.extend(unmet(checks(Some(name), expect, &calculated)));
-        checked += expect.len();
-    }
-    result.expectations_checked = checked;
-    result.base_checked = model.expect.len();
-    result.scenarios_checked = names.len();
-    result.expectations_met = differences.is_empty();
-    result.expectation_differences = differences;
-    Ok(())
-}
-
-fn unmet(checks: Vec<ExpectationCheck>) -> Vec<ExpectationCheck> {
-    checks.into_iter().filter(|c| !c.met).collect()
-}
-
-/// Each expectation of `expect` against `calculated`, the model calculated
-/// as the file is written or under `scenario`.
-pub(super) fn checks(
-    scenario: Option<&str>,
-    expect: &[Expected],
-    calculated: &ParsedModel,
-) -> Vec<ExpectationCheck> {
-    expect
-        .iter()
-        .map(|e| {
-            let found = expected_name(calculated, &e.name).and_then(|full| {
-                let value = scalar(calculated, &full).and_then(|v| v.value);
-                value
-                    .map(|got| (full, got))
-                    .ok_or_else(|| "the model gives no number by this name".to_string())
-            });
-            let (path, got, reason) = match found {
-                Ok((full, got)) => (Some(full), Some(got), None),
-                Err(why) => (None, None, Some(why)),
-            };
-            // Compared in full, reported to 15 digits as every result is
-            ExpectationCheck {
-                scenario: scenario.map(str::to_string),
-                name: e.name.clone(),
-                path,
-                met: got.is_some_and(|g| meets(e.value, g)),
-                expected: to_15_digits(e.value),
-                formula: e.formula.clone(),
-                got: got.map(to_15_digits),
-                diff: got.map(|g| to_15_digits((g - e.value).abs())),
-                reason,
-            }
-        })
-        .collect()
 }
 
 /// Whether `file` is a write-up (`.md`, ADR-085) rather than a model; a
@@ -615,6 +529,34 @@ mod tests {
         assert!(out.contains("tfsa.yearly_return = 0.06"), "{out}");
         let certain = validate_core(Path::new("examples/quota_forecast.yaml")).unwrap();
         assert!(certain.at_plan.is_empty());
+    }
+
+    /// F-LOGNORMAL-LOG-PARAMETERS-WARNING: the warning of `forge validate`,
+    /// which still passes. Python: exp(4.6 + 0.47^2 / 2) = 111.102.
+    #[test]
+    fn a_lognormal_that_looks_like_a_logarithms_is_warned_of_and_still_passes() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = |args: &str| {
+            format!("_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 200\n  seed: 1\n  outputs:\n    - variable: m.out\nm:\n  x:\n    value: 100\n    formula: \"=MC.Lognormal({args})\"\n  out:\n    formula: \"=x * 2\"\n")
+        };
+        let warned = model(dir.path(), "warned.yaml", &text("4.6, 0.47"));
+        let own = model(dir.path(), "own.yaml", &text("100, 50"));
+        let result = validate_core(&warned).unwrap();
+        assert!(result.passed, "{result:?}");
+        assert_eq!(result.warnings.len(), 1);
+        assert!(result.warnings[0].ends_with("write MC.Lognormal(111.1, 55.24)"));
+        let (ran, out) = capture(|c| validate(c, &[warned]));
+        assert!(ran.is_ok());
+        assert!(
+            out.both().contains("⚠️  m.x: MC.Lognormal(4.6, 0.47)"),
+            "{}",
+            out.both()
+        );
+        let result = validate_core(&own).unwrap();
+        assert!(result.warnings.is_empty());
+        assert!(!serde_json::to_string(&result).unwrap().contains("warnings"));
+        let (_, out) = capture(|c| validate(c, &[own]));
+        assert!(!out.both().contains("MC.Lognormal"), "{}", out.both());
     }
 
     #[test]
