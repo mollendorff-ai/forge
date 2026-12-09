@@ -11,8 +11,8 @@ All validation comes from trusted third-party sources.
 
 ### Test Coverage
 
-- **2,217 formula tests** across 66 YAML files (`VALIDATION.md` has the latest run)
-- **33 function test files** covering math, text, date, financial, lookup, aggregation, statistical, trigonometric, logical, and information functions
+- **2,230 formula tests** across 67 YAML files (`VALIDATION.md` has the latest run)
+- **34 function test files** covering math, text, date, financial, lookup, aggregation, statistical, trigonometric, logical, and information functions
 - **33 edge case test files** (2 of them in `edge/includes`) covering boundary conditions, type coercion, error propagation, and numeric precision
 
 ## Requirements
@@ -28,7 +28,7 @@ All validation comes from trusted third-party sources.
   apt install gnumeric
   ```
 
-- **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 184 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
+- **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 193 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
 
   ```bash
   # macOS

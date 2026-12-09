@@ -303,6 +303,15 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
                 npv += n / (1.0 + rate).powi(period);
                 period += 1;
             },
+            // TRUE and "700" typed into the list are flows of their own:
+            // dropping one moves every later flow a period earlier
+            // (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
+            other if super::typed::is_typed(arg) => {
+                if let Some(n) = super::typed::typed_number(&other) {
+                    npv += n / (1.0 + rate).powi(period);
+                    period += 1;
+                }
+            },
             _ => {},
         }
     }

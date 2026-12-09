@@ -47,6 +47,12 @@ backlog:
     why: "The page exists (mollendorff-ai.github.io, no scripts or cookies). On 2026-11-15 https://www.mollendorff.ai showed 'This Connection Is Not Private' on an iPhone: DNS is right, the GitHub Pages certificate does not cover www"
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
+  - id: R-RELEASE-TYPED-ARGS
+    title: "Release the fix of typed TRUE and numeric text in value lists"
+    why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): a wrong answer against Excel, fixed (NPV(0.1, -1000, TRUE, 500, \"700\") gave -495.87 where Excel gives -54.50; SUM(1, TRUE, \"5\") 1 where Excel gives 7). AGENTS.md: a fix for a wrong answer is released at once"
+    how: "docs/MAINTAINING.md, once the engine lane's pull request has merged (changelog.d/20261208_engine_typed_logical_args.md)"
+    acceptance: "The next release candidate carries it"
+    model: "Sonnet 5.5, low: a release by the book"
   - id: R-SESSIONS-AUDITING-MORE
     title: "docs/SESSIONS.md's Auditing section (R-SESSIONS-AUDITING) carries three more lessons of the audit lane"
     why: "Filed 2026-12-08 by the audit lane (AU-MAP-ARRAY, AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN). Each cost a session time to find"
