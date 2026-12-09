@@ -622,6 +622,16 @@ mod tests {
     #[test]
     fn the_yaml_reference_says_what_a_switchs_values_and_a_tie_tell() {
         let doc = crate::read(YAML_REFERENCE);
+        // The $80 from the block's own lines, which the reference's check runs
+        let refuse_at = |at: &str| {
+            doc.lines()
+                .find(|l| l.trim_start().starts_with(&format!("at {at}%:")))
+                .and_then(|l| l.rsplit('$').next())
+                .and_then(|v| v.replace(',', "").parse::<f64>().ok())
+        };
+        let (below, above) = (refuse_at("62.40"), refuse_at("62.60"));
+        let gain = (above.unwrap_or_default() - below.unwrap_or_default()) / 2.0;
+        assert_eq!(gain.to_bits(), 80.0_f64.to_bits(), "{below:?} {above:?}");
         for said in [
             "the two lines under it give each choice a step either side",
             "refusing gains $80 on accepting for each 0.1 point of chance past 62.50%",

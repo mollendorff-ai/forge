@@ -310,8 +310,19 @@ mod tests {
                 2.0,
             ),
         ];
+        // The what-if commands' --plan, and calculate's, which has its own text
+        use clap::CommandFactory;
+        let cli = crate::cli::args::Cli::command();
+        let calculate = cli
+            .find_subcommand("calculate")
+            .and_then(|c| c.get_arguments().find(|a| a.get_id() == "plan"))
+            .and_then(clap::Arg::get_help)
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let calculate = calculate.split_whitespace().collect::<Vec<_>>().join(" ");
         for (_, words, _) in &table {
             assert!(crate::cli::args::WHAT_IF_PLAN.contains(words), "{words}");
+            assert!(calculate.contains(words), "calculate --plan: {words}");
         }
         let inputs: Vec<String> = table
             .iter()
