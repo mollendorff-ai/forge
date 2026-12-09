@@ -92,6 +92,9 @@ pub struct SimulationResult {
     /// The model's decision made on these draws (ADR-083), when it has one
     /// and the decision was asked for
     pub decision: Option<super::decision::DecisionFigures>,
+    /// What the model says that is valid but probably not what was meant (an
+    /// `MC.Lognormal` given a logarithm's mean and sd)
+    pub warnings: Vec<String>,
 }
 
 /// Result for a single output variable
@@ -407,6 +410,7 @@ impl MonteCarloEngine {
             plan_inputs,
             correlations: pairs,
             decision: None,
+            warnings: Vec::new(),
         })
     }
 
@@ -495,6 +499,7 @@ impl MonteCarloEngine {
             plan_inputs,
             correlations: pairs,
             decision: None,
+            warnings: Vec::new(),
         })
     }
 
@@ -784,6 +789,9 @@ impl SimulationResult {
         });
         if let Some(decision) = &self.decision {
             result_json["monte_carlo_results"]["decision"] = decision.to_json();
+        }
+        if !self.warnings.is_empty() {
+            result_json["monte_carlo_results"]["warnings"] = json!(self.warnings);
         }
 
         to_string_pretty(&crate::core::precision::Rounded(&result_json))

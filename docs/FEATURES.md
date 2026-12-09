@@ -393,7 +393,7 @@ curl -X POST http://localhost:8080/api/v1/calculate \
 
 Give `file_path` or `content`, not both. Include paths in inline content must be relative and cannot use `..`.
 
-**Response:** every answer is `{"success": true, "request_id": "...", "data": {...}}` with HTTP 200, also when the model could not be read or calculated: `success` says the request was handled, and the `data` says whether the operation worked (`valid`, `calculated`, `audited`, `exported`, `imported`) with the reason in `message`. Numbers have 15 significant digits.
+**Response:** an answer is `{"success": true, "request_id": "...", "data": {...}}` with HTTP 200, and `data` says whether the operation worked (`valid`, `calculated`, `audited`, `exported`, `imported`) with the reason in `message`. A model that reads but does not pass is still 200 with `valid: false`. A request its tool fails (a missing file, a model that does not parse or calculate, an export with no model named) is HTTP 422 with `{"success": false, "request_id": "...", "error": "..."}`, `error` being the MCP tool's message, such as `Validation failed: ...`. A body with no `Content-Type` is read as JSON. Numbers have 15 significant digits.
 
 **Each endpoint**, on a model `model.yaml` with `sales.price: 40`, `sales.units: 120` and `sales.revenue: {formula: "=sales.price * sales.units"}`:
 
@@ -477,7 +477,7 @@ curl -s localhost:8080/api/v1/goal-seek -d '{"file_path": "examples/starter.yaml
 
 `GET /api/v1/openapi.json` is an OpenAPI 3.1 document of every endpoint, made from the same schemas MCP's `tools/list` gives each tool, so a client or an SDK generator needs nothing else ([ADR-081](architecture/ADR-081-EVERY-TOOL-OVER-REST.md)). The five endpoints above answer in their own shapes (`valid`, `calculated`, ...); the others answer as their tools do.
 
-A model that cannot be read answers in the same shape with the operation's flag false, for example `{"valid": false, "file_path": "missing.yaml", "message": "IO error: No such file or directory (os error 2)"}`. The tests in `src/api/server.rs` (`bagel_over_http`) run each endpoint on `examples/bagel` and assert the numbers the command-line tests assert.
+A model that cannot be read is HTTP 422 with `success: false` and the tool's message in `error`, for example `Validation failed: ...` for a file that is not there. The tests in `src/api/server.rs` (`bagel_over_http`) run each endpoint on `examples/bagel` and assert the numbers the command-line tests assert.
 
 ---
 

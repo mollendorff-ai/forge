@@ -21,6 +21,12 @@ pub(super) fn print_simulation_results(
     c: &mut Console<'_>,
     result: &crate::monte_carlo::SimulationResult,
 ) {
+    for warning in &result.warnings {
+        outln!(c, "{}", format!("⚠️  {warning}").yellow());
+    }
+    if !result.warnings.is_empty() {
+        outln!(c);
+    }
     outln!(c, "{}", "📊 Simulation Results:".bold().green());
     outln!(c, "   Iterations:     {}", result.iterations_completed);
     outln!(c, "   Execution time: {} ms", result.execution_time_ms);

@@ -11,6 +11,9 @@ use colored::Colorize;
 /// What `forge validate` found: the stored values, then the expectations.
 pub(super) fn report_validation(c: &mut Console<'_>, result: &ValidationResult) -> ForgeResult<()> {
     outln!(c);
+    for warning in &result.warnings {
+        outln!(c, "{}", format!("⚠️  {warning}").yellow());
+    }
     let problems: Vec<String> = [report_stored(c, result), report_expectations(c, result)]
         .into_iter()
         .flatten()
