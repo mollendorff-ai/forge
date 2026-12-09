@@ -17,6 +17,13 @@ backlog:
     acceptance: "The addendum is merged; R-SESSIONS-MUTANTS-LONG-RUNS (release) writes the rule into docs/SESSIONS.md from it"
     model: "Sonnet 5.5, low: a decided rule written down with its reason"
 
+  - id: A-RISKS-SORT-LOGICAL
+    title: "Page 16's SORT row says a column of logical values sorts to nothing too, since 10.0.0-rc.47"
+    kind: "A page"
+    why: "Found 2026-12-09 by the audit lane (AU-SINCE-LAST-RELEASE, 10.0.0-rc.47). E-RANGE-BOOLEANS-AND-TEXT made SORT of a logical column return nothing: on d: {b: [true, false, true]}, ROWS(SORT(d.b)) is 3 on rc.46 with FALSE first, as in Excel, and 0 on rc.47, so INDEX(SORT(d.b), 1) is refused #REF! (Excel FALSE). A right answer turned wrong by a release, given in silence; E-UNIQUE-SORT-TEXT (engine) holds it in its why. docs/architecture/16-RISKS.md's row ('UNIQUE tells case apart, SORT returns nothing for text and drops empty cells', dated 2026-12-08) names text only, and the release lane reads page 16 before a release"
+    how: "Widen the row: SORT returns nothing for text and, since rc.47, for logical values; ROWS(SORT(d.b)) of TRUE, FALSE, TRUE is 0 (Excel 3); re-date it"
+    acceptance: "The row names the logical column and its example, and still names E-UNIQUE-SORT-TEXT"
+    model: "Haiku 5.5, low: one row of a table"
 done:
   - id: A-HOOKS-TWO
     title: "CONTRIBUTING.md and 07-TESTING-ARCHITECTURE.md describe the two git hooks"

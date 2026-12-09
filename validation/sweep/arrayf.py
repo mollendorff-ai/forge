@@ -319,23 +319,24 @@ def judge(name, cases):
 
 
 # Where LibreOffice is not Excel's judge: it has no logical type (TRUE is 1),
-# and refuses what Excel takes. Excel's figures here want the maintainer's Excel.
+# and refuses what Excel takes. Each figure written in these cases is the
+# maintainer's Excel's (2026-12-09, excel_asked.py's rows 5 to 24).
 LIBREOFFICE_DIFFERS = {
-    "u_logical_vs_number": "LibreOffice has no logical type: TRUE is 1",
-    "u_logical_first": "LibreOffice has no logical type: TRUE is 1",
-    "s_mixed_2": "LibreOffice has no logical type: FALSE sorts as 0",
-    "s_mixed_3": "LibreOffice has no logical type",
-    "s_mixed_5": "LibreOffice has no logical type",
-    "s_mixed_5_false": "LibreOffice has no logical type",
-    "s_mixed_6_true": "LibreOffice has no logical type",
-    "s_mixed_desc_1": "LibreOffice has no logical type",
-    "s_mixed_desc_3": "LibreOffice has no logical type",
-    "s_mixed_desc_6": "LibreOffice has no logical type",
-    "u_scalar": "LibreOffice refuses a single value; Excel's answer asked of the maintainer",
-    "s_scalar": "LibreOffice refuses a single value; Excel's answer asked of the maintainer",
-    "f_include_negative": "LibreOffice refuses -1 in include; Excel's answer asked of the maintainer",
-    "f_empty_if_empty_text": "LibreOffice gives an error; Excel's answer asked of the maintainer",
-    "u_number_vs_text": "LibreOffice takes 1 and \"1\" as one value; Excel's answer asked of the maintainer",
+    "u_logical_vs_number": "LibreOffice has no logical type: TRUE is 1 (Excel 4)",
+    "u_logical_first": "LibreOffice has no logical type: TRUE is 1 (Excel keeps TRUE and 1 apart; its TYPE gives 64 in a one-cell array formula)",
+    "s_mixed_2": "LibreOffice has no logical type: FALSE sorts as 0 (Excel 1, 2, a, b, FALSE, TRUE)",
+    "s_mixed_3": "LibreOffice has no logical type (Excel 1, 2, a, b, FALSE, TRUE)",
+    "s_mixed_5": "LibreOffice has no logical type (Excel 1, 2, a, b, FALSE, TRUE)",
+    "s_mixed_5_false": "LibreOffice has no logical type (Excel 1, 2, a, b, FALSE, TRUE)",
+    "s_mixed_6_true": "LibreOffice has no logical type (Excel 1, 2, a, b, FALSE, TRUE)",
+    "s_mixed_desc_1": "LibreOffice has no logical type (Excel TRUE, FALSE, b, a, 2, 1)",
+    "s_mixed_desc_3": "LibreOffice has no logical type (Excel TRUE, FALSE, b, a, 2, 1)",
+    "s_mixed_desc_6": "LibreOffice has no logical type (Excel TRUE, FALSE, b, a, 2, 1)",
+    "u_scalar": "LibreOffice refuses a single value (Excel 5)",
+    "s_scalar": "LibreOffice refuses a single value (Excel 5)",
+    "f_include_negative": "LibreOffice refuses -1 in include (Excel 5: -1 keeps its row)",
+    "f_empty_if_empty_text": "LibreOffice gives an error (Excel 1: the text \"none\")",
+    "u_number_vs_text": "LibreOffice takes 1 and \"1\" as one value (Excel 2)",
 }
 
 # Where Forge differs from Excel's figure, the roadmap item that holds it.
@@ -356,7 +357,7 @@ for item, ids in {
                                       "a_sqrt_sequence r_integer_whole",
     "E-TEXT-FUNCTIONS-OF-AN-ARRAY": "a_len_column a_len_constant a_len_numbers a_len_rows a_len_unique a_upper_equals a_upper_exact",
     "E-COLUMNS-IGNORES-ITS-ARGUMENT": "c_columns_div0 c_columns_na",
-    "asked of the maintainer (AU-MAP-ARRAY): Forge and LibreOffice give 1": "u_number_vs_text",
+    "E-UNIQUE-NUMBER-AND-TEXT": "u_number_vs_text",
 }.items():
     for cid in ids.split():
         HELD[cid] = item

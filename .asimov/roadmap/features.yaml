@@ -88,7 +88,7 @@ backlog:
     model: "Sonnet 5.5, medium"
   - id: F-FILTER-SORT-UNIQUE-ARGUMENTS
     title: "FILTER takes if_empty and SORT takes its order, as forge functions says they do"
-    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge functions lists =FILTER(array, include, if_empty) and =SORT(array, sort_index, order), but SUM(FILTER(d.a, d.a > 9, 0)) gives 'FILTER requires 2 argument(s), got 3' and INDEX(SORT(d.a, 1, -1), 1) 'SORT requires 1-2 arguments, got 3' (Excel 0 and 4), so a descending sort cannot be written. UNIQUE takes one argument (no by_col or exactly_once), which its listing says. RANK works but forge functions lists only RANK.EQ"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge functions lists =FILTER(array, include, if_empty) and =SORT(array, sort_index, order), but SUM(FILTER(d.a, d.a > 9, 0)) gives 'FILTER requires 2 argument(s), got 3' and INDEX(SORT(d.a, 1, -1), 1) 'SORT requires 1-2 arguments, got 3' (Excel 0 and 4), so a descending sort cannot be written. UNIQUE takes one argument (no by_col or exactly_once), which its listing says. RANK works but forge functions lists only RANK.EQ. Measured 2026-12-09 in the maintainer's Excel (iOS): SORT({\"b\";2;TRUE;1;\"a\";FALSE}, 1, -1) is TRUE, FALSE, b, a, 2, 1, and FILTER({3;1;2;3;4;-1;2;0.5}, {3;1;2;3;4;-1;2;0.5} > 100, \"none\") is the one text none (ROWS 1); Forge rc.46 refuses both (validation/sweep/excel_asked.py, rows 13 to 18, 22 and 23)"
     how: "Take the documented arguments (if_empty, order), or list only what is taken; list RANK"
     acceptance: "Each test below is written first and seen to fail on main with the figure this item reports, then passes with the fix; coverage alone does not hold a wrong answer. Unit tests inline in the evaluator's array/ asserting SUM(FILTER(d.a, d.a > 9, 0)) 0 and INDEX(SORT(d.a, 1, -1), 1) 4 for a 1 to 4; a test that forge functions lists each argument it takes and RANK (or the listing changed to match); end to end: both formulas with a libreoffice: key in the Gnumeric suite"
     model: "Sonnet 5.5, low"
@@ -146,13 +146,6 @@ backlog:
     how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
     acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; a free name in the body read where the LAMBDA is written, not where it is called (LET(x, 5, f, LAMBDA(y, x + y), LET(x, 100, f(1))) 6: Forge evaluates a LAMBDA's body in its caller's context, which the review of E-LET-NAME-TYPED found, unreachable until this item); the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
     model: "Sonnet 5.5, medium: a call resolved through the context's names"
-  - id: F-LOGNORMAL-SD-CAP
-    title: "The MC.Lognormal warning also needs an sd under 2, so it no longer suggests a 5.9e12"
-    kind: "A message"
-    why: "Decided by the maintainer 2026-12-09, after F-LOGNORMAL-LOG-PARAMETERS-WARNING (#732): the item's rule warns of MC.Lognormal(12, 5.9), as plausible a value's own mean and sd as a logarithm's, and its suggested conversion is MC.Lognormal(5.894e12, 2.135e20), absurd. A logarithm's sd is rarely over 2 (one sd of 2 is a factor of exp(2) = 7.4)"
-    how: "looks_like_logarithms in src/monte_carlo/warnings.rs adds sd < 2 (a constant with its reason); the case of the rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) change to no warning, each with a comment naming this decision, since ADR-090's blind cases change only by the maintainer's word; new edges (19, 1.99) warns and (19, 2) does not; the changelog fragment and the roadmap's built: line say the rule"
-    acceptance: "MC.Lognormal(12, 5.9) and (19.9, 9.9) do not warn; (4.6, 0.47) still does with MC.Lognormal(111.1, 55.24); the edges at sd 2 are tested; the mutants job on the diff has no survivor"
-    model: "Sonnet 5.5, low: one comparison and its tests"
   - id: F-EXPORT-TEST-CLOCK
     title: "api::export's test of an inline workbook compares two exports' byte counts, which the clock can make differ by one"
     kind: "A test that fails by chance"
@@ -160,7 +153,22 @@ backlog:
     how: "Either the export sets a fixed creation time (rust_xlsxwriter's DocProperties::set_creation_datetime) so the same model gives the same bytes, a property worth having for a workbook a test or a reader compares, or the test compares what does not depend on the clock (scalar_count, the sheets and cells read back). Decide which with the export's other tests; a test that the same model exported twice gives the same bytes holds the first"
     acceptance: "The test cannot fail by the clock: either two exports of one model are byte for byte equal (tested), or the test no longer compares byte counts of two exports"
     model: "Sonnet 5.5, low: one test, or one property set and its test"
+  - id: F-LOGNORMAL-LOG-MEAN-NOT-POSITIVE
+    title: "MC.Lognormal's refusal of a mean of 0 or below says the arguments are the value's own, with the conversion, as the warning does"
+    kind: "A message"
+    why: "Found 2026-12-09 by the audit lane (AU-SINCE-LAST-RELEASE, 10.0.0-rc.47). F-LOGNORMAL-LOG-PARAMETERS-WARNING warns a reader from R or Excel who gives the logarithm's mean and sd, but only when the mean is above 0: MC.Lognormal(0, 0.5) and MC.Lognormal(-1, 0.5) are refused by forge validate (exit 1) with 'a.x: Lognormal distribution mean must be > 0' and no word of the logarithm. A logarithm's mean of 0 or below is common: R's rlnorm(n, meanlog = 0, sdlog = 1) has 0 as its default, and any median under 1 has a negative one. The right message says what the warning says and gives the value with that mean and sd as its logarithm's: MC.Lognormal(1.133, 0.6039) for (0, 0.5) and MC.Lognormal(0.4169, 0.2222) for (-1, 0.5) (exp(mu + sigma^2/2), and that times sqrt(exp(sigma^2) - 1), worked in Python). The refusal stays a refusal: a value's own mean of 0 or below has no lognormal"
+    how: "Where MC.Lognormal's mean is refused, add the sentence and the conversion of src/monte_carlo/warnings.rs (lognormal_message), within F-LOGNORMAL-SD-CAP's sd under 2; an sd of 0 or below stays refused as it is, since it is no logarithm's either"
+    acceptance: "A test beside the warning's: forge validate of MC.Lognormal(0, 0.5) fails naming the logarithm and MC.Lognormal(1.133, 0.6039), and of (-1, 0.5) MC.Lognormal(0.4169, 0.2222); the MCP result carries the same; MC.Lognormal(0, 3) (sd over F-LOGNORMAL-SD-CAP's 2) is refused as now"
+    model: "Sonnet 5.5, low: one message and its tests"
 done:
+  - id: F-LOGNORMAL-SD-CAP
+    title: "The MC.Lognormal warning also needs an sd under 2, so it no longer suggests a 5.9e12"
+    kind: "A message"
+    why: "Decided by the maintainer 2026-12-09, after F-LOGNORMAL-LOG-PARAMETERS-WARNING (#732): the item's rule warns of MC.Lognormal(12, 5.9), as plausible a value's own mean and sd as a logarithm's, and its suggested conversion is MC.Lognormal(5.894e12, 2.135e20), absurd. A logarithm's sd is rarely over 2 (one sd of 2 is a factor of exp(2) = 7.4)"
+    how: "looks_like_logarithms in src/monte_carlo/warnings.rs adds sd < 2 (a constant with its reason); the case of the rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) change to no warning, each with a comment naming this decision, since ADR-090's blind cases change only by the maintainer's word; new edges (19, 1.99) warns and (19, 2) does not; the changelog fragment and the roadmap's built: line say the rule"
+    acceptance: "MC.Lognormal(12, 5.9) and (19.9, 9.9) do not warn; (4.6, 0.47) still does with MC.Lognormal(111.1, 55.24); the edges at sd 2 are tested; the mutants job on the diff has no survivor"
+    model: "Sonnet 5.5, low: one comparison and its tests"
+    built: "2026-12-09. looks_like_logarithms in src/monte_carlo/warnings.rs also needs sd < SD_BELOW (2.0, a constant with its reason). The rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) now give no warning, each with a comment naming the maintainer's decision; new edges (19, 1.99) warns and (19, 2) does not (both by hand from the rule). MC.Lognormal(4.6, 0.47) still warns with MC.Lognormal(111.1, 55.24). scripts/mutants_on_diff.sh origin/main: 19 mutants, 19 caught"
   - id: F-STUDIO-VARY-TIE
     title: "Studio's tree card shows a tie region and the values either side of each switch"
     why: "F-TREE-VARY-VALUES (2026-12-08) added value, before, after and tied_to to each switch of forge decision-tree --vary; Studio's card (studio/analyses.js) still prints 'below up to at, above above', so a tie region reads as a switch at its start"
