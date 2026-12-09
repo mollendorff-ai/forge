@@ -1,0 +1,24 @@
+#!/bin/bash
+#
+# Forge pre-push hook. Auto-installed by cargo-husky on `cargo test`.
+#
+# Runs the tests of the code, on the working tree, when the branch differs
+# from origin/main in more than pages, roadmaps and changelog fragments
+# (scripts/hook_changes.sh). The pre-commit hook has run the rest. It also
+# covers a merge of main with no conflict, which runs no pre-commit hook.
+
+set -e
+
+if base=$(git merge-base origin/main HEAD 2> /dev/null); then
+    kind=$( (git diff --name-only "$base"; git ls-files --others --exclude-standard) | sort -u | scripts/hook_changes.sh)
+else
+    kind=code
+fi
+
+if [ "$kind" = code ]; then
+    echo "🧪 Running tests before the push..."
+    cargo test --all-features
+    echo "✅ Pre-push checks passed!"
+else
+    echo "✅ Pages and roadmaps only: no test of the code to run before the push"
+fi

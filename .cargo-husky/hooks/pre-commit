@@ -1,21 +1,34 @@
 #!/bin/bash
 #
-# Forge pre-commit hook - mirrors CI checks
-# Must be as strict as .github/workflows/ci.yml
-# Auto-installed by cargo-husky on `cargo test`
+# Forge pre-commit hook. Auto-installed by cargo-husky on `cargo test`.
+#
+# It runs the checks the change can fail, on the working tree:
+# - a change of pages, roadmaps and changelog fragments alone, which no test
+#   of the code reads (scripts/hook_changes.sh): the repository's checks
+#   (validation/repo) and the Markdown lint. Under a minute once built.
+# - any other change: formatting, clippy and the repository's checks. The
+#   tests of the code run before the push (.cargo-husky/hooks/pre-push).
+# CI runs every check on every pull request.
 
 set -e
 
-echo "🔍 Running pre-commit checks..."
+kind=$( (git diff --name-only HEAD; git ls-files --others --exclude-standard) | sort -u | scripts/hook_changes.sh)
 
-echo "📐 Checking formatting..."
-cargo fmt --all -- --check
+if [ "$kind" = code ]; then
+    echo "🔍 Running pre-commit checks (code)..."
 
-echo "📎 Running clippy (pedantic)..."
-make lint
+    echo "📐 Checking formatting..."
+    cargo fmt --all -- --check
 
-echo "🧪 Running tests..."
-cargo test --all-features
+    echo "📎 Running clippy (pedantic)..."
+    make lint
+else
+    echo "🔍 Running pre-commit checks (pages and roadmaps only)..."
+
+    if command -v markdownlint-cli2 &> /dev/null; then
+        make validate-docs
+    fi
+fi
 
 echo "📄 Checking the repository against the binary (validation/repo)..."
 cargo build --bin forge

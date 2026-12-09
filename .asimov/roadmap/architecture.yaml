@@ -33,6 +33,13 @@ backlog:
     acceptance: "The box says mode, mean or midpoint by distribution; the diagram renders (validation/mermaid)"
     model: "Haiku 5.5, low: one box"
 
+  - id: A-HOOKS-TWO
+    title: "CONTRIBUTING.md and 07-TESTING-ARCHITECTURE.md describe the two git hooks"
+    why: "Filed 2026-12-09 by the release lane (R-FAST-PAGE-COMMITS). CONTRIBUTING.md (step 2 of its list) says git commit runs a hook of 4 to 8 minutes with format, lint and tests; docs/architecture/07-TESTING-ARCHITECTURE.md's table names the pre-commit hook for each check. The pre-commit hook now runs format, clippy and validation/repo for a change of code, and only the Markdown lint and validation/repo for a change of pages and roadmaps alone; the tests of the code run in a new pre-push hook (.cargo-husky/hooks/pre-push), when the branch changes code"
+    how: "Reword CONTRIBUTING.md's step and the table's rows by docs/SESSIONS.md's Committing section; a checkout made before the change copies the hooks by hand (cp .cargo-husky/hooks/* .git/hooks/)"
+    acceptance: "Both pages say which hook runs what"
+    model: "Haiku 5.5, low: two passages"
+
 done:
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
