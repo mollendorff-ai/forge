@@ -311,8 +311,7 @@ mod tests {
             ),
         ];
         // The what-if commands' --plan, and calculate's, which has its own text
-        use clap::CommandFactory;
-        let cli = crate::cli::args::Cli::command();
+        let cli = <crate::cli::args::Cli as clap::CommandFactory>::command();
         let calculate = cli
             .find_subcommand("calculate")
             .and_then(|c| c.get_arguments().find(|a| a.get_id() == "plan"))
