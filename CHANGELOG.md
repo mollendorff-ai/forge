@@ -19,6 +19,10 @@ Two wrong answers against Excel fixed. A column's or an array's `TRUE` and `FALS
 
 - **`forge validate`, `forge simulate` and the MCP and REST results warn when an `MC.Lognormal` looks like a logarithm's mean and sd.** `MC.Lognormal(mean, std_dev)` takes the value's own mean and sd, where R's `rlnorm` and Excel's `LOGNORM.INV` take the logarithm's, so `MC.Lognormal(4.6, 0.47)`, meant as a median near 100, drew values near 4.6 with no word. The arguments can be right, so it is a warning, not an error: for a mean under 20 and either an sd under 1 or an sd under half the mean, it names the input and the value that has that mean and sd as its logarithm's (`MC.Lognormal(111.1, 55.24)`). `MC.Lognormal(100, 50)` says nothing. The result carries it as `warnings`, and `forge validate` still passes.
 
+### Changed
+
+- **Studio's decision-tree card shows a tie region and what each choice is worth either side of a switch.** A switch that begins a tie read as a plain change at its start; it now reads, for a tie of two ways, `"early" up to 20.00%, "early" or "late" (worth the same) up to 50.00%, "late" above`, and a line under each row gives the two choices' values a step before and after it.
+
 ### Fixed
 
 - **`INDEX` reads its column argument.** `INDEX({1,2,3}, 1, 3)` is 3 (it
