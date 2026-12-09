@@ -75,6 +75,13 @@ backlog:
     acceptance: "git tag --contains 06cfdc5f names a release; its forge gives 2 for =LET(x, TRUE, SUM(x, 1))"
     model: "Sonnet 5.5, low: a release by the book"
 
+  - id: R-RELEASE-MIXED-FORMULA-COLUMN
+    title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"
+    kind: "A release"
+    why: "Asked 2026-12-09 by the engine lane. A row formula whose first row gave text stored its numbers as text, so ISNUMBER(INDEX(d.m, 3)) was FALSE, MATCH(1, d.m, 0) #N/A and COUNT(d.m) 2 where Excel gives TRUE, 3 and 3; one whose first row gave TRUE turned its numbers into booleans (SUM 0, Excel 3); one whose first row gave a number was refused at its first text. A wrong answer in silence, so by docs/STABILITY.md it is released at once; it can go out with R-RELEASE-LET-NAME-TYPED"
+    how: "The next rc by docs/MAINTAINING.md once the engine lane's pull request has merged and main's run on it is green; changelog.d/20261209_engine_mixed_formula_column.md is its entry"
+    acceptance: "git tag --contains <the merge> names a release; its forge prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}"
+    model: "Sonnet 5.5, low: a release by the book"
 done:
   - id: R-FAST-PAGE-COMMITS
     title: "A commit of pages and roadmaps alone runs only what it can fail, and the code's tests run before the push"

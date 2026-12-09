@@ -7,9 +7,14 @@ use super::ExcelExporter;
 use crate::error::{ForgeError, ForgeResult};
 use crate::excel::text_results::{self, TextCell, TextResult};
 use crate::excel::workbook_refs::dates::excel_serial;
-use crate::types::{Column, ColumnValue, Metadata, Table};
+use crate::types::{CellValue, Column, ColumnValue, Metadata, Table};
 use rust_xlsxwriter::{Format, Formula, Note, Worksheet};
 use std::collections::HashMap;
+
+/// A logical value as a cached result holds it
+fn logical_text(value: bool) -> String {
+    if value { "TRUE" } else { "FALSE" }.to_string()
+}
 
 impl ExcelExporter {
     /// The `Name` and `Value` headers of a sheet of scalars.
@@ -91,9 +96,12 @@ impl ExcelExporter {
             ColumnValue::Number(v) => v.get(index).map(ToString::to_string),
             ColumnValue::Blanks(v) => v.get(index).copied().flatten().map(|n| n.to_string()),
             ColumnValue::Text(v) | ColumnValue::Date(v) => v.get(index).cloned(),
-            ColumnValue::Boolean(v) => v
-                .get(index)
-                .map(|b| if *b { "TRUE" } else { "FALSE" }.to_string()),
+            ColumnValue::Boolean(v) => v.get(index).map(|b| logical_text(*b)),
+            ColumnValue::Mixed(v) => v.get(index).map(|cell| match cell {
+                CellValue::Number(n) => n.to_string(),
+                CellValue::Text(text) => text.clone(),
+                CellValue::Boolean(b) => logical_text(*b),
+            }),
         }
     }
 
@@ -112,7 +120,11 @@ impl ExcelExporter {
         let Some(result) = Self::cached_result(&column.values, row_idx, is_date) else {
             return formula;
         };
-        let is_text = matches!(column.values, ColumnValue::Text(_) | ColumnValue::Date(_));
+        let is_text = match &column.values {
+            ColumnValue::Text(_) | ColumnValue::Date(_) => true,
+            ColumnValue::Mixed(cells) => matches!(cells.get(row_idx), Some(CellValue::Text(_))),
+            _ => false,
+        };
         if is_text && !is_date && text_results::looks_like_another_type(&result) {
             text_results.push(TextResult {
                 sheet: cell.sheet,
@@ -219,6 +231,19 @@ impl ExcelExporter {
                 if let Some(&value) = bools.get(index) {
                     worksheet.write_boolean(row, col, value).expect(CHECKED);
                 }
+            },
+            // Each row as the kind of value it holds (E-MIXED-FORMULA-COLUMN)
+            ColumnValue::Mixed(cells) => match cells.get(index) {
+                Some(CellValue::Number(value)) => number(worksheet, *value),
+                Some(CellValue::Text(value)) => {
+                    worksheet
+                        .write_string(row, col, value)
+                        .map_err(|e| ForgeError::Export(format!("Failed to write text: {e}")))?;
+                },
+                Some(CellValue::Boolean(value)) => {
+                    worksheet.write_boolean(row, col, *value).expect(CHECKED);
+                },
+                None => {},
             },
         }
         Ok(())
@@ -418,6 +443,67 @@ t:
         }
     }
 
+    mod mixed_column {
+        //! A formula column of text in some rows and numbers or logical values
+        //! in others (E-MIXED-FORMULA-COLUMN): each row is cached as the kind
+        //! it holds, text that reads as a number marked as text. A formula
+        //! that reads a column of words and numbers as numbers is written
+        //! live, as Forge and Excel read it alike (`SUM(t.m)`, 1 + 2 = 3 by
+        //! hand, and in Gnumeric 1.12 from the workbook); one that reads text
+        //! with a digit (`"010"`) as a number is written as values, as for a
+        //! column of text with digits (ADR-054).
+
+        use crate::cli::export_core;
+        use calamine::{open_workbook, Data, Reader, Xlsx};
+
+        const MODEL: &str = r#"_forge_version: "5.1.0"
+t:
+  n: [4, 1, 2]
+  m: '=IF(n > 3, "big", n)'
+  w: '=IF(n > 3, "010", n)'
+  b: '=IF(n > 3, TRUE, n)'
+r:
+  total: {formula: '=SUM(t.m)'}
+  total_w: {formula: '=SUM(t.w)'}
+"#;
+
+        #[test]
+        fn each_row_is_cached_as_its_kind() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(&model, MODEL).unwrap();
+            let xlsx = dir.path().join("m.xlsx");
+            let warnings = export_core(&model, &xlsx).unwrap().warnings;
+            assert_eq!(warnings.len(), 1, "{warnings:?}");
+            assert!(
+                warnings[0].starts_with("r.total_w: written as a value"),
+                "{warnings:?}"
+            );
+            let mut book: Xlsx<_> = open_workbook(&xlsx).unwrap();
+            let range = book.worksheet_range("t").unwrap();
+            let column = |c: u32| -> Vec<Option<Data>> {
+                (1..=3)
+                    .map(|row| range.get_value((row, c)).cloned())
+                    .collect()
+            };
+            let text = |t: &str| Some(Data::String(t.to_string()));
+            let rest = [Some(Data::Float(1.0)), Some(Data::Float(2.0))];
+            assert_eq!(column(1), [text("big"), rest[0].clone(), rest[1].clone()]);
+            assert_eq!(column(2), [text("010"), rest[0].clone(), rest[1].clone()]);
+            assert_eq!(
+                column(3),
+                [Some(Data::Bool(true)), rest[0].clone(), rest[1].clone()]
+            );
+            let values = book.worksheet_range("r").unwrap();
+            assert_eq!(values.get_value((1, 1)), Some(&Data::Float(3.0)));
+            let formulas = book.worksheet_formula("r").unwrap();
+            assert_eq!(
+                formulas.get_value((1, 1)).map(String::as_str),
+                Some("SUM('t'!$B$2:$B$4)")
+            );
+        }
+    }
+
     mod text_numbers {
         //! Text that looks like a number, in the workbook (roadmap T1-TEXT-NUMBERS,
         //! ADR-054 decision 6).
@@ -499,6 +585,11 @@ r:
         let text = ColumnValue::Text(vec!["a".to_string()]);
         let dates = ColumnValue::Date(vec!["2026-10-31".to_string(), "soon".to_string()]);
         let bools = ColumnValue::Boolean(vec![true, false]);
+        let mixed = ColumnValue::Mixed(vec![
+            CellValue::Text("big".to_string()),
+            CellValue::Number(2.5),
+            CellValue::Boolean(false),
+        ]);
         let cached = |values: &ColumnValue, index, is_date| {
             ExcelExporter::cached_result(values, index, is_date)
         };
@@ -516,6 +607,11 @@ r:
         assert_eq!(cached(&dates, 0, false).as_deref(), Some("2026-10-31"));
         // A column that is not text is read as itself, dates or not
         assert_eq!(cached(&numbers, 0, true).as_deref(), Some("1.5"));
+        // A column of more than one kind, each row as it is
+        assert_eq!(cached(&mixed, 0, false).as_deref(), Some("big"));
+        assert_eq!(cached(&mixed, 1, false).as_deref(), Some("2.5"));
+        assert_eq!(cached(&mixed, 2, false).as_deref(), Some("FALSE"));
+        assert_eq!(cached(&mixed, 3, false), None);
     }
 
     /// The cells of a sheet that `fill` wrote, read back from the saved workbook
@@ -577,8 +673,14 @@ r:
         let dates = ColumnValue::Date(vec!["2026-10-31".to_string(), "soon".to_string()]);
         let bools = ColumnValue::Boolean(vec![true]);
         let numbers = ColumnValue::Number(vec![1.0]);
+        let mixed = ColumnValue::Mixed(vec![
+            CellValue::Text("big".to_string()),
+            CellValue::Number(2.5),
+            CellValue::Boolean(true),
+        ]);
         // A cell past the end of its column is empty, and so are a blank and text that is no date
         let range = read_back(|sheet| {
+            write(sheet, &mixed, 3, false);
             write(sheet, &blanks, 1, false);
             write(sheet, &dates, 1, true);
             write(sheet, &dates, 2, true);
@@ -594,6 +696,29 @@ r:
         assert_eq!(value(&blanks, false), Some(calamine::Data::Float(3.0)));
         assert_eq!(value(&bools, false), Some(calamine::Data::Bool(true)));
         assert_eq!(value(&dates, true).unwrap().to_string(), "46326");
+        // A column of more than one kind: each row as the kind it holds
+        let range = read_back(|sheet| {
+            for row in 0..3 {
+                ExcelExporter::write_cell_value(
+                    sheet,
+                    (row, 0),
+                    &mixed,
+                    row as usize,
+                    (false, None),
+                )
+                .unwrap();
+            }
+        });
+        assert_eq!(
+            (0..3)
+                .map(|row| range.get_value((row, 0)).cloned())
+                .collect::<Vec<_>>(),
+            [
+                Some(calamine::Data::String("big".to_string())),
+                Some(calamine::Data::Float(2.5)),
+                Some(calamine::Data::Bool(true)),
+            ]
+        );
     }
 
     #[test]

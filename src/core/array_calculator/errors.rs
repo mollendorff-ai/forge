@@ -101,14 +101,14 @@ pub(super) fn describe_cycle(graph: &Graph<Cell>) -> String {
 /// The error for a row formula whose result in `row` is not one number:
 /// several values (an array constant or a whole column, unaggregated) or
 /// none.
-pub(super) fn not_a_number(row: usize, result: &evaluator::Value) -> ForgeError {
+pub(super) fn not_a_number(row: usize, result: &evaluator::Value) -> String {
     match result {
-        evaluator::Value::Array(items) => ForgeError::Eval(format!(
+        evaluator::Value::Array(items) => format!(
             "row {row}: the result has {} values, and a row formula gives one value a \
              row. Aggregate it with a function such as SUM or INDEX",
             items.len()
-        )),
-        _ => ForgeError::Eval(format!("row {row}: result is not a number")),
+        ),
+        _ => format!("row {row}: result is not a number"),
     }
 }
 
