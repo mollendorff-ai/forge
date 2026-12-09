@@ -59,7 +59,33 @@ ROUND_LOOKUP = [
     (30, "=ROWS(5)", None, "1", "refs.py n_rows_scalar"),
     (31, "=COLUMNS(5)", None, "1", "refs.py n_columns_scalar"),
 ]
-ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP}
+
+# Round of AU-MAP-LOGICAL-INFORMATION, asked about 10.0.0-rc.47: (row,
+# formula, Excel's answer, None until the maintainer answers, Forge's, what
+# asks it). Text typed as a condition: LibreOffice refuses every text,
+# Gnumeric skips it or reads it, and Excel's pages say only that a range's
+# text is ignored and that a range with no logical value is #VALUE!. Rows 46
+# and 47 are on Excel's N and TYPE pages (a date is its serial number, a
+# number); they confirm E-DATE-READ-AS-A-NUMBER.
+ROUND_LOGICAL = [
+    (32, '=AND("x")', None, "FALSE", "known.py logical-typed-text"),
+    (33, '=AND(TRUE,"x")', None, "FALSE", "known.py logical-typed-text"),
+    (34, '=OR(FALSE,"x")', None, "FALSE", "known.py logical-typed-text"),
+    (35, '=AND("TRUE")', None, "TRUE", "known.py logical-typed-text"),
+    (36, '=AND("1")', None, "TRUE", "known.py logical-typed-text"),
+    (37, '=XOR("TRUE",TRUE)', None, "FALSE", "known.py logical-typed-text"),
+    (38, '=NOT("x")', None, "TRUE", "known.py logical-typed-text"),
+    (39, '=IF("x",1,2)', None, "2", "known.py logical-typed-text"),
+    (40, '=IF("",1,2)', None, "2", "known.py logical-typed-text"),
+    (41, '=IF("1",1,2)', None, "1", "known.py logical-typed-text"),
+    (42, '=IF(" TRUE",1,2)', None, "2", "known.py logical-typed-text"),
+    (43, '=IFS("x",1,TRUE,2)', None, "2", "known.py logical-typed-text"),
+    (44, "=ISNUMBER({1,2})", None, "FALSE", "known.py information-of-an-array"),
+    (45, "=N({1,2})", None, "0", "known.py information-of-an-array"),
+    (46, "=N(DATE(2024,1,15))", None, "0", "E-DATE-READ-AS-A-NUMBER"),
+    (47, "=TYPE(DATE(2024,1,15))", None, "2", "E-DATE-READ-AS-A-NUMBER"),
+]
+ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL}
 
 PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws."}
 
@@ -126,9 +152,10 @@ def main():
             differ += 1
             print(f"{row:3} {formula:52} Excel {excel:7} Forge {got:9} {held}")
     print(f"== {len(ROUND_2026_12_09)} cases; {differ} where Forge is not Excel")
-    waiting = [row for row, _, excel, _, _ in ROUND_LOOKUP if excel is None]
-    if waiting:
-        print(f"== round lookup: {len(waiting)} asked, not yet answered (rows {waiting[0]} to {waiting[-1]})")
+    for name, cases in ROUNDS.items():
+        waiting = [row for row, _, excel, _, _ in cases if excel is None]
+        if waiting:
+            print(f"== round {name}: {len(waiting)} asked, not yet answered (rows {waiting[0]} to {waiting[-1]})")
 
 
 if __name__ == "__main__":

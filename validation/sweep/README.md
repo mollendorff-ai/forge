@@ -8,8 +8,9 @@ with both spreadsheet engines. A confirmed case goes into
 
 `generate.py` draws each function's arguments from a seed, weighted toward the
 edges (month ends, Feb 29, zero, halves, 1E±12, multi-byte text, wildcards,
-columns with empty cells), over a catalogue of 152 functions, and judges each
-case against both engines (LibreOffice alone where `JUDGES` says why). Forge
+columns with empty cells), over a catalogue of 176 entries (168 functions,
+some called two ways, as AND of values and of a column), and judges each case
+against both engines (LibreOffice alone where `JUDGES` says why). Forge
 alone against the judges, or all three different, fails unless a rule in
 `known.py` covers it: one class of input each, with its reason and where it is
 tracked.
