@@ -10,6 +10,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.46'></a>
+## [10.0.0-rc.46] - 2026-12-09
+
+A wrong answer against Excel fixed: `TRUE` and a number in quotes typed as a function's argument count, so `SUM(1, TRUE, "5")` is 7 and not 1, and `NPV(0.1, -1000, TRUE, 500, "700")` is -54.50 and not -495.87. A model that types either into a function gives a different answer from this release on. The two weeks of `docs/STABILITY.md` start again from this candidate. Each pull request's changes to the engine are now also tested by mutation.
+
+### Added
+
+- **A fix for a wrong answer carries a test whose figure comes from outside Forge.** AGENTS.md has the rule: 100% coverage says which lines ran, not that an answer is right, and every wrong answer found on 2026-12-07 was in code already fully covered. Each entry under `### Fixed` in a changelog fragment now names its test (`<!-- test: name -->`), and the repository checks fail when it names none or one that does not exist.
+
+- **A guide page for the modeller who brings a workbook from Excel** (`docs/guide/excel.md`). It exports the bagel shop with `forge export`, reads what Excel cannot hold from the list the command prints, imports the workbook with `forge import`, shows what comes back as formulas and what as values (an uncertain input comes back as its plan value), changes the price with `forge edit`, calculates, and exports a workbook again. Every command is run by the guide check.
+
+- **Each pull request's changes to the engine are tested by mutation.** A new CI job changes each line a pull request changes in `src/` (a `<` to `<=`, a `+` to `-`) and fails when no test notices, so a test that only runs the code no longer passes for one that checks its answer (ADR-090).
+
+### Changed
+
+- **The register of known risks names the audit lane's first findings.** Page 16 has rows for `TRUE>100`, which Forge gives as 0 where Excel's order of types gives 1, for `XMATCH` and `XLOOKUP` reading `TRUE` as 1, and for the R specs of scenarios, variance and break-even, which load no test. ADR-090 says blind cases before a merge are built.
+
+- **The register of known risks is read against 10.0.0-rc.45.** Page 16 of the architecture docs has rows for the twenty-five Excel functions Forge does not know, for full coverage not showing that an answer is right, and for `forge validate`'s warning on a file of games alone, which reads as if the file were empty.
+
+- **The architecture pages, MAINTAINING.md and CONTRIBUTING.md name the six lanes.** The release lane makes the releases, the audit lane runs the agents' trials and checks answers from outside, and the engine lane keeps the answers and `validation/`. Page 15's Studio path links the guide's section on starting a model of your own.
+
+- **CONTRIBUTING.md says a fix for a wrong answer carries a test of the case reported.** The test is written first, takes its figure from outside Forge, and is named in the changelog entry. The register of known risks closes its row for the rule and keeps one open for the tests already written, whose figures are still being checked.
+
+- **Two roadmap items on finding wrong answers that coverage misses.** A sweep compares every function with LibreOffice on booleans, numeric text, dates with a time of day, each optional argument and rows against columns; and the unit tests whose expected figure has no source outside Forge are listed and checked, the finance and lookup functions first.
+
+- **`forge serve`'s `validate`, `calculate`, `audit`, `export` and `import` answer a failure as 422.** A file that is not there, a model that does not parse or calculate, or an export that names no model was answered 200 with `success: true` and `data.calculated: false` (or `valid`, `audited`, `exported`, `imported`), so a client that read the status took it for a result. It is now `422 {"success": false, "request_id", "error"}` with the message the MCP tool gives, as every other endpoint answers. A model that reads but does not pass its checks is still 200 with `valid: false`. A client that read `data.message` for a failure reads `error` now.
+- **The same five endpoints read a body sent without `Content-Type: application/json`**, as `curl -d` sends it, where they answered a plain-text 415; a body that is not JSON is 400 and one that is not the request 422, both as JSON.
+- **`forge serve`'s `export` takes the model as `file_path`**, as the other endpoints name it, besides `yaml_path`, and refuses a field it does not know (`output_path` for `excel_path`) with 422, where it answered the workbook inline and wrote nothing at the path the client gave.
+- **A request without the token (`401`) or from a foreign `Host` or an origin not listed (`403`) is answered `{"success": false, "request_id", "error"}`**, as every other failure, where it was `{"error"}` alone.
+
+- **`forge decision-tree --vary` says what happens to the node's other branches.** The line above the switches reads `Varying verdict.win (now 60.0%; verdict.lose is the rest):`, or `the other branches share the rest` for a node of more than two; `forge_decision_tree`'s description says the same, and its `vary` result names them in `others`. An agent had taken the answer for one whose chances no longer summed to 1.
+
+- **A symmetric game of two players written with a list for each strategy (`cooperate: [3, 0]`) is refused with the form that works**: `as cooperate: {cooperate: ..., defect: ...}`, a mapping of the other player's strategies to the payoff, since a list does not say which payoff is against which. The message spoke only of the count form.
+
+- **`forge serve --help` and FEATURES.md say that a browser page of another origin gets 403.** The help of `--cors-origin` and the Security paragraph used to present the flag as allowing CORS only; a page of another site or port, or a file opened in the browser, is refused on every route unless `--cors-origin` lists its origin.
+
+- **The guide shows Studio's "how likely" and `forge edit --threshold`.** The Studio tour has a section on the form under a result's range and on Analyze, and lesson 5 says a threshold can be added with `forge edit --threshold` instead of by editing the YAML.
+
+- **The pages for an agent name `forge schema --summary games`.** MCP.md's `forge_schema` table has the `section` parameter, and the AI guide, the skill's YAML reference and the README send an agent writing a game to that section's keys, a tournament's among them, which the 2 KB summary does not show.
+
+- **The guide's Studio tour shows New model.** A section says how to start a model of your own: a group, its first input and value, then Add for the inputs and formulas that follow.
+
+- **The skill's YAML reference and `forge examples decision-tree` say which figure answers "what is the test worth at most".** It is the tree's value with the test free less the best without it, given first and not net of the test's cost; what a test that is never wrong is worth is a ceiling, said after it if at all. Two weak-model runs of three answered with the ceiling or the net gain.
+
+- **A change in what Forge answers now gets blind cases before it merges.** A fresh agent, given the roadmap item, its ADR and the `--help` text but not the code, writes cases whose figures come from outside Forge, and the author may not change them (`docs/SESSIONS.md`, ADR-090).
+
+- **Forge is worked on in six lanes, not four.** The engine lane keeps the engine's answers, their speed and `validation/`; a new release lane takes the releases, CI, the supply chain and the rules sessions work by. A new audit lane checks Forge's answers from outside, against Excel's documentation, other engines and hand derivations, and runs the trials of fresh agents; it files what it finds for the lane that owns the code, and fixes nothing (`AGENTS.md`).
+
+### Fixed
+
+- **`TRUE` and a number in quotes typed into a function's list of values
+  count, as in Excel.** `SUM(1, TRUE, "5")` is 7 (it was 1), `SUM(1, TRUE)`
+  2, `COUNT(1, TRUE, "5")` 3, and `NPV(0.1, -1000, TRUE, 500, "700")` is
+  -54.50, where it was -495.87: the dropped flows moved every later one a
+  period earlier. The same holds in `AVERAGE`, `MIN`, `MAX`, `PRODUCT`,
+  `MEDIAN`, `STDEV`, `VAR` and the other functions that take a list of
+  values. A name or a column is read as before: Excel leaves its logical
+  values and text out, which Forge does not yet do for a column or an
+  array (roadmap E-RANGE-BOOLEANS-AND-TEXT).
+
+- **`forge validate` checks a file of games alone.** It printed "No tables or scalars found in YAML file" and passed, so a game whose payoff names nothing passed too; now it solves the games, fails one that does not solve, and says what it found (`Found 0 tables, 0 scalars, 1 game`, then `Solved 1 game: forge game FILE shows each`). A file of a Bayesian network alone is checked the same way. A file with nothing in it still warns.
+
+### Removed
+
+- **The file `json` at the repository's root**, a debug print committed by mistake that nothing read.
+
 <a id='changelog-10.0.0-rc.45'></a>
 ## [10.0.0-rc.45] - 2026-12-08
 
