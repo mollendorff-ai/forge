@@ -43,7 +43,7 @@ FORGE=../../target/release/forge python3 -I lookup.py  # 846 lookup cases
 FORGE=../../target/release/forge python3 -I text.py    # 2,823 text cases
 FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number read as text
 FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
-FORGE=../../target/release/forge python3 -I analyses.py # 170 cases of forge scenarios, variance and break-even, by hand and R
+FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
 python3 -I summarize.py work/dates_result.json         # counts by function
 python3 -I samples.py work/dates_result.json 5         # examples of each kind
@@ -83,12 +83,15 @@ noble-backports as `validation.yml` does). Each case carries Excel's figure;
 the script prints each case where Forge or LibreOffice differs from it, with
 the roadmap item that holds the difference, and counts those no item holds.
 
-`analyses.py` checks three commands no spreadsheet has: `forge scenarios`,
-`forge variance` and `forge break-even`, each through the command line and
-its MCP tool (`forge mcp`, over its standard input). Its models are small
-enough to solve on paper; each figure is worked in a comment beside it, or
-comes from R (`uniroot` for the roots, `weighted.mean`). It needs no
-spreadsheet, only PyYAML. It prints each case where Forge differs, with the
+`analyses.py` checks commands no spreadsheet has: `forge scenarios`,
+`forge variance`, `forge break-even`, `forge goal-seek`, `forge simulate --seek`,
+`forge compare`, `forge insights` and `forge audit`, each through the command
+line and its MCP tool (`forge mcp`, over its standard input). Its models are
+small enough to solve on paper; each figure is worked in a comment beside it,
+or comes from R (`uniroot` for the roots, `qnorm`, `weighted.mean`).
+`simulate --seek` is judged on the run's own draws, read from the workbook of a
+plain run with the same seed. It needs no spreadsheet, only PyYAML and
+openpyxl. It prints each case where Forge differs, with the
 roadmap item that holds it, and counts those no item holds.
 
 `operators.py` checks the formula grammar: every pair of the twelve binary
