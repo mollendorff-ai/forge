@@ -88,8 +88,10 @@ if (guideArg) {
     await page.close();
   }
   // The price raised by a dollar: the year's results move
+  // (taller than the others, so that the answer card at the top and the field
+  // that was changed are both in view)
   {
-    const page = await open(desktop, "?example=bagel");
+    const page = await open({ ...desktop, viewport: { width: 1200, height: 1000 } }, "?example=bagel");
     await page.locator("#welcome button", { hasText: "Got it" }).click();
     await page.fill("#in-assumptions_price_per_dozen", "17");
     await page.press("#in-assumptions_price_per_dozen", "Enter");
