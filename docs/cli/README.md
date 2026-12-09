@@ -60,7 +60,7 @@ Usage: forge <COMMAND>
 Commands:
   calculate      Calculate all formulas in a YAML file
   edit           Change a model's text: values, formulas, names added, deleted and renamed, inputs made uncertain, a game's strategies and players, comments kept
-  audit          Show audit trail for a specific variable
+  audit          Show audit trail for a specific variable, and the inputs with no source
   validate       Check that every result is stored and up to date
   export         Export a model to an Excel .xlsx workbook
   import         Import an Excel .xlsx workbook as a Forge model
@@ -353,7 +353,7 @@ Options:
 ## audit
 
 ```text
-Show audit trail for a specific variable
+Show audit trail for a specific variable, and the inputs with no source
 
 Usage: forge audit [OPTIONS] <FILE> <VARIABLE>
 
