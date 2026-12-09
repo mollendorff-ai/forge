@@ -57,6 +57,11 @@ pub struct ValidationResult {
     /// JSON when empty
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub at_plan: std::collections::BTreeMap<String, f64>,
+    /// What the model says that is valid but probably not what was meant (an
+    /// `MC.Lognormal` given a logarithm's mean and sd). Not a failure. Left
+    /// out of the JSON when empty
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 /// One expectation checked against what Forge gives (ADR-074)
