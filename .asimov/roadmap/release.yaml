@@ -67,6 +67,13 @@ backlog:
     how: "Two lines in docs/SESSIONS.md. Starting: read the open pull requests and their files (gh api repos/{o}/{r}/pulls, then pulls/{n}/files), and open your own early as a draft with the lane first in its title. Releases: the release lane says 'release branch open, hold merges' and 'released' to the running sessions (list_sessions, send_message), and nothing else is sent between sessions: what a lane decides stays on main"
     acceptance: "docs/SESSIONS.md holds both lines, and one release was made with the hold message"
     model: "Haiku 5.5, low: a few lines of a page"
+  - id: R-RELEASE-LET-NAME-TYPED
+    title: "A release carrying #742's wrong-answer fix: LET(x, TRUE, SUM(x, 1)) is 2, not 1"
+    kind: "A release"
+    why: "Asked 2026-12-09 by the engine lane. #742 (E-LET-NAME-TYPED) merged after 10.0.0-rc.47 (merge 06cfdc5f): a LET or LAMBDA name bound to a typed value was read as a cell reference, so SUM, COUNT, NPV and the other value lists dropped its TRUE or its numeric text in silence (LET(x, TRUE, SUM(x, 1)) gave 1, LET(n, \"700\", NPV(0.1, -1000, n)) dropped the flow). AGENTS.md and docs/SESSIONS.md: a fix for a wrong answer is released at once. #731's fix (INDEX's column) is already in rc.47"
+    how: "The next rc by docs/MAINTAINING.md, once main's own run on 06cfdc5f (or later) is green; changelog.d/20261209_engine_let_name_typed.md is its entry"
+    acceptance: "git tag --contains 06cfdc5f names a release; its forge gives 2 for =LET(x, TRUE, SUM(x, 1))"
+    model: "Sonnet 5.5, low: a release by the book"
 
 done:
   - id: R-FAST-PAGE-COMMITS
