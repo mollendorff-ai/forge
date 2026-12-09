@@ -84,8 +84,46 @@ permissions:
   contents: read
 
 jobs:
+  # What a pull request holds (scripts/hook_changes.sh): "pages" when it
+  # changes only Markdown at the top or under docs/, roadmaps and changelog
+  # fragments that no test of the code names. Such a pull request skips the
+  # jobs that build, test or measure the code, none of which reads what it
+  # changed (roadmap R-CI-PAGES-ONLY); the Build, Repository checks and VS
+  # Code extension jobs still run, as validation/repo checks every page and
+  # the extension's test reads every YAML file, roadmaps included. A push to
+  # main is "code", and runs every job. Anything but "pages" runs every job,
+  # and a failure here fails the run: the jobs it would gate are then skipped,
+  # but this check is red.
+  changes:
+    name: What the change holds
+    timeout-minutes: 5
+    runs-on: ubuntu-22.04
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Pages alone, or code
+        id: kind
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only "origin/$BASE...HEAD" | tee changed.txt
+            kind=$(scripts/hook_changes.sh < changed.txt)
+          else
+            kind=code
+          fi
+          [ "$kind" = pages ] || kind=code
+          echo "kind=$kind" | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: Test
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 45
     runs-on: ubuntu-22.04
     strategy:
@@ -136,6 +174,8 @@ jobs:
 
   lint:
     name: Lint
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 20
     runs-on: ubuntu-22.04
     steps:
@@ -307,6 +347,8 @@ jobs:
   # newcomer's first build (roadmap T1-MSRV)
   msrv:
     name: Builds and lints on the oldest supported Rust
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 30
     runs-on: ubuntu-22.04
     steps:
@@ -341,6 +383,8 @@ jobs:
   # line or the servers, for a browser (ADR-055, roadmap S1-CORE-NO-OS)
   core-browser:
     name: Core for the browser (wasm32)
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 30
     runs-on: ubuntu-22.04
     steps:
@@ -375,6 +419,8 @@ jobs:
   # S2-FORGE-WASM). The module's size and each case's time are in the summary.
   forge-wasm:
     name: forge-wasm and Studio (WebAssembly against native)
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 45
     runs-on: ubuntu-22.04
     steps:
@@ -659,7 +705,8 @@ jobs:
   mcp-smoke:
     name: MCP Protocol Test
     timeout-minutes: 20
-    needs: build
+    needs: [build, changes]
+    if: needs.changes.outputs.kind != 'pages'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -718,6 +765,8 @@ jobs:
 
   coverage:
     name: Coverage
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 45
     runs-on: ubuntu-22.04
     steps:
@@ -846,7 +895,8 @@ jobs:
   # and every test for a change to a file at the top of src/
   mutants:
     name: Mutants on the diff
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.kind != 'pages'
     timeout-minutes: 240
     # cargo-mutants' released binary needs glibc 2.39, which 22.04 lacks
     runs-on: ubuntu-24.04
