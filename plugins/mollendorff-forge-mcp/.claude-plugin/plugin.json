@@ -1,6 +1,6 @@
 {
   "name": "mollendorff-forge-mcp",
-  "version": "10.0.0-rc.45",
+  "version": "10.0.0-rc.46",
   "description": "Forge's MCP server, forge mcp: 24 tools that validate, calculate, simulate and play games on YAML models. Needs the forge binary on the PATH; the plugin never downloads it.",
   "author": {
     "name": "mollendorff-ai",
