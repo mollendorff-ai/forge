@@ -451,6 +451,27 @@ backlog:
     how: "UNIQUE compares a number and a text as different values, whatever the text holds, as Forge's = does"
     acceptance: "A unit test in src/core/array_calculator/evaluator/array/ asserting ROWS(UNIQUE({1;\"1\"})) 2, its figure from the maintainer's Excel, written first and seen to fail; arrayf.py's u_number_vs_text then agrees"
     model: "Sonnet 5.5, low"
+  - id: E-OFFSET-ONE-VALUE
+    title: "OFFSET returns the range its height and width give, moved by its columns, where it returns one value"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-LOOKUP, validation/sweep/refs.py, 10.0.0-rc.47). OFFSET(reference, rows, cols, [height], [width]) returns one value, the reference's at the row offset: cols, height and width are read for nothing (src/core/array_calculator/evaluator/lookup/reference.rs, eval_offset, 'Simplified: for array, return element at offset position'). On d: {a: [10, 20, 30, 40, 50], b: [1, 2, 3, 4, 5]}, laid out as forge export lays it (a in A, b in B, rows 2 to 6 of sheet d), Excel's page and LibreOffice 26.2.5.2 give SUM(OFFSET(d.a, 0, 0)) 150 (Forge 10), SUM(OFFSET(d.a, 1, 0, 2, 1)) 50 (20), SUM(OFFSET(d.a, 0, 1)) 15 (10), SUM(OFFSET(d.a, 0, 0, 5, 2)) 165 (10), OFFSET(d.a, 4, 1, 1, 1) 5 (50), ROWS(OFFSET(d.a, 0, 0, 3)) 3 (1), AVERAGE(OFFSET(d.b, 2, 0, 3, 1)) 4 (3), and #REF! for a height or width of 0 or a move left of column A (10 each); SUM(OFFSET(d.a, 1, 0)) is 140 in Excel (A3:A7, the last empty), and Forge 20. The tests assert Forge's own figure: SUM(OFFSET(data.values, 1, 3)) 20 and SUM(OFFSET(data.values, 1, 2)) 20 (reference.rs), which in Excel are sums of empty cells beside a one-column table. forge export writes OFFSET as a value ('has no Excel equivalent'), so no engine has judged it. No example uses OFFSET"
+    how: "OFFSET gives the block height x width (each the reference's when left out, truncated, 0 or less #REF!) moved rows down and cols across, cols across the table's columns in the order forge export lays them out (COLUMN's order), rows past the table empty as the exported sheet is, and #REF! above the first row or left of the first column; or, where Forge cannot give a block, a refusal that names what it cannot do. A negative height or width waits for the maintainer's Excel (validation/sweep/excel_asked.py, round lookup, rows 28 and 29). Then export can write OFFSET as Excel's own"
+    acceptance: "Each case above a unit test in src/core/array_calculator/evaluator/lookup/, written first and seen to fail with Forge's figure, its figure from Excel's page and LibreOffice; the two tests that assert 20 corrected with a comment naming this item; validation/sweep/refs.py's o_ cases agree (HELD emptied of this item); end to end, the cases in the Gnumeric suite with a libreoffice: key (validation/gnumeric/tests/functions/)"
+    model: "Opus 5.5, high: a reference function that reads as one value everywhere, a wrong answer in silence"
+  - id: E-INDIRECT-FORMULA-COLUMN
+    title: "INDIRECT reads a formula column, as it reads a data column and a formula scalar"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-LOOKUP, validation/sweep/refs.py case i_formula_column, 10.0.0-rc.47). On d: {a: [10, 20, 30], k: '=a * 2', r: '=ROW()'} and s: {v: {value: 7}, w: {formula: '=s.v * 3'}}, SUM(INDIRECT(\"d.a\")) is 60 and INDIRECT(\"s.w\") 21, but SUM(INDIRECT(\"d.k\")) and SUM(INDIRECT(\"d.r\")) are refused with 'INDIRECT: cannot resolve 'd.k'', where SUM(d.k) is 120. Excel's INDIRECT gives the reference its text names whatever the cells hold (LibreOffice 26: SUM(INDIRECT(\"d!D2:D6\")) of a formula column 150 in refs.py)"
+    how: "INDIRECT resolves a formula column as SUM(d.k) does; if the cause is the order of calculation (the column not yet calculated when INDIRECT is read), the dependency on the name the text gives is added where the text is a constant, and a refusal that names the order where it is not"
+    acceptance: "A unit test asserting SUM(INDIRECT(\"d.k\")) 120 on the model above (2 x (10 + 20 + 30), by hand), written first and seen to fail; refs.py's i_formula_column agrees"
+    model: "Sonnet 5.5, medium"
+  - id: E-ROW-COLUMN-OF-A-REFERENCE
+    title: "ROW and COLUMN read INDEX's and OFFSET's reference, as Excel does"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-LOOKUP, validation/sweep/refs.py, 10.0.0-rc.47). ROW(INDEX(d.a, 3)), COLUMN(INDEX(d.b, 2)), MIN(ROW(OFFSET(d.a, 2, 0, 2, 1))) and COLUMN(OFFSET(d.a, 0, 2, 1, 1)) are refused with '#VALUE!: ROW needs a table column: only a column has rows and a number'. In Excel INDEX and OFFSET give references: ROW(INDEX(A2:A6, 3)) is 4 (3 by Forge's count from a table's first row), COLUMN(INDEX(B2:B6, 2)) 2, and LibreOffice 26 agrees on all four"
+    how: "Carry INDEX's and OFFSET's position (table, column, row) to ROW and COLUMN; OFFSET's part follows E-OFFSET-ONE-VALUE"
+    acceptance: "Unit tests asserting ROW(INDEX(d.a, 3)) 3 and COLUMN(INDEX(d.b, 2)) 2 (Excel 4 and 2, less the header row for ROW), written first and seen to fail; refs.py's r_of_index, r_of_offset, c_of_index and c_of_offset agree"
+    model: "Sonnet 5.5, medium, after E-OFFSET-ONE-VALUE"
 done:
   - id: E-LET-NAME-TYPED
     title: "A LET or LAMBDA name bound to a typed value counts in a value list, as in Excel"

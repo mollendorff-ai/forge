@@ -147,6 +147,15 @@ RULES = [
              and 0 < abs(c["forge"]) < 1e-12 * abs(cost) and c["lo"] == 0 and c["gn"] == 0,
          "DB where the period's depreciation is below 1E-12 of the cost: both engines subtract the depreciation so far from the cost, which leaves 0 in 64-bit arithmetic. Excel and Forge give 1.85318141956999E-06 for DB(1E+15,1E-12,21,18,4), the value to 15 digits (60-digit decimal arithmetic, 2026-11-29)",
          "Excel, 2026-12-01 (validation/gnumeric/tests/edge/edge_excel_checks_2.yaml)"),
+    Rule("address-abs-num-past-4", ["ADDRESS"],
+         lambda c: len(c["args"]) > 2 and num(c["args"][2]) is not None and int(num(c["args"][2])) > 4,
+         "ADDRESS with abs_num 5 or more: Excel's page takes 1 to 4, so #VALUE!, as Forge refuses it; both engines read 5 as 1 ($A$1)",
+         "asked of the maintainer's Excel (excel_asked.py, round of AU-MAP-LOOKUP)"),
+    Rule("address-r1c1-zero", ["ADDRESS"],
+         lambda c: len(c["args"]) > 3 and c["args"][3] == "FALSE"
+             and any(num(a) is not None and int(num(a)) == 0 for a in c["args"][:2]),
+         "ADDRESS in R1C1 with a row or column of 0: Excel's page counts from 1; Forge refuses it, and both engines write a relative offset of 0 bare (ADDRESS(2,0,2,FALSE) R2C), which Excel's R1C1 reads as the same column",
+         "asked of the maintainer's Excel (excel_asked.py, round of AU-MAP-LOOKUP)"),
 ]
 
 
