@@ -10,7 +10,7 @@ Nothing you type leaves your device: the page does the work itself, and [studio/
 
 ![Studio's welcome card on a phone: "Bagel Lune, in 9 questions", each question with its kind of model](img/studio-welcome.png)
 
-"Got it" puts the card away for good; the Files tab brings it back. Under the card, the Model view shows the plan: the model as it is written in the file.
+"Got it" puts the card away for good; the Files tab brings it back. Under the card, the Model view shows the plan: the model as it is written in the file, with the answer at the top, a card of the results the model is about (here the year's), each row a tap away from its own card.
 
 Three ways to open something else:
 
@@ -22,9 +22,9 @@ Three ways to open something else:
 
 The Model view shows cards: **inputs** to change, **results** with the formula under each, tables and scenarios. Under `assumptions`, `price_per_dozen` has a field and a slider. Type 17 in the field and press Enter.
 
-![Studio on a wide screen: the YAML on the left with price_per_dozen: {value: 17}, and the price_per_dozen card on the right showing 17](img/studio-price.png)
+![Studio on a wide screen: the YAML on the left with price_per_dozen: {value: 17}, and on the right the answer card with year.profit 24,334.44, then the price_per_dozen card showing 17](img/studio-price.png)
 
-Two things happened. Forge calculated every result again, and it changed one line of the file: on a wide screen the YAML sits beside the cards, and `price_per_dozen` there is now 17, with the comments and every other line as they were. Studio writes no YAML of its own: each change goes through Forge's `edit`, which keeps a change only when it can read the model back with exactly that change, and otherwise shows Forge's message.
+Two things happened. Forge calculated every result again (the answer card at the top shows it: `year.profit` is 24,334.44), and it changed one line of the file: on a wide screen the YAML sits beside the cards, and `price_per_dozen` there is now 17, with the comments and every other line as they were. Studio writes no YAML of its own: each change goes through Forge's `edit`, which keeps a change only when it can read the model back with exactly that change, and otherwise shows Forge's message.
 
 Scroll to `year` for the results.
 
