@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <a id='changelog-10.0.0-rc.46'></a>
 ## [10.0.0-rc.46] - 2026-12-09
 
-A wrong answer against Excel fixed: `TRUE` and a number in quotes typed as a function's argument count, so `SUM(1, TRUE, "5")` is 7 and not 1, and `NPV(0.1, -1000, TRUE, 500, "700")` is -54.50 and not -495.87. A model that types either into a function gives a different answer from this release on. The two weeks of `docs/STABILITY.md` start again from this candidate. Each pull request's changes to the engine are now also tested by mutation.
+A wrong answer against Excel fixed: `TRUE` and a number in quotes typed as a function's argument count, so `SUM(1, TRUE, "5")` is 7 and not 1, and `NPV(0.1, -1000, TRUE, 500, "700")` is -54.50 and not -495.87. A model that types either into a function gives a different answer from this release on. The two weeks of `docs/STABILITY.md` start again from this candidate. `forge decision-tree --vary` reports a range where two choices tie as one switch with both its ends, where it gave one end and hid the change of policy at the other. Each pull request's changes to the engine are now also tested by mutation.
 
 ### Added
 
@@ -22,6 +22,8 @@ A wrong answer against Excel fixed: `TRUE` and a number in quotes typed as a fun
 - **A guide page for the modeller who brings a workbook from Excel** (`docs/guide/excel.md`). It exports the bagel shop with `forge export`, reads what Excel cannot hold from the list the command prints, imports the workbook with `forge import`, shows what comes back as formulas and what as values (an uncertain input comes back as its plan value), changes the price with `forge edit`, calculates, and exports a workbook again. Every command is run by the guide check.
 
 - **Each pull request's changes to the engine are tested by mutation.** A new CI job changes each line a pull request changes in `src/` (a `<` to `<=`, a `+` to `-`) and fails when no test notices, so a test that only runs the code no longer passes for one that checks its answer (ADR-090).
+
+- **`forge decision-tree --vary` says what each switch is worth.** Each switch carries the decision's value at it and what its two choices are worth a step (0.001) either side: `value`, `before` and `after` in the JSON, and two lines under each printed switch, so how much the choice matters either side of the point needs no second run.
 
 ### Changed
 
@@ -71,6 +73,8 @@ A wrong answer against Excel fixed: `TRUE` and a number in quotes typed as a fun
   array (roadmap E-RANGE-BOOLEANS-AND-TEXT).
 
 - **`forge validate` checks a file of games alone.** It printed "No tables or scalars found in YAML file" and passed, so a game whose payoff names nothing passed too; now it solves the games, fails one that does not solve, and says what it found (`Found 0 tables, 0 scalars, 1 game`, then `Solved 1 game: forge game FILE shows each`). A file of a Bayesian network alone is checked the same way. A file with nothing in it still warns.
+
+- **A tie region is one switch, with both its ends and the choices tied.** Two choices worth the same over a range of the probability were reported at one end of it, the end the tie-break by name gave, and the change of policy at the other end was hidden. Such a switch now reads `choose "early" up to 20.00%, "early" or "late" (worth the same) up to 50.00%, "late" above`, with `tied_to` and `tied` in the JSON. A decision whose choice gave way to two tied choices up to 100% reported no switch; it now reads `choose "stay" up to 10.00%, "go1" or "go2" (worth the same) above`.
 
 ### Removed
 
