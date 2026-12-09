@@ -803,6 +803,7 @@ mod tests {
         );
         let at = even["solution"].as_f64().unwrap_or_default();
         assert!((at - 1.0 / 6.0).abs() < 1e-4, "{even}");
+        assert!(section.contains("below a chance of 1/6 (0.1667) that it goes on"));
     }
 
     /// A session that wrote a game from `price_war.yaml` found the templates
