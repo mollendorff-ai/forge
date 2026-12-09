@@ -7,6 +7,7 @@ narrow sheet to open there and screenshot (columns #, Excel, Forge), and
 keeps each round's answers with the Forge release they were asked about.
 
     python3 -I excel_asked.py --write questions.xlsx   # the workbook to send
+    python3 -I excel_asked.py --write lookup.xlsx lookup   # a later round's
     FORGE=../../target/release/forge python3 -I excel_asked.py   # Forge against Excel's answers
 
 A text answer is written as it is shown ("a"); a logical value as TRUE or
@@ -43,6 +44,48 @@ ROUND_2026_12_09 = [
     (23, f'=INDEX(FILTER({N},{N}>100,"none"),1)', "none", "refused", "F-FILTER-SORT-UNIQUE-ARGUMENTS"),
     (24, '=ROWS(UNIQUE({1;"1"}))', "2", "1", "E-UNIQUE-NUMBER-AND-TEXT"),
 ]
+
+# Round of AU-MAP-LOOKUP, asked about 10.0.0-rc.47: (row, formula, Excel's
+# answer, None until the maintainer answers, Forge's, what asks it). OFFSET's
+# rows refer to the sheet's own column A, as ROWS and COLUMNS, so no cell's
+# value is read: Excel's page says height and width must be positive,
+# LibreOffice gives #REF!, and Excel is said to count up and to the left (2).
+ROUND_LOOKUP = [
+    (25, "=ADDRESS(1,1,5)", None, "refused", "known.py address-abs-num-past-4"),
+    (26, "=ADDRESS(2,0,2,FALSE)", None, "refused", "known.py address-r1c1-zero"),
+    (27, "=ADDRESS(0,3,3,FALSE)", None, "refused", "known.py address-r1c1-zero"),
+    (28, "=ROWS(OFFSET($A$5,0,0,-2,1))", None, "1", "refs.py o_height_negative"),
+    (29, "=COLUMNS(OFFSET($D$5,0,0,1,-2))", None, "1", "refs.py o_width_negative"),
+    (30, "=ROWS(5)", None, "1", "refs.py n_rows_scalar"),
+    (31, "=COLUMNS(5)", None, "1", "refs.py n_columns_scalar"),
+]
+
+# Round of AU-MAP-LOGICAL-INFORMATION, asked about 10.0.0-rc.47: (row,
+# formula, Excel's answer, None until the maintainer answers, Forge's, what
+# asks it). Text typed as a condition: LibreOffice refuses every text,
+# Gnumeric skips it or reads it, and Excel's pages say only that a range's
+# text is ignored and that a range with no logical value is #VALUE!. Rows 46
+# and 47 are on Excel's N and TYPE pages (a date is its serial number, a
+# number); they confirm E-DATE-READ-AS-A-NUMBER.
+ROUND_LOGICAL = [
+    (32, '=AND("x")', None, "FALSE", "known.py logical-typed-text"),
+    (33, '=AND(TRUE,"x")', None, "FALSE", "known.py logical-typed-text"),
+    (34, '=OR(FALSE,"x")', None, "FALSE", "known.py logical-typed-text"),
+    (35, '=AND("TRUE")', None, "TRUE", "known.py logical-typed-text"),
+    (36, '=AND("1")', None, "TRUE", "known.py logical-typed-text"),
+    (37, '=XOR("TRUE",TRUE)', None, "FALSE", "known.py logical-typed-text"),
+    (38, '=NOT("x")', None, "TRUE", "known.py logical-typed-text"),
+    (39, '=IF("x",1,2)', None, "2", "known.py logical-typed-text"),
+    (40, '=IF("",1,2)', None, "2", "known.py logical-typed-text"),
+    (41, '=IF("1",1,2)', None, "1", "known.py logical-typed-text"),
+    (42, '=IF(" TRUE",1,2)', None, "2", "known.py logical-typed-text"),
+    (43, '=IFS("x",1,TRUE,2)', None, "2", "known.py logical-typed-text"),
+    (44, "=ISNUMBER({1,2})", None, "FALSE", "known.py information-of-an-array"),
+    (45, "=N({1,2})", None, "0", "known.py information-of-an-array"),
+    (46, "=N(DATE(2024,1,15))", None, "0", "E-DATE-READ-AS-A-NUMBER"),
+    (47, "=TYPE(DATE(2024,1,15))", None, "2", "E-DATE-READ-AS-A-NUMBER"),
+]
+ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL}
 
 PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws."}
 
@@ -98,7 +141,7 @@ def forge_answer(forge, formula, workdir):
 
 def main():
     if sys.argv[1:2] == ["--write"]:
-        write(sys.argv[2], ROUND_2026_12_09)
+        write(sys.argv[2], ROUNDS[sys.argv[3]] if len(sys.argv) > 3 else ROUND_2026_12_09)
         return
     forge = os.environ.get("FORGE", "forge")
     os.makedirs("work", exist_ok=True)
@@ -109,6 +152,10 @@ def main():
             differ += 1
             print(f"{row:3} {formula:52} Excel {excel:7} Forge {got:9} {held}")
     print(f"== {len(ROUND_2026_12_09)} cases; {differ} where Forge is not Excel")
+    for name, cases in ROUNDS.items():
+        waiting = [row for row, _, excel, _, _ in cases if excel is None]
+        if waiting:
+            print(f"== round {name}: {len(waiting)} asked, not yet answered (rows {waiting[0]} to {waiting[-1]})")
 
 
 if __name__ == "__main__":

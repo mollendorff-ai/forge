@@ -62,7 +62,8 @@ pub fn try_evaluate(
                 };
 
                 let value = evaluate(value_expr, &new_ctx)?;
-                new_ctx.scalars.insert(name, value);
+                let typed = super::typed::is_typed(value_expr, &new_ctx);
+                new_ctx.bind(name, value, typed);
             }
 
             evaluate(&args[args.len() - 1], &new_ctx)?

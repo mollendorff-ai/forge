@@ -56,3 +56,15 @@ A silent wrong answer found by the audit lane counts as a reported one for `docs
 - An outside source can be wrong too. Gnumeric 1.12 groups `^` as Forge did, and LibreOffice treats booleans in a range differently from Excel. Where engines disagree, Excel's documentation decides, and the source is named in the test.
 - A blind agent can share the author's misreading when the item itself is wrong. The audit lane, which reads the definition and not the item, is the check on that.
 - A mutant that no input can tell apart from the original (an equivalent mutant) cannot be killed. It is listed with its reason and counted, in the manner of `validation/repo/src/no_skipping.rs`, so the list can only fall.
+
+## Addendum (2026-12-09): a mutants run passed on an earlier head counts across merges of `main`
+
+For roadmap A-ADR-090-MUTANTS-ACROSS-MERGES, found by the features lane on #722 and #732. The Mutants on the diff job runs each mutant against every test of the folders a change touches: about 2.5 minutes a mutant for `decision_trees` and `cli::commands::prediction`, so the 78 mutants of #722 needed 3 hours or more. Each merge of `main` into the branch is a push, which cancels the running job, and `main` moves every few minutes. For #722 and #732 the job never finished on any head, and the maintainer merged both by hand with their mutants unmeasured. This ADR makes the job a check; it said nothing of a run that cannot end before `main` moves.
+
+The maintainer decided on 2026-12-09 (option a of three): **a pull request may merge when the Mutants on the diff job passed on an earlier head, and every later head differs from that one only by merges of `main` that change no file under the folders the pull request's own commits change in `src/`; every other check is green on the final head.**
+
+Why: the mutants of a change depend only on its own lines and on the tests of its folders. A merge of `main` that changes none of those files leaves both as they were, so the run that passed on the earlier head says the same of the later one. Every other check still runs on the final head, so nothing else is taken on trust.
+
+The others were a local run of `scripts/mutants_on_diff.sh` pasted into the pull request, which no check reads, and keeping the rule while merging such changes by hand, which is what had already happened twice with the mutants unmeasured.
+
+A merge of `main` that does change a file under those folders, or a commit of the pull request's own that changes `src/` after the passing run, makes the passing run no longer count: the job runs again on the new head. R-SESSIONS-MUTANTS-LONG-RUNS (release) writes the rule into `docs/SESSIONS.md` and the way a session shows which earlier head's run counts.

@@ -144,9 +144,41 @@ RULES = [
          "the engines"),
     Rule("db-past-double-precision", ["DB"],
          lambda c: (cost := num(c["args"][0])) and isinstance(c["forge"], float) and c["forge"] != ERR
-             and 0 < abs(c["forge"]) < 1e-12 * abs(cost) and c["lo"] == 0 and c["gn"] == 0,
-         "DB where the period's depreciation is below 1E-12 of the cost: both engines subtract the depreciation so far from the cost, which leaves 0 in 64-bit arithmetic. Excel and Forge give 1.85318141956999E-06 for DB(1E+15,1E-12,21,18,4), the value to 15 digits (60-digit decimal arithmetic, 2026-11-29)",
+             and 0 < abs(c["forge"]) < 1e-12 * abs(cost)
+            and all(isinstance(v, float) and v != ERR and abs(v - c["forge"]) < 1e-12 * abs(cost) for v in (c["lo"], c["gn"])),
+         "DB where the period's depreciation is below 1E-12 of the cost: both engines subtract the depreciation so far from the cost, which leaves 0 in 64-bit arithmetic. Excel and Forge give 1.85318141956999E-06 for DB(1E+15,1E-12,21,18,4), the value to 15 digits (60-digit decimal arithmetic, 2026-11-29). Gnumeric can keep a few of the digits instead: DB(1E+15,0.041656622346,17,17,9) is 1.07667865839719 in Forge and in 60-digit arithmetic (2026-12-09), 0 in LibreOffice and 1.11375 in Gnumeric",
          "Excel, 2026-12-01 (validation/gnumeric/tests/edge/edge_excel_checks_2.yaml)"),
+    Rule("address-abs-num-past-4", ["ADDRESS"],
+         lambda c: len(c["args"]) > 2 and num(c["args"][2]) is not None and int(num(c["args"][2])) > 4,
+         "ADDRESS with abs_num 5 or more: Excel's page takes 1 to 4, so #VALUE!, as Forge refuses it; both engines read 5 as 1 ($A$1)",
+         "asked of the maintainer's Excel (excel_asked.py, round of AU-MAP-LOOKUP)"),
+    Rule("address-r1c1-zero", ["ADDRESS"],
+         lambda c: len(c["args"]) > 3 and c["args"][3] == "FALSE"
+             and any(num(a) is not None and int(num(a)) == 0 for a in c["args"][:2]),
+         "ADDRESS in R1C1 with a row or column of 0: Excel's page counts from 1; Forge refuses it, and both engines write a relative offset of 0 bare (ADDRESS(2,0,2,FALSE) R2C), which Excel's R1C1 reads as the same column",
+         "asked of the maintainer's Excel (excel_asked.py, round of AU-MAP-LOOKUP)"),
+    Rule("logical-range-empty-or-text", ["AND", "OR", "XOR"],
+         lambda c: any(re.fullmatch(r"[gh]\.[abtd]", a) for a in c["args"]),
+         "AND, OR and XOR over a column with an empty cell, a text cell or a date: Excel's AND page says a range's text and empty cells are ignored, and a range with no logical value is #VALUE!; Forge gives FALSE for AND({1, empty, 3}), AND(text column, TRUE) and AND(text column), and reads a date as text",
+         "E-LOGICAL-RANGE-EMPTY-AND-TEXT (engine)"),
+    Rule("logical-typed-text", ["AND", "OR", "XOR", "NOT", "IF", "IFS"],
+         lambda c: any(a.startswith('"') for i, a in enumerate(c["args"])
+                       if c["fn"] in ("AND", "OR", "XOR", "NOT") or (c["fn"] == "IF" and i == 0) or (c["fn"] == "IFS" and i % 2 == 0)),
+         "Text typed as a condition (\"x\", \"\", \"1\", \"TRUE\"): LibreOffice refuses every text, Gnumeric skips it or reads it, and Excel's pages do not say; Forge skips text it cannot read",
+         "asked of the maintainer's Excel (excel_asked.py, round logical)"),
+    Rule("date-read-as-text", ["AND", "OR", "XOR", "NOT", "IF", "IFS", "N", "TYPE", "ISNUMBER", "ISTEXT", "SWITCH"],
+         lambda c: any("DATE(" in a or re.search(r"\b[gh]\.d\b", a) for a in c["args"]),
+         "A date read as a condition, by N or by TYPE: Excel reads its serial number (IF(DATE(2024,1,1),1,2) is 1, N(DATE(2024,1,15)) 45306, TYPE 1); Forge reads its text, and forge export writes the formula over TEXT(...) so the workbook agrees with Forge, as it does for a date before 1900-03-01 that Forge keeps a number. ISNUMBER and ISTEXT read a date as text by ADR-054's table",
+         "E-DATE-READ-AS-A-NUMBER (engine)"),
+    Rule("information-of-an-array", ["ISNUMBER", "ISTEXT", "ISLOGICAL", "N", "TYPE"],
+         lambda c: c["args"][0].startswith("{"),
+         "An information function of an array constant: Forge gives FALSE for ISNUMBER({1,2}) and 0 for N({1,2}), both engines read the first value",
+         "asked of the maintainer's Excel (excel_asked.py, round logical)"),
+    Rule("empty-text-cell", ["ISBLANK", "ISTEXT", "TYPE"],
+         lambda c: re.fullmatch(r"INDEX\([gh]\.t,\d+\)", c["args"][0]) is not None
+             and c["lo"] == {"ISBLANK": 1.0, "ISTEXT": 0.0, "TYPE": 1.0}[c["fn"]],
+         "A text cell that holds \"\": forge export writes no cell, so both engines read it as empty (ISBLANK TRUE), where Forge and Excel's ISBLANK page read text",
+         "E-EMPTY-TEXT-EXPORTED-AS-NO-CELL (engine)"),
 ]
 
 

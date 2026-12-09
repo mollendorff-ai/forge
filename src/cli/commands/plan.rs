@@ -16,7 +16,8 @@ use std::path::Path;
 /// [`super::calculate_core`] for a model with uncertain inputs, at plan.
 ///
 /// Each `MC.*` input is at its plan figure (`value:` beside the formula, or
-/// else the distribution's likeliest value), set after the scenario, so that a
+/// else the distribution's mode, mean, midpoint or likeliest value, as
+/// `--help` names each), set after the scenario, so that a
 /// scenario that sets an uncertain input fixes it, as in a simulation. A
 /// model without one calculates as with `calculate_core`. The file is never
 /// written: the plan is one reading of an uncertain model, not its results.
@@ -279,6 +280,64 @@ mod tests {
         assert!((profit - 786.320_361_7).abs() < 1e-6, "{profit}");
         // An input of the included file is planned by its namespace
         assert!(plan.at_plan.keys().any(|k| k.starts_with('@')), "{plan:?}");
+    }
+
+    /// What `--plan`'s help says each distribution is planned at, and the
+    /// figure: by the definitions, the mode of a Triangular(1, 2, 6) and a
+    /// PERT(1, 2, 6) is 2, the mean of a Normal(5, 1) is 5 and of a
+    /// Lognormal(100, 50) is 100 (its mode would be 71.554..., R), the midpoint
+    /// of a Uniform(2, 4) is 3, and the likeliest of Discrete({1, 2}, {0.3, 0.7})
+    /// is 2 (M-PLAN-FIGURE-WORDS)
+    #[test]
+    fn the_help_names_the_figure_each_distribution_is_planned_at() {
+        let table: [(&str, &str, f64); 6] = [
+            (
+                "MC.Triangular(1, 2, 6)",
+                "mode for Triangular and PERT",
+                2.0,
+            ),
+            ("MC.PERT(1, 2, 6)", "mode for Triangular and PERT", 2.0),
+            ("MC.Normal(5, 1)", "mean for Normal and Lognormal", 5.0),
+            (
+                "MC.Lognormal(100, 50)",
+                "mean for Normal and Lognormal",
+                100.0,
+            ),
+            ("MC.Uniform(2, 4)", "midpoint for Uniform", 3.0),
+            (
+                "MC.Discrete({1, 2}, {0.3, 0.7})",
+                "likeliest value for Discrete",
+                2.0,
+            ),
+        ];
+        // The what-if commands' --plan, and calculate's, which has its own text
+        let cli = <crate::cli::args::Cli as clap::CommandFactory>::command();
+        let calculate = cli
+            .find_subcommand("calculate")
+            .and_then(|c| c.get_arguments().find(|a| a.get_id() == "plan"))
+            .and_then(clap::Arg::get_help)
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let calculate = calculate.split_whitespace().collect::<Vec<_>>().join(" ");
+        for (_, words, _) in &table {
+            assert!(crate::cli::args::WHAT_IF_PLAN.contains(words), "{words}");
+            assert!(calculate.contains(words), "calculate --plan: {words}");
+        }
+        let inputs: Vec<String> = table
+            .iter()
+            .enumerate()
+            .map(|(i, (formula, _, _))| format!("  x{i}:\n    formula: \"={formula}\""))
+            .collect();
+        let model = format!(
+            "_forge_version: \"5.1.0\"\ninputs:\n{}\n",
+            inputs.join("\n")
+        );
+        let (_dir, file) = written(&model);
+        let plan = calculate_plan_core(&file, None).unwrap();
+        for (i, (formula, _, want)) in table.iter().enumerate() {
+            let got = plan.at_plan[&format!("inputs.x{i}")];
+            assert_eq!(got.to_bits(), want.to_bits(), "{formula}: {got}");
+        }
     }
 
     const UNCERTAIN_MODEL: &str = r#"_forge_version: "5.1.0"

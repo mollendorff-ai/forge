@@ -188,7 +188,14 @@ mod tests {
             .call("forge_export", serde_json::json!({ "content": content }))
             .unwrap_or_default();
         let tool: serde_json::Value = serde_json::from_str(&tool).unwrap_or_default();
-        assert_eq!(tool["byte_count"], data["byte_count"]);
+        // Not the two byte counts against each other: the workbook holds the
+        // time it was written (docProps/core.xml), so two exports a second
+        // apart compress to sizes a byte apart (F-EXPORT-TEST-CLOCK)
+        let tool_bytes = STANDARD
+            .decode(tool["excel_base64"].as_str().unwrap_or_default())
+            .unwrap_or_default();
+        assert_eq!(tool["byte_count"], tool_bytes.len());
+        assert!(tool_bytes.starts_with(b"PK"), "an .xlsx is a zip");
         assert_eq!(tool["scalar_count"], data["scalar_count"]);
     }
 
