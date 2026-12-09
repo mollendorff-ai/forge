@@ -44,6 +44,7 @@ FORGE=../../target/release/forge python3 -I text.py    # 2,823 text cases
 FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number read as text
 FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
 FORGE=../../target/release/forge python3 -I analyses.py # 170 cases of forge scenarios, variance and break-even, by hand and R
+FORGE=../../target/release/forge python3 -I operators.py # 2,290 cases of the operators, every pair, against Excel's operator table
 python3 -I summarize.py work/dates_result.json         # counts by function
 python3 -I samples.py work/dates_result.json 5         # examples of each kind
 ```
@@ -89,3 +90,16 @@ enough to solve on paper; each figure is worked in a comment beside it, or
 comes from R (`uniroot` for the roots, `weighted.mean`). It needs no
 spreadsheet, only PyYAML. It prints each case where Forge differs, with the
 roadmap item that holds it, and counts those no item holds.
+
+`operators.py` checks the formula grammar: every pair of the twelve binary
+operators in both orders, bare and with each grouping, the sign and % beside
+each, and each operator on every kind of operand (a number, numeric text,
+text, "", TRUE, FALSE, an empty cell). Excel's figure comes from `excel()` in
+the script, Microsoft's page "Calculation operators and precedence in Excel"
+written as a program; LibreOffice 26 recalculates the same formulas in a
+workbook written with openpyxl. Gnumeric 1.12 is no judge here: it groups `^`
+right to left. Each case runs alone through Forge, as a column so its answer
+keeps its kind, and again as a scalar. Each difference from Excel is matched
+to the roadmap item that holds it, and checked to be that item's reading
+(the script works out Forge's answer under it); it exits 1 when a difference
+is held by no item, or a scalar answers otherwise than its column.
