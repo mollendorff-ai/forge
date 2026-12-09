@@ -67,6 +67,12 @@ backlog:
     acceptance: "The three points are in docs/SESSIONS.md"
     model: "Haiku 5.5, low: three sentences"
 
+  - id: R-SESSIONS-MUTANTS-LONG-RUNS
+    title: "docs/SESSIONS.md says what a change that takes hours of mutants merges by, and caps a loop without an operator"
+    why: "Found 2026-12-09 by the features lane (F-TREE-VARY-VALUES, #722). The mutants job runs each mutant against every test of the folders a change touches: about 790 tests for decision_trees plus cli::commands::prediction, about 2.5 minutes a mutant, so #722's 78 mutants needed 3 hours or more. A push cancels the running job and main moves every few minutes, so a long run plus 'nothing new on main' (the merge rule in SESSIONS.md) never lines up: #722's job never finished on any head and the maintainer merged before it ended. Second lesson: a mutant that makes a loop stop progressing runs to the 516 s test timeout. Cap such a loop with no operator in the cap: an arithmetic cap like 2 * n gives an equivalent mutant such as 2 + n; vary.rs's step loop iterates (0..n).flat_map(|_| [(); 2])"
+    how: "The maintainer or this lane decides the rule for merging such a change (for instance: the job's run on a head that main has moved past counts when the merge of main brought no change to the folders the change touched; or the job is run locally with scripts/mutants_on_diff.sh and its log put in the pull request). Then two bullets in docs/SESSIONS.md under 'What CI checks', one on the duration and the merge rule, one on capping a loop with no operator in the cap"
+    acceptance: "docs/SESSIONS.md holds both lessons and the rule the maintainer chose"
+    model: "Sonnet 5.5, low: two bullets, after the maintainer's decision"
 done:
   - id: R-SESSIONS-AUDITING
     title: "docs/SESSIONS.md has an Auditing section: what the audit lane learnt about checking Forge from outside"

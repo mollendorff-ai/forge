@@ -258,6 +258,7 @@ monte_carlo:
                 plan_inputs: indexmap::IndexMap::new(),
                 correlations: Vec::new(),
                 decision: None,
+                warnings: Vec::new(),
             },
             seed: None,
         };

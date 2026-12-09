@@ -307,6 +307,36 @@ scalars:
         );
     }
 
+    /// F-LOGNORMAL-LOG-PARAMETERS-WARNING: the answer carries the warning.
+    #[test]
+    fn simulate_warns_of_a_lognormal_that_looks_like_a_logarithms() {
+        let content = "_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 200\n  seed: 1\n  outputs:\n    - variable: m.out\nm:\n  x:\n    value: 100\n    formula: \"=MC.Lognormal(4.6, 0.47)\"\n  out:\n    formula: \"=x * 2\"\n";
+        let text = ok_text(ForgeMcpServer::new().simulate(Parameters(SimulateRequest {
+            file_path: None,
+            content: Some(content.to_string()),
+            includes: None,
+            iterations: None,
+            seed: None,
+            sampling: None,
+            scenario: None,
+            seek: None,
+            vary: None,
+            min: None,
+            max: None,
+            outputs: None,
+            decision: None,
+        })));
+        let answer: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let warnings = answer["monte_carlo_results"]["warnings"]
+            .as_array()
+            .unwrap();
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0]
+            .as_str()
+            .unwrap()
+            .ends_with("write MC.Lognormal(111.1, 55.24)"));
+    }
+
     /// ADR-083, step 4: the answer has the decision of a model that has one,
     /// unless the request says `decision: false`.
     #[test]

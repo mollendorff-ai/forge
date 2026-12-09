@@ -68,6 +68,7 @@ pub fn simulate_core(
     )?;
     let plan = crate::core::array_calculator::CalcPlan::new();
     let mut result = run_model(&config, &model, &plan, false)?;
+    result.warnings = crate::monte_carlo::warnings::lognormal_warnings(&model);
     if let Some(decision) = model.decision.as_ref().filter(|_| options.decision) {
         result.decision = Some(decision::on_draws(&model, decision, &plan, &result)?);
     }
@@ -356,6 +357,45 @@ scalars:
             "Mean should be ~60 (p_sampled * 100), got {}",
             result_stats.statistics.mean
         );
+    }
+
+    /// F-LOGNORMAL-LOG-PARAMETERS-WARNING: R's `rlnorm(n, 4.6, 0.47)` is
+    /// `MC.Lognormal(111.1, 55.24)` (Python: exp(4.6 + 0.47^2 / 2) =
+    /// 111.102, and that times sqrt(exp(0.47^2) - 1) = 55.239); the
+    /// docs' own `MC.Lognormal(100, 50)` says nothing.
+    #[test]
+    fn a_lognormal_that_looks_like_a_logarithms_is_warned_of_in_the_result_and_the_print() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = |args: &str| {
+            format!("_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 200\n  seed: 1\n  outputs:\n    - variable: m.out\nm:\n  x:\n    value: 100\n    formula: \"=MC.Lognormal({args})\"\n  out:\n    formula: \"=x * 2\"\n")
+        };
+        let warned = write(dir.path(), "warned.yaml", &model("4.6, 0.47"));
+        let own = write(dir.path(), "own.yaml", &model("100, 50"));
+        let result = simulate_core(&warned, SimulateOptions::default()).unwrap();
+        assert_eq!(result.warnings.len(), 1);
+        assert!(
+            result.warnings[0].starts_with("m.x: MC.Lognormal(4.6, 0.47) has a mean of 4.6"),
+            "{:?}",
+            result.warnings
+        );
+        assert!(result.warnings[0].ends_with("write MC.Lognormal(111.1, 55.24)"));
+        let json: serde_json::Value = serde_json::from_str(&result.to_json()).unwrap();
+        assert_eq!(
+            json["monte_carlo_results"]["warnings"][0],
+            result.warnings[0]
+        );
+        let (ran, out) =
+            capture(|c| simulate(c, &warned, SimulateOptions::default(), (None, None), false));
+        assert!(ran.is_ok());
+        let out = out.both();
+        assert!(out.contains("⚠️  m.x: MC.Lognormal(4.6, 0.47)"), "{out}");
+        let result = simulate_core(&own, SimulateOptions::default()).unwrap();
+        assert_eq!(result.warnings, Vec::<String>::new());
+        let json: serde_json::Value = serde_json::from_str(&result.to_json()).unwrap();
+        assert!(json["monte_carlo_results"].get("warnings").is_none());
+        let (_, out) =
+            capture(|c| simulate(c, &own, SimulateOptions::default(), (None, None), false));
+        assert!(!out.both().contains("⚠️"));
     }
 
     fn write(dir: &std::path::Path, name: &str, text: &str) -> std::path::PathBuf {
