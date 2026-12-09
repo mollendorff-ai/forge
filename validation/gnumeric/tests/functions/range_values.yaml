@@ -1,0 +1,142 @@
+# The logical values of a range or an array (roadmap E-RANGE-BOOLEANS-AND-TEXT)
+# Excel's documentation of COUNT, SUM, AVERAGE, STDEV, NPV and the other
+# aggregates: "If an argument is an array or reference, only numbers in that
+# array or reference are counted. Empty cells, logical values, or text in the
+# array or reference are ignored." Gnumeric 1.12 does the same; LibreOffice
+# has no logical type and counts TRUE as 1. An error (AVERAGE of no number is
+# #DIV/0!) is written as IFERROR(..., -1). Numeric text in a range is still
+# read as its number (E-RANGE-NUMERIC-TEXT): a row formula that gives text in
+# its first row stores its numbers as text, which test_range_sum_numbers_
+# after_a_text_row holds.
+
+_forge_version: "5.0.0"
+
+d:
+  n: [4, 1, 7]
+  b: [true, false, true]
+  t: ["x", "3", "y"]
+  gt: "=n > 3"
+  shown: '=IF(n > 3, "", n)'
+
+
+assumptions:
+  test_range_sum_logical_column:
+    value: 0
+    formula: =SUM(d.b)
+    expected: 0
+  test_range_count_logical_column:
+    value: 0
+    formula: =COUNT(d.b)
+    expected: 0
+  test_range_average_logical_column:
+    value: -1
+    formula: =IFERROR(AVERAGE(d.b), -1)
+    expected: -1
+  test_range_max_logical_column:
+    value: 0
+    formula: =MAX(d.b)
+    expected: 0
+  test_range_min_logical_column:
+    value: 0
+    formula: =MIN(d.b)
+    expected: 0
+  test_range_product_logical_column:
+    value: 0
+    formula: =PRODUCT(d.b)
+    expected: 0
+  test_range_median_logical_column:
+    value: -1
+    formula: =IFERROR(MEDIAN(d.b), -1)
+    expected: -1
+  test_range_stdev_logical_column:
+    value: -1
+    formula: =IFERROR(STDEV(d.b), -1)
+    expected: -1
+  test_range_var_logical_column:
+    value: -1
+    formula: =IFERROR(VAR(d.b), -1)
+    expected: -1
+  test_range_percentile_logical_column:
+    value: -1
+    formula: =IFERROR(PERCENTILE(d.b, 0.5), -1)
+    expected: -1
+  test_range_sum_logical_formula_column:
+    value: 0
+    formula: =SUM(d.gt)
+    expected: 0
+  test_range_count_logical_formula_column:
+    value: 0
+    formula: =COUNT(d.gt)
+    expected: 0
+  test_range_sum_numbers_and_logicals:
+    # 4 + 1 + 7
+    value: 12
+    formula: =SUM(d.n, d.b)
+    expected: 12
+  test_range_average_numbers_and_logicals:
+    # 12 / 3
+    value: 4
+    formula: =AVERAGE(d.n, d.b)
+    expected: 4
+  test_range_stdev_numbers_and_logicals:
+    # 4, 1, 7: mean 4, squares 18, / 2 is 9
+    value: 3
+    formula: =STDEV(d.n, d.b)
+    expected: 3
+  test_range_var_numbers_and_logicals:
+    value: 9
+    formula: =VAR(d.n, d.b)
+    expected: 9
+  test_range_countif_logical_column_one:
+    # TRUE is no 1
+    value: 0
+    formula: =COUNTIF(d.b, 1)
+    expected: 0
+  test_range_sum_array_constant_with_true:
+    # 1 + 2
+    value: 3
+    formula: =SUM({1,TRUE,2})
+    expected: 3
+  test_range_median_array_constant_with_true:
+    # the median of 1 and 3
+    value: 2
+    formula: =MEDIAN({1,TRUE,3})
+    expected: 2
+  test_range_geomean_array_constant_with_true:
+    # the square root of 2 * 8
+    value: 4
+    formula: =GEOMEAN({2,TRUE,8})
+    expected: 4
+  test_range_mode_array_constant_with_true:
+    # 1, 2, 2: TRUE is not a 1
+    value: 2
+    formula: =MODE({1,TRUE,TRUE,2,2})
+    expected: 2
+  test_range_small_array_constant_with_true:
+    value: 3
+    formula: =SMALL({5,TRUE,3}, 1)
+    expected: 3
+  test_range_sumif_logical_sum_range:
+    value: 0
+    formula: =SUMIF(d.n, ">0", d.b)
+    expected: 0
+  test_range_sumproduct_logical_column:
+    # agreed before the fix, and stays
+    value: 0
+    formula: =SUMPRODUCT(d.b)
+    expected: 0
+  test_range_counta_logical_column:
+    value: 3
+    formula: =COUNTA(d.b)
+    expected: 3
+  test_range_npv_array_constant_with_true:
+    # 100 / 1.1 + 100 / 1.21
+    value: 173.553719008264
+    formula: =NPV(0.1, {100,TRUE,100})
+    expected: 173.553719008264
+  test_range_sum_numbers_after_a_text_row:
+    # rows "", 1, "": Excel holds the 1 as a number
+    value: 1
+    formula: =SUM(d.shown)
+    expected: 1
+    gnumeric_skip: "forge export writes a formula that reads a text column with digits as its value (ADR-054), so Gnumeric does not calculate it; Excel's cell holds the number 1 (E-RANGE-NUMERIC-TEXT)"
