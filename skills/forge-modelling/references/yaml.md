@@ -356,3 +356,69 @@ $ forge simulate rivals_range.yaml
 ```
 
 The answer has all three: at plan both cut and each makes 8,000 where both holding gives 10,000; cutting first pays when more than 250 customers switch, in 72 futures of 100; answering a cut pays in 88. Over MCP the same is `forge_game` and `forge_break_even` with `plan: true`, and `forge_simulate`.
+
+### A rival who answers next month
+
+When the rival's answer comes in the next round, and the rivalry may end after any round, one month's game is not the whole question: play it as a tournament that goes on (`continuation:`, the chance the match goes on after a round). Write the month's game as above, then a tournament of it with the rival's built-in strategy (`tit_for_tat` answers last round's move) and each plan of yours as a strategy (`always_cooperate` holds for good, `always_defect` cuts for good: the first strategy of the game is the one `cooperate` plays). Read `continuation:` from an input, so that `forge break-even` can move it. Do not work the repeated play out as a series of your own: the tournament plays it.
+
+The answer is the row of each plan against the rival, `match.<yours>.<rival>`, a payoff per round, compared. It is not the ranking, which also plays each strategy against itself and ranks strategies you are not choosing between: here `rival` ranks first and `cut` last, while cutting for good beats holding against the rival below a chance of 1/6.
+
+```yaml
+# rival_next_month.yaml
+_forge_version: "5.5.0"
+
+market:
+  customers: 1000
+  margin: 10
+  margin_after_cut: 8
+  switchers: 300
+  stay: 0.8
+
+month:
+  both_hold: {formula: "=market.customers * market.margin"}
+  cut_alone: {formula: "=(market.customers + market.switchers) * market.margin_after_cut"}
+  held_alone: {formula: "=(market.customers - market.switchers) * market.margin"}
+  both_cut: {formula: "=market.customers * market.margin_after_cut"}
+  cut_for_good_gain: {formula: "=next_month.match.cut.rival - next_month.match.hold.rival"}
+
+games:
+  price_war:
+    players: [us, them]
+    strategies: [hold, cut]
+    symmetric: true
+    payoffs:
+      hold: {hold: =month.both_hold, cut: =month.held_alone}
+      cut: {hold: =month.cut_alone, cut: =month.both_cut}
+
+  next_month:
+    tournament:
+      round: price_war
+      players:
+        hold: always_cooperate
+        cut: always_defect
+        rival: tit_for_tat
+      continuation: =market.stay
+```
+
+```text
+$ forge game rival_next_month.yaml
+next_month: a tournament of price_war
+   goes on after each round with chance 0.80, self-play
+   Ranking (payoff per round; share of moves that cooperate):
+       1. rival  9266.667  cooperates 0.733  (tit_for_tat)
+       2. hold   9000.000  cooperates 1.000  (always_cooperate)
+       3. cut    8960.000  cooperates 0.000  (always_defect)
+   Each row's payoff per round against each column:
+              hold    cut  rival
+      hold  10000.000 7000.000 10000.000
+      cut   10400.000 8000.000 8480.000
+      rival 10000.000 7800.000 10000.000
+   Collectively stable (no player does better against it than it does against itself): cut, rival
+```
+
+```text
+$ forge break-even rival_next_month.yaml --output-var month.cut_for_good_gain --vary market.stay --min 0 --max 0.99
+   market.stay = 0.1667 (0.166666658520699) → month.cut_for_good_gain = 0.00002
+```
+
+The answer: against a rival who answers next month, holding earns 10,000 a month (`match.hold.rival`) and cutting for good 8,480 (`match.cut.rival`: 10,400 the first month, then 8,000, which averages 0.2 x 10,400 + 0.8 x 8,000 at a chance of 0.8 that the match goes on). Cutting pays only when the match is likely to end soon: below a chance of 1/6 (0.1667) that it goes on. `forge break-even` needs `--min 0 --max 0.99`, since a continuation is a chance from 0 to 0.9999. Over MCP the same is `forge_game` and `forge_break_even` with `min` and `max`.
