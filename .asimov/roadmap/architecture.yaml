@@ -9,14 +9,16 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: A-ADR-090-MUTANTS-ACROSS-MERGES
     title: "ADR-090's addendum: a mutants run passed on an earlier head counts across merges of main that leave the change's folders alone"
     why: "Filed 2026-12-09 by the features lane. The Mutants on the diff job runs each mutant against every test of the folders a change touches (about 2.5 minutes a mutant for decision_trees and cli::commands::prediction; #722's 78 mutants needed 3 hours or more). Each merge of main into the branch is a push, which cancels the running job, and main moves every few minutes, so for #722 and #732 the job never finished on any head and the maintainer merged both by hand, their mutants unmeasured. ADR-090 makes the job a check; it says nothing of a run that cannot end before main moves"
     how: "An addendum to docs/architecture/ADR-090-WHO-CHECKS-AN-ANSWER-IS-NOT-WHO-WROTE-IT.md with the maintainer's decision of 2026-12-09 (option a of three; the others were a local run of scripts/mutants_on_diff.sh pasted into the pull request, and keeping the rule and merging such changes by hand): the maintainer decided 2026-12-09: a pull request may merge when the Mutants on the diff job passed on an earlier head and every later head differs from that one only by merges of main that change no file under the folders the pull request's own commits change in src/; every other check is green on the final head. Why: the mutants of a change depend only on its own lines and the tests of its folders, which a merge of main that changes none of them leaves as they were; every other check still runs on the final head. The index row in docs/architecture/README.md if the ADR's status line changes"
     acceptance: "The addendum is merged; R-SESSIONS-MUTANTS-LONG-RUNS (release) writes the rule into docs/SESSIONS.md from it"
     model: "Sonnet 5.5, low: a decided rule written down with its reason"
-
+    built: "2026-12-09: ADR-090 has an addendum with the maintainer's decision (a pull request may merge when the mutants job passed on an earlier head and every later head differs only by merges of main that change no file under the folders its own commits change in src/), its reason and the two options not taken"
   - id: A-RISKS-SORT-LOGICAL
     title: "Page 16's SORT row says a column of logical values sorts to nothing too, since 10.0.0-rc.47"
     kind: "A page"
@@ -24,7 +26,7 @@ backlog:
     how: "Widen the row: SORT returns nothing for text and, since rc.47, for logical values; ROWS(SORT(d.b)) of TRUE, FALSE, TRUE is 0 (Excel 3); re-date it"
     acceptance: "The row names the logical column and its example, and still names E-UNIQUE-SORT-TEXT"
     model: "Haiku 5.5, low: one row of a table"
-done:
+    built: "2026-12-09: page 16's SORT row says a logical column sorts to nothing too since rc.47, with ROWS(SORT(d.b)) of TRUE, FALSE, TRUE as 0 (Excel 3), re-dated, still naming E-UNIQUE-SORT-TEXT"
   - id: A-HOOKS-TWO
     title: "CONTRIBUTING.md and 07-TESTING-ARCHITECTURE.md describe the two git hooks"
     why: "Filed 2026-12-09 by the release lane (R-FAST-PAGE-COMMITS). CONTRIBUTING.md (step 2 of its list) says git commit runs a hook of 4 to 8 minutes with format, lint and tests; docs/architecture/07-TESTING-ARCHITECTURE.md's table names the pre-commit hook for each check. The pre-commit hook now runs format, clippy and validation/repo for a change of code, and only the Markdown lint and validation/repo for a change of pages and roadmaps alone; the tests of the code run in a new pre-push hook (.cargo-husky/hooks/pre-push), when the branch changes code"
