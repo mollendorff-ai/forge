@@ -1,10 +1,10 @@
 #!/bin/bash
 #
-# What a change holds, for the git hooks (.cargo-husky/hooks/): prints
-# "pages" when every file it names is a page, a roadmap or a changelog
-# fragment that no test of the code reads, and "code" otherwise. The hooks
-# then run the checks such a change can fail. CI runs every check on every
-# pull request whatever this prints.
+# What a change holds, for the git hooks (.cargo-husky/hooks/) and CI's
+# changes job: prints "pages" when every file it names is Markdown at the top
+# of the repository or under docs/, a roadmap or a changelog fragment, and
+# no test of the code names it; "code" otherwise. The hooks and CI then run
+# the checks such a change can fail. A push to main runs every check.
 #
 # Usage: scripts/hook_changes.sh < list-of-paths   (one path a line)
 
@@ -13,8 +13,13 @@ set -euo pipefail
 kind=pages
 while IFS= read -r path; do
     [ -z "$path" ] && continue
+    # Markdown at the top or under docs/, a roadmap, a changelog fragment.
+    # Markdown elsewhere (examples/, skills/, studio/) is read by tests that
+    # walk those folders, so it counts as code.
     case "$path" in
-        .asimov/* | changelog.d/*.md | *.md) ;;
+        .asimov/* | changelog.d/*.md | docs/*.md) ;;
+        */*) kind=code; break ;;
+        *.md) ;;
         *)
             kind=code
             break

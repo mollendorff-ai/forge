@@ -45,9 +45,14 @@ FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number re
 FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
 FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
+FORGE=../../target/release/forge python3 -I excel_asked.py  # 24 cases only Excel could judge, against the maintainer's Excel (2026-12-09)
 python3 -I summarize.py work/dates_result.json         # counts by function
 python3 -I samples.py work/dates_result.json 5         # examples of each kind
 ```
+
+`excel_asked.py --write <file>.xlsx` writes its questions as one narrow sheet
+for the maintainer's Excel on a phone (columns #, Excel, Forge); each round's
+answers are kept in the script, with the release they were asked about.
 
 Needs `ssconvert` (Gnumeric) and `soffice` (LibreOffice) on the path, as the
 Gnumeric suite does. A Forge scalar is a number, so a formula that gives text
