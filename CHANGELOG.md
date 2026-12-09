@@ -23,6 +23,8 @@ Two wrong answers against Excel fixed. A column's or an array's `TRUE` and `FALS
 
 - **Studio's decision-tree card shows a tie region and what each choice is worth either side of a switch.** A switch that begins a tie read as a plain change at its start; it now reads, for a tie of two ways, `"early" up to 20.00%, "early" or "late" (worth the same) up to 50.00%, "late" above`, and a line under each row gives the two choices' values a step before and after it.
 
+- **A commit of pages and roadmaps alone is checked in a minute and a half, not 4 to 8.** The pre-commit hook runs only what the change can fail: the Markdown lint and the repository's checks for a page, a roadmap or a changelog fragment; formatting, clippy and the repository's checks for code. The tests of the code run in a new pre-push hook, when the branch changes code. CI still runs every check on every pull request. A checkout made before this change copies the hooks once: `cp .cargo-husky/hooks/* .git/hooks/`.
+
 ### Fixed
 
 - **`INDEX` reads its column argument.** `INDEX({1,2,3}, 1, 3)` is 3 (it
