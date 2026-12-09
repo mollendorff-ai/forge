@@ -140,6 +140,15 @@ backlog:
     how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
     acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; a free name in the body read where the LAMBDA is written, not where it is called (LET(x, 5, f, LAMBDA(y, x + y), LET(x, 100, f(1))) 6: Forge evaluates a LAMBDA's body in its caller's context, which the review of E-LET-NAME-TYPED found, unreachable until this item); the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
     model: "Sonnet 5.5, medium: a call resolved through the context's names"
+
+  - id: F-SCENARIO-OF-ANY-SCALAR
+    title: "SCENARIO(scenario, scalar) gives the scalar's value in that scenario, set or not, or says it reads only what the scenario sets"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-FORGE-NATIVE-AND-ADVANCED, the released 10.0.0-rc.47, the same on main at 30348c1a; validation/sweep/native.py). A model with v.base 10, v.other 7, v.double =v.base * 2 and a scenario high that sets v.base to 30: =SCENARIO(\"high\", \"v.base\") is 30, but =SCENARIO(\"high\", \"v.other\") is refused 'Variable 'v.other' not found in scenario 'high'', and so is =SCENARIO(\"high\", \"v.double\"). ADR-008 defines SCENARIO as 'get scenario value'; in scenario high v.other is 7, as the model has it, and v.double is 30 * 2 = 60 (hand derivation; forge scenarios reports the same model's outputs under each scenario). The function reads only the overrides, and its message does not say so"
+    how: "Decide what SCENARIO means, in an ADR: the scalar's value with the scenario applied (7 and 60: the model calculated under the scenario, as forge scenarios does), or only a value the scenario sets, with a message that says so and names the scalars it sets"
+    acceptance: "Tests of the decided meaning written first and seen to fail: SCENARIO(\"high\", \"v.other\") 7 and SCENARIO(\"high\", \"v.double\") 60; or the refusal's message saying that SCENARIO reads only the values a scenario sets, and naming v.base. validation/sweep/native.py's sc_not_set and sc_formula then agree, or are moved to its JUDGED list with the ADR"
+    model: "Opus 5.5, medium: a meaning to decide, and the model calculated under a scenario inside a formula"
+
 done:
   - id: F-AUDIT-ASSUMPTIONS
     title: "forge audit lists the inputs a model never says where they came from, and says when a model has no expect:"
