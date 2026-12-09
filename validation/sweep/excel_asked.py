@@ -1,0 +1,115 @@
+"""Questions only Excel could answer, and the answers the maintainer's Excel gave.
+
+Where LibreOffice and Gnumeric cannot judge a case (no logical type, an
+argument they refuse, a function they lack), the audit lane asks the
+maintainer, whose Excel is on an iPhone. This writes the questions as one
+narrow sheet to open there and screenshot (columns #, Excel, Forge), and
+keeps each round's answers with the Forge release they were asked about.
+
+    python3 -I excel_asked.py --write questions.xlsx   # the workbook to send
+    FORGE=../../target/release/forge python3 -I excel_asked.py   # Forge against Excel's answers
+
+A text answer is written as it is shown ("a"); a logical value as TRUE or
+FALSE; an error by its name. Rows a release fixes stop being printed.
+"""
+import json, os, re, subprocess, sys
+
+M = '{"b";2;TRUE;1;"a";FALSE}'
+N = '{3;1;2;3;4;-1;2;0.5}'
+
+# Round of 2026-12-09, asked about 10.0.0-rc.46: (row, formula, Excel's answer,
+# rc.46's answer, where it is held).
+ROUND_2026_12_09 = [
+    (1, "=TRUE>100", "TRUE", "FALSE", "E-LOGICAL-ABOVE-NUMBERS"),
+    (2, "=FALSE>1E300", "TRUE", "FALSE", "E-LOGICAL-ABOVE-NUMBERS"),
+    (3, "=XMATCH(1.5,{TRUE,0.5},-1)", "2", "1", "E-XMATCH-LOGICAL-AS-NUMBER"),
+    (4, "=XLOOKUP(1.5,{TRUE,0.5},{10,20},-9,-1)", "20", "10", "E-XMATCH-LOGICAL-AS-NUMBER"),
+    (5, "=ROWS(UNIQUE({TRUE;FALSE;TRUE;1;0}))", "4", "4", "arrayf.py u_logical_vs_number"),
+    # 64, an array: in a one-cell array formula Excel's TYPE sees INDEX's
+    # result as an array. Not the question asked (is UNIQUE's first value
+    # TRUE?), which row 5 answers: TRUE and 1 are kept apart.
+    (6, "=TYPE(INDEX(UNIQUE({TRUE;1}),1))", "64", "4", "arrayf.py u_logical_first"),
+] + [
+    (6 + k, f"=INDEX(SORT({M}),{k})", x, f, "E-UNIQUE-SORT-TEXT")
+    for k, x, f in zip(range(1, 7), ["1", "2", "a", "b", "FALSE", "TRUE"], ["0", "1", "1", "2", "refused", "refused"])
+] + [
+    (12 + k, f"=INDEX(SORT({M},1,-1),{k})", x, "refused", "F-FILTER-SORT-UNIQUE-ARGUMENTS")
+    for k, x in zip(range(1, 7), ["TRUE", "FALSE", "b", "a", "2", "1"])
+] + [
+    (19, "=UNIQUE(5)", "5", "5", "arrayf.py u_scalar"),
+    (20, "=SORT(5)", "5", "5", "arrayf.py s_scalar"),
+    (21, "=SUM(FILTER({5;6},{-1;0}))", "5", "5", "arrayf.py f_include_negative"),
+    (22, f'=ROWS(FILTER({N},{N}>100,"none"))', "1", "refused", "F-FILTER-SORT-UNIQUE-ARGUMENTS"),
+    (23, f'=INDEX(FILTER({N},{N}>100,"none"),1)', "none", "refused", "F-FILTER-SORT-UNIQUE-ARGUMENTS"),
+    (24, '=ROWS(UNIQUE({1;"1"}))', "2", "1", "E-UNIQUE-NUMBER-AND-TEXT"),
+]
+
+PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws."}
+
+
+def excel_formula(formula):
+    """The formula as a workbook stores it: the newer functions with their prefixes."""
+    return re.sub(r"\b(UNIQUE|XMATCH|XLOOKUP|SORT|FILTER)\(", lambda m: PREFIX[m.group(1)] + m.group(1) + "(", formula)
+
+
+def write(path, cases):
+    """One sheet for a phone: #, Excel (a one-cell array formula, so no @ is
+    added), Forge's answer, and the formula as text."""
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.formula import ArrayFormula
+    wb = openpyxl.Workbook()
+    s = wb.active
+    s.title = "Ask"
+    s["A1"] = "Screenshot columns A to C once it has calculated. Thank you!"
+    s["A1"].font = Font(bold=True)
+    for c, h in enumerate(["#", "Excel", "Forge", "Formula"], 1):
+        s.cell(2, c, h).font = Font(bold=True)
+        s.cell(2, c).fill = PatternFill("solid", fgColor="DDDDDD")
+    for r, (row, formula, _, forge, _) in enumerate(cases, 3):
+        s.cell(r, 1, row)
+        s.cell(r, 2).value = ArrayFormula(f"B{r}", excel_formula(formula))
+        s.cell(r, 2).fill = PatternFill("solid", fgColor="FFF2CC")
+        s.cell(r, 3, forge)
+        s.cell(r, 4, formula[1:]).data_type = "s"
+        for c in range(1, 4):
+            s.cell(r, c).alignment = Alignment(horizontal="center")
+    for col, width in zip("ABCD", [4, 9, 9, 48]):
+        s.column_dimensions[col].width = width
+    s.freeze_panes = "A3"
+    wb.save(path)
+
+
+def forge_answer(forge, formula, workdir):
+    """Forge's answer as the sheet shows it: a comparison as TRUE or FALSE, a
+    refusal as refused."""
+    y = os.path.join(workdir, "asked.yaml")
+    with open(y, "w") as f:
+        f.write(f'_forge_version: "5.1.0"\nt:\n  c: {{formula: {json.dumps(formula)}}}\n')
+    out = subprocess.run([forge, "calculate", y, "--dry-run"], capture_output=True, text=True)
+    m = re.search(r"t\.c = (.*)", out.stdout)
+    if not m:
+        return "refused"
+    v = m.group(1).strip()
+    if re.fullmatch(r"=(TRUE|FALSE)[<>].*", formula):
+        return "TRUE" if v == "1" else "FALSE"
+    return v
+
+
+def main():
+    if sys.argv[1:2] == ["--write"]:
+        write(sys.argv[2], ROUND_2026_12_09)
+        return
+    forge = os.environ.get("FORGE", "forge")
+    os.makedirs("work", exist_ok=True)
+    differ = 0
+    for row, formula, excel, _, held in ROUND_2026_12_09:
+        got = forge_answer(forge, formula, "work")
+        if got != excel:
+            differ += 1
+            print(f"{row:3} {formula:52} Excel {excel:7} Forge {got:9} {held}")
+    print(f"== {len(ROUND_2026_12_09)} cases; {differ} where Forge is not Excel")
+
+
+if __name__ == "__main__":
+    main()
