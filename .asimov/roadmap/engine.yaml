@@ -442,6 +442,14 @@ backlog:
     how: "Read which argument the call chose (evaluate the condition, the index or the match again, or have the call say which argument it gave), and type the result by that argument alone"
     acceptance: "Unit tests in typed.rs, written first and seen to fail with 1: SUM(IF(TRUE, TRUE, flag), 1) 2, SUM(CHOOSE(1, TRUE, flag), 1) 2, SUM(IFS(TRUE, TRUE, TRUE, flag), 1) 2, SUM(SWITCH(1, 1, TRUE, flag), 1) 2, and SUM(IF(FALSE, TRUE, flag), 1) 1, figures by Excel's SUM page and the functions' pages; the first in the Gnumeric suite with a libreoffice: key"
     model: "Sonnet 5.5, medium: one check, which reads the choice"
+  - id: E-PLAN-VALUE-COMMENTS
+    title: "Two doc comments in src/monte_carlo/engine.rs say every distribution is planned at its likeliest value"
+    kind: "A message"
+    why: "Found 2026-12-09 by the manual lane (M-PLAN-FIGURE-WORDS, whose code review read engine.rs). plan_inputs' doc comment (src/monte_carlo/engine.rs, 'its distribution's likeliest value') and the comment on T1-SIM-MEAN-VS-PLAN's test say likeliest value, but most_likely in src/monte_carlo/distributions.rs plans a Normal or Lognormal at its mean (MC.Lognormal(100, 50) at 100, where its mode is 71.55, R) and a Uniform at its midpoint. --plan's help now names each (#745)"
+    how: "Say the mode for Triangular and PERT, the mean for Normal and Lognormal, the midpoint for Uniform, the likeliest value for Discrete, as --plan's help does"
+    acceptance: "Neither comment says likeliest for every distribution"
+    model: "Haiku 5.5, low: two comments"
+
   - id: E-UNIQUE-NUMBER-AND-TEXT
     title: "UNIQUE keeps a number and the same digits as text apart"
     kind: "A wrong answer given in silence"

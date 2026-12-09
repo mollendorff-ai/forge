@@ -615,6 +615,87 @@ mod tests {
         assert!(out.contains("Median:    99.48"), "{out}");
     }
 
+    /// The reference's `--vary` block shows each switch's worth and the
+    /// choices a step either side, and the text says what they and a tie
+    /// region tell (M-TREE-VARY-VALUES): refuse is 39,920 at 62.40% and
+    /// 40,080 at 62.60%: (40,080 - 39,920) / 2 = 80 for each 0.1 point.
+    #[test]
+    fn the_yaml_reference_says_what_a_switchs_values_and_a_tie_tell() {
+        let doc = crate::read(YAML_REFERENCE);
+        // The $80 from the block's own lines, which the reference's check runs
+        let refuse_at = |at: &str| {
+            doc.lines()
+                .find(|l| l.trim_start().starts_with(&format!("at {at}%:")))
+                .and_then(|l| l.rsplit('$').next())
+                .and_then(|v| v.replace(',', "").parse::<f64>().ok())
+        };
+        let (below, above) = (refuse_at("62.40"), refuse_at("62.60"));
+        let gain = (above.unwrap_or_default() - below.unwrap_or_default()) / 2.0;
+        assert_eq!(gain.to_bits(), 80.0_f64.to_bits(), "{below:?} {above:?}");
+        for said in [
+            "the two lines under it give each choice a step either side",
+            "refusing gains $80 on accepting for each 0.1 point of chance past 62.50%",
+            "\"early\" or \"late\" (worth the same) up to 50.00%",
+            "in between either is right",
+        ] {
+            assert!(doc.contains(said), "references/yaml.md says {said}");
+        }
+    }
+
+    /// A Sonnet 5.5 agent set a chance input with `forge edit --set`, was
+    /// refused without seeing it, and worked the case and the break-even out
+    /// by hand (M-SKILL-ONE-CASE-OF-AN-UNCERTAIN-INPUT). The skill says a case
+    /// is a scenario with `--plan`, and a break-even is `forge break-even`,
+    /// and both do what it says. By hand: 250 grooms at 50 a month for 12
+    /// months, less 100,000, is 50,000; with the chain taking a fifth of the
+    /// revenue, 120,000 - 100,000 = 20,000; the break-even is 100,000 / 600 =
+    /// 166.67 grooms a month.
+    #[test]
+    fn one_case_of_an_uncertain_input_is_a_scenario_at_plan() {
+        let skill = crate::read(SKILL);
+        for said in [
+            "`forge break-even`, never your own arithmetic",
+            "`forge calculate model.yaml --plan --scenario chain`",
+            "`forge edit --set` refuses an `MC.` input",
+        ] {
+            assert!(skill.contains(said), "SKILL.md says {said}");
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        std::fs::write(
+            dir.path().join("salon.yaml"),
+            "_forge_version: \"5.1.0\"\ninputs:\n  grooms: 250\n  price: 50\n  chain_opens: {formula: \"=MC.Discrete({0, 1}, {0.75, 0.25})\", value: 0}\nyear:\n  profit: {formula: \"=12 * inputs.grooms * inputs.price * (1 - 0.2 * inputs.chain_opens) - 100000\"}\nscenarios:\n  chain:\n    scalars:\n      inputs.chain_opens: 1\n",
+        )
+        .expect("a model");
+        let set = crate::forge_in(
+            dir.path(),
+            &["edit", "salon.yaml", "--set", "inputs.chain_opens=1"],
+        );
+        assert_ne!(set.code, Some(0), "{}", set.out);
+        assert!(set.err.contains("it is a formula"), "{}", set.err);
+        let plan = crate::forge_in(dir.path(), &["calculate", "salon.yaml", "--plan"]).printed();
+        assert!(plan.contains("year.profit = 50000"), "{plan}");
+        let chain = crate::forge_in(
+            dir.path(),
+            &["calculate", "salon.yaml", "--plan", "--scenario", "chain"],
+        )
+        .printed();
+        assert!(chain.contains("year.profit = 20000"), "{chain}");
+        let even = crate::forge_in(
+            dir.path(),
+            &[
+                "break-even",
+                "salon.yaml",
+                "--plan",
+                "--output",
+                "year.profit",
+                "--vary",
+                "inputs.grooms",
+            ],
+        )
+        .printed();
+        assert!(even.contains("166.67"), "{even}");
+    }
+
     /// A Haiku 5.5 agent wrote a game's switchers as `MC.PERT`, was refused
     /// by `forge_game` and held them at their likely value, so its answer had
     /// no chance in it (M-SKILL-GAME-RANGE). The skill's rival bullet and the
