@@ -32,8 +32,9 @@ validation.yml installs it) recalculates a workbook written here with the
 same formulas, each beside ISTEXT of it. Where they differ from Excel's figure,
 each case is matched to the roadmap item that holds it by what it does (the
 tags `excel()` gives it), and Forge's answer is checked to be the one that
-item's reading gives (`excel(..., forge_like=True)`), so an item does not hide
-a second cause; a difference no item holds is printed as NEW. Each case that
+item's reading gives (`excel(..., reading="forge")`), so an item does not hide
+a second cause; a difference no item holds is printed as NEW. A difference of
+LibreOffice's is excused only where its own reading gives its answer. Each case that
 a scalar can hold runs again as a scalar, which must answer as the column.
 Exits 1 when either finds something. Gnumeric 1.12 is not a judge here: it
 groups ^ right to left.
@@ -118,7 +119,7 @@ def as_text(v, tags):
     return x
 
 
-def arith(op, a, b, tags):
+def arith(op, a, b, tags, reading="excel"):
     x, y = as_number(a, tags), as_number(b, tags)
     if x is None or y is None:
         return ERRV
@@ -135,6 +136,10 @@ def arith(op, a, b, tags):
                 tags.add("zero-to-zero")
             if x < 0 and not float(y).is_integer():
                 tags.add("root-of-negative")
+            if reading == "libreoffice" and x == 0 and y == 0:
+                return ("n", 1.0)
+            if reading == "libreoffice" and x < 0 and y != 0 and float(1 / y).is_integer() and int(1 / y) % 2:
+                return ("n", -((-x) ** y))  # an odd root of a negative number
             if x == 0 and y <= 0:
                 return ERRV
             if x < 0 and not float(y).is_integer():
@@ -158,7 +163,8 @@ def spells_number(t):
         return False
 
 
-def compare(op, a, b, tags, forge_like=False):
+def compare(op, a, b, tags, reading="excel"):
+    forge_like = reading == "forge"
     if forge_like and op not in ("=", "<>"):
         a, b = (("n", 0.0) if v[0] == "e" else v for v in (a, b))  # an empty cell is 0 to the readings
     if a[0] == "e" and b[0] == "e":
@@ -197,18 +203,19 @@ def compare(op, a, b, tags, forge_like=False):
             if a[1] != b[1]:
                 tags.add("text-case" if x == y else "text")
         c = (x > y) - (x < y)
-    return ("b", {"=": c == 0, "<>": c != 0, "<": c < 0, ">": c > 0, "<=": c <= 0, ">=": c >= 0}[op])
+    r = {"=": c == 0, "<>": c != 0, "<": c < 0, ">": c > 0, "<=": c <= 0, ">=": c >= 0}[op]
+    return ("n", float(r)) if reading == "libreoffice" else ("b", r)
 
 
-def binary(op, a, b, tags, forge_like=False):
+def binary(op, a, b, tags, reading="excel"):
     if a[0] == "x" or b[0] == "x":
         return ERRV
     if op == "&":
         tags.add("concat")
         return ("t", as_text(a, tags) + as_text(b, tags))
     if op in ORDER:
-        return compare(op, a, b, tags, forge_like)
-    return arith(op, a, b, tags)
+        return compare(op, a, b, tags, reading)
+    return arith(op, a, b, tags, reading)
 
 
 LEVELS = [ORDER, ("&",), ("+", "-"), ("*", "/"), ("^",)]
@@ -218,11 +225,16 @@ class Refused(Exception):
     """The held items' reading refuses the formula (a + sign)."""
 
 
-def excel(src, forge_like=False):
+def excel(src, reading="excel"):
     """Excel's value of a formula (without its =) and the tags of what it did.
-    With forge_like, the value under the readings the held items name, so a
-    held difference can be checked to be that item's and no other."""
+    With reading "forge", the value under the readings the held items name, so
+    a held difference can be checked to be that item's and no other; with
+    "libreoffice", LibreOffice's (TRUE is 1 and a comparison gives 1 or 0, 0^0
+    is 1, an odd root of a negative number is taken), so its differences from
+    Excel can be checked to be those and no other."""
     toks, pos, tags = tokens(src), [0], set()
+    if reading == "libreoffice":
+        toks = [("n", float(t[1])) if t[0] == "b" else t for t in toks]
 
     def peek():
         return toks[pos[0]] if pos[0] < len(toks) else ("end", None)
@@ -238,7 +250,7 @@ def excel(src, forge_like=False):
         v = level(i + 1)
         while peek()[0] == "op" and peek()[1] in LEVELS[i]:
             op = take()[1]
-            v = binary(op, v, level(i + 1), tags, forge_like)
+            v = binary(op, v, level(i + 1), tags, reading)
         return v
 
     def percent():
@@ -258,7 +270,7 @@ def excel(src, forge_like=False):
             v = sign()
             if t[1] == "+":
                 tags.add("unary-plus")
-                if forge_like:
+                if reading == "forge":
                     raise Refused(src)
                 return v  # Excel's + sign changes nothing
             tags.add("negation")
@@ -337,7 +349,12 @@ def cases():
         "1<2<3", "3>2>1", "1=1=1", "1=1=TRUE", "(1<2)+1", "1+(1<2)", "-(1<2)", "(1<2)&1",
         "2 + 3 * 4", "( 2 + 3 ) * 4", "2 ^ 3 ^ 2", "- 2 ^ 2", "1 & 2 = 12",
     ])]
-    return out
+    seen, unique = set(), []
+    for cid, f in out:  # an edge already in a grid is not run twice
+        if f not in seen:
+            seen.add(f)
+            unique.append((cid, f))
+    return unique
 
 
 # ── Forge ────────────────────────────────────────────────────────────────────
@@ -466,27 +483,35 @@ def held_by(tags, formula, f):
     if "order-numeric-text" in tags and f[0] == "b":
         return "E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER"
     if "order-text" in tags and (f[0] == "refused" or f == ERRV):
-        return "F-TEXT-ORDER-AND-INDEX-ZERO"  # refused as a scalar, an error in a column
+        return "F-TEXT-ORDER-AND-INDEX-ZERO"  # an error under IFERROR; refused as a scalar outside one
     if "order-logical-number" in tags and f[0] != "refused":
         return "E-LOGICAL-ABOVE-NUMBERS"
     return None
 
 
-# Where LibreOffice is not Excel's judge, by what the case does.
-def libreoffice_differs(tags, formula):
-    if "logical" in tags:
-        return "LibreOffice has no logical type: TRUE is 1 (ADR-090's Limits)"
+# Where LibreOffice is not Excel's judge: only when LibreOffice's own reading
+# gives its answer, so the reason hides no other difference.
+def libreoffice_differs(tags, formula, lv):
+    want = excel(formula, reading="libreoffice")[0]
+    if lv[0] == "b" and want[0] == "n":
+        ok = (want[1] != 0) == lv[1]  # a number in a cell LibreOffice formats as logical: -TRUE prints TRUE
+    else:
+        ok = same(lv, want)
+    if not ok:
+        return None
     if "zero-to-zero" in tags:
         return "LibreOffice gives 0^0 as 1; Excel #NUM!"
     if "root-of-negative" in tags:
         return "LibreOffice gives an odd root of a negative number; Excel #NUM!"
+    if "logical" in tags:
+        return "LibreOffice has no logical type: TRUE is 1 (ADR-090's Limits)"
     return None
 
 
 def explained(formula, fv):
     """Whether Forge's answer is the one the held items' readings give."""
     try:
-        want = excel(formula, forge_like=True)[0]
+        want = excel(formula, reading="forge")[0]
     except Refused:
         return fv[0] == "refused"
     return fv[0] != "refused" and same(fv, want)
@@ -522,7 +547,7 @@ def main():
             else:
                 new.append(row)
         if not lok:
-            why = libreoffice_differs(tags, formula)
+            why = libreoffice_differs(tags, formula, lv) if lv[0] != "missing" else None
             row["libreoffice_why"] = why or "NEW"
             if why:
                 lo_known.setdefault(why, []).append(row)
@@ -553,7 +578,7 @@ def main():
     print(f"== As a scalar: {n_scalar} cases; {len(scalar)} answer otherwise than as a column")
     for cid, formula, col, sc in scalar[:show_n]:
         print(f"  ={formula:<22} column {col:<8} scalar {sc[:90]}")
-    return len(new) + len(scalar)
+    return len(new) + len(lo_new) + len(scalar)
 
 
 if __name__ == "__main__":
