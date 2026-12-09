@@ -44,7 +44,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-08 |
 | A range's numeric text is counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `x, "3", y` is 3 in Forge and 0 in Excel | engine, E-RANGE-NUMERIC-TEXT | 2026-12-09 |
 | A row formula that gives text in some rows turns its numbers into text, and an empty input into an empty text | `COUNT`, `MATCH`, `AVERAGE` and `SUMPRODUCT` over the column differ from Excel's | engine, E-MIXED-FORMULA-COLUMN | 2026-12-08 |
-| `INDEX` ignores its column argument, and `INDEX(range, 0)` is refused | `INDEX({1,2,3}, 1, 3)` is 1 (Excel 3); a column past the last gives a number, not `#REF!` | engine, E-INDEX-COLUMN-ARGUMENT; features, F-TEXT-ORDER-AND-INDEX-ZERO | 2026-12-08 |
+| `INDEX(range, 0)` and a column of 0 are refused | `SUM(INDEX(d.v, 0))` is refused where Excel sums the whole column, and `INDEX(t.v, 3, 0)` where Excel gives the third value | features, F-TEXT-ORDER-AND-INDEX-ZERO, F-INDEX-COLUMN-ZERO | 2026-12-09 |
 | `XLOOKUP` and `XMATCH` find no next smaller or larger text | All 30 approximate text cases of the sweep give the not-found value | engine, E-XLOOKUP-TEXT-APPROXIMATE | 2026-12-08 |
 | `UNIQUE` tells case apart, `SORT` returns nothing for text and drops empty cells | `ROWS(SORT(d.g))` of four names is 0, so a lookup over it fails | engine, E-UNIQUE-SORT-TEXT | 2026-12-08 |
 | `ROWS`, `COLUMNS` and `SUMPRODUCT` do not tell a row from a column | `ROWS({1,2,3})` is 3 (Excel 1); `SUMPRODUCT` of a row and a column is 14 (`#VALUE!`) | engine, E-ROW-AND-COLUMN-SHAPE | 2026-12-08 |
@@ -101,6 +101,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| `INDEX` ignored its column argument: `INDEX({1,2,3}, 1, 3)` was 1 where Excel's is 3, and a column past the last gave a number, not `#REF!` | 2026-12-09, E-INDEX-COLUMN-ARGUMENT: a row constant is indexed by its column, and a column past the array is `#REF!`, as in Excel |
 | A range's `TRUE` and `FALSE` were counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates: `SUM` of a column of `true, false, true` was 2 where Excel's is 0 | 2026-12-09, E-RANGE-BOOLEANS-AND-TEXT: a column's or an array's logical values are left out by the aggregates, `IRR`, `NPV`, `CORREL` and the conditional ones, and a logical criterion meets logical values only, as in Excel. Numeric text in a range is still counted: E-RANGE-NUMERIC-TEXT |
 | No guide lesson brought a workbook in from Excel | 2026-12-08, M-GUIDE-EXCEL: [From a workbook to a model and back](../guide/excel.md), its commands run by the guide check |
 | `TRUE` and numeric text typed as an argument were dropped: `NPV(0.1, -1000, TRUE, 500, "700")` was -495.87 where Excel's is -54.50 | 2026-12-08, E-TYPED-LOGICAL-AND-TEXT-ARGS: a logical value or a number in text typed into a value list counts, as in Excel. Those in a column or an array, which Excel leaves out, are still counted: E-RANGE-BOOLEANS-AND-TEXT |
