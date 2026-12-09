@@ -15,10 +15,11 @@ else
     kind=code
 fi
 
-if [ "$kind" = code ]; then
+# Anything but "pages" (code, or no answer from the script) runs the tests.
+if [ "$kind" = pages ]; then
+    echo "✅ Pages and roadmaps only: no test of the code to run before the push"
+else
     echo "🧪 Running tests before the push..."
     cargo test --all-features
     echo "✅ Pre-push checks passed!"
-else
-    echo "✅ Pages and roadmaps only: no test of the code to run before the push"
 fi

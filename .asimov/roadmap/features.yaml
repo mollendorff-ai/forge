@@ -105,13 +105,6 @@ backlog:
     how: "Finish the sentence from ADR-073 (what a symmetric game of three or more players must give), in each schema and its copy"
     acceptance: "The payoffs description in every schema and its copy gives the whole rule, and forge schema --summary games prints it; a test asserts the summary's line ends with the rule's last words"
     model: "Sonnet 5.5, low"
-  - id: F-STUDIO-VARY-TIE
-    title: "Studio's tree card shows a tie region and the values either side of each switch"
-    why: "F-TREE-VARY-VALUES (2026-12-08) added value, before, after and tied_to to each switch of forge decision-tree --vary; Studio's card (studio/analyses.js) still prints 'below up to at, above above', so a tie region reads as a switch at its start"
-    how: "The card's row adds '\"below\" or \"above\" (worth the same) up to tied_to' when tied_to is there, and the values either side"
-    acceptance: "A test in studio/tests/ on a tree with a tie region"
-    model: "Sonnet 5.5, low: one row of a card"
-
   - id: F-UNIQUE-SORT-BY-COLUMN
     title: "UNIQUE takes by_col and exactly_once, and SORT takes by_col, as Excel's do"
     kind: "A refusal of a valid input"
@@ -147,6 +140,13 @@ backlog:
     acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
 done:
+  - id: F-STUDIO-VARY-TIE
+    title: "Studio's tree card shows a tie region and the values either side of each switch"
+    why: "F-TREE-VARY-VALUES (2026-12-08) added value, before, after and tied_to to each switch of forge decision-tree --vary; Studio's card (studio/analyses.js) still prints 'below up to at, above above', so a tie region reads as a switch at its start"
+    how: "The card's row adds '\"below\" or \"above\" (worth the same) up to tied_to' when tied_to is there, and the values either side"
+    acceptance: "A test in studio/tests/ on a tree with a tie region"
+    model: "Sonnet 5.5, low: one row of a card"
+    built: "2026-12-09. studio/analyses.js switchRow: the row reads '<below> up to at, <tied choices> (worth the same) up to tied_to, <above> above' (a tie that runs on has no tied_to: '<tied choices> (worth the same) above'), and a line under it gives the two choices' values at before and after, each figure the tool's with its pointer. tests/analyses.mjs: a tie tree (early and late, worth the same from 20% to 50% of v.win; by hand 4 and 3.98 at 0.199, 10.02 and 10.04 at 0.501) checks the row's text and each figure; it fails on the old card"
   - id: F-LOGNORMAL-LOG-PARAMETERS-WARNING
     title: "MC.Lognormal warns when its arguments look like the logarithm's mean and sd"
     why: "Found 2026-12-07 by a session that compared the six distributions with scipy (v10.0.0-rc.43): MC.Lognormal(mean, std_dev) takes the mean and standard deviation of the value itself (Lognormal(100, 50) draws a mean of 100.18 and an sd of 50.07). R's rlnorm and Excel's LOGNORM.INV take the mean and sd of the value's logarithm, so a reader from either who writes MC.Lognormal(4.6, 0.47), meaning a median near 100, gets values near 4.6 with a coefficient of variation of 10%, and no error. It is a silent wrong answer, and the docs only say (mean, std_dev) (manual's item M-LOGNORMAL-DOCS)"

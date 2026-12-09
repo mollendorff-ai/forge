@@ -10,29 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-
-  - id: A-TESTING-MUTANTS-JOB
-    title: "Page 07 names the Mutants on the diff job among the checks"
-    why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): ci.yml has a new job, Mutants on the diff, that runs scripts/mutants_on_diff.sh on each pull request and fails on a mutant no test catches on the lines it changes in src/. docs/architecture/07-TESTING-ARCHITECTURE.md lists CI's jobs and does not name it"
-    acceptance: "Page 07 says what the job checks, its two stages and .cargo/mutants.toml; architecture_docs.rs passes"
-    model: "Haiku 5.5, low: a paragraph"
-  - id: A-TREE-VARY-VALUES
-    title: "Page 09 says what vary.rs steps on, and what a switch carries"
-    why: "Filed 2026-12-08 by F-TREE-VARY-VALUES (features; ADR-084, addendum of 2026-12-08): src/decision_trees/vary.rs now steps on each decision's best choices (the best and those tied with it), makes a change into a tie and out of it one switch (a tie region with tied_to when it spans a step), and each switch carries value, before and after. docs/architecture/09-ANALYSIS-ENGINES.md (line 187) says it bisects each change of a decision's best choice and that its answer is the probability and the switches"
-    acceptance: "Page 09's paragraph on vary.rs says it"
-    model: "Sonnet 5.5, low: one paragraph"
-  - id: A-CONTRIBUTING-LIBREOFFICE-COUNT
-    title: "CONTRIBUTING.md gives the 193 cases LibreOffice judges"
-    why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): validation/gnumeric/tests/functions/typed_arguments.yaml adds 9 cases judged by LibreOffice, so the suite has 193 (validation/gnumeric's doc_counts test holds README.md, VALIDATION.md and validation/gnumeric/README.md at 193); CONTRIBUTING.md's table of tools still says 184"
-    how: "Write 193 in CONTRIBUTING.md (or no count, pointing at VALIDATION.md)"
-    acceptance: "CONTRIBUTING.md agrees with VALIDATION.md"
-    model: "Haiku 5.5, low: one number"
-  - id: A-PLAN-FIGURE-WORDS
-    title: "Page 09's plan_of box names the mode, the mean or the midpoint, not 'the likeliest value'"
-    why: "Found 2026-12-08 by the audit lane (AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN, main at 9f0919fb; validation/sweep/analyses.py, case s_mode_lognormal). docs/architecture/09-ANALYSIS-ENGINES.md's diagram says plan_of gives 'the distribution's likeliest value'; Lognormal is planned at its mean (forge simulate prints 'plan=100.00 (mean)' for MC.Lognormal(100, 50), whose likeliest value is 71.55) and Uniform at its midpoint. The manual lane has the same words in --help (M-PLAN-FIGURE-WORDS)"
-    acceptance: "The box says mode, mean or midpoint by distribution; the diagram renders (validation/mermaid)"
-    model: "Haiku 5.5, low: one box"
-
   - id: A-HOOKS-TWO
     title: "CONTRIBUTING.md and 07-TESTING-ARCHITECTURE.md describe the two git hooks"
     why: "Filed 2026-12-09 by the release lane (R-FAST-PAGE-COMMITS). CONTRIBUTING.md (step 2 of its list) says git commit runs a hook of 4 to 8 minutes with format, lint and tests; docs/architecture/07-TESTING-ARCHITECTURE.md's table names the pre-commit hook for each check. The pre-commit hook now runs format, clippy and validation/repo for a change of code, and only the Markdown lint and validation/repo for a change of pages and roadmaps alone; the tests of the code run in a new pre-push hook (.cargo-husky/hooks/pre-push), when the branch changes code"
@@ -41,6 +18,31 @@ backlog:
     model: "Haiku 5.5, low: two passages"
 
 done:
+  - id: A-TESTING-MUTANTS-JOB
+    title: "Page 07 names the Mutants on the diff job among the checks"
+    why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): ci.yml has a new job, Mutants on the diff, that runs scripts/mutants_on_diff.sh on each pull request and fails on a mutant no test catches on the lines it changes in src/. docs/architecture/07-TESTING-ARCHITECTURE.md lists CI's jobs and does not name it"
+    acceptance: "Page 07 says what the job checks, its two stages and .cargo/mutants.toml; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a paragraph"
+    built: "2026-12-09: page 07 has a paragraph on the Mutants on the diff job (pull requests, two stages, .cargo/mutants.toml, the equivalent-mutant list that may only fall) and a box for it in the CI diagram"
+  - id: A-TREE-VARY-VALUES
+    title: "Page 09 says what vary.rs steps on, and what a switch carries"
+    why: "Filed 2026-12-08 by F-TREE-VARY-VALUES (features; ADR-084, addendum of 2026-12-08): src/decision_trees/vary.rs now steps on each decision's best choices (the best and those tied with it), makes a change into a tie and out of it one switch (a tie region with tied_to when it spans a step), and each switch carries value, before and after. docs/architecture/09-ANALYSIS-ENGINES.md (line 187) says it bisects each change of a decision's best choice and that its answer is the probability and the switches"
+    acceptance: "Page 09's paragraph on vary.rs says it"
+    model: "Sonnet 5.5, low: one paragraph"
+    built: "2026-12-09: page 09's paragraph on vary.rs says it compares a decision's best choices, folds a band around a crossing into one change, makes a tie region one switch (at, tied_to, tied), and that each switch carries value, before and after"
+  - id: A-CONTRIBUTING-LIBREOFFICE-COUNT
+    title: "CONTRIBUTING.md gives the 193 cases LibreOffice judges"
+    why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): validation/gnumeric/tests/functions/typed_arguments.yaml adds 9 cases judged by LibreOffice, so the suite has 193 (validation/gnumeric's doc_counts test holds README.md, VALIDATION.md and validation/gnumeric/README.md at 193); CONTRIBUTING.md's table of tools still says 184"
+    how: "Write 193 in CONTRIBUTING.md (or no count, pointing at VALIDATION.md)"
+    acceptance: "CONTRIBUTING.md agrees with VALIDATION.md"
+    model: "Haiku 5.5, low: one number"
+    built: "2026-12-09: CONTRIBUTING.md says 193, as VALIDATION.md does"
+  - id: A-PLAN-FIGURE-WORDS
+    title: "Page 09's plan_of box names the mode, the mean or the midpoint, not 'the likeliest value'"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN, main at 9f0919fb; validation/sweep/analyses.py, case s_mode_lognormal). docs/architecture/09-ANALYSIS-ENGINES.md's diagram says plan_of gives 'the distribution's likeliest value'; Lognormal is planned at its mean (forge simulate prints 'plan=100.00 (mean)' for MC.Lognormal(100, 50), whose likeliest value is 71.55) and Uniform at its midpoint. The manual lane has the same words in --help (M-PLAN-FIGURE-WORDS)"
+    acceptance: "The box says mode, mean or midpoint by distribution; the diagram renders (validation/mermaid)"
+    model: "Haiku 5.5, low: one box"
+    built: "2026-12-09: the plan_of box says the mode (triangular, PERT), the mean (normal, lognormal, as typed), the midpoint (uniform) or the likeliest value (discrete); the diagram renders"
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
     why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails as 422 {success: false, request_id, error} with the MCP tool's message (Validation failed: ..., or the path's message), and read a body with no Content-Type as JSON (400 not JSON, 422 Invalid parameters: ...). A model that reads but does not pass is still 200 with valid: false. docs/EMBEDDING.md line 77 says every answer of the five is 200 with success true; page 08 line 108 says the same, and its table's row '415, 400, 422 | axum's Json ... as text' no longer holds (both are JSON, and 415 is gone); the index row of ADR-081 names its addenda up to 2026-12-05"

@@ -14,7 +14,14 @@ set -e
 
 kind=$( (git diff --name-only HEAD; git ls-files --others --exclude-standard) | sort -u | scripts/hook_changes.sh)
 
-if [ "$kind" = code ]; then
+# Anything but "pages" (code, or no answer from the script) runs every check.
+if [ "$kind" = pages ]; then
+    echo "🔍 Running pre-commit checks (pages and roadmaps only)..."
+
+    if command -v markdownlint-cli2 &> /dev/null; then
+        make validate-docs
+    fi
+else
     echo "🔍 Running pre-commit checks (code)..."
 
     echo "📐 Checking formatting..."
@@ -22,12 +29,6 @@ if [ "$kind" = code ]; then
 
     echo "📎 Running clippy (pedantic)..."
     make lint
-else
-    echo "🔍 Running pre-commit checks (pages and roadmaps only)..."
-
-    if command -v markdownlint-cli2 &> /dev/null; then
-        make validate-docs
-    fi
 fi
 
 echo "📄 Checking the repository against the binary (validation/repo)..."
