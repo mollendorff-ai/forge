@@ -16,7 +16,9 @@ impl EvalContext {
     /// was bound to is (see [`is_typed`]), a reference otherwise, whatever
     /// the name held before.
     pub(super) fn bind(&mut self, name: String, value: Value, typed: bool) {
-        if typed {
+        // An array's logical values are left out, as typed in: in a row
+        // formula the name gives one of them, which is no more typed
+        if typed && !matches!(value, Value::Array(_)) {
             self.typed_names.insert(name.clone());
         } else {
             self.typed_names.remove(&name);
@@ -47,11 +49,48 @@ fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool) -> bool {
         Expr::Reference(_) | Expr::ArrayIndex { .. } | Expr::Range { .. } => false,
         Expr::FunctionCall { name, args } => match name.as_str() {
             "INDEX" | "OFFSET" | "INDIRECT" | "XLOOKUP" => false,
-            "IF" | "IFS" | "CHOOSE" | "SWITCH" => {
-                args.iter().skip(1).all(|arg| typed_in(arg, typed_name))
-            },
+            "IF" | "CHOOSE" => args.iter().skip(1).all(|arg| typed_in(arg, typed_name)),
+            // IFS gives one of its values, not its conditions
+            "IFS" => args
+                .iter()
+                .skip(1)
+                .step_by(2)
+                .all(|arg| typed_in(arg, typed_name)),
+            // SWITCH gives a result or its default, not a value it matches
+            "SWITCH" => args
+                .iter()
+                .enumerate()
+                .skip(2)
+                .filter(|(at, _)| at % 2 == 0 || at + 1 == args.len())
+                .all(|(_, arg)| typed_in(arg, typed_name)),
             "LET" => let_typed(args, typed_name),
             _ => true,
+        },
+        Expr::CallResult { callable, args } => called_typed(callable, args, typed_name),
+        _ => true,
+    }
+}
+
+/// Whether calling `callable` with `args` gives a typed value: a `LAMBDA`
+/// written in place gives its body, each parameter typed when its argument
+/// is, so `LAMBDA(y, y)(flag)` hands on the reference as `IF` does.
+fn called_typed(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+    match callable {
+        Expr::FunctionCall { name, args: lambda } if name == "LAMBDA" => {
+            lambda.split_last().is_none_or(|(body, params)| {
+                let bound: Vec<(&str, bool)> = params
+                    .iter()
+                    .zip(args)
+                    .filter_map(|(param, arg)| match param {
+                        Expr::Reference(Reference::Scalar(name)) => {
+                            Some((name.as_str(), typed_in(arg, outer)))
+                        },
+                        // refused when the LAMBDA is evaluated
+                        _ => None,
+                    })
+                    .collect();
+                typed_in(body, &|name| bound_typed(&bound, outer, name))
+            })
         },
         _ => true,
     }
@@ -65,10 +104,10 @@ fn let_typed(args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
         return true;
     };
     let mut bound: Vec<(&str, bool)> = Vec::new();
-    for pair in pairs.chunks_exact(2) {
-        let typed = typed_in(&pair[1], &|name| bound_typed(&bound, outer, name));
+    for [bound_name, value] in pairs.as_chunks::<2>().0 {
+        let typed = typed_in(value, &|name| bound_typed(&bound, outer, name));
         // A name that is no identifier is refused when LET is evaluated
-        if let Expr::Reference(Reference::Scalar(name)) = &pair[0] {
+        if let Expr::Reference(Reference::Scalar(name)) = bound_name {
             bound.push((name, typed));
         }
     }
@@ -263,6 +302,38 @@ mod tests {
         }
     }
 
+    // Found by the review of E-LET-NAME-TYPED, figures by hand from the same
+    // pages: a LAMBDA hands on the reference it is given, as IF does; an
+    // array's logical values are left out, in a row formula too (one row of
+    // {TRUE;TRUE} is no TRUE typed in); and IFS and SWITCH give only their
+    // values and results, not their conditions or the values they match
+    #[test]
+    fn what_a_name_holds_is_typed_only_where_it_was_typed() {
+        let mut ctx = table(&[("b", vec![Value::Boolean(true), Value::Number(2.0)])]);
+        ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
+        let row = ctx.clone().with_row(0, 2);
+        for (formula, ctx, expected) in [
+            ("LET(x, LAMBDA(y, y)(flag), SUM(x, 1))", &ctx, 1.0),
+            ("SUM(LAMBDA(y, y)(flag), 1)", &ctx, 1.0),
+            ("LET(x, LAMBDA(y, y)(TRUE), SUM(x, 1))", &ctx, 2.0),
+            ("SUM(LAMBDA(y, z, z)(flag, TRUE), 1)", &ctx, 2.0),
+            ("SUM(LAMBDA(y, 1 = 1)(flag), 1)", &ctx, 2.0),
+            ("LET(x, {TRUE; TRUE}, SUM(x, 1))", &row, 1.0),
+            ("LET(c, flag, SUM(IFS(FALSE, 0, c, TRUE), 1))", &ctx, 2.0),
+            ("SUM(IFS(FALSE, 0, TRUE, flag), 1)", &ctx, 1.0),
+            ("SUM(SWITCH(3, flag, 5, TRUE), 1)", &ctx, 2.0),
+            ("SUM(SWITCH(3, 1, 5, flag, 6, TRUE), 1)", &ctx, 2.0),
+            ("SUM(SWITCH(2, 1, TRUE, flag), 1)", &ctx, 1.0),
+            ("SUM(SWITCH(2, 1, TRUE, 2, flag), 1)", &ctx, 1.0),
+        ] {
+            let got = eval(formula, ctx);
+            assert!(
+                matches!(got, Ok(Value::Number(v)) if (v - expected).abs() < 1e-9),
+                "{formula}: {got:?}, expected {expected}"
+            );
+        }
+    }
+
     // Blind cases of E-LET-NAME-TYPED (ADR-090), written by a fresh agent
     // from the item and Excel's documentation of SUM, COUNT, AVERAGE, MAX,
     // MIN and NPV alone, each figure worked by hand, kept as it wrote them.
@@ -369,6 +440,27 @@ mod tests {
         };
         assert!(!is_typed(&let_of(Expr::Number(1.0)), &ctx));
         assert!(is_typed(&let_of(name.clone()), &ctx));
+        // A call of what is no LAMBDA written in place is typed, as any other
+        // value; a LAMBDA whose parameter is no identifier binds nothing
+        let called = |callable: Expr| Expr::CallResult {
+            callable: Box::new(callable),
+            args: vec![name.clone()],
+        };
+        assert!(is_typed(&called(name.clone()), &ctx));
+        assert!(is_typed(&called(call("ABS")), &ctx));
+        assert!(is_typed(&called(call("LAMBDA")), &ctx));
+        let lambda = |params: Vec<Expr>| Expr::FunctionCall {
+            name: "LAMBDA".to_string(),
+            args: params,
+        };
+        assert!(!is_typed(
+            &called(lambda(vec![Expr::Number(1.0), name.clone()])),
+            &ctx
+        ));
+        assert!(is_typed(
+            &called(lambda(vec![name.clone(), Expr::Boolean(true)])),
+            &ctx
+        ));
         assert_eq!(typed_number(&Value::Boolean(false)), Some(0.0));
         assert_eq!(typed_number(&Value::Text("x".to_string())), None);
         assert_eq!(typed_number(&Value::Null), None);
