@@ -64,9 +64,11 @@ CI fixes the seed (`PROPTEST_RNG_SEED=1`), so a pull request sees the same cases
 
 `no_skipping.rs` keeps a budget for each way round these rules (lint attributes, lints allowed in a `Cargo.toml`, lint groups a crate does not enable, coverage-only code, ignored tests, formatting skips, test files outside the code, allowed duplicate crates). A count that rises fails the test; a count that falls fails it too until the budget is lowered in the same change, so the budgets only fall.
 
+**Mutants on the diff.** Coverage says each line ran, not that a wrong line fails a test, so the CI job `mutants` (Mutants on the diff, pull requests only, `scripts/mutants_on_diff.sh`) has cargo-mutants change each line the pull request touches in `src/` (a `<` to `<=`, a `+` to `-`, a function that returns its default) and run the tests; a mutant no test catches fails the job (ADR-090). It runs in two stages: first each mutant against the tests of the folders the change touches (about 30 seconds a mutant; a change to a file at the top of `src/` runs every test), then only the survivors against the whole suite (about 3 minutes a mutant), and a timeout counts as caught. A mutant that no input can tell apart from the code is listed in `.cargo/mutants.toml` with its reason, counted in `no_skipping.rs`, and may only fall: a new one is rewritten away, not added.
+
 ## Against other engines
 
-The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057). The engine lane keeps them; the audit lane checks answers from outside them too, against what Forge says it does, and files each wrong answer for the lane that owns the code, with a figure that does not come from Forge (ADR-090). For a change in what Forge answers, a fresh agent writes cases from the item and its documentation before the merge (R-BLIND-TESTS, a step under Pull requests in `docs/SESSIONS.md`); the mutants run on a diff (R-MUTANTS-ON-DIFF) are not built yet.
+The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057). The engine lane keeps them; the audit lane checks answers from outside them too, against what Forge says it does, and files each wrong answer for the lane that owns the code, with a figure that does not come from Forge (ADR-090). For a change in what Forge answers, a fresh agent writes cases from the item and its documentation before the merge (R-BLIND-TESTS, a step under Pull requests in `docs/SESSIONS.md`); the mutants run on a diff (R-MUTANTS-ON-DIFF) are described under Gates that cannot be switched off.
 
 ```mermaid
 flowchart LR
@@ -151,6 +153,7 @@ flowchart TB
     ci --> j6["coverage: llvm-cov against the floors"]
     ci --> j7["mcp-smoke: a real stdio session"]
     ci --> j8["vscode"]
+    ci --> j9["mutants: each line a pull request<br/>changes in src/, mutated"]
     j1 --> push
     jb --> push
     jr --> push
