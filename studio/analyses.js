@@ -42,6 +42,18 @@ function decisionTree(r) {
 // for each branch of each chance node; the one tapped is asked of the tool as
 // `vary`, and its answer's switches are drawn, to two decimals
 const pct2 = (v) => `${(v * 100).toFixed(2)}%`;
+// One switch: where the choice changes, a tie region (the choices worth the
+// same, up to `tied_to`) when it has one, and what each choice is worth a step
+// either side (ADR-084's addendum of 2026-12-08)
+function switchRow(r, s, at) {
+  const choices = (names) => names.map((c) => `<b>${esc(c)}</b>`).join(" or ");
+  const tied = !s.tied || !s.tied.length ? `<b>${esc(s.above)}</b> above`
+    : s.tied_to == null ? `${choices(s.tied)} (worth the same) above`
+      : `${choices(s.tied)} (worth the same) up to ${num(r, `${at}/tied_to`, pct2)}, <b>${esc(s.above)}</b> above`;
+  const side = (k) => `at ${num(r, `${at}/${k}/probability`, pct2)}: ${esc(s.below)} ${num(r, `${at}/${k}/below`)}, ${esc(s.above)} ${num(r, `${at}/${k}/above`)}`;
+  return `<b>${esc(s.below)}</b> up to ${num(r, `${at}/at`, pct2)}, ${tied}<br><small class="note" data-switch-sides>worth ${side("before")}; ${side("after")}</small>`;
+}
+
 function treeVary(r) {
   const chances = Object.entries(r.node_results).filter(([, n]) => n.node_type === "chance")
     .flatMap(([id, n]) => Object.keys(n.branch_values).map((b) => [`${id}.${b}`, `${n.name}: ${b}`]));
@@ -52,7 +64,7 @@ function treeVary(r) {
   const switches = !r.vary ? "" : !r.vary.switches.length
     ? `<p class="note" data-vary-none>No choice changes, whatever the chance of ${chance} (now ${num(r, "/vary/probability", pct)}).</p>`
     : `<p class="note">${chance} is now ${num(r, "/vary/probability", pct)}; as it goes from 0 to 1:</p><table class="report"><tbody>${r.vary.switches.map((s, i) =>
-      `<tr data-switch="${esc(s.decision)}"><th scope="row">${esc(name(s.decision))}</th><td><b>${esc(s.below)}</b> up to ${num(r, `/vary/switches/${i}/at`, pct2)}, <b>${esc(s.above)}</b> above</td></tr>`).join("")}</tbody></table>`;
+      `<tr data-switch="${esc(s.decision)}"><th scope="row">${esc(name(s.decision))}</th><td>${switchRow(r, s, `/vary/switches/${i}`)}</td></tr>`).join("")}</tbody></table>`;
   return `<p class="sub">where the choice changes</p><p class="note">Tap a chance: Forge moves it from 0 to 1 and finds where each choice changes.</p>
     <div class="chips">${chances.map(([at, label]) => `<button type="button" class="chip" data-vary="${esc(at)}" aria-pressed="${at === asked}">${esc(label)}</button>`).join("")}</div>
     ${r.vary_error ? `<div class="msg bad">${esc(r.vary_error)}</div>` : switches}`;

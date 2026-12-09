@@ -111,13 +111,6 @@ backlog:
     how: "Finish the sentence from ADR-073 (what a symmetric game of three or more players must give), in each schema and its copy"
     acceptance: "The payoffs description in every schema and its copy gives the whole rule, and forge schema --summary games prints it; a test asserts the summary's line ends with the rule's last words"
     model: "Sonnet 5.5, low"
-  - id: F-STUDIO-VARY-TIE
-    title: "Studio's tree card shows a tie region and the values either side of each switch"
-    why: "F-TREE-VARY-VALUES (2026-12-08) added value, before, after and tied_to to each switch of forge decision-tree --vary; Studio's card (studio/analyses.js) still prints 'below up to at, above above', so a tie region reads as a switch at its start"
-    how: "The card's row adds '\"below\" or \"above\" (worth the same) up to tied_to' when tied_to is there, and the values either side"
-    acceptance: "A test in studio/tests/ on a tree with a tie region"
-    model: "Sonnet 5.5, low: one row of a card"
-
   - id: F-UNIQUE-SORT-BY-COLUMN
     title: "UNIQUE takes by_col and exactly_once, and SORT takes by_col, as Excel's do"
     kind: "A refusal of a valid input"
@@ -139,6 +132,13 @@ backlog:
     acceptance: "The draws file of bagel_simulate.yaml, read in Python or R, gives P(year.profit > 0) of 34.76% and the 5% expected shortfall -91,760.43 (the figures forge simulate prints); an in-process test holds the columns; M-VERIFY-REPORTED-FIGURES then writes the page"
     model: "Sonnet 5.5, medium: one writer and its --help"
 done:
+  - id: F-STUDIO-VARY-TIE
+    title: "Studio's tree card shows a tie region and the values either side of each switch"
+    why: "F-TREE-VARY-VALUES (2026-12-08) added value, before, after and tied_to to each switch of forge decision-tree --vary; Studio's card (studio/analyses.js) still prints 'below up to at, above above', so a tie region reads as a switch at its start"
+    how: "The card's row adds '\"below\" or \"above\" (worth the same) up to tied_to' when tied_to is there, and the values either side"
+    acceptance: "A test in studio/tests/ on a tree with a tie region"
+    model: "Sonnet 5.5, low: one row of a card"
+    built: "2026-12-09. studio/analyses.js switchRow: the row reads '<below> up to at, <tied choices> (worth the same) up to tied_to, <above> above' (a tie that runs on has no tied_to: '<tied choices> (worth the same) above'), and a line under it gives the two choices' values at before and after, each figure the tool's with its pointer. tests/analyses.mjs: a tie tree (early and late, worth the same from 20% to 50% of v.win; by hand 4 and 3.98 at 0.199, 10.02 and 10.04 at 0.501) checks the row's text and each figure; it fails on the old card"
   - id: F-VALIDATE-GAMES-ONLY
     title: "forge validate on a file of games alone does not warn that it found nothing"
     why: "Found 2026-12-08 by a fresh agent in F-SCHEMA-SUMMARY-KEYS's trial: forge validate on a model with only games: (a game and a tournament, which forge calculate solves) printed 'No tables or scalars found in YAML file', a warning that reads as if the file were empty"
