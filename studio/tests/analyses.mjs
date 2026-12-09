@@ -218,6 +218,28 @@ if (!said.includes("no other branch") || said.includes("--vary")) fail(`sure.yam
 if (!(await page.$('[data-analysis] [data-num="/root_expected_value"]'))) fail("sure.yaml: the tree is gone once a chance cannot be varied");
 if ((await page.getAttribute('[data-vary="luck.bad"]', "aria-pressed")) !== "false") fail("sure.yaml: the other chance cannot be tapped");
 
+// A tie region: two ways in (early, late) worth the same from 20% to 50% of v.win
+// (by hand: early is 4 up to 0.2, late 20 p from there, and 40 p - 10 past 0.5; so at
+// 0.199 early 4 and late 3.98, at 0.501 early 10.02 and late 10.04)
+const tie = "_forge_version: \"5.1.0\"\ndecision_tree:\n  name: Tie\n  root:\n    type: decision\n    name: Choose\n    branches:\n      b_early: {next: early}\n      a_late: {next: late}\n  nodes:\n    early:\n      type: decision\n      name: Early\n      branches:\n        sure: {value: 4}\n        half: {next: half}\n    late:\n      type: decision\n      name: Late\n      branches:\n        sure: {value: 2}\n        half: {next: half}\n        full: {next: v, cost: 10}\n    half:\n      type: chance\n      name: Half\n      branches:\n        rides: {probability: 0.5, next: v}\n        nothing: {probability: 0.5, value: 0}\n    v:\n      type: chance\n      name: V\n      branches:\n        win: {probability: 0.5, value: 40}\n        lose: {probability: 0.5, value: 0}\n";
+await page.close();
+page = await newPage();
+await page.goto(`${base}/#name=tie.yaml&yaml=${encodeURIComponent(tie)}`);
+await drawn();
+await ready(() => page.click('[data-vary="v.win"]'));
+const tied = await answer({ set: "link", file: "tie.yaml", section: "decision_tree", files: { "tie.yaml": tie } }, { vary: "v.win" });
+numbers += await compare("tie.yaml varying v.win", tied, "decision_tree");
+const at0 = tied.vary.switches.findIndex((w) => w.decision === "root");
+const tieRow = await page.$('[data-switch="root"]');
+const tieText = tieRow ? await tieRow.textContent() : "";
+const figure = async (pointer) => Number(await page.getAttribute(`[data-switch="root"] [data-num="${pointer}"]`, "data-value"));
+if (!tieText.includes("(worth the same) up to 50.00%")) fail(`tie.yaml: the root's row says "${tieText}", not a tie up to 50.00%`);
+for (const [pointer, by] of [["at", 0.2], ["tied_to", 0.5], ["before/probability", 0.199], ["before/below", 4], ["before/above", 3.98], ["after/probability", 0.501], ["after/below", 10.02], ["after/above", 10.04]]) {
+  const shown = await figure(`/vary/switches/${at0}/${pointer}`);
+  if (!(Math.abs(shown - by) < 1e-6)) fail(`tie.yaml: the root's ${pointer} is ${shown}, by hand ${by}`);
+}
+varied++;
+
 await browser.close();
 if (!remote) server.close();
 if (failures.length) {
