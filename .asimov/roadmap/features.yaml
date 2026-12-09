@@ -146,6 +146,20 @@ backlog:
     how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
     acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; a free name in the body read where the LAMBDA is written, not where it is called (LET(x, 5, f, LAMBDA(y, x + y), LET(x, 100, f(1))) 6: Forge evaluates a LAMBDA's body in its caller's context, which the review of E-LET-NAME-TYPED found, unreachable until this item); the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
     model: "Sonnet 5.5, medium: a call resolved through the context's names"
+  - id: F-LOGNORMAL-SD-CAP
+    title: "The MC.Lognormal warning also needs an sd under 2, so it no longer suggests a 5.9e12"
+    kind: "A message"
+    why: "Decided by the maintainer 2026-12-09, after F-LOGNORMAL-LOG-PARAMETERS-WARNING (#732): the item's rule warns of MC.Lognormal(12, 5.9), as plausible a value's own mean and sd as a logarithm's, and its suggested conversion is MC.Lognormal(5.894e12, 2.135e20), absurd. A logarithm's sd is rarely over 2 (one sd of 2 is a factor of exp(2) = 7.4)"
+    how: "looks_like_logarithms in src/monte_carlo/warnings.rs adds sd < 2 (a constant with its reason); the case of the rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) change to no warning, each with a comment naming this decision, since ADR-090's blind cases change only by the maintainer's word; new edges (19, 1.99) warns and (19, 2) does not; the changelog fragment and the roadmap's built: line say the rule"
+    acceptance: "MC.Lognormal(12, 5.9) and (19.9, 9.9) do not warn; (4.6, 0.47) still does with MC.Lognormal(111.1, 55.24); the edges at sd 2 are tested; the mutants job on the diff has no survivor"
+    model: "Sonnet 5.5, low: one comparison and its tests"
+  - id: F-EXPORT-TEST-CLOCK
+    title: "api::export's test of an inline workbook compares two exports' byte counts, which the clock can make differ by one"
+    kind: "A test that fails by chance"
+    why: "Found 2026-12-09 in the pre-commit hook on main at aac66a83: api::export::tests::inline_content_is_answered_as_a_workbook_in_base64 (src/api/export.rs, near line 191) failed with byte_count 5569 against 5568, and passed three times run again alone. It exports the same model through the REST route and through forge_export and asserts their byte_count equal; rust_xlsxwriter writes the time of writing into docProps/core.xml by default, so an export on either side of a second's change compresses to a size one byte apart"
+    how: "Either the export sets a fixed creation time (rust_xlsxwriter's DocProperties::set_creation_datetime) so the same model gives the same bytes, a property worth having for a workbook a test or a reader compares, or the test compares what does not depend on the clock (scalar_count, the sheets and cells read back). Decide which with the export's other tests; a test that the same model exported twice gives the same bytes holds the first"
+    acceptance: "The test cannot fail by the clock: either two exports of one model are byte for byte equal (tested), or the test no longer compares byte counts of two exports"
+    model: "Sonnet 5.5, low: one test, or one property set and its test"
 done:
   - id: F-STUDIO-VARY-TIE
     title: "Studio's tree card shows a tie region and the values either side of each switch"

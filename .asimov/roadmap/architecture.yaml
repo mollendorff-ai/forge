@@ -10,14 +10,21 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-ADR-090-MUTANTS-ACROSS-MERGES
+    title: "ADR-090's addendum: a mutants run passed on an earlier head counts across merges of main that leave the change's folders alone"
+    why: "Filed 2026-12-09 by the features lane. The Mutants on the diff job runs each mutant against every test of the folders a change touches (about 2.5 minutes a mutant for decision_trees and cli::commands::prediction; #722's 78 mutants needed 3 hours or more). Each merge of main into the branch is a push, which cancels the running job, and main moves every few minutes, so for #722 and #732 the job never finished on any head and the maintainer merged both by hand, their mutants unmeasured. ADR-090 makes the job a check; it says nothing of a run that cannot end before main moves"
+    how: "An addendum to docs/architecture/ADR-090-WHO-CHECKS-AN-ANSWER-IS-NOT-WHO-WROTE-IT.md with the maintainer's decision of 2026-12-09 (option a of three; the others were a local run of scripts/mutants_on_diff.sh pasted into the pull request, and keeping the rule and merging such changes by hand): the maintainer decided 2026-12-09: a pull request may merge when the Mutants on the diff job passed on an earlier head and every later head differs from that one only by merges of main that change no file under the folders the pull request's own commits change in src/; every other check is green on the final head. Why: the mutants of a change depend only on its own lines and the tests of its folders, which a merge of main that changes none of them leaves as they were; every other check still runs on the final head. The index row in docs/architecture/README.md if the ADR's status line changes"
+    acceptance: "The addendum is merged; R-SESSIONS-MUTANTS-LONG-RUNS (release) writes the rule into docs/SESSIONS.md from it"
+    model: "Sonnet 5.5, low: a decided rule written down with its reason"
+
+done:
   - id: A-HOOKS-TWO
     title: "CONTRIBUTING.md and 07-TESTING-ARCHITECTURE.md describe the two git hooks"
     why: "Filed 2026-12-09 by the release lane (R-FAST-PAGE-COMMITS). CONTRIBUTING.md (step 2 of its list) says git commit runs a hook of 4 to 8 minutes with format, lint and tests; docs/architecture/07-TESTING-ARCHITECTURE.md's table names the pre-commit hook for each check. The pre-commit hook now runs format, clippy and validation/repo for a change of code, and only the Markdown lint and validation/repo for a change of pages and roadmaps alone; the tests of the code run in a new pre-push hook (.cargo-husky/hooks/pre-push), when the branch changes code"
     how: "Reword CONTRIBUTING.md's step and the table's rows by docs/SESSIONS.md's Committing section; a checkout made before the change copies the hooks by hand (cp .cargo-husky/hooks/* .git/hooks/)"
     acceptance: "Both pages say which hook runs what"
     model: "Haiku 5.5, low: two passages"
-
-done:
+    built: "2026-12-09: CONTRIBUTING.md step 2 and page 07 say the pre-commit hook runs format, lint and validation/repo for code (the Markdown lint and validation/repo for pages alone) and the pre-push hook runs the tests; a checkout copies the hooks by hand"
   - id: A-TESTING-MUTANTS-JOB
     title: "Page 07 names the Mutants on the diff job among the checks"
     why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): ci.yml has a new job, Mutants on the diff, that runs scripts/mutants_on_diff.sh on each pull request and fails on a mutant no test catches on the lines it changes in src/. docs/architecture/07-TESTING-ARCHITECTURE.md lists CI's jobs and does not name it"
