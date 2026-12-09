@@ -1115,6 +1115,43 @@ mod tests {
             assert!(!out.contains("No expect:"), "{out}");
         }
 
+        /// A scalar with a formula and a value stored from the last run is
+        /// no input, and neither is a formula whose value is not stored
+        #[test]
+        fn a_formula_with_a_stored_value_is_no_input() {
+            let text = "_forge_version: \"5.6.0\"\nprice: {value: 10, source: a}\nstale: {formula: \"=price + 1\", value: 99}\nrevenue: {formula: \"=price * 2\"}\nexpect:\n  revenue: 20\n";
+            let found = audit_core_of(text, "revenue");
+            assert_eq!(found.input_count, 1);
+            assert_eq!(found.inputs_without_source, Vec::<String>::new());
+        }
+
+        /// A blank line closes the lines when there are any, and only then
+        #[test]
+        fn the_lines_are_closed_by_a_blank_line_only_when_printed() {
+            let sourced = "_forge_version: \"5.6.0\"\nprice: {value: 10, source: a}\nunits: {value: 100, source: b}\nrevenue: {formula: \"=price * units\"}\n";
+            let pinned = "expect:\n  revenue: 1000\n";
+            let unsourced = sourced.replace(", source: b", "");
+            let cases = [
+                // Both lines
+                (unsourced.clone(), "meant\n\n✅ Audit complete"),
+                // Only the missing sources
+                (
+                    format!("{unsourced}{pinned}"),
+                    "(1 of 2)\n\n✅ Audit complete",
+                ),
+                // Only the missing expect:
+                (sourced.to_string(), "meant\n\n✅ Audit complete"),
+                // Neither: the tree's own blank line, no second one
+                (format!("{sourced}{pinned}"), "= 100\n\n✅ Audit complete"),
+            ];
+            for (text, tail) in cases {
+                let (result, out) = audit_of(&text, "revenue");
+                result.unwrap();
+                assert!(out.contains(tail), "{tail:?} in {out}");
+                assert!(!out.contains("\n\n\n"), "{out}");
+            }
+        }
+
         #[test]
         fn the_bagel_names_its_inputs_without_a_source() {
             let root = Path::new(env!("CARGO_MANIFEST_DIR"));
