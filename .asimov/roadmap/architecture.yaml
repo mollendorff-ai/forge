@@ -27,6 +27,12 @@ backlog:
     how: "Write 193 in CONTRIBUTING.md (or no count, pointing at VALIDATION.md)"
     acceptance: "CONTRIBUTING.md agrees with VALIDATION.md"
     model: "Haiku 5.5, low: one number"
+  - id: A-PLAN-FIGURE-WORDS
+    title: "Page 09's plan_of box names the mode, the mean or the midpoint, not 'the likeliest value'"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN, main at 9f0919fb; validation/sweep/analyses.py, case s_mode_lognormal). docs/architecture/09-ANALYSIS-ENGINES.md's diagram says plan_of gives 'the distribution's likeliest value'; Lognormal is planned at its mean (forge simulate prints 'plan=100.00 (mean)' for MC.Lognormal(100, 50), whose likeliest value is 71.55) and Uniform at its midpoint. The manual lane has the same words in --help (M-PLAN-FIGURE-WORDS)"
+    acceptance: "The box says mode, mean or midpoint by distribution; the diagram renders (validation/mermaid)"
+    model: "Haiku 5.5, low: one box"
+
 done:
   - id: A-REST-FAILURES-422
     title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
