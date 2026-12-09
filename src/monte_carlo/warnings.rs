@@ -165,7 +165,10 @@ mod tests {
                 assert!(said[0].ends_with(&ending), "{args}: {said:?}");
             }
         }
-        assert!(lognormal_warnings(&scalar("=MC.Lognormal(2000, 0.5)")).is_empty());
+        assert_eq!(
+            lognormal_warnings(&scalar("=MC.Lognormal(2000, 0.5)")),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -185,13 +188,25 @@ mod tests {
             "{said:?}"
         );
         // Another distribution with small numbers says nothing
-        assert!(lognormal_warnings(&scalar("=MC.Normal(1, 0.2)")).is_empty());
+        assert_eq!(
+            lognormal_warnings(&scalar("=MC.Normal(1, 0.2)")),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
     fn a_distribution_that_does_not_parse_or_nest_has_no_warning() {
-        assert!(lognormal_warnings(&scalar("=MC.Lognormal(1, -1)")).is_empty());
-        assert!(lognormal_warnings(&scalar("=MAX(MC.Lognormal(1, 0.2), 0)")).is_empty());
-        assert!(lognormal_warnings(&ParsedModel::new()).is_empty());
+        assert_eq!(
+            lognormal_warnings(&scalar("=MC.Lognormal(1, -1)")),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            lognormal_warnings(&scalar("=MAX(MC.Lognormal(1, 0.2), 0)")),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            lognormal_warnings(&ParsedModel::new()),
+            Vec::<String>::new()
+        );
     }
 }

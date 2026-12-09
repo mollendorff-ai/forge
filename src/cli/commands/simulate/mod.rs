@@ -390,7 +390,7 @@ scalars:
         let out = out.both();
         assert!(out.contains("⚠️  m.x: MC.Lognormal(4.6, 0.47)"), "{out}");
         let result = simulate_core(&own, SimulateOptions::default()).unwrap();
-        assert!(result.warnings.is_empty());
+        assert_eq!(result.warnings, Vec::<String>::new());
         let json: serde_json::Value = serde_json::from_str(&result.to_json()).unwrap();
         assert!(json["monte_carlo_results"].get("warnings").is_none());
         let (_, out) =

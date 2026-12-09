@@ -553,7 +553,7 @@ mod tests {
             out.both()
         );
         let result = validate_core(&own).unwrap();
-        assert!(result.warnings.is_empty());
+        assert_eq!(result.warnings, Vec::<String>::new());
         assert!(!serde_json::to_string(&result).unwrap().contains("warnings"));
         let (_, out) = capture(|c| validate(c, &[own]));
         assert!(!out.both().contains("MC.Lognormal"), "{}", out.both());
