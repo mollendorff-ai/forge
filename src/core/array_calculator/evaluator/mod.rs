@@ -89,6 +89,8 @@ pub struct EvalContext {
     pub formula_table: Option<String>,
     /// The column number of the row formula being evaluated
     pub formula_column: Option<usize>,
+    /// The `LET` and `LAMBDA` names bound to a typed value (`typed.rs`)
+    pub typed_names: typed::TypedNames,
 }
 
 impl EvalContext {
@@ -109,6 +111,7 @@ impl EvalContext {
             column_numbers: std::rc::Rc::default(),
             formula_table: None,
             formula_column: None,
+            typed_names: typed::TypedNames::default(),
         }
     }
 
@@ -342,7 +345,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     let mut new_ctx = ctx.clone();
                     for (param, arg_expr) in params.iter().zip(args.iter()) {
                         let value = evaluate(arg_expr, ctx)?;
-                        new_ctx.scalars.insert(param.clone(), value);
+                        new_ctx.bind(param.clone(), value, typed::is_typed(arg_expr, ctx));
                     }
 
                     // Evaluate the body with the new context
@@ -714,7 +717,7 @@ fn collect(
                     } else {
                         plain = true;
                     }
-                } else if let Some(n) = (value_list && typed::is_typed(arg))
+                } else if let Some(n) = (value_list && typed::is_typed(arg, ctx))
                     .then(|| typed::typed_number(&val))
                     .flatten()
                 {
@@ -724,7 +727,7 @@ fn collect(
                 }
             },
             // TRUE typed into the list is 1 (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
-            Value::Boolean(_) if value_list && typed::is_typed(arg) => {
+            Value::Boolean(_) if value_list && typed::is_typed(arg, ctx) => {
                 values.extend(typed::typed_number(&val));
                 plain = true;
             },

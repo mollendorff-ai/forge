@@ -85,6 +85,13 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
+  - id: M-FEATURES-LIBREOFFICE-COUNT
+    title: "docs/FEATURES.md gives the number of Gnumeric cases LibreOffice judges as it is"
+    kind: "A message"
+    why: "Found 2026-12-09 by the engine lane (E-LET-NAME-TYPED): docs/FEATURES.md (the paragraph on forge-e2e-gnumeric) says 'the 70 cases Gnumeric 1.12 cannot judge, such as LET, UNIQUE, XLOOKUP and DATEDIF, by LibreOffice 24.8 or later'; validation/gnumeric/tests/ holds 196 cases with a libreoffice: key on main after E-LET-NAME-TYPED (git grep -c '^    libreoffice:' -- validation/gnumeric/tests, summed). docs/SESSIONS.md: the number of Gnumeric cases written in the docs must be exact, and nothing checks this one"
+    how: "Drop the count (it moves with every spec) or have validation/repo check it, as E-DOC-COUNTS does for the others"
+    acceptance: "FEATURES.md's figure matches the suite, or is gone; if kept, a check in validation/repo fails when it differs"
+    model: "Haiku 5.5, low: one figure, or one check"
 
 done:
   - id: M-PLAN-FIGURE-WORDS
