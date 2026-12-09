@@ -1,0 +1,80 @@
+# Arguments typed into a value list (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
+# Excel's documentation of SUM, COUNT, AVERAGE, STDEV and the other value
+# lists: a logical value or a text representation of a number typed into the
+# list is counted; only in a reference or an array are they left out.
+# Gnumeric 1.12 leaves typed logical values and text out (SUM(1, TRUE) is 1),
+# so LibreOffice judges the logical values, where it agrees with Excel.
+# LibreOffice refuses typed text in SUM (#VALUE!) and NPV (Err:504), so the
+# cases with text are checked against Forge only, Excel's figure by hand.
+
+_forge_version: "5.0.0"
+
+assumptions:
+  test_sum_typed_true:
+    value: 2.0
+    formula: =SUM(1, TRUE)
+    expected: 2
+    libreoffice: "Gnumeric 1.12 leaves a typed TRUE out (1); Excel counts it as 1"
+  test_sum_typed_false:
+    value: 1.0
+    formula: =SUM(1, FALSE)
+    expected: 1
+    libreoffice: "Gnumeric 1.12 leaves a typed FALSE out; Excel counts it as 0"
+  test_sum_typed_comparison:
+    value: 3.0
+    formula: =SUM(1 = 1, 2)
+    expected: 3
+    libreoffice: "Gnumeric 1.12 leaves a typed logical out (2); Excel counts it as 1"
+  test_count_typed_true_and_text:
+    value: 3.0
+    formula: =COUNT(1, TRUE, "5")
+    expected: 3
+    libreoffice: "Gnumeric 1.12 counts neither TRUE nor \"5\" (1); Excel counts both"
+  test_average_typed_logicals:
+    value: 0.5
+    formula: =AVERAGE(TRUE, FALSE)
+    expected: 0.5
+    libreoffice: "Gnumeric 1.12 leaves typed logicals out (#DIV/0!); Excel counts them as 1 and 0"
+  test_max_typed_true:
+    value: 1.0
+    formula: =MAX(-1, TRUE)
+    expected: 1
+    libreoffice: "Gnumeric 1.12 leaves a typed TRUE out (-1); Excel counts it as 1"
+  test_median_typed_logicals:
+    value: 0.5
+    formula: =MEDIAN(TRUE, FALSE)
+    expected: 0.5
+    libreoffice: "Gnumeric 1.12 leaves typed logicals out; Excel counts them as 1 and 0"
+  test_npv_typed_false:
+    # 0/1.1 + 100/1.1^2
+    value: 82.6446280991736
+    formula: =NPV(0.1, FALSE, 100)
+    expected: 82.6446280991736
+    libreoffice: "Gnumeric 1.12 leaves a typed FALSE out (90.91, the 100 a period early); Excel counts it as a flow of 0"
+  test_npv_typed_true:
+    # -1000/1.1 + 1/1.1^2 + 500/1.1^3 + 700/1.1^4
+    value: -54.4976436035791
+    formula: =NPV(0.1, -1000, TRUE, 500, 700)
+    expected: -54.4976436035791
+    libreoffice: "Gnumeric 1.12 leaves a typed TRUE out, moving 500 and 700 a period earlier; Excel counts it as a flow of 1"
+  test_sum_typed_true_and_text:
+    value: 7.0
+    formula: =SUM(1, TRUE, "5")
+    expected: 7
+    gnumeric_skip: "Gnumeric 1.12 gives 1 and LibreOffice 24.2 #VALUE!; Excel's SUM page counts typed logical values and text representations of numbers: 1 + 1 + 5 (2026-12-08)"
+  test_npv_typed_true_and_text:
+    # -1000/1.1 + 1/1.1^2 + 500/1.1^3 + 700/1.1^4
+    value: -54.4976436035791
+    formula: =NPV(0.1, -1000, TRUE, 500, "700")
+    expected: -54.4976436035791
+    gnumeric_skip: "Gnumeric 1.12 gives -495.87 and LibreOffice 24.2 Err:504; Excel counts the typed TRUE and \"700\" as flows of 1 and 700 (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS, 2026-12-08)"
+  test_sum_typed_percent_text:
+    value: 0.5
+    formula: =SUM("50%")
+    expected: 0.5
+    gnumeric_skip: "Gnumeric 1.12 gives 0 and LibreOffice 24.2 #VALUE!; Excel reads typed text as VALUE does, 50% as 0.5 (2026-12-08)"
+  test_average_typed_true_and_text:
+    value: 2.0
+    formula: =AVERAGE(1, TRUE, "4")
+    expected: 2
+    gnumeric_skip: "Gnumeric 1.12 gives 1 and LibreOffice 24.2 #VALUE!; Excel averages 1, 1 and 4 (2026-12-08)"

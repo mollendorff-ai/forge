@@ -54,6 +54,12 @@ backlog:
     acceptance: "docs/SESSIONS.md says it"
     model: "Sonnet 5.5, low: one line"
 
+  - id: R-RELEASE-TYPED-ARGS
+    title: "Release the fix of typed TRUE and numeric text in value lists"
+    why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): a wrong answer against Excel, fixed (NPV(0.1, -1000, TRUE, 500, \"700\") gave -495.87 where Excel gives -54.50; SUM(1, TRUE, \"5\") 1 where Excel gives 7). AGENTS.md: a fix for a wrong answer is released at once"
+    how: "docs/MAINTAINING.md, once the engine lane's pull request has merged (changelog.d/20261208_engine_typed_logical_args.md)"
+    acceptance: "The next release candidate carries it"
+    model: "Sonnet 5.5, low: a release by the book"
 done:
   - id: R-SESSIONS-AUDITING
     title: "docs/SESSIONS.md has an Auditing section: what the audit lane learnt about checking Forge from outside"

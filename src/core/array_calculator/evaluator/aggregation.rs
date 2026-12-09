@@ -2,10 +2,7 @@
 //!
 //! Functions: SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, COUNTA, MEDIAN
 
-use super::{
-    collect_numbers_and_dates, collect_numeric_values, evaluate, number_or_date, EvalContext,
-    EvalError, Expr, Value,
-};
+use super::{collect_value_list, evaluate, number_or_date, EvalContext, EvalError, Expr, Value};
 use crate::core::precision;
 
 /// `SUM`: left to right, as Excel adds. Its last addition is 0 when it
@@ -31,10 +28,10 @@ pub fn try_evaluate(
     // ═══════════════════════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════════════════════
     let result = match name {
-        "SUM" => Value::Number(sum(&collect_numeric_values(args, ctx)?)),
+        "SUM" => Value::Number(sum(&collect_value_list(args, ctx)?.0)),
 
         "AVERAGE" => {
-            let values = collect_numeric_values(args, ctx)?;
+            let values = collect_value_list(args, ctx)?.0;
             if values.is_empty() {
                 return Err(EvalError::new("AVERAGE of empty set"));
             }
@@ -42,7 +39,7 @@ pub fn try_evaluate(
         },
 
         "MIN" => {
-            let (values, dates) = collect_numbers_and_dates(args, ctx)?;
+            let (values, dates) = collect_value_list(args, ctx)?;
             values
                 .into_iter()
                 .min_by(f64::total_cmp)
@@ -51,7 +48,7 @@ pub fn try_evaluate(
         },
 
         "MAX" => {
-            let (values, dates) = collect_numbers_and_dates(args, ctx)?;
+            let (values, dates) = collect_value_list(args, ctx)?;
             values
                 .into_iter()
                 .max_by(f64::total_cmp)
@@ -70,6 +67,10 @@ pub fn try_evaluate(
                     Value::Number(_) => count += 1,
                     // A date counts as the number it is (ADR-054)
                     Value::Text(text) if super::date_serial(&text).is_some() => count += 1,
+                    // TRUE and "5" typed into the list count (E-TYPED-LOGICAL-AND-TEXT-ARGS)
+                    other if super::typed::is_typed(arg) => {
+                        count += usize::from(super::typed::typed_number(&other).is_some());
+                    },
                     _ => {},
                 }
             }
@@ -80,7 +81,7 @@ pub fn try_evaluate(
         // ═══════════════════════════════════════════════════════════════════════════
         "AVG" => {
             // Alias for AVERAGE
-            let values = collect_numeric_values(args, ctx)?;
+            let values = collect_value_list(args, ctx)?.0;
             if values.is_empty() {
                 return Err(EvalError::new("AVG of empty set"));
             }
@@ -88,7 +89,7 @@ pub fn try_evaluate(
         },
 
         "PRODUCT" => {
-            let values = collect_numeric_values(args, ctx)?;
+            let values = collect_value_list(args, ctx)?.0;
             if values.is_empty() {
                 Value::Number(0.0)
             } else {
@@ -127,7 +128,7 @@ pub fn try_evaluate(
         },
 
         "MEDIAN" => {
-            let mut values = collect_numeric_values(args, ctx)?;
+            let mut values = collect_value_list(args, ctx)?.0;
             if values.is_empty() {
                 return Err(EvalError::new("MEDIAN of empty set"));
             }
