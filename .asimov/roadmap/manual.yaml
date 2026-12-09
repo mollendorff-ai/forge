@@ -94,6 +94,13 @@ backlog:
     acceptance: "The --plan help and docs/cli/README.md name the rule for each distribution; a test reads the help text and the plan figure of each distribution (MC.Lognormal(100, 50) at 100, MC.Uniform(2, 4) at 3) from the same table, or validation/sweep/analyses.py's s_mode_lognormal takes 100 with the help as its source"
     model: "Haiku 5.5, low: one sentence in two places"
 
+  - id: M-FEATURES-LIBREOFFICE-COUNT
+    title: "docs/FEATURES.md gives the number of Gnumeric cases LibreOffice judges as it is"
+    kind: "A message"
+    why: "Found 2026-12-09 by the engine lane (E-LET-NAME-TYPED): docs/FEATURES.md (the paragraph on forge-e2e-gnumeric) says 'the 70 cases Gnumeric 1.12 cannot judge, such as LET, UNIQUE, XLOOKUP and DATEDIF, by LibreOffice 24.8 or later'; validation/gnumeric/tests/ holds 196 cases with a libreoffice: key on main after E-LET-NAME-TYPED (git grep -c '^    libreoffice:' -- validation/gnumeric/tests, summed). docs/SESSIONS.md: the number of Gnumeric cases written in the docs must be exact, and nothing checks this one"
+    how: "Drop the count (it moves with every spec) or have validation/repo check it, as E-DOC-COUNTS does for the others"
+    acceptance: "FEATURES.md's figure matches the suite, or is gone; if kept, a check in validation/repo fails when it differs"
+    model: "Haiku 5.5, low: one figure, or one check"
 done:
   - id: M-GUIDE-EXCEL
     title: "A guide page for the modeller who brings a workbook from Excel"

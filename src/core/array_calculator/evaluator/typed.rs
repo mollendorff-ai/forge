@@ -6,26 +6,83 @@
 //! array are logical values and text left out (Excel's documentation of
 //! `SUM`, `COUNT` and `STDEV`; roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS).
 
-use super::{Expr, Value};
+use super::{EvalContext, Expr, Reference, Value};
+
+/// The names `LET` and `LAMBDA` bound to a typed value, in a context.
+pub type TypedNames = std::collections::HashSet<String, foldhash::fast::FixedState>;
+
+impl EvalContext {
+    /// Bind `name` to `value`, as `LET` and `LAMBDA` do: typed when what it
+    /// was bound to is (see [`is_typed`]), a reference otherwise, whatever
+    /// the name held before.
+    pub(super) fn bind(&mut self, name: String, value: Value, typed: bool) {
+        if typed {
+            self.typed_names.insert(name.clone());
+        } else {
+            self.typed_names.remove(&name);
+        }
+        self.scalars.insert(name, value);
+    }
+}
 
 /// Whether `arg` is typed into the list rather than a reference to cells.
 ///
-/// A name (a scalar, a column, a `LET` name) is a reference, and so is what
-/// `INDEX`, `OFFSET`, `INDIRECT` and `XLOOKUP` give, or one row of a column
-/// (`t.a[2]`). `IF`, `IFS`, `CHOOSE`, `SWITCH` and `LET` give one of their
-/// arguments, as Excel hands on a reference: typed only when every argument
-/// they may give is. Anything else (a literal, an operation) is typed.
-pub fn is_typed(arg: &Expr) -> bool {
+/// A name (a scalar, a column) is a reference, and so is what `INDEX`,
+/// `OFFSET`, `INDIRECT` and `XLOOKUP` give, or one row of a column
+/// (`t.a[2]`). A name that `LET` or `LAMBDA` bound is what it was bound to:
+/// typed for `LET(x, TRUE, ...)`, a reference for `LET(x, flag, ...)`
+/// (roadmap E-LET-NAME-TYPED). `IF`, `IFS`, `CHOOSE`, `SWITCH` and `LET`
+/// give one of their arguments, as Excel hands on a reference: typed only
+/// when every argument they may give is. Anything else (a literal, an
+/// operation) is typed.
+pub fn is_typed(arg: &Expr, ctx: &EvalContext) -> bool {
+    typed_in(arg, &|name| ctx.typed_names.contains(name))
+}
+
+/// [`is_typed`], with `typed_name` saying which names are bound to a typed
+/// value.
+fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool) -> bool {
     match arg {
+        Expr::Reference(Reference::Scalar(name)) => typed_name(name),
         Expr::Reference(_) | Expr::ArrayIndex { .. } | Expr::Range { .. } => false,
         Expr::FunctionCall { name, args } => match name.as_str() {
             "INDEX" | "OFFSET" | "INDIRECT" | "XLOOKUP" => false,
-            "IF" | "IFS" | "CHOOSE" | "SWITCH" => args.iter().skip(1).all(is_typed),
-            "LET" => args.last().is_none_or(is_typed),
+            "IF" | "IFS" | "CHOOSE" | "SWITCH" => {
+                args.iter().skip(1).all(|arg| typed_in(arg, typed_name))
+            },
+            "LET" => let_typed(args, typed_name),
             _ => true,
         },
         _ => true,
     }
+}
+
+/// Whether `LET(name1, value1, ..., calculation)` gives a typed value: its
+/// calculation is, with each name typed when its value was, each value read
+/// with the names bound before it.
+fn let_typed(args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+    let Some((calculation, pairs)) = args.split_last() else {
+        return true;
+    };
+    let mut bound: Vec<(&str, bool)> = Vec::new();
+    for pair in pairs.chunks_exact(2) {
+        let typed = typed_in(&pair[1], &|name| bound_typed(&bound, outer, name));
+        // A name that is no identifier is refused when LET is evaluated
+        if let Expr::Reference(Reference::Scalar(name)) = &pair[0] {
+            bound.push((name, typed));
+        }
+    }
+    typed_in(calculation, &|name| bound_typed(&bound, outer, name))
+}
+
+/// Whether `name` is typed: as the last of `bound` that binds it, or as
+/// `outer` says when none does.
+fn bound_typed(bound: &[(&str, bool)], outer: &dyn Fn(&str) -> bool, name: &str) -> bool {
+    bound
+        .iter()
+        .rev()
+        .find(|(bound_name, _)| *bound_name == name)
+        .map_or_else(|| outer(name), |&(_, typed)| typed)
 }
 
 /// The number a typed logical value or text stands for: TRUE 1, FALSE 0,
@@ -147,9 +204,15 @@ mod tests {
             ("SUM(IF(1 > 0, five, 0), 1)", 1.0),
             ("SUM(IF(1 > 0, TRUE, 0), 1)", 2.0),
             ("SUM(CHOOSE(2, 0, \"5\"), 1)", 6.0),
-            // A LET name is read as a reference (as a model's scalar is)
-            ("SUM(LET(x, TRUE, x), 1)", 1.0),
+            // A LET or LAMBDA name bound to a reference is a reference
             ("SUM(LET(x, 1, TRUE), 1)", 2.0),
+            ("LET(y, flag, SUM(y, 1))", 1.0),
+            ("LET(y, five, COUNT(y, 1))", 1.0),
+            ("LAMBDA(x, SUM(x, 1))(flag)", 1.0),
+            ("LET(y, INDEX(t.b, 1), SUM(y, 1))", 1.0),
+            // a name bound again to a reference is no longer typed
+            ("LET(x, TRUE, LET(x, flag, SUM(x, 1)))", 1.0),
+            ("LET(x, TRUE, x, flag, SUM(x, 1))", 1.0),
         ] {
             let ctx = if formula.contains("t.b") {
                 table(&[("b", vec![Value::Boolean(true), Value::Number(2.0)])])
@@ -164,6 +227,110 @@ mod tests {
         }
     }
 
+    // Roadmap E-LET-NAME-TYPED. A name that LET or LAMBDA binds to a value
+    // is that value, not a cell (Excel's LET page: a name is given 'the
+    // result of a calculation'), so a typed TRUE or "700" bound to it counts
+    // as it would typed in its place, by the SUM, COUNT and NPV pages. The
+    // figures are worked by hand; Excel's own are asked of the maintainer.
+    #[test]
+    fn a_let_or_lambda_name_bound_to_a_typed_value_is_typed() {
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
+        for (formula, expected) in [
+            ("LET(x, TRUE, SUM(x, 1))", 2.0),
+            ("LAMBDA(x, SUM(x, 1))(TRUE)", 2.0),
+            // -1000/1.1 + 700/1.21
+            (
+                "LET(n, \"700\", NPV(0.1, -1000, n))",
+                -1000.0 / 1.1 + 700.0 / 1.21,
+            ),
+            ("LET(n, \"700\", COUNT(n, 1))", 2.0),
+            ("SUM(LET(x, TRUE, x), 1)", 2.0),
+            // bound to a typed name, or to an operation on a reference
+            ("LET(x, TRUE, y, x, SUM(y, 1))", 2.0),
+            ("LET(x, flag, LET(x, TRUE, SUM(x, 1)))", 2.0),
+            ("LET(x, NOT(NOT(flag)), SUM(x, 1))", 2.0),
+            ("LET(x, flag = TRUE, SUM(x, 1))", 2.0),
+            ("LET(x, TRUE, LAMBDA(y, SUM(y, 1))(x))", 2.0),
+            ("LET(x, flag, LAMBDA(y, SUM(y, 1))(x))", 1.0),
+            ("LAMBDA(x, y, SUM(x, y))(TRUE, flag)", 1.0),
+        ] {
+            let got = eval(formula, &ctx);
+            assert!(
+                matches!(got, Ok(Value::Number(n)) if (n - expected).abs() < 1e-9),
+                "{formula}: {got:?}, expected {expected}"
+            );
+        }
+    }
+
+    // Blind cases of E-LET-NAME-TYPED (ADR-090), written by a fresh agent
+    // from the item and Excel's documentation of SUM, COUNT, AVERAGE, MAX,
+    // MIN and NPV alone, each figure worked by hand, kept as it wrote them.
+    // It marked 7, 8, 20, 23, 24 and 39 unsure (NPV's page names no typed
+    // logical value; a duplicate name in one LET; a reference passed to a
+    // LAMBDA; LET handing on a reference), asked of the maintainer's Excel.
+    #[test]
+    fn blind_cases_of_a_let_or_lambda_name() {
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
+        ctx.scalars
+            .insert("five".to_string(), Value::Text("5".to_string()));
+        ctx.scalars.insert("n".to_string(), Value::Number(3.0));
+        for (formula, expected) in [
+            // A. typed values bound to a name
+            ("LET(x, TRUE, SUM(x, 1))", 2.0),
+            ("LET(x, FALSE, SUM(x, 1))", 1.0),
+            ("LET(x, FALSE, COUNT(x, 1))", 2.0),
+            ("LET(x, \"5\", SUM(x, 1))", 6.0),
+            ("LET(x, \"abc\", COUNT(x, 1))", 1.0),
+            ("LET(x, \"700\", NPV(0.1, -1000, x))", -330.578_512),
+            ("LET(x, TRUE, NPV(0.1, x))", 0.909_091),
+            ("LET(x, \"abc\", NPV(0.1, -1000, x))", -909.090_909),
+            // B. names bound to references
+            ("LET(x, flag, SUM(x, 1))", 1.0),
+            ("SUM(flag, 1)", 1.0),
+            ("LET(x, five, SUM(x, 1))", 1.0),
+            ("LET(x, n, SUM(x, 1))", 4.0),
+            ("LET(x, flag, MAX(x, -5))", -5.0),
+            ("LET(x, five, NPV(0.1, -1000, x))", -909.090_909),
+            // C. rebinding, shadowing, name to name
+            ("LET(x, TRUE, LET(x, FALSE, COUNT(x, 1)))", 2.0),
+            ("LET(x, flag, LET(x, TRUE, SUM(x, 1)))", 2.0),
+            ("LET(x, TRUE, LET(x, flag, SUM(x, 1)))", 1.0),
+            ("LET(x, TRUE, y, x, SUM(y, 1))", 2.0),
+            ("LET(x, flag, y, x, SUM(y, 1))", 1.0),
+            ("LET(x, flag, x, TRUE, SUM(x, 1))", 2.0),
+            // D. LAMBDA
+            ("LAMBDA(x, SUM(x, 1))(TRUE)", 2.0),
+            ("LAMBDA(x, y, SUM(x, y))(TRUE, \"5\")", 6.0),
+            ("LAMBDA(x, y, SUM(x, y))(TRUE, five)", 1.0),
+            ("LAMBDA(x, y, COUNT(x, y))(FALSE, flag)", 1.0),
+            // E. other functions and computed values
+            ("LET(x, 5, x)", 5.0),
+            ("N(LET(x, TRUE, x))", 1.0),
+            ("LET(x, TRUE, AVERAGE(x, 3))", 2.0),
+            ("LET(x, flag, AVERAGE(x, 3))", 3.0),
+            ("LET(x, TRUE, MIN(x, 5))", 1.0),
+            ("LET(x, FALSE, MAX(x, -5))", 0.0),
+            ("LET(x, flag*1, SUM(x, 1))", 2.0),
+            ("LET(x, --five, SUM(x, 1))", 6.0),
+            ("LET(x, 1=1, SUM(x, 1))", 2.0),
+            ("LET(x, flag, y, x*1, SUM(y, 1))", 2.0),
+            // F. IF and CHOOSE giving a name
+            ("LET(x, flag, SUM(IF(TRUE, x), 1))", 1.0),
+            ("LET(x, TRUE, SUM(IF(TRUE, x), 1))", 2.0),
+            ("LET(x, TRUE, SUM(CHOOSE(1, x), 1))", 2.0),
+            ("LET(x, five, SUM(CHOOSE(1, x), 1))", 1.0),
+            ("SUM(LET(x, flag, x), 1)", 1.0),
+        ] {
+            let got = eval(formula, &ctx);
+            assert!(
+                matches!(got, Ok(Value::Number(v)) if (v - expected).abs() < 1e-6),
+                "{formula}: {got:?}, expected {expected}"
+            );
+        }
+    }
+
     #[test]
     fn an_array_argument_is_no_value_list() {
         // LARGE's first argument is an array: a typed TRUE gives it no
@@ -173,23 +340,35 @@ mod tests {
 
     #[test]
     fn what_is_typed_and_what_it_stands_for() {
+        let ctx = EvalContext::new();
         let name = Expr::Reference(Reference::Scalar("x".to_string()));
-        assert!(!is_typed(&name));
-        assert!(is_typed(&Expr::Boolean(true)));
+        assert!(!is_typed(&name, &ctx));
+        assert!(is_typed(&Expr::Boolean(true), &ctx));
         let call = |name: &str| Expr::FunctionCall {
             name: name.to_string(),
             args: vec![],
         };
-        assert!(is_typed(&call("IF")));
-        assert!(is_typed(&call("ABS")));
-        assert!(is_typed(&call("LET")));
+        assert!(is_typed(&call("IF"), &ctx));
+        assert!(is_typed(&call("ABS"), &ctx));
+        assert!(is_typed(&call("LET"), &ctx));
         for reference in ["INDEX", "OFFSET", "INDIRECT", "XLOOKUP"] {
-            assert!(!is_typed(&call(reference)), "{reference}");
+            assert!(!is_typed(&call(reference), &ctx), "{reference}");
         }
-        assert!(!is_typed(&Expr::Range {
-            start: Box::new(name.clone()),
-            end: Box::new(name),
-        }));
+        assert!(!is_typed(
+            &Expr::Range {
+                start: Box::new(name.clone()),
+                end: Box::new(name.clone()),
+            },
+            &ctx
+        ));
+        // A LET whose name is no identifier (refused when evaluated) binds
+        // nothing: its x is still the outer reference
+        let let_of = |bound: Expr| Expr::FunctionCall {
+            name: "LET".to_string(),
+            args: vec![bound, Expr::Boolean(true), name.clone()],
+        };
+        assert!(!is_typed(&let_of(Expr::Number(1.0)), &ctx));
+        assert!(is_typed(&let_of(name.clone()), &ctx));
         assert_eq!(typed_number(&Value::Boolean(false)), Some(0.0));
         assert_eq!(typed_number(&Value::Text("x".to_string())), None);
         assert_eq!(typed_number(&Value::Null), None);

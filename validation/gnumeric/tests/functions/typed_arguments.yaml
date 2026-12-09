@@ -78,3 +78,23 @@ assumptions:
     formula: =AVERAGE(1, TRUE, "4")
     expected: 2
     gnumeric_skip: "Gnumeric 1.12 gives 1 and LibreOffice 24.2 #VALUE!; Excel averages 1, 1 and 4 (2026-12-08)"
+  # A LET name bound to a typed value is that value, not a cell (roadmap
+  # E-LET-NAME-TYPED): it counts as the value would typed in its place.
+  # Gnumeric 1.12 has no LET; LibreOffice 26.2 counts a typed logical value
+  # bound to a LET name, as Excel's SUM, COUNT and NPV pages do typed in
+  test_let_name_typed_true:
+    value: 2.0
+    formula: =LET(x, TRUE, SUM(x, 1))
+    expected: 2
+    libreoffice: "Gnumeric 1.12 has no LET; Excel counts a typed TRUE bound to a LET name as 1"
+  test_let_name_typed_false_count:
+    value: 2.0
+    formula: =LET(x, FALSE, COUNT(x, 1))
+    expected: 2
+    libreoffice: "Gnumeric 1.12 has no LET; Excel counts a typed FALSE bound to a LET name"
+  test_let_name_typed_true_npv:
+    # -1000/1.1 + 1/1.1^2 + 500/1.1^3
+    value: -532.607062359128
+    formula: =LET(x, TRUE, NPV(0.1, -1000, x, 500))
+    expected: -532.607062359128
+    libreoffice: "Gnumeric 1.12 has no LET; Excel counts a typed TRUE bound to a LET name as a flow of 1"

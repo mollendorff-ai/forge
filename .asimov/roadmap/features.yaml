@@ -152,6 +152,13 @@ backlog:
     how: "With F-TEXT-ORDER-AND-INDEX-ZERO: column 0 of a one-column array is column 1, and row 0 of a one-row constant is row 1"
     acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
+  - id: F-LET-LAMBDA-CALLED-BY-NAME
+    title: "A LAMBDA bound to a LET name is called by that name, as in Excel: LET(f, LAMBDA(x, x * 2), f(3)) is 6"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-09 by the engine lane (E-LET-NAME-TYPED, main at 1c34a097): LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) is refused, 'Unknown function: f', and so is any call of a LET-bound LAMBDA by its name. Microsoft's LET page and its LAMBDA page show a LAMBDA named in LET and then called by its name; only a LAMBDA called where it is written, LAMBDA(x, x * 2)(3), works in Forge. A workbook written this way does not calculate, and forge import cannot bring its formulas"
+    how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
+    acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
+    model: "Sonnet 5.5, medium: a call resolved through the context's names"
 done:
   - id: F-VALIDATE-GAMES-ONLY
     title: "forge validate on a file of games alone does not warn that it found nothing"
