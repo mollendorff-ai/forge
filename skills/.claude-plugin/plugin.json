@@ -1,6 +1,6 @@
 {
   "name": "mollendorff-forge",
-  "version": "10.0.0-rc.46",
+  "version": "10.0.0-rc.47",
   "description": "Works out questions that need numbers with Forge: the forge-modelling skill writes the model as YAML and calculates it with the forge command, which its first step installs if it is missing.",
   "author": {
     "name": "mollendorff-ai",
