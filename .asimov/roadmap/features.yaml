@@ -139,13 +139,6 @@ backlog:
     how: "With F-TEXT-ORDER-AND-INDEX-ZERO: column 0 of a one-column array is column 1, and row 0 of a one-row constant is row 1"
     acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
-  - id: F-LOGNORMAL-SD-CAP
-    title: "The MC.Lognormal warning also needs an sd under 2, so it no longer suggests a 5.9e12"
-    kind: "A message"
-    why: "Decided by the maintainer 2026-12-09, after F-LOGNORMAL-LOG-PARAMETERS-WARNING (#732): the item's rule warns of MC.Lognormal(12, 5.9), as plausible a value's own mean and sd as a logarithm's, and its suggested conversion is MC.Lognormal(5.894e12, 2.135e20), absurd. A logarithm's sd is rarely over 2 (one sd of 2 is a factor of exp(2) = 7.4)"
-    how: "looks_like_logarithms in src/monte_carlo/warnings.rs adds sd < 2 (a constant with its reason); the case of the rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) change to no warning, each with a comment naming this decision, since ADR-090's blind cases change only by the maintainer's word; new edges (19, 1.99) warns and (19, 2) does not; the changelog fragment and the roadmap's built: line say the rule"
-    acceptance: "MC.Lognormal(12, 5.9) and (19.9, 9.9) do not warn; (4.6, 0.47) still does with MC.Lognormal(111.1, 55.24); the edges at sd 2 are tested; the mutants job on the diff has no survivor"
-    model: "Sonnet 5.5, low: one comparison and its tests"
   - id: F-EXPORT-TEST-CLOCK
     title: "api::export's test of an inline workbook compares two exports' byte counts, which the clock can make differ by one"
     kind: "A test that fails by chance"
@@ -161,6 +154,14 @@ backlog:
     acceptance: "A test beside the warning's: forge validate of MC.Lognormal(0, 0.5) fails naming the logarithm and MC.Lognormal(1.133, 0.6039), and of (-1, 0.5) MC.Lognormal(0.4169, 0.2222); the MCP result carries the same; MC.Lognormal(0, 3) (sd over F-LOGNORMAL-SD-CAP's 2) is refused as now"
     model: "Sonnet 5.5, low: one message and its tests"
 done:
+  - id: F-LOGNORMAL-SD-CAP
+    title: "The MC.Lognormal warning also needs an sd under 2, so it no longer suggests a 5.9e12"
+    kind: "A message"
+    why: "Decided by the maintainer 2026-12-09, after F-LOGNORMAL-LOG-PARAMETERS-WARNING (#732): the item's rule warns of MC.Lognormal(12, 5.9), as plausible a value's own mean and sd as a logarithm's, and its suggested conversion is MC.Lognormal(5.894e12, 2.135e20), absurd. A logarithm's sd is rarely over 2 (one sd of 2 is a factor of exp(2) = 7.4)"
+    how: "looks_like_logarithms in src/monte_carlo/warnings.rs adds sd < 2 (a constant with its reason); the case of the rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) change to no warning, each with a comment naming this decision, since ADR-090's blind cases change only by the maintainer's word; new edges (19, 1.99) warns and (19, 2) does not; the changelog fragment and the roadmap's built: line say the rule"
+    acceptance: "MC.Lognormal(12, 5.9) and (19.9, 9.9) do not warn; (4.6, 0.47) still does with MC.Lognormal(111.1, 55.24); the edges at sd 2 are tested; the mutants job on the diff has no survivor"
+    model: "Sonnet 5.5, low: one comparison and its tests"
+    built: "2026-12-09. looks_like_logarithms in src/monte_carlo/warnings.rs also needs sd < SD_BELOW (2.0, a constant with its reason). The rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) now give no warning, each with a comment naming the maintainer's decision; new edges (19, 1.99) warns and (19, 2) does not (both by hand from the rule). MC.Lognormal(4.6, 0.47) still warns with MC.Lognormal(111.1, 55.24). scripts/mutants_on_diff.sh origin/main: 19 mutants, 19 caught"
   - id: F-STUDIO-VARY-TIE
     title: "Studio's tree card shows a tie region and the values either side of each switch"
     why: "F-TREE-VARY-VALUES (2026-12-08) added value, before, after and tied_to to each switch of forge decision-tree --vary; Studio's card (studio/analyses.js) still prints 'below up to at, above above', so a tie region reads as a switch at its start"
