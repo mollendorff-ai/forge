@@ -339,8 +339,8 @@ mod tests {
         let ran = crate::guide::check_commands(YAML_REFERENCE, &doc, &mut run, &path);
         assert!(ran.is_ok(), "{ran:?}");
         let (checked, _) = ran.unwrap_or_default();
-        assert_eq!(checked.written, 7);
-        assert_eq!(checked.commands, 10);
+        assert_eq!(checked.written, 8);
+        assert_eq!(checked.commands, 12);
         assert!(checked.lines >= 23, "{checked:?}");
     }
 
@@ -753,6 +753,56 @@ mod tests {
         assert!((chance("month.cut_pays_alone") - 0.7188).abs() < 1e-4);
         assert!((chance("month.cut_pays_answering") - 0.875).abs() < 1e-4);
         assert!(section.contains("in 72 futures of 100; answering a cut pays in 88"));
+    }
+
+    /// A rival who answers next month is a tournament that goes on, and the
+    /// answer is the figure of each plan against the rival, not the ranking
+    /// (M-REFERENCE-REPEATED-GAME). The figures are worked out by hand: with
+    /// 10,000 both holding, 10,400 cutting first, 7,000 holding while the
+    /// rival cuts and 8,000 both cutting, holding for good against
+    /// `tit_for_tat` earns 10,000 a round, and cutting for good
+    /// `0.2 * 10,400 + 0.8 * 8,000 = 8,480` at a chance of 0.8 that the match
+    /// goes on; they are equal at `(10,400 - 10,000) / (10,400 - 8,000) = 1/6`.
+    #[test]
+    fn a_rival_who_answers_next_month_is_a_tournament_that_goes_on() {
+        let doc = crate::read(YAML_REFERENCE);
+        let section = doc
+            .split("### A rival who answers next month")
+            .nth(1)
+            .unwrap_or_default();
+        assert!(section.contains("`continuation:`"));
+        assert!(section.contains("It is not the ranking"));
+        assert!(section.contains("holding earns 10,000 a month (`match.hold.rival`)"));
+        assert!(section.contains("cutting for good 8,480 (`match.cut.rival`"));
+        let (dir, path) = crate::guide::page_folder();
+        let model = written_model(section, "rival_next_month.yaml").unwrap_or_default();
+        std::fs::write(dir.path().join("rival_next_month.yaml"), &model).unwrap();
+        let mut s = Session::start(&path);
+        let played = answer(
+            &mut s,
+            "forge_game",
+            &json!({"file_path": "rival_next_month.yaml"}),
+        );
+        let tournament = played
+            .as_array()
+            .and_then(|all| all.iter().find(|one| one["kind"] == "tournament"))
+            .cloned()
+            .unwrap_or_default();
+        let against = |plan: &str| {
+            tournament["matches"][plan]["rival"]
+                .as_f64()
+                .unwrap_or_default()
+        };
+        assert_eq!(against("hold").to_bits(), 10_000.0_f64.to_bits());
+        assert!((against("cut") - 8_480.0).abs() < 1e-6, "{tournament}");
+        let even = answer(
+            &mut s,
+            "forge_break_even",
+            &json!({"file_path": "rival_next_month.yaml", "output": "month.cut_for_good_gain",
+                    "vary": "market.stay", "min": 0, "max": 0.99}),
+        );
+        let at = even["solution"].as_f64().unwrap_or_default();
+        assert!((at - 1.0 / 6.0).abs() < 1e-4, "{even}");
     }
 
     /// A session that wrote a game from `price_war.yaml` found the templates
