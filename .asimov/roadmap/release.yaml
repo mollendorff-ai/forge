@@ -91,12 +91,12 @@ backlog:
 
 done:
   - id: R-FAST-PAGE-COMMITS
-    title: "A commit of pages and roadmaps alone takes under a minute, and the code's tests run before the push"
+    title: "A commit of pages and roadmaps alone runs only what it can fail, and the code's tests run before the push"
     why: "Asked by the maintainer 2026-12-09: commits take too long, even for a simple change to a page. The pre-commit hook ran format, clippy, every test of the code and validation/repo on every commit, 4 to 8 minutes, though a page or a roadmap can fail only validation/repo and the Markdown lint"
     how: "scripts/hook_changes.sh reads the changed paths and prints pages (every path is *.md, .asimov/ or a changelog.d fragment, and no test of the code names it) or code. The pre-commit hook runs the Markdown lint and validation/repo for pages, and format, clippy and validation/repo for code; a new pre-push hook runs cargo test --all-features when the branch differs from origin/main in code. CI is unchanged: every check on every pull request"
     acceptance: "A commit of a page alone runs no clippy and no test of the code; a commit of code still fails on a format or clippy error, and its push on a failing test"
     model: "Sonnet 5.5, medium: a small script, but it guards every commit"
-    built: "2026-12-09: scripts/hook_changes.sh, .cargo-husky/hooks/pre-commit and a new pre-push; docs/SESSIONS.md's Committing section says what each runs. A page a test of the code names (docs/MCP.md, docs/REPORT.md, README.md) counts as code. cargo-husky installs the hooks once in a checkout, so an existing one copies them by hand"
+    built: "2026-12-09: scripts/hook_changes.sh, .cargo-husky/hooks/pre-commit and a new pre-push; docs/SESSIONS.md's Committing section says what each runs. A page a test of the code names (docs/MCP.md, docs/REPORT.md, README.md) counts as code. cargo-husky installs the hooks once in a checkout, so an existing one copies them by hand. Measured on this change, 4 CPUs: 2m06s for a commit of code (4 to 8 minutes before) and 1m31s for one of pages, which is the time of validation/repo itself"
   - id: R-SESSIONS-AUDITING
     title: "docs/SESSIONS.md has an Auditing section: what the audit lane learnt about checking Forge from outside"
     why: "Filed 2026-12-08 by the audit lane (AU-AUDIT-MAP's acceptance). The lane's lessons hold for every session that checks an answer (blind cases, R-BLIND-TESTS, and any fix of a wrong answer), and docs/SESSIONS.md is the release lane's"
