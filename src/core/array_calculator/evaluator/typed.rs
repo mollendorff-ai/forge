@@ -323,6 +323,8 @@ mod tests {
             ("SUM(IFS(FALSE, 0, TRUE, flag), 1)", &ctx, 1.0),
             ("SUM(SWITCH(3, flag, 5, TRUE), 1)", &ctx, 2.0),
             ("SUM(SWITCH(3, 1, 5, flag, 6, TRUE), 1)", &ctx, 2.0),
+            // the matched result is the cell: SWITCH hands it on
+            ("SUM(SWITCH(1, 1, flag, TRUE), 1)", &ctx, 1.0),
             ("SUM(SWITCH(2, 1, TRUE, flag), 1)", &ctx, 1.0),
             ("SUM(SWITCH(2, 1, TRUE, 2, flag), 1)", &ctx, 1.0),
         ] {
@@ -447,7 +449,11 @@ mod tests {
             args: vec![name.clone()],
         };
         assert!(is_typed(&called(name.clone()), &ctx));
-        assert!(is_typed(&called(call("ABS")), &ctx));
+        let abs_of_x = Expr::FunctionCall {
+            name: "ABS".to_string(),
+            args: vec![name.clone()],
+        };
+        assert!(is_typed(&called(abs_of_x), &ctx));
         assert!(is_typed(&called(call("LAMBDA")), &ctx));
         let lambda = |params: Vec<Expr>| Expr::FunctionCall {
             name: "LAMBDA".to_string(),
