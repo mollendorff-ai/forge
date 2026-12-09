@@ -75,6 +75,13 @@ backlog:
     acceptance: "git tag --contains 06cfdc5f names a release; its forge gives 2 for =LET(x, TRUE, SUM(x, 1))"
     model: "Sonnet 5.5, low: a release by the book"
 
+  - id: R-SESSIONS-MERGED-BRANCH-PUSH
+    title: "docs/SESSIONS.md says to read a pull request's state before pushing to its branch"
+    kind: "A message"
+    why: "Filed 2026-12-09 by the audit lane. The maintainer sometimes merges a pull request before its CI ends and deletes its branch. A session that then pushes a merge of main to that branch makes the branch again, with only merged history and no pull request: claude/audit-excel-asks-1796840343 came back so after #744 merged, and auto mode refuses its deletion, so the maintainer deletes it"
+    how: "A line under Pull requests in docs/SESSIONS.md: before pushing to a pull request's branch (a merge of main, a fix), read its state (gh api repos/{o}/{r}/pulls/{n} --jq .state, and .merged); once it is closed or merged, the work goes on a new branch from main"
+    acceptance: "The line is in docs/SESSIONS.md"
+    model: "Haiku 5.5, low: one line of a page"
 done:
   - id: R-FAST-PAGE-COMMITS
     title: "A commit of pages and roadmaps alone runs only what it can fail, and the code's tests run before the push"

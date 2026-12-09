@@ -181,9 +181,20 @@ CATALOGUE = {
     "ADDRESS": (TXT, "i:1:1048576 i:1:16384 ?i:1:4 ?c:TRUE|FALSE ?c:\"Data\"|\"My␠Data\""),
     # information
     "ISEVEN": (NUM, "n"), "ISODD": (NUM, "n"),
+    # logical and information (AU-MAP-LOGICAL-INFORMATION): a condition may be
+    # a boolean, a number, text that reads as a boolean or not, or a comparison;
+    # a range may hold empty cells and text; an "any" value is of any kind,
+    # an error included, and a "cell" is one cell of a column (empty or not)
+    "IF": (NUM, "lg n ?n"), "NOT": (NUM, "lg"), "AND": (NUM, "lg ?lg ?lg"), "OR": (NUM, "lg ?lg ?lg"),
+    "XOR": (NUM, "lg lg ?lg ?lg"), "ANDR": (NUM, "lgcol ?lg"), "ORR": (NUM, "lgcol ?lg"), "XORR": (NUM, "lgcol ?lg"),
+    "IFERROR": (NUM, "err n"), "IFNA": (NUM, "err n"), "IFS": (NUM, "lg n ?lg n"), "SWITCH": (NUM, "sw sw n sw n ?n"),
+    "ISNUMBER": (NUM, "any"), "ISTEXT": (NUM, "any"), "ISLOGICAL": (NUM, "any"), "ISERROR": (NUM, "any"), "ISNA": (NUM, "any"),
+    "ISBLANK": (NUM, "cell"), "ISNUMBERC": (NUM, "cell"), "ISTEXTC": (NUM, "cell"), "NC": (NUM, "cell"), "TYPEC": (NUM, "cell"),
+    "N": (NUM, "any"), "TYPE": (NUM, "any"),
 }
 # Formulas whose name is not the function: MATCHT is MATCH of a text pattern
-ALIAS = {"MATCHT": "MATCH"}
+ALIAS = {"MATCHT": "MATCH", "ANDR": "AND", "ORR": "OR", "XORR": "XOR", "ISNUMBERC": "ISNUMBER", "ISTEXTC": "ISTEXT",
+         "NC": "N", "TYPEC": "TYPE"}
 
 def arg(r, kind, cols):
     tab = cols["__table__"]
@@ -207,6 +218,20 @@ def arg(r, kind, cols):
     if kind == "anysorted": return f"{tab}." + r.choice(["s", "sd"])
     if kind == "dcol": return f"{tab}.d"
     if kind == "tcol": return f"{tab}.t"
+    if kind == "lg":
+        return r.choice(["TRUE", "FALSE", "0", "1", "-1", "2", "0.5", "1E-12", "-0.5", '"TRUE"', '"false"', '"x"', '""', '"1"', '" TRUE"',
+                         "1>2", "2>1", "1=1", "NOT(0)", "DATE(2024,1,1)", "1/3", "TRUE()"])
+    if kind == "lgcol": return f"{tab}." + r.choice(["a", "a", "b", "p", "t", "d"])
+    if kind == "err":
+        return r.choice(["1/0", "NA()", "SQRT(-1)", 'VALUE("x")', "0", "1", "-1", "TRUE", "0.5", "LN(0)", "MATCH(99,{1,2},0)", "DATE(2024,1,1)"])
+    if kind == "sw": return r.choice(["1", "2", "3", "0", "TRUE", "-1", "0.5", "1E-12"])
+    if kind == "any":
+        return r.choice(["0", "1", "-1", "0.5", "1E+15", "TRUE", "FALSE", '"x"', '""', '"1"', '" 12 "', '"TRUE"', '"1,5"', '"50%"', '"1E3"',
+                         '"2024-01-15"', '"12:00"', "1/0", "NA()", "SQRT(-1)", "DATE(2024,1,15)", "DATE(1900,1,1)", "TRUE()", "1>2", "TIME(12,0,0)",
+                         'LEFT("abc",0)', 'VALUE("x")', "{1,2}", "LEN(\"\")", "PI()"])
+    if kind in ("cell", "cell2"):
+        c = r.choice(["a", "a", "b", "p", "t", "d", "cf"])
+        return f"INDEX({tab}.{c},{r.randint(1, rows)})"
     if kind == "anycol": return f"{tab}." + r.choice(["a", "t", "d", "p"])
     raise ValueError(kind)
 
