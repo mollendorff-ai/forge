@@ -308,15 +308,24 @@ mod tests {
         /// a date (ADR-060)
         fn close(formula: &str, expected: f64) {
             let got = eval(formula, &model());
-            let number = match &got {
-                Ok(Value::Text(date)) => super::super::super::date_serial(date),
-                Ok(Value::Number(n)) => Some(*n),
-                _ => None,
-            };
             assert!(
-                number.is_some_and(|n| (n - expected).abs() < 1e-9),
+                number_of(got.as_ref().ok()).is_some_and(|n| (n - expected).abs() < 1e-9),
                 "{formula}: {got:?}, expected {expected}"
             );
+        }
+
+        fn number_of(value: Option<&Value>) -> Option<f64> {
+            match value {
+                Some(Value::Text(date)) => super::super::super::date_serial(date),
+                Some(Value::Number(n)) => Some(*n),
+                _ => None,
+            }
+        }
+
+        #[test]
+        fn an_error_or_a_boolean_is_no_number() {
+            assert_eq!(number_of(None), None);
+            assert_eq!(number_of(Some(&Value::Boolean(true))), None);
         }
 
         fn refused(formula: &str) {
