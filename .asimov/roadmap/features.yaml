@@ -139,6 +139,20 @@ backlog:
     how: "With F-TEXT-ORDER-AND-INDEX-ZERO: column 0 of a one-column array is column 1, and row 0 of a one-row constant is row 1"
     acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
+  - id: F-LOGNORMAL-SD-CAP
+    title: "The MC.Lognormal warning also needs an sd under 2, so it no longer suggests a 5.9e12"
+    kind: "A message"
+    why: "Decided by the maintainer 2026-12-09, after F-LOGNORMAL-LOG-PARAMETERS-WARNING (#732): the item's rule warns of MC.Lognormal(12, 5.9), as plausible a value's own mean and sd as a logarithm's, and its suggested conversion is MC.Lognormal(5.894e12, 2.135e20), absurd. A logarithm's sd is rarely over 2 (one sd of 2 is a factor of exp(2) = 7.4)"
+    how: "looks_like_logarithms in src/monte_carlo/warnings.rs adds sd < 2 (a constant with its reason); the case of the rule's edge (19, 9.4) and the blind cases (12, 5.9) and (19.9, 9.9) change to no warning, each with a comment naming this decision, since ADR-090's blind cases change only by the maintainer's word; new edges (19, 1.99) warns and (19, 2) does not; the changelog fragment and the roadmap's built: line say the rule"
+    acceptance: "MC.Lognormal(12, 5.9) and (19.9, 9.9) do not warn; (4.6, 0.47) still does with MC.Lognormal(111.1, 55.24); the edges at sd 2 are tested; the mutants job on the diff has no survivor"
+    model: "Sonnet 5.5, low: one comparison and its tests"
+  - id: F-EXPORT-TEST-CLOCK
+    title: "api::export's test of an inline workbook compares two exports' byte counts, which the clock can make differ by one"
+    kind: "A test that fails by chance"
+    why: "Found 2026-12-09 in the pre-commit hook on main at aac66a83: api::export::tests::inline_content_is_answered_as_a_workbook_in_base64 (src/api/export.rs, near line 191) failed with byte_count 5569 against 5568, and passed three times run again alone. It exports the same model through the REST route and through forge_export and asserts their byte_count equal; rust_xlsxwriter writes the time of writing into docProps/core.xml by default, so an export on either side of a second's change compresses to a size one byte apart"
+    how: "Either the export sets a fixed creation time (rust_xlsxwriter's DocProperties::set_creation_datetime) so the same model gives the same bytes, a property worth having for a workbook a test or a reader compares, or the test compares what does not depend on the clock (scalar_count, the sheets and cells read back). Decide which with the export's other tests; a test that the same model exported twice gives the same bytes holds the first"
+    acceptance: "The test cannot fail by the clock: either two exports of one model are byte for byte equal (tested), or the test no longer compares byte counts of two exports"
+    model: "Sonnet 5.5, low: one test, or one property set and its test"
 done:
   - id: F-STUDIO-VARY-TIE
     title: "Studio's tree card shows a tie region and the values either side of each switch"
