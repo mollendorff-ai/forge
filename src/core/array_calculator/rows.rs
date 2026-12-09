@@ -216,4 +216,281 @@ mod tests {
         assert_eq!(s("true_b"), Some(1.0));
         assert_eq!(s("islogical"), Some(1.0));
     }
+
+    /// Blind cases (ADR-090): written by a fresh agent on another model from
+    /// the roadmap item and Excel's documented rules alone, never this code,
+    /// each figure from Excel's rules or a derivation in its comment, as it
+    /// wrote them. Each case is calculated in a model of its own, so one
+    /// refusal does not hide the others. Six failed on items already filed,
+    /// and are written word for word in their acceptance (the maintainer's
+    /// decision, 2026-12-09): A23 (`SUMPRODUCT(LEN(d.q))` 10, Forge 18) is
+    /// E-TEXT-FUNCTIONS-OF-AN-ARRAY's; F1, F2, G1, G2 and G4 (numeric text in
+    /// a range read as a number) are E-RANGE-NUMERIC-TEXT's.
+    mod blind {
+        use crate::core::array_calculator::ArrayCalculator;
+
+        /// The figure of `formula` as the scalar `s.x` of `model`, or `None`
+        /// when the model does not calculate
+        fn figure(model: &str, formula: &str) -> Option<f64> {
+            let text = format!("{model}s:\n  x: {{formula: '{formula}'}}\n");
+            crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+                .ok()
+                .and_then(|model| ArrayCalculator::new(model).calculate_all().ok())
+                .and_then(|model| model.scalars.get("s.x").and_then(|s| s.value))
+        }
+
+        /// The cases whose figure is not the one expected (to 1E-9)
+        fn wrong(model: &str, cases: &[(&str, &str, f64)]) -> Vec<String> {
+            cases
+                .iter()
+                .filter_map(|(name, formula, expected)| {
+                    let got = figure(model, formula);
+                    (!got.is_some_and(|n| (n - expected).abs() < 1e-9))
+                        .then(|| format!("{name}: {formula} gave {got:?}, expected {expected}"))
+                })
+                .collect()
+        }
+
+        #[test]
+        fn a_case_that_does_not_calculate_or_differs_is_reported() {
+            let model = "_forge_version: \"5.3.0\"\nd:\n  n: [1]\n";
+            assert_eq!(
+                wrong(
+                    model,
+                    &[
+                        ("one", "=SUM(d.n)", 1.0),
+                        ("two", "=SUM(d.n)", 2.0),
+                        ("bad", "=1 +", 0.0)
+                    ]
+                ),
+                [
+                    "two: =SUM(d.n) gave Some(1.0), expected 2".to_string(),
+                    "bad: =1 + gave None, expected 0".to_string(),
+                ]
+            );
+        }
+
+        /// Model A: big, 0, 1, 2 (the empty n of row 2 gives 0)
+        #[test]
+        fn a_text_first_column_with_an_empty_input() {
+            let model = "_forge_version: \"5.3.0\"\nd:\n  n: [4, null, 1, 2]\n  m: '=IF(n > 3, \"big\", n)'\n  p: '=IFERROR(m * 2, -1)'\n  q: '=m & \"x\"'\n  r: '=IF(ISNUMBER(m), m + 1, 0)'\n";
+            let cases = [
+                // text ignored: 0 + 1 + 2
+                ("A1", "=SUM(d.m)", 3.0),
+                // the numbers 0, 1 and 2
+                ("A2", "=COUNT(d.m)", 3.0),
+                // all four cells are not empty
+                ("A3", "=COUNTA(d.m)", 4.0),
+                // the 0 from the empty reference is not blank
+                ("A4", "=COUNTBLANK(d.m)", 0.0),
+                // 3 / 3
+                ("A5", "=AVERAGE(d.m)", 1.0),
+                // the 0 is a number and text is ignored
+                ("A6", "=MIN(d.m)", 0.0),
+                ("A7", "=MAX(d.m)", 2.0),
+                // the text entry counts as 0
+                ("A8", "=SUMPRODUCT(d.m)", 3.0),
+                ("A9", "=MATCH(2,d.m,0)", 4.0),
+                ("A10", "=MATCH(\"big\",d.m,0)", 1.0),
+                // the empty-reference 0 is a real 0
+                ("A11", "=MATCH(0,d.m,0)", 2.0),
+                ("A12", "=IF(ISTEXT(INDEX(d.m,1)),1,0)", 1.0),
+                ("A13", "=IF(ISNUMBER(INDEX(d.m,2)),1,0)", 1.0),
+                // a formula cell giving 0 is not blank
+                ("A14", "=IF(ISBLANK(INDEX(d.m,2)),1,0)", 0.0),
+                // no cell is empty or ""
+                ("A15", "=COUNTIF(d.m,\"\")", 0.0),
+                ("A16", "=COUNTIF(d.m,1)", 1.0),
+                // 1 and 2: text is not met by a number's criterion, 0 is not > 0
+                ("A17", "=COUNTIF(d.m,\">0\")", 2.0),
+                ("A18", "=COUNTIF(d.m,0)", 1.0),
+                ("A19", "=COUNTIF(d.m,\"big\")", 1.0),
+                // 1 + 2
+                ("A20", "=SUMIF(d.m,\">0\")", 3.0),
+                // row 1 matches, and n there is 4
+                ("A21", "=SUMIF(d.m,\"big\",d.n)", 4.0),
+                // p is -1 (the text gives #VALUE!), 0, 2, 4
+                ("A22", "=SUM(d.p)", 5.0),
+                // r is 0, 1, 2, 3
+                ("A24", "=SUM(d.r)", 6.0),
+                // INDEX gives the number 1
+                ("A25", "=INDEX(d.m,3)+1", 2.0),
+                ("A26", "=MATCH(1,d.m,0)", 3.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model B: 10, two, 30, 40
+        #[test]
+        fn a_number_first_column_then_text() {
+            let model = "_forge_version: \"5.3.0\"\nd:\n  n: [1, 2, 3, 4]\n  m: '=IF(n = 2, \"two\", n * 10)'\n";
+            let cases = [
+                // 10 + 30 + 40
+                ("B1", "=SUM(d.m)", 80.0),
+                ("B2", "=COUNT(d.m)", 3.0),
+                ("B3", "=COUNTA(d.m)", 4.0),
+                // 80 / 3
+                ("B4", "=ROUND(AVERAGE(d.m), 4)", 26.6667),
+                ("B5", "=MAX(d.m)", 40.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model C: TRUE, 5, 6; r is 2, 6, 7
+        #[test]
+        fn a_true_first_column_then_numbers() {
+            let model = "_forge_version: \"5.3.0\"\nd:\n  n: [1, 5, 6]\n  m: '=IF(n = 1, TRUE, n)'\n  r: '=m + 1'\n";
+            let cases = [
+                // a logical value in a range is ignored: 5 + 6
+                ("C1", "=SUM(d.m)", 11.0),
+                ("C2", "=COUNT(d.m)", 2.0),
+                ("C3", "=COUNTA(d.m)", 3.0),
+                // (5 + 6) / 2
+                ("C4", "=AVERAGE(d.m)", 5.5),
+                ("C5", "=MIN(d.m)", 5.0),
+                // a value that is not a number is 0 (unsure, low)
+                ("C6", "=SUMPRODUCT(d.m)", 11.0),
+                ("C7", "=COUNTIF(d.m,TRUE)", 1.0),
+                // TRUE does not meet the number 1 (unsure, low)
+                ("C8", "=COUNTIF(d.m,1)", 0.0),
+                ("C9", "=MATCH(TRUE,d.m,0)", 1.0),
+                // MATCH does not take TRUE for 1: #N/A
+                ("C10", "=IFERROR(MATCH(1,d.m,0),-1)", -1.0),
+                ("C11", "=MATCH(5,d.m,0)", 2.0),
+                ("C12", "=IF(ISLOGICAL(INDEX(d.m,1)),1,0)", 1.0),
+                // TRUE + 1 = 2: 2 + 6 + 7
+                ("C13", "=SUM(d.r)", 15.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model D: FALSE, 1, 2
+        #[test]
+        fn false_is_not_zero() {
+            let model =
+                "_forge_version: \"5.3.0\"\nd:\n  n: [0, 1, 2]\n  m: '=IF(n = 0, FALSE, n)'\n";
+            let cases = [
+                ("D1", "=SUM(d.m)", 3.0),
+                ("D2", "=COUNT(d.m)", 2.0),
+                // FALSE is not the number 0 for COUNTIF (unsure, low)
+                ("D3", "=COUNTIF(d.m,0)", 0.0),
+                ("D4", "=COUNTIF(d.m,FALSE)", 1.0),
+                ("D5", "=IF(ISLOGICAL(INDEX(d.m,1)),1,0)", 1.0),
+                ("D6", "=IF(ISNUMBER(INDEX(d.m,1)),1,0)", 0.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model E: "", 0, 3 (row 2 reads the empty n)
+        #[test]
+        fn an_empty_text_result() {
+            let model =
+                "_forge_version: \"5.3.0\"\nd:\n  n: [1, null, 3]\n  m: '=IF(n = 1, \"\", n)'\n";
+            let cases = [
+                ("E1", "=SUM(d.m)", 3.0),
+                ("E2", "=COUNT(d.m)", 2.0),
+                // a "" result is not empty
+                ("E3", "=COUNTA(d.m)", 3.0),
+                // COUNTBLANK counts the "" and not the 0
+                ("E4", "=COUNTBLANK(d.m)", 1.0),
+                // the criterion "" meets the "" cell (unsure, low)
+                ("E5", "=COUNTIF(d.m,\"\")", 1.0),
+                // a formula cell is never ISBLANK
+                ("E6", "=IF(ISBLANK(INDEX(d.m,1)),1,0)", 0.0),
+                ("E7", "=IF(ISTEXT(INDEX(d.m,1)),1,0)", 1.0),
+                ("E8", "=LEN(INDEX(d.m,1))", 0.0),
+                // a reference to an empty cell gives 0
+                ("E9", "=IF(ISNUMBER(INDEX(d.m,2)),1,0)", 1.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model F: "1", "2", "3", all text; r is 2, 3, 4
+        #[test]
+        fn a_column_of_text_that_reads_as_numbers() {
+            let model = "_forge_version: \"5.3.0\"\nd:\n  n: [1, 2, 3]\n  m: '=TEXT(n, \"0\")'\n  r: '=m + 1'\n";
+            let cases = [
+                ("F3", "=COUNTA(d.m)", 3.0),
+                ("F4", "=SUMPRODUCT(d.m)", 0.0),
+                // -- turns "1", "2", "3" into 1 + 2 + 3
+                ("F5", "=SUMPRODUCT(--(d.m))", 6.0),
+                ("F6", "=IF(ISTEXT(INDEX(d.m,1)),1,0)", 1.0),
+                // MATCH(1, ...) does not equal "1": #N/A
+                ("F7", "=IFERROR(MATCH(1,d.m,0),-1)", -1.0),
+                ("F8", "=MATCH(\"2\",d.m,0)", 2.0),
+                // "1" + 1 = 2, then 3 and 4
+                ("F9", "=SUM(d.r)", 9.0),
+                // unsure: COUNTIF reads "1" as the number 1
+                ("F10", "=COUNTIF(d.m,1)", 1.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model G: "010", 5, 7
+        #[test]
+        fn text_that_looks_like_a_number_beside_numbers() {
+            let model =
+                "_forge_version: \"5.3.0\"\nd:\n  n: [3, 5, 7]\n  m: '=IF(n = 3, \"010\", n)'\n";
+            let cases = [
+                ("G3", "=COUNTA(d.m)", 3.0),
+                // the text keeps its kind
+                ("G5", "=IF(ISNUMBER(INDEX(d.m,1)),1,0)", 0.0),
+                // "010" has 3 characters; the number 10 would give 2
+                ("G6", "=LEN(INDEX(d.m,1))", 3.0),
+                ("G7", "=MATCH(\"010\",d.m,0)", 1.0),
+                // "010" + 5 = 10 + 5
+                ("G8", "=INDEX(d.m,1)+INDEX(d.m,2)", 15.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model H: neg, 0, 3
+        #[test]
+        fn negatives_and_zero() {
+            let model =
+                "_forge_version: \"5.3.0\"\nd:\n  n: [-2, 0, 3]\n  m: '=IF(n < 0, \"neg\", n)'\n";
+            let cases = [
+                ("H1", "=SUM(d.m)", 3.0),
+                // the text is ignored, so 0, not -2
+                ("H2", "=MIN(d.m)", 0.0),
+                ("H3", "=COUNTIF(d.m,\">0\")", 1.0),
+                // "neg" is not met by a number's comparison
+                ("H4", "=COUNTIF(d.m,\"<0\")", 0.0),
+                ("H5", "=COUNTIF(d.m,\"<=0\")", 1.0),
+                ("H6", "=COUNTIF(d.m,\"neg\")", 1.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model I: one row, big
+        #[test]
+        fn a_single_row_of_text() {
+            let model = "_forge_version: \"5.3.0\"\nd:\n  n: [5]\n  m: '=IF(n > 3, \"big\", n)'\n";
+            let cases = [
+                ("I1", "=COUNTA(d.m)", 1.0),
+                ("I2", "=COUNT(d.m)", 0.0),
+                ("I3", "=SUM(d.m)", 0.0),
+                // MAX of a range with no number is 0
+                ("I4", "=MAX(d.m)", 0.0),
+                // AVERAGE gives #DIV/0!
+                ("I5", "=IFERROR(AVERAGE(d.m),-1)", -1.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
+        /// Model J: every input empty; m and k are 0, 0
+        #[test]
+        fn every_input_empty() {
+            let model = "_forge_version: \"5.3.0\"\nd:\n  n: [null, null]\n  m: '=n'\n  k: '=IF(n > 3, \"big\", n)'\n";
+            let cases = [
+                ("J1", "=COUNT(d.m)", 2.0),
+                ("J2", "=SUM(d.m)", 0.0),
+                // a formula's result is never blank, and 0 is not ""
+                ("J3", "=COUNTBLANK(d.m)", 0.0),
+                ("J4", "=IF(ISBLANK(INDEX(d.m,1)),1,0)", 0.0),
+                ("J5", "=COUNTIF(d.k,0)", 2.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+    }
 }

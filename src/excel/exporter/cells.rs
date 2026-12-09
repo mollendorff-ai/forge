@@ -232,13 +232,27 @@ impl ExcelExporter {
                     worksheet.write_boolean(row, col, value).expect(CHECKED);
                 }
             },
-            // Each row as the kind of value it holds (E-MIXED-FORMULA-COLUMN)
+            // Each row as the kind of value it holds (E-MIXED-FORMULA-COLUMN),
+            // a date Excel can hold as a date, as a column of dates writes it
             ColumnValue::Mixed(cells) => match cells.get(index) {
                 Some(CellValue::Number(value)) => number(worksheet, *value),
-                Some(CellValue::Text(value)) => {
-                    worksheet
-                        .write_string(row, col, value)
-                        .map_err(|e| ForgeError::Export(format!("Failed to write text: {e}")))?;
+                Some(CellValue::Text(value)) => match excel_serial(value) {
+                    Some(serial) => {
+                        let date_format = Self::date_format();
+                        worksheet
+                            .write_number_with_format(
+                                row,
+                                col,
+                                serial,
+                                format.unwrap_or(&date_format),
+                            )
+                            .expect(CHECKED);
+                    },
+                    None => {
+                        worksheet.write_string(row, col, value).map_err(|e| {
+                            ForgeError::Export(format!("Failed to write text: {e}"))
+                        })?;
+                    },
                 },
                 Some(CellValue::Boolean(value)) => {
                     worksheet.write_boolean(row, col, *value).expect(CHECKED);
