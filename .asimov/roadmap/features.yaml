@@ -166,6 +166,12 @@ backlog:
     model: "Sonnet 5.5, medium: a float comparison on a grid; the test's figures from a hand derivation"
 
 done:
+  - id: F-LOGNORMAL-WARNINGS-MUTANTS
+    title: "The warnings fields and their printing, measured by mutants"
+    why: "Found 2026-12-10 at handoff: #732 (MC.Lognormal warns when its arguments look like a logarithm's mean and sd) merged 2026-12-09 while its Mutants on the diff job never finished, so the lines it added to src/cli/commands/results.rs, src/cli/commands/simulate/print.rs, src/cli/commands/validate/report.rs and src/monte_carlo/engine.rs were never measured; src/monte_carlo/warnings.rs was, in F-LOGNORMAL-SD-CAP's run"
+    acceptance: "Every mutant of #732's lines in the four files is caught"
+    model: "Sonnet 5.5, low: a measurement, and a hand-worked test for any survivor"
+    built: "2026-12-10. scripts/mutants_on_diff.sh with MUTANTS_DIFF set to a patch of the 22 lines git blame gives to #732's two commits in the four files, on main at 3a7aad47: 11 mutants, 4 caught, 6 unviable, 1 missed in both stages (print.rs:27, delete ! in print_simulation_results: a run with no warnings printed a blank line above its heading, and one with warnings none below them). warnings_come_first_and_a_report_without_them_starts_at_its_heading (src/cli/commands/simulate/print.rs) holds the layout worked by hand, with and without warnings, and kills it"
   - id: F-AUDIT-ASSUMPTIONS
     title: "forge audit lists the inputs a model never says where they came from, and says when a model has no expect:"
     why: "Found 2026-12-07 by a session that wrote two models of its own (a rescue plan and a game) and had to label every invented input by hand: inputs take source:, notes: and validation_status: (VALIDATED, PROJECTED, ESTIMATED), and a file can pin its results with expect: (ADR-074), but nothing shows an agent or a reader which inputs have no source, nor that a model has nothing pinned. The numbers an agent invents are the model's biggest uncertainty (the session's decision ranked which guess mattered: the rival's kind, worth 4,750 a year, and the others 0)"

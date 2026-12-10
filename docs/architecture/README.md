@@ -113,7 +113,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-005](ADR-005-NO-LSP.md) | No Language Server Protocol (LSP) | Accepted |
 | [ADR-006](ADR-006-COVERAGE-EXCLUSIONS.md) | Coverage Exclusions | Superseded (2026-11-22): no coverage exclusions remain |
 | [ADR-007](ADR-007-E2E-GNUMERIC-VALIDATION.md) | E2E Validation via Gnumeric | Accepted |
-| [ADR-008](ADR-008-FPA-NATIVE-FUNCTIONS.md) | FP&A-Native Functions | Accepted |
+| [ADR-008](ADR-008-FPA-NATIVE-FUNCTIONS.md) | FP&A-Native Functions | Accepted; addendum of 2026-12-10: the functions as built (VARIANCE_STATUS 1, 0, -1 within a 1% band; VARIANCE_PCT on \|budget\|) |
 | [ADR-009](ADR-009-YAML-FOR-AI-EFFICIENCY.md) | YAML for AI Token Efficiency | Accepted |
 | [ADR-010](ADR-010-GIT-NATIVE-FINANCIAL-MODELING.md) | Git-Native Financial Modeling | Accepted |
 | [ADR-011](ADR-011-XLFORMULA-EQUIVALENCE.md) | xlformula_engine Functional Equivalence Testing | Superseded |
@@ -141,7 +141,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-037](ADR-037-EXTERNAL-VALIDATION-ENGINES.md) | External Validation Engines | Accepted |
 | [ADR-038](ADR-038-EDGE-CASE-DISCOVERY.md) | Edge Case Discovery | Accepted |
 | [ADR-039](ADR-039-STATISTICAL-VALIDATION.md) | Statistical Validation | Accepted |
-| [ADR-040](ADR-040-FINANCIAL-ANALYTICS-VALIDATION.md) | Financial Analytics Validation | Accepted |
+| [ADR-040](ADR-040-FINANCIAL-ANALYTICS-VALIDATION.md) | Financial Analytics Validation | Accepted; addendum of 2026-12-10: VARIANCE_PCT and VARIANCE_STATUS as built, on the budget's size |
 | [ADR-041](ADR-041-AUTO-GENERATED-EXPECTED.md) | Auto-Generated Expected Values | Superseded by ADR-057 and ADR-062 (2026-11-23); its design was not built |
 | [ADR-042](ADR-042-FUZZING-STRATEGY.md) | Property-Based Fuzzing Strategy | Superseded by ADR-062 and the property tests (2026-11-22); its design was not built |
 | [ADR-043](ADR-043-REGRESSION-DETECTION.md) | Regression Detection Strategy | Superseded by ADR-057 (2026-11-23); its design was not built |
