@@ -81,6 +81,18 @@ mod tests {
                 CellValue::Boolean(true),
             ]))
         );
+        // A one-value array of text or a logical value is that value, as a
+        // cell holding ={"a"} or ={TRUE} shows a and TRUE in Excel
+        assert_eq!(
+            column_from(&[
+                Value::Array(Arc::new(vec![t("a")])),
+                Value::Array(Arc::new(vec![Value::Boolean(true)])),
+            ]),
+            Ok(ColumnValue::Mixed(vec![
+                CellValue::Text("a".to_string()),
+                CellValue::Boolean(true),
+            ]))
+        );
         assert_eq!(column_from(&[]), Ok(ColumnValue::Number(Vec::new())));
         assert_eq!(
             column_from(&[n(1.0), Value::Array(Arc::new(vec![n(1.0), n(2.0)]))]),
