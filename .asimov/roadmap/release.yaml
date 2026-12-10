@@ -75,6 +75,7 @@ backlog:
     acceptance: "git tag --contains 06cfdc5f names a release; its forge gives 2 for =LET(x, TRUE, SUM(x, 1))"
     model: "Sonnet 5.5, low: a release by the book"
 
+done:
   - id: R-SESSIONS-MERGED-BRANCH-PUSH
     title: "docs/SESSIONS.md says to read a pull request's state before pushing to its branch"
     kind: "A message"
@@ -82,7 +83,7 @@ backlog:
     how: "A line under Pull requests in docs/SESSIONS.md: before pushing to a pull request's branch (a merge of main, a fix), read its state (gh api repos/{o}/{r}/pulls/{n} --jq .state, and .merged); once it is closed or merged, the work goes on a new branch from main"
     acceptance: "The line is in docs/SESSIONS.md"
     model: "Haiku 5.5, low: one line of a page"
-done:
+    built: "2026-12-10: the line is in docs/SESSIONS.md, under Pull requests, before the one on a merged pull request's next branch"
   - id: R-FAST-PAGE-COMMITS
     title: "A commit of pages and roadmaps alone runs only what it can fail, and the code's tests run before the push"
     why: "Asked by the maintainer 2026-12-09: commits take too long, even for a simple change to a page. The pre-commit hook ran format, clippy, every test of the code and validation/repo on every commit, 4 to 8 minutes, though a page or a roadmap can fail only validation/repo and the Markdown lint"
