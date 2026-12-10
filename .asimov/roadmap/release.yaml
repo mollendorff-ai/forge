@@ -45,6 +45,29 @@ backlog:
     acceptance: "docs/SESSIONS.md holds the merge rule and the loop cap; a session can show from the job runs and git which earlier head's passing run counts; ADR-090's addendum is merged first or with it"
     model: "Sonnet 5.5, medium: a check of which heads a run covers, then two bullets"
 
+  - id: R-MUTANTS-STAGE-TWO-COST
+    title: "Stage two of the mutants job does not spend most of its time on survivors that a sibling module's tests catch"
+    kind: "A message"
+    why: "Measured 2026-12-10 on #761's head 8ecd745e (CI run 48486832715): Mutants on the diff took 53.5 minutes (06:22:49 to 07:16:22), above R-MUTANTS-TESTS-BY-FOLDER's 30. Shards 0 and 1 took 13 minutes with no survivor; shard 3 took 29 (13 in stage one, 16 for 4 survivors); shard 2 took 53 (15 in stage one, then 37 for 10 survivors). All 14 survivors were caught in stage two, so each was a false survivor of stage one's filter: the module's own tests do not call the function, its callers' tests do. Shard 2's were src/cli/commands/shown.rs's format_number (5 mutants; called from cli::commands::audit and prediction::scenarios) and src/excel/exporter/layout.rs's column_types (5; called from excel::exporter). Stage two runs one survivor at a time against the whole suite (-j 1, so its fixed 600 s timeout is not met by a slow build), about 3.7 minutes each: a build of about a minute and the suite"
+    how: "Add a middle stage between the two: each survivor of stage one against the tests of its file's top folder under src/ (src/cli/commands/shown.rs runs cli, src/excel/exporter/layout.rs runs excel), as stage one does, with --lib and -j 2. Only its survivors reach the whole suite. Check on #761's diff, or the shard 2 mutants above, that the middle stage catches the 10 and that #722's vary.rs:353:24 still reaches stage two and fails the job. Not -j 2 in stage two alone: a timeout counts as caught, so a slow build under contention could pass a real survivor"
+    acceptance: "#761's diff (src/types.rs plus files in folders) runs Mutants on the diff in under 30 minutes, measured once in CI; a known survivor still fails the job"
+    model: "Sonnet 5.5, medium: a script change with a trial against known survivors"
+
+  - id: R-WINDOWS-INSTALL-UNZIP
+    title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
+    why: "Found 2026-12-10 by the features lane on #765 (head ceae29b2, run 48570728699): the Install workflow's cargo binstall (windows-latest) fails at its step Install cargo-binstall, twice (the run and its one re-run), before anything of the pull request runs. taiki-e/install-action@fe3acb53 says 'this action requires unzip to install cargo-binstall', then 'main.sh: line 219: unzip: command not found', on runner image windows-2025-vs2026, version 20261207. The same job passed on #765's earlier heads the day before, so every pull request that is not pages alone now fails it"
+    how: "Give the step an unzip, or take cargo-binstall another way on Windows: for example a step before it, on Windows only, that puts Git for Windows' usr/bin (which has unzip) or a choco-installed unzip on the PATH; or a newer pin of taiki-e/install-action if it no longer needs unzip there. Check the job on a pull request, on windows-latest, before merging"
+    acceptance: "cargo binstall (windows-latest) passes on a pull request's head on the current windows-latest image"
+    model: "Sonnet 5.5, low: one workflow step, checked by a run"
+    seen: "2026-12-10 by the release lane: on #773 (head c5bb8df9, run 48571533101) the same step failed another way, install-action's 'installation failed due to bash startup failure' (actions/partner-runner-images#169), and passed on its one re-run; the same job passed in v10.0.0-rc.49's Release run (48577732981). The failure may depend on which windows-latest image a job gets"
+
+  - id: R-SESSIONS-LIBREOFFICE-TYPED-TEXT
+    title: "docs/SESSIONS.md: LibreOffice 26.2 is no judge of Excel's typed-argument rules, and generate.py --work leaves a folder"
+    why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE for rc.48, E-LET-NAME-TYPED's cases): LibreOffice 26.2 refuses any typed text (SUM(\"5\", 1) is #VALUE!, Excel 6) and reads a column's or an array constant's logical values as numbers (Excel leaves them out), so 14 cases of Excel's SUM page disagreed with it alone. And generate.py --work <dir> writes an untracked folder that a later git add takes in"
+    how: "Two lines in docs/SESSIONS.md: under Auditing, Judges that are wrong, the LibreOffice rule; under Committing or Tools, that generate.py's --work goes in the ignored validation/sweep/work/ or the scratchpad"
+    acceptance: "docs/SESSIONS.md holds both lines"
+    model: "Sonnet 5.5, low: two lines"
+done:
   - id: R-RELEASE-MIXED-FORMULA-COLUMN
     title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"
     kind: "A release"
@@ -52,6 +75,7 @@ backlog:
     how: "The next rc by docs/MAINTAINING.md once the engine lane's pull request has merged and main's run on it is green; changelog.d/20261209_engine_mixed_formula_column.md is its entry"
     acceptance: "git tag --contains <the merge> names a release; its forge prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}"
     model: "Sonnet 5.5, low: a release by the book"
+    built: "2026-12-10: 10.0.0-rc.49 (#773, merge 902d0b5d). git tag --contains 253c1b1f names v10.0.0-rc.49; its released forge (x86_64 Linux musl archive, checked against checksums.txt) prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'} at _forge_version 5.3.0. Release run 48577732981: Create Release failed once on a GitHub API Server Error fetching the release for the tag, and passed on its re-run; the page has the five archives, checksums.txt, forge.cdx.json, forge.intoto.jsonl and six .sigstore bundles; crates.io and Formula/forge.rb name 10.0.0-rc.49; the MCP Registry and Studio jobs passed. Install check: four of five passed; cargo binstall (macos-latest) got no runner, twice ('not acquired by Runner of type hosted', E-INSTALL-MACOS-QUEUE), and brew install on macOS passed"
   - id: R-MUTANTS-TESTS-BY-FOLDER
     title: "The mutants job runs each mutant against its own folder's tests, so one file at the top of src/ does not send every mutant against the whole suite"
     kind: "A message"
@@ -60,13 +84,7 @@ backlog:
     acceptance: "#761's diff (or one like it: src/types.rs plus files in folders) runs in under 30 minutes, src/types.rs's mutants against every test and the others against their folders'; a known survivor in a folder still fails the job"
     model: "Sonnet 5.5, medium: a script and its test; the risk is a filter that tests too little, so check it against a known survivor"
     progress: "2026-12-10: built in #766 (R-MUTANTS-LARGE-DIFF): stage one runs each changed file's own module, so src/types.rs is the filter types and no longer clears the others; only lib.rs and main.rs run every test. A known survivor still fails the job: #722's vary.rs:353:24 failed it on #766's trial, through stage two. #761's patch does not apply to #766's tree. Left: #761's own run, once it merges main in, measured against 30 minutes"
-  - id: R-WINDOWS-INSTALL-UNZIP
-    title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
-    why: "Found 2026-12-10 by the features lane on #765 (head ceae29b2, run 48570728699): the Install workflow's cargo binstall (windows-latest) fails at its step Install cargo-binstall, twice (the run and its one re-run), before anything of the pull request runs. taiki-e/install-action@fe3acb53 says 'this action requires unzip to install cargo-binstall', then 'main.sh: line 219: unzip: command not found', on runner image windows-2025-vs2026, version 20261207. The same job passed on #765's earlier heads the day before, so every pull request that is not pages alone now fails it"
-    how: "Give the step an unzip, or take cargo-binstall another way on Windows: for example a step before it, on Windows only, that puts Git for Windows' usr/bin (which has unzip) or a choco-installed unzip on the PATH; or a newer pin of taiki-e/install-action if it no longer needs unzip there. Check the job on a pull request, on windows-latest, before merging"
-    acceptance: "cargo binstall (windows-latest) passes on a pull request's head on the current windows-latest image"
-    model: "Sonnet 5.5, low: one workflow step, checked by a run"
-done:
+    built: "2026-12-10: #766 made stage one run each changed file's own module, so src/types.rs no longer sends every mutant against the whole suite. Measured on #761's head 8ecd745e: 78 mutants in 4 shards, Mutants on the diff 53.5 minutes (Mutants to try 21 s; shards 0, 1 and 3 took 13, 13 and 29 minutes; shard 2 took 53). The 30 minute acceptance is not met: stage one now takes 13 to 15 minutes a shard, and the rest is stage two running 14 false survivors one at a time against the whole suite, filed as R-MUTANTS-STAGE-TWO-COST. #722's 78 mutants on the final script took 15 minutes 20 seconds"
   - id: R-MUTANTS-LARGE-DIFF
     title: "The Mutants on the diff job finishes on a pull request that adds a large file to src/"
     why: "Found 2026-12-09 (R-MUTANTS-ON-DIFF's measures): #722 added 913 lines to src/decision_trees/vary.rs and changed src/cli/args.rs; its job (147949799159) ran 2h35m and failed with 'The hosted runner lost communication with the server', so it measured nothing and caught nothing. The maintainer merged the pull request while it ran. Pull requests of 1 to 9 files of usual size took 13 to 36 minutes"
