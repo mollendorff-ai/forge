@@ -7,7 +7,7 @@
 # and the equivalent mutants with their reasons, are in .cargo/mutants.toml.
 #
 # Two stages, as the audit lane measured them (AU-MUTANTS-FIRST-MODULE):
-# first each mutant against the tests of the folders the change touches
+# first each mutant against the tests of the files the change touches
 # (about 30 s a mutant), then only the survivors against the whole suite
 # (about 3 minutes a mutant). A timeout is a loop that never ends: caught.
 #
@@ -46,17 +46,25 @@ if [ ! -s "$out/diff.patch" ]; then
   exit 0
 fi
 
-# The tests of each folder the change touches, as a module path: the tests
-# of src/a/b/c.rs are named a::b::...; a file at the top of src/ (lib.rs,
-# main.rs) is everyone's, so the first stage then runs every test
+# The tests of each file the change touches, as its module path: every test
+# is inline in the file it tests (AGENTS.md), so the tests of src/a/b/c.rs
+# are named a::b::c::tests::..., and those of src/a/b/mod.rs a::b::tests::...
+# Stage two runs a survivor against every test, so a mutant only another
+# module's test catches is still caught there (R-MUTANTS-LARGE-DIFF: the
+# folder's tests cost #722 about 2.5 minutes a mutant). lib.rs and main.rs
+# are everyone's, so the first stage then runs every test
 filters=()
 for file in $(sed -n 's#^+++ [^/]*/\(src/.*\.rs\)$#\1#p' "$out/diff.patch"); do
-  dir="$(dirname "${file#src/}")"
-  if [ "$dir" = "." ]; then
+  module="${file#src/}"
+  module="${module%.rs}"
+  # a/b/mod.rs is a::b, whose name would take in the whole folder: its own
+  # tests are a::b::tests
+  case "$module" in */mod) module="${module%/mod}/tests" ;; esac
+  if [ "$module" = lib ] || [ "$module" = main ]; then
     filters=()
     break
   fi
-  filters+=("${dir//\//::}")
+  filters+=("${module//\//::}")
 done
 mapfile -t filters < <(printf '%s\n' "${filters[@]}" | sed '/^$/d' | sort -u)
 
