@@ -58,7 +58,7 @@ backlog:
     how: "A first job in ci.yml runs scripts/hook_changes.sh on the pull request's changed paths and gives its answer as an output; the heavy jobs carry if: on it. A job that is skipped concludes skipped, which the merge rule in docs/SESSIONS.md already counts as green. Never a paths filter on the workflow: a pull request that starts no run looks like one whose run is lost. Pushes to main keep every job. Try it on a pull request of a page alone and on one of code, and read each job's conclusion"
     acceptance: "A pull request of a roadmap alone is green in under ten minutes with the heavy jobs skipped; one that changes src/ runs every job, measured once each"
     model: "Opus 5.5, medium: a wrong condition skips a check in silence"
-    progress: "2026-12-09: built. ci.yml's first job, changes (What the change holds), runs scripts/hook_changes.sh on git diff origin/<base>...HEAD and outputs pages or code (anything else is code; a push to main is code); test, lint, msrv, core-browser, forge-wasm, mcp-smoke, coverage and mutants need it and run unless it says pages; build, repo-checks and vscode always run (the extension's test reads every YAML file, roadmaps included). scripts/hook_changes.sh now counts only Markdown at the top or under docs/ as a page: tests walk examples/, skills/ and studio/. Left: the two measures of the acceptance"
+    progress: "2026-12-09: built. ci.yml's first job, changes (What the change holds), runs scripts/hook_changes.sh on git diff origin/<base>...HEAD and outputs pages or code (anything else is code; a push to main is code); test, lint, msrv, core-browser, forge-wasm, mcp-smoke, coverage and mutants need it and run unless it says pages; build, repo-checks and vscode always run (the extension's test reads every YAML file, roadmaps included). scripts/hook_changes.sh now counts only Markdown at the top or under docs/ as a page: tests walk examples/, skills/ and studio/. Left: the two measures of the acceptance. 2026-12-09, measured: #743 itself (ci.yml and a script) ran every job, 15 green and the two placeholder rows skipped, in 12 minutes; #757 (src/) ran every job. #756 (validation/sweep/*.py and roadmaps, so code) was read as pages and its tests, coverage and mutants were skipped: the maintainer merged it at 21:10:33, the changes job ran at 21:14 and diffed origin/main...HEAD, which was empty once main held the pull request, and an empty list counted as pages. The mutants job's diff against origin/main had the same flaw. Fixed: both diff the merge commit against its first parent (HEAD^1), which does not move, and an empty list is code. Left: the next pull request of pages alone, green in under ten minutes with the heavy jobs skipped"
 
   - id: R-LANES-IN-FLIGHT
     title: "A session sees what the other lanes have in flight, and the release lane can ask them to hold merges"
@@ -75,6 +75,7 @@ backlog:
     acceptance: "git tag --contains 06cfdc5f names a release; its forge gives 2 for =LET(x, TRUE, SUM(x, 1))"
     model: "Sonnet 5.5, low: a release by the book"
 
+done:
   - id: R-SESSIONS-MERGED-BRANCH-PUSH
     title: "docs/SESSIONS.md says to read a pull request's state before pushing to its branch"
     kind: "A message"
@@ -82,7 +83,7 @@ backlog:
     how: "A line under Pull requests in docs/SESSIONS.md: before pushing to a pull request's branch (a merge of main, a fix), read its state (gh api repos/{o}/{r}/pulls/{n} --jq .state, and .merged); once it is closed or merged, the work goes on a new branch from main"
     acceptance: "The line is in docs/SESSIONS.md"
     model: "Haiku 5.5, low: one line of a page"
-done:
+    built: "2026-12-10: the line is in docs/SESSIONS.md, under Pull requests, before the one on a merged pull request's next branch"
   - id: R-FAST-PAGE-COMMITS
     title: "A commit of pages and roadmaps alone runs only what it can fail, and the code's tests run before the push"
     why: "Asked by the maintainer 2026-12-09: commits take too long, even for a simple change to a page. The pre-commit hook ran format, clippy, every test of the code and validation/repo on every commit, 4 to 8 minutes, though a page or a roadmap can fail only validation/repo and the Markdown lint"
