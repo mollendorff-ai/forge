@@ -9,7 +9,9 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: A-ADR-008-040-AS-BUILT
     title: "ADR-008 and ADR-040 say what VARIANCE_STATUS and VARIANCE_PCT give as built"
     kind: "A message"
@@ -17,8 +19,7 @@ backlog:
     how: "An addendum to each, dated, that gives the rules as built (results 1, 0, -1; the 1% default; |budget|; errors for a zero budget and a margin of 0 or below), the original text kept"
     acceptance: "Both ADRs carry the addendum; the figures it quotes are those of validation/sweep/native.py's cases"
     model: "Haiku 5.5, low: two addenda"
-
-done:
+    built: "2026-12-10: an addendum to ADR-008 and one to ADR-040, the original text kept, each Status line and index row naming it. The rules as built in forge.rs, each figure a case of validation/sweep/native.py and checked on main's forge: VARIANCE_STATUS 1, 0, -1 within |actual - budget| / |budget| <= threshold, 1% by default (101 of 100 is 0, the case held under M-FORGE-OWN-FUNCTIONS-DEFINED), cost turning the sign, a zero budget the actual's sign; VARIANCE_PCT on |budget| (-80 of -100 is 0.2), an error for a zero budget; BREAKEVEN_UNITS unrounded (5555.56) and an error for a margin of 0 or below; BREAKEVEN_REVENUE an error outside (0, 1]. Other text as the third argument is left to E-VARIANCE-STATUS-TYPE-WORD"
   - id: A-ADR-090-MUTANTS-ACROSS-MERGES
     title: "ADR-090's addendum: a mutants run passed on an earlier head counts across merges of main that leave the change's folders alone"
     why: "Filed 2026-12-09 by the features lane. The Mutants on the diff job runs each mutant against every test of the folders a change touches (about 2.5 minutes a mutant for decision_trees and cli::commands::prediction; #722's 78 mutants needed 3 hours or more). Each merge of main into the branch is a push, which cancels the running job, and main moves every few minutes, so for #722 and #732 the job never finished on any head and the maintainer merged both by hand, their mutants unmeasured. ADR-090 makes the job a check; it says nothing of a run that cannot end before main moves"
