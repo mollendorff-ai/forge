@@ -10,6 +10,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.49'></a>
+## [10.0.0-rc.49] - 2026-12-10
+
+One wrong answer against Excel fixed: a row formula that gives text or a logical value in some rows keeps each row's kind, so on `n: [4, null, 1, 2]` the column `=IF(n > 3, "big", n)` is `big, 0, 1, 2` with its numbers as numbers (`COUNT` 3, where it was 2), and `=IF(n > 3, TRUE, n)` sums to 3, not 0. A model that mixes words or `TRUE` with numbers in one formula's column gives a different answer from this release on. CI's mutants job now runs a large diff in shards, in minutes.
+
+### Changed
+
+- **docs/FEATURES.md no longer gives a count of the Gnumeric cases
+  LibreOffice judges.** It said 70; the suite has 196, and the figure moves
+  with every spec.
+
+- **CI reads what a pull request changed from the commit it tests, not from `main` as it is when the job starts.** A pull request merged before CI's first job ran was read as changing nothing, so counted as pages alone, and its tests, coverage and mutants were skipped (#756). The changes job and the mutants job now diff the merge commit against the base it was made on, and an empty list of paths runs every job.
+
+- **The skill tells an agent to label each number it makes up** with
+  `source:` and `validation_status: ESTIMATED`, and to end a model it wrote
+  with an `expect:` of what it checked by hand (format 5.6.0). The guide's
+  first lesson shows the two lines `forge audit` now ends with, inputs with
+  no source and no `expect:`, and what each asks.
+
+- **CI's mutants job runs a large diff in minutes, not hours.** A first job counts the mutants on a pull request's lines in `src/` and runs them in one job per 20, at most 8, side by side; the check Mutants on the diff is green when every shard is. Each mutant first meets the tests of its own file's module rather than its whole folder's, and only a survivor meets every test. Each process is capped at 6 GB, so a mutant that loops while it allocates fails its test instead of shutting the runner down. #722's 78 mutants, which had run 2 hours 35 minutes and lost the runner, take 15 minutes.
+
+### Fixed
+
+- **A row formula that gives text in some rows keeps its numbers as numbers,
+  as Excel does.** On `n: [4, null, 1, 2]`, `m: '=IF(n > 3, "big", n)'` was
+  stored as the text `"big", "", "1", "2"`: `ISNUMBER(INDEX(d.m, 3))` was
+  FALSE, `MATCH(1, d.m, 0)` `#N/A` and `COUNT(d.m)` 2. Each row now keeps the
+  kind of value its formula gave, and the empty cell gives 0, so the column is
+  `big, 0, 1, 2`, and those are TRUE, 3 and 3, as in Gnumeric and LibreOffice.
+  A column whose first row gave `TRUE` turned its numbers into true and false
+  (`=IF(n > 3, TRUE, n)` summed to 0, where Excel gives 3), and a column whose
+  first row gave a number was refused at its first text (`row 2: result is
+  not a number`); both now hold each row as it is. `forge export` writes each
+  row as its kind, and writes live a formula that reads a column of words and
+  numbers. <!-- test: a_text_first_row_keeps_the_other_rows_numbers_as_numbers -->
+
 <a id='changelog-10.0.0-rc.48'></a>
 ## [10.0.0-rc.48] - 2026-12-09
 
