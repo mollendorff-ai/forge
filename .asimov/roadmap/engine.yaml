@@ -510,14 +510,6 @@ backlog:
     acceptance: "Tests written first and seen to fail: VARIANCE_STATUS(80, 100, \"costs\") an error whose message names cost; VARIANCE_STATUS(80, 100, TRUE) 0 and VARIANCE_STATUS(80, 100, \"0.5\") 0, figures from the derivation above; \"COST\" still 1. validation/sweep/native.py's st_type_* cases then agree"
     model: "Sonnet 5.5, low: one argument's reading"
 
-  - id: E-LET-NAME-TAKEN-FOR-A-SCALAR
-    title: "A LET name or a LAMBDA parameter is not a reference to the scalar or column of the same name"
-    kind: "A refusal of a valid input"
-    why: "Found 2026-12-09 by the audit lane (AU-MAP-FORGE-NATIVE-AND-ADVANCED, the released 10.0.0-rc.47, the same on main at 30348c1a; validation/sweep/native.py). t.x: =LET(x, 2, x * 3) is refused 'Circular dependency detected: t.x refers to itself', and so is t.x: =LAMBDA(x, x * 3)(2); a table column x: =LAMBDA(x, x * 3)(a) is refused with 'to read the row above, write PREV(column, first_row_value)'. A sibling does it too: t.y: =LET(z, 2, z * 3) beside t.z: =t.y + 1 is refused 'scalars t.y, t.z depend on each other'. The dependency graph takes the name LET or LAMBDA binds for the scalar of that name; the value is right when no cycle results (t.y: =LET(rate, 0.1, rate * 100) beside t.rate gives 10), so only the false cycle shows. Right answers: 6, 6, [3, 6], and t.y 6 with t.z 7: the bound name is what the calculation reads, and none of these formulas reads another cell (Excel's LET page; LibreOffice 26.2: a cell given the defined name x and holding LET(x, 2, x * 3) is 6)"
-    how: "Leave the names a LET or a LAMBDA binds out of the formula's dependencies inside the part of the formula where they are bound (the evaluator already reads them first)"
-    acceptance: "Tests written first and seen to fail: each of the four models above calculates, to 6, 6, [3, 6], and 6 and 7, figures from the derivation above; a LET name that is not bound where it is read (=LET(a, 1, a) + rate) still depends on t.rate. validation/sweep/native.py's let_own_name and lam_own_name cases then agree"
-    model: "Sonnet 5.5, medium: the dependency walk, with a scope"
-
   - id: E-FUNCTIONS-LIST-OWN-FUNCTIONS
     title: "forge functions gives SCENARIO's two arguments and VARIANCE_STATUS's third, and what each of Forge's own functions returns"
     kind: "A message"
@@ -535,6 +527,14 @@ backlog:
     model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
 
 done:
+  - id: E-LET-NAME-TAKEN-FOR-A-SCALAR
+    title: "A LET name or a LAMBDA parameter is not a reference to the scalar or column of the same name"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-FORGE-NATIVE-AND-ADVANCED, the released 10.0.0-rc.47, the same on main at 30348c1a; validation/sweep/native.py). t.x: =LET(x, 2, x * 3) is refused 'Circular dependency detected: t.x refers to itself', and so is t.x: =LAMBDA(x, x * 3)(2); a table column x: =LAMBDA(x, x * 3)(a) is refused with 'to read the row above, write PREV(column, first_row_value)'. A sibling does it too: t.y: =LET(z, 2, z * 3) beside t.z: =t.y + 1 is refused 'scalars t.y, t.z depend on each other'. The dependency graph takes the name LET or LAMBDA binds for the scalar of that name; the value is right when no cycle results (t.y: =LET(rate, 0.1, rate * 100) beside t.rate gives 10), so only the false cycle shows. Right answers: 6, 6, [3, 6], and t.y 6 with t.z 7: the bound name is what the calculation reads, and none of these formulas reads another cell (Excel's LET page; LibreOffice 26.2: a cell given the defined name x and holding LET(x, 2, x * 3) is 6)"
+    how: "Leave the names a LET or a LAMBDA binds out of the formula's dependencies inside the part of the formula where they are bound (the evaluator already reads them first)"
+    acceptance: "Tests written first and seen to fail: each of the four models above calculates, to 6, 6, [3, 6], and 6 and 7, figures from the derivation above; a LET name that is not bound where it is read (=LET(a, 1, a) + rate) still depends on t.rate. validation/sweep/native.py's let_own_name and lam_own_name cases then agree"
+    model: "Sonnet 5.5, medium: the dependency walk, with a scope"
+    built: "2026-12-10: the dependency walk leaves a name that LET or LAMBDA binds out of what a formula reads, inside the part where it is bound (src/core/array_calculator/order.rs: formula_words reads the formula's tree, scoped_arguments says which names each argument of LET and LAMBDA sees; recursive.rs uses the same for PREV columns). t.x: =LET(x, 2, x * 3) and =LAMBDA(x, x * 3)(2) are 6, a column x: =LAMBDA(x, x * 3)(a) is 3, 6, t.y: =LET(z, 2, z * 3) beside t.z: =t.y + 1 is 6 and 7; a name read outside the LET that binds it (=LET(a, 1, a) + rate) still reads t.rate. A formula that does not parse is read by its text as before. Tests in order.rs written first and seen to fail on the old walk (6 of 9)"
   - id: E-UNARY-PLUS
     title: "A formula may start a term with +, as in Excel: =+5, =+-2^2, =2+-+-2"
     kind: "A refusal of a valid input"

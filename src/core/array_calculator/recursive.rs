@@ -23,7 +23,7 @@
 use super::errors::{describe_cycle, locate_error};
 use super::evaluator::{self, Value};
 use super::graph;
-use super::order::Cell;
+use super::order::{scoped_arguments, Cell};
 use super::parser::{Expr, Reference};
 use super::rows::column_from;
 use super::ArrayCalculator;
@@ -34,10 +34,17 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 /// The names a formula reads in its own row, and the names it reads only in
 /// an earlier row (inside the first argument of `PREV`).
 fn names_by_row(ast: &Expr) -> (HashSet<String>, HashSet<String>) {
-    fn walk(expr: &Expr, lagged: bool, same: &mut HashSet<String>, earlier: &mut HashSet<String>) {
+    fn walk(
+        expr: &Expr,
+        (lagged, hidden): (bool, &mut Vec<String>),
+        same: &mut HashSet<String>,
+        earlier: &mut HashSet<String>,
+    ) {
         match expr {
             Expr::Reference(reference) => {
                 let name = match reference {
+                    // A name that LET or LAMBDA binds here is no column
+                    Reference::Scalar(name) if hidden.contains(name) => return,
                     Reference::Scalar(name) => name.clone(),
                     Reference::TableColumn { table, column } => format!("{table}.{column}"),
                 };
@@ -48,35 +55,44 @@ fn names_by_row(ast: &Expr) -> (HashSet<String>, HashSet<String>) {
                 }
             },
             Expr::FunctionCall { name, args } => {
+                if let Some(read) = scoped_arguments(name, args) {
+                    for (arg, bound) in read {
+                        let depth = hidden.len();
+                        hidden.extend(bound.into_iter().map(str::to_string));
+                        walk(arg, (lagged, hidden), same, earlier);
+                        hidden.truncate(depth);
+                    }
+                    return;
+                }
                 let is_prev = name.eq_ignore_ascii_case("PREV");
                 for (i, arg) in args.iter().enumerate() {
-                    walk(arg, lagged || (is_prev && i == 0), same, earlier);
+                    walk(arg, (lagged || (is_prev && i == 0), hidden), same, earlier);
                 }
             },
             Expr::CallResult { callable, args } => {
-                walk(callable, lagged, same, earlier);
+                walk(callable, (lagged, hidden), same, earlier);
                 for arg in args {
-                    walk(arg, lagged, same, earlier);
+                    walk(arg, (lagged, hidden), same, earlier);
                 }
             },
             Expr::ArrayIndex { array, index } => {
-                walk(array, lagged, same, earlier);
-                walk(index, lagged, same, earlier);
+                walk(array, (lagged, hidden), same, earlier);
+                walk(index, (lagged, hidden), same, earlier);
             },
             Expr::BinaryOp { left, right, .. } => {
-                walk(left, lagged, same, earlier);
-                walk(right, lagged, same, earlier);
+                walk(left, (lagged, hidden), same, earlier);
+                walk(right, (lagged, hidden), same, earlier);
             },
             Expr::Range { start, end } => {
-                walk(start, lagged, same, earlier);
-                walk(end, lagged, same, earlier);
+                walk(start, (lagged, hidden), same, earlier);
+                walk(end, (lagged, hidden), same, earlier);
             },
-            Expr::UnaryOp { operand, .. } => walk(operand, lagged, same, earlier),
+            Expr::UnaryOp { operand, .. } => walk(operand, (lagged, hidden), same, earlier),
             Expr::Number(_) | Expr::Text(_) | Expr::Boolean(_) | Expr::Array { .. } => {},
         }
     }
     let (mut same, mut earlier) = (HashSet::new(), HashSet::new());
-    walk(ast, false, &mut same, &mut earlier);
+    walk(ast, (false, &mut Vec::new()), &mut same, &mut earlier);
     earlier.retain(|name| !same.contains(name));
     (same, earlier)
 }
