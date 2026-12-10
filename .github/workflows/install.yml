@@ -95,6 +95,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # install-action unpacks cargo-binstall's Windows archive with unzip,
+      # which the windows-latest image of 2026-12-07 no longer has
+      # (R-WINDOWS-INSTALL-UNZIP)
+      - name: Install unzip (Windows)
+        if: runner.os == 'Windows'
+        run: choco install unzip --yes --no-progress
+
       - name: Install cargo-binstall
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2
         with:
