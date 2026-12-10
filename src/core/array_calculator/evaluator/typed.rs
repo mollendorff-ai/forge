@@ -65,14 +65,18 @@ fn chosen<'a>(name: &str, args: &'a [Expr], ctx: &EvalContext) -> Option<Vec<&'a
             one(Some(args.get(at).filter(|_| at > 0)?))
         },
         "IFS" => args
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .find(|pair| value(&pair[0]).is_some_and(|v| v.is_truthy()))
             .and_then(|pair| one(Some(&pair[1]))),
         "SWITCH" => {
             let (subject, rest) = args.split_first()?;
             let subject = value(subject)?;
             let matched = rest
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .find(|pair| value(&pair[0]).is_some_and(|v| values_equal(&subject, &v)));
             matched
                 .map(|pair| &pair[1])
