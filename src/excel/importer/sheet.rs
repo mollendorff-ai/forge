@@ -160,10 +160,12 @@ impl Sheet {
         self.formula_at(self.at(row, col))
     }
 
-    /// Formula of the cell at a position in the worksheet.
+    /// Formula of the cell at a position in the worksheet. `=""` is none: it
+    /// is how `forge export` writes a text that holds "", read as that text
+    /// (E-EMPTY-TEXT-EXPORTED-AS-NO-CELL).
     pub(super) fn formula_at(&self, at: (u32, u32)) -> Option<String> {
         let f = self.formulas.as_ref()?.get_value(at)?;
-        if f.is_empty() {
+        if f.is_empty() || f == "\"\"" {
             None
         } else if f.starts_with('=') {
             Some(f.clone())

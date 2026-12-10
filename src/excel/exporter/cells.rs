@@ -12,7 +12,18 @@ use rust_xlsxwriter::{Format, Formula, Note, Worksheet};
 use std::collections::HashMap;
 
 /// Write a text cell; Excel's limit on a cell's length is the one way it fails
+///
+/// The writer leaves "" out, which a workbook reads as an empty cell: it is
+/// written as the formula `=""`, the text of length 0 in Excel, Gnumeric and
+/// `LibreOffice`, whose cached result the sheet's default makes ""
+/// (E-EMPTY-TEXT-EXPORTED-AS-NO-CELL).
 fn write_text(worksheet: &mut Worksheet, (row, col): (u32, u16), value: &str) -> ForgeResult<()> {
+    if value.is_empty() {
+        worksheet
+            .write_formula(row, col, Formula::new("=\"\""))
+            .expect(CHECKED);
+        return Ok(());
+    }
     worksheet
         .write_string(row, col, value)
         .map(|_| ())
@@ -518,6 +529,63 @@ r:
             assert_eq!(
                 formulas.get_value((1, 1)).map(String::as_str),
                 Some("SUM('t'!$B$2:$B$4)")
+            );
+        }
+    }
+
+    /// E-EMPTY-TEXT-EXPORTED-AS-NO-CELL: a text cell that holds "" was
+    /// written as no cell, which a workbook reads as empty (ISBLANK TRUE in
+    /// Gnumeric 1.12 and `LibreOffice`), where Forge, as Excel's ISBLANK page
+    /// says of a cell that holds text, reads text. It is written as the
+    /// formula `=""`, which Excel, Gnumeric and `LibreOffice` read as text of
+    /// length 0; an empty shared string is read as no cell by `LibreOffice`
+    /// 24.2 (2026-12-10). A formula row that gives "" caches "", not the
+    /// writer's 0.
+    mod empty_text {
+        use crate::cli::export_core;
+        use std::io::Read;
+
+        const MODEL: &str = r#"_forge_version: "5.3.0"
+g:
+  n: [4, 1, 2]
+  t: ["", "x", "y"]
+  k: '=IF(n > 3, "", n)'
+"#;
+
+        /// The `<c>` element of `cell` in the first sheet's XML
+        fn element(xml: &str, cell: &str) -> Option<String> {
+            let start = xml.find(&format!("<c r=\"{cell}\""))?;
+            let end = start + xml[start..].find("</c>")? + 4;
+            Some(xml[start..end].to_string())
+        }
+
+        #[test]
+        fn an_empty_text_is_written_as_text() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(&model, MODEL).unwrap();
+            let xlsx = dir.path().join("m.xlsx");
+            let warnings = export_core(&model, &xlsx).unwrap().warnings;
+            assert_eq!(warnings, Vec::<String>::new());
+            let mut archive = zip::ZipArchive::new(std::fs::File::open(&xlsx).unwrap()).unwrap();
+            let mut xml = String::new();
+            archive
+                .by_name("xl/worksheets/sheet1.xml")
+                .unwrap()
+                .read_to_string(&mut xml)
+                .unwrap();
+            assert_eq!(
+                element(&xml, "B2").as_deref(),
+                Some(r#"<c r="B2" t="str"><f>""</f><v></v></c>"#)
+            );
+            assert_eq!(
+                element(&xml, "C2").as_deref(),
+                Some(r#"<c r="C2" t="str"><f>IF(A2 &gt; 3, "", A2)</f><v></v></c>"#)
+            );
+            // the other rows as before
+            assert_eq!(
+                element(&xml, "B3").as_deref(),
+                Some(r#"<c r="B3" t="s"><v>3</v></c>"#)
             );
         }
     }

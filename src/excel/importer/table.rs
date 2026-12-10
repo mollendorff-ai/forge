@@ -340,6 +340,26 @@ mod tests {
         model.tables[table].columns[column].values.clone()
     }
 
+    /// E-EMPTY-TEXT-EXPORTED-AS-NO-CELL: `forge export` writes a text cell
+    /// that holds "" as the formula `=""`, the text of length 0; it comes
+    /// back as that text, with no word of a formula
+    #[test]
+    fn a_cell_whose_formula_is_an_empty_text_is_that_text() {
+        let mut book = Workbook::new();
+        let t = sheet(&mut book, "t");
+        t.set_formula_result_default("");
+        t.write_string(0, 0, "label").unwrap();
+        t.write_formula(1, 0, Formula::new("=\"\"")).unwrap();
+        t.write_string(2, 0, "x").unwrap();
+        let (model, warnings) = import(book);
+        assert_eq!(warnings, Vec::<String>::new());
+        assert_eq!(
+            values(&model, "t", "label"),
+            ColumnValue::Text(vec![String::new(), "x".to_string()])
+        );
+        assert!(model.tables["t"].row_formulas.is_empty());
+    }
+
     #[test]
     fn test_sanitize_table_name() {
         assert_eq!(ExcelImporter::sanitize_table_name("Sheet1"), "sheet1");

@@ -487,13 +487,6 @@ backlog:
     how: "ISREF is TRUE for a name of a scalar, a column or a table cell, and for INDEX, OFFSET and INDIRECT's result; ISFORMULA TRUE for a name whose value is a formula's. Or, where Forge cannot know, a refusal that says so rather than FALSE"
     acceptance: "Unit tests in info.rs, written first and seen to fail, asserting each of the six cases above with Excel's figure; a Gnumeric spec of the same (Gnumeric 1.12 has ISREF and ISFORMULA)"
     model: "Sonnet 5.5, medium"
-  - id: E-EMPTY-TEXT-EXPORTED-AS-NO-CELL
-    title: "forge export writes a text cell that holds \"\" as text, not as no cell"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-09 by the audit lane (AU-MAP-LOGICAL-INFORMATION, validation/sweep/generate.py, 10.0.0-rc.47). A table's text column with \"\" in a row (t: ['', 'x', 'y']) is exported with no cell in that row (sheet g has no C2), so the workbook reads it as empty. Forge reads it as text, as Excel's ISBLANK page does for a cell that holds text: ISBLANK(INDEX(g.t, 1)) is FALSE in Forge and TRUE in the workbook in LibreOffice and Gnumeric, ISTEXT(INDEX(g.t, 1)) TRUE and FALSE, TYPE 2 and 1. COUNTA and COUNTBLANK over such a column are the next to check"
-    how: "Write \"\" as a shared string cell (t=\"s\" with an empty <t/>), which Excel reads as text of length 0; or, if a reader drops it, as a formula =\"\""
-    acceptance: "An export test that the cell is written, and the three cases above recalculated by Gnumeric from an exported workbook (a spec in validation/gnumeric/tests/) to Forge's figures; known.py's rule empty-text-cell then matches nothing and is removed"
-    model: "Sonnet 5.5, low"
   - id: E-UNKNOWN-NAME-UNDER-IFERROR
     title: "A name that names nothing is reported, inside IFERROR and the IS functions too"
     kind: "A message"
@@ -534,6 +527,14 @@ backlog:
     model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
 
 done:
+  - id: E-EMPTY-TEXT-EXPORTED-AS-NO-CELL
+    title: "forge export writes a text cell that holds \"\" as text, not as no cell"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-LOGICAL-INFORMATION, validation/sweep/generate.py, 10.0.0-rc.47). A table's text column with \"\" in a row (t: ['', 'x', 'y']) is exported with no cell in that row (sheet g has no C2), so the workbook reads it as empty. Forge reads it as text, as Excel's ISBLANK page does for a cell that holds text: ISBLANK(INDEX(g.t, 1)) is FALSE in Forge and TRUE in the workbook in LibreOffice and Gnumeric, ISTEXT(INDEX(g.t, 1)) TRUE and FALSE, TYPE 2 and 1. COUNTA and COUNTBLANK over such a column are the next to check"
+    how: "Write \"\" as a shared string cell (t=\"s\" with an empty <t/>), which Excel reads as text of length 0; or, if a reader drops it, as a formula =\"\""
+    acceptance: "An export test that the cell is written, and the three cases above recalculated by Gnumeric from an exported workbook (a spec in validation/gnumeric/tests/) to Forge's figures; known.py's rule empty-text-cell then matches nothing and is removed"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-10: the workbook writer leaves a text of \"\" out, and an empty shared string (the first way the how names) is read as no cell by LibreOffice 24.2, so write_text (src/excel/exporter/cells.rs) writes \"\" as the formula =\"\", which Excel, Gnumeric 1.12 and LibreOffice read as text of length 0; each table sheet caches \"\" for a formula whose result is \"\" (src/excel/exporter.rs), so a formula row that gives \"\" no longer caches 0, and forge import reads a cell whose formula is =\"\" as that text (src/excel/importer/sheet.rs). Tests written first and seen to fail on main: an_empty_text_is_written_as_text (no B2 cell) and a_cell_whose_formula_is_an_empty_text_is_that_text (a warning that row 3 holds no formula); validation/gnumeric/tests/functions/empty_text.yaml, 8 cases, 3 of which fail with main's export, pass: ISBLANK 0, ISTEXT 1, LEN 0, COUNTA 3, COUNTBLANK 1 judged by Gnumeric, TYPE 2 checked against Forge only (Gnumeric 1.12 gives 16 for TYPE of any INDEX, LibreOffice 8 for a cell that holds a formula). known.py's rule empty-text-cell is replaced by type-of-a-formula-cell, LibreOffice's 8. Writing \"\" as text showed three cases of validation/gnumeric/tests/edge/edge_generated.yaml whose figures were Forge's own, which held only while the export wrote no cell: a criterion read an empty text as no cell (criterion.rs, match_fn.rs). It is text now, as Excel's COUNTIF page says (* matches any sequence of characters): on gt.t, COUNTIF(, \"*\") 6 (Forge 5), MATCH(\"*\", , 0) 1 (2), COUNTIF(, \"<=b\") 2 (1), COUNTIF(, \"<a\") 2 (1) and COUNTIF(, \"<>\") 6 (5), each given by Gnumeric 1.12 and LibreOffice 24.2 on the exported workbook; an_empty_text_is_text_to_a_criterion written first and seen to fail, and the spec's three figures follow"
   - id: E-RANGE-NAN-TEXT
     title: "A range's text \"NaN\" or \"inf\" is not read as a number, as in Excel"
     kind: "A refusal of an input that is valid"
