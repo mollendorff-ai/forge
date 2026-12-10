@@ -9,7 +9,14 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
+    title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
+    kind: "A message"
+    why: "Filed 2026-12-10 by the engine lane (E-BREAK-EVEN-ROOT-AT-A-BOUND and its three, #778). docs/architecture/09-ANALYSIS-ENGINES.md line 163, the row of forge goal-seek and break-even, names src/cli/commands/analysis/goal_seek.rs for expand_search_range_quiet and no_crossing; #778 moves the root finder (seek, expand_search_range_quiet, no_crossing and their helpers) to src/cli/commands/analysis/root.rs, as goal_seek.rs passed 1,500 lines. The row also says the search widens only an end not given: it now also brackets from the input's own value and tries the other side of 0 (minus the input's size, up to 1,000 times) before refusing"
+    how: "Name root.rs beside goal_seek.rs in that row, and add the input's value and the other side of 0 to its description of the search"
+    acceptance: "The row names both files and the two steps; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: one table row"
 
 done:
   - id: AR-MIXED-COLUMN
