@@ -29,6 +29,8 @@ pub(super) fn set(
         ColumnValue::Number(_) | ColumnValue::Date(_) | ColumnValue::Text(_) => None,
         ColumnValue::Boolean(_) => Some("true and false"),
         ColumnValue::Blanks(_) => Some("numbers with an empty cell"),
+        // Only a formula gives one, and a formula is not edited here
+        ColumnValue::Mixed(_) => Some("values of more than one kind"),
     };
     if let Some(other) = other {
         return Err(format!(
@@ -283,6 +285,44 @@ year:
         // A list for a scalar, and a column with a formula
         refused("year.revenue", two.clone(), "it is a formula, not an input");
         refused("products.revenue", two, "it is a formula, not an input");
+    }
+
+    /// A column of text and numbers is only ever a formula's, which reaches
+    /// `set_formula`, not this; were one a column of values, it is refused
+    #[test]
+    fn a_column_of_more_than_one_kind_is_refused() {
+        use crate::types::{CellValue, Column, ParsedModel, Table};
+        let mut table = Table::new("t".to_string());
+        table.add_column(Column::new(
+            "x".to_string(),
+            ColumnValue::Mixed(vec![CellValue::Text("a".into()), CellValue::Number(1.0)]),
+        ));
+        let mut model = ParsedModel::new();
+        model.add_table(table);
+        let target = Target {
+            file: "m.yaml".to_string(),
+            model: &model,
+            name: "t.x".to_string(),
+            aliases: Vec::new(),
+        };
+        let change = Change {
+            op: Op::SetValue,
+            path: "t.x".into(),
+            value: Some(list(&[text("b"), text("2")])),
+            formula: None,
+            unit: None,
+            after: None,
+            new_name: None,
+            plays: None,
+        };
+        assert_eq!(
+            set("t:\n  x: [a, 1]\n", &target, &["t", "x"], &change),
+            Err(
+                "it is a column of values of more than one kind; edit changes a column of \
+                 numbers, of dates or of text"
+                    .to_string()
+            )
+        );
     }
 
     #[test]

@@ -52,6 +52,7 @@ mod report;
 pub mod results;
 mod schema;
 mod schema_summary;
+mod shown;
 mod simulate;
 mod templates;
 // Self-update downloads releases (feature `cli`)
@@ -134,103 +135,12 @@ use crate::core::precision::to_15_digits;
 use crate::core::{ArrayCalculator, UnitValidator};
 use crate::error::{ForgeError, ForgeResult};
 use crate::parser;
-use crate::types::{ColumnValue, ParsedModel};
+use crate::types::ParsedModel;
 use crate::writer;
 use colored::Colorize;
+use shown::{column_json_values, format_column_values};
+pub use shown::{format_number, formatted_column, number_shown_by, scalar_formats};
 use std::path::Path;
-
-/// Format a number for display, removing unnecessary decimal places
-#[must_use]
-pub fn format_number(n: f64) -> String {
-    // Round to 6 decimal places for display (sufficient for most financial calculations)
-    let rounded = (n * 1e6).round() / 1e6;
-    // Format with up to 6 decimal places, removing trailing zeros
-    format!("{rounded:.6}")
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .to_string()
-}
-
-/// A column's values as plain JSON (numbers, strings, booleans), for the MCP
-/// and JSON results. A number that is not finite becomes null.
-fn column_json_values(values: &ColumnValue) -> Vec<serde_json::Value> {
-    match values {
-        ColumnValue::Number(v) => v
-            .iter()
-            .map(|n| serde_json::json!(to_15_digits(*n)))
-            .collect(),
-        ColumnValue::Text(v) | ColumnValue::Date(v) => {
-            v.iter().map(|t| serde_json::json!(t)).collect()
-        },
-        ColumnValue::Boolean(v) => v.iter().map(|b| serde_json::json!(b)).collect(),
-        // An empty cell is null (ADR-059)
-        ColumnValue::Blanks(v) => v
-            .iter()
-            .map(|n| {
-                n.map_or(serde_json::Value::Null, |n| {
-                    serde_json::json!(to_15_digits(n))
-                })
-            })
-            .collect(),
-    }
-}
-
-/// A column's values as its `format:` shows them (ADR-061); an empty cell
-/// is "".
-#[must_use]
-pub fn formatted_column(values: &ColumnValue, format: &str) -> Vec<String> {
-    use crate::core::array_calculator::evaluator::{text::number_format::format_value, Value};
-    let show = |value: Value| format_value(&value, format).unwrap_or_default();
-    match values {
-        ColumnValue::Number(v) => v.iter().map(|n| show(Value::Number(*n))).collect(),
-        ColumnValue::Blanks(v) => v
-            .iter()
-            .map(|n| n.map_or_else(String::new, |n| show(Value::Number(n))))
-            .collect(),
-        ColumnValue::Text(v) | ColumnValue::Date(v) => {
-            v.iter().map(|t| show(Value::Text(t.clone()))).collect()
-        },
-        ColumnValue::Boolean(v) => v.iter().map(|b| show(Value::Boolean(*b))).collect(),
-    }
-}
-
-/// A number as a `format:` shows it (ADR-061), or `None` when the format
-/// cannot show it. Only how it is printed changes, never the value.
-#[must_use]
-pub fn number_shown_by(value: f64, format: &str) -> Option<String> {
-    use crate::core::array_calculator::evaluator::{text::number_format::format_value, Value};
-    format_value(&Value::Number(value), format).ok()
-}
-
-/// The `format:` of each scalar of a model that has one (ADR-061).
-#[must_use]
-pub fn scalar_formats(
-    model: &crate::types::ParsedModel,
-) -> std::collections::BTreeMap<String, String> {
-    model
-        .scalars
-        .iter()
-        .filter_map(|(name, v)| Some((name.clone(), v.metadata.format.clone()?)))
-        .collect()
-}
-
-/// A column's values for the terminal, as [`calculate_core`] gives them
-/// (already to 15 significant digits): `[1, 2, 3]`, texts and dates quoted,
-/// booleans as `TRUE`, an empty cell as `null`. Long columns are not cut,
-/// because the values are what a reader (or an agent) needs.
-fn format_column_values(values: &[serde_json::Value]) -> String {
-    let items: Vec<String> = values
-        .iter()
-        .map(|value| match value {
-            serde_json::Value::String(t) => format!("{t:?}"),
-            serde_json::Value::Bool(b) => b.to_string().to_uppercase(),
-            other => other
-                .as_f64()
-                .map_or_else(|| "null".to_string(), |n| n.to_string()),
-        })
-        .collect();
-    format!("[{}]", items.join(", "))
-}
 
 /// Calculate formulas and return structured results (no printing).
 ///
@@ -860,27 +770,6 @@ mod calculate_tests {
         let json = serde_json::to_value(&result.tables["t"]).unwrap();
         assert_eq!(json["values"]["d"], serde_json::json!([2.0, 4.0]));
     }
-
-    #[test]
-    fn format_column_values_prints_every_value() {
-        let long = ColumnValue::Number((1..=60).map(f64::from).collect());
-        let printed = format_column_values(&column_json_values(&long));
-        assert!(printed.starts_with("[1, 2, "), "{printed}");
-        assert!(printed.ends_with(", 59, 60]"), "{printed}");
-        assert_eq!(
-            format_column_values(&column_json_values(&ColumnValue::Text(vec![
-                "a".into(),
-                "b".into()
-            ]))),
-            "[\"a\", \"b\"]"
-        );
-        assert_eq!(
-            format_column_values(&column_json_values(&ColumnValue::Boolean(vec![
-                true, false
-            ]))),
-            "[TRUE, FALSE]"
-        );
-    }
 }
 
 #[cfg(test)]
@@ -899,27 +788,6 @@ mod tests {
             let path = dir.path().join("m.yaml");
             std::fs::write(&path, text).unwrap();
             path.to_string_lossy().into_owned()
-        }
-
-        #[test]
-        fn columns_are_listed_as_each_kind_writes_its_values() {
-            let text = |v: &[&str]| v.iter().map(ToString::to_string).collect::<Vec<_>>();
-            assert_eq!(
-                format_column_values(&column_json_values(&ColumnValue::Text(text(&["a", "b"])))),
-                "[\"a\", \"b\"]"
-            );
-            assert_eq!(
-                format_column_values(&column_json_values(&ColumnValue::Date(text(&[
-                    "2026-01-31"
-                ])))),
-                "[\"2026-01-31\"]"
-            );
-            assert_eq!(
-                format_column_values(&column_json_values(&ColumnValue::Boolean(vec![
-                    true, false
-                ]))),
-                "[TRUE, FALSE]"
-            );
         }
 
         /// A scalar with no value is not printed; the others are.
@@ -1218,6 +1086,7 @@ mod command_output {
 
     use super::*;
     use crate::cli::console::capture;
+    use crate::types::ColumnValue;
     use std::fs;
     use std::path::PathBuf;
 
@@ -1227,26 +1096,6 @@ mod command_output {
         let path = dir.join(name);
         fs::write(&path, text).unwrap();
         path
-    }
-
-    #[test]
-    fn an_empty_cell_shows_as_blank_null_or_nothing() {
-        let column = ColumnValue::Blanks(vec![Some(1.5), None]);
-        assert_eq!(
-            format_column_values(&column_json_values(&column)),
-            "[1.5, null]"
-        );
-        assert_eq!(formatted_column(&column, "0.00"), ["1.50", ""]);
-        assert_eq!(
-            column_json_values(&column),
-            [serde_json::json!(1.5), serde_json::Value::Null]
-        );
-    }
-
-    #[test]
-    fn booleans_are_shown_by_a_format_as_they_are() {
-        let column = ColumnValue::Boolean(vec![true, false]);
-        assert_eq!(formatted_column(&column, "General"), ["TRUE", "FALSE"]);
     }
 
     #[test]

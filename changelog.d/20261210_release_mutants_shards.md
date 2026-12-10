@@ -1,0 +1,3 @@
+### Changed
+
+- **CI's mutants job runs a large diff in minutes, not hours.** A first job counts the mutants on a pull request's lines in `src/` and runs them in one job per 20, at most 8, side by side; the check Mutants on the diff is green when every shard is. Each mutant first meets the tests of its own file's module rather than its whole folder's, and only a survivor meets every test. Each process is capped at 6 GB, so a mutant that loops while it allocates fails its test instead of shutting the runner down. #722's 78 mutants, which had run 2 hours 35 minutes and lost the runner, take 15 minutes.

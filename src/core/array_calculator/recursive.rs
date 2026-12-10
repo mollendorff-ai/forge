@@ -25,6 +25,7 @@ use super::evaluator::{self, Value};
 use super::graph;
 use super::order::Cell;
 use super::parser::{Expr, Reference};
+use super::rows::column_from;
 use super::ArrayCalculator;
 use crate::error::{ForgeError, ForgeResult};
 use crate::types::{Column, ColumnValue};
@@ -78,33 +79,6 @@ fn names_by_row(ast: &Expr) -> (HashSet<String>, HashSet<String>) {
     walk(ast, false, &mut same, &mut earlier);
     earlier.retain(|name| !same.contains(name));
     (same, earlier)
-}
-
-/// One column of numbers, text or booleans from the values of its rows; the
-/// first row decides which, as for any row formula.
-fn column_from(values: &[Value]) -> Result<ColumnValue, String> {
-    match values.first() {
-        Some(Value::Text(_)) => Ok(ColumnValue::Text(
-            values.iter().map(Value::as_text).collect(),
-        )),
-        Some(Value::Boolean(_)) => Ok(ColumnValue::Boolean(
-            values
-                .iter()
-                .map(|v| v.as_bool().unwrap_or(false))
-                .collect(),
-        )),
-        _ => values
-            .iter()
-            .enumerate()
-            .map(|(row, value)| {
-                // A formula never gives an empty cell: it gives 0 (ADR-059)
-                value
-                    .as_cell_number()
-                    .ok_or_else(|| format!("row {}: result is not a number", row + 1))
-            })
-            .collect::<Result<Vec<f64>, String>>()
-            .map(ColumnValue::Number),
-    }
 }
 
 /// A row added to the growing column `column`, held as an array among the
@@ -675,9 +649,7 @@ mod tests {
         //! one of them fails, and how its rows are kept.
 
         use super::{calculate, model, numbers};
-        use crate::core::array_calculator::recursive::{
-            add_row, column_from, names_by_row, push_row, rows_of,
-        };
+        use crate::core::array_calculator::recursive::{add_row, names_by_row, push_row, rows_of};
         use crate::core::array_calculator::{evaluator, evaluator::Value, parser, tokenizer};
         use crate::types::{ColumnValue, ParsedModel, Variable};
         use std::sync::Arc;
@@ -691,9 +663,11 @@ mod tests {
         fn a_group_that_fails_says_where_and_what_it_left_out() {
             for (b, x, want) in [
                 (
-                    "=IF(x > 1, \"s\", a)",
+                    "=IF(x > 1, {1, 2}, a)",
                     vec![1.0, 2.0],
-                    "t.b row 2: result is not a number (formula: =IF(x > 1, \"s\", a))",
+                    "t.b row 2: the result has 2 values, and a row formula gives one value a \
+                     row. Aggregate it with a function such as SUM or INDEX (formula: =IF(x > \
+                     1, {1, 2}, a))",
                 ),
                 (
                     "=a +",
@@ -779,28 +753,6 @@ mod tests {
                 )
             );
             assert_eq!(names("{1, 2}[1]"), (vec![], vec![]));
-        }
-
-        #[test]
-        fn a_column_takes_its_kind_from_its_first_row() {
-            let n = Value::Number;
-            let t = |s: &str| Value::Text(s.to_string());
-            assert_eq!(
-                column_from(&[t("a"), n(1.0)]),
-                Ok(ColumnValue::Text(vec!["a".to_string(), "1".to_string()]))
-            );
-            assert_eq!(
-                column_from(&[Value::Boolean(true), Value::Boolean(false)]),
-                Ok(ColumnValue::Boolean(vec![true, false]))
-            );
-            assert_eq!(
-                column_from(&[n(1.0), n(2.0)]),
-                Ok(ColumnValue::Number(vec![1.0, 2.0]))
-            );
-            assert_eq!(
-                column_from(&[n(1.0), t("a")]),
-                Err("row 2: result is not a number".to_string())
-            );
         }
 
         #[test]

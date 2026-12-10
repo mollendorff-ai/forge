@@ -140,6 +140,31 @@ backlog:
     how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
     acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; a free name in the body read where the LAMBDA is written, not where it is called (LET(x, 5, f, LAMBDA(y, x + y), LET(x, 100, f(1))) 6: Forge evaluates a LAMBDA's body in its caller's context, which the review of E-LET-NAME-TYPED found, unreachable until this item); the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
     model: "Sonnet 5.5, medium: a call resolved through the context's names"
+
+  - id: F-SCENARIO-OF-ANY-SCALAR
+    title: "SCENARIO(scenario, scalar) gives the scalar's value in that scenario, set or not, or says it reads only what the scenario sets"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-FORGE-NATIVE-AND-ADVANCED, the released 10.0.0-rc.47, the same on main at 30348c1a; validation/sweep/native.py). A model with v.base 10, v.other 7, v.double =v.base * 2 and a scenario high that sets v.base to 30: =SCENARIO(\"high\", \"v.base\") is 30, but =SCENARIO(\"high\", \"v.other\") is refused 'Variable 'v.other' not found in scenario 'high'', and so is =SCENARIO(\"high\", \"v.double\"). ADR-008 defines SCENARIO as 'get scenario value'; in scenario high v.other is 7, as the model has it, and v.double is 30 * 2 = 60 (hand derivation; forge scenarios reports the same model's outputs under each scenario). The function reads only the overrides, and its message does not say so"
+    how: "Decide what SCENARIO means, in an ADR: the scalar's value with the scenario applied (7 and 60: the model calculated under the scenario, as forge scenarios does), or only a value the scenario sets, with a message that says so and names the scalars it sets"
+    acceptance: "Tests of the decided meaning written first and seen to fail: SCENARIO(\"high\", \"v.other\") 7 and SCENARIO(\"high\", \"v.double\") 60; or the refusal's message saying that SCENARIO reads only the values a scenario sets, and naming v.base. validation/sweep/native.py's sc_not_set and sc_formula then agree, or are moved to its JUDGED list with the ADR"
+    model: "Opus 5.5, medium: a meaning to decide, and the model calculated under a scenario inside a formula"
+
+  - id: F-AUDIT-NO-EXPECT-FORMAT
+    title: "forge audit's No expect: line says that expect: needs format 5.6.0 when the file's format is earlier"
+    kind: "A message"
+    why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.48). On a file of format 5.4.0, forge audit says 'No expect: in this file; forge validate cannot say the results are the ones you meant'. A user who then writes a top-level expect: in that file gets a group named expect, as ADR-074 decides for formats before 5.6.0: forge audit then lists 'Inputs with no source: expect.m.f (1 of 2)' and still says No expect:. At 5.6.0 every case agrees with F-AUDIT-ASSUMPTIONS (3 of 5 with 2 ESTIMATED, a source of spaces counted as none, expect: {} counted as none, included files and table columns not counted, the MCP tool's fields the same)"
+    how: "Before 5.6.0 the line says that expect: comes with format 5.6.0 and names forge upgrade --to 5.6.0; a group named expect is a group, as now"
+    acceptance: "An in-process test of forge audit on a 5.4.0 file with no expect group: the line names format 5.6.0 and forge upgrade; on a 5.6.0 file the line is as now"
+    model: "Haiku 5.5, low: a line of text"
+
+  - id: F-VARY-BAND-STEP-MUTANT
+    title: "A test, or a rewrite, for the mutant of is_a_band that no test catches: vary.rs:353:24, < to <="
+    kind: "A test that holds nothing"
+    why: "Found 2026-12-10 by the release lane, in #766's trial of the mutants job on #722's diff (F-TREE-VARY-VALUES). cargo-mutants' 'src/decision_trees/vary.rs:353:24: replace < with <= in is_a_band' survived stage one (the tests of decision_trees::vary and the files #722 changed) and stage two (every test of the crate, 185 s). The line is out.lo - into.past < STEP && ...: no test has a tie that ends exactly one step (1/1000 of the range) after it began, so a band of exactly one step is read the same either way"
+    how: "Decide whether a gap of exactly STEP can occur: lo and past are points of the grid of 1,000 steps, so out.lo - into.past == STEP is a tie that ends at the next point. If it can, the test is a tree whose two choices are tied over one step of the range and no more, with the band's expected figures derived by hand in the test; if the answer must be the same either way, rewrite the comparison so it has no mutant (docs/SESSIONS.md: an equivalent mutant is rewritten, not listed). Until then, a pull request that changes this line fails Mutants on the diff"
+    acceptance: "scripts/mutants_on_diff.sh, with MUTANTS_DIFF a patch that touches vary.rs:353, reports no survivor"
+    model: "Sonnet 5.5, medium: a float comparison on a grid; the test's figures from a hand derivation"
+
   - id: F-ACCRINT-CALC-METHOD
     title: "ACCRINT takes its eighth argument, calc_method, as Excel does"
     kind: "A refusal of a valid input"
@@ -149,6 +174,12 @@ backlog:
     model: "Sonnet 5.5, medium: one argument and its tests"
 
 done:
+  - id: F-LOGNORMAL-WARNINGS-MUTANTS
+    title: "The warnings fields and their printing, measured by mutants"
+    why: "Found 2026-12-10 at handoff: #732 (MC.Lognormal warns when its arguments look like a logarithm's mean and sd) merged 2026-12-09 while its Mutants on the diff job never finished, so the lines it added to src/cli/commands/results.rs, src/cli/commands/simulate/print.rs, src/cli/commands/validate/report.rs and src/monte_carlo/engine.rs were never measured; src/monte_carlo/warnings.rs was, in F-LOGNORMAL-SD-CAP's run"
+    acceptance: "Every mutant of #732's lines in the four files is caught"
+    model: "Sonnet 5.5, low: a measurement, and a hand-worked test for any survivor"
+    built: "2026-12-10. scripts/mutants_on_diff.sh with MUTANTS_DIFF set to a patch of the 22 lines git blame gives to #732's two commits in the four files, on main at 3a7aad47: 11 mutants, 4 caught, 6 unviable, 1 missed in both stages (print.rs:27, delete ! in print_simulation_results: a run with no warnings printed a blank line above its heading, and one with warnings none below them). warnings_come_first_and_a_report_without_them_starts_at_its_heading (src/cli/commands/simulate/print.rs) holds the layout worked by hand, with and without warnings, and kills it"
   - id: F-AUDIT-ASSUMPTIONS
     title: "forge audit lists the inputs a model never says where they came from, and says when a model has no expect:"
     why: "Found 2026-12-07 by a session that wrote two models of its own (a rescue plan and a game) and had to label every invented input by hand: inputs take source:, notes: and validation_status: (VALIDATED, PROJECTED, ESTIMATED), and a file can pin its results with expect: (ADR-074), but nothing shows an agent or a reader which inputs have no source, nor that a model has nothing pinned. The numbers an agent invents are the model's biggest uncertainty (the session's decision ranked which guess mattered: the rival's kind, worth 4,750 a year, and the others 0)"
