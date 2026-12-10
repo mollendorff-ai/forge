@@ -61,6 +61,12 @@ backlog:
     model: "Sonnet 5.5, low: one workflow step, checked by a run"
     seen: "2026-12-10 by the release lane: on #773 (head c5bb8df9, run 48571533101) the same step failed another way, install-action's 'installation failed due to bash startup failure' (actions/partner-runner-images#169), and passed on its one re-run; the same job passed in v10.0.0-rc.49's Release run (48577732981). The failure may depend on which windows-latest image a job gets"
 
+  - id: R-SESSIONS-LIBREOFFICE-TYPED-TEXT
+    title: "docs/SESSIONS.md: LibreOffice 26.2 is no judge of Excel's typed-argument rules, and generate.py --work leaves a folder"
+    why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE for rc.48, E-LET-NAME-TYPED's cases): LibreOffice 26.2 refuses any typed text (SUM(\"5\", 1) is #VALUE!, Excel 6) and reads a column's or an array constant's logical values as numbers (Excel leaves them out), so 14 cases of Excel's SUM page disagreed with it alone. And generate.py --work <dir> writes an untracked folder that a later git add takes in"
+    how: "Two lines in docs/SESSIONS.md: under Auditing, Judges that are wrong, the LibreOffice rule; under Committing or Tools, that generate.py's --work goes in the ignored validation/sweep/work/ or the scratchpad"
+    acceptance: "docs/SESSIONS.md holds both lines"
+    model: "Sonnet 5.5, low: two lines"
 done:
   - id: R-RELEASE-MIXED-FORMULA-COLUMN
     title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"

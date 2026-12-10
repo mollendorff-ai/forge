@@ -37,6 +37,7 @@ cargo build --release
 cd validation/sweep
 FORGE=../../target/release/forge python3 -I dates.py   # 5,201 date cases
 FORGE=../../target/release/forge python3 -I fin.py     # 2,758 financial cases
+FORGE=../../target/release/forge python3 -I finedge.py # 192 financial cases at the edges (dated flows, two roots, type 1, each basis), each with its figure from Excel's page or a derivation
 FORGE=../../target/release/forge python3 -I vdb.py     # 1,368 VDB cases
 FORGE=../../target/release/forge python3 -I stats.py   # 1,234 statistical and conditional cases
 FORGE=../../target/release/forge python3 -I mathf.py   # 1,009 math cases
