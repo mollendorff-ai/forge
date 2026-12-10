@@ -682,6 +682,23 @@ r:
         assert!(text_results.is_empty());
     }
 
+    /// A text past Excel's 32,767 characters in a column of more than one
+    /// kind is refused with the writer's reason, as in a column of text
+    #[test]
+    fn a_mixed_columns_text_too_long_for_excel_is_refused() {
+        let mixed = ColumnValue::Mixed(vec![
+            CellValue::Text("x".repeat(33_000)),
+            CellValue::Number(1.0),
+        ]);
+        let mut workbook = rust_xlsxwriter::Workbook::new();
+        let sheet = workbook.add_worksheet();
+        let error = ExcelExporter::write_cell_value(sheet, (0, 0), &mixed, 0, (false, None))
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert!(error.contains("Failed to write text"), "{error}");
+    }
+
     #[test]
     fn a_cell_is_written_only_where_the_column_has_a_value() {
         let write = |sheet: &mut Worksheet, values: &ColumnValue, index, is_date| {
