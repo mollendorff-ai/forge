@@ -389,13 +389,6 @@ backlog:
     acceptance: "A test of each message: value: true and value: \"5\" each answer with the kinds an input takes"
     model: "Sonnet 5.5, low: one message"
 
-  - id: E-CHOSEN-RESULT-TYPED
-    title: "IF, IFS, CHOOSE and SWITCH typed by the result they give, not by every result they may give"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-09 by the engine lane (E-LET-NAME-TYPED). is_typed (src/core/array_calculator/evaluator/typed.rs) reads IF, IFS, CHOOSE and SWITCH as typed only when every result they may give is typed, so a typed result chosen beside a reference is read as a reference: with a model's name flag holding TRUE, SUM(IF(TRUE, TRUE, flag), 1) is 1 and SUM(CHOOSE(1, TRUE, flag), 1) 1, where Excel hands on what it chose, the TRUE typed in, and the SUM page counts it: 2 (by hand). The reverse, a reference chosen beside typed results, is right today (SUM(IF(TRUE, flag, TRUE), 1) 1)"
-    how: "Read which argument the call chose (evaluate the condition, the index or the match again, or have the call say which argument it gave), and type the result by that argument alone"
-    acceptance: "Unit tests in typed.rs, written first and seen to fail with 1: SUM(IF(TRUE, TRUE, flag), 1) 2, SUM(CHOOSE(1, TRUE, flag), 1) 2, SUM(IFS(TRUE, TRUE, TRUE, flag), 1) 2, SUM(SWITCH(1, 1, TRUE, flag), 1) 2, and SUM(IF(FALSE, TRUE, flag), 1) 1, figures by Excel's SUM page and the functions' pages; the first in the Gnumeric suite with a libreoffice: key"
-    model: "Sonnet 5.5, medium: one check, which reads the choice"
   - id: E-PLAN-VALUE-COMMENTS
     title: "Two doc comments in src/monte_carlo/engine.rs say every distribution is planned at its likeliest value"
     kind: "A message"
@@ -453,6 +446,7 @@ backlog:
     how: "Refuse text other than cost, in any case, with a message that names the two choices (a threshold or \"cost\"); read a typed logical value or numeric text as the threshold. Whether \"revenue\" is accepted as the default's name is the maintainer's to decide"
     acceptance: "Tests written first and seen to fail: VARIANCE_STATUS(80, 100, \"costs\") an error whose message names cost; VARIANCE_STATUS(80, 100, TRUE) 0 and VARIANCE_STATUS(80, 100, \"0.5\") 0, figures from the derivation above; \"COST\" still 1. validation/sweep/native.py's st_type_* cases then agree"
     model: "Sonnet 5.5, low: one argument's reading"
+    progress: "2026-12-10: built except the maintainer's question. VARIANCE_STATUS's third argument is a number, a typed TRUE or FALSE as 1 or 0, numeric text as its number, or the word cost in any case; other text is an error that names the threshold and \"cost\". Test variance_status_reads_its_third_argument_as_excel_reads_it, seen to fail first. OPEN FOR THE MAINTAINER: whether \"revenue\" is accepted as the default's name. It is read as the default today, as before (validation/gnumeric/tests/functions spec test_variance_status_other_text holds it), the one word of the other text that is not refused; a line in forge.rs either way, and that spec's case follows the answer."
 
   - id: E-FUNCTIONS-LIST-OWN-FUNCTIONS
     title: "forge functions gives SCENARIO's two arguments and VARIANCE_STATUS's third, and what each of Forge's own functions returns"
@@ -462,13 +456,6 @@ backlog:
     acceptance: "forge functions --json shows SCENARIO with two arguments and VARIANCE_STATUS with three; a test that each function's syntax names as many arguments as the function accepts at most (VARIANCE_STATUS 3, SCENARIO 2), or these two asserted"
     model: "Haiku 5.5, low: text in the registry"
 
-  - id: E-TYPED-TEXT-NOT-A-NUMBER
-    title: "Text that is not a number, typed as an argument of SUM, AVERAGE, MAX, MIN, PRODUCT, MEDIAN or STDEV, is #VALUE!, as in Excel"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.48). =SUM(\"a\", 1) is 1, and so are =LET(x, \"a\", SUM(x, 1)), =LAMBDA(x, SUM(x, 1))(\"a\") and =SUM(\"\", 1); =AVERAGE(\"a\", 1) 1, =MAX(\"a\", 1) 1, =MIN(\"a\", 5) 5, =PRODUCT(\"a\", 2) 2, =MEDIAN(\"a\", 1, 3) 2, =STDEV(\"a\", 1, 3) 1.41421356: the text is left out with no word. Excel's SUM page: 'If any arguments are error values, or text that cannot be translated into numbers, Excel displays the #VALUE! error'; the AVERAGE, MAX, MIN, PRODUCT, MEDIAN and STDEV pages say the same of an argument typed in. LibreOffice 26.2 gives #VALUE! for =LET(x, \"a\", SUM(x, 1)) (it refuses all typed text, so it does not decide the numeric text cases). Right: COUNT(\"a\", 1) 1 (COUNT counts numbers) and NPV(0.1, \"a\", 100) 90.9090909090909 (NPV's page: such text is ignored). E-TYPED-LOGICAL-AND-TEXT-ARGS made typed numeric text count (\"5\" is 5) and left the rest out, where Excel's pages make it an error; a typo in a typed argument becomes a silent 0"
-    how: "In typed.rs, typed text that VALUE cannot read is #VALUE! for the functions whose page says so, and left out for COUNT, COUNTA and NPV, whose pages say otherwise; a reference's text stays left out"
-    acceptance: "Tests written first and seen to fail: SUM(\"a\", 1), SUM(\"\", 1), LET(x, \"a\", SUM(x, 1)), AVERAGE(\"a\", 1), MAX(\"a\", 1), MIN(\"a\", 5), PRODUCT(\"a\", 2), MEDIAN(\"a\", 1, 3) and STDEV(\"a\", 1, 3) each #VALUE!; COUNT(\"a\", 1) still 1 and NPV(0.1, \"a\", 100) 90.9090909090909; SUM(\"5\", 1) still 6. Figures from Excel's function pages, quoted in the tests"
-    model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
   - id: E-SEEK-POLE-AND-ERROR-POINTS
     title: "goal-seek and break-even find a root past a pole, and are not stopped by a point where the model does not calculate"
     kind: "A refusal of a valid input, and a message"
@@ -547,6 +534,22 @@ done:
     acceptance: "Each test below is written first and seen to fail on main with the answer this item reports, then passes. An in-process run of goal-seek on the model above without bounds gives -1,000 within tolerance, or a message without the division; forge_goal_seek the same; validation/sweep/analyses.py's gs_fixed_negative agrees"
     model: "Sonnet 5.5, medium: the search of a shared root finder, and its message"
     built: "2026-12-10: after the widening, an end not given is also tried on the other side of 0, at minus the input's size and 10, 100 and 1,000 times that, where the model calculates (a point where it does not is skipped, not an error): profit 5000 on 4000 - fixed gives -1,000 without bounds. Tests audited_roots::an_answer_below_zero_is_found_for_a_positive_input, the_seek_tools_find_roots_on_a_bound_between_roots_and_below_zero; analyses.py's gs_fixed_negative agrees"
+  - id: E-CHOSEN-RESULT-TYPED
+    title: "IF, IFS, CHOOSE and SWITCH typed by the result they give, not by every result they may give"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-09 by the engine lane (E-LET-NAME-TYPED). is_typed (src/core/array_calculator/evaluator/typed.rs) reads IF, IFS, CHOOSE and SWITCH as typed only when every result they may give is typed, so a typed result chosen beside a reference is read as a reference: with a model's name flag holding TRUE, SUM(IF(TRUE, TRUE, flag), 1) is 1 and SUM(CHOOSE(1, TRUE, flag), 1) 1, where Excel hands on what it chose, the TRUE typed in, and the SUM page counts it: 2 (by hand). The reverse, a reference chosen beside typed results, is right today (SUM(IF(TRUE, flag, TRUE), 1) 1)"
+    how: "Read which argument the call chose (evaluate the condition, the index or the match again, or have the call say which argument it gave), and type the result by that argument alone"
+    acceptance: "Unit tests in typed.rs, written first and seen to fail with 1: SUM(IF(TRUE, TRUE, flag), 1) 2, SUM(CHOOSE(1, TRUE, flag), 1) 2, SUM(IFS(TRUE, TRUE, TRUE, flag), 1) 2, SUM(SWITCH(1, 1, TRUE, flag), 1) 2, and SUM(IF(FALSE, TRUE, flag), 1) 1, figures by Excel's SUM page and the functions' pages; the first in the Gnumeric suite with a libreoffice: key"
+    model: "Sonnet 5.5, medium: one check, which reads the choice"
+    built: "2026-12-10: typed_in (src/core/array_calculator/evaluator/typed.rs) reads the condition, index or match of IF, CHOOSE, IFS and SWITCH again in the context (chosen) and types the call by the argument it gave; inside a LET or LAMBDA body, or when the choice cannot be read (an array, an error), it stays typed only when every result it may give is. Test a_typed_result_chosen_beside_a_reference_is_typed, seen to fail first (1). A condition with a volatile function (RAND) is read twice, so the choice it types by may differ from the one made. The Gnumeric spec with a libreoffice: key was not added."
+  - id: E-TYPED-TEXT-NOT-A-NUMBER
+    title: "Text that is not a number, typed as an argument of SUM, AVERAGE, MAX, MIN, PRODUCT, MEDIAN or STDEV, is #VALUE!, as in Excel"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.48). =SUM(\"a\", 1) is 1, and so are =LET(x, \"a\", SUM(x, 1)), =LAMBDA(x, SUM(x, 1))(\"a\") and =SUM(\"\", 1); =AVERAGE(\"a\", 1) 1, =MAX(\"a\", 1) 1, =MIN(\"a\", 5) 5, =PRODUCT(\"a\", 2) 2, =MEDIAN(\"a\", 1, 3) 2, =STDEV(\"a\", 1, 3) 1.41421356: the text is left out with no word. Excel's SUM page: 'If any arguments are error values, or text that cannot be translated into numbers, Excel displays the #VALUE! error'; the AVERAGE, MAX, MIN, PRODUCT, MEDIAN and STDEV pages say the same of an argument typed in. LibreOffice 26.2 gives #VALUE! for =LET(x, \"a\", SUM(x, 1)) (it refuses all typed text, so it does not decide the numeric text cases). Right: COUNT(\"a\", 1) 1 (COUNT counts numbers) and NPV(0.1, \"a\", 100) 90.9090909090909 (NPV's page: such text is ignored). E-TYPED-LOGICAL-AND-TEXT-ARGS made typed numeric text count (\"5\" is 5) and left the rest out, where Excel's pages make it an error; a typo in a typed argument becomes a silent 0"
+    how: "In typed.rs, typed text that VALUE cannot read is #VALUE! for the functions whose page says so, and left out for COUNT, COUNTA and NPV, whose pages say otherwise; a reference's text stays left out"
+    acceptance: "Tests written first and seen to fail: SUM(\"a\", 1), SUM(\"\", 1), LET(x, \"a\", SUM(x, 1)), AVERAGE(\"a\", 1), MAX(\"a\", 1), MIN(\"a\", 5), PRODUCT(\"a\", 2), MEDIAN(\"a\", 1, 3) and STDEV(\"a\", 1, 3) each #VALUE!; COUNT(\"a\", 1) still 1 and NPV(0.1, \"a\", 100) 90.9090909090909; SUM(\"5\", 1) still 6. Figures from Excel's function pages, quoted in the tests"
+    model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
+    built: "2026-12-10: collect in src/core/array_calculator/evaluator/mod.rs gives #VALUE! for text typed into a value list that VALUE cannot read (SUM, AVERAGE, MAX, MIN, PRODUCT, MEDIAN, STDEV and the rest of collect_value_list), a reference's text still left out; COUNT and NPV unchanged. Test typed_text_that_is_no_number_is_value_error, written first and seen to fail (SUM(\"a\", 1) was 1), figures from Excel's function pages."
   - id: E-EMPTY-TEXT-EXPORTED-AS-NO-CELL
     title: "forge export writes a text cell that holds \"\" as text, not as no cell"
     kind: "A wrong answer given in silence"
