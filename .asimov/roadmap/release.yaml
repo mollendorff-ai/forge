@@ -60,14 +60,18 @@ backlog:
     acceptance: "#761's diff (or one like it: src/types.rs plus files in folders) runs in under 30 minutes, src/types.rs's mutants against every test and the others against their folders'; a known survivor in a folder still fails the job"
     model: "Sonnet 5.5, medium: a script and its test; the risk is a filter that tests too little, so check it against a known survivor"
     progress: "2026-12-10: built in #766 (R-MUTANTS-LARGE-DIFF): stage one runs each changed file's own module, so src/types.rs is the filter types and no longer clears the others; only lib.rs and main.rs run every test. A known survivor still fails the job: #722's vary.rs:353:24 failed it on #766's trial, through stage two. #761's patch does not apply to #766's tree. Left: #761's own run, once it merges main in, measured against 30 minutes"
-
+  - id: R-WINDOWS-INSTALL-UNZIP
+    title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
+    why: "Found 2026-12-10 by the features lane on #765 (head ceae29b2, run 48570728699): the Install workflow's cargo binstall (windows-latest) fails at its step Install cargo-binstall, twice (the run and its one re-run), before anything of the pull request runs. taiki-e/install-action@fe3acb53 says 'this action requires unzip to install cargo-binstall', then 'main.sh: line 219: unzip: command not found', on runner image windows-2025-vs2026, version 20261207. The same job passed on #765's earlier heads the day before, so every pull request that is not pages alone now fails it"
+    how: "Give the step an unzip, or take cargo-binstall another way on Windows: for example a step before it, on Windows only, that puts Git for Windows' usr/bin (which has unzip) or a choco-installed unzip on the PATH; or a newer pin of taiki-e/install-action if it no longer needs unzip there. Check the job on a pull request, on windows-latest, before merging"
+    acceptance: "cargo binstall (windows-latest) passes on a pull request's head on the current windows-latest image"
+    model: "Sonnet 5.5, low: one workflow step, checked by a run"
   - id: R-SESSIONS-LIBREOFFICE-TYPED-TEXT
     title: "docs/SESSIONS.md: LibreOffice 26.2 is no judge of Excel's typed-argument rules, and generate.py --work leaves a folder"
     why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE for rc.48, E-LET-NAME-TYPED's cases): LibreOffice 26.2 refuses any typed text (SUM(\"5\", 1) is #VALUE!, Excel 6) and reads a column's or an array constant's logical values as numbers (Excel leaves them out), so 14 cases of Excel's SUM page disagreed with it alone. And generate.py --work <dir> writes an untracked folder that a later git add takes in"
     how: "Two lines in docs/SESSIONS.md: under Auditing, Judges that are wrong, the LibreOffice rule; under Committing or Tools, that generate.py's --work goes in the ignored validation/sweep/work/ or the scratchpad"
     acceptance: "docs/SESSIONS.md holds both lines"
     model: "Sonnet 5.5, low: two lines"
-
 done:
   - id: R-MUTANTS-LARGE-DIFF
     title: "The Mutants on the diff job finishes on a pull request that adds a large file to src/"
