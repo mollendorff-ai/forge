@@ -117,14 +117,15 @@ fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, ctx: Option<&EvalCont
     match arg {
         Expr::Reference(Reference::Scalar(name)) => typed_name(name),
         Expr::Reference(_) | Expr::ArrayIndex { .. } | Expr::Range { .. } => false,
-        Expr::FunctionCall { name, args } => match name.as_str() {
+        Expr::FunctionCall { name, args } => match name.to_uppercase().as_str() {
             "INDEX" | "OFFSET" | "INDIRECT" | "XLOOKUP" => false,
             "IF" | "CHOOSE" | "IFS" | "SWITCH" => {
-                let may_give = results(name, args);
+                let name = name.to_uppercase();
+                let may_give = results(&name, args);
                 // Typed whichever it gives: the choice need not be read
                 may_give.iter().all(|arg| typed_in(arg, typed_name, None))
                     || ctx
-                        .and_then(|ctx| chosen(name, args, ctx))
+                        .and_then(|ctx| chosen(&name, args, ctx))
                         .is_some_and(|given| given.iter().all(|arg| typed_in(arg, typed_name, ctx)))
             },
             "LET" => let_typed(args, typed_name),
@@ -140,7 +141,7 @@ fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, ctx: Option<&EvalCont
 /// is, so `LAMBDA(y, y)(flag)` hands on the reference as `IF` does.
 fn called_typed(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
     match callable {
-        Expr::FunctionCall { name, args: lambda } if name == "LAMBDA" => {
+        Expr::FunctionCall { name, args: lambda } if name.eq_ignore_ascii_case("LAMBDA") => {
             lambda.split_last().is_none_or(|(body, params)| {
                 let bound: Vec<(&str, bool)> = params
                     .iter()
@@ -512,6 +513,16 @@ mod tests {
         ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
         for (formula, expected) in [
             ("SUM(IF(TRUE, TRUE, flag), 1)", 2.0),
+            // function names in any case, as the parser takes them
+            ("SUM(if(TRUE, TRUE, flag), 1)", 2.0),
+            ("SUM(if(FALSE, TRUE, flag), 1)", 1.0),
+            ("SUM(choose(1, TRUE, flag), 1)", 2.0),
+            ("SUM(switch(1, 1, TRUE, flag), 1)", 2.0),
+            ("SUM(ifs(TRUE, TRUE, TRUE, flag), 1)", 2.0),
+            ("SUM(let(x, TRUE, x), 1)", 2.0),
+            ("SUM(lambda(y, y)(flag), 1)", 1.0),
+            ("SUM(lambda(y, y)(TRUE), 1)", 2.0),
+            ("SUM(Index({TRUE}, 1), 1)", 1.0),
             ("SUM(CHOOSE(1, TRUE, flag), 1)", 2.0),
             ("SUM(IFS(TRUE, TRUE, TRUE, flag), 1)", 2.0),
             ("SUM(SWITCH(1, 1, TRUE, flag), 1)", 2.0),
