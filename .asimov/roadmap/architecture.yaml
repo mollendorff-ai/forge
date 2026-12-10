@@ -9,14 +9,15 @@ current: {}
 
 previous: {}
 
-backlog:
+backlog: []
+
+done:
   - id: AR-MIXED-COLUMN
     title: "The data model page shows ColumnValue::Mixed, a formula column of more than one kind"
     why: "Filed 2026-12-09 by the engine lane (E-MIXED-FORMULA-COLUMN). A row formula whose rows give text and numbers (=IF(n > 3, \"big\", n)) is now ColumnValue::Mixed(Vec<CellValue>) (src/types.rs), each row kept as its kind, as in Excel; a column of one kind is Number, Text or Boolean as before. 02-DATA-MODEL.md's class diagram lists ColumnValue's variants without it, and ADR-059 decision 3 says every calculated column stays Number, which was already untrue of text and is less true now"
     acceptance: "02-DATA-MODEL.md's diagram has Mixed and CellValue; ADR-059 has an addendum or a line saying a formula column holds the kinds its rows give (Mixed), still never an empty cell; architecture_docs.rs passes"
     model: "Haiku 5.5, low: the variant's doc comment says what to write"
-
-done:
+    built: "2026-12-10: 02-DATA-MODEL.md's class diagram has ColumnValue::Mixed(Vec<CellValue>) and CellValue (Number, Text, Boolean), and a point says Mixed is a formula's only (ColumnValue::from_cells); ADR-059 has an addendum, its Status line and index row naming it: decision 3's every calculated column stays Number is now a formula column of the kinds its rows give, still never an empty cell"
   - id: A-ADR-008-040-AS-BUILT
     title: "ADR-008 and ADR-040 say what VARIANCE_STATUS and VARIANCE_PCT give as built"
     kind: "A message"
