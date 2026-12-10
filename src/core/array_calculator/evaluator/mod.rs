@@ -91,6 +91,9 @@ pub struct EvalContext {
     pub formula_column: Option<usize>,
     /// The `LET` and `LAMBDA` names bound to a typed value (`typed.rs`)
     pub typed_names: typed::TypedNames,
+    /// The full names (`summary.total`, `t.margin`) of the scalars and the
+    /// columns whose value a formula gives: what ISFORMULA answers from
+    pub formula_names: std::rc::Rc<std::collections::HashSet<String>>,
 }
 
 impl EvalContext {
@@ -112,6 +115,7 @@ impl EvalContext {
             formula_table: None,
             formula_column: None,
             typed_names: typed::TypedNames::default(),
+            formula_names: std::rc::Rc::default(),
         }
     }
 
