@@ -622,13 +622,46 @@ mod tests {
         ];
         for (formula, expected) in cases {
             let got = eval(formula, &ctx);
-            let ok = match (expected, &got) {
-                (Some(e), Ok(Value::Number(n))) => (n - e).abs() < 1e-9,
-                (None, Err(_)) => true,
-                _ => false,
-            };
+            let ok = expected.map_or_else(
+                || got.is_err(),
+                |e| matches!(&got, Ok(Value::Number(n)) if (n - e).abs() < 1e-9),
+            );
             assert!(ok, "{formula}: {got:?}, expected {expected:?}");
         }
+    }
+
+    #[test]
+    fn a_choice_that_cannot_be_read_is_none() {
+        let ctx = EvalContext::new();
+        let parsed = |formula: &str| {
+            let tokens = crate::core::array_calculator::tokenizer::tokenize(formula);
+            let ast = crate::core::array_calculator::parser::parse(tokens.unwrap_or_default());
+            ast.unwrap_or(Expr::Number(0.0))
+        };
+        let args = |list: &[&str]| list.iter().map(|arg| parsed(arg)).collect::<Vec<_>>();
+        for (name, list) in [
+            ("IF", &[][..]),
+            ("IF", &["TRUE"]),
+            ("IF", &["{1;2}", "1", "2"]),
+            ("CHOOSE", &[]),
+            ("CHOOSE", &["\"x\"", "1"]),
+            ("CHOOSE", &["-1", "5"]),
+            ("CHOOSE", &["3", "5"]),
+            ("CHOOSE", &["0", "5"]),
+            ("IFS", &["FALSE", "1"]),
+            ("SWITCH", &[]),
+            ("SWITCH", &["{1;2}", "1", "2"]),
+            ("SWITCH", &["3", "1", "2", "4", "5"]),
+            ("ABS", &["1"]),
+        ] {
+            assert!(chosen(name, &args(list), &ctx).is_none(), "{name} {list:?}");
+        }
+        // what it gives: one argument, or none for IF with no else
+        assert_eq!(chosen("IF", &args(&["FALSE", "1"]), &ctx), Some(vec![]));
+        assert_eq!(
+            chosen("CHOOSE", &args(&["2", "7", "8"]), &ctx).map(|v| v.len()),
+            Some(1)
+        );
     }
 
     #[test]
