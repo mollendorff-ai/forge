@@ -173,6 +173,14 @@ backlog:
     acceptance: "Unit tests in the ACCRINT module of the four cases above, figures from Microsoft's ACCRINT page and the hand derivation, written first and seen to fail; finedge.py's four HELD cases then agree; a Gnumeric spec of the page's two examples (Gnumeric judges calc_method)"
     model: "Sonnet 5.5, medium: one argument and its tests"
 
+  - id: F-MIXED-DATA-COLUMN
+    title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-10 by the engine lane (workstream 3 of the engine swarm, #775), deciding E-RANGE-NUMERIC-TEXT; the maintainer agreed it goes first. Excel sums a sheet column n/a, 100, 200 to 300. forge import makes such a column text (\"100\", \"200\"), because a model's data column cannot mix kinds: src/parser/arrays.rs (parse_array_value) refuses ['n/a', 100, 200] with 'Expected Text, found Number', and schema/forge-v5.3.0.schema.json has no type for it. While that holds, E-RANGE-NUMERIC-TEXT (a range's numeric text left out, as Excel's SUM, COUNT and AVERAGE pages say) would turn the imported column's sum from 300 into 0, a wrong answer in silence, so it waits for this item. #761 (E-MIXED-FORMULA-COLUMN) already gives a formula column ColumnValue::Mixed"
+    how: "An ADR, then a new model format: a data column of numbers, text and logical values together is read as ColumnValue::Mixed, each cell keeping its kind; the schema (schema/ and editors/vscode/schemas/), FORMATS, check_ functions, forge upgrade and the writer follow, as SESSIONS.md lists for a new format; forge import writes a mixed sheet column that way and forge export writes each cell as its kind"
+    acceptance: "Tests written first and seen to fail: a model with d: {v: ['n/a', 100, 200], s: '=SUM(d.v)'} is read and s is 300 (Excel's SUM page; hand: 100 + 200); forge import of a sheet column n/a, 100, 200 gives that column and forge export gives it back cell for cell; COUNT(d.v) 2 and COUNTA(d.v) 3. Then E-RANGE-NUMERIC-TEXT (engine) is unblocked"
+    model: "Opus 5.5, high: a model format, its ADR and the import and export round trip"
+
 done:
   - id: F-LOGNORMAL-WARNINGS-MUTANTS
     title: "The warnings fields and their printing, measured by mutants"

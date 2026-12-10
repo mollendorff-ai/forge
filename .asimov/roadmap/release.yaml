@@ -61,6 +61,14 @@ backlog:
     how: "Two lines in docs/SESSIONS.md: under Auditing, Judges that are wrong, the LibreOffice rule; under Committing or Tools, that generate.py's --work goes in the ignored validation/sweep/work/ or the scratchpad"
     acceptance: "docs/SESSIONS.md holds both lines"
     model: "Sonnet 5.5, low: two lines"
+
+  - id: R-MERGE-QUEUE
+    title: "Merge through GitHub's merge queue, so a green pull request no longer chases a moving main"
+    why: "Found 2026-12-10 by the engine lane's coordinator (five engine pull requests at once, #774, #775, #778, #780 and one more). A pull request merges when green with nothing new on main since, and a full run took about 40 minutes with jobs queued for runners while other lanes merged every 30 to 40: #775 was green three times (e958e876, da6ce5d7, ab90307b) and each time main had moved, twice by changes no check of it reads (#771 validation/sweep/, #781 install.yml). The maintainer allowed the narrower rule now in docs/SESSIONS.md, which a queue makes unneeded"
+    how: "Turn on the merge queue for main (a repository setting, the maintainer's); add a merge_group trigger to ci.yml and to each workflow whose checks are required, so the queue's runs report them; then docs/SESSIONS.md's Pull requests: a session adds its green pull request to the queue (gh api repos/{o}/{r}/pulls/{n}/ccr/auto_merge, or the queue's REST route) rather than merging it, and the rule on what is new on main goes"
+    acceptance: "Two pull requests queued one after the other both merge with no session merging main into either; main's run on each merge commit green; docs/SESSIONS.md says how to queue"
+    model: "Sonnet 5.5, medium: workflow triggers, one setting, a page"
+
 done:
   - id: R-WINDOWS-INSTALL-UNZIP
     title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"

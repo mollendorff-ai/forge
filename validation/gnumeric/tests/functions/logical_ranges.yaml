@@ -1,0 +1,45 @@
+# AND, OR and XOR over a range (roadmap E-LOGICAL-RANGE-EMPTY-AND-TEXT).
+# Excel's AND, OR and XOR pages: a range's text and empty cells are ignored,
+# and a range with no logical value is #VALUE!. Gnumeric 1.12 and LibreOffice
+# 26.2 agree. A condition is written IF(..., 1, 0), and an error as
+# IF(ISERROR(...), 1, 0).
+
+_forge_version: "5.3.0"
+
+g:
+  a: [1, null, 3]
+  t: ['', 'x', 'y']
+
+assumptions:
+  test_and_leaves_out_an_empty_cell:
+    value: 1
+    formula: =IF(AND(g.a), 1, 0)
+    expected: 1
+  test_or_leaves_out_an_empty_cell:
+    value: 1
+    formula: =IF(OR(g.a), 1, 0)
+    expected: 1
+  test_and_leaves_out_text:
+    value: 1
+    formula: =IF(AND(g.t, TRUE), 1, 0)
+    expected: 1
+  test_or_leaves_out_text:
+    value: 0
+    formula: =IF(OR(g.t, FALSE), 1, 0)
+    expected: 0
+  test_xor_leaves_out_text:
+    value: 1
+    formula: =IF(XOR(g.t, TRUE), 1, 0)
+    expected: 1
+  test_and_of_text_only_is_an_error:
+    value: 1
+    formula: =IF(ISERROR(AND(g.t)), 1, 0)
+    expected: 1
+  test_or_of_text_only_is_an_error:
+    value: 1
+    formula: =IF(ISERROR(OR(g.t)), 1, 0)
+    expected: 1
+  test_xor_of_text_only_is_an_error:
+    value: 1
+    formula: =IF(ISERROR(XOR(g.t)), 1, 0)
+    expected: 1
