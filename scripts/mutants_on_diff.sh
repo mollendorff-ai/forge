@@ -84,9 +84,9 @@ missed() {
   cat "$1/mutants.out/missed.txt" 2>/dev/null || true
 }
 
-# How many mutants a stage tried, whatever became of each
+# The mutants a stage tried, whatever became of each
 tried() {
-  cat "$1"/mutants.out/{caught,missed,timeout,unviable}.txt 2>/dev/null | wc -l
+  cat "$1"/mutants.out/{caught,missed,timeout,unviable}.txt 2>/dev/null || true
 }
 
 # Stage one takes only its shard's mutants; stage two names its survivors,
@@ -115,14 +115,29 @@ for mutant in "${survivors[@]}"; do
   # The mutant's full name, as a regular expression that matches only it
   examine+=(--re "^$(printf '%s' "$mutant" | sed 's/[][\.*^$+?(){}|]/\\&/g')\$")
 done
-run --output "$out/two" "${examine[@]}"
+# No baseline: the unmutated tree's whole suite is the Test job's, and its
+# run here cost #722's trial 3 minutes before the first survivor. Without
+# one cargo-mutants has no test time to scale its timeout from, so it is
+# given: the whole suite took 185 s there, and a mutant that runs past 600 s
+# is a loop that never ends, which counts as caught
+run --output "$out/two" --baseline=skip --timeout 600 "${examine[@]}"
 # Each survivor must be tried again: a name that matched nothing would
-# otherwise pass as caught
-if [ "$(tried "$out/two")" -ne "${#survivors[@]}" ]; then
-  echo "Stage two tried $(tried "$out/two") mutants of the ${#survivors[@]} survivors: their names did not match"
-  exit 1
-fi
-mapfile -t left < <(missed "$out/two")
+# otherwise pass as caught. Stage two may try more than the survivors:
+# cargo-mutants 27.1.0's "delete field" mutants ignore --re, and only
+# --in-diff limits them (#766's trial on #722 tried 5 for 1 survivor), so a
+# survivor is left when stage two missed it too, whatever else it tried
+mapfile -t again < <(tried "$out/two")
+mapfile -t missed_two < <(missed "$out/two")
+left=()
+for mutant in "${survivors[@]}"; do
+  if ! printf '%s\n' "${again[@]}" | grep -Fxq -- "$mutant"; then
+    echo "Stage two did not try $mutant: its name did not match"
+    exit 1
+  fi
+  if printf '%s\n' "${missed_two[@]}" | grep -Fxq -- "$mutant"; then
+    left+=("$mutant")
+  fi
+done
 if [ "${#left[@]}" -eq 0 ]; then
   echo "Every mutant on the diff is caught"
   echo "Mutants on the diff: every one caught" >>"$summary"
