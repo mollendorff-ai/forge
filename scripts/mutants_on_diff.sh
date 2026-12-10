@@ -69,20 +69,23 @@ done
 mapfile -t filters < <(printf '%s\n' "${filters[@]}" | sed '/^$/d' | sort -u)
 
 # cargo-mutants exits 0 when every mutant is caught, 2 when one is missed,
-# 3 when one timed out (and none missed); anything else is a failure of
-# the run itself
+# 3 when one timed out (whatever else was missed): the stages read its
+# lists, not its code; anything else is a failure of the run itself
 #
 # Each process gets at most 6 GB of data memory (ulimit -d): a mutant that
 # stops a loop from moving on while it allocates (vary.rs:316, i += 2 made
 # i *= 2, pushes a point a turn) otherwise fills the runner's 16 GB and the
 # runner shuts down (#766's trial). Under the cap its test aborts on a failed
-# allocation, which is caught. Two mutants run at once: 12 GB at most
-# run <patch> <cargo mutants arguments>: the mutants on that patch's lines
+# allocation, which is caught. The cap is each process's, not the tree's
+# run <patch> <cargo mutants arguments>: the mutants on that patch's lines,
+# $jobs at a time (2 in stage one; 1 in stage two, whose timeout must not
+# be met by two whole suites sharing the runner)
+jobs=2
 run() {
   local patch="$1" code=0
   shift
   (ulimit -d "${MUTANTS_MEMORY_KB:-6291456}" &&
-    cargo mutants --no-shuffle -j 2 --in-diff "$patch" "$@") || code=$?
+    cargo mutants --no-shuffle -j "$jobs" --in-diff "$patch" "$@") || code=$?
   if [ "$code" -ne 0 ] && [ "$code" -ne 2 ] && [ "$code" -ne 3 ]; then
     echo "cargo mutants failed with exit code $code"
     exit "$code"
@@ -91,11 +94,6 @@ run() {
 
 missed() {
   cat "$1/mutants.out/missed.txt" 2>/dev/null || true
-}
-
-# The mutants a stage tried, whatever became of each
-tried() {
-  cat "$1"/mutants.out/{caught,missed,timeout,unviable}.txt 2>/dev/null || true
 }
 
 # Stage one takes only its shard's mutants; stage two names its survivors,
@@ -127,13 +125,13 @@ done
 # No baseline: the unmutated tree's whole suite is the Test job's, and its
 # run here cost #722's trial 3 minutes before the first survivor. Without
 # one cargo-mutants has no test time to scale its timeout from, so it is
-# given: the whole suite took 185 s there, and a mutant that runs past 600 s
-# is a loop that never ends, which counts as caught
+# given: the whole suite took 185 to 229 s there, alone
 #
 # A patch of the survivors' own lines, so --in-diff leaves out the "delete
 # field" mutants, which ignore --re (#766's trial on #722 tried 4 of them
 # beside 1 survivor, 4 minutes each against every test): one hunk a line,
-# the line unchanged, grouped by file
+# grouped by file, each an insertion of the line as it is (a deletion would
+# also take in the line above)
 printf '%s\n' "${survivors[@]}" | cut -d: -f1,2 | sort -t: -k1,1 -k2,2n -u |
   while IFS=: read -r file line; do
     if [ "$file" != "${last:-}" ]; then
@@ -141,24 +139,38 @@ printf '%s\n' "${survivors[@]}" | cut -d: -f1,2 | sort -t: -k1,1 -k2,2n -u |
       last="$file"
     fi
     text="$(sed -n "${line}p" "$file")"
-    printf -- '@@ -%s,1 +%s,1 @@\n-%s\n+%s\n' "$line" "$line" "$text" "$text"
+    printf -- '@@ -%s,0 +%s,1 @@\n+%s\n' "$((line - 1))" "$line" "$text"
   done >"$out/survivors.patch"
+jobs=1
 run "$out/survivors.patch" --output "$out/two" --baseline=skip --timeout 600 "${examine[@]}"
-# Each survivor must be tried again: a name that matched nothing would
-# otherwise pass as caught. Stage two may try more than the survivors:
-# cargo-mutants 27.1.0's "delete field" mutants ignore --re, and only
-# --in-diff limits them (#766's trial on #722 tried 5 for 1 survivor), so a
-# survivor is left when stage two missed it too, whatever else it tried
-mapfile -t again < <(tried "$out/two")
-mapfile -t missed_two < <(missed "$out/two")
+# Each survivor is judged on stage two's own lists. Only caught counts:
+# without a baseline, a build that fails here (the disk, the memory cap)
+# makes every mutant unviable, which must not pass as caught, and a
+# survivor that times out against every test, two suites at once, is more
+# likely slow than a loop, so it is left. A name that matched nothing fails.
+# The "delete field" mutants on the same lines are tried too, and judged
+# only as stage one judged them.
+in_list() {
+  local name="$1" list="$2" line
+  [ -f "$list" ] || return 1
+  while IFS= read -r line; do
+    [ "$line" = "$name" ] && return 0
+  done <"$list"
+  return 1
+}
+results="$out/two/mutants.out"
 left=()
 for mutant in "${survivors[@]}"; do
-  if ! printf '%s\n' "${again[@]}" | grep -Fxq -- "$mutant"; then
+  if in_list "$mutant" "$results/caught.txt"; then
+    continue
+  elif in_list "$mutant" "$results/unviable.txt"; then
+    echo "Stage two could not build $mutant: the run itself failed, not a test"
+    exit 1
+  elif in_list "$mutant" "$results/missed.txt" || in_list "$mutant" "$results/timeout.txt"; then
+    left+=("$mutant")
+  else
     echo "Stage two did not try $mutant: its name did not match"
     exit 1
-  fi
-  if printf '%s\n' "${missed_two[@]}" | grep -Fxq -- "$mutant"; then
-    left+=("$mutant")
   fi
 done
 if [ "${#left[@]}" -eq 0 ]; then
