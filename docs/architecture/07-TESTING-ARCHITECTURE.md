@@ -114,6 +114,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `lanes.rs` | Each lane in `.asimov/project.yaml` has its roadmap, and a change's changelog entry is a fragment in `changelog.d/` |
 | `function_cases.rs` | Every function Forge lists has a case that checks it against another engine |
 | `functions_page.rs` | `docs/FUNCTIONS.md` is exactly what CI writes from `forge functions --json`, so a hand-written line fails before it merges |
+| `own_functions_page.rs` | The rules `docs/FEATURES.md` gives for `VARIANCE`, `VARIANCE_PCT`, `VARIANCE_STATUS`, `BREAKEVEN_UNITS` and `BREAKEVEN_REVENUE` are what `forge calculate` gives: each row of its table is run |
 | `metadata.rs` | `CITATION.cff`, `.well-known/security.txt`, `server.json` (the MCP Registry's entry), `.claude-plugin/marketplace.json`, `skills/.claude-plugin/plugin.json` and `plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json` (the Claude Code plugins, ADR-086) agree with `Cargo.toml`, `SECURITY.md` and the binary |
 | `studio_links.rs` | Each Forge Studio link in the docs carries its model byte for byte (ADR-080) |
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |

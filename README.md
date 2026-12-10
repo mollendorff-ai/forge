@@ -169,7 +169,7 @@ One maintainer directs AI coding agents (Claude), which write most of the code a
 
 ## Status and known limitations
 
-Forge is a release candidate (v10.0.0-rc.48) and an R&D prototype, built with AI assistance under the author's direction: read its claims as hypotheses to check, and check its results yourself before a real financial decision. It began in 2025 inside a trading-engine idea and was opened under MIT OR Apache-2.0 in February 2026 ([ADR-063](docs/architecture/ADR-063-ORIGIN-OF-FORGE.md)). What does not work yet is [listed](docs/FEATURES.md#known-limitations), not hidden; the one most likely to meet you is that `forge export` writes an uncertain input or a formula Excel cannot express as its value, and no `scenarios`, so the YAML file stays the source of truth.
+Forge is a release candidate (v10.0.0-rc.49) and an R&D prototype, built with AI assistance under the author's direction: read its claims as hypotheses to check, and check its results yourself before a real financial decision. It began in 2025 inside a trading-engine idea and was opened under MIT OR Apache-2.0 in February 2026 ([ADR-063](docs/architecture/ADR-063-ORIGIN-OF-FORGE.md)). What does not work yet is [listed](docs/FEATURES.md#known-limitations), not hidden; the one most likely to meet you is that `forge export` writes an uncertain input or a formula Excel cannot express as its value, and no `scenarios`, so the YAML file stays the source of truth.
 
 ## Documentation
 
