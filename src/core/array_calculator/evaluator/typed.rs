@@ -521,10 +521,10 @@ mod tests {
             ("SUM(SWITCH(2, 1, TRUE, 2, flag), 1)", 1.0),
             ("SUM(SWITCH(3, 1, TRUE, flag), 1)", 1.0),
             // as a LET's value the call is not read again: every result it may give
-            ("SUM(LET(x, 1, IFS(flag, TRUE, TRUE, TRUE)), 1)", 2.0),
+            ("SUM(LET(x, 1, IFS(TRUE, TRUE, flag, TRUE)), 1)", 2.0),
             ("SUM(LET(x, 1, IFS(TRUE, TRUE, TRUE, flag)), 1)", 1.0),
             (
-                "LET(x, 1, SUM(SWITCH(1, flag, TRUE, 2, TRUE, TRUE), 1))",
+                "SUM(LET(x, 1, SWITCH(1, flag, TRUE, 1, TRUE, TRUE)), 1)",
                 2.0,
             ),
             ("SUM(LET(x, 1, SWITCH(1, 2, TRUE, flag)), 1)", 1.0),
