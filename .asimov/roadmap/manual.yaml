@@ -63,6 +63,7 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
+done:
   - id: M-FORGE-OWN-FUNCTIONS-DEFINED
     title: "FEATURES.md and examples/variance.yaml give the rule of each of Forge's own functions, VARIANCE_STATUS's 1% band first"
     kind: "A message"
@@ -70,7 +71,7 @@ backlog:
     how: "A short paragraph in FEATURES.md with the rule of each of VARIANCE, VARIANCE_PCT, VARIANCE_STATUS (its 1% band, a threshold, \"cost\", a budget of 0), BREAKEVEN_UNITS and BREAKEVEN_REVENUE (when each is an error) and SCENARIO; examples/variance.yaml's comment corrected. The engine lane's E-FUNCTIONS-LIST-OWN-FUNCTIONS changes forge functions"
     acceptance: "FEATURES.md gives the 1% band and |budget|; a guide or FEATURES.md example that shows VARIANCE_STATUS(101, 100) 0 is run by validation/repo, so the page fails when the band changes"
     model: "Sonnet 5.5, low: a paragraph and a comment"
-done:
+    built: "2026-12-10. docs/FEATURES.md has 'Forge's own functions in a cell': the rule of VARIANCE, VARIANCE_PCT (|budget|, a budget of 0 an error), VARIANCE_STATUS (the 1% band, a number as the threshold, \"cost\", a budget of 0), BREAKEVEN_UNITS, BREAKEVEN_REVENUE, and a table of 22 formulas with their results, each calculated by validation/repo/src/own_functions_page.rs (VARIANCE_STATUS(101, 100) is 0). examples/variance.yaml's comment gives VARIANCE_PCT over |budget| and the 1% band. SCENARIO left to its own page"
   - id: M-HAIKU-LOADS-SKILL
     title: "Haiku 5.5 loads the skill for each kind of question, and finishes it"
     why: "Found 2026-12-07 by M-AGENT-WEAK-FIXES, M-AGENT-SONNET-FRESH and M-SKILL-STORE-RESULTS: on the fresh questions, Sonnet 5.5 loaded the skill five times of five and got every figure; Haiku 5.5 loaded it three of five, then two of five on the same setup, and each run that did not load it left out a part step 2 names (a range held at its likely value, the rival not played, a tree written as scalars) or gave a chance it had not calculated (HAIKU-5-5-STORE.md, H1). No Haiku run of fifteen did step 6. So the misses are whether the skill is loaded and followed to its end, not its text once read"
