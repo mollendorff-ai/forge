@@ -5,20 +5,21 @@ use crate::core::array_calculator::evaluator::{
     collect_numeric_values, require_args_range, EvalContext, EvalError, Expr, Value,
 };
 
-/// Evaluate SORT function - sorts numeric values in ascending or descending order
+/// Evaluate SORT function - sorts numeric values in ascending order
 pub fn eval_sort(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("SORT", args, 1, 2)?;
     // The values are the first argument's only: the order is no value to sort
     let mut values = collect_numeric_values(&args[..1], ctx)?;
-    let descending = if args.len() > 1 {
-        number_or(&args[1], ctx, 1.0)? < 0.0
-    } else {
-        false
-    };
-    values.sort_by(f64::total_cmp);
-    if descending {
-        values.reverse();
+    // sort_index is from 1 to the array's columns; Forge's arrays are one column
+    if args.len() > 1 {
+        let index = number_or(&args[1], ctx, 1.0)?;
+        if index < 1.0 {
+            return Err(EvalError::new(format!(
+                "#VALUE!: SORT: sort_index {index} must be from 1 to the array's columns"
+            )));
+        }
     }
+    values.sort_by(f64::total_cmp);
     Ok(Value::Array(
         values
             .into_iter()
@@ -33,6 +34,16 @@ mod tests {
     use super::super::super::tests::eval;
     use crate::core::array_calculator::evaluator::{EvalContext, Value};
     use std::collections::HashMap;
+
+    // SORT's sort_index is from 1 to the array's columns: 0 or below is
+    // #VALUE! (E-FILTER-SORT-BAD-ARGUMENTS; Excel and LibreOffice 26, arrayf.py
+    // cases s_index_zero and s_index_negative)
+    #[test]
+    fn sort_refuses_an_index_below_one() {
+        use super::super::super::tests::fails_with;
+        fails_with("SUM(SORT({3;1;2}, 0))", "#VALUE!");
+        fails_with("SUM(SORT({3;1;2}, -1))", "#VALUE!");
+    }
 
     #[test]
     fn test_sort() {
@@ -65,10 +76,7 @@ mod tests {
         };
         let result = eval("SORT(t.data)", &ctx).unwrap();
         assert_eq!(result, numbers(&[1.0, 1.0, 3.0, 4.0, 5.0]));
-        // A negative order sorts from the largest, and the order is no value
-        // of its own (it was sorted in with them: -1 came last)
-        let result = eval("SORT(t.data, -1)", &ctx).unwrap();
-        assert_eq!(result, numbers(&[5.0, 4.0, 3.0, 1.0, 1.0]));
+        // The second argument is Excel's sort_index, no value of its own
         let result = eval("SORT(t.data, 1)", &ctx).unwrap();
         assert_eq!(result, numbers(&[1.0, 1.0, 3.0, 4.0, 5.0]));
     }

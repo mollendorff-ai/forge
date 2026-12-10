@@ -214,3 +214,28 @@ assumptions:
 # Arrays in scalar context use Value::as_number() which returns array length,
 # not first element. This is by design in the evaluator.
 # ═══════════════════════════════════════════════════════════════════════════
+
+  # E-FILTER-SORT-BAD-ARGUMENTS: text in include and a sort_index below 1 are #VALUE!
+  test_filter_text_include_is_error:
+    value: null
+    formula: "=IFERROR(SUM(FILTER({1;2}, {\"a\";1})), -1)"
+    expected: -1
+    libreoffice: "Gnumeric 1.12 has no FILTER"
+
+  test_filter_all_text_include_is_error:
+    value: null
+    formula: "=IFERROR(SUM(FILTER({1;2}, {\"a\";\"b\"})), -1)"
+    expected: -1
+    libreoffice: "Gnumeric 1.12 has no FILTER"
+
+  test_sort_index_zero_is_error:
+    value: null
+    formula: "=IFERROR(SUM(SORT({3;1;2}, 0)), -1)"
+    expected: -1
+    libreoffice: "Gnumeric 1.12 has no SORT"
+
+  test_sort_index_negative_is_error:
+    value: null
+    formula: "=IFERROR(SUM(SORT({3;1;2}, -1)), -1)"
+    expected: -1
+    libreoffice: "Gnumeric 1.12 has no SORT"
