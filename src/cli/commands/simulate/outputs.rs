@@ -333,4 +333,35 @@ monte_carlo:
             assert!((y - 3.0 * u).abs() < 1e-12, "{y} at {u}");
         }
     }
+
+    /// The R comparison's spec `exponential_slow`
+    /// (`validation/r/tests/analytics/monte_carlo.yaml`): R's `rexp(n, 0.1)`
+    /// has mean and sd 1/rate = 10 and median ln(2)/rate = 6.93, its 5th
+    /// and 95th percentiles 0.51 and 29.96 (`qexp`), each within the spec's
+    /// tolerance: 2% for the mean, 10% for the sd, 5% for a percentile
+    /// (ADR-091)
+    #[test]
+    fn an_exponential_input_is_simulated_as_r_draws_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "wait.yaml",
+            "_forge_version: \"5.1.0\"\nwait:\n  formula: \"=MC.Exponential(10)\"\ndays:\n  formula: \"=wait * 1\"\nmonte_carlo:\n  iterations: 10000\n  seed: 42\n  outputs:\n    - variable: days\n",
+        );
+        let result = simulate_core(&path, SimulateOptions::default()).unwrap();
+        let stats = &result.outputs["days"].statistics;
+        let near = |got: f64, r: f64, tolerance: f64| (got - r).abs() <= tolerance * r;
+        assert!(near(stats.mean, 10.0, 0.02), "mean {}", stats.mean);
+        assert!(near(stats.std_dev, 10.0, 0.10), "sd {}", stats.std_dev);
+        for (p, r) in [(5, 0.51), (50, 6.93), (95, 29.96)] {
+            let got = stats.percentiles[&p];
+            assert!(near(got, r, 0.05), "P{p} {got}");
+        }
+        // Its plan figure is its mean, 10
+        let plan = &result.plan_inputs["wait"];
+        assert_eq!(
+            (plan.value.to_bits(), plan.from),
+            (10.0_f64.to_bits(), "mean")
+        );
+    }
 }

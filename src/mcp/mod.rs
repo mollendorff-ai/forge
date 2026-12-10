@@ -32,7 +32,7 @@
 //!
 //! ### Discovery Tools
 //! - `forge_schema` - JSON Schema for model validation
-//! - `forge_functions` - List 204 Excel-compatible functions
+//! - `forge_functions` - List 205 Excel-compatible functions
 //! - `forge_templates` - The blocks `forge_edit` inserts: a game, a tournament
 //! - `forge_examples` - Runnable YAML examples
 //!

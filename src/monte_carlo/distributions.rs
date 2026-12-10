@@ -6,6 +6,7 @@
 //! - MC.Uniform(min, max) - Complete uncertainty
 //! - MC.PERT(min, mode, max) - Smooth project estimates
 //! - MC.Lognormal(mean, stdev) - Non-negative values (Phase 4)
+//! - MC.Exponential(mean) - Waits and times between events (ADR-091)
 
 use statrs::distribution::{Beta, ContinuousCDF, Normal as StandardNormal};
 use std::fmt;
@@ -72,6 +73,10 @@ pub enum DistributionType {
     /// For non-negative values like prices, revenue
     Lognormal { mean: f64, stdev: f64 },
 
+    /// Exponential distribution: MC.Exponential(mean), the mean and not
+    /// R's rate, its inverse (ADR-091)
+    Exponential { mean: f64 },
+
     /// Discrete distribution: MC.Discrete({value: prob, ...})
     /// For scenario probabilities
     Discrete {
@@ -97,6 +102,9 @@ impl fmt::Display for DistributionType {
             },
             Self::Lognormal { mean, stdev } => {
                 write!(f, "MC.Lognormal({mean}, {stdev})")
+            },
+            Self::Exponential { mean } => {
+                write!(f, "MC.Exponential({mean})")
             },
             Self::Discrete {
                 values,
@@ -235,6 +243,26 @@ impl Distribution {
         .with_finite_draws("MC.Lognormal")
     }
 
+    /// Create an Exponential distribution of the given mean (ADR-091)
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `mean` is not a finite number above 0.
+    pub fn exponential(mean: f64) -> Result<Self, String> {
+        finite("MC.Exponential", "mean", mean)?;
+        if mean <= 0.0 {
+            return Err(
+                "MC.Exponential mean must be > 0 (the mean, 1/rate: R's rexp(n, 0.1) is \
+                 MC.Exponential(10))"
+                    .to_string(),
+            );
+        }
+        Self {
+            dist_type: DistributionType::Exponential { mean },
+        }
+        .with_finite_draws("MC.Exponential")
+    }
+
     /// Create a Discrete distribution
     ///
     /// # Errors
@@ -325,6 +353,8 @@ impl Distribution {
                 let (mu, sigma) = lognormal_params(*mean, *stdev);
                 sigma.mul_add(standard_normal_quantile(p), mu).exp()
             },
+            // R's qexp(p, 1 / mean); ln_1p keeps the digits of a small p
+            DistributionType::Exponential { mean } => -mean * (-p).ln_1p(),
             DistributionType::Discrete {
                 values,
                 probabilities,
@@ -339,9 +369,9 @@ impl Distribution {
     #[must_use]
     pub fn most_likely(&self) -> (f64, &'static str) {
         match &self.dist_type {
-            DistributionType::Normal { mean, .. } | DistributionType::Lognormal { mean, .. } => {
-                (*mean, "mean")
-            },
+            DistributionType::Normal { mean, .. }
+            | DistributionType::Lognormal { mean, .. }
+            | DistributionType::Exponential { mean } => (*mean, "mean"),
             DistributionType::Triangular { mode, .. } | DistributionType::PERT { mode, .. } => {
                 (*mode, "mode")
             },
@@ -454,12 +484,17 @@ pub fn parse_distribution(formula: &str) -> Result<Distribution, String> {
         return parse_discrete(args_str);
     }
 
-    // Parse arguments
-    let args: Vec<f64> = args_str
-        .split(',')
-        .map(|s| s.trim().parse::<f64>())
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| format!("Invalid argument: {e}"))?;
+    // Parse arguments: none between the parentheses is none, so the count
+    // is what the message names
+    let args: Vec<f64> = if args_str.trim().is_empty() {
+        Vec::new()
+    } else {
+        args_str
+            .split(',')
+            .map(|s| s.trim().parse::<f64>())
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("MC.{func_name}: invalid argument: {e}"))?
+    };
 
     match func_name.to_uppercase().as_str() {
         "NORMAL" => {
@@ -491,6 +526,12 @@ pub fn parse_distribution(formula: &str) -> Result<Distribution, String> {
                 return Err("MC.Lognormal requires 2 arguments: (mean, stdev)".to_string());
             }
             Distribution::lognormal(args[0], args[1])
+        },
+        "EXPONENTIAL" => {
+            if args.len() != 1 {
+                return Err("MC.Exponential requires 1 argument: (mean)".to_string());
+            }
+            Distribution::exponential(args[0])
         },
         _ => Err(format!("Unknown distribution type: {func_name}")),
     }
@@ -731,7 +772,7 @@ mod tests {
             ),
             (
                 "MC.Normal(100, x)",
-                "Invalid argument: invalid float literal",
+                "MC.Normal: invalid argument: invalid float literal",
             ),
         ] {
             assert_eq!(
@@ -1277,5 +1318,150 @@ mod tests {
             assert!(answer.contains("monte_carlo_results"), "{answer}");
             assert!(session.is_serving(), "the server is alive");
         }
+    }
+
+    /// Cases a fresh agent (Sonnet 5.5) wrote from the roadmap item and
+    /// ADR-091 alone (ADR-090), as it wrote them, but for two refusals it
+    /// said to substitute: `NA()` became `NaN`, the spelling the parser
+    /// reads. Every quantile is R's `qexp(p, 1 / mean) = -mean * ln(1 - p)`,
+    /// evaluated in Python as `-m * math.log1p(-p)` with `p` clamped to
+    /// `[1e-12, 1 - 1e-12]`
+    #[test]
+    fn blind_cases_of_the_exponential() {
+        let quantiles: &[(&str, f64, f64)] = &[
+            ("MC.Exponential(10)", 0.0, 1.000_000_000_000_5e-11),
+            ("MC.Exponential(10)", 1.0, 276.310_432_378_933_57),
+            ("MC.Exponential(1)", 0.0, 1.000_000_000_000_5e-12),
+            ("MC.Exponential(1)", 1.0, 27.631_043_237_893_36),
+            ("MC.Exponential(10)", 1e-10, 1.000_000_000_05e-9),
+            ("MC.Exponential(1)", 1e-10, 1.000_000_000_05e-10),
+            ("MC.Exponential(10)", 0.05, 0.512_932_943_875_505_4),
+            ("MC.Exponential(10)", 0.25, 2.876_820_724_517_809),
+            ("MC.Exponential(10)", 0.5, 6.931_471_805_599_453),
+            ("MC.Exponential(10)", 0.75, 13.862_943_611_198_906),
+            ("MC.Exponential(10)", 0.95, 29.957_322_735_539_9),
+            ("MC.Exponential(10)", 0.99, 46.051_701_859_880_9),
+            ("MC.Exponential(2)", 0.05, 0.102_586_588_775_101_07),
+            ("MC.Exponential(2)", 0.25, 0.575_364_144_903_561_8),
+            ("MC.Exponential(2)", 0.5, 1.386_294_361_119_890_6),
+            ("MC.Exponential(2)", 0.75, 2.772_588_722_239_781),
+            ("MC.Exponential(2)", 0.95, 5.991_464_547_107_98),
+            ("MC.Exponential(2)", 0.99, 9.210_340_371_976_18),
+            ("MC.Exponential(1)", 0.05, 0.051_293_294_387_550_536),
+            ("MC.Exponential(1)", 0.25, 0.287_682_072_451_780_9),
+            // Python printed 0.6931471805599453, which is LN_2 to the last bit
+            ("MC.Exponential(1)", 0.5, std::f64::consts::LN_2),
+            ("MC.Exponential(1)", 0.75, 1.386_294_361_119_890_6),
+            ("MC.Exponential(1)", 0.95, 2.995_732_273_553_99),
+            ("MC.Exponential(1)", 0.99, 4.605_170_185_988_09),
+            ("MC.Exponential(0.001)", 0.05, 5.129_329_438_755_053_6e-5),
+            ("MC.Exponential(0.001)", 0.5, 0.000_693_147_180_559_945_3),
+            ("MC.Exponential(0.001)", 0.99, 0.004_605_170_185_988_09),
+            ("MC.Exponential(1E6)", 0.05, 51_293.294_387_550_54),
+            ("MC.Exponential(1E6)", 0.5, 693_147.180_559_945_3),
+            ("MC.Exponential(1E6)", 0.99, 4_605_170.185_988_09),
+            ("MC.exponential(10)", 0.5, 6.931_471_805_599_453),
+            ("MC.EXPONENTIAL(10)", 0.5, 6.931_471_805_599_453),
+        ];
+        for &(formula, p, expected) in quantiles {
+            let got = parse_distribution(formula).map(|d| d.inverse_cdf(p));
+            assert!(
+                got.clone()
+                    .is_ok_and(|x| (x - expected).abs() <= 1e-12 * expected.abs()),
+                "{formula} at {p}: {got:?}, R {expected}"
+            );
+        }
+    }
+
+    /// The same agent's refusals, plan figures and Latin hypercube
+    /// statistics of `MC.Exponential` (see the test above)
+    #[test]
+    fn blind_cases_of_the_exponential_refused_planned_and_drawn() {
+        let refused: &[(&str, &str)] = &[
+            ("MC.Exponential(0)", "MC.Exponential mean must be > 0"),
+            ("MC.Exponential(-5)", "MC.Exponential mean must be > 0"),
+            ("MC.Exponential(-0.0)", "MC.Exponential mean must be > 0"),
+            (
+                "MC.Exponential(1E400)",
+                "MC.Exponential mean must be a finite number",
+            ),
+            (
+                "MC.Exponential(1E+400)",
+                "MC.Exponential mean must be a finite number",
+            ),
+            (
+                "MC.Exponential(INF)",
+                "MC.Exponential mean must be a finite number",
+            ),
+            (
+                "MC.Exponential(NaN)",
+                "MC.Exponential mean must be a finite number",
+            ),
+            // 1e307 * 27.631... is inf in f64
+            (
+                "MC.Exponential(1E307)",
+                "MC.Exponential: its arguments are too large to calculate with",
+            ),
+            (
+                "MC.Exponential(1, 2)",
+                "MC.Exponential requires 1 argument: (mean)",
+            ),
+            (
+                "MC.Exponential()",
+                "MC.Exponential requires 1 argument: (mean)",
+            ),
+            ("MC.Exponential(\"ten\")", "MC.Exponential"),
+        ];
+        for &(formula, said) in refused {
+            let got = parse_distribution(formula).err().unwrap_or_default();
+            assert!(got.contains(said), "{formula}: {got}");
+        }
+        for (formula, mean) in [
+            ("MC.Exponential(10)", 10.0),
+            ("MC.Exponential(0.001)", 0.001),
+            ("MC.Exponential(1E6)", 1.0e6),
+        ] {
+            assert_eq!(
+                parse_distribution(formula).map(|d| d.most_likely()),
+                Ok((mean, "mean"))
+            );
+        }
+        // Latin hypercube, n = 10000, p_i = (i + 0.5) / n; the sample sd
+        // (n - 1), worked in Python
+        for (formula, mean, sd) in [
+            ("MC.Exponential(10)", 9.999_65, 9.9969),
+            ("MC.Exponential(2)", 1.999_93, 1.999_38),
+        ] {
+            let d = parse_distribution(formula);
+            let draws: Vec<f64> = (0..10_000)
+                .map(|i| {
+                    d.as_ref()
+                        .map_or(f64::NAN, |d| d.inverse_cdf((f64::from(i) + 0.5) / 10_000.0))
+                })
+                .collect();
+            let m = draws.iter().sum::<f64>() / 10_000.0;
+            let s = (draws.iter().map(|x| (x - m).powi(2)).sum::<f64>() / 9_999.0).sqrt();
+            assert!((m - mean).abs() <= 1e-5 * mean, "{formula}: mean {m}");
+            assert!((s - sd).abs() <= 1e-5 * sd, "{formula}: sd {s}");
+        }
+    }
+
+    /// `rexp(n, 0.1)` is `MC.Exponential(10)`: the name it is written back
+    /// with, and the parser's count for no argument at all, which every
+    /// distribution now names (it was a float that would not parse)
+    #[test]
+    fn the_exponential_is_written_back_and_an_empty_call_is_counted() {
+        assert_eq!(
+            parse_distribution("MC.Exponential(10)").map(|d| d.dist_type().to_string()),
+            Ok("MC.Exponential(10)".to_string())
+        );
+        assert_eq!(
+            parse_distribution("MC.Normal()").err(),
+            Some("MC.Normal requires 2 arguments: (mean, stdev)".to_string())
+        );
+        assert_eq!(
+            parse_distribution("MC.Normal( )").err(),
+            Some("MC.Normal requires 2 arguments: (mean, stdev)".to_string())
+        );
     }
 }

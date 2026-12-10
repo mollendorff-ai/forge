@@ -4,7 +4,7 @@
 //! works out every formula in dependency order and gives the numbers back,
 //! and the same engine answers a command line, an MCP server for AI agents,
 //! a REST API and a browser (`forge-wasm`). This crate is that engine as a
-//! library, with the 204 functions Forge's own formulas can use, the analyses
+//! library, with the 205 functions Forge's own formulas can use, the analyses
 //! (Monte Carlo, scenarios, break-even and goal seek, decision trees, real
 //! options, tornado, bootstrap, Bayesian networks, games) and Excel export
 //! and import.

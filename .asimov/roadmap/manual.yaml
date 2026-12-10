@@ -93,6 +93,12 @@ backlog:
     acceptance: "FEATURES.md's figure matches the suite, or is gone; if kept, a check in validation/repo fails when it differs"
     model: "Haiku 5.5, low: one figure, or one check"
 
+  - id: M-EXPONENTIAL-DOCS
+    title: "The guide, FEATURES.md and the skill name MC.Exponential(mean), and that it is the mean, not R's rate"
+    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION (ADR-091): forge functions, --help and the counts already say it; docs/FEATURES.md's table of distributions, the skill's list (skills/forge-modelling/references/yaml.md, line of 'The distributions:') and the guide's page on uncertainty do not"
+    how: "A row in FEATURES.md's table beside MC.Lognormal's (waits, times to failure, gaps between events), with the conversion rexp(n, 0.1) is MC.Exponential(10); the same in the skill's list. Only once released (a page names only what the newest release has)"
+    acceptance: "The three say it; validation/repo passes"
+    model: "Sonnet 5.5, low"
 done:
   - id: M-STUDIO-ANSWER-CARD
     title: "The guide's Studio page shows the answer card the Model view now opens on"

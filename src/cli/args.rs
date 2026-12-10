@@ -8,16 +8,16 @@ pub use options::*;
 
 #[derive(Parser)]
 #[command(name = "forge")]
-#[command(about = "Git-native financial modeling in YAML. 204 functions. Release candidate.")]
+#[command(about = "Git-native financial modeling in YAML. 205 functions. Release candidate.")]
 #[command(long_about = "Forge - Git-native financial modeling
-204 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
+205 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
 
 COMMANDS:
   calculate     - Execute formulas, update values
   edit          - Change values and formulas, comments kept
   validate      - Check model integrity
   audit         - Trace formula dependencies
-  functions     - List all 204 supported functions
+  functions     - List all 205 supported functions
   templates     - Blocks forge edit --insert adds: a game, a tournament
   schema        - Display JSON schema for model validation
   examples      - Show runnable YAML examples
@@ -469,6 +469,8 @@ DISTRIBUTIONS:
   MC.Uniform(min, max)          - Equal probability in range
   MC.PERT(min, mode, max)       - Smooth project estimates
   MC.Lognormal(mean, stdev)     - Non-negative values (prices, revenue)
+  MC.Exponential(mean)          - Waits and times between events (mean, not
+                                  R's rate: rexp(n, 0.1) is MC.Exponential(10))
   MC.Discrete({0, 0.3}, {0.9, 0.1}) - A few outcomes, each with its probability
 
 YAML CONFIGURATION:

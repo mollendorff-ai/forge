@@ -6,14 +6,14 @@
 
 ```text
 Forge - Git-native financial modeling
-204 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
+205 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
 
 COMMANDS:
   calculate     - Execute formulas, update values
   edit          - Change values and formulas, comments kept
   validate      - Check model integrity
   audit         - Trace formula dependencies
-  functions     - List all 204 supported functions
+  functions     - List all 205 supported functions
   templates     - Blocks forge edit --insert adds: a game, a tournament
   schema        - Display JSON schema for model validation
   examples      - Show runnable YAML examples
@@ -178,7 +178,7 @@ Options:
           Scenario name to apply (uses variable overrides from 'scenarios' section)
 
       --plan
-          Calculate an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge simulate` does for its value at plan. Never writes the file
+          Calculate an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge simulate` does for its value at plan. Never writes the file
 
       --studio-link
           For a write-up (.md): add a link that opens each model it names in Forge Studio, the model carried after the # (ADR-080); kept up to date from then on
@@ -362,7 +362,7 @@ Arguments:
   <VARIABLE>  Variable name to audit
 
 Options:
-      --plan  Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+      --plan  Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
   -h, --help  Print help
 ```
 
@@ -585,7 +585,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -781,7 +781,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -841,7 +841,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -890,7 +890,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1119,6 +1119,8 @@ DISTRIBUTIONS:
   MC.Uniform(min, max)          - Equal probability in range
   MC.PERT(min, mode, max)       - Smooth project estimates
   MC.Lognormal(mean, stdev)     - Non-negative values (prices, revenue)
+  MC.Exponential(mean)          - Waits and times between events (mean, not
+                                  R's rate: rexp(n, 0.1) is MC.Exponential(10))
   MC.Discrete({0, 0.3}, {0.9, 0.1}) - A few outcomes, each with its probability
 
 YAML CONFIGURATION:
@@ -1282,7 +1284,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1482,7 +1484,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1558,7 +1560,7 @@ Options:
           Output file (.yaml or .json)
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')

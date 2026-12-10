@@ -285,23 +285,33 @@ mod tests {
     /// What `--plan`'s help says each distribution is planned at, and the
     /// figure: by the definitions, the mode of a Triangular(1, 2, 6) and a
     /// PERT(1, 2, 6) is 2, the mean of a Normal(5, 1) is 5 and of a
-    /// Lognormal(100, 50) is 100 (its mode would be 71.554..., R), the midpoint
+    /// Lognormal(100, 50) is 100 (its mode would be 71.554..., R) and of an
+    /// Exponential(10) is 10 (its mode would be 0, R's dexp), the midpoint
     /// of a Uniform(2, 4) is 3, and the likeliest of Discrete({1, 2}, {0.3, 0.7})
     /// is 2 (M-PLAN-FIGURE-WORDS)
     #[test]
     fn the_help_names_the_figure_each_distribution_is_planned_at() {
-        let table: [(&str, &str, f64); 6] = [
+        let table: [(&str, &str, f64); 7] = [
             (
                 "MC.Triangular(1, 2, 6)",
                 "mode for Triangular and PERT",
                 2.0,
             ),
             ("MC.PERT(1, 2, 6)", "mode for Triangular and PERT", 2.0),
-            ("MC.Normal(5, 1)", "mean for Normal and Lognormal", 5.0),
+            (
+                "MC.Normal(5, 1)",
+                "mean for Normal, Lognormal and Exponential",
+                5.0,
+            ),
             (
                 "MC.Lognormal(100, 50)",
-                "mean for Normal and Lognormal",
+                "mean for Normal, Lognormal and Exponential",
                 100.0,
+            ),
+            (
+                "MC.Exponential(10)",
+                "mean for Normal, Lognormal and Exponential",
+                10.0,
             ),
             ("MC.Uniform(2, 4)", "midpoint for Uniform", 3.0),
             (

@@ -7,7 +7,7 @@ use clap::Args;
 use std::path::PathBuf;
 
 /// `--plan` on a what-if command (ADR-076, addendum of 2026-11-26)
-pub const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one";
+pub const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one";
 
 #[derive(Args)]
 pub struct CalculateArgs {
@@ -29,8 +29,8 @@ pub struct CalculateArgs {
 
     /// Calculate an uncertain model at plan: each MC.* input at its plan
     /// figure (its value:, or else its distribution's mode for Triangular and
-    /// PERT, mean for Normal and Lognormal, midpoint for Uniform, likeliest
-    /// value for Discrete), as `forge simulate` does for its value at plan.
+    /// PERT, mean for Normal, Lognormal and Exponential, midpoint for
+    /// Uniform, likeliest value for Discrete), as `forge simulate` does for its value at plan.
     /// Never writes the file
     #[arg(long)]
     pub plan: bool,
