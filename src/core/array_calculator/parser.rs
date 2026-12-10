@@ -326,9 +326,15 @@ impl Parser {
         Ok(expr)
     }
 
-    /// Unary: ( "-" ) unary | postfix
+    /// Unary: ( "-" | "+" ) unary | postfix. As in Excel, a `+` sign
+    /// leaves its operand as it is
     fn unary(&mut self) -> Result<Expr, ParseError> {
-        if self.match_operator("-") {
+        if self.match_operator("+") {
+            self.enter()?;
+            let operand = self.unary()?;
+            self.depth -= 1;
+            Ok(operand)
+        } else if self.match_operator("-") {
             self.enter()?;
             let operand = self.unary()?;
             self.depth -= 1;
@@ -949,6 +955,17 @@ mod tests {
                 end: Box::new(Expr::Reference(Reference::Scalar("B10".to_string()))),
             }
         );
+    }
+
+    #[test]
+    fn a_plus_sign_leaves_its_operand_as_it_is() {
+        assert_eq!(parse_formula("+5").unwrap(), Expr::Number(5.0));
+        assert_eq!(parse_formula("+-+5").unwrap(), parse_formula("-5").unwrap());
+        assert_eq!(
+            parse_formula("2+-+-2").unwrap(),
+            parse_formula("2+(-(-2))").unwrap()
+        );
+        at_the_limit(|n| format!("{}1", "+".repeat(n)), MAX_DEPTH - 1);
     }
 
     #[test]

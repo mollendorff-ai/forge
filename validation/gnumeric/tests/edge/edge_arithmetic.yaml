@@ -74,3 +74,19 @@ assumptions:
     value: 0.33333
     formula: =ROUND(1/3, 5)
     expected: 0.33333
+  test_unary_plus_number:
+    value: 5.0
+    formula: =+5
+    expected: 5
+  test_unary_plus_before_minus_and_power:
+    value: 4.0
+    formula: =+-2^2
+    expected: 4
+  test_unary_plus_run_after_binary_plus:
+    value: 4.0
+    formula: =2+-+-2
+    expected: 4
+  test_minus_before_unary_plus_and_power:
+    value: 4.0
+    formula: =-+2^2
+    expected: 4

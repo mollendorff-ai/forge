@@ -256,13 +256,6 @@ backlog:
     how: "The runner fails a spec file that yields 0 tests (a test of load_tests on a made-up file with assumptions: and no tests:). Then real specs: forge scenarios' weighted mean against a hand derivation; forge variance's percentages and alert threshold; forge break-even against R's uniroot on a linear and a non-monotonic output"
     acceptance: "A file with no test fails validation/r; each of the three files runs cases whose figures come from R or a derivation written in the spec"
     model: "Sonnet 5.5, medium"
-  - id: E-UNARY-PLUS
-    title: "A formula may start a term with +, as in Excel: =+5, =+-2^2, =2+-+-2"
-    kind: "A refusal of a valid input"
-    why: "Found 2026-12-08 by the audit lane (AU-MAP-OPERATORS, 10.0.0-rc.45 as released). =+5, =+-2^2 and =2+-+-2 are refused with 'syntax error: Unexpected token: Operator(\"+\")'; LibreOffice 24.2 and Gnumeric 1.12 give 5, 4 and 4, and Excel takes a leading + as a sign (a habit from Lotus 1-2-3 that many modellers type, and that a workbook imported from Excel can hold: forge import then meets it). The - sign is already right (=--2 is 2, =-2^2 is 4)"
-    how: "Parse + as a sign wherever - is one, with the same precedence (above ^, as Excel's operator table puts negation)"
-    acceptance: "Unit tests in the parser's tests asserting =+5 is 5, =+-2^2 is 4, =2+-+-2 is 4 and =-+2^2 is 4, each seen to fail first; the same in the Gnumeric suite (validation/gnumeric/tests/edge/edge_arithmetic.yaml), judged by Gnumeric"
-    model: "Sonnet 5.5, low"
   - id: E-LOGICAL-ABOVE-NUMBERS
     title: "A comparison of TRUE or FALSE with a number puts the logical value above every number, as Excel does"
     kind: "A wrong answer given in silence, and a workbook that disagrees with Forge"
@@ -542,6 +535,14 @@ backlog:
     model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
 
 done:
+  - id: E-UNARY-PLUS
+    title: "A formula may start a term with +, as in Excel: =+5, =+-2^2, =2+-+-2"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-OPERATORS, 10.0.0-rc.45 as released). =+5, =+-2^2 and =2+-+-2 are refused with 'syntax error: Unexpected token: Operator(\"+\")'; LibreOffice 24.2 and Gnumeric 1.12 give 5, 4 and 4, and Excel takes a leading + as a sign (a habit from Lotus 1-2-3 that many modellers type, and that a workbook imported from Excel can hold: forge import then meets it). The - sign is already right (=--2 is 2, =-2^2 is 4)"
+    how: "Parse + as a sign wherever - is one, with the same precedence (above ^, as Excel's operator table puts negation)"
+    acceptance: "Unit tests in the parser's tests asserting =+5 is 5, =+-2^2 is 4, =2+-+-2 is 4 and =-+2^2 is 4, each seen to fail first; the same in the Gnumeric suite (validation/gnumeric/tests/edge/edge_arithmetic.yaml), judged by Gnumeric"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-10: the parser reads + as a sign wherever - is one (src/core/array_calculator/parser.rs, unary): a + leaves its operand as it is, as Excel does, so =+5 is 5, =+-2^2 and =2+-+-2 and =-+2^2 are 4. Test a_plus_sign_leaves_its_operand_as_it_is written first and seen to fail; four cases in validation/gnumeric/tests/edge/edge_arithmetic.yaml, judged by Gnumeric"
   - id: E-MIXED-FORMULA-COLUMN
     title: "A row formula that gives text in some rows keeps its numbers as numbers, and an empty input as 0"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): in d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}, forge calculate --dry-run prints m = [\"big\", \"\", \"1\", \"2\"]: the numbers become text and the empty row becomes \"\", where ADR-059 decision 3 says a formula gives 0, never an empty cell. In Excel, LibreOffice and Gnumeric the column is big, 0, 1, 2. So ISNUMBER(INDEX(d.m, 3)) is FALSE (TRUE), MATCH(1, d.m, 0) #N/A (3), INDEX(d.m, 2) = 0 FALSE (TRUE), AVERAGE(d.m) 1.5 (1), COUNT(d.m) 2 (3), COUNTBLANK(d.m) 1 (0), SUMPRODUCT(d.m) 0 (3); with =IF(n > 3, \"\", n), COUNTBLANK and COUNTIF(col, \"\") give 4 against 2. E-RANGE-NUMERIC-TEXT waits on this item: until a formula column keeps its numbers as numbers, the aggregates must read numeric text as numbers"
