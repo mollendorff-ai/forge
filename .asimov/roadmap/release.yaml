@@ -38,13 +38,6 @@ backlog:
     how: "Settings, Pages in mollendorff-ai.github.io: remove the custom domain, save, add mollendorff.ai again, wait for the certificate, tick Enforce HTTPS. Then open mollendorff.com and mollendorff.ca on the phone and see where they land (EasyDNS forwards if they do not reach mollendorff.ai)"
     acceptance: "https://www.mollendorff.ai opens without a warning; .com and .ca land on mollendorff.ai"
 
-  - id: R-MUTANTS-LARGE-DIFF
-    title: "The Mutants on the diff job finishes on a pull request that adds a large file to src/"
-    why: "Found 2026-12-09 (R-MUTANTS-ON-DIFF's measures): #722 added 913 lines to src/decision_trees/vary.rs and changed src/cli/args.rs; its job (147949799159) ran 2h35m and failed with 'The hosted runner lost communication with the server', so it measured nothing and caught nothing. The maintainer merged the pull request while it ran. Pull requests of 1 to 9 files of usual size took 13 to 36 minutes"
-    how: "Read what the job did before it was lost (its log is gone: the blob was not kept; the 'Keep the mutants' logs' step never ran). Count the mutants of #722's diff locally (cargo mutants --in-diff --list), and see which tests stage one ran for src/cli/ and src/decision_trees/. Then one of: shard stage one across jobs (cargo mutants --shard k/n) when the diff has more than some number of mutants, or a smaller test filter. The runner may have been starved of memory or disk: watch both in a trial"
-    acceptance: "A pull request with a diff the size of #722's gets the job to a conclusion of its own (pass or a named survivor) within its limit, measured once"
-    model: "Sonnet 5.5, medium: a CI change with a trial run"
-
   - id: R-SESSIONS-MUTANTS-LONG-RUNS
     title: "docs/SESSIONS.md says what a change that takes hours of mutants merges by, and caps a loop without an operator"
     why: "Found 2026-12-09 by the features lane (F-TREE-VARY-VALUES, #722). The mutants job runs each mutant against every test of the folders a change touches: about 790 tests for decision_trees plus cli::commands::prediction, about 2.5 minutes a mutant, so #722's 78 mutants needed 3 hours or more. A push cancels the running job and main moves every few minutes, so a long run plus 'nothing new on main' (the merge rule in SESSIONS.md) never lines up: #722's job never finished on any head and the maintainer merged before it ended. Second lesson: a mutant that makes a loop stop progressing runs to the 516 s test timeout. Cap such a loop with no operator in the cap: an arithmetic cap like 2 * n gives an equivalent mutant such as 2 + n; vary.rs's step loop iterates (0..n).flat_map(|_| [(); 2])"
@@ -52,6 +45,13 @@ backlog:
     acceptance: "docs/SESSIONS.md holds the merge rule and the loop cap; a session can show from the job runs and git which earlier head's passing run counts; ADR-090's addendum is merged first or with it"
     model: "Sonnet 5.5, medium: a check of which heads a run covers, then two bullets"
 
+  - id: R-RELEASE-MIXED-FORMULA-COLUMN
+    title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"
+    kind: "A release"
+    why: "Asked 2026-12-09 by the engine lane. A row formula whose first row gave text stored its numbers as text, so ISNUMBER(INDEX(d.m, 3)) was FALSE, MATCH(1, d.m, 0) #N/A and COUNT(d.m) 2 where Excel gives TRUE, 3 and 3; one whose first row gave TRUE turned its numbers into booleans (SUM 0, Excel 3); one whose first row gave a number was refused at its first text. A wrong answer in silence, so by docs/STABILITY.md it is released at once; it can go out with R-RELEASE-LET-NAME-TYPED"
+    how: "The next rc by docs/MAINTAINING.md once the engine lane's pull request has merged and main's run on it is green; changelog.d/20261209_engine_mixed_formula_column.md is its entry"
+    acceptance: "git tag --contains <the merge> names a release; its forge prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}"
+    model: "Sonnet 5.5, low: a release by the book"
   - id: R-MUTANTS-TESTS-BY-FOLDER
     title: "The mutants job runs each mutant against its own folder's tests, so one file at the top of src/ does not send every mutant against the whole suite"
     kind: "A message"
@@ -59,7 +59,15 @@ backlog:
     how: "Group the diff's files by folder and run cargo mutants once a group, each with a diff of that group alone (with --in-diff, --file picks nothing: docs/SESSIONS.md) and its folder's tests; only a file at the top of src/ runs its own mutants against the whole suite. Then shard what is still large (R-MUTANTS-LARGE-DIFF)"
     acceptance: "#761's diff (or one like it: src/types.rs plus files in folders) runs in under 30 minutes, src/types.rs's mutants against every test and the others against their folders'; a known survivor in a folder still fails the job"
     model: "Sonnet 5.5, medium: a script and its test; the risk is a filter that tests too little, so check it against a known survivor"
+    progress: "2026-12-10: built in #766 (R-MUTANTS-LARGE-DIFF): stage one runs each changed file's own module, so src/types.rs is the filter types and no longer clears the others; only lib.rs and main.rs run every test. A known survivor still fails the job: #722's vary.rs:353:24 failed it on #766's trial, through stage two. #761's patch does not apply to #766's tree. Left: #761's own run, once it merges main in, measured against 30 minutes"
 done:
+  - id: R-MUTANTS-LARGE-DIFF
+    title: "The Mutants on the diff job finishes on a pull request that adds a large file to src/"
+    why: "Found 2026-12-09 (R-MUTANTS-ON-DIFF's measures): #722 added 913 lines to src/decision_trees/vary.rs and changed src/cli/args.rs; its job (147949799159) ran 2h35m and failed with 'The hosted runner lost communication with the server', so it measured nothing and caught nothing. The maintainer merged the pull request while it ran. Pull requests of 1 to 9 files of usual size took 13 to 36 minutes"
+    how: "Read what the job did before it was lost (its log is gone: the blob was not kept; the 'Keep the mutants' logs' step never ran). Count the mutants of #722's diff locally (cargo mutants --in-diff --list), and see which tests stage one ran for src/cli/ and src/decision_trees/. Then one of: shard stage one across jobs (cargo mutants --shard k/n) when the diff has more than some number of mutants, or a smaller test filter. The runner may have been starved of memory or disk: watch both in a trial"
+    acceptance: "A pull request with a diff the size of #722's gets the job to a conclusion of its own (pass or a named survivor) within its limit, measured once"
+    model: "Sonnet 5.5, medium: a CI change with a trial run"
+    built: "2026-12-10: #766, measured on #722's diff (78 mutants, a trial commit since reverted). Mutants to try counts them with cargo mutants --list (12 s) and asks for one shard per 20, at most 8; each Mutants, shard k runs side by side; Mutants on the diff sums them. Stage one runs the tests of each changed file's module (src/a/b/c.rs is a::b::c, a mod.rs its tests), not its folder's: the baseline's tests fell from 134 s to 0 s, and a shard of 20 from 50 to 12-16 minutes. Stage two runs only the survivors' own lines (a patch of them: the 'delete field' mutants ignore --re, and 4 of them had cost 24 minutes), with no baseline and a timeout of 600 s. Each process is capped at 6 GB of data (ulimit -d): vary.rs:316's mutant (i += 2 made i *= 2) loops while it allocates and had shut the runner down. All 78 in 15 minutes 20 seconds (04:19:58 to 04:35:18 on 55e3c28d), failing on the one real survivor, vary.rs:353:24 in is_a_band, which stage two confirmed against every test (F-VARY-BAND-STEP-MUTANT, features)"
   - id: R-RELEASE-LET-NAME-TYPED
     title: "A release carrying #742's wrong-answer fix: LET(x, TRUE, SUM(x, 1)) is 2, not 1"
     kind: "A release"

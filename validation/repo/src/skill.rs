@@ -696,6 +696,47 @@ mod tests {
         assert!(even.contains("166.67"), "{even}");
     }
 
+    /// `forge audit` lists the inputs with no `source:` and says when a file
+    /// has no `expect:` (F-AUDIT-ASSUMPTIONS). The skill tells an agent to
+    /// label each number it makes up and to pin what it checked
+    /// (M-SKILL-LABEL-INVENTED-INPUTS): its shop, written as the skill says,
+    /// leaves the audit with nothing to list and passes its own `expect:`.
+    #[test]
+    fn the_skills_labelled_input_and_expect_leave_the_audit_nothing_to_list() {
+        let skill = crate::read(SKILL);
+        let labelled = "monthly_costs: {value: 3000, source: \"a guess: rent 2,000, power 1,000\", validation_status: ESTIMATED}";
+        for said in [
+            labelled,
+            "`year.profit: 69600`",
+            "`_forge_version: \"5.6.0\"`",
+            "`forge audit` lists the inputs with no `source:`",
+        ] {
+            assert!(skill.contains(said), "SKILL.md says {said}");
+        }
+        let shop = written_model(&skill, "shop.yaml").expect("the skill writes shop.yaml");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        std::fs::write(dir.path().join("shop.yaml"), &shop).expect("a model");
+        let bare = crate::forge_in(dir.path(), &["audit", "shop.yaml", "year.profit"]).printed();
+        assert!(
+            bare.contains("Inputs with no source: inputs.monthly_costs (1 of 1)"),
+            "{bare}"
+        );
+        assert!(bare.contains("No expect: in this file"), "{bare}");
+        // By hand: (20 × 200 + 40 × 120) × 12 − 3,000 × 12 = 105,600 − 36,000 = 69,600
+        let labelled_shop = shop
+            .replace("\"5.1.0\"", "\"5.6.0\"")
+            .replace("monthly_costs: 3000", labelled)
+            + "\nexpect:\n  year.profit: 69600\n";
+        std::fs::write(dir.path().join("labelled.yaml"), labelled_shop).expect("a model");
+        let _ = crate::forge_in(dir.path(), &["calculate", "labelled.yaml"]).printed();
+        let checked = crate::forge_in(dir.path(), &["validate", "labelled.yaml"]).printed();
+        assert!(checked.contains("1 expected results match"), "{checked}");
+        let audit =
+            crate::forge_in(dir.path(), &["audit", "labelled.yaml", "year.profit"]).printed();
+        assert!(!audit.contains("Inputs with no source"), "{audit}");
+        assert!(!audit.contains("No expect:"), "{audit}");
+    }
+
     /// A Haiku 5.5 agent wrote a game's switchers as `MC.PERT`, was refused
     /// by `forge_game` and held them at their likely value, so its answer had
     /// no chance in it (M-SKILL-GAME-RANGE). The skill's rival bullet and the

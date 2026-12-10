@@ -1,6 +1,6 @@
 # ADR-059: An Empty Cell in a Number Column
 
-**Status:** Accepted (2026-11-12, by merging #178); built (2026-11-13)
+**Status:** Accepted (2026-11-12, by merging #178); built (2026-11-13); an addendum of 2026-12-10: a formula column holds the kinds its rows give (`Mixed`), still never an empty cell
 **Date:** 2026-11-12
 **Decided by:** the maintainer (an ADR before a number column may hold an empty cell, agreed after the FP&A audit of 2026-11-12); the design is Claude's, in a session configured for Opus 5.5
 **Extends:** ADR-053 and ADR-054 (the model format's versions and what a column holds)
@@ -16,7 +16,7 @@ months:
   actual_units: [985, 1032, 1001, null, null]
 ```
 
-```
+```text
 Column 'actual_units' row 3: null values not allowed in numeric arrays. Use 0 or remove the row if the value is missing.
 ```
 
@@ -75,7 +75,7 @@ The number column is `ColumnValue::Number(Vec<f64>)`, matched in 328 places in 4
    - JSON output (`--format json`, MCP) gives `null`.
    - `forge calculate` writes the data back with the nulls where they were.
    - `forge export` writes an empty cell.
-   - `forge import` reads an empty cell inside a column of numbers as null, and writes `_forge_version: "5.3.0"` when there is one. The empty cells at the end of a column are trimmed, as before, so a shorter column stays shorter, except beside formulas that run further down: there the last cells of a column of numbers are empty cells, kept to the last formula row (the months not closed yet of a forecast). A column with a name and no value is a column of empty cells. *(Built this way; the proposal trimmed every column, which lost the open months of the rolling forecast on import.)*
+   - `forge import` reads an empty cell inside a column of numbers as null, and writes `_forge_version: "5.3.0"` when there is one. The empty cells at the end of a column are trimmed, as before, so a shorter column stays shorter, except beside formulas that run further down: there the last cells of a column of numbers are empty cells, kept to the last formula row (the months not closed yet of a forecast). A column with a name and no value is a column of empty cells. _(Built this way; the proposal trimmed every column, which lost the open months of the rolling forecast on import.)_
 
 6. **Until this is built, `forge import` says what it does.** An empty cell imported as 0 gets a warning that names the cells and says that `AVERAGE`, `COUNT` and `MIN` will differ from Excel. This is a small change on its own, released before the rest. It is a fix of a silent wrong answer, so by docs/STABILITY.md it restarts the two weeks before a stable release.
 
@@ -83,27 +83,33 @@ The number column is `ColumnValue::Number(Vec<f64>)`, matched in 328 places in 4
 
 ## Consequences
 
-**What gets better**
+### What gets better
 
 - The rolling forecast holds null for the months not yet closed, and `is_actual` can be `=ISNUMBER(actual_standard_units)`. A month with an actual of 0 is a 0.
 - A workbook with empty cells imports to the model Excel computes: `AVERAGE` and `COUNT` give Excel's answers, not the ones a 0 would give.
 - `ISBLANK` and `COUNTBLANK` mean something in Forge.
 
-**What it costs**
+### What it costs
 
 - A new format version, 5.3.0: the schema, the parser's version check, the VS Code schema test and the docs of the format.
 - Every exhaustive `match` on `ColumnValue` gets an arm, and every wildcard arm is checked. That is the largest part of the work, and it is mechanical.
 - Seven evaluator changes (decision 2), each of which could change a result. None changes a model that works today, because an empty cell cannot be written today, except where a function is given the result of `INDEX` or a lookup that returns `Null`. The Gnumeric suite and the unit tests show whether any such result changes.
 
-**Acceptance**
+### Acceptance
 
 - The rolling forecast's four actual columns hold null for the open months, `is_actual` is `=ISNUMBER(actual_standard_units)`, and its numbers do not change (`src/cli/commands/examples/mod.rs` (its `demo_examples` tests)).
 - For each row of the table above, a case in `validation/gnumeric` with an empty cell, and Forge gives the engines' answer before export, after export and after import.
 - A model without null gives byte-identical output to rc.19 for `calculate`, `--format json` and `export` (apart from the time), on every file in `examples/`.
 - `forge import` of the measured workbook gives `[10, null, 30, null, 0]` and `AVERAGE` 13.33.
 
-**Not decided here**
+### Not decided here
 
 - An empty cell in a column of text, dates or booleans. Excel's rules differ again: a reference to an empty cell in a text column is 0, not `""`. Those columns keep refusing null.
 - An empty scalar. `value: null` already means "not calculated yet".
 - Whether a formula may return an empty cell on purpose. Excel cannot, and this ADR keeps it that way.
+
+## Addendum (2026-12-10): a formula column holds the kinds its rows give
+
+Filed by the engine lane (E-MIXED-FORMULA-COLUMN; roadmap AR-MIXED-COLUMN). Decision 3 says that every calculated column stays `Number`. That was never quite so, since a formula column of text is `Text`, and since E-MIXED-FORMULA-COLUMN it is less so: a row formula whose rows give values of more than one kind (`=IF(n > 3, "big", n)`) is `ColumnValue::Mixed(Vec<CellValue>)`, each row kept as its kind (a number, a text or a logical value), as a cell is in Excel. A formula column of one kind is `Number`, `Text` or `Boolean` as before (`ColumnValue::from_cells` in `src/types.rs`), and a column of data still holds one kind.
+
+What decision 3 is for still holds: a formula never gives an empty cell, so `Blanks` stays data only, and a formula whose value is an empty cell gives 0. What reads a calculated column of numbers (the analytics commands, Monte Carlo, the sensitivity tables) reads a `Number` column, as before; a `Mixed` column is a formula's answer of more than one kind, and [02, the data model](02-DATA-MODEL.md) shows it.

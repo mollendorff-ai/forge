@@ -13,6 +13,7 @@ pub mod parser;
 mod plan;
 mod recursive;
 pub mod references;
+mod rows;
 pub mod tokenizer;
 pub mod whole_column;
 
@@ -22,7 +23,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use context::column_numbers;
-use errors::{failure_report, locate_error, not_a_number};
+use errors::{failure_report, locate_error};
 use includes::IncludedTable;
 use names::Sections;
 use order::Cell;
@@ -481,58 +482,16 @@ impl ArrayCalculator {
         row_ctx: &mut evaluator::EvalContext,
         row_count: usize,
     ) -> ForgeResult<ColumnValue> {
-        row_ctx.current_row = Some(0);
         row_ctx.row_count = Some(row_count);
-        let first_result = evaluator::evaluate_cell(ast, formula, row_ctx)
-            .map_err(|e| ForgeError::Eval(format!("row 1: {}", e.message)))?;
-
-        // Determine column type from first result and evaluate all rows
-        match &first_result {
-            evaluator::Value::Text(_) => {
-                let mut results: Vec<String> = Vec::with_capacity(row_count);
-                results.push(first_result.as_text());
-                for row_idx in 1..row_count {
-                    row_ctx.current_row = Some(row_idx);
-                    let result = evaluator::evaluate_cell(ast, formula, row_ctx).map_err(|e| {
-                        ForgeError::Eval(format!("row {}: {}", row_idx + 1, e.message))
-                    })?;
-                    results.push(result.as_text());
-                }
-                Ok(ColumnValue::Text(results))
-            },
-            evaluator::Value::Boolean(_) => {
-                let mut results: Vec<bool> = Vec::with_capacity(row_count);
-                results.push(first_result.as_bool().unwrap_or(false));
-                for row_idx in 1..row_count {
-                    row_ctx.current_row = Some(row_idx);
-                    let result = evaluator::evaluate_cell(ast, formula, row_ctx).map_err(|e| {
-                        ForgeError::Eval(format!("row {}: {}", row_idx + 1, e.message))
-                    })?;
-                    results.push(result.as_bool().unwrap_or(false));
-                }
-                Ok(ColumnValue::Boolean(results))
-            },
-            _ => {
-                // Default to numeric
-                let mut results: Vec<f64> = Vec::with_capacity(row_count);
-                // A formula never gives an empty cell: it gives 0 (ADR-059)
-                let first_num = first_result
-                    .as_cell_number()
-                    .ok_or_else(|| not_a_number(1, &first_result))?;
-                results.push(first_num);
-                for row_idx in 1..row_count {
-                    row_ctx.current_row = Some(row_idx);
-                    let result = evaluator::evaluate_cell(ast, formula, row_ctx).map_err(|e| {
-                        ForgeError::Eval(format!("row {}: {}", row_idx + 1, e.message))
-                    })?;
-                    let value = result
-                        .as_cell_number()
-                        .ok_or_else(|| not_a_number(row_idx + 1, &result))?;
-                    results.push(value);
-                }
-                Ok(ColumnValue::Number(results))
-            },
+        // Each row checked as it is given, so the first row at fault is named
+        let mut cells = Vec::with_capacity(row_count);
+        for row in 0..row_count {
+            row_ctx.current_row = Some(row);
+            let value = evaluator::evaluate_cell(ast, formula, row_ctx)
+                .map_err(|e| ForgeError::Eval(format!("row {}: {}", row + 1, e.message)))?;
+            cells.push(rows::cell(row + 1, &value).map_err(ForgeError::Eval)?);
         }
+        Ok(ColumnValue::from_cells(cells))
     }
 
     /// Evaluate the formula of scalar `scalar_name` using the AST evaluator:
@@ -617,6 +576,7 @@ fn column_values(values: &ColumnValue) -> Vec<evaluator::Value> {
             .iter()
             .map(|d| evaluator::Value::Text(d.clone()))
             .collect(),
+        ColumnValue::Mixed(cells) => cells.iter().map(evaluator::Value::from).collect(),
     }
 }
 
@@ -1353,7 +1313,7 @@ mod error_paths {
     #[test]
     fn a_row_that_fails_after_the_first_names_its_row_and_its_formula() {
         for (formula, want) in [
-            // The kind of column is the first row's: text, true/false or numbers
+            // A row's error, after a first row of text or of true/false
             (
                 "=IF(x > 1, 1 / 0, \\\"a\\\")",
                 "t.r row 2: Division by zero (formula: =IF(x > 1, 1 / 0, \"a\"))",
@@ -1362,9 +1322,12 @@ mod error_paths {
                 "=IF(x > 1, 1 / 0, TRUE)",
                 "t.r row 2: Division by zero (formula: =IF(x > 1, 1 / 0, TRUE))",
             ),
+            // Text after a number is a column of both (E-MIXED-FORMULA-COLUMN);
+            // several values in one row are not one value
             (
-                "=IF(x > 1, \\\"a\\\", 1)",
-                "t.r row 2: result is not a number (formula: =IF(x > 1, \"a\", 1))",
+                "=IF(x > 1, {1, 2}, 1)",
+                "t.r row 2: the result has 2 values, and a row formula gives one value a row. \
+                 Aggregate it with a function such as SUM or INDEX (formula: =IF(x > 1, {1, 2}, 1))",
             ),
             (
                 "=1 +",

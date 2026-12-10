@@ -9,12 +9,12 @@
 //! `AVERAGE`, `STDEV` and the others; roadmap E-RANGE-BOOLEANS-AND-TEXT).
 //! Typed into the list, a logical value counts: that half is `typed.rs`.
 //!
-//! Text that reads as a number (`"3"`) is still read as it: a row formula
-//! whose first row gives text stores its numbers as text, which Excel holds
-//! as numbers (`=IF(n > 3, n, "")`), and leaving them out would turn a right
-//! sum into a wrong one. It waits on E-MIXED-FORMULA-COLUMN
-//! (E-RANGE-NUMERIC-TEXT). A date written as text is the number it stands
-//! for (ADR-054, ADR-060).
+//! Text that reads as a number (`"3"`) is still read as it: the importer
+//! makes a sheet column whose first cell is text a column of text, numbers
+//! included, and leaving them out would turn a right sum into a wrong one
+//! (E-RANGE-NUMERIC-TEXT). A row formula keeps its numbers as numbers
+//! beside its text (E-MIXED-FORMULA-COLUMN). A date written as text is the
+//! number it stands for (ADR-054, ADR-060).
 
 use super::Value;
 
@@ -216,10 +216,9 @@ mod tests {
         close("SUMIF(t.b, TRUE, t.n)", 11.0);
     }
 
-    /// Found by the review of this change: a row formula whose first row
-    /// gives text stores the numbers of its other rows as text, which Excel
-    /// holds as numbers, so they are still read as numbers. Excel: 4 + 7,
-    /// two numbers, 11 / 2 (E-MIXED-FORMULA-COLUMN, E-RANGE-NUMERIC-TEXT)
+    /// Found by the review of E-RANGE-BOOLEANS-AND-TEXT: a row formula whose
+    /// first row gives text keeps the numbers of its other rows, as Excel
+    /// holds them (E-MIXED-FORMULA-COLUMN). Excel: 4 + 7, two numbers, 11 / 2
     #[test]
     fn a_formula_columns_numbers_after_a_text_row_still_count() {
         use crate::core::array_calculator::ArrayCalculator;

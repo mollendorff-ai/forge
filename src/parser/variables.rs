@@ -663,6 +663,8 @@ mod tests {
         assert_eq!(text_col.type_name(), "Text");
         assert_eq!(date_col.type_name(), "Date");
         assert_eq!(bool_col.type_name(), "Boolean");
+        let mixed = ColumnValue::Mixed(vec![crate::types::CellValue::Boolean(true)]);
+        assert_eq!(mixed.type_name(), "Mixed");
     }
 
     #[test]
