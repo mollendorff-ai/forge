@@ -10,13 +10,13 @@
     {
       "name": "mollendorff-forge",
       "source": "./skills",
-      "version": "10.0.0-rc.47",
+      "version": "10.0.0-rc.48",
       "description": "Works out questions that need numbers with Forge: the forge-modelling skill writes the model as YAML and calculates it with the forge command, which its first step installs if it is missing."
     },
     {
       "name": "mollendorff-forge-mcp",
       "source": "./plugins/mollendorff-forge-mcp",
-      "version": "10.0.0-rc.47",
+      "version": "10.0.0-rc.48",
       "description": "Forge's MCP server, forge mcp: 24 tools that validate, calculate, simulate and play games on YAML models. Needs the forge binary on the PATH; the plugin never downloads it."
     }
   ]
