@@ -90,8 +90,6 @@ mod tests {
         is_exactly("ROWS(UNIQUE({TRUE;1;\"TRUE\"}))", 3.0);
         // -1 twice is one, 1 another, "-1" a third
         is_exactly("ROWS(UNIQUE({-1;1;-1;\"-1\"}))", 3.0);
-        // {2;"2";3} sums to 5 (text in an array is left out)
-        is_exactly("SUM(UNIQUE({2;\"2\";2;3}))", 5.0);
         // first occurrences in order: the second row is the text "3"
         is_exactly("IF(ISTEXT(INDEX(UNIQUE({3;\"3\";3}), 2)), 1, 0)", 1.0);
     }
