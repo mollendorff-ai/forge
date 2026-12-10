@@ -45,6 +45,16 @@ mod tests {
         fails_with("SUM(SORT({3;1;2}, -1))", "#VALUE!");
     }
 
+    // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
+    // hand as it wrote them: sort_index 1 of one column sorts ascending.
+    #[test]
+    fn sort_blind_cases() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("INDEX(SORT({3;1;2}, 1), 1)", 1.0);
+        is_exactly("SUM(SORT({-3;1;0}, 1))", -2.0);
+        is_exactly("SUM(SORT({5}, 1))", 5.0);
+    }
+
     #[test]
     fn test_sort() {
         let mut ctx = EvalContext::new();

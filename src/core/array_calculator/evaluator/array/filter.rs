@@ -39,6 +39,19 @@ mod tests {
         fails_with("SUM(FILTER({1;2}, {\"a\";\"b\"}))", "#VALUE!");
     }
 
+    // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
+    // hand as it wrote them.
+    #[test]
+    fn filter_blind_cases() {
+        use super::super::super::tests::{fails_with, is_exactly};
+        fails_with("FILTER({1;2;3}, {\"a\";\"b\";\"c\"})", "#VALUE!");
+        // one text in the include is #VALUE!
+        fails_with("FILTER({1;2;3}, {1;\"x\";0})", "#VALUE!");
+        // numbers act as logical values: 0 is false, any other true
+        is_exactly("SUM(FILTER({1;2;3}, {0;2;-1}))", 5.0);
+        is_exactly("SUM(FILTER({10;20;30}, {TRUE;FALSE;TRUE}))", 40.0);
+    }
+
     #[test]
     fn test_filter() {
         let mut ctx = EvalContext::new();

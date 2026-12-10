@@ -78,6 +78,24 @@ mod tests {
         is_exactly("ROWS(UNIQUE({\"1\";\"1\"}))", 1.0);
     }
 
+    // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
+    // hand as it wrote them: equal values are one, a number, a logical value
+    // and a text are three kinds.
+    #[test]
+    fn unique_blind_cases() {
+        use super::super::super::tests::is_exactly;
+        // equal numbers are one value
+        is_exactly("ROWS(UNIQUE({1;1;1}))", 1.0);
+        // TRUE, 1 and "TRUE" differ, as `=` takes them
+        is_exactly("ROWS(UNIQUE({TRUE;1;\"TRUE\"}))", 3.0);
+        // -1 twice is one, 1 another, "-1" a third
+        is_exactly("ROWS(UNIQUE({-1;1;-1;\"-1\"}))", 3.0);
+        // {2;"2";3} sums to 5 (text in an array is left out)
+        is_exactly("SUM(UNIQUE({2;\"2\";2;3}))", 5.0);
+        // first occurrences in order: the second row is the text "3"
+        is_exactly("IF(ISTEXT(INDEX(UNIQUE({3;\"3\";3}), 2)), 1, 0)", 1.0);
+    }
+
     #[test]
     fn an_error_in_the_argument_is_the_error() {
         use super::super::super::tests::each_argument;
