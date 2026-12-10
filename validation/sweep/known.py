@@ -170,11 +170,11 @@ RULES = [
          lambda c: c["args"][0].startswith("{"),
          "An information function of an array constant: Forge gives FALSE for ISNUMBER({1,2}) and 0 for N({1,2}), both engines read the first value",
          "asked of the maintainer's Excel (excel_asked.py, round logical)"),
-    Rule("empty-text-cell", ["ISBLANK", "ISTEXT", "TYPE"],
+    Rule("type-of-a-formula-cell", ["TYPE"],
          lambda c: re.fullmatch(r"INDEX\([gh]\.t,\d+\)", c["args"][0]) is not None
-             and c["lo"] == {"ISBLANK": 1.0, "ISTEXT": 0.0, "TYPE": 1.0}[c["fn"]],
-         "A text cell that holds \"\": forge export writes no cell, so both engines read it as empty (ISBLANK TRUE), where Forge and Excel's ISBLANK page read text",
-         "E-EMPTY-TEXT-EXPORTED-AS-NO-CELL (engine)"),
+             and c["lo"] == 8.0,
+         "TYPE of a text cell that holds \"\": forge export writes it as the formula =\"\" (E-EMPTY-TEXT-EXPORTED-AS-NO-CELL, the one way LibreOffice 24.2 reads it as text), and LibreOffice's TYPE of a cell that holds a formula is 8, where Excel's TYPE page gives 2 for text, as Forge does",
+         "LibreOffice's TYPE (8 for a formula), not Forge"),
 ]
 
 
