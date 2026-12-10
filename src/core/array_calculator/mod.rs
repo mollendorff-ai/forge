@@ -357,6 +357,19 @@ impl ArrayCalculator {
                 .map(|(name, table)| (name.clone(), column_numbers(table)))
                 .collect(),
         );
+        ctx.formula_names = std::rc::Rc::new(
+            self.model
+                .scalars
+                .iter()
+                .filter(|(_, scalar)| scalar.formula.is_some())
+                .map(|(name, _)| name.clone())
+                .chain(self.model.tables.iter().flat_map(|(table, tbl)| {
+                    tbl.row_formulas
+                        .keys()
+                        .map(move |column| format!("{table}.{column}"))
+                }))
+                .collect(),
+        );
         for (table_name, tbl) in &self.model.tables {
             let columns = tbl
                 .columns
