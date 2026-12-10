@@ -9,6 +9,11 @@ pub fn eval_filter(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
     require_args("FILTER", args, 2)?;
     let data = collect_values_as_vec(&args[0], ctx)?;
     let criteria = collect_values_as_vec(&args[1], ctx)?;
+    if criteria.iter().any(|c| matches!(c, Value::Text(_))) {
+        return Err(EvalError::new(
+            "#VALUE!: FILTER: include must be logical values or numbers, not text".to_string(),
+        ));
+    }
     let filtered: Vec<Value> = data
         .iter()
         .zip(criteria.iter())
@@ -23,6 +28,29 @@ mod tests {
     use super::super::super::tests::eval;
     use crate::core::array_calculator::evaluator::{EvalContext, Value};
     use std::collections::HashMap;
+
+    // FILTER's include is logical values or numbers: text there is #VALUE!
+    // (E-FILTER-SORT-BAD-ARGUMENTS; Excel and LibreOffice 26, by the audit
+    // lane's arrayf.py cases f_include_text and f_include_all_text)
+    #[test]
+    fn filter_refuses_text_in_include() {
+        use super::super::super::tests::fails_with;
+        fails_with("SUM(FILTER({1;2}, {\"a\";1}))", "#VALUE!");
+        fails_with("SUM(FILTER({1;2}, {\"a\";\"b\"}))", "#VALUE!");
+    }
+
+    // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
+    // hand as it wrote them.
+    #[test]
+    fn filter_blind_cases() {
+        use super::super::super::tests::{fails_with, is_exactly};
+        fails_with("FILTER({1;2;3}, {\"a\";\"b\";\"c\"})", "#VALUE!");
+        // one text in the include is #VALUE!
+        fails_with("FILTER({1;2;3}, {1;\"x\";0})", "#VALUE!");
+        // numbers act as logical values: 0 is false, any other true
+        is_exactly("SUM(FILTER({1;2;3}, {0;2;-1}))", 5.0);
+        is_exactly("SUM(FILTER({10;20;30}, {TRUE;FALSE;TRUE}))", 40.0);
+    }
 
     #[test]
     fn test_filter() {

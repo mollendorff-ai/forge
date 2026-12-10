@@ -12,7 +12,12 @@ pub fn eval_unique(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
     let mut seen = Vec::new();
     for v in values.iter() {
         let text = v.as_text();
-        if !seen.iter().any(|s: &Value| s.as_text() == text) {
+        // A number and the same digits as text are two values, as `=` takes them.
+        let is_text = matches!(v, Value::Text(_));
+        if !seen
+            .iter()
+            .any(|s: &Value| s.as_text() == text && matches!(s, Value::Text(_)) == is_text)
+        {
             seen.push(v.clone());
         }
     }
@@ -60,6 +65,33 @@ mod tests {
             result,
             Value::Array(vec![text("A"), text("B"), text("C")].into())
         );
+    }
+
+    // UNIQUE keeps a number and the same digits as text apart, as Excel's
+    // `=` does (E-UNIQUE-NUMBER-AND-TEXT). Figure measured in the
+    // maintainer's Excel (iOS), 2026-12-09: ROWS(UNIQUE({1;"1"})) is 2.
+    #[test]
+    fn unique_keeps_a_number_and_its_text_apart() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("ROWS(UNIQUE({1;\"1\"}))", 2.0);
+        is_exactly("ROWS(UNIQUE({1;1}))", 1.0);
+        is_exactly("ROWS(UNIQUE({\"1\";\"1\"}))", 1.0);
+    }
+
+    // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
+    // hand as it wrote them: equal values are one, a number, a logical value
+    // and a text are three kinds.
+    #[test]
+    fn unique_blind_cases() {
+        use super::super::super::tests::is_exactly;
+        // equal numbers are one value
+        is_exactly("ROWS(UNIQUE({1;1;1}))", 1.0);
+        // TRUE, 1 and "TRUE" differ, as `=` takes them
+        is_exactly("ROWS(UNIQUE({TRUE;1;\"TRUE\"}))", 3.0);
+        // -1 twice is one, 1 another, "-1" a third
+        is_exactly("ROWS(UNIQUE({-1;1;-1;\"-1\"}))", 3.0);
+        // first occurrences in order: the second row is the text "3"
+        is_exactly("IF(ISTEXT(INDEX(UNIQUE({3;\"3\";3}), 2)), 1, 0)", 1.0);
     }
 
     #[test]
