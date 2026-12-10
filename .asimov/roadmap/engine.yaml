@@ -519,6 +519,13 @@ backlog:
     how: "In typed.rs, typed text that VALUE cannot read is #VALUE! for the functions whose page says so, and left out for COUNT, COUNTA and NPV, whose pages say otherwise; a reference's text stays left out"
     acceptance: "Tests written first and seen to fail: SUM(\"a\", 1), SUM(\"\", 1), LET(x, \"a\", SUM(x, 1)), AVERAGE(\"a\", 1), MAX(\"a\", 1), MIN(\"a\", 5), PRODUCT(\"a\", 2), MEDIAN(\"a\", 1, 3) and STDEV(\"a\", 1, 3) each #VALUE!; COUNT(\"a\", 1) still 1 and NPV(0.1, \"a\", 100) 90.9090909090909; SUM(\"5\", 1) still 6. Figures from Excel's function pages, quoted in the tests"
     model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
+  - id: E-COUNTUNIQUE-NUMBER-AND-TEXT
+    title: "COUNTUNIQUE keeps a number and the same digits as text apart, as UNIQUE now does"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-10 by the code review of E-UNIQUE-NUMBER-AND-TEXT. COUNTUNIQUE({1;\"1\"}) is 1 (src/core/array_calculator/evaluator/array/unique.rs, eval_countunique compares printed text) where ROWS(UNIQUE({1;\"1\"})) is now 2, Excel's figure (the maintainer's Excel, 2026-12-09). forge import reads Excel's ROWS(UNIQUE(range)) back as COUNTUNIQUE, so an imported column mixing 1 and \"1\" gives 1 where Excel gives 2"
+    how: "COUNTUNIQUE compares a number and a text as different values, as UNIQUE does"
+    acceptance: "A unit test inline in array/unique.rs asserting COUNTUNIQUE({1;\"1\"}) 2, its figure from Excel's ROWS(UNIQUE({1;\"1\"})), written first and seen to fail"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: E-MIXED-FORMULA-COLUMN
@@ -977,4 +984,4 @@ done:
     how: "Give #VALUE! for text in include and for a sort_index below 1, as for the cases of E-EXCEL-ERRORS-FILTER-SORT-TYPES"
     acceptance: "Each test below is written first and seen to fail on main with the figure this item reports, then passes. Unit tests inline in the evaluator's array/ asserting #VALUE! for SUM(FILTER({1;2}, {\"a\";1})), SUM(FILTER({1;2}, {\"a\";\"b\"})), SUM(SORT(d.n, 0)) and SUM(SORT(d.n, -1)). End to end: IFERROR of each in the Gnumeric suite with a libreoffice: key, and validation/sweep/arrayf.py reporting none of these cases"
     model: "Sonnet 5.5, medium"
-    built: "2026-12-10: text in FILTER's include and a SORT sort_index below 1 are #VALUE! (array/filter.rs, array/sort.rs). Tests filter_refuses_text_in_include and sort_refuses_an_index_below_one written first and seen to fail; four IFERROR cases in validation/gnumeric/tests/functions/array.yaml. SORT's second argument is Excel's sort_index, so a negative one no longer sorts descending (the old reading): order is F-FILTER-SORT-UNIQUE-ARGUMENTS"
+    built: "2026-12-10: text in FILTER's include and a SORT sort_index below 1 are #VALUE! (array/filter.rs, array/sort.rs). Tests filter_refuses_text_in_include and sort_refuses_an_index_below_one written first and seen to fail; judged from outside by validation/sweep/arrayf.py's f_include_text, f_include_all_text, s_index_zero and s_index_negative (forge export writes FILTER and SORT as values, so a Gnumeric case would only echo Forge). SORT's second argument is Excel's sort_index, so a negative one no longer sorts descending (the old reading): order is F-FILTER-SORT-UNIQUE-ARGUMENTS"

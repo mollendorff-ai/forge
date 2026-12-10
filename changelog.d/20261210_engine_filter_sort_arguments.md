@@ -9,4 +9,4 @@
   `sort_index`, which is never negative.
   <!-- test: filter_refuses_text_in_include -->
   <!-- test: sort_refuses_an_index_below_one -->
-  <!-- test: validation/gnumeric/tests/functions/array.yaml -->
+  
