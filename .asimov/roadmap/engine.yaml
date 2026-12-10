@@ -498,6 +498,13 @@ backlog:
     acceptance: "Tests written first and seen to fail: SUM(\"a\", 1), SUM(\"\", 1), LET(x, \"a\", SUM(x, 1)), AVERAGE(\"a\", 1), MAX(\"a\", 1), MIN(\"a\", 5), PRODUCT(\"a\", 2), MEDIAN(\"a\", 1, 3) and STDEV(\"a\", 1, 3) each #VALUE!; COUNT(\"a\", 1) still 1 and NPV(0.1, \"a\", 100) 90.9090909090909; SUM(\"5\", 1) still 6. Figures from Excel's function pages, quoted in the tests"
     model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
 
+  - id: E-ISFORMULA-OF-A-LET-NAME
+    title: "ISFORMULA of a name that LET or LAMBDA binds answers for the value bound, not for the cell of the same name"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-10 by the code review of E-ISREF-ISFORMULA-ALWAYS-FALSE (#774). holds_formula (src/core/array_calculator/evaluator/info.rs) reads a bare name through ctx.formula_names, which LET and LAMBDA do not touch, so a bound name that is spelt like a cell with a formula answers for that cell. On inputs: {price: {value: 10}, calc: {formula: '=inputs.price * 2'}}: =LET(calc, 5, ISFORMULA(calc)) gives TRUE (calc is the short name of inputs.calc). In Excel a LET name is the value it is bound to, not a cell, so ISFORMULA(calc) there is #VALUE! (Excel's ISFORMULA page: a reference that is not valid for the function, such as a defined name that is not a reference, gives #VALUE!); it is never TRUE. In a row formula of a table g with a formula column k, =LET(k, 5, IF(ISFORMULA(k), 1, 0)) gives 1 and should give 0 (an IF over an error is an error, so #VALUE! by the same page). The mirror case is also wrong: =LET(r, inputs.calc, ISFORMULA(r)) gives FALSE, where Excel gives TRUE, because LET(r, inputs.calc, ...) binds the reference itself. ISREF follows is_typed, which already knows LET names bound to a typed value, so it is not affected"
+    how: "Keep which names LET and LAMBDA bound and to what expression (as E-LET-NAME-TYPED asks for the typed case), so holds_formula follows a name bound to a reference through to what it names, and treats a name bound to a value as a value"
+    acceptance: "Tests in info.rs written first and seen to fail, figures from Excel's ISFORMULA and ISREF pages as written above: LET(calc, 5, ISFORMULA(calc)) an error whose message starts #VALUE!; LET(r, inputs.calc, ISFORMULA(r)) TRUE; LET(r, inputs.price, ISREF(r)) TRUE; the same inside a row formula of a table with a formula column of that name"
+    model: "Sonnet 5.5, medium: shares its design with E-LET-NAME-TYPED"
   - id: E-IMPORTED-BLANK-TEXT-CELL
     title: "An empty cell inside a text column of a workbook is imported as no cell, not as the text \"\""
     kind: "A wrong answer given in silence"
