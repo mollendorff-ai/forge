@@ -389,11 +389,24 @@ mod tests {
             };
             t.write_formula(row, 1, Formula::new(formula)).unwrap();
         }
+        // and one whose first row is `=""`
+        let u = sheet(&mut book, "u");
+        u.write_string(0, 0, "n").unwrap();
+        u.write_string(0, 1, "k").unwrap();
+        for row in 1..=2 {
+            u.write_number(row, 0, f64::from(row)).unwrap();
+            let formula = if row == 1 { "=\"\"" } else { "=A3*2" };
+            u.write_formula(row, 1, Formula::new(formula)).unwrap();
+        }
         let (model, _) = import(book);
-        assert_eq!(
-            model.tables["t"].row_formulas.get("k").map(String::as_str),
-            Some("=IF(ROW() = 1, n * 2, \"\")")
-        );
+        let formula = |table: &str| {
+            model.tables[table]
+                .row_formulas
+                .get("k")
+                .map(String::to_string)
+        };
+        assert_eq!(formula("t").as_deref(), Some("=IF(ROW() = 1, n * 2, \"\")"));
+        assert_eq!(formula("u").as_deref(), Some("=IF(ROW() = 1, \"\", n * 2)"));
     }
 
     #[test]

@@ -217,9 +217,16 @@ mod tests {
             ("COUNTIF(t.t, \"?*\")", 5.0),
             ("COUNTIF(t.t, \"\")", 1.0),
             ("COUNTIF(t.t, \">c\")", 3.0),
+            // every cell but x, "" included: Excel's COUNTIF page, <> is not
+            // equal to (hand)
+            ("COUNTIF(t.t, \"<>x\")", 5.0),
         ] {
             h::is_exactly_in(formula, &ctx, count);
         }
+        // A date is a number, which a text criterion never meets, though its
+        // text sorts below "b" (ADR-054; edge_generated.yaml in Gnumeric)
+        let dates = h::table(&[("d", vec![text("2026-01-15"), text("2024-02-29")])]);
+        h::is_exactly_in("COUNTIF(t.d, \"<b\")", &dates, 0.0);
     }
 
     /// Blind cases (ADR-090) of E-EMPTY-TEXT-EXPORTED-AS-NO-CELL's change to
