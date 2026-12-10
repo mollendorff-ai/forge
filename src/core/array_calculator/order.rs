@@ -2,6 +2,8 @@
 //! column or a scalar after everything it reads, a cycle refused.
 
 use super::names::ScalarName;
+use super::parser::{parse, Expr, Reference};
+use super::tokenizer::tokenize;
 use super::{plan, ArrayCalculator};
 use crate::error::ForgeResult;
 use std::rc::Rc;
@@ -64,10 +66,22 @@ pub(super) fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '.' || c == '@'
 }
 
-/// The names a formula mentions (`revenue`, `assumptions.rate`), without the
-/// contents of string literals. Function names and numbers are included; they
-/// match no cell, so they add no dependency.
+/// The names a formula reads (`revenue`, `assumptions.rate`), without the
+/// contents of string literals. A name that LET or LAMBDA binds is not one
+/// where it is bound: `LET(x, 2, x * 3)` reads no cell called `x`. A formula
+/// that does not parse is read by its text, function names and numbers
+/// included; they match no cell, so they add no dependency.
 pub(super) fn formula_words(formula: &str) -> Vec<String> {
+    let body = formula.trim_start_matches('=').trim();
+    let Some(ast) = tokenize(body).ok().and_then(|tokens| parse(tokens).ok()) else {
+        return text_words(formula);
+    };
+    let mut words = Vec::new();
+    free_words(&ast, &mut Vec::new(), &mut words);
+    words
+}
+
+fn text_words(formula: &str) -> Vec<String> {
     let stripped = strip_string_literals(formula);
     let mut words: Vec<String> = Vec::new();
     for word in stripped.split(|c: char| !is_name_char(c)) {
@@ -76,6 +90,86 @@ pub(super) fn formula_words(formula: &str) -> Vec<String> {
         }
     }
     words
+}
+
+/// The arguments of a `LET` or `LAMBDA` call that are read, each with the
+/// names bound where it is read: a `LET` value sees the names before it, its
+/// calculation all of them, a `LAMBDA`'s body its parameters. None for a call
+/// that binds nothing, or that is not written as Excel does (the evaluator
+/// then names the mistake).
+pub(super) fn scoped_arguments<'a>(
+    name: &str,
+    args: &'a [Expr],
+) -> Option<Vec<(&'a Expr, Vec<&'a str>)>> {
+    let is_name = |e: &'a Expr| match e {
+        Expr::Reference(Reference::Scalar(n)) => Some(n.as_str()),
+        _ => None,
+    };
+    if name.eq_ignore_ascii_case("LET") && args.len() >= 3 && args.len() % 2 == 1 {
+        let pairs = args.len() / 2;
+        let names = (0..pairs)
+            .map(|i| is_name(&args[2 * i]))
+            .collect::<Option<Vec<_>>>()?;
+        let mut read: Vec<_> = (0..pairs)
+            .map(|i| (&args[2 * i + 1], names[..i].to_vec()))
+            .collect();
+        read.push((&args[args.len() - 1], names));
+        Some(read)
+    } else if let (true, Some((body, params))) =
+        (name.eq_ignore_ascii_case("LAMBDA"), args.split_last())
+    {
+        let params = params.iter().map(is_name).collect::<Option<Vec<_>>>()?;
+        Some(vec![(body, params)])
+    } else {
+        None
+    }
+}
+
+/// The names `expr` reads, in order and once each, leaving out a name where
+/// `hidden` (the names bound around it) has it
+fn free_words(expr: &Expr, hidden: &mut Vec<String>, words: &mut Vec<String>) {
+    match expr {
+        Expr::Reference(reference) => {
+            let word = match reference {
+                Reference::Scalar(name) if hidden.contains(name) => return,
+                Reference::Scalar(name) => name.clone(),
+                Reference::TableColumn { table, column } => format!("{table}.{column}"),
+            };
+            if !words.contains(&word) {
+                words.push(word);
+            }
+        },
+        Expr::FunctionCall { name, args } => {
+            if let Some(read) = scoped_arguments(name, args) {
+                for (arg, bound) in read {
+                    let depth = hidden.len();
+                    hidden.extend(bound.into_iter().map(str::to_string));
+                    free_words(arg, hidden, words);
+                    hidden.truncate(depth);
+                }
+            } else {
+                for arg in args {
+                    free_words(arg, hidden, words);
+                }
+            }
+        },
+        Expr::CallResult { callable, args } => {
+            free_words(callable, hidden, words);
+            for arg in args {
+                free_words(arg, hidden, words);
+            }
+        },
+        Expr::ArrayIndex { array: a, index: b }
+        | Expr::BinaryOp {
+            left: a, right: b, ..
+        }
+        | Expr::Range { start: a, end: b } => {
+            free_words(a, hidden, words);
+            free_words(b, hidden, words);
+        },
+        Expr::UnaryOp { operand, .. } => free_words(operand, hidden, words),
+        Expr::Number(_) | Expr::Text(_) | Expr::Boolean(_) | Expr::Array { .. } => {},
+    }
 }
 
 /// Strip string literals from a formula before extracting references.
@@ -208,12 +302,8 @@ impl ArrayCalculator {
         let mut deps = Vec::new();
 
         let section = scalar_name.rsplit_once('.').map(|(section, _)| section);
-        let stripped = strip_string_literals(formula);
-        for word in stripped.split(|c: char| !is_name_char(c)) {
-            if word.is_empty() {
-                continue;
-            }
-            if let ScalarName::Found(full) = self.resolve_scalar_name(word, section) {
+        for word in formula_words(formula) {
+            if let ScalarName::Found(full) = self.resolve_scalar_name(&word, section) {
                 if !deps.contains(&full) {
                     deps.push(full);
                 }
@@ -387,5 +477,124 @@ mod tests {
                 .to_string();
             assert_eq!(first, again);
         }
+    }
+
+    // E-LET-NAME-TAKEN-FOR-A-SCALAR: the figures are Excel's LET page (a
+    // name is the value it is bound to, whatever cell is called the same),
+    // worked by hand; LibreOffice 26.2 gives 6 for a cell named x holding
+    // LET(x, 2, x * 3)
+
+    fn calculated(model: ParsedModel) -> ParsedModel {
+        ArrayCalculator::new(model).calculate_all().unwrap()
+    }
+
+    #[test]
+    fn a_let_name_is_not_the_scalar_it_is_called() {
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.x", None, Some("=LET(x, 2, x * 3)"));
+        assert!((value(&calculated(model), "t.x") - 6.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn a_lambda_parameter_is_not_the_scalar_it_is_called() {
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.x", None, Some("=LAMBDA(x, x * 3)(2)"));
+        assert!((value(&calculated(model), "t.x") - 6.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn a_lambda_parameter_is_not_the_column_it_is_called() {
+        let mut model = ParsedModel::new();
+        model.add_table(table(
+            "t",
+            &[("a", vec![1.0, 2.0])],
+            &[("x", "=LAMBDA(x, x * 3)(a)")],
+        ));
+        assert_eq!(numbers(&calculated(model), "t", "x"), vec![3.0, 6.0]);
+    }
+
+    #[test]
+    fn a_let_name_is_not_a_cycle_between_two_scalars() {
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.y", None, Some("=LET(z, 2, z * 3)"));
+        scalar(&mut model, "t.z", None, Some("=t.y + 1"));
+        let result = calculated(model);
+        assert!((value(&result, "t.y") - 6.0).abs() < f64::EPSILON);
+        assert!((value(&result, "t.z") - 7.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn a_name_read_outside_the_let_that_binds_it_is_still_read() {
+        // rate is bound inside the LET only: the rate after it is t.rate
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.y", None, Some("=LET(a, 1, a) + rate"));
+        scalar(&mut model, "t.rate", None, Some("=t.y"));
+        let err = ArrayCalculator::new(model)
+            .calculate_all()
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("depend on each other"), "{err}");
+    }
+
+    #[test]
+    fn a_let_value_sees_only_the_names_before_it() {
+        // The second value reads t.b (no name b is bound before it); a is bound
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.a", None, Some("=t.c + 1"));
+        scalar(&mut model, "t.c", None, Some("=LET(a, 2, b, a + 1, a * b)"));
+        let result = calculated(model);
+        assert!((value(&result, "t.c") - 6.0).abs() < f64::EPSILON);
+        assert!((value(&result, "t.a") - 7.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn a_let_value_reads_a_later_name_as_the_cell() {
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.b", None, Some("=LET(a, b, b, 1, a + b)"));
+        let err = ArrayCalculator::new(model)
+            .calculate_all()
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("t.b"), "{err}");
+    }
+
+    #[test]
+    fn a_formula_that_does_not_parse_is_read_by_its_text() {
+        use super::formula_words;
+        assert_eq!(formula_words("=LET(x, 2"), ["LET", "x", "2"]);
+        assert_eq!(formula_words("=LET(x, 2, x) + b.c"), ["b.c"]);
+    }
+
+    #[test]
+    fn two_names_for_one_scalar_are_one_dependency() {
+        // rate and t.rate are the same scalar, found once
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.rate", Some(0.1), None);
+        scalar(&mut model, "t.y", None, Some("=rate + t.rate"));
+        let calculator = ArrayCalculator::new(model);
+        assert_eq!(
+            calculator.extract_scalar_dependencies("=rate + t.rate", "t.y"),
+            ["t.rate"]
+        );
+    }
+
+    #[test]
+    fn a_call_that_binds_names_wrongly_binds_nothing() {
+        use super::{scoped_arguments, Expr, Reference};
+        let one = Expr::Number(1.0);
+        assert!(scoped_arguments("LET", &[one.clone(), one.clone(), one.clone()]).is_none());
+        assert!(scoped_arguments("LAMBDA", &[one.clone(), one.clone()]).is_none());
+        assert!(scoped_arguments("LAMBDA", &[]).is_none());
+        assert!(scoped_arguments("SUM", &[]).is_none());
+        // An even number of arguments has no calculation to end on
+        let name = |n: &str| Expr::Reference(Reference::Scalar(n.to_string()));
+        let even = [name("a"), one.clone(), name("b"), one.clone()];
+        assert!(scoped_arguments("LET", &even).is_none());
+        // Two names and a calculation: the second value sees the first name
+        // only, and the calculation both
+        let five = [name("a"), one.clone(), name("b"), one, name("a")];
+        let read = scoped_arguments("let", &five).unwrap();
+        let bound: Vec<_> = read.iter().map(|(_, names)| names.clone()).collect();
+        assert_eq!(bound, [vec![], vec!["a"], vec!["a", "b"]]);
     }
 }

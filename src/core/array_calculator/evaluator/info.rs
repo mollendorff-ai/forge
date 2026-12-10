@@ -1,7 +1,72 @@
 //! Information functions: IS*, NA, TYPE, N
 
+use super::typed::is_typed;
 use super::{evaluate, is_na_error, require_args, EvalContext, EvalError, Expr, Value};
+use crate::core::array_calculator::parser::Reference;
 use crate::core::precision::same;
+
+/// The argument an `IF` or a `CHOOSE` hands on, as Excel hands on a
+/// reference: the one its condition or index chooses, and `None` when that
+/// is a value (a condition that fails, an index with no argument, an `IF`
+/// without the branch it chooses). Any other call is itself.
+fn chosen<'a>(arg: &'a Expr, ctx: &EvalContext) -> Option<&'a Expr> {
+    let Expr::FunctionCall { name, args } = arg else {
+        return Some(arg);
+    };
+    let pick = if name.eq_ignore_ascii_case("IF") && args.len() >= 2 {
+        match evaluate(&args[0], ctx) {
+            Ok(condition) if condition.is_truthy() => args.get(1),
+            Ok(_) => args.get(2),
+            Err(_) => None,
+        }
+    } else if name.eq_ignore_ascii_case("CHOOSE") && args.len() >= 2 {
+        let index = evaluate(&args[0], ctx).ok().and_then(|v| v.as_number());
+        // CHOOSE counts from 1; a fraction is cut, as Excel does
+        index.and_then(|n| {
+            args[1..]
+                .iter()
+                .zip(1_u32..)
+                .find(|(_, at)| same(f64::from(*at), n.trunc()))
+                .map(|(branch, _)| branch)
+        })
+    } else {
+        return Some(arg);
+    };
+    pick.and_then(|branch| chosen(branch, ctx))
+}
+
+/// Whether `arg` names a scalar or a column whose value a formula gives, or a
+/// cell of such a column. Anything else (a value, an operation, INDEX) is
+/// not known to hold one.
+fn holds_formula(arg: &Expr, ctx: &EvalContext) -> bool {
+    match chosen(arg, ctx) {
+        Some(Expr::Reference(Reference::TableColumn { table, column })) => {
+            ctx.formula_names.contains(&format!("{table}.{column}"))
+        },
+        Some(Expr::Reference(Reference::Scalar(name))) => {
+            // A column of the row's own table first, as in evaluation: a
+            // data column of that name hides a scalar with a formula
+            if let Some(table) = ctx
+                .formula_table
+                .as_ref()
+                .filter(|table| ctx.tables.get(*table).is_some_and(|c| c.contains_key(name)))
+            {
+                return ctx.formula_names.contains(&format!("{table}.{name}"));
+            }
+            ctx.formula_names.contains(
+                ctx.aliases
+                    .as_ref()
+                    .and_then(|aliases| aliases.get(name))
+                    .unwrap_or(name),
+            )
+        },
+        Some(Expr::ArrayIndex { array, .. }) => holds_formula(array, ctx),
+        Some(Expr::FunctionCall { name, args }) if name.eq_ignore_ascii_case("INDEX") => {
+            args.first().is_some_and(|table| holds_formula(table, ctx))
+        },
+        _ => false,
+    }
+}
 
 /// Try to evaluate an info function. Returns None if function not recognized.
 pub fn try_evaluate(
@@ -61,17 +126,20 @@ pub fn try_evaluate(
         },
 
         "ISREF" => {
-            // In Forge, references are resolved before we get here
-            // For now, always return FALSE (we don't have unresolved refs)
             require_args(name, args, 1)?;
-            Value::Boolean(false)
+            // A name, a cell of a column or INDEX, OFFSET and INDIRECT's
+            // result is a reference in Excel; a value that is typed or worked
+            // out is not. An IS function never fails: a name that names
+            // nothing (#NAME?) is FALSE
+            Value::Boolean(
+                chosen(&args[0], ctx)
+                    .is_some_and(|arg| evaluate(arg, ctx).is_ok() && !is_typed(arg, ctx)),
+            )
         },
 
         "ISFORMULA" => {
-            // In Forge, formulas are always evaluated, so we can't easily detect them
-            // This returns FALSE for now (would need metadata support)
             require_args(name, args, 1)?;
-            Value::Boolean(false)
+            Value::Boolean(holds_formula(&args[0], ctx))
         },
 
         "NA" => {
@@ -291,14 +359,12 @@ mod tests {
     #[test]
     fn test_isref() {
         let ctx = EvalContext::new();
-        // ISREF always returns FALSE in current implementation
         assert_eq!(eval("ISREF(5)", &ctx).unwrap(), Value::Boolean(false));
     }
 
     #[test]
     fn test_isformula() {
         let ctx = EvalContext::new();
-        // ISFORMULA always returns FALSE in current implementation
         assert_eq!(eval("ISFORMULA(5)", &ctx).unwrap(), Value::Boolean(false));
     }
 
@@ -349,5 +415,200 @@ mod tests {
         fails_with("NA(1)", "NA requires 0 argument(s), got 1");
         // An array is type 64
         is_exactly("TYPE({1, 2})", 64.0);
+    }
+
+    /// ISREF and ISFORMULA on a model, as Excel's pages say (Gnumeric 1.12,
+    /// recalculating the exported workbook, gives the same six figures):
+    /// inputs: {price: 10, calc: =inputs.price * 2}, g: {b: [1, 2, 0], k: =b * 1}
+    mod on_a_model {
+        use crate::core::array_calculator::ArrayCalculator;
+        use crate::types::{Column, ColumnValue, ParsedModel, Table, Variable};
+
+        fn answer(formula: &str) -> f64 {
+            let mut model = ParsedModel::new();
+            model.add_scalar(
+                "inputs.price".to_string(),
+                Variable::new("inputs.price".to_string(), Some(10.0), None),
+            );
+            model.add_scalar(
+                "inputs.calc".to_string(),
+                Variable::new(
+                    "inputs.calc".to_string(),
+                    None,
+                    Some("=inputs.price * 2".to_string()),
+                ),
+            );
+            let mut table = Table::new("g".to_string());
+            table.add_column(Column::new(
+                "b".to_string(),
+                ColumnValue::Number(vec![1.0, 2.0, 0.0]),
+            ));
+            table.add_row_formula("k".to_string(), "=b * 1".to_string());
+            model.add_table(table);
+            model.add_scalar(
+                "out.x".to_string(),
+                Variable::new(
+                    "out.x".to_string(),
+                    None,
+                    Some(format!("=IF({formula}, 1, 0)")),
+                ),
+            );
+            let result = ArrayCalculator::new(model).calculate_all().unwrap();
+            result.scalars["out.x"].value.unwrap()
+        }
+
+        #[test]
+        fn isref_is_true_for_a_name_and_a_cell() {
+            assert!(answer("ISREF(inputs.price)").abs() > 0.5);
+            assert!(answer("ISREF(g.b)").abs() > 0.5);
+            assert!(answer("ISREF(INDEX(g.b, 2))").abs() > 0.5);
+            assert!(answer("ISREF(g.b[1])").abs() > 0.5);
+        }
+
+        #[test]
+        fn isref_is_false_for_a_value() {
+            assert!(answer("ISREF(5)").abs() < 0.5);
+            assert!(answer("ISREF(inputs.price * 2)").abs() < 0.5);
+            assert!(answer("ISREF(nothing_here)").abs() < 0.5);
+            // An IF with no value to give for its condition is FALSE
+            assert!(answer("ISREF(IF(FALSE, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(CHOOSE(1, 5, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(CHOOSE(0, 5, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(CHOOSE(3, 5, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(IF(1/0, inputs.price, inputs.price))").abs() < 0.5);
+            assert!(answer("ISFORMULA(IF(FALSE, inputs.calc))").abs() < 0.5);
+            assert!(answer("ISFORMULA(CHOOSE(2, 5, inputs.calc))").abs() > 0.5);
+            assert!(answer("ISREF(CHOOSE(2.9, 5, inputs.price))").abs() > 0.5);
+        }
+
+        #[test]
+        fn isformula_is_true_for_a_name_a_column_and_a_cell_with_a_formula() {
+            assert!(answer("ISFORMULA(inputs.calc)").abs() > 0.5);
+            assert!(answer("ISFORMULA(g.k)").abs() > 0.5);
+            assert!(answer("ISFORMULA(g.k[1])").abs() > 0.5);
+            assert!(answer("ISFORMULA(INDEX(g.k, 2))").abs() > 0.5);
+            assert!(answer("ISFORMULA(INDEX(g.b, 2))").abs() < 0.5);
+            assert!(answer("ISFORMULA(INDEX())").abs() < 0.5);
+            assert!(answer("ISFORMULA(SUM(g.k))").abs() < 0.5);
+            // A short name stands for the scalar it names
+            assert!(answer("ISFORMULA(calc)").abs() > 0.5);
+        }
+
+        #[test]
+        fn isformula_is_false_without_one() {
+            assert!(answer("ISFORMULA(inputs.price)").abs() < 0.5);
+            assert!(answer("ISFORMULA(g.b)").abs() < 0.5);
+            assert!(answer("ISFORMULA(5)").abs() < 0.5);
+            assert!(answer("ISFORMULA(inputs.calc + 1)").abs() < 0.5);
+        }
+
+        #[test]
+        fn isformula_in_a_row_formula_reads_the_tables_own_column() {
+            let mut model = ParsedModel::new();
+            let mut table = Table::new("g".to_string());
+            table.add_column(Column::new(
+                "b".to_string(),
+                ColumnValue::Number(vec![1.0, 2.0]),
+            ));
+            table.add_row_formula("k".to_string(), "=b * 1".to_string());
+            table.add_row_formula("f".to_string(), "=IF(ISFORMULA(k), 1, 0)".to_string());
+            table.add_row_formula("p".to_string(), "=IF(ISFORMULA(b), 1, 0)".to_string());
+            model.add_table(table);
+            let result = ArrayCalculator::new(model).calculate_all().unwrap();
+            let numbers = |c: &str| {
+                result.tables["g"].columns[c]
+                    .values
+                    .numbers()
+                    .unwrap()
+                    .to_vec()
+            };
+            assert_eq!(numbers("f"), vec![1.0, 1.0]);
+            assert_eq!(numbers("p"), vec![0.0, 0.0]);
+        }
+
+        #[test]
+        fn a_data_column_hides_a_scalar_with_a_formula_of_the_same_short_name() {
+            // g.b is data, inputs.b has a formula: in g's rows, b is the column
+            let mut model = ParsedModel::new();
+            model.add_scalar(
+                "inputs.b".to_string(),
+                Variable::new("inputs.b".to_string(), None, Some("=1 + 1".to_string())),
+            );
+            let mut table = Table::new("g".to_string());
+            table.add_column(Column::new(
+                "b".to_string(),
+                ColumnValue::Number(vec![1.0, 2.0]),
+            ));
+            table.add_row_formula("p".to_string(), "=IF(ISFORMULA(b), 1, 0)".to_string());
+            table.add_row_formula(
+                "q".to_string(),
+                "=IF(ISFORMULA(inputs.b), 1, 0)".to_string(),
+            );
+            model.add_table(table);
+            let result = ArrayCalculator::new(model).calculate_all().unwrap();
+            let numbers = |c: &str| {
+                result.tables["g"].columns[c]
+                    .values
+                    .numbers()
+                    .unwrap()
+                    .to_vec()
+            };
+            assert_eq!(numbers("p"), vec![0.0, 0.0]);
+            assert_eq!(numbers("q"), vec![1.0, 1.0]);
+        }
+
+        /// Cases written blind (ADR-090) by a fresh agent from Excel's pages
+        /// alone, its numbers in the comments. Left out: those it marked
+        /// undecided, INDIRECT and OFFSET, array constants, and cells of
+        /// text.
+        #[test]
+        fn the_cases_written_blind() {
+            let cases: [(&str, bool); 41] = [
+                ("ISREF(nosuch.name)", false),                              // 1
+                ("ISREF(nosuch)", false),                                   // 2
+                ("ISREF(10)", false),                                       // 5
+                ("ISREF(0)", false),                                        // 6
+                ("ISREF(\"x\")", false),                                    // 7
+                ("ISREF(\"inputs.price\")", false),                         // 8
+                ("ISREF(TRUE)", false),                                     // 9
+                ("ISREF(inputs.price)", true),                              // 11
+                ("ISREF(price)", true),                                     // 12
+                ("ISREF(inputs.calc)", true),                               // 13
+                ("ISREF((inputs.price))", true),                            // 15
+                ("ISREF(inputs.price * 2)", false),                         // 16
+                ("ISREF(inputs.price + 0)", false),                         // 17
+                ("ISREF(-inputs.price)", false),                            // 18
+                ("ISREF(g.b)", true),                                       // 20
+                ("ISREF(g.k)", true),                                       // 21
+                ("ISREF(g.b[0])", true),                                    // 22
+                ("ISREF(g.k[0])", true),                                    // 23
+                ("ISREF(g.b[2])", true),                                    // 24
+                ("ISREF(INDEX(g.k, 2))", true),                             // 25
+                ("ISREF(INDEX(g.b, 3))", true),                             // 26
+                ("ISREF(INDEX(INDEX(g.k, 2), 1))", true),                   // 27
+                ("ISREF(INDEX(g.b, 5))", false),                            // 28
+                ("ISREF(IF(TRUE, inputs.price, inputs.calc))", true),       // 30
+                ("ISREF(IF(FALSE, inputs.price, 5))", false),               // 31
+                ("ISREF(IF(g.b[0] > 0, g.k[0], g.k[1]))", true),            // 32
+                ("ISREF(SUM(g.b))", false),                                 // 33
+                ("ISREF(1/0)", false),                                      // 34
+                ("ISREF(NA())", false),                                     // 35
+                ("ISFORMULA(inputs.calc)", true),                           // 47
+                ("ISFORMULA(calc)", true),                                  // 48
+                ("ISFORMULA(inputs.price)", false),                         // 49
+                ("ISFORMULA(g.b[0])", false),                               // 51
+                ("ISFORMULA(g.b[2])", false),                               // 52
+                ("ISFORMULA(g.k[0])", true),                                // 53
+                ("ISFORMULA(g.k[2])", true),                                // 54
+                ("ISFORMULA(INDEX(g.k, 2))", true),                         // 55
+                ("ISFORMULA(INDEX(g.b, 3))", false),                        // 56
+                ("ISFORMULA(INDEX(INDEX(g.k, 3), 1))", true),               // 57
+                ("ISFORMULA(IF(TRUE, inputs.calc, inputs.price))", true),   // 59
+                ("ISFORMULA(IF(FALSE, inputs.calc, inputs.price))", false), // 60
+            ];
+            for (formula, expected) in cases {
+                assert_eq!(answer(formula) > 0.5, expected, "{formula}");
+            }
+        }
     }
 }
