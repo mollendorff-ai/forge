@@ -44,6 +44,7 @@ backlog:
     how: "Read what the job did before it was lost (its log is gone: the blob was not kept; the 'Keep the mutants' logs' step never ran). Count the mutants of #722's diff locally (cargo mutants --in-diff --list), and see which tests stage one ran for src/cli/ and src/decision_trees/. Then one of: shard stage one across jobs (cargo mutants --shard k/n) when the diff has more than some number of mutants, or a smaller test filter. The runner may have been starved of memory or disk: watch both in a trial"
     acceptance: "A pull request with a diff the size of #722's gets the job to a conclusion of its own (pass or a named survivor) within its limit, measured once"
     model: "Sonnet 5.5, medium: a CI change with a trial run"
+    progress: "2026-12-10: built. #722's diff has 78 mutants (cargo mutants --list --in-diff, under 2 seconds, no build). scripts/mutants_on_diff.sh takes MUTANTS_COUNT=1 (print the count) and MUTANTS_SHARD=k/n (stage one on that shard, stage two on its survivors). ci.yml: Mutants to try counts and asks for one shard per 20, at most 8; Mutants, shard k runs each side by side; Mutants on the diff, the check's old name, is green when every shard passed. Left: the trial on #722's patch, measured"
 
   - id: R-SESSIONS-MUTANTS-LONG-RUNS
     title: "docs/SESSIONS.md says what a change that takes hours of mutants merges by, and caps a loop without an operator"

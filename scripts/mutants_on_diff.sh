@@ -13,6 +13,10 @@
 #
 # Usage: scripts/mutants_on_diff.sh [base]    (base: origin/main)
 # MUTANTS_DIFF=<patch> tries the lines of that patch instead.
+# MUTANTS_COUNT=1 prints how many mutants the diff has, and runs none.
+# MUTANTS_SHARD=k/n tries only shard k (from 0) of n in stage one, and that
+# shard's survivors in stage two: CI runs the shards side by side, one job
+# each, when a diff has more mutants than one job can try (R-MUTANTS-LARGE-DIFF).
 # Writes to $MUTANTS_OUT (target/mutants-diff), and to $GITHUB_STEP_SUMMARY in CI.
 
 set -euo pipefail
@@ -28,6 +32,14 @@ if [ -n "${MUTANTS_DIFF:-}" ]; then
 else
   # Fixed prefixes, whatever the local git config says, for the file list below
   git diff --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base"...HEAD -- src/ >"$out/diff.patch"
+fi
+if [ -n "${MUTANTS_COUNT:-}" ]; then
+  if [ -s "$out/diff.patch" ]; then
+    cargo mutants --list --in-diff "$out/diff.patch" | wc -l
+  else
+    echo 0
+  fi
+  exit 0
 fi
 if [ ! -s "$out/diff.patch" ]; then
   echo "No change in src/: no mutant to try"
@@ -69,11 +81,18 @@ tried() {
   cat "$1"/mutants.out/{caught,missed,timeout,unviable}.txt 2>/dev/null | wc -l
 }
 
-echo "Stage one: the tests of ${filters[*]:-every module}"
+# Stage one takes only its shard's mutants; stage two names its survivors,
+# so it needs no shard
+shard=()
+if [ -n "${MUTANTS_SHARD:-}" ]; then
+  shard=(--shard "$MUTANTS_SHARD")
+fi
+
+echo "Stage one${MUTANTS_SHARD:+, shard $MUTANTS_SHARD}: the tests of ${filters[*]:-every module}"
 if [ "${#filters[@]}" -gt 0 ]; then
-  run --output "$out/one" -- --lib -- "${filters[@]}"
+  run --output "$out/one" "${shard[@]}" -- --lib -- "${filters[@]}"
 else
-  run --output "$out/one"
+  run --output "$out/one" "${shard[@]}"
 fi
 mapfile -t survivors < <(missed "$out/one")
 if [ "${#survivors[@]}" -eq 0 ]; then
