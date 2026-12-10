@@ -52,6 +52,13 @@ backlog:
     acceptance: "docs/SESSIONS.md holds the merge rule and the loop cap; a session can show from the job runs and git which earlier head's passing run counts; ADR-090's addendum is merged first or with it"
     model: "Sonnet 5.5, medium: a check of which heads a run covers, then two bullets"
 
+  - id: R-MUTANTS-TESTS-BY-FOLDER
+    title: "The mutants job runs each mutant against its own folder's tests, so one file at the top of src/ does not send every mutant against the whole suite"
+    kind: "A message"
+    why: "Filed 2026-12-10 by the engine lane (#761, E-MIXED-FORMULA-COLUMN). scripts/mutants_on_diff.sh picks the tests from every file of the diff: one file at the top of src/ clears the filters, so every mutant runs against every test. #761 changes src/types.rs (8 mutants: a new ColumnValue variant needs its arms) and seven files in folders (70 mutants), so all 78 run against the whole suite, about two hours at -j 2, and each merge of main into the branch restarts it. #722 (R-MUTANTS-LARGE-DIFF) had the same cause through src/cli/args.rs. A fix of a wrong answer that adds a variant to a core type always touches src/types.rs"
+    how: "Group the diff's files by folder and run cargo mutants once a group, each with a diff of that group alone (with --in-diff, --file picks nothing: docs/SESSIONS.md) and its folder's tests; only a file at the top of src/ runs its own mutants against the whole suite. Then shard what is still large (R-MUTANTS-LARGE-DIFF)"
+    acceptance: "#761's diff (or one like it: src/types.rs plus files in folders) runs in under 30 minutes, src/types.rs's mutants against every test and the others against their folders'; a known survivor in a folder still fails the job"
+    model: "Sonnet 5.5, medium: a script and its test; the risk is a filter that tests too little, so check it against a known survivor"
 done:
   - id: R-RELEASE-LET-NAME-TYPED
     title: "A release carrying #742's wrong-answer fix: LET(x, TRUE, SUM(x, 1)) is 2, not 1"
