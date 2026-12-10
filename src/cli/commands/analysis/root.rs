@@ -54,7 +54,7 @@ pub fn seek(
             calculate_with_override(base_model, vary, upper, target)?,
         ),
     ];
-    let bracket = match first_bracket(&ends, (value, tolerance), current_value) {
+    let bracket = match first_bracket(&ends, (value, tolerance)) {
         Found::Hit(x, y) => return Ok(solved(vary, target, value, (x, y), 0, tolerance)),
         Found::Between(bracket) => bracket,
         Found::Nowhere => expand_search_range_quiet(
@@ -75,7 +75,7 @@ pub fn seek(
     let (mut mid, mut final_value) = (low, y_low);
     let mut iteration = 0;
 
-    while iteration < max_iterations {
+    for _ in 0..max_iterations {
         let m = f64::midpoint(low, high);
         // No float left between low and high: the midpoint is one of them
         if m <= low || m >= high {
@@ -94,7 +94,7 @@ pub fn seek(
             break;
         }
 
-        if (y_low - value) * (y_mid - value) < 0.0 {
+        if straddles(y_low, y_mid, value) {
             (high, y_high) = (m, y_mid);
         } else {
             (low, y_low) = (m, y_mid);
@@ -148,8 +148,8 @@ enum Found {
 
 /// Look through `points` (x, output): a point already at the target is the
 /// answer (an end that is a root is not bisected away from); else the pair of
-/// neighbouring points that straddle the target, nearest `near` first.
-fn first_bracket(points: &[(f64, f64)], (value, tolerance): (f64, f64), near: f64) -> Found {
+/// neighbouring points that straddle the target, the lowest first.
+fn first_bracket(points: &[(f64, f64)], (value, tolerance): (f64, f64)) -> Found {
     if let Some(&(x, y)) = points.iter().find(|p| (p.1 - value).abs() <= tolerance) {
         return Found::Hit(x, y);
     }
@@ -157,12 +157,14 @@ fn first_bracket(points: &[(f64, f64)], (value, tolerance): (f64, f64), near: f6
     sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
     sorted
         .windows(2)
-        .filter(|w| (w[0].1 - value) * (w[1].1 - value) < 0.0)
-        .min_by(|a, b| {
-            let gap = |w: &[(f64, f64)]| (w[0].0 - near).abs().min((w[1].0 - near).abs());
-            gap(a).total_cmp(&gap(b))
-        })
+        .find(|w| straddles(w[0].1, w[1].1, value))
         .map_or(Found::Nowhere, |w| Found::Between((w[0], w[1])))
+}
+
+/// Whether `value` lies between the outputs `a` and `b`, on the sign of each
+/// one's distance from it.
+fn straddles(a: f64, b: f64, value: f64) -> bool {
+    (a - value).is_sign_negative() != (b - value).is_sign_negative()
 }
 
 /// Where a search starts below `value` when no `--min` is given: a hundredth
@@ -232,7 +234,7 @@ fn expand_search_range_quiet(
             exp_high,
             calculate_with_override(base_model, vary, exp_high, target)?,
         ));
-        if let Some(found) = settled(&points, (value, tolerance), input) {
+        if let Some(found) = settled(&points, (value, tolerance)) {
             return Ok(found);
         }
     }
@@ -243,7 +245,7 @@ fn expand_search_range_quiet(
             points.push((input, y));
         }
     }
-    if let Some(found) = settled(&points, (value, tolerance), input) {
+    if let Some(found) = settled(&points, (value, tolerance)) {
         return Ok(found);
     }
     let widest = |points: &[(f64, f64)]| {
@@ -270,7 +272,7 @@ fn expand_search_range_quiet(
                 let x = side * input.abs() * factor;
                 if let Ok(y) = calculate_with_override(base_model, vary, x, target) {
                     points.push((x, y));
-                    if let Some(found) = settled(&points, (value, tolerance), input) {
+                    if let Some(found) = settled(&points, (value, tolerance)) {
                         return Ok(found);
                     }
                 }
@@ -295,9 +297,8 @@ fn expand_search_range_quiet(
 fn settled(
     points: &[(f64, f64)],
     (value, tolerance): (f64, f64),
-    input: f64,
 ) -> Option<((f64, f64), (f64, f64))> {
-    match first_bracket(points, (value, tolerance), input) {
+    match first_bracket(points, (value, tolerance)) {
         Found::Hit(x, y) => Some(((x, y), (x, y))),
         Found::Between(pair) => Some(pair),
         Found::Nowhere => None,
@@ -326,7 +327,11 @@ fn no_crossing(
              target on that result instead."
         )
     } else {
-        let side = if y_low < value { "below" } else { "above" };
+        let side = if y_low.total_cmp(&value).is_lt() {
+            "below"
+        } else {
+            "above"
+        };
         format!(
             "{said} It is {side} {value} at every point tried, so it may cross between them: \
              give --min and --max around a value where it is on the other side."
@@ -347,7 +352,7 @@ fn jumps_through_infinity(
     sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
     sorted
         .windows(2)
-        .filter(|w| w[0].1 * w[1].1 < 0.0)
+        .filter(|w| straddles(w[0].1, w[1].1, 0.0))
         .any(|w| {
             let ((mut a, ya), (mut b, yb)) = (w[0], w[1]);
             let bigger = ya.abs().max(yb.abs());
@@ -358,13 +363,13 @@ fn jumps_through_infinity(
                     return false;
                 };
                 last = y.abs();
-                if y * ya < 0.0 {
+                if straddles(y, ya, 0.0) {
                     b = m;
                 } else {
                     a = m;
                 }
             }
-            last > bigger
+            last.total_cmp(&bigger).is_gt()
         })
 }
 
@@ -677,5 +682,29 @@ mod tests {
         // pole itself: the pole is not named, as it cannot be looked at
         let said = refused("20", "=1 / (x - 5)", 100.0, (Some(0.0), Some(10.0)));
         assert!(!said.contains("division"), "{said}");
+    }
+
+    /// An end not given starts from the input unless the other end given
+    /// would fall on its wrong side, and then from that end: each case is
+    /// bracketed from the ends named, so the bisection takes the steps it does
+    /// from them (15 from [1.5, 200] for 1.7, 12 from [0.01, 1] for 0.5, and
+    /// the mirrors); y = x, so the root is the target itself
+    #[test]
+    fn an_end_given_decides_where_the_other_starts() {
+        let run = |x: &str, value: f64, bounds| {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("m.yaml");
+            std::fs::write(&path, model(x, "=x")).unwrap();
+            let found = crate::cli::commands::analysis::goal_seek_core(
+                &path, "y", value, "x", bounds, 1e-4, false,
+            )
+            .unwrap();
+            assert!((found.solution - value).abs() < 1e-3, "{}", found.solution);
+            found.iterations
+        };
+        assert_eq!(run("150", 1.7, (None, Some(200.0))), 15);
+        assert_eq!(run("-150", -1.7, (Some(-200.0), None)), 15);
+        assert_eq!(run("150", 0.5, (None, Some(1.0))), 12);
+        assert_eq!(run("-150", -0.5, (Some(-1.0), None)), 12);
     }
 }
