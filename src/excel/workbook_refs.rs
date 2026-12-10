@@ -1376,7 +1376,7 @@ mod tests {
         assert!(row("=VARIANCE(revenue)").unwrap_err().contains("takes 2"));
         assert!(row("=VARIANCE_STATUS(revenue, 100, year)")
             .unwrap_err()
-            .contains("number or"));
+            .contains("number, \"cost\" or \"revenue\""));
     }
 
     #[test]
