@@ -119,7 +119,7 @@
 | `PREV` | Value in the row above (row formulas) | `=PREV(value, first_row_value, [rows_back])` |
 | `VARIANCE` | Actual vs budget variance | `=VARIANCE(actual, budget)` |
 | `VARIANCE_PCT` | Variance percentage | `=VARIANCE_PCT(actual, budget)` |
-| `VARIANCE_STATUS` | Variance status | `=VARIANCE_STATUS(actual, budget)` |
+| `VARIANCE_STATUS` | Variance status: 1 favorable, 0 within the threshold, -1 unfavorable | `=VARIANCE_STATUS(actual, budget, [threshold or "cost" or "revenue"])` |
 | `BREAKEVEN_UNITS` | Break-even units | `=BREAKEVEN_UNITS(fixed, price, variable)` |
 | `BREAKEVEN_REVENUE` | Break-even revenue | `=BREAKEVEN_REVENUE(fixed, margin_pct)` |
 
