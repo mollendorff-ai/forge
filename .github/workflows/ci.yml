@@ -79,6 +79,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # TRIAL (R-MUTANTS-LARGE-DIFF), reverted before merging: try #722's diff
+  MUTANTS_DIFF: .github/mutants-trial-722.patch
 
 permissions:
   contents: read
