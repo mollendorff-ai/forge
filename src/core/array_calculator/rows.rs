@@ -539,6 +539,39 @@ mod tests {
             assert_eq!(wrong(model, &cases), Vec::<String>::new());
         }
 
+        /// E-RANGE-NAN-TEXT's blind cases (ADR-090), by a fresh agent on
+        /// Sonnet 5.5 from the item and Excel's pages alone (2026-12-10):
+        /// NaN, inf and Infinity are words, ignored in a range, #VALUE! in
+        /// VALUE and arithmetic; 1E2 is a number's text. Its B31,
+        /// SUM(w.a, w.b) 0, reads "1E2" in a range: E-RANGE-NUMERIC-TEXT's
+        #[test]
+        fn words_that_rust_reads_as_numbers() {
+            let model = "_forge_version: \"5.3.0\"\nw:\n  a: [\"NaN\", \"nan\", \"inf\"]\n  b: [\"-inf\", \"Infinity\", \"1E2\"]\n  n: [1, 2, 3]\n";
+            let cases = [
+                // these words are text, which COUNT ignores
+                ("B30", "=COUNT(w.a)", 0.0),
+                ("B32", "=COUNTA(w.a) + COUNTA(w.b)", 6.0),
+                // VALUE of a word is #VALUE!
+                ("B33", "=IFERROR(VALUE(INDEX(w.a, 1)), -1)", -1.0),
+                ("B34", "=IFERROR(VALUE(INDEX(w.a, 3)), -1)", -1.0),
+                ("B35", "=IFERROR(VALUE(INDEX(w.b, 1)), -1)", -1.0),
+                ("B36", "=IFERROR(VALUE(INDEX(w.b, 2)), -1)", -1.0),
+                // arithmetic on a word is #VALUE!
+                ("B37", "=IFERROR(INDEX(w.a, 3) + 1, -1)", -1.0),
+                ("B38", "=IFERROR(INDEX(w.a, 2) * 0, -1)", -1.0),
+                // "1E2" is numeric text Excel reads: 100
+                ("B39", "=VALUE(INDEX(w.b, 3))", 100.0),
+                ("B40", "=INDEX(w.b, 3) + 1", 101.0),
+                // a range with no numbers: #DIV/0!
+                ("B41", "=IFERROR(AVERAGE(w.a), -1)", -1.0),
+                // 1 + 2 + 3, the words ignored
+                ("B42", "=SUM(w.n, w.a)", 6.0),
+                // SUMPRODUCT: non-numeric entries are 0
+                ("B43", "=IFERROR(SUMPRODUCT(w.n, w.a), -1)", 0.0),
+            ];
+            assert_eq!(wrong(model, &cases), Vec::<String>::new());
+        }
+
         /// Model J: every input empty; m and k are 0, 0
         #[test]
         fn every_input_empty() {
