@@ -90,7 +90,8 @@ ROUND_LOGICAL = [
 # page says its values hold one positive and one negative, and both pages
 # that a value or a date that is not a number is #VALUE!; the engines split
 # on each, and Forge reads numeric text and leaves other text out with its
-# date. PMT's page names type 0 and 1 only.
+# date. PMT's page names type 0 and 1 only. Row 55: an XIRR whose first flow
+# is 0 is reported to give about 3E-9 in Excel, where the root is 10%.
 ROUND_FINANCIAL = [
     (48, "=XNPV(0.1,{100,100},{45000,45365})", None, "190.91", "finedge.py xnpv_one_sign"),
     (49, "=XNPV(0.1,{100},{45000})", None, "100", "finedge.py xnpv_one_value"),
@@ -99,6 +100,7 @@ ROUND_FINANCIAL = [
     (52, '=XNPV(0.1,{-1000,"a",600},{45000,45100,45182})', None, "-427.85", "finedge.py xnpv_text_value"),
     (53, '=XIRR({-1000,"1100"},{45000,45365})', None, "0.1", "finedge.py xirr_numeric_text_value"),
     (54, "=PMT(0.1,3,1000,0,2)", None, "-365.56", "finedge.py pmt_type_2"),
+    (55, "=XIRR({0,-1000,1100},{44900,45000,45365})", None, "0.1", "finedge.py xirr_leading_zero"),
 ]
 ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL,
           "financial": ROUND_FINANCIAL}

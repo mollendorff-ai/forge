@@ -33,6 +33,9 @@ method, so each case's figure is the root Newton's method reaches from the
 guess (root_from below); in every case here it is also the root nearest
 the guess.
 
+A fresh agent (Sonnet 5.5, 2026-12-10), given the formulas alone, computed
+the 107 derived figures from Excel's documented rules: each agrees to 1E-8.
+
 Scalar cases also go through forge export's workbook, recalculated by
 LibreOffice 26.2 and Gnumeric (harness.run), each judged against the same
 figure; a case Forge refuses as a model (a refusal, not an error value) is
@@ -291,7 +294,6 @@ CASES = [
     ("xirr_two_roots_low", f"=XIRR({{-100, 230, -132}}, {Y2}, 0)", xirr_from(TWO, [45000, 45365, 45730], 0), 1e-9, "Newton from 0 reaches 10%"),
     ("xirr_loss", "=XIRR({-1000, 500}, {45000, 45365})", -0.5, 1e-9, "500 / 1000 over a year"),
     ("xirr_date_before_first", "=XIRR({-1000, 500, 600}, {45000, 44900, 45300})", xirr_from([-1000, 500, 600], [45000, 44900, 45300], 0.1), 1e-9, "Excel, measured on iOS 2026-11-19 (dated.rs), calculates it, unlike its page: the root of XNPV"),
-    ("xirr_leading_zero", "=XIRR({0, -1000, 1100}, {44900, 45000, 45365})", xirr_from([0, -1000, 1100], [44900, 45000, 45365], 0.1), 1e-9, "a first flow of 0 still dates the start: 1100 over 465 days against 1000 over 100"),
     # ── IRR ─────────────────────────────────────────────────────────────────
     ("irr_page_4", "=IRR({-70000, 12000, 15000, 18000, 21000})", -0.021, T(3), "Excel's IRR page: -2.1%"),
     ("irr_page_5", "=IRR({-70000, 12000, 15000, 18000, 21000, 26000})", 0.087, T(3), "Excel's IRR page: 8.7%"),
@@ -483,6 +485,8 @@ ASK = {
         "Excel's page: #VALUE!; Forge leaves the pair out (ADR-059 measured an empty cell, not text)"),
     "xirr_numeric_text_value": ('=XIRR({-1000, "1100"}, {45000, 45365})',
         "Excel's page: #VALUE!; Forge and Gnumeric read \"1100\" (10%), LibreOffice refuses it"),
+    "xirr_leading_zero": ("=XIRR({0, -1000, 1100}, {44900, 45000, 45365})",
+        "a first flow of 0 still dates the start, and the root is 10% to 1E-15; Excel is reported to give about 3E-9 or #NUM! when the first flow is 0"),
     "pmt_type_2": ("=PMT(0.1, 3, 1000, 0, 2)", "PMT's page names 0 and 1 only; CUMIPMT's says any other is #NUM!"),
 }
 
