@@ -52,36 +52,6 @@ backlog:
     acceptance: "docs/SESSIONS.md holds the merge rule and the loop cap; a session can show from the job runs and git which earlier head's passing run counts; ADR-090's addendum is merged first or with it"
     model: "Sonnet 5.5, medium: a check of which heads a run covers, then two bullets"
 
-  - id: R-CI-PAGES-ONLY
-    title: "A pull request of pages and roadmaps alone runs only the CI jobs it can fail"
-    why: "Asked by the maintainer 2026-12-09 with R-FAST-PAGE-COMMITS. Such a pull request waits about 35 minutes for coverage, the tests on three systems, the WebAssembly build and the mutants job, none of which reads what it changed; it can fail the Repository checks, the Markdown lint, the diagrams and the few tests of the code that name a page"
-    how: "A first job in ci.yml runs scripts/hook_changes.sh on the pull request's changed paths and gives its answer as an output; the heavy jobs carry if: on it. A job that is skipped concludes skipped, which the merge rule in docs/SESSIONS.md already counts as green. Never a paths filter on the workflow: a pull request that starts no run looks like one whose run is lost. Pushes to main keep every job. Try it on a pull request of a page alone and on one of code, and read each job's conclusion"
-    acceptance: "A pull request of a roadmap alone is green in under ten minutes with the heavy jobs skipped; one that changes src/ runs every job, measured once each"
-    model: "Opus 5.5, medium: a wrong condition skips a check in silence"
-    progress: "2026-12-09: built. ci.yml's first job, changes (What the change holds), runs scripts/hook_changes.sh on git diff origin/<base>...HEAD and outputs pages or code (anything else is code; a push to main is code); test, lint, msrv, core-browser, forge-wasm, mcp-smoke, coverage and mutants need it and run unless it says pages; build, repo-checks and vscode always run (the extension's test reads every YAML file, roadmaps included). scripts/hook_changes.sh now counts only Markdown at the top or under docs/ as a page: tests walk examples/, skills/ and studio/. Left: the two measures of the acceptance"
-
-  - id: R-LANES-IN-FLIGHT
-    title: "A session sees what the other lanes have in flight, and the release lane can ask them to hold merges"
-    why: "Asked by the maintainer 2026-12-09: the sessions are disconnected. Findings already cross lanes through the backlogs; what no session sees is what another is doing now. #722 merged while rc.46's changelog was being made, and its fragment was folded in by hand; two pull requests that move items in the same roadmap conflict"
-    progress: "2026-12-09: both lines are in docs/SESSIONS.md (Starting, step 4; Pull requests), the maintainer having agreed. Left: a release made with the hold message"
-    how: "Two lines in docs/SESSIONS.md. Starting: read the open pull requests and their files (gh api repos/{o}/{r}/pulls, then pulls/{n}/files), and open your own early as a draft with the lane first in its title. Releases: the release lane says 'release branch open, hold merges' and 'released' to the running sessions (list_sessions, send_message), and nothing else is sent between sessions: what a lane decides stays on main"
-    acceptance: "docs/SESSIONS.md holds both lines, and one release was made with the hold message"
-    model: "Haiku 5.5, low: a few lines of a page"
-  - id: R-RELEASE-LET-NAME-TYPED
-    title: "A release carrying #742's wrong-answer fix: LET(x, TRUE, SUM(x, 1)) is 2, not 1"
-    kind: "A release"
-    why: "Asked 2026-12-09 by the engine lane. #742 (E-LET-NAME-TYPED) merged after 10.0.0-rc.47 (merge 06cfdc5f): a LET or LAMBDA name bound to a typed value was read as a cell reference, so SUM, COUNT, NPV and the other value lists dropped its TRUE or its numeric text in silence (LET(x, TRUE, SUM(x, 1)) gave 1, LET(n, \"700\", NPV(0.1, -1000, n)) dropped the flow). AGENTS.md and docs/SESSIONS.md: a fix for a wrong answer is released at once. #731's fix (INDEX's column) is already in rc.47"
-    how: "The next rc by docs/MAINTAINING.md, once main's own run on 06cfdc5f (or later) is green; changelog.d/20261209_engine_let_name_typed.md is its entry"
-    acceptance: "git tag --contains 06cfdc5f names a release; its forge gives 2 for =LET(x, TRUE, SUM(x, 1))"
-    model: "Sonnet 5.5, low: a release by the book"
-
-  - id: R-SESSIONS-MERGED-BRANCH-PUSH
-    title: "docs/SESSIONS.md says to read a pull request's state before pushing to its branch"
-    kind: "A message"
-    why: "Filed 2026-12-09 by the audit lane. The maintainer sometimes merges a pull request before its CI ends and deletes its branch. A session that then pushes a merge of main to that branch makes the branch again, with only merged history and no pull request: claude/audit-excel-asks-1796840343 came back so after #744 merged, and auto mode refuses its deletion, so the maintainer deletes it"
-    how: "A line under Pull requests in docs/SESSIONS.md: before pushing to a pull request's branch (a merge of main, a fix), read its state (gh api repos/{o}/{r}/pulls/{n} --jq .state, and .merged); once it is closed or merged, the work goes on a new branch from main"
-    acceptance: "The line is in docs/SESSIONS.md"
-    model: "Haiku 5.5, low: one line of a page"
   - id: R-RELEASE-MIXED-FORMULA-COLUMN
     title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"
     kind: "A release"
@@ -90,6 +60,38 @@ backlog:
     acceptance: "git tag --contains <the merge> names a release; its forge prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}"
     model: "Sonnet 5.5, low: a release by the book"
 done:
+  - id: R-RELEASE-LET-NAME-TYPED
+    title: "A release carrying #742's wrong-answer fix: LET(x, TRUE, SUM(x, 1)) is 2, not 1"
+    kind: "A release"
+    why: "Asked 2026-12-09 by the engine lane. #742 (E-LET-NAME-TYPED) merged after 10.0.0-rc.47 (merge 06cfdc5f): a LET or LAMBDA name bound to a typed value was read as a cell reference, so SUM, COUNT, NPV and the other value lists dropped its TRUE or its numeric text in silence (LET(x, TRUE, SUM(x, 1)) gave 1, LET(n, \"700\", NPV(0.1, -1000, n)) dropped the flow). AGENTS.md and docs/SESSIONS.md: a fix for a wrong answer is released at once. #731's fix (INDEX's column) is already in rc.47"
+    how: "The next rc by docs/MAINTAINING.md, once main's own run on 06cfdc5f (or later) is green; changelog.d/20261209_engine_let_name_typed.md is its entry"
+    acceptance: "git tag --contains 06cfdc5f names a release; its forge gives 2 for =LET(x, TRUE, SUM(x, 1))"
+    model: "Sonnet 5.5, low: a release by the book"
+    built: "2026-12-10: 10.0.0-rc.48 (#759, merge 47d47c29). git tag --contains 06cfdc5f names v10.0.0-rc.48; its released forge (x86_64 Linux archive, checked against checksums.txt) gives 2 for =LET(x, TRUE, SUM(x, 1)). The Release run 48438173930 was green on every job; the page has the five archives, checksums.txt, forge.cdx.json, forge.intoto.jsonl and six .sigstore bundles; crates.io and Formula/forge.rb name 10.0.0-rc.48"
+  - id: R-LANES-IN-FLIGHT
+    title: "A session sees what the other lanes have in flight, and the release lane can ask them to hold merges"
+    why: "Asked by the maintainer 2026-12-09: the sessions are disconnected. Findings already cross lanes through the backlogs; what no session sees is what another is doing now. #722 merged while rc.46's changelog was being made, and its fragment was folded in by hand; two pull requests that move items in the same roadmap conflict"
+    progress: "2026-12-09: both lines are in docs/SESSIONS.md (Starting, step 4; Pull requests), the maintainer having agreed. Left: a release made with the hold message"
+    how: "Two lines in docs/SESSIONS.md. Starting: read the open pull requests and their files (gh api repos/{o}/{r}/pulls, then pulls/{n}/files), and open your own early as a draft with the lane first in its title. Releases: the release lane says 'release branch open, hold merges' and 'released' to the running sessions (list_sessions, send_message), and nothing else is sent between sessions: what a lane decides stays on main"
+    acceptance: "docs/SESSIONS.md holds both lines, and one release was made with the hold message"
+    model: "Haiku 5.5, low: a few lines of a page"
+    built: "2026-12-10: release 10.0.0-rc.48 was made with the hold message. 'Release branch open, hold merges' went to the four running sessions (audit, features, engine, manual) when #759's branch opened, and 'released' when it merged (47d47c29)"
+  - id: R-CI-PAGES-ONLY
+    title: "A pull request of pages and roadmaps alone runs only the CI jobs it can fail"
+    why: "Asked by the maintainer 2026-12-09 with R-FAST-PAGE-COMMITS. Such a pull request waits about 35 minutes for coverage, the tests on three systems, the WebAssembly build and the mutants job, none of which reads what it changed; it can fail the Repository checks, the Markdown lint, the diagrams and the few tests of the code that name a page"
+    how: "A first job in ci.yml runs scripts/hook_changes.sh on the pull request's changed paths and gives its answer as an output; the heavy jobs carry if: on it. A job that is skipped concludes skipped, which the merge rule in docs/SESSIONS.md already counts as green. Never a paths filter on the workflow: a pull request that starts no run looks like one whose run is lost. Pushes to main keep every job. Try it on a pull request of a page alone and on one of code, and read each job's conclusion"
+    acceptance: "A pull request of a roadmap alone is green in under ten minutes with the heavy jobs skipped; one that changes src/ runs every job, measured once each"
+    model: "Opus 5.5, medium: a wrong condition skips a check in silence"
+    progress: "2026-12-09: built. ci.yml's first job, changes (What the change holds), runs scripts/hook_changes.sh on git diff origin/<base>...HEAD and outputs pages or code (anything else is code; a push to main is code); test, lint, msrv, core-browser, forge-wasm, mcp-smoke, coverage and mutants need it and run unless it says pages; build, repo-checks and vscode always run (the extension's test reads every YAML file, roadmaps included). scripts/hook_changes.sh now counts only Markdown at the top or under docs/ as a page: tests walk examples/, skills/ and studio/. Left: the two measures of the acceptance. 2026-12-09, measured: #743 itself (ci.yml and a script) ran every job, 15 green and the two placeholder rows skipped, in 12 minutes; #757 (src/) ran every job. #756 (validation/sweep/*.py and roadmaps, so code) was read as pages and its tests, coverage and mutants were skipped: the maintainer merged it at 21:10:33, the changes job ran at 21:14 and diffed origin/main...HEAD, which was empty once main held the pull request, and an empty list counted as pages. The mutants job's diff against origin/main had the same flaw. Fixed: both diff the merge commit against its first parent (HEAD^1), which does not move, and an empty list is code. Left: the next pull request of pages alone, green in under ten minutes with the heavy jobs skipped"
+    built: "2026-12-10: measured. #743 (ci.yml and a script) ran every job, 15 green in 12 minutes; #757 (src/) ran every job. #758 (FEATURES.md, SESSIONS.md, a roadmap and a fragment) was read as pages and was green in 6 minutes, Test, Coverage and Mutants skipped. On the way, #756 showed the changes job diffing origin/main as it was when the job started, which held the pull request once the maintainer had merged it, so an empty list counted as pages: #760 diffs the merge commit against its first parent, in the mutants job too, and an empty list is code; its own run printed its paths and said code"
+  - id: R-SESSIONS-MERGED-BRANCH-PUSH
+    title: "docs/SESSIONS.md says to read a pull request's state before pushing to its branch"
+    kind: "A message"
+    why: "Filed 2026-12-09 by the audit lane. The maintainer sometimes merges a pull request before its CI ends and deletes its branch. A session that then pushes a merge of main to that branch makes the branch again, with only merged history and no pull request: claude/audit-excel-asks-1796840343 came back so after #744 merged, and auto mode refuses its deletion, so the maintainer deletes it"
+    how: "A line under Pull requests in docs/SESSIONS.md: before pushing to a pull request's branch (a merge of main, a fix), read its state (gh api repos/{o}/{r}/pulls/{n} --jq .state, and .merged); once it is closed or merged, the work goes on a new branch from main"
+    acceptance: "The line is in docs/SESSIONS.md"
+    model: "Haiku 5.5, low: one line of a page"
+    built: "2026-12-10: the line is in docs/SESSIONS.md, under Pull requests, before the one on a merged pull request's next branch"
   - id: R-FAST-PAGE-COMMITS
     title: "A commit of pages and roadmaps alone runs only what it can fail, and the code's tests run before the push"
     why: "Asked by the maintainer 2026-12-09: commits take too long, even for a simple change to a page. The pre-commit hook ran format, clippy, every test of the code and validation/repo on every commit, 4 to 8 minutes, though a page or a roadmap can fail only validation/repo and the Markdown lint"
