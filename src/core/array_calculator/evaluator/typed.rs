@@ -62,7 +62,9 @@ fn chosen<'a>(name: &str, args: &'a [Expr], ctx: &EvalContext) -> Option<Vec<&'a
         }),
         "CHOOSE" => {
             let at = value(args.first()?)?.as_cell_number()?.to_usize()?;
-            one(Some(args.get(at).filter(|_| at > 0)?))
+            one(Some(
+                args.get(at).filter(|_| (1..args.len()).contains(&at))?,
+            ))
         },
         "IFS" => args
             .as_chunks::<2>()
@@ -80,7 +82,7 @@ fn chosen<'a>(name: &str, args: &'a [Expr], ctx: &EvalContext) -> Option<Vec<&'a
                 .find(|pair| value(&pair[0]).is_some_and(|v| values_equal(&subject, &v)));
             matched
                 .map(|pair| &pair[1])
-                .or_else(|| rest.last().filter(|_| rest.len() % 2 == 1))
+                .or_else(|| rest.last().filter(|_| !rest.len().is_multiple_of(2)))
                 .map(|arg| vec![arg])
         },
         _ => None,
@@ -90,18 +92,17 @@ fn chosen<'a>(name: &str, args: &'a [Expr], ctx: &EvalContext) -> Option<Vec<&'a
 /// The arguments of `IF`, `CHOOSE`, `IFS` or `SWITCH` that may be what it
 /// gives: not its condition, index or the values it matches.
 fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
-    let at = |keep: &dyn Fn(usize) -> bool| {
-        args.iter()
-            .enumerate()
-            .skip(1)
-            .filter(|(at, _)| keep(*at))
-            .map(|(_, arg)| arg)
-            .collect()
-    };
     match name {
-        "IFS" => at(&|at| at % 2 == 1),
-        "SWITCH" => at(&|at| at >= 2 && (at % 2 == 0 || at + 1 == args.len())),
-        _ => at(&|_| true),
+        "IFS" => args.iter().skip(1).step_by(2).collect(),
+        // a result for each match, and the default when there is one
+        "SWITCH" => {
+            let mut given: Vec<&Expr> = args.iter().skip(2).step_by(2).collect();
+            if args.len().is_multiple_of(2) {
+                given.extend(args.last());
+            }
+            given
+        },
+        _ => args.iter().skip(1).collect(),
     }
 }
 
@@ -519,6 +520,17 @@ mod tests {
             ("SUM(IFS(FALSE, TRUE, TRUE, flag), 1)", 1.0),
             ("SUM(SWITCH(2, 1, TRUE, 2, flag), 1)", 1.0),
             ("SUM(SWITCH(3, 1, TRUE, flag), 1)", 1.0),
+            // as a LET's value the call is not read again: every result it may give
+            ("SUM(LET(x, 1, IFS(flag, TRUE, TRUE, TRUE)), 1)", 2.0),
+            ("SUM(LET(x, 1, IFS(TRUE, TRUE, TRUE, flag)), 1)", 1.0),
+            (
+                "LET(x, 1, SUM(SWITCH(1, flag, TRUE, 2, TRUE, TRUE), 1))",
+                2.0,
+            ),
+            ("SUM(LET(x, 1, SWITCH(1, 2, TRUE, flag)), 1)", 1.0),
+            ("SUM(LET(x, 1, SWITCH(1, 1, flag, 3, TRUE)), 1)", 1.0),
+            ("SUM(SWITCH(9, 1, flag, 2, flag, TRUE), 1)", 2.0),
+            ("SUM(IFS(TRUE, TRUE, FALSE, flag), 1)", 2.0),
             // no else: the FALSE it gives is typed in, 0: (0 + 3) / 2
             ("AVERAGE(IF(FALSE, flag), 3)", 1.5),
             // inside a LET the call is not read again: typed only when
