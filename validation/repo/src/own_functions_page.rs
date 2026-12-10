@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn rows_are_read_from_a_table_and_a_missing_section_has_none() {
-        let page = "### Forge's own functions in a cell\n\n| a | b |\n| `=X(1)` | 2 |\n| text | 3 |\n\n---\n| `=Y(1)` | 4 |\n";
+        let page = "### Forge's own functions in a cell\n\n| a | b |\n| `=X(1)` | 2 |\n| text | 3 |\n| `=W(1)`\n| `=V(1) | 5 |\n\n---\n| `=Y(1)` | 4 |\n";
         assert_eq!(rows(page), [("=X(1)".to_string(), "2".to_string())]);
         assert_eq!(rows("nothing"), Vec::<(String, String)>::new());
     }
