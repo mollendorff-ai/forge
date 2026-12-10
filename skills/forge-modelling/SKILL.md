@@ -63,6 +63,7 @@ year:
 - **A table** (`products`): columns of the same length, one row per item. A column formula is a bare string, `"=price * units_per_month"`, calculated row by row from the table's own columns.
 - A scalar reduces a column by naming its table: `=SUM(products.revenue)`. Write full names (`inputs.monthly_costs`); a key of the formula's own group works too.
 - Names may be Unicode (`hypothèses.coût_unitaire`). `forge functions` lists the functions (Excel's names: `SUM`, `IF`, `NPV`, `PMT`, ...).
+- **Label each number you make up**, one the question did not give: `monthly_costs: {value: 3000, source: "a guess: rent 2,000, power 1,000", validation_status: ESTIMATED}`. And end a model you wrote with an `expect:` of the results you checked by hand (step 5): `expect:`, then `year.profit: 69600` under it, which needs `_forge_version: "5.6.0"`. `forge audit` lists the inputs with no `source:`, and says when a file has no `expect:`.
 
 ## 3. Calculate, then validate
 
