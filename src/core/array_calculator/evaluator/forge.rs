@@ -115,6 +115,9 @@ fn eval_variance_status(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
             // The word cost, in any case, or a number written as text, as
             // Excel's arithmetic reads it: "0.5" is 0.5, "costs" is #VALUE!
             Value::Text(s) if s.to_lowercase() == "cost" => (0.01, true),
+            // "revenue" has always been read as the default: whether it stays
+            // is the maintainer's to decide (E-VARIANCE-STATUS-TYPE-WORD)
+            Value::Text(s) if s.to_lowercase() == "revenue" => (0.01, false),
             Value::Text(s) => (
                 super::text::convert::read_number(&s).ok_or_else(|| {
                     EvalError::new(format!(
@@ -249,6 +252,8 @@ mod tests {
             ("VARIANCE_STATUS(80, 100, \"COST\")", 1.0),
             ("VARIANCE_STATUS(80, 100, \"Cost\")", 1.0),
             ("VARIANCE_STATUS(80, 100)", -1.0),
+            ("VARIANCE_STATUS(90, 100, \"revenue\")", -1.0),
+            ("VARIANCE_STATUS(110, 100, \"Revenue\")", 1.0),
         ] {
             assert_eq!(
                 eval(formula, &ctx).unwrap(),
