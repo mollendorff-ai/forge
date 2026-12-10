@@ -71,9 +71,16 @@ mapfile -t filters < <(printf '%s\n' "${filters[@]}" | sed '/^$/d' | sort -u)
 # cargo-mutants exits 0 when every mutant is caught, 2 when one is missed,
 # 3 when one timed out (and none missed); anything else is a failure of
 # the run itself
+#
+# Each process gets at most 6 GB of data memory (ulimit -d): a mutant that
+# stops a loop from moving on while it allocates (vary.rs:316, i += 2 made
+# i *= 2, pushes a point a turn) otherwise fills the runner's 16 GB and the
+# runner shuts down (#766's trial). Under the cap its test aborts on a failed
+# allocation, which is caught. Two mutants run at once: 12 GB at most
 run() {
   local code=0
-  cargo mutants --no-shuffle -j 2 --in-diff "$out/diff.patch" "$@" || code=$?
+  (ulimit -d "${MUTANTS_MEMORY_KB:-6291456}" &&
+    cargo mutants --no-shuffle -j 2 --in-diff "$out/diff.patch" "$@") || code=$?
   if [ "$code" -ne 0 ] && [ "$code" -ne 2 ] && [ "$code" -ne 3 ]; then
     echo "cargo mutants failed with exit code $code"
     exit "$code"
