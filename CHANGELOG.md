@@ -10,6 +10,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.48'></a>
+## [10.0.0-rc.48] - 2026-12-09
+
+One wrong answer against Excel fixed: a `LET` or `LAMBDA` name bound to a typed value counts as that value would typed in its place, so `LET(x, TRUE, SUM(x, 1))` is 2 and not 1, and `LET(n, "700", NPV(0.1, -1000, n))` keeps its flow of 700. A model that binds `TRUE` or a number written as text to a name and sums, counts or discounts it gives a different answer from this release on. `forge audit` now names the inputs with no `source:` and a file with no `expect:`, and `MC.Lognormal` warns only when its sd is under 2.
+
+### Added
+
+- **`forge audit` names the inputs that say no `source:`, and a file that pins no result.**
+  After the dependency tree it prints `Inputs with no source: a, b, c (3 of 5)`
+  (with `, 2 labelled ESTIMATED` when some are) and, for a file with no
+  top-level `expect:`, `No expect: in this file; forge validate cannot say
+  the results are the ones you meant`. They are lines, not failures. The
+  audit's JSON (`forge_audit`, `/api/v1/audit`) carries `input_count`,
+  `inputs_without_source`, `estimated_inputs` and `no_expect`. An input is a
+  scalar of the file itself with a value and no formula.
+
+### Changed
+
+- **`MC.Lognormal` warns of a logarithm's mean and sd only when the sd is under 2.**
+  `MC.Lognormal(12, 5.9)` no longer warns, and so no longer suggests the
+  conversion `MC.Lognormal(5.894e12, 2.135e20)`: a logarithm's sd over 2 is a
+  spread of a factor of 7.4 or more, and those arguments are as plausible as
+  a value's own mean and sd. `MC.Lognormal(4.6, 0.47)` still warns.
+
+- **The skill says how to calculate one case of an uncertain input**: a
+  scenario that sets it, with `forge calculate --plan --scenario`, since
+  `forge edit --set` refuses an `MC.` input; and a break-even is
+  `forge break-even`, certain or not.
+- **The YAML reference says what the figures under a `--vary` switch tell**,
+  and what a range where two choices are worth the same looks like.
+
+- **The YAML reference shows a rival who answers next month**: the month's
+  game, a tournament of it with `tit_for_tat`, `always_cooperate` and
+  `always_defect` and a `continuation:` read from an input, the answer as
+  each plan's `match.<yours>.<rival>` rather than the ranking, and
+  `forge break-even` on the continuation for the chance at which the answer
+  changes.
+
+- **The Studio tour shows the answer card**: the guide says the Model view
+  opens on the answer, and its price picture is taken again with the card
+  showing `year.profit` after the change.
+
+- **A pull request of pages and roadmaps alone skips CI's jobs that build, test or measure the code.** A first job, What the change holds, reads the pull request's paths: when every one is Markdown at the top or under `docs/`, a roadmap or a changelog fragment that no test of the code names, those jobs conclude skipped, and the build, the repository's checks and the VS Code extension's test still run. A push to `main` runs every job. Markdown under `examples/`, `skills/` or `studio/` now counts as code for the git hooks too, as tests walk those folders.
+
+### Fixed
+
+- **A `LET` or `LAMBDA` name bound to a typed value counts in `SUM`,
+  `COUNT`, `NPV` and the other value lists, as the value would typed in
+  its place: `LET(x, TRUE, SUM(x, 1))` is 2 and
+  `LAMBDA(x, SUM(x, 1))(TRUE)` is 2.** Both were 1, and
+  `LET(n, "700", NPV(0.1, -1000, n))` dropped the flow of 700: every name
+  was read as a reference to a cell, whose logical values and text are left
+  out. A name bound to a reference (`LET(x, INDEX(t.b, 1), SUM(x, 1))`),
+  or to an array, is still a reference, and leaves its TRUE out.
+- **A `LAMBDA` called where it is written hands on what it is given, and
+  `IFS` and `SWITCH` are read by the values they can give:
+  `SUM(IFS(FALSE, 0, c, TRUE), 1)` is 2 when `c` is a cell.** It was 1: a
+  condition, or a value `SWITCH` matches, that was a reference made the
+  call's typed result a reference too.
+
+- **`--plan`'s help names the figure each distribution is planned at.** It
+  said "its distribution's likeliest value", but a Normal or Lognormal is
+  planned at its mean (`MC.Lognormal(100, 50)` at 100, where its mode is
+  71.55) and a Uniform at its midpoint. It now says the mode for Triangular
+  and PERT, the mean for Normal and Lognormal, the midpoint for Uniform and
+  the likeliest value for Discrete.
+
 <a id='changelog-10.0.0-rc.47'></a>
 ## [10.0.0-rc.47] - 2026-12-09
 
