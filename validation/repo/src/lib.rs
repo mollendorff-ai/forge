@@ -28,6 +28,7 @@ pub mod install_script;
 pub mod lanes;
 pub mod metadata;
 pub mod no_skipping;
+pub mod own_functions_page;
 pub mod pipeline;
 pub mod posts;
 pub mod readme_commands;

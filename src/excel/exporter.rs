@@ -248,6 +248,8 @@ impl ExcelExporter {
         worksheet
             .set_name(sheet_name)
             .map_err(|e| ForgeError::Export(format!("Failed to set worksheet name: {e}")))?;
+        // A formula whose result is "" caches "" (the writer would cache 0)
+        worksheet.set_formula_result_default("");
 
         // Data and formula columns in model order (the same order as `self.refs`)
         let column_names: Vec<String> = table.column_names().into_iter().cloned().collect();

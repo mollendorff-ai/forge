@@ -158,8 +158,18 @@ pub fn to_15_digits(value: f64) -> f64 {
 ///
 /// # Errors
 ///
-/// Returns `f64`'s parse error when `text` is no number.
+/// Returns `f64`'s parse error when `text` is no number. A word is none:
+/// Rust reads `NaN`, `inf` and `infinity` as numbers, and Excel reads no
+/// word as one (its VALUE page: #VALUE! for text that is not a number,
+/// E-RANGE-NAN-TEXT). The `E` of an exponent is not a word.
 pub fn read_typed(text: &str) -> Result<f64, std::num::ParseFloatError> {
+    if text
+        .bytes()
+        .any(|b| b.is_ascii_alphabetic() && !matches!(b, b'e' | b'E'))
+    {
+        // the empty text, which no reading takes for a number
+        return "".parse();
+    }
     let mut significant = 0;
     let mut exponent = false;
     let digits: String = text
@@ -551,6 +561,18 @@ mod tests {
         }
         assert!(read_typed("1.2.3").is_err());
         assert!(read_typed("").is_err());
+    }
+
+    /// E-RANGE-NAN-TEXT: Rust reads "NaN", "inf" and "infinity" as numbers;
+    /// Excel's VALUE page gives #VALUE! for text that is not a number, and no
+    /// word is one. An exponent's E still is.
+    #[test]
+    fn a_word_is_not_a_number() {
+        for word in ["NaN", "nan", "inf", "-inf", "+INF", "Infinity", "-infinity"] {
+            assert!(read_typed(word).is_err(), "{word}");
+        }
+        assert_exact!(read_typed("1E2").unwrap(), 100.0);
+        assert_exact!(read_typed("-2.5e-1").unwrap(), -0.25);
     }
 
     /// A count becomes the number IEEE 754 gives it, at every edge

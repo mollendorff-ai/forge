@@ -91,6 +91,9 @@ pub struct EvalContext {
     pub formula_column: Option<usize>,
     /// The `LET` and `LAMBDA` names bound to a typed value (`typed.rs`)
     pub typed_names: typed::TypedNames,
+    /// The full names (`summary.total`, `t.margin`) of the scalars and the
+    /// columns whose value a formula gives: what ISFORMULA answers from
+    pub formula_names: std::rc::Rc<std::collections::HashSet<String>>,
 }
 
 impl EvalContext {
@@ -112,6 +115,7 @@ impl EvalContext {
             formula_table: None,
             formula_column: None,
             typed_names: typed::TypedNames::default(),
+            formula_names: std::rc::Rc::default(),
         }
     }
 
@@ -717,11 +721,15 @@ fn collect(
                     } else {
                         plain = true;
                     }
-                } else if let Some(n) = (value_list && typed::is_typed(arg, ctx))
-                    .then(|| typed::typed_number(&val))
-                    .flatten()
-                {
-                    // Text typed into the list is its number: SUM(1, "5")
+                } else if value_list && typed::is_typed(arg, ctx) {
+                    // Text typed into the list is its number, SUM(1, "5"),
+                    // and #VALUE! when it is none (the SUM, AVERAGE, MAX,
+                    // MIN, PRODUCT, MEDIAN and STDEV pages): SUM("a", 1)
+                    let n = typed::typed_number(&val).ok_or_else(|| {
+                        EvalError::new(format!(
+                            "#VALUE!: \"{text}\" typed into the list is not a number"
+                        ))
+                    })?;
                     values.push(n);
                     plain = true;
                 }
@@ -1166,8 +1174,13 @@ mod tests {
             assert!((h::number("SUM(\"2026-01-31\", 1)") - 46054.0).abs() < 1e-12);
             assert!((h::number("AVERAGE(\"2026-01-31\", \"2026-02-02\")") - 46054.0).abs() < 1e-12);
             assert!((h::number("COUNT(\"2026-01-31\", 1, \"x\")") - 2.0).abs() < 1e-12);
-            // Text that is not a date is still not a number here
-            assert!((h::number("SUM(\"x\", 1)") - 1.0).abs() < 1e-12);
+            // Text that is not a date is no number: #VALUE! (E-TYPED-TEXT-NOT-A-NUMBER)
+            let err = h::eval(
+                "SUM(\"x\", 1)",
+                &crate::core::array_calculator::evaluator::EvalContext::new(),
+            )
+            .unwrap_err();
+            assert!(err.message.contains("#VALUE!"), "{}", err.message);
         }
     }
 
