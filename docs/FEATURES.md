@@ -1476,7 +1476,7 @@ forge export model.yaml output.xlsx
 - `PREV(value, first)` is written row by row as what it means: `first` in the first row, and `value` read in the row above in every other row (`=(G2)`), the way a schedule is built by hand. `ROW()` is written `(ROW() - 1)`, the number of the table's row. A period column is written as its dates, like every date column. A column that only reads the row above comes back from `forge import` as the `PREV(value, first)` it was. A `PREV` whose number of rows back is calculated is written as values.
 - Forge names that Excel spells otherwise are translated: `AVG` to `AVERAGE`, `POW` to `POWER`, `E()` to `EXP(1)`, and `COLUMNS(table)` to the table's range. `STDEV.S`, `STDEV.P`, `VAR.S`, `VAR.P` and `RANK.EQ` are written with the prefix Excel stores them with.
 
-Checked in CI by forge-e2e-gnumeric: each case's model is exported, the workbook is recalculated by Gnumeric (or, for the 70 cases Gnumeric 1.12 cannot judge, such as `LET`, `UNIQUE`, `XLOOKUP` and `DATEDIF`, by LibreOffice 24.8 or later), and the result must equal the expected value, as must Forge's own result before export and after export and import.
+Checked in CI by forge-e2e-gnumeric: each case's model is exported, the workbook is recalculated by Gnumeric (or, for the cases Gnumeric 1.12 cannot judge, such as `LET`, `UNIQUE`, `XLOOKUP` and `DATEDIF`, by LibreOffice 24.8 or later), and the result must equal the expected value, as must Forge's own result before export and after export and import.
 
 ### Import (`forge import`)
 

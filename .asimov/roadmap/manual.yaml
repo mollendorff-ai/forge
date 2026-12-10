@@ -85,6 +85,7 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
+done:
   - id: M-FEATURES-LIBREOFFICE-COUNT
     title: "docs/FEATURES.md gives the number of Gnumeric cases LibreOffice judges as it is"
     kind: "A message"
@@ -92,8 +93,7 @@ backlog:
     how: "Drop the count (it moves with every spec) or have validation/repo check it, as E-DOC-COUNTS does for the others"
     acceptance: "FEATURES.md's figure matches the suite, or is gone; if kept, a check in validation/repo fails when it differs"
     model: "Haiku 5.5, low: one figure, or one check"
-
-done:
+    built: "2026-12-09. The count is dropped: docs/FEATURES.md now says 'for the cases Gnumeric 1.12 cannot judge', with no figure, since the figure (196 on main, not 70) moves with every spec, and a check of it would belong in validation/gnumeric, which counts its cases as it loads them (cli.rs prints them in each run)."
   - id: M-STUDIO-ANSWER-CARD
     title: "The guide's Studio page shows the answer card the Model view now opens on"
     why: "Filed 2026-12-06 by the features lane (F-STUDIO-ANSWER-FIRST): the Model view now opens on 'the answer', a card of the results the model is about (the scalar decision: chooses by and the simulation's outputs, else the last group of results: the bagel's year), above the scenarios and the inputs, each row tapping through to its card. docs/guide/studio.md says 'Under the card, the Model view shows the plan' and walks to price_per_dozen without it, and its screenshots (studio-welcome.png, studio-year.png) predate it"
