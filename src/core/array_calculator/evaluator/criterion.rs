@@ -263,6 +263,9 @@ mod tests {
         )]);
         h::is_exactly_in("COUNTIF(t.b, \"=\")", &blanks, 1.0);
         h::is_exactly_in("COUNTIF(t.b, \"\")", &blanks, 1.0);
+        // "=" before a text still compares with that text, ignoring case:
+        // one cell is apple (Excel's COUNTIF page, by hand)
+        h::is_exactly_in("COUNTIF(t.t, \"=APPLE\")", &ctx, 1.0);
     }
 
     /// Blind cases (ADR-090) of E-EMPTY-TEXT-EXPORTED-AS-NO-CELL's change to
