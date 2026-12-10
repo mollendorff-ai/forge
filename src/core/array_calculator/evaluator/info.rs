@@ -5,19 +5,34 @@ use super::{evaluate, is_na_error, require_args, EvalContext, EvalError, Expr, V
 use crate::core::array_calculator::parser::Reference;
 use crate::core::precision::same;
 
-/// The argument an `IF` hands on, as Excel hands on a reference: the one its
-/// condition chooses, and the call itself when it has none to give
-fn chosen<'a>(arg: &'a Expr, ctx: &EvalContext) -> &'a Expr {
-    match arg {
-        Expr::FunctionCall { name, args } if name.eq_ignore_ascii_case("IF") && args.len() >= 2 => {
-            let pick = match evaluate(&args[0], ctx) {
-                Ok(condition) if condition.is_truthy() => args.get(1),
-                _ => args.get(2),
-            };
-            pick.map_or(arg, |branch| chosen(branch, ctx))
-        },
-        _ => arg,
-    }
+/// The argument an `IF` or a `CHOOSE` hands on, as Excel hands on a
+/// reference: the one its condition or index chooses, and `None` when that
+/// is a value (a condition that fails, an index with no argument, an `IF`
+/// without the branch it chooses). Any other call is itself.
+fn chosen<'a>(arg: &'a Expr, ctx: &EvalContext) -> Option<&'a Expr> {
+    let Expr::FunctionCall { name, args } = arg else {
+        return Some(arg);
+    };
+    let pick = if name.eq_ignore_ascii_case("IF") && args.len() >= 2 {
+        match evaluate(&args[0], ctx) {
+            Ok(condition) if condition.is_truthy() => args.get(1),
+            Ok(_) => args.get(2),
+            Err(_) => None,
+        }
+    } else if name.eq_ignore_ascii_case("CHOOSE") && args.len() >= 2 {
+        let index = evaluate(&args[0], ctx).ok().and_then(|v| v.as_number());
+        // CHOOSE counts from 1; a fraction is cut, as Excel does
+        index.and_then(|n| {
+            args[1..]
+                .iter()
+                .zip(1_u32..)
+                .find(|(_, at)| same(f64::from(*at), n.trunc()))
+                .map(|(branch, _)| branch)
+        })
+    } else {
+        return Some(arg);
+    };
+    pick.and_then(|branch| chosen(branch, ctx))
 }
 
 /// Whether `arg` names a scalar or a column whose value a formula gives, or a
@@ -25,25 +40,28 @@ fn chosen<'a>(arg: &'a Expr, ctx: &EvalContext) -> &'a Expr {
 /// not known to hold one.
 fn holds_formula(arg: &Expr, ctx: &EvalContext) -> bool {
     match chosen(arg, ctx) {
-        Expr::Reference(Reference::TableColumn { table, column }) => {
+        Some(Expr::Reference(Reference::TableColumn { table, column })) => {
             ctx.formula_names.contains(&format!("{table}.{column}"))
         },
-        Expr::Reference(Reference::Scalar(name)) => {
-            // A column of the row's own table first, then the full name a
-            // short one stands for, as in evaluation
-            let own = ctx
+        Some(Expr::Reference(Reference::Scalar(name))) => {
+            // A column of the row's own table first, as in evaluation: a
+            // data column of that name hides a scalar with a formula
+            if let Some(table) = ctx
                 .formula_table
                 .as_ref()
-                .is_some_and(|table| ctx.formula_names.contains(&format!("{table}.{name}")));
-            own || ctx.formula_names.contains(
+                .filter(|table| ctx.tables.get(*table).is_some_and(|c| c.contains_key(name)))
+            {
+                return ctx.formula_names.contains(&format!("{table}.{name}"));
+            }
+            ctx.formula_names.contains(
                 ctx.aliases
                     .as_ref()
                     .and_then(|aliases| aliases.get(name))
                     .unwrap_or(name),
             )
         },
-        Expr::ArrayIndex { array, .. } => holds_formula(array, ctx),
-        Expr::FunctionCall { name, args } if name.eq_ignore_ascii_case("INDEX") => {
+        Some(Expr::ArrayIndex { array, .. }) => holds_formula(array, ctx),
+        Some(Expr::FunctionCall { name, args }) if name.eq_ignore_ascii_case("INDEX") => {
             args.first().is_some_and(|table| holds_formula(table, ctx))
         },
         _ => false,
@@ -113,8 +131,10 @@ pub fn try_evaluate(
             // result is a reference in Excel; a value that is typed or worked
             // out is not. An IS function never fails: a name that names
             // nothing (#NAME?) is FALSE
-            let arg = chosen(&args[0], ctx);
-            Value::Boolean(evaluate(arg, ctx).is_ok() && !is_typed(arg, ctx))
+            Value::Boolean(
+                chosen(&args[0], ctx)
+                    .is_some_and(|arg| evaluate(arg, ctx).is_ok() && !is_typed(arg, ctx)),
+            )
         },
 
         "ISFORMULA" => {
@@ -452,7 +472,13 @@ mod tests {
             assert!(answer("ISREF(nothing_here)").abs() < 0.5);
             // An IF with no value to give for its condition is FALSE
             assert!(answer("ISREF(IF(FALSE, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(CHOOSE(1, 5, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(CHOOSE(0, 5, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(CHOOSE(3, 5, inputs.price))").abs() < 0.5);
+            assert!(answer("ISREF(IF(1/0, inputs.price, inputs.price))").abs() < 0.5);
             assert!(answer("ISFORMULA(IF(FALSE, inputs.calc))").abs() < 0.5);
+            assert!(answer("ISFORMULA(CHOOSE(2, 5, inputs.calc))").abs() > 0.5);
+            assert!(answer("ISREF(CHOOSE(2.9, 5, inputs.price))").abs() > 0.5);
         }
 
         #[test]
@@ -497,6 +523,37 @@ mod tests {
             };
             assert_eq!(numbers("f"), vec![1.0, 1.0]);
             assert_eq!(numbers("p"), vec![0.0, 0.0]);
+        }
+
+        #[test]
+        fn a_data_column_hides_a_scalar_with_a_formula_of_the_same_short_name() {
+            // g.b is data, inputs.b has a formula: in g's rows, b is the column
+            let mut model = ParsedModel::new();
+            model.add_scalar(
+                "inputs.b".to_string(),
+                Variable::new("inputs.b".to_string(), None, Some("=1 + 1".to_string())),
+            );
+            let mut table = Table::new("g".to_string());
+            table.add_column(Column::new(
+                "b".to_string(),
+                ColumnValue::Number(vec![1.0, 2.0]),
+            ));
+            table.add_row_formula("p".to_string(), "=IF(ISFORMULA(b), 1, 0)".to_string());
+            table.add_row_formula(
+                "q".to_string(),
+                "=IF(ISFORMULA(inputs.b), 1, 0)".to_string(),
+            );
+            model.add_table(table);
+            let result = ArrayCalculator::new(model).calculate_all().unwrap();
+            let numbers = |c: &str| {
+                result.tables["g"].columns[c]
+                    .values
+                    .numbers()
+                    .unwrap()
+                    .to_vec()
+            };
+            assert_eq!(numbers("p"), vec![0.0, 0.0]);
+            assert_eq!(numbers("q"), vec![1.0, 1.0]);
         }
 
         /// Cases written blind (ADR-090) by a fresh agent from Excel's pages
