@@ -109,13 +109,20 @@ jobs:
         id: kind
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.base_ref }}
+        # The pull request's paths are read from the merge commit CI checks
+        # out against its first parent, the base it was made on: never
+        # against origin/main as it is when the job starts, which already
+        # holds the pull request once it has merged (#756 merged before this
+        # job ran, the diff was empty, and its tests were skipped). An empty
+        # list is code; a diff that fails fails this job.
         run: |
+          set -o pipefail
+          kind=code
           if [ "$EVENT" = pull_request ]; then
-            git diff --name-only "origin/$BASE...HEAD" | tee changed.txt
-            kind=$(scripts/hook_changes.sh < changed.txt)
-          else
-            kind=code
+            git diff --name-only HEAD^1 HEAD | tee changed.txt
+            if [ -s changed.txt ]; then
+              kind=$(scripts/hook_changes.sh < changed.txt)
+            fi
           fi
           [ "$kind" = pages ] || kind=code
           echo "kind=$kind" | tee -a "$GITHUB_OUTPUT"
@@ -919,9 +926,9 @@ jobs:
           tool: cargo-mutants@27.1.0
 
       - name: Mutants on the diff
-        env:
-          BASE: ${{ github.base_ref }}
-        run: scripts/mutants_on_diff.sh "origin/$BASE"
+        # The merge commit's first parent, as in the changes job: origin/main
+        # holds the pull request once it has merged, and the diff is empty
+        run: scripts/mutants_on_diff.sh HEAD^1
 
       - name: Keep the mutants' logs
         if: always()
