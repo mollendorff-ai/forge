@@ -98,7 +98,8 @@ fn eval_variance_pct(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Val
 /// Evaluate `VARIANCE_STATUS`.
 fn eval_variance_status(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     // VARIANCE_STATUS(actual, budget, [threshold_or_type])
-    // Third arg: number = threshold (e.g., 0.10 = 10%), string "cost" = cost type
+    // Third arg: a number (or TRUE, or numeric text) = threshold (0.10 = 10%),
+    // "cost" = cost type, "revenue" = the default, written out; any case
     // Returns: 1 = favorable, -1 = unfavorable, 0 = on budget (within threshold)
     require_args_range(name, args, 2, 3)?;
     let actual = evaluate(&args[0], ctx)?

@@ -1204,6 +1204,14 @@ mod tests {
                 "=VARIANCE_STATUS(revenue, 2, \"costs\")",
                 "VARIANCE_STATUS: the third argument must be a number, \"cost\" or \"revenue\" written in the formula",
             ),
+            (
+                "=VARIANCE_STATUS(revenue, 2, \"0.5\")",
+                "VARIANCE_STATUS: the third argument must be a number, \"cost\" or \"revenue\" written in the formula",
+            ),
+            (
+                "=VARIANCE_STATUS(revenue, 2, TRUE)",
+                "VARIANCE_STATUS: the third argument must be a number, \"cost\" or \"revenue\" written in the formula",
+            ),
             ("=VARIANCE(revenue, 2", "VARIANCE: missing )"),
             ("=VARIANCE(revenue, )", "VARIANCE: an argument is empty"),
             ("=VARIANCE(nothing, 1)", "unknown name 'nothing'"),
@@ -1217,6 +1225,10 @@ mod tests {
         assert_eq!(
             row("=VARIANCE_STATUS(revenue, 2, \"Revenue\")").unwrap(),
             row("=VARIANCE_STATUS(revenue, 2)").unwrap()
+        );
+        assert_eq!(
+            row("=VARIANCE_STATUS(revenue, 2, \"COST\")").unwrap(),
+            row("=VARIANCE_STATUS(revenue, 2, \"cost\")").unwrap()
         );
     }
 

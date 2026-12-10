@@ -63,6 +63,13 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
+
+  - id: M-VARIANCE-STATUS-REVENUE
+    title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""
+    why: "Filed 2026-12-10 by the engine lane, on the maintainer's answer to E-VARIANCE-STATUS-TYPE-WORD: VARIANCE_STATUS's third argument is a threshold, \"cost\" or \"revenue\" (in any case), and any other text is #VALUE!, naming the three. docs/FEATURES.md (its VARIANCE_STATUS bullet, 'VARIANCE_STATUS(actual, budget, [threshold or \"cost\"])') still names two, and says nothing of a typed TRUE or \"0.5\" read as the threshold (1 and 0.5) or of the error for other text; its export section (the line 'VARIANCE_STATUS needs its third argument written as a number or \"cost\"') also leaves out \"revenue\", which the export now writes as the default. It is the manual lane's page, so the engine lane did not edit it"
+    how: "In that bullet: the signature [threshold, \"cost\" or \"revenue\"]; \"revenue\", in any case, is the default written out (over budget is favorable); other text is #VALUE!; TRUE and \"0.5\" are read as 1 and 0.5"
+    acceptance: "The bullet says so, and its table of cases holds =VARIANCE_STATUS(90, 100, \"revenue\") -1 and =VARIANCE_STATUS(110, 100, \"revenue\") 1"
+    model: "Haiku 5.5, low: one bullet"
 done:
   - id: M-FORGE-OWN-FUNCTIONS-DEFINED
     title: "FEATURES.md and examples/variance.yaml give the rule of each of Forge's own functions, VARIANCE_STATUS's 1% band first"

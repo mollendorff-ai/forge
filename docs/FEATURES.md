@@ -760,7 +760,7 @@ A value exactly on budget is "On target" and is not counted as favorable. A scal
 
 - `VARIANCE(actual, budget)` is `actual - budget`.
 - `VARIANCE_PCT(actual, budget)` divides by the size of the budget, `|budget|`, so a result that got worse is negative even when the budget is a loss; a budget of 0 is an error.
-- `VARIANCE_STATUS(actual, budget, [threshold, "cost" or "revenue"])` is 1 (favorable), 0 (on target) or -1 (unfavorable). It is on target when the variance as a share of `|budget|` is within the threshold: 1% (0.01) when none is given, so 101 against a budget of 100 is 0, not a miss. A number as the third argument is the threshold as a fraction (0.1 is 10%). `"cost"` flips the direction (under budget is favorable) and keeps the 1% band; `"revenue"`, in any case, is the default, written out (over budget is favorable). Any other text is `#VALUE!`, and a typed `TRUE` or `"0.5"` is read as the number it stands for (1 and 0.5). A budget of 0 gives the sign of the actual.
+- `VARIANCE_STATUS(actual, budget, [threshold or "cost"])` is 1 (favorable), 0 (on target) or -1 (unfavorable). It is on target when the variance as a share of `|budget|` is within the threshold: 1% (0.01) when none is given, so 101 against a budget of 100 is 0, not a miss. A number as the third argument is the threshold as a fraction (0.1 is 10%). `"cost"` flips the direction (under budget is favorable) and keeps the 1% band. A budget of 0 gives the sign of the actual.
 - `BREAKEVEN_UNITS(fixed_costs, price, variable_cost)` is an error unless the price is above the variable cost.
 - `BREAKEVEN_REVENUE(fixed_costs, margin)` is an error unless the margin is above 0 and at most 1.
 
