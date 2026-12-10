@@ -54,19 +54,13 @@ pub fn seek(
             calculate_with_override(base_model, vary, upper, target)?,
         ),
     ];
-    // The input's own value is one more point to bracket from, used when the
-    // ends, widened, do not bracket the target
-    let input = (current_value > lower && current_value < upper)
-        .then(|| calculate_with_override(base_model, vary, current_value, target))
-        .transpose()?
-        .map(|y| (current_value, y));
     let bracket = match first_bracket(&ends, (value, tolerance), current_value) {
         Found::Hit(x, y) => return Ok(solved(vary, target, value, (x, y), 0, tolerance)),
         Found::Between(bracket) => bracket,
         Found::Nowhere => expand_search_range_quiet(
             base_model,
             (vary, target, value, tolerance, current_value),
-            (ends, input),
+            ends,
             (min.is_some(), max.is_some()),
         )?,
     };
@@ -205,7 +199,7 @@ fn above(value: f64) -> f64 {
 fn expand_search_range_quiet(
     base_model: &crate::types::ParsedModel,
     (vary, target, value, tolerance, input): (&str, &str, f64, f64, f64),
-    (mut points, input_point): (Vec<Point>, Option<Point>),
+    mut points: Vec<Point>,
     (low_given, high_given): (bool, bool),
 ) -> ForgeResult<((f64, f64), (f64, f64))> {
     let lower = points.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
@@ -218,14 +212,14 @@ fn expand_search_range_quiet(
     for factor in factors {
         let exp_low = if low_given {
             lower
-        } else if lower > 0.0 {
+        } else if lower.is_sign_positive() {
             lower / factor
         } else {
             lower * factor
         };
         let exp_high = if high_given {
             upper
-        } else if upper > 0.0 {
+        } else if upper.is_sign_positive() {
             upper * factor
         } else {
             upper / factor
@@ -242,8 +236,13 @@ fn expand_search_range_quiet(
             return Ok(found);
         }
     }
-    // The ends, widened, bracket nothing: the input's own value may
-    points.extend(input_point);
+    // The ends, widened, bracket nothing: the input's own value may, when it
+    // lies between them and the model calculates there
+    if (lower..=upper).contains(&input) {
+        if let Ok(y) = calculate_with_override(base_model, vary, input, target) {
+            points.push((input, y));
+        }
+    }
     if let Some(found) = settled(&points, (value, tolerance), input) {
         return Ok(found);
     }
@@ -609,5 +608,70 @@ mod tests {
             ]);
             assert!(two.success(), "{}", two.both());
         }
+    }
+
+    /// Where the search starts when an end is not given, by hand: a hundredth
+    /// and a hundred times a positive input, the mirror for a negative one,
+    /// and -1,000 and 1,000 for 0
+    #[test]
+    fn the_first_ends_are_a_hundredth_and_a_hundred_times_the_input() {
+        let near = |got: f64, want: f64| assert!((got - want).abs() < 1e-12, "{got}, {want}");
+        near(super::below(2.0), 0.02);
+        near(super::below(-2.0), -200.0);
+        near(super::below(0.0), -1000.0);
+        near(super::above(2.0), 200.0);
+        near(super::above(-2.0), -0.02);
+        near(super::above(0.0), 1000.0);
+    }
+
+    fn model(x: &str, formula: &str) -> String {
+        format!(
+            "_forge_version: \"5.0.0\"\nx: {{value: {x}}}\ny: {{value: 0, formula: \"{formula}\"}}\n"
+        )
+    }
+
+    fn seek(
+        x: &str,
+        formula: &str,
+        value: f64,
+        bounds: (Option<f64>, Option<f64>),
+    ) -> Result<f64, String> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(&path, model(x, formula)).unwrap();
+        crate::cli::commands::analysis::goal_seek_core(&path, "y", value, "x", bounds, 1e-4, false)
+            .map(|r| r.solution)
+            .map_err(|e| e.to_string())
+    }
+
+    /// A root close to 0 is reached by widening the low end of a positive
+    /// input (0.01, 0.001, 0.0001) and the high end of a negative one:
+    /// 1000 x is 0.5 at 0.0005 (hand)
+    #[test]
+    fn a_root_near_zero_is_found_by_widening_towards_it() {
+        for (x, value, want) in [("1", 0.5, 0.0005), ("-1", -0.5, -0.0005)] {
+            let got = seek(x, "=1000 * x", value, (None, None)).unwrap();
+            assert!((got - want).abs() < 1e-6, "{got}, by hand {want}");
+        }
+    }
+
+    /// A model that does not calculate at the input's own value, or an input
+    /// of 0, or a pole at the midpoint, ends in the plain refusal
+    #[test]
+    fn a_search_that_finds_nothing_says_so_wherever_the_model_does_not_calculate() {
+        let refused = |x: &str, formula: &str, value: f64, bounds| {
+            let said = seek(x, formula, value, bounds).unwrap_err();
+            assert!(
+                said.starts_with("Validation error: No solution found."),
+                "{said}"
+            );
+            said
+        };
+        refused("1", "=IF(x = 1, SQRT(-1), x * x + 1)", 0.0, (None, None));
+        refused("0", "=x * x + 1", 0.0, (None, None));
+        // 1 / (x - 5) is -0.2 at 0 and 0.2 at 10, and the midpoint 5 is the
+        // pole itself: the pole is not named, as it cannot be looked at
+        let said = refused("20", "=1 / (x - 5)", 100.0, (Some(0.0), Some(10.0)));
+        assert!(!said.contains("division"), "{said}");
     }
 }
