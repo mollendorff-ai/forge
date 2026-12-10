@@ -156,6 +156,26 @@ mod tests {
         );
     }
 
+    /// E-RANGE-NAN-TEXT: "NaN", "inf" and "infinity" are words, not numbers.
+    /// Excel's SUM page ignores text in a range, so SUM(t.m) is 1 + 2 = 3 by
+    /// hand, where Forge read "NaN" as a number and refused the sum (#NUM!).
+    /// Excel's VALUE page gives #VALUE! for text that is not a number.
+    #[test]
+    fn nan_and_inf_in_a_range_are_text_not_numbers() {
+        let text = "_forge_version: \"5.3.0\"\nt:\n  n: [4, 1, 2]\n  m: '=IF(n > 3, \"NaN\", n)'\n  w: [\"NaN\", \"1\", \"inf\"]\ns:\n  m: {formula: '=SUM(t.m)'}\n  w: {formula: '=SUM(t.w)'}\n  nan: {formula: '=IFERROR(VALUE(\"NaN\"), -1)'}\n  infinity: {formula: '=IFERROR(VALUE(\"-Infinity\"), -1)'}\n";
+        let model =
+            crate::parser::parse_model_text("m.yaml", text, &std::collections::HashMap::new())
+                .ok()
+                .and_then(|model| ArrayCalculator::new(model).calculate_all().ok());
+        let s = |name: &str| scalar(model.as_ref(), &format!("s.{name}"));
+        assert_eq!(s("m"), Some(3.0));
+        // "1" is read as a number until E-RANGE-NUMERIC-TEXT; "NaN" and "inf"
+        // are left out
+        assert_eq!(s("w"), Some(1.0));
+        assert_eq!(s("nan"), Some(-1.0));
+        assert_eq!(s("infinity"), Some(-1.0));
+    }
+
     #[test]
     fn a_text_first_row_keeps_the_other_rows_numbers_as_numbers() {
         let model = calculated(

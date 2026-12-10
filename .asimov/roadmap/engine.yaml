@@ -501,14 +501,6 @@ backlog:
     how: "A warning from calculate and validate that names each unknown name found under IFERROR, IFNA or an IS function, the figures kept as Excel's; or a refusal, if the maintainer decides Forge's rule wins over Excel's figure"
     acceptance: "An in-process test of forge calculate on =IFERROR(nothing_here, 7) that asserts 7 and a warning naming nothing_here"
     model: "Sonnet 5.5, low"
-  - id: E-RANGE-NAN-TEXT
-    title: "A range's text \"NaN\" or \"inf\" is not read as a number, as in Excel"
-    kind: "A refusal of an input that is valid"
-    why: "Found 2026-12-09 by the code review of E-MIXED-FORMULA-COLUMN (#761). range_number reads a range's text through read_typed, whose parse::<f64> takes \"NaN\", \"inf\" and \"infinity\" as numbers, so SUM over them has no finite result: on t: {n: [4, 1, 2], m: '=IF(n > 3, \"NaN\", n)', w: [\"NaN\", \"1\", \"inf\"]}, SUM(t.m) and SUM(t.w) are refused with '#NUM!: SUM has no result for these arguments', where Excel's SUM page ignores text in a range: 3 (1 + 2, by hand) and 0. forge export writes SUM(t.m) live (src/excel/exporter/layout.rs looks for a digit in the text), so the workbook gives 3 where Forge refuses"
-    how: "read_typed (src/core/precision.rs) refuses a text that is not a number as Excel writes one (NaN, inf, infinity, any case), so a range and VALUE agree with Excel; E-RANGE-NUMERIC-TEXT then leaves a range's text out altogether"
-    acceptance: "A unit test written first and seen to fail: SUM(t.m) 3 and SUM(t.w) 0 on the model above (or, until E-RANGE-NUMERIC-TEXT, SUM(t.w) 1 with the numeric text read); VALUE(\"NaN\") #VALUE! as Excel's VALUE page gives for text that is not a number"
-    model: "Sonnet 5.5, medium: one parse, its callers checked"
-
   - id: E-VARIANCE-STATUS-TYPE-WORD
     title: "VARIANCE_STATUS refuses a third argument that is neither a number nor \"cost\", and reads a typed TRUE or \"0.5\" as a threshold"
     kind: "A wrong answer given in silence"
@@ -542,6 +534,14 @@ backlog:
     model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
 
 done:
+  - id: E-RANGE-NAN-TEXT
+    title: "A range's text \"NaN\" or \"inf\" is not read as a number, as in Excel"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-09 by the code review of E-MIXED-FORMULA-COLUMN (#761). range_number reads a range's text through read_typed, whose parse::<f64> takes \"NaN\", \"inf\" and \"infinity\" as numbers, so SUM over them has no finite result: on t: {n: [4, 1, 2], m: '=IF(n > 3, \"NaN\", n)', w: [\"NaN\", \"1\", \"inf\"]}, SUM(t.m) and SUM(t.w) are refused with '#NUM!: SUM has no result for these arguments', where Excel's SUM page ignores text in a range: 3 (1 + 2, by hand) and 0. forge export writes SUM(t.m) live (src/excel/exporter/layout.rs looks for a digit in the text), so the workbook gives 3 where Forge refuses"
+    how: "read_typed (src/core/precision.rs) refuses a text that is not a number as Excel writes one (NaN, inf, infinity, any case), so a range and VALUE agree with Excel; E-RANGE-NUMERIC-TEXT then leaves a range's text out altogether"
+    acceptance: "A unit test written first and seen to fail: SUM(t.m) 3 and SUM(t.w) 0 on the model above (or, until E-RANGE-NUMERIC-TEXT, SUM(t.w) 1 with the numeric text read); VALUE(\"NaN\") #VALUE! as Excel's VALUE page gives for text that is not a number"
+    model: "Sonnet 5.5, medium: one parse, its callers checked"
+    built: "2026-12-10: read_typed (src/core/precision.rs), which every reading of text as a number goes through (a range's text, a criterion, VALUE, a number typed in a formula), refuses a text that holds a letter other than an exponent's E, so NaN, inf and infinity, in any case and with a sign, are words, as in Excel: SUM(t.m) is 3 and SUM(t.w) 1 (the numeric text \"1\" still read until E-RANGE-NUMERIC-TEXT), VALUE(\"NaN\") and VALUE(\"-Infinity\") #VALUE!. Tests written first and seen to fail on main (nan_and_inf_in_a_range_are_text_not_numbers in rows.rs, SUM(t.m) refused; a_word_is_not_a_number in precision.rs). Export needed no change: a column whose texts have no digit was already written live, and now agrees"
   - id: E-MIXED-FORMULA-COLUMN
     title: "A row formula that gives text in some rows keeps its numbers as numbers, and an empty input as 0"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): in d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}, forge calculate --dry-run prints m = [\"big\", \"\", \"1\", \"2\"]: the numbers become text and the empty row becomes \"\", where ADR-059 decision 3 says a formula gives 0, never an empty cell. In Excel, LibreOffice and Gnumeric the column is big, 0, 1, 2. So ISNUMBER(INDEX(d.m, 3)) is FALSE (TRUE), MATCH(1, d.m, 0) #N/A (3), INDEX(d.m, 2) = 0 FALSE (TRUE), AVERAGE(d.m) 1.5 (1), COUNT(d.m) 2 (3), COUNTBLANK(d.m) 1 (0), SUMPRODUCT(d.m) 0 (3); with =IF(n > 3, \"\", n), COUNTBLANK and COUNTIF(col, \"\") give 4 against 2. E-RANGE-NUMERIC-TEXT waits on this item: until a formula column keeps its numbers as numbers, the aggregates must read numeric text as numbers"
