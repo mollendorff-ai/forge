@@ -153,12 +153,12 @@ Every page is listed in [the documentation's index](docs/README.md).
 
 ## How we know the numbers are right
 
-Forge's results are checked against engines it does not control: 2,294 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit. None of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
+Forge's results are checked against engines it does not control: 2,296 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit. None of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
 
 | Check | What it covers | Checked on every pull request by |
 | --- | --- | --- |
 | Unit tests (this repo) | The examples' figures against calculations outside Forge, option prices against QuantLib's, and the rest | CI's Test job |
-| [forge-e2e-gnumeric](validation/gnumeric) | 2,294 formula cases, each through `forge calculate`, Gnumeric's (or LibreOffice's) recalculation of the exported workbook, and an import back; 2,700 generated cases toward the edges | The Validation workflow, when the engine changes, and weekly |
+| [forge-e2e-gnumeric](validation/gnumeric) | 2,296 formula cases, each through `forge calculate`, Gnumeric's (or LibreOffice's) recalculation of the exported workbook, and an import back; 2,700 generated cases toward the edges | The Validation workflow, when the engine changes, and weekly |
 | [forge-e2e-r](validation/r) | Functions and the analytics (Monte Carlo, bootstrap, tornado, decision trees, real options, Bayesian networks) against R | The Validation workflow, the same |
 | [validation/games](validation/games) | Equilibria against Gambit, tournaments against the axelrod library, games of many players against egttools and R | The Validation workflow, the same |
 | [validation/repo](validation/repo) | Every `$ forge` command on this page and in the guide prints what the page shows; the counts in the docs are the code's | CI's Repository checks job |

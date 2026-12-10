@@ -21,3 +21,8 @@
   exported workbook.
   <!-- test: an_empty_text_is_text_to_a_criterion -->
   <!-- test: validation/gnumeric/tests/edge/edge_generated.yaml -->
+- **`COUNTIF(range, "=")` counts only the empty cells, not a cell that
+  holds `""`.** It counted both, as `COUNTIF(range, "")` rightly does;
+  Excel for iPhone, measured by the maintainer on 2026-12-10, gives 0 for
+  `"="` on a cell that holds `""` among apple, Banana and x, where Forge gave
+  1. <!-- test: measured_by_the_maintainers_excel -->

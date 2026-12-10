@@ -112,6 +112,9 @@ impl Criterion {
             (Test::Not(rest, _), _) if rest.is_empty() => return !matches!(val, Value::Null),
             (Test::Not(rest, _), _) => return !text_matches(rest, val),
             (Test::Equal(_, Some(c)), Some(v)) => return excel_equal(v, *c),
+            // "=" alone matches only an empty cell, not one that holds ""
+            // (Excel for iPhone, 2026-12-10); "" with no operator matches both
+            (Test::Equal(rest, _), _) if rest.is_empty() => return matches!(val, Value::Null),
             (Test::Equal(rest, _), _) => return text_matches(rest, val),
             _ => {},
         }
@@ -229,13 +232,46 @@ mod tests {
         h::is_exactly_in("COUNTIF(t.d, \"<b\")", &dates, 0.0);
     }
 
+    /// The four blind cases marked unsure, measured in Excel for iPhone by
+    /// the maintainer, 2026-12-10, on A2 holding the formula `=""` (ISTEXT
+    /// TRUE, LEN 0) and A3:A5 apple, Banana, x. `"="` matches only a truly
+    /// empty cell, not one that holds "" (Forge gave 1); `""` matches both
+    #[test]
+    fn measured_by_the_maintainers_excel() {
+        use crate::core::array_calculator::evaluator::Value;
+        let text = |t: &str| Value::Text(t.into());
+        let ctx = h::table(&[(
+            "t",
+            vec![text(""), text("apple"), text("Banana"), text("x")],
+        )]);
+        for (formula, excel) in [
+            // C6
+            ("COUNTIF(t.t, \"=\")", 0.0),
+            // C7
+            ("COUNTIF(t.t, \"<a\")", 1.0),
+            // C10
+            ("COUNTIF(t.t, \"<b\")", 2.0),
+            // C21
+            ("MATCH(\"\", t.t, 0)", 1.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, excel);
+        }
+        // the empty cell of 1, empty, 3 is what "=" matches, and "" too
+        let blanks = h::table(&[(
+            "b",
+            vec![Value::Number(1.0), Value::Null, Value::Number(3.0)],
+        )]);
+        h::is_exactly_in("COUNTIF(t.b, \"=\")", &blanks, 1.0);
+        h::is_exactly_in("COUNTIF(t.b, \"\")", &blanks, 1.0);
+    }
+
     /// Blind cases (ADR-090) of E-EMPTY-TEXT-EXPORTED-AS-NO-CELL's change to
     /// the criteria, by a fresh agent on Sonnet 5.5 from Excel's pages alone
     /// (COUNTIF: `*` matches any sequence of characters, `?` one; `"<>"`
     /// counts what is not empty; COUNTBLANK counts a cell that holds ""),
     /// each figure worked by hand, 2026-12-10. Four it marked unsure, with
-    /// two figures each (`"="`, `"<a"`, `"<b"` and `MATCH("", ...)`), are a
-    /// question in the pull request for the maintainer.
+    /// two figures each (`"="`, `"<a"`, `"<b"` and `MATCH("", ...)`), were
+    /// measured in the maintainer's Excel: `measured_by_the_maintainers_excel`.
     mod blind {
         use crate::core::array_calculator::ArrayCalculator;
 
