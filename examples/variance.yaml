@@ -60,9 +60,11 @@ actual:
 # Variance Analysis
 # ─────────────────────────────────────────────────────────────────────────────
 # VARIANCE(actual, budget) -> actual - budget
-# VARIANCE_PCT(actual, budget) -> (actual - budget) / budget
+# VARIANCE_PCT(actual, budget) -> (actual - budget) / |budget|; a budget of 0 is an error
 # VARIANCE_STATUS(actual, budget, threshold_or_type)
 #   - Returns: 1 = favorable, 0 = on target, -1 = unfavorable
+#   - On target means within 1% of the budget (VARIANCE_STATUS(101, 100) is 0);
+#     a number as the third argument is the threshold as a fraction (0.1 = 10%)
 #   - For costs, use "cost" type (under budget = favorable)
 #   - For revenue, default behavior (over budget = favorable)
 
