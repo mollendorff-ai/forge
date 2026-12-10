@@ -259,8 +259,12 @@ fn expand_search_range_quiet(
     // input that is positive and a root below it. A point where the model
     // does not calculate is no answer, and no error
     if input != 0.0 {
-        let side = if input > 0.0 { -1.0 } else { 1.0 };
-        let wanted = if input > 0.0 { !low_given } else { !high_given };
+        let side = if input.is_sign_positive() { -1.0 } else { 1.0 };
+        let wanted = if input.is_sign_positive() {
+            !low_given
+        } else {
+            !high_given
+        };
         if wanted {
             for factor in [1.0, 10.0, 100.0, 1000.0] {
                 let x = side * input.abs() * factor;
