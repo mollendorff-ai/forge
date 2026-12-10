@@ -237,7 +237,7 @@ pub struct GoalSeekArgs {
     pub target: String,
 
     /// Desired value for target
-    #[arg(long, allow_hyphen_values = true)]
+    #[arg(long, allow_negative_numbers = true)]
     pub value: f64,
 
     /// Variable to adjust
@@ -245,11 +245,11 @@ pub struct GoalSeekArgs {
     pub vary: String,
 
     /// Minimum bound for search (optional)
-    #[arg(long, allow_hyphen_values = true)]
+    #[arg(long, allow_negative_numbers = true)]
     pub min: Option<f64>,
 
     /// Maximum bound for search (optional)
-    #[arg(long, allow_hyphen_values = true)]
+    #[arg(long, allow_negative_numbers = true)]
     pub max: Option<f64>,
 
     /// How close the output must get to the target (default: 0.0001)
@@ -279,11 +279,11 @@ pub struct BreakEvenArgs {
     pub vary: String,
 
     /// Minimum bound for search (optional)
-    #[arg(long, allow_hyphen_values = true)]
+    #[arg(long, allow_negative_numbers = true)]
     pub min: Option<f64>,
 
     /// Maximum bound for search (optional)
-    #[arg(long, allow_hyphen_values = true)]
+    #[arg(long, allow_negative_numbers = true)]
     pub max: Option<f64>,
 
     /// Show verbose output

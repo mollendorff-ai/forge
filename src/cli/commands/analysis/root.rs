@@ -61,7 +61,7 @@ pub fn seek(
             base_model,
             (vary, target, value, tolerance, current_value),
             ends,
-            (min.is_some(), max.is_some()),
+            (min, max),
         )?,
     };
     let (mut low, mut y_low) = bracket.0;
@@ -202,10 +202,11 @@ fn expand_search_range_quiet(
     base_model: &crate::types::ParsedModel,
     (vary, target, value, tolerance, input): (&str, &str, f64, f64, f64),
     mut points: Vec<Point>,
-    (low_given, high_given): (bool, bool),
+    (min, max): (Option<f64>, Option<f64>),
 ) -> ForgeResult<((f64, f64), (f64, f64))> {
     let lower = points.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
     let upper = points.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
+    let (low_given, high_given) = (min.is_some(), max.is_some());
     let factors: &[f64] = if low_given && high_given {
         &[]
     } else {
@@ -270,6 +271,12 @@ fn expand_search_range_quiet(
         if wanted {
             for factor in [1.0, 10.0, 100.0, 1000.0] {
                 let x = side * input.abs() * factor;
+                // Never past a bound the user gave
+                let within =
+                    (min.unwrap_or(f64::NEG_INFINITY)..=max.unwrap_or(f64::INFINITY)).contains(&x);
+                if !within {
+                    continue;
+                }
                 if let Ok(y) = calculate_with_override(base_model, vary, x, target) {
                     points.push((x, y));
                     if let Some(found) = settled(&points, (value, tolerance)) {
@@ -706,5 +713,23 @@ mod tests {
         assert_eq!(run("-150", -1.7, (Some(-200.0), None)), 15);
         assert_eq!(run("150", 0.5, (None, Some(1.0))), 12);
         assert_eq!(run("-150", -0.5, (Some(-1.0), None)), 12);
+    }
+
+    /// The other side of 0 is searched only inside a bound given: y = 100 x
+    /// is -100 at -1, which is above --max -5; and y = 100 x is 100 at 1,
+    /// below --min 50 (the review's cases)
+    #[test]
+    fn the_other_side_of_zero_stays_inside_a_bound_given() {
+        for (x, value, bounds) in [
+            ("1", -100.0, (None, Some(-5.0))),
+            ("-1", 100.0, (Some(50.0), None)),
+        ] {
+            let said = seek(x, "=100 * x", value, bounds).unwrap_err();
+            assert!(
+                said.starts_with("Validation error: No solution found."),
+                "{said}"
+            );
+            assert!(said.contains("within the bound given"), "{said}");
+        }
     }
 }
