@@ -85,7 +85,23 @@ ROUND_LOGICAL = [
     (46, "=N(DATE(2024,1,15))", None, "0", "E-DATE-READ-AS-A-NUMBER"),
     (47, "=TYPE(DATE(2024,1,15))", None, "2", "E-DATE-READ-AS-A-NUMBER"),
 ]
-ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL}
+# Round of AU-MAP-FINANCIAL, asked about 10.0.0-rc.48: (row, formula, Excel's
+# answer, None until the maintainer answers, Forge's, what asks it). XNPV's
+# page says its values hold one positive and one negative, and both pages
+# that a value or a date that is not a number is #VALUE!; the engines split
+# on each, and Forge reads numeric text and leaves other text out with its
+# date. PMT's page names type 0 and 1 only.
+ROUND_FINANCIAL = [
+    (48, "=XNPV(0.1,{100,100},{45000,45365})", None, "190.91", "finedge.py xnpv_one_sign"),
+    (49, "=XNPV(0.1,{100},{45000})", None, "100", "finedge.py xnpv_one_value"),
+    (50, '=XNPV(0.1,{-1000,"600"},{45000,45182})', None, "-427.85", "finedge.py xnpv_numeric_text_value"),
+    (51, '=XNPV(0.1,{-1000,600},{45000,"2023-09-13"})', None, "-427.85", "finedge.py xnpv_numeric_text_date"),
+    (52, '=XNPV(0.1,{-1000,"a",600},{45000,45100,45182})', None, "-427.85", "finedge.py xnpv_text_value"),
+    (53, '=XIRR({-1000,"1100"},{45000,45365})', None, "0.1", "finedge.py xirr_numeric_text_value"),
+    (54, "=PMT(0.1,3,1000,0,2)", None, "-365.56", "finedge.py pmt_type_2"),
+]
+ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL,
+          "financial": ROUND_FINANCIAL}
 
 PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws."}
 
