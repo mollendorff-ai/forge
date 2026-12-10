@@ -115,13 +115,13 @@ fn eval_variance_status(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
             // The word cost, in any case, or a number written as text, as
             // Excel's arithmetic reads it: "0.5" is 0.5, "costs" is #VALUE!
             Value::Text(s) if s.to_lowercase() == "cost" => (0.01, true),
-            // "revenue" has always been read as the default: whether it stays
-            // is the maintainer's to decide (E-VARIANCE-STATUS-TYPE-WORD)
+            // "revenue", in any case, names the default: better is more
+            // (the maintainer's decision, 2026-12-10)
             Value::Text(s) if s.to_lowercase() == "revenue" => (0.01, false),
             Value::Text(s) => (
                 super::text::convert::read_number(&s).ok_or_else(|| {
                     EvalError::new(format!(
-                        "#VALUE!: VARIANCE_STATUS's third argument is a threshold or \"cost\", not \"{s}\""
+                        "#VALUE!: VARIANCE_STATUS's third argument is a threshold, \"cost\" or \"revenue\", not \"{s}\""
                     ))
                 })?,
                 false,
@@ -254,6 +254,8 @@ mod tests {
             ("VARIANCE_STATUS(80, 100)", -1.0),
             ("VARIANCE_STATUS(90, 100, \"revenue\")", -1.0),
             ("VARIANCE_STATUS(110, 100, \"Revenue\")", 1.0),
+            ("VARIANCE_STATUS(110, 100, \"REVENUE\")", 1.0),
+            ("VARIANCE_STATUS(100.5, 100, \"REVENUE\")", 0.0),
         ] {
             assert_eq!(
                 eval(formula, &ctx).unwrap(),
@@ -266,10 +268,16 @@ mod tests {
             "VARIANCE_STATUS(80, 100, \"expense\")",
             "VARIANCE_STATUS(80, 100, \"x\")",
             "VARIANCE_STATUS(80, 100, \"\")",
+            "VARIANCE_STATUS(80, 100, \"revenues\")",
+            "VARIANCE_STATUS(80, 100, \" revenue\")",
         ] {
             let err = eval(formula, &ctx).unwrap_err();
+            // the three choices: a threshold, "cost" or "revenue"
             assert!(
-                err.message.contains("#VALUE!") && err.message.contains("\"cost\""),
+                err.message.contains("#VALUE!")
+                    && err.message.contains("threshold")
+                    && err.message.contains("\"cost\"")
+                    && err.message.contains("\"revenue\""),
                 "{formula}: {}",
                 err.message
             );

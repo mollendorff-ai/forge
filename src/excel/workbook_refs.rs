@@ -883,17 +883,22 @@ fn forge_function(name: &str, args: &[String], third: Option<&[Token]>) -> Resul
             if !(2..=3).contains(&args.len()) {
                 return Err(format!("{name} takes 2 or 3 arguments, not {}", args.len()));
             }
-            // A number is the threshold and the text "cost" flips the sign;
-            // only a literal says which it is
+            // A number is the threshold, the text "cost" flips the sign and
+            // "revenue" is the default; only a literal says which it is
             let (threshold, is_cost) = match third {
                 None => ("0.01".to_string(), false),
-                Some([Token::Text(t)]) => ("0.01".to_string(), t.eq_ignore_ascii_case("cost")),
+                Some([Token::Text(t)]) if t.eq_ignore_ascii_case("cost") => {
+                    ("0.01".to_string(), true)
+                },
+                Some([Token::Text(t)]) if t.eq_ignore_ascii_case("revenue") => {
+                    ("0.01".to_string(), false)
+                },
                 Some([Token::Number(_)] | [Token::Operator(_), Token::Number(_)]) => {
                     (a(2), false)
                 },
                 Some(_) => {
                     return Err(format!(
-                        "{name}: the third argument must be a number or \"cost\" written in the formula"
+                        "{name}: the third argument must be a number, \"cost\" or \"revenue\" written in the formula"
                     ))
                 },
             };
@@ -1195,12 +1200,24 @@ mod tests {
                 "=VARIANCE_STATUS(revenue)",
                 "VARIANCE_STATUS takes 2 or 3 arguments, not 1",
             ),
+            (
+                "=VARIANCE_STATUS(revenue, 2, \"costs\")",
+                "VARIANCE_STATUS: the third argument must be a number, \"cost\" or \"revenue\" written in the formula",
+            ),
             ("=VARIANCE(revenue, 2", "VARIANCE: missing )"),
             ("=VARIANCE(revenue, )", "VARIANCE: an argument is empty"),
             ("=VARIANCE(nothing, 1)", "unknown name 'nothing'"),
         ] {
             assert_eq!(row(f), Err(error.to_string()), "{f}");
         }
+    }
+
+    #[test]
+    fn variance_status_revenue_is_the_default_written_out() {
+        assert_eq!(
+            row("=VARIANCE_STATUS(revenue, 2, \"Revenue\")").unwrap(),
+            row("=VARIANCE_STATUS(revenue, 2)").unwrap()
+        );
     }
 
     #[test]
