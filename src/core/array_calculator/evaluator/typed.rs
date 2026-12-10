@@ -66,24 +66,24 @@ fn chosen<'a>(name: &str, args: &'a [Expr], ctx: &EvalContext) -> Option<Vec<&'a
                 args.get(at).filter(|_| (1..args.len()).contains(&at))?,
             ))
         },
-        "IFS" => args
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .find(|pair| value(&pair[0]).is_some_and(|v| v.is_truthy()))
-            .and_then(|pair| one(Some(&pair[1]))),
+        "IFS" => {
+            for pair in args.as_chunks::<2>().0 {
+                if value(&pair[0])?.is_truthy() {
+                    return one(Some(&pair[1]));
+                }
+            }
+            None
+        },
         "SWITCH" => {
             let (subject, rest) = args.split_first()?;
             let subject = value(subject)?;
-            let matched = rest
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .find(|pair| value(&pair[0]).is_some_and(|v| values_equal(&subject, &v)));
-            matched
-                .map(|pair| &pair[1])
-                .or_else(|| rest.last().filter(|_| !rest.len().is_multiple_of(2)))
-                .map(|arg| vec![arg])
+            for pair in rest.as_chunks::<2>().0 {
+                if values_equal(&subject, &value(&pair[0])?) {
+                    return one(Some(&pair[1]));
+                }
+            }
+            // the default, when there is one
+            one(Some(rest.last().filter(|_| !rest.len().is_multiple_of(2))?))
         },
         _ => None,
     }
@@ -120,10 +120,12 @@ fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, ctx: Option<&EvalCont
         Expr::FunctionCall { name, args } => match name.as_str() {
             "INDEX" | "OFFSET" | "INDIRECT" | "XLOOKUP" => false,
             "IF" | "CHOOSE" | "IFS" | "SWITCH" => {
-                let (given, scope) = ctx
-                    .and_then(|ctx| chosen(name, args, ctx))
-                    .map_or_else(|| (results(name, args), None), |given| (given, ctx));
-                given.iter().all(|arg| typed_in(arg, typed_name, scope))
+                let may_give = results(name, args);
+                // Typed whichever it gives: the choice need not be read
+                may_give.iter().all(|arg| typed_in(arg, typed_name, None))
+                    || ctx
+                        .and_then(|ctx| chosen(name, args, ctx))
+                        .is_some_and(|given| given.iter().all(|arg| typed_in(arg, typed_name, ctx)))
             },
             "LET" => let_typed(args, typed_name),
             _ => true,
@@ -531,6 +533,9 @@ mod tests {
             ("SUM(LET(x, 1, SWITCH(1, 1, flag, 3, TRUE)), 1)", 1.0),
             ("SUM(SWITCH(9, 1, flag, 2, flag, TRUE), 1)", 2.0),
             ("SUM(IFS(TRUE, TRUE, FALSE, flag), 1)", 2.0),
+            // a one-element array is read as the scalar it stands for
+            ("SUM(IFS({TRUE}, flag, TRUE, TRUE), 1)", 1.0),
+            ("SUM(SWITCH(1, {1}, flag, TRUE), 1)", 1.0),
             // no else: the FALSE it gives is typed in, 0: (0 + 3) / 2
             ("AVERAGE(IF(FALSE, flag), 3)", 1.5),
             // inside a LET the call is not read again: typed only when
