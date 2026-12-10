@@ -7,7 +7,7 @@
 //! before; a column of more than one is `Mixed`. A formula never gives an
 //! empty cell: the empty cell it reads gives 0 (ADR-059).
 
-use super::errors::not_a_number;
+use super::errors::not_one_value;
 use super::evaluator::Value;
 use crate::types::{CellValue, ColumnValue};
 
@@ -23,13 +23,19 @@ fn cell_of(value: &Value) -> Option<CellValue> {
     }
 }
 
+/// The result of row `row` (from 1) as a cell, or the message of a result
+/// that is not one value
+pub(super) fn cell(row: usize, value: &Value) -> Result<CellValue, String> {
+    cell_of(value).ok_or_else(|| not_one_value(row, value))
+}
+
 /// The column of a row formula's results, one a row; the message of the first
 /// row whose result is not one value
 pub(super) fn column_from(values: &[Value]) -> Result<ColumnValue, String> {
     values
         .iter()
         .enumerate()
-        .map(|(row, value)| cell_of(value).ok_or_else(|| not_a_number(row + 1, value)))
+        .map(|(row, value)| cell(row + 1, value))
         .collect::<Result<Vec<CellValue>, String>>()
         .map(ColumnValue::from_cells)
 }
@@ -90,7 +96,11 @@ mod tests {
         };
         assert_eq!(
             column_from(&[lambda]),
-            Err("row 1: result is not a number".to_string())
+            Err(
+                "row 1: the result is a LAMBDA, not a value; call it with its arguments, as \
+                 LAMBDA(x, x * 2)(price)"
+                    .to_string()
+            )
         );
     }
 
@@ -113,6 +123,25 @@ mod tests {
         model
             .and_then(|model| model.scalars.get(name))
             .and_then(|scalar| scalar.value)
+    }
+
+    /// Found by the review: each row is checked as it is given, so a row of
+    /// several values is named before a later row's error, as before
+    #[test]
+    fn the_first_row_at_fault_is_the_one_named() {
+        let text = "_forge_version: \"5.0.0\"\nt:\n  x: [1, 2, 3]\n  r: '=IF(x = 2, {1, 2}, IF(x = 3, 1 / 0, x))'\n";
+        let model =
+            crate::parser::parse_model_text("m.yaml", text, &std::collections::HashMap::new())
+                .unwrap_or_default();
+        let error = ArrayCalculator::new(model)
+            .calculate_all()
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert!(
+            error.contains("t.r row 2: the result has 2 values"),
+            "{error}"
+        );
     }
 
     #[test]

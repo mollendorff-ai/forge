@@ -11,6 +11,14 @@ use crate::types::{CellValue, Column, ColumnValue, Metadata, Table};
 use rust_xlsxwriter::{Format, Formula, Note, Worksheet};
 use std::collections::HashMap;
 
+/// Write a text cell; Excel's limit on a cell's length is the one way it fails
+fn write_text(worksheet: &mut Worksheet, (row, col): (u32, u16), value: &str) -> ForgeResult<()> {
+    worksheet
+        .write_string(row, col, value)
+        .map(|_| ())
+        .map_err(|e| ForgeError::Export(format!("Failed to write text: {e}")))
+}
+
 /// A logical value as a cached result holds it
 fn logical_text(value: bool) -> String {
     if value { "TRUE" } else { "FALSE" }.to_string()
@@ -221,9 +229,7 @@ impl ExcelExporter {
                                 .expect(CHECKED);
                         }
                     } else {
-                        worksheet.write_string(row, col, value).map_err(|e| {
-                            ForgeError::Export(format!("Failed to write text: {e}"))
-                        })?;
+                        write_text(worksheet, (row, col), value)?;
                     }
                 }
             },
@@ -249,9 +255,7 @@ impl ExcelExporter {
                             .expect(CHECKED);
                     },
                     None => {
-                        worksheet.write_string(row, col, value).map_err(|e| {
-                            ForgeError::Export(format!("Failed to write text: {e}"))
-                        })?;
+                        write_text(worksheet, (row, col), value)?;
                     },
                 },
                 Some(CellValue::Boolean(value)) => {

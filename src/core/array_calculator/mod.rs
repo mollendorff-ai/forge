@@ -483,14 +483,15 @@ impl ArrayCalculator {
         row_count: usize,
     ) -> ForgeResult<ColumnValue> {
         row_ctx.row_count = Some(row_count);
-        let mut values = Vec::with_capacity(row_count);
+        // Each row checked as it is given, so the first row at fault is named
+        let mut cells = Vec::with_capacity(row_count);
         for row in 0..row_count {
             row_ctx.current_row = Some(row);
             let value = evaluator::evaluate_cell(ast, formula, row_ctx)
                 .map_err(|e| ForgeError::Eval(format!("row {}: {}", row + 1, e.message)))?;
-            values.push(value);
+            cells.push(rows::cell(row + 1, &value).map_err(ForgeError::Eval)?);
         }
-        rows::column_from(&values).map_err(ForgeError::Eval)
+        Ok(ColumnValue::from_cells(cells))
     }
 
     /// Evaluate the formula of scalar `scalar_name` using the AST evaluator:
