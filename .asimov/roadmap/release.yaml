@@ -45,13 +45,6 @@ backlog:
     acceptance: "docs/SESSIONS.md holds the merge rule and the loop cap; a session can show from the job runs and git which earlier head's passing run counts; ADR-090's addendum is merged first or with it"
     model: "Sonnet 5.5, medium: a check of which heads a run covers, then two bullets"
 
-  - id: R-RELEASE-MIXED-FORMULA-COLUMN
-    title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"
-    kind: "A release"
-    why: "Asked 2026-12-09 by the engine lane. A row formula whose first row gave text stored its numbers as text, so ISNUMBER(INDEX(d.m, 3)) was FALSE, MATCH(1, d.m, 0) #N/A and COUNT(d.m) 2 where Excel gives TRUE, 3 and 3; one whose first row gave TRUE turned its numbers into booleans (SUM 0, Excel 3); one whose first row gave a number was refused at its first text. A wrong answer in silence, so by docs/STABILITY.md it is released at once; it can go out with R-RELEASE-LET-NAME-TYPED"
-    how: "The next rc by docs/MAINTAINING.md once the engine lane's pull request has merged and main's run on it is green; changelog.d/20261209_engine_mixed_formula_column.md is its entry"
-    acceptance: "git tag --contains <the merge> names a release; its forge prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}"
-    model: "Sonnet 5.5, low: a release by the book"
   - id: R-MUTANTS-STAGE-TWO-COST
     title: "Stage two of the mutants job does not spend most of its time on survivors that a sibling module's tests catch"
     kind: "A message"
@@ -69,6 +62,14 @@ backlog:
     seen: "2026-12-10 by the release lane: on #773 (head c5bb8df9, run 48571533101) the same step failed another way, install-action's 'installation failed due to bash startup failure' (actions/partner-runner-images#169), and passed on its one re-run; the same job passed in v10.0.0-rc.49's Release run (48577732981). The failure may depend on which windows-latest image a job gets"
 
 done:
+  - id: R-RELEASE-MIXED-FORMULA-COLUMN
+    title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"
+    kind: "A release"
+    why: "Asked 2026-12-09 by the engine lane. A row formula whose first row gave text stored its numbers as text, so ISNUMBER(INDEX(d.m, 3)) was FALSE, MATCH(1, d.m, 0) #N/A and COUNT(d.m) 2 where Excel gives TRUE, 3 and 3; one whose first row gave TRUE turned its numbers into booleans (SUM 0, Excel 3); one whose first row gave a number was refused at its first text. A wrong answer in silence, so by docs/STABILITY.md it is released at once; it can go out with R-RELEASE-LET-NAME-TYPED"
+    how: "The next rc by docs/MAINTAINING.md once the engine lane's pull request has merged and main's run on it is green; changelog.d/20261209_engine_mixed_formula_column.md is its entry"
+    acceptance: "git tag --contains <the merge> names a release; its forge prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'}"
+    model: "Sonnet 5.5, low: a release by the book"
+    built: "2026-12-10: 10.0.0-rc.49 (#773, merge 902d0b5d). git tag --contains 253c1b1f names v10.0.0-rc.49; its released forge (x86_64 Linux musl archive, checked against checksums.txt) prints m = [\"big\", 0, 1, 2] for d: {n: [4, null, 1, 2], m: '=IF(n > 3, \"big\", n)'} at _forge_version 5.3.0. Release run 48577732981: Create Release failed once on a GitHub API Server Error fetching the release for the tag, and passed on its re-run; the page has the five archives, checksums.txt, forge.cdx.json, forge.intoto.jsonl and six .sigstore bundles; crates.io and Formula/forge.rb name 10.0.0-rc.49; the MCP Registry and Studio jobs passed. Install check: four of five passed; cargo binstall (macos-latest) got no runner, twice ('not acquired by Runner of type hosted', E-INSTALL-MACOS-QUEUE), and brew install on macOS passed"
   - id: R-MUTANTS-TESTS-BY-FOLDER
     title: "The mutants job runs each mutant against its own folder's tests, so one file at the top of src/ does not send every mutant against the whole suite"
     kind: "A message"
