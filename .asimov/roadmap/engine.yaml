@@ -532,6 +532,14 @@ backlog:
     acceptance: "forge functions --json shows SCENARIO with two arguments and VARIANCE_STATUS with three; a test that each function's syntax names as many arguments as the function accepts at most (VARIANCE_STATUS 3, SCENARIO 2), or these two asserted"
     model: "Haiku 5.5, low: text in the registry"
 
+  - id: E-TYPED-TEXT-NOT-A-NUMBER
+    title: "Text that is not a number, typed as an argument of SUM, AVERAGE, MAX, MIN, PRODUCT, MEDIAN or STDEV, is #VALUE!, as in Excel"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.48). =SUM(\"a\", 1) is 1, and so are =LET(x, \"a\", SUM(x, 1)), =LAMBDA(x, SUM(x, 1))(\"a\") and =SUM(\"\", 1); =AVERAGE(\"a\", 1) 1, =MAX(\"a\", 1) 1, =MIN(\"a\", 5) 5, =PRODUCT(\"a\", 2) 2, =MEDIAN(\"a\", 1, 3) 2, =STDEV(\"a\", 1, 3) 1.41421356: the text is left out with no word. Excel's SUM page: 'If any arguments are error values, or text that cannot be translated into numbers, Excel displays the #VALUE! error'; the AVERAGE, MAX, MIN, PRODUCT, MEDIAN and STDEV pages say the same of an argument typed in. LibreOffice 26.2 gives #VALUE! for =LET(x, \"a\", SUM(x, 1)) (it refuses all typed text, so it does not decide the numeric text cases). Right: COUNT(\"a\", 1) 1 (COUNT counts numbers) and NPV(0.1, \"a\", 100) 90.9090909090909 (NPV's page: such text is ignored). E-TYPED-LOGICAL-AND-TEXT-ARGS made typed numeric text count (\"5\" is 5) and left the rest out, where Excel's pages make it an error; a typo in a typed argument becomes a silent 0"
+    how: "In typed.rs, typed text that VALUE cannot read is #VALUE! for the functions whose page says so, and left out for COUNT, COUNTA and NPV, whose pages say otherwise; a reference's text stays left out"
+    acceptance: "Tests written first and seen to fail: SUM(\"a\", 1), SUM(\"\", 1), LET(x, \"a\", SUM(x, 1)), AVERAGE(\"a\", 1), MAX(\"a\", 1), MIN(\"a\", 5), PRODUCT(\"a\", 2), MEDIAN(\"a\", 1, 3) and STDEV(\"a\", 1, 3) each #VALUE!; COUNT(\"a\", 1) still 1 and NPV(0.1, \"a\", 100) 90.9090909090909; SUM(\"5\", 1) still 6. Figures from Excel's function pages, quoted in the tests"
+    model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
+
 done:
   - id: E-LET-NAME-TYPED
     title: "A LET or LAMBDA name bound to a typed value counts in a value list, as in Excel"
