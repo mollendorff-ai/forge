@@ -466,13 +466,6 @@ backlog:
     how: "A date passed to a condition (IF, IFS, AND, OR, XOR, NOT, SWITCH's value) and to N is its day number, in the evaluator and in the export's rules (src/excel/workbook_refs/dates/); a date before 1900-03-01 is exported as the number it is in Forge"
     acceptance: "Unit tests, written first and seen to fail with the figures above: IF(DATE(2024,1,1), 1, 2) 1, AND(DATE(2024,1,1), TRUE) TRUE, NOT(DATE(2024,1,1)) FALSE, N(DATE(2024,1,15)) 45306 (Excel's day number: 2024-01-15 less 1899-12-30, by hand), the same on a date scalar and a date column's cell; an export test that the workbook's formula reads the date cell, recalculated by Gnumeric (a spec in validation/gnumeric/tests/) to the same figures; known.py's rule date-read-as-text narrowed to what the ADR's addendum keeps"
     model: "Opus 5.5, high: dates run through the evaluator and the export, and ADR-054 is to be read with it"
-  - id: E-ISREF-ISFORMULA-ALWAYS-FALSE
-    title: "ISREF and ISFORMULA answer for the argument, where they always give FALSE"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-09 by the audit lane (AU-MAP-LOGICAL-INFORMATION, 10.0.0-rc.47; main the same). src/core/array_calculator/evaluator/info.rs returns FALSE for both whatever the argument ('For now, always return FALSE'). Excel's ISREF page: TRUE when the value refers to a reference; ISFORMULA's: TRUE when the reference holds a formula. On inputs: {price: {value: 10}, calc: {formula: '=inputs.price * 2'}}, g: {b: [1, 2, 0], k: '=b * 1'}: ISREF(inputs.price) and ISREF(g.b) FALSE (Excel TRUE: a name of a cell or a range), ISFORMULA(inputs.calc) and ISFORMULA(g.k) FALSE (Excel TRUE). ISREF(5) and ISFORMULA(inputs.price) are rightly FALSE. forge export writes ISREF('inputs'!$B$2) and ISFORMULA('inputs'!$B$3), and Gnumeric 1.12, recalculating that workbook, gives TRUE for ISREF(inputs.price), ISREF(g.b) and ISFORMULA(inputs.calc) and FALSE for ISREF(5) and ISFORMULA(inputs.price), so the workbook and Forge disagree with no message"
-    how: "ISREF is TRUE for a name of a scalar, a column or a table cell, and for INDEX, OFFSET and INDIRECT's result; ISFORMULA TRUE for a name whose value is a formula's. Or, where Forge cannot know, a refusal that says so rather than FALSE"
-    acceptance: "Unit tests in info.rs, written first and seen to fail, asserting each of the six cases above with Excel's figure; a Gnumeric spec of the same (Gnumeric 1.12 has ISREF and ISFORMULA)"
-    model: "Sonnet 5.5, medium"
   - id: E-EMPTY-TEXT-EXPORTED-AS-NO-CELL
     title: "forge export writes a text cell that holds \"\" as text, not as no cell"
     kind: "A wrong answer given in silence"
@@ -520,6 +513,14 @@ backlog:
     model: "Sonnet 5.5, medium: one rule, function by function from Excel's pages"
 
 done:
+  - id: E-ISREF-ISFORMULA-ALWAYS-FALSE
+    title: "ISREF and ISFORMULA answer for the argument, where they always give FALSE"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-LOGICAL-INFORMATION, 10.0.0-rc.47; main the same). src/core/array_calculator/evaluator/info.rs returns FALSE for both whatever the argument ('For now, always return FALSE'). Excel's ISREF page: TRUE when the value refers to a reference; ISFORMULA's: TRUE when the reference holds a formula. On inputs: {price: {value: 10}, calc: {formula: '=inputs.price * 2'}}, g: {b: [1, 2, 0], k: '=b * 1'}: ISREF(inputs.price) and ISREF(g.b) FALSE (Excel TRUE: a name of a cell or a range), ISFORMULA(inputs.calc) and ISFORMULA(g.k) FALSE (Excel TRUE). ISREF(5) and ISFORMULA(inputs.price) are rightly FALSE. forge export writes ISREF('inputs'!$B$2) and ISFORMULA('inputs'!$B$3), and Gnumeric 1.12, recalculating that workbook, gives TRUE for ISREF(inputs.price), ISREF(g.b) and ISFORMULA(inputs.calc) and FALSE for ISREF(5) and ISFORMULA(inputs.price), so the workbook and Forge disagree with no message"
+    how: "ISREF is TRUE for a name of a scalar, a column or a table cell, and for INDEX, OFFSET and INDIRECT's result; ISFORMULA TRUE for a name whose value is a formula's. Or, where Forge cannot know, a refusal that says so rather than FALSE"
+    acceptance: "Unit tests in info.rs, written first and seen to fail, asserting each of the six cases above with Excel's figure; a Gnumeric spec of the same (Gnumeric 1.12 has ISREF and ISFORMULA)"
+    model: "Sonnet 5.5, medium"
+    built: "2026-12-10: ISREF is TRUE for a name of a scalar, a column or a cell, and for INDEX's result, and FALSE for a value, an operation and a name that names nothing (src/core/array_calculator/evaluator/info.rs: an IF hands on the argument its condition chooses, as Excel hands on a reference; is_typed says which arguments are values). ISFORMULA is TRUE for a scalar or a column whose value a formula gives, and a cell of it, by INDEX or [ ], by full or short name (new EvalContext::formula_names, filled in base_context); FALSE otherwise, ISFORMULA(5) too, where Excel gives #VALUE! (not changed, the item says FALSE). Tests in info.rs written first (the old code gave FALSE to all) with the six figures of the item; three ISREF cases in validation/gnumeric/tests/functions/reference_information.yaml pass in Gnumeric 1.12, but ISFORMULA over a table cell is #REF! in Gnumeric once exported, so unit tests hold it. Blind cases (ADR-090) by a fresh agent on Opus: 41 decided cases pass (module blind in info.rs)"
   - id: E-LOGICAL-RANGE-EMPTY-AND-TEXT
     title: "AND, OR and XOR leave a range's empty and text cells out, and give #VALUE! when a range holds no logical value, as in Excel"
     kind: "A wrong answer given in silence"
