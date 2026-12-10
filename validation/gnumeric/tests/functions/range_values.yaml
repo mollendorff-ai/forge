@@ -5,9 +5,9 @@
 # array or reference are ignored." Gnumeric 1.12 does the same; LibreOffice
 # has no logical type and counts TRUE as 1. An error (AVERAGE of no number is
 # #DIV/0!) is written as IFERROR(..., -1). Numeric text in a range is still
-# read as its number (E-RANGE-NUMERIC-TEXT): a row formula that gives text in
-# its first row stores its numbers as text, which test_range_sum_numbers_
-# after_a_text_row holds.
+# read as its number (E-RANGE-NUMERIC-TEXT). A row formula that gives text in
+# some rows keeps its numbers as numbers (E-MIXED-FORMULA-COLUMN), which
+# test_range_sum_numbers_after_a_text_row holds.
 
 _forge_version: "5.0.0"
 
@@ -139,4 +139,3 @@ assumptions:
     value: 1
     formula: =SUM(d.shown)
     expected: 1
-    gnumeric_skip: "forge export writes a formula that reads a text column with digits as its value (ADR-054), so Gnumeric does not calculate it; Excel's cell holds the number 1 (E-RANGE-NUMERIC-TEXT)"
