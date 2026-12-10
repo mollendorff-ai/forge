@@ -140,6 +140,14 @@ backlog:
     how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
     acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; a free name in the body read where the LAMBDA is written, not where it is called (LET(x, 5, f, LAMBDA(y, x + y), LET(x, 100, f(1))) 6: Forge evaluates a LAMBDA's body in its caller's context, which the review of E-LET-NAME-TYPED found, unreachable until this item); the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
     model: "Sonnet 5.5, medium: a call resolved through the context's names"
+  - id: F-ACCRINT-CALC-METHOD
+    title: "ACCRINT takes its eighth argument, calc_method, as Excel does"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-10 by the audit lane (AU-MAP-FINANCIAL, the released 10.0.0-rc.48; validation/sweep/finedge.py). ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]) has eight arguments on Microsoft's ACCRINT page; Forge's takes six or seven ('ACCRINT requires 6-7 arguments, got 8'), so the page's own examples are errors: ACCRINT(DATE(2008,4,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, TRUE) is 7.222222222 and ACCRINT(DATE(2008,3,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, FALSE) 15.55555556 in Excel. calc_method TRUE, or omitted, accrues from issue; FALSE accrues from first_interest once settlement is past it: ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, FALSE) is 1000 * 0.1 / 2 * (1 + 5/180) = 51.3888888889 by hand, and TRUE 101.3888888889 (Forge's seven-argument answer today). LibreOffice 26.2 has no calc_method; Gnumeric takes it"
+    how: "Accept an eighth argument, read as a logical value; FALSE starts the accrual at first_interest when settlement is after it, as the page says. forge functions and --help name it"
+    acceptance: "Unit tests in the ACCRINT module of the four cases above, figures from Microsoft's ACCRINT page and the hand derivation, written first and seen to fail; finedge.py's four HELD cases then agree; a Gnumeric spec of the page's two examples (Gnumeric judges calc_method)"
+    model: "Sonnet 5.5, medium: one argument and its tests"
+
 done:
   - id: F-AUDIT-ASSUMPTIONS
     title: "forge audit lists the inputs a model never says where they came from, and says when a model has no expect:"

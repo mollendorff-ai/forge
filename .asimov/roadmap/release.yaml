@@ -52,6 +52,13 @@ backlog:
     acceptance: "docs/SESSIONS.md holds the merge rule and the loop cap; a session can show from the job runs and git which earlier head's passing run counts; ADR-090's addendum is merged first or with it"
     model: "Sonnet 5.5, medium: a check of which heads a run covers, then two bullets"
 
+  - id: R-SESSIONS-LIBREOFFICE-TYPED-TEXT
+    title: "docs/SESSIONS.md: LibreOffice 26.2 is no judge of Excel's typed-argument rules, and generate.py --work leaves a folder"
+    why: "Found 2026-12-10 by the audit lane (AU-SINCE-LAST-RELEASE for rc.48, E-LET-NAME-TYPED's cases): LibreOffice 26.2 refuses any typed text (SUM(\"5\", 1) is #VALUE!, Excel 6) and reads a column's or an array constant's logical values as numbers (Excel leaves them out), so 14 cases of Excel's SUM page disagreed with it alone. And generate.py --work <dir> writes an untracked folder that a later git add takes in"
+    how: "Two lines in docs/SESSIONS.md: under Auditing, Judges that are wrong, the LibreOffice rule; under Committing or Tools, that generate.py's --work goes in the ignored validation/sweep/work/ or the scratchpad"
+    acceptance: "docs/SESSIONS.md holds both lines"
+    model: "Sonnet 5.5, low: two lines"
+
 done:
   - id: R-RELEASE-LET-NAME-TYPED
     title: "A release carrying #742's wrong-answer fix: LET(x, TRUE, SUM(x, 1)) is 2, not 1"
