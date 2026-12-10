@@ -77,10 +77,12 @@ mapfile -t filters < <(printf '%s\n' "${filters[@]}" | sed '/^$/d' | sort -u)
 # i *= 2, pushes a point a turn) otherwise fills the runner's 16 GB and the
 # runner shuts down (#766's trial). Under the cap its test aborts on a failed
 # allocation, which is caught. Two mutants run at once: 12 GB at most
+# run <patch> <cargo mutants arguments>: the mutants on that patch's lines
 run() {
-  local code=0
+  local patch="$1" code=0
+  shift
   (ulimit -d "${MUTANTS_MEMORY_KB:-6291456}" &&
-    cargo mutants --no-shuffle -j 2 --in-diff "$out/diff.patch" "$@") || code=$?
+    cargo mutants --no-shuffle -j 2 --in-diff "$patch" "$@") || code=$?
   if [ "$code" -ne 0 ] && [ "$code" -ne 2 ] && [ "$code" -ne 3 ]; then
     echo "cargo mutants failed with exit code $code"
     exit "$code"
@@ -105,9 +107,9 @@ fi
 
 echo "Stage one${MUTANTS_SHARD:+, shard $MUTANTS_SHARD}: the tests of ${filters[*]:-every module}"
 if [ "${#filters[@]}" -gt 0 ]; then
-  run --output "$out/one" "${shard[@]}" -- --lib -- "${filters[@]}"
+  run "$out/diff.patch" --output "$out/one" "${shard[@]}" -- --lib -- "${filters[@]}"
 else
-  run --output "$out/one" "${shard[@]}"
+  run "$out/diff.patch" --output "$out/one" "${shard[@]}"
 fi
 mapfile -t survivors < <(missed "$out/one")
 if [ "${#survivors[@]}" -eq 0 ]; then
@@ -127,7 +129,21 @@ done
 # one cargo-mutants has no test time to scale its timeout from, so it is
 # given: the whole suite took 185 s there, and a mutant that runs past 600 s
 # is a loop that never ends, which counts as caught
-run --output "$out/two" --baseline=skip --timeout 600 "${examine[@]}"
+#
+# A patch of the survivors' own lines, so --in-diff leaves out the "delete
+# field" mutants, which ignore --re (#766's trial on #722 tried 4 of them
+# beside 1 survivor, 4 minutes each against every test): one hunk a line,
+# the line unchanged, grouped by file
+printf '%s\n' "${survivors[@]}" | cut -d: -f1,2 | sort -t: -k1,1 -k2,2n -u |
+  while IFS=: read -r file line; do
+    if [ "$file" != "${last:-}" ]; then
+      printf -- '--- a/%s\n+++ b/%s\n' "$file" "$file"
+      last="$file"
+    fi
+    text="$(sed -n "${line}p" "$file")"
+    printf -- '@@ -%s,1 +%s,1 @@\n-%s\n+%s\n' "$line" "$line" "$text" "$text"
+  done >"$out/survivors.patch"
+run "$out/survivors.patch" --output "$out/two" --baseline=skip --timeout 600 "${examine[@]}"
 # Each survivor must be tried again: a name that matched nothing would
 # otherwise pass as caught. Stage two may try more than the survivors:
 # cargo-mutants 27.1.0's "delete field" mutants ignore --re, and only
