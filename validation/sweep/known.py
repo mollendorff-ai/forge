@@ -157,10 +157,6 @@ RULES = [
              and any(num(a) is not None and int(num(a)) == 0 for a in c["args"][:2]),
          "ADDRESS in R1C1 with a row or column of 0: Excel's page counts from 1; Forge refuses it, and both engines write a relative offset of 0 bare (ADDRESS(2,0,2,FALSE) R2C), which Excel's R1C1 reads as the same column",
          "asked of the maintainer's Excel (excel_asked.py, round of AU-MAP-LOOKUP)"),
-    Rule("logical-range-empty-or-text", ["AND", "OR", "XOR"],
-         lambda c: any(re.fullmatch(r"[gh]\.[abtd]", a) for a in c["args"]),
-         "AND, OR and XOR over a column with an empty cell, a text cell or a date: Excel's AND page says a range's text and empty cells are ignored, and a range with no logical value is #VALUE!; Forge gives FALSE for AND({1, empty, 3}), AND(text column, TRUE) and AND(text column), and reads a date as text",
-         "E-LOGICAL-RANGE-EMPTY-AND-TEXT (engine)"),
     Rule("logical-typed-text", ["AND", "OR", "XOR", "NOT", "IF", "IFS"],
          lambda c: any(a.startswith('"') for i, a in enumerate(c["args"])
                        if c["fn"] in ("AND", "OR", "XOR", "NOT") or (c["fn"] == "IF" and i == 0) or (c["fn"] == "IFS" and i % 2 == 0)),
