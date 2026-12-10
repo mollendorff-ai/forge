@@ -769,6 +769,12 @@ mod tests {
                 )
             );
             assert_eq!(names("{1, 2}[1]"), (vec![], vec![]));
+            // A name that LET binds is no column of the row: y is read only
+            // through PREV
+            assert_eq!(
+                names("LET(y, 2, y * 3) + PREV(y, 0)"),
+                (vec![], vec!["y".to_string()])
+            );
         }
 
         #[test]

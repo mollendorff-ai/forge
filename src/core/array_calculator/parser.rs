@@ -966,6 +966,9 @@ mod tests {
             parse_formula("2+(-(-2))").unwrap()
         );
         at_the_limit(|n| format!("{}1", "+".repeat(n)), MAX_DEPTH - 1);
+        // Each sign gives its level back when its term is done
+        let many = format!("SUM(1{})", ", +1".repeat(MAX_DEPTH * 2));
+        assert!(parse_formula(&many).is_ok());
     }
 
     #[test]

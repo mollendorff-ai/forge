@@ -566,11 +566,21 @@ mod tests {
 
     #[test]
     fn a_call_that_binds_names_wrongly_binds_nothing() {
-        use super::{scoped_arguments, Expr};
+        use super::{scoped_arguments, Expr, Reference};
         let one = Expr::Number(1.0);
         assert!(scoped_arguments("LET", &[one.clone(), one.clone(), one.clone()]).is_none());
-        assert!(scoped_arguments("LAMBDA", &[one.clone(), one]).is_none());
+        assert!(scoped_arguments("LAMBDA", &[one.clone(), one.clone()]).is_none());
         assert!(scoped_arguments("LAMBDA", &[]).is_none());
         assert!(scoped_arguments("SUM", &[]).is_none());
+        // An even number of arguments has no calculation to end on
+        let name = |n: &str| Expr::Reference(Reference::Scalar(n.to_string()));
+        let even = [name("a"), one.clone(), name("b"), one.clone()];
+        assert!(scoped_arguments("LET", &even).is_none());
+        // Two names and a calculation: the second value sees the first name
+        // only, and the calculation both
+        let five = [name("a"), one.clone(), name("b"), one, name("a")];
+        let read = scoped_arguments("let", &five).unwrap();
+        let bound: Vec<_> = read.iter().map(|(_, names)| names.clone()).collect();
+        assert_eq!(bound, [vec![], vec!["a"], vec!["a", "b"]]);
     }
 }

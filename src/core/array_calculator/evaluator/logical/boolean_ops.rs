@@ -265,6 +265,16 @@ mod tests {
         assert_eq!(eval("AND(1, 0)", &ctx).unwrap(), Value::Boolean(false));
         assert_eq!(eval("OR(0, 0)", &ctx).unwrap(), Value::Boolean(false));
         assert_eq!(eval("XOR(TRUE, 1)", &ctx).unwrap(), Value::Boolean(false));
+        // A typed text is FALSE for now (it waits for Excel's answer), where
+        // a text in a range is left out
+        assert_eq!(
+            eval("AND(\"a\", TRUE)", &ctx).unwrap(),
+            Value::Boolean(false)
+        );
+        assert_eq!(
+            eval("OR(\"a\", FALSE)", &ctx).unwrap(),
+            Value::Boolean(false)
+        );
     }
 
     /// Cases written blind (ADR-090) by a fresh agent from Excel's pages for

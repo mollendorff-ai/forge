@@ -489,6 +489,7 @@ mod tests {
             assert!(answer("ISFORMULA(INDEX(g.k, 2))").abs() > 0.5);
             assert!(answer("ISFORMULA(INDEX(g.b, 2))").abs() < 0.5);
             assert!(answer("ISFORMULA(INDEX())").abs() < 0.5);
+            assert!(answer("ISFORMULA(SUM(g.k))").abs() < 0.5);
             // A short name stands for the scalar it names
             assert!(answer("ISFORMULA(calc)").abs() > 0.5);
         }
