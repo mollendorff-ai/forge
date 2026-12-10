@@ -115,8 +115,9 @@ pub(super) fn scoped_arguments<'a>(
             .collect();
         read.push((&args[args.len() - 1], names));
         Some(read)
-    } else if name.eq_ignore_ascii_case("LAMBDA") && !args.is_empty() {
-        let (body, params) = args.split_last()?;
+    } else if let (true, Some((body, params))) =
+        (name.eq_ignore_ascii_case("LAMBDA"), args.split_last())
+    {
         let params = params.iter().map(is_name).collect::<Option<Vec<_>>>()?;
         Some(vec![(body, params)])
     } else {
@@ -562,6 +563,19 @@ mod tests {
         use super::formula_words;
         assert_eq!(formula_words("=LET(x, 2"), ["LET", "x", "2"]);
         assert_eq!(formula_words("=LET(x, 2, x) + b.c"), ["b.c"]);
+    }
+
+    #[test]
+    fn two_names_for_one_scalar_are_one_dependency() {
+        // rate and t.rate are the same scalar, found once
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "t.rate", Some(0.1), None);
+        scalar(&mut model, "t.y", None, Some("=rate + t.rate"));
+        let calculator = ArrayCalculator::new(model);
+        assert_eq!(
+            calculator.extract_scalar_dependencies("=rate + t.rate", "t.y"),
+            ["t.rate"]
+        );
     }
 
     #[test]
