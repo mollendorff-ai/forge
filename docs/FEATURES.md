@@ -754,6 +754,41 @@ A value exactly on budget is "On target" and is not counted as favorable. A scal
 
 `examples/bagel/bagel.yaml` (the plan) and `examples/bagel/actual.yaml` (what happened) are a worked pair.
 
+### Forge's own functions in a cell
+
+`forge variance` uses these rules, and a formula can call them too. Each row below is run by `validation/repo` (`own_functions_page.rs`), so the page fails when a rule changes.
+
+- `VARIANCE(actual, budget)` is `actual - budget`.
+- `VARIANCE_PCT(actual, budget)` divides by the size of the budget, `|budget|`, so a result that got worse is negative even when the budget is a loss; a budget of 0 is an error.
+- `VARIANCE_STATUS(actual, budget, [threshold or "cost"])` is 1 (favorable), 0 (on target) or -1 (unfavorable). It is on target when the variance as a share of `|budget|` is within the threshold: 1% (0.01) when none is given, so 101 against a budget of 100 is 0, not a miss. A number as the third argument is the threshold as a fraction (0.1 is 10%). `"cost"` flips the direction (under budget is favorable) and keeps the 1% band. A budget of 0 gives the sign of the actual.
+- `BREAKEVEN_UNITS(fixed_costs, price, variable_cost)` is an error unless the price is above the variable cost.
+- `BREAKEVEN_REVENUE(fixed_costs, margin)` is an error unless the margin is above 0 and at most 1.
+
+| Formula | Result |
+| --- | --- |
+| `=VARIANCE(110, 100)` | 10 |
+| `=VARIANCE_PCT(110, 100)` | 0.1 |
+| `=VARIANCE_PCT(-80, -100)` | 0.2 |
+| `=VARIANCE_PCT(5, 0)` | error |
+| `=VARIANCE_STATUS(101, 100)` | 0 |
+| `=VARIANCE_STATUS(99, 100)` | 0 |
+| `=VARIANCE_STATUS(101.01, 100)` | 1 |
+| `=VARIANCE_STATUS(98.9, 100)` | -1 |
+| `=VARIANCE_STATUS(100.5, 100, "cost")` | 0 |
+| `=VARIANCE_STATUS(95, 100, "cost")` | 1 |
+| `=VARIANCE_STATUS(105, 100, "cost")` | -1 |
+| `=VARIANCE_STATUS(105, 100, 0.1)` | 0 |
+| `=VARIANCE_STATUS(112, 100, 0.1)` | 1 |
+| `=VARIANCE_STATUS(5, 0)` | 1 |
+| `=VARIANCE_STATUS(-5, 0)` | -1 |
+| `=VARIANCE_STATUS(0, 0)` | 0 |
+| `=BREAKEVEN_UNITS(10000, 50, 30)` | 500 |
+| `=BREAKEVEN_UNITS(10000, 30, 30)` | error |
+| `=BREAKEVEN_REVENUE(10000, 0.4)` | 25000 |
+| `=BREAKEVEN_REVENUE(10000, 0)` | error |
+| `=BREAKEVEN_REVENUE(10000, 1.5)` | error |
+| `=BREAKEVEN_REVENUE(10000, 1)` | 10000 |
+
 ---
 
 ## Decision Trees
