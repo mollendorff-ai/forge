@@ -661,12 +661,16 @@ mod tests {
     }
 
     /// A root close to 0 is reached by widening the low end of a positive
-    /// input (0.01, 0.001, 0.0001) and the high end of a negative one:
-    /// 1000 x is 0.5 at 0.0005 (hand)
+    /// input (0.01, 0.001, 0.0001) and the high end of a negative one, where
+    /// the model does not calculate on the other side of 0 (the SQRT term is
+    /// 0, and an error there): 1000 x is 0.5 at 0.0005 (hand)
     #[test]
     fn a_root_near_zero_is_found_by_widening_towards_it() {
-        for (x, value, want) in [("1", 0.5, 0.0005), ("-1", -0.5, -0.0005)] {
-            let got = seek(x, "=1000 * x", value, (None, None)).unwrap();
+        for (x, formula, value, want) in [
+            ("1", "=1000 * x + 0 * SQRT(x)", 0.5, 0.0005),
+            ("-1", "=1000 * x + 0 * SQRT(-x)", -0.5, -0.0005),
+        ] {
+            let got = seek(x, formula, value, (None, None)).unwrap();
             assert!((got - want).abs() < 1e-6, "{got}, by hand {want}");
         }
     }
