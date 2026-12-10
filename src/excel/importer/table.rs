@@ -42,8 +42,8 @@ impl ExcelImporter {
             // A formula in the first data row makes this a calculated column,
             // if every row holds that same formula: a Forge row formula is one
             // formula for the whole column. A formula in a later row only, or
-            // rows that differ: one formula that picks by row, with a warning
-            if let Some(excel) = (1..height).find_map(|row| sheet.formula(row, col)) {
+            // rows differ: one formula that picks by row, with a warning
+            if let Some(excel) = Self::first_formula(sheet, col, height) {
                 let column = (col, table_name.as_str(), holds_dates);
                 let whole_column =
                     Self::formula_column(sheet, column, (refs, names), &excel, warnings);
@@ -133,6 +133,16 @@ impl ExcelImporter {
 
         model.add_table(table);
         Self::import_total(sheet, (refs, names_of_all), model, warnings);
+    }
+
+    /// The first formula of column `col`, in its rows up to `height`. A
+    /// column whose only formula is `=""` has none: it is how `forge export`
+    /// writes a text of "" (E-EMPTY-TEXT-EXPORTED-AS-NO-CELL), read as
+    /// values; in a column of other formulas, `=""` is one of them.
+    fn first_formula(sheet: &Sheet, col: usize, height: usize) -> Option<String> {
+        let mut formulas = (1..height).filter_map(|row| sheet.formula(row, col));
+        let first = formulas.next()?;
+        (first != "=\"\"" || formulas.any(|f| f != "=\"\"")).then_some(first)
     }
 
     /// The one Forge formula of column `col` (with its table and whether it
@@ -358,6 +368,32 @@ mod tests {
             ColumnValue::Text(vec![String::new(), "x".to_string()])
         );
         assert!(model.tables["t"].row_formulas.is_empty());
+    }
+
+    /// Found by the review: a formula column one of whose rows a user
+    /// blanked with `=""`, here its last, keeps its formulas, as it did
+    /// before `=""` was read as text; only a column with no other formula is
+    /// that text
+    #[test]
+    fn a_formula_column_with_an_empty_text_row_keeps_its_formulas() {
+        let mut book = Workbook::new();
+        let t = sheet(&mut book, "t");
+        t.write_string(0, 0, "n").unwrap();
+        t.write_string(0, 1, "k").unwrap();
+        for row in 1..=2 {
+            t.write_number(row, 0, f64::from(row)).unwrap();
+            let formula = if row == 2 {
+                "=\"\"".to_string()
+            } else {
+                format!("=A{}*2", row + 1)
+            };
+            t.write_formula(row, 1, Formula::new(formula)).unwrap();
+        }
+        let (model, _) = import(book);
+        assert_eq!(
+            model.tables["t"].row_formulas.get("k").map(String::as_str),
+            Some("=IF(ROW() = 1, n * 2, \"\")")
+        );
     }
 
     #[test]

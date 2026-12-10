@@ -582,6 +582,9 @@ g:
                 element(&xml, "C2").as_deref(),
                 Some(r#"<c r="C2" t="str"><f>IF(A2 &gt; 3, "", A2)</f><v></v></c>"#)
             );
+            // the helper finds no cell, and no cell's end
+            assert_eq!(element("", "B2"), None);
+            assert_eq!(element("<c r=\"B2\">", "B2"), None);
             // the other rows as before
             assert_eq!(
                 element(&xml, "B3").as_deref(),
