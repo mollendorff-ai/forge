@@ -900,13 +900,58 @@ jobs:
   # maintainer, 2026-12-08). Measured by the audit lane: about 30 s a
   # mutant against the changed folders' tests, 3 minutes against them all,
   # and every test for a change to a file at the top of src/
-  mutants:
-    name: Mutants on the diff
+  # A diff with many mutants is split into shards that run side by side
+  # (R-MUTANTS-LARGE-DIFF): #722's 78 mutants, at about 2.5 minutes each
+  # against the tests of cli and decision_trees, ran 2h35m in one job and
+  # lost its runner. mutants-plan counts the diff's mutants (cargo mutants
+  # --list, no build: seconds) and asks for one shard per 20, at most 8.
+  mutants-plan:
+    name: Mutants to try
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.kind != 'pages'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: stable
+
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: Count the mutants, and choose the shards
+        id: plan
+        # The merge commit's first parent, as in the changes job: origin/main
+        # holds the pull request once it has merged, and the diff is empty
+        run: |
+          count=$(MUTANTS_COUNT=1 scripts/mutants_on_diff.sh HEAD^1)
+          n=$(( (count + 19) / 20 ))
+          [ "$n" -ge 1 ] || n=1
+          [ "$n" -le 8 ] || n=8
+          echo "$count mutants on the diff: $n shard(s)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count=$count" >>"$GITHUB_OUTPUT"
+          echo "shards=$(seq -s, 0 $((n - 1)) | sed 's/.*/[&]/')" | tee -a "$GITHUB_OUTPUT"
+
+  mutants-shard:
+    name: Mutants, shard ${{ matrix.shard }}
+    needs: mutants-plan
     timeout-minutes: 240
     # cargo-mutants' released binary needs glibc 2.39, which 22.04 lacks
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutants-plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -925,18 +970,36 @@ jobs:
         with:
           tool: cargo-mutants@27.1.0
 
-      - name: Mutants on the diff
-        # The merge commit's first parent, as in the changes job: origin/main
-        # holds the pull request once it has merged, and the diff is empty
+      - name: Mutants on the diff, this shard
+        env:
+          MUTANTS_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: scripts/mutants_on_diff.sh HEAD^1
 
       - name: Keep the mutants' logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mutants-diff
+          name: mutants-diff-${{ matrix.shard }}
           path: target/mutants-diff/
           if-no-files-found: ignore
+
+  # One check of the old name for the pull request: green when every shard
+  # passed, red when one failed, was cancelled or never ran
+  mutants:
+    name: Mutants on the diff
+    needs: [changes, mutants-plan, mutants-shard]
+    if: always() && github.event_name == 'pull_request' && needs.changes.outputs.kind != 'pages'
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every shard passed
+        env:
+          PLAN: ${{ needs.mutants-plan.result }}
+          SHARDS: ${{ needs.mutants-shard.result }}
+          COUNT: ${{ needs.mutants-plan.outputs.count }}
+        run: |
+          echo "$COUNT mutants; plan: $PLAN; shards: $SHARDS"
+          [ "$PLAN" = success ] && [ "$SHARDS" = success ]
 
   update-docs:
     name: Update Generated Docs

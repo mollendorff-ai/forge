@@ -157,6 +157,14 @@ backlog:
     acceptance: "An in-process test of forge audit on a 5.4.0 file with no expect group: the line names format 5.6.0 and forge upgrade; on a 5.6.0 file the line is as now"
     model: "Haiku 5.5, low: a line of text"
 
+  - id: F-VARY-BAND-STEP-MUTANT
+    title: "A test, or a rewrite, for the mutant of is_a_band that no test catches: vary.rs:353:24, < to <="
+    kind: "A test that holds nothing"
+    why: "Found 2026-12-10 by the release lane, in #766's trial of the mutants job on #722's diff (F-TREE-VARY-VALUES). cargo-mutants' 'src/decision_trees/vary.rs:353:24: replace < with <= in is_a_band' survived stage one (the tests of decision_trees::vary and the files #722 changed) and stage two (every test of the crate, 185 s). The line is out.lo - into.past < STEP && ...: no test has a tie that ends exactly one step (1/1000 of the range) after it began, so a band of exactly one step is read the same either way"
+    how: "Decide whether a gap of exactly STEP can occur: lo and past are points of the grid of 1,000 steps, so out.lo - into.past == STEP is a tie that ends at the next point. If it can, the test is a tree whose two choices are tied over one step of the range and no more, with the band's expected figures derived by hand in the test; if the answer must be the same either way, rewrite the comparison so it has no mutant (docs/SESSIONS.md: an equivalent mutant is rewritten, not listed). Until then, a pull request that changes this line fails Mutants on the diff"
+    acceptance: "scripts/mutants_on_diff.sh, with MUTANTS_DIFF a patch that touches vary.rs:353, reports no survivor"
+    model: "Sonnet 5.5, medium: a float comparison on a grid; the test's figures from a hand derivation"
+
 done:
   - id: F-LOGNORMAL-WARNINGS-MUTANTS
     title: "The warnings fields and their printing, measured by mutants"
