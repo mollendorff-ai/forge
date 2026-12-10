@@ -46,6 +46,7 @@ FORGE=../../target/release/forge python3 -I text.py    # 2,823 text cases
 FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number read as text
 FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
 FORGE=../../target/release/forge python3 -I refs.py    # 79 cases of OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS and ADDRESS, each with Excel's figure
+FORGE=../../target/release/forge python3 -I mixedcol.py # 87 cases of row formulas whose rows give different kinds of value (text, TRUE, a date, an error), each with Excel's figure
 FORGE=../../target/release/forge python3 -I native.py  # 124 cases of Forge's own functions, PREV, SCENARIO, LET and LAMBDA, each with its figure derived from the definition
 FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
