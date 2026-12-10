@@ -52,14 +52,8 @@ backlog:
     how: "Add a middle stage between the two: each survivor of stage one against the tests of its file's top folder under src/ (src/cli/commands/shown.rs runs cli, src/excel/exporter/layout.rs runs excel), as stage one does, with --lib and -j 2. Only its survivors reach the whole suite. Check on #761's diff, or the shard 2 mutants above, that the middle stage catches the 10 and that #722's vary.rs:353:24 still reaches stage two and fails the job. Not -j 2 in stage two alone: a timeout counts as caught, so a slow build under contention could pass a real survivor"
     acceptance: "#761's diff (src/types.rs plus files in folders) runs Mutants on the diff in under 30 minutes, measured once in CI; a known survivor still fails the job"
     model: "Sonnet 5.5, medium: a script change with a trial against known survivors"
-
-  - id: R-WINDOWS-INSTALL-UNZIP
-    title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
-    why: "Found 2026-12-10 by the features lane on #765 (head ceae29b2, run 48570728699): the Install workflow's cargo binstall (windows-latest) fails at its step Install cargo-binstall, twice (the run and its one re-run), before anything of the pull request runs. taiki-e/install-action@fe3acb53 says 'this action requires unzip to install cargo-binstall', then 'main.sh: line 219: unzip: command not found', on runner image windows-2025-vs2026, version 20261207. The same job passed on #765's earlier heads the day before, so every pull request that is not pages alone now fails it"
-    how: "Give the step an unzip, or take cargo-binstall another way on Windows: for example a step before it, on Windows only, that puts Git for Windows' usr/bin (which has unzip) or a choco-installed unzip on the PATH; or a newer pin of taiki-e/install-action if it no longer needs unzip there. Check the job on a pull request, on windows-latest, before merging"
-    acceptance: "cargo binstall (windows-latest) passes on a pull request's head on the current windows-latest image"
-    model: "Sonnet 5.5, low: one workflow step, checked by a run"
-    seen: "2026-12-10 by the release lane: on #773 (head c5bb8df9, run 48571533101) the same step failed another way, install-action's 'installation failed due to bash startup failure' (actions/partner-runner-images#169), and passed on its one re-run; the same job passed in v10.0.0-rc.49's Release run (48577732981). The failure may depend on which windows-latest image a job gets"
+    tried: "2026-12-10 (release lane), on a patch of #761's shown.rs:12 and layout.rs:12 lines, which gave stage one's same 11 survivors: the middle stage as the how says (each folder's survivors against that folder's tests, -j 2, --timeout 300) is not worth it. cli:: caught its 6 in 12 minutes (against 3.7 minutes each in stage two: about 2), and excel:: caught none of its 5 (column_types's callers' tests are elsewhere, in cli::commands::excel_io or the export tests), which went on to stage two as before. Shard 2 would still take about 48 minutes. The cost is CPU: cargo test uses every core, so -j 2 gains little, and a folder's tests are most of the suite. The script is not changed; a copy of the trial's is in the session's scratchpad only"
+    next: "The lever is more runners, not a smaller filter: one shard per 10 mutants, up to 16 (ci.yml's mutants-plan and the item's acceptance), so a shard's stage two holds at most about 10 survivors at 3.7 minutes. Measure on #761's diff (78 mutants: 8 shards). A mutant that only another module's tests catch also says the function has no test of its own in its file (AGENTS.md: tests are inline), which is the engine lane's to write when it touches the function"
 
   - id: R-SESSIONS-LIBREOFFICE-TYPED-TEXT
     title: "docs/SESSIONS.md: LibreOffice 26.2 is no judge of Excel's typed-argument rules, and generate.py --work leaves a folder"
@@ -68,6 +62,14 @@ backlog:
     acceptance: "docs/SESSIONS.md holds both lines"
     model: "Sonnet 5.5, low: two lines"
 done:
+  - id: R-WINDOWS-INSTALL-UNZIP
+    title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
+    why: "Found 2026-12-10 by the features lane on #765 (head ceae29b2, run 48570728699): the Install workflow's cargo binstall (windows-latest) fails at its step Install cargo-binstall, twice (the run and its one re-run), before anything of the pull request runs. taiki-e/install-action@fe3acb53 says 'this action requires unzip to install cargo-binstall', then 'main.sh: line 219: unzip: command not found', on runner image windows-2025-vs2026, version 20261207. The same job passed on #765's earlier heads the day before, so every pull request that is not pages alone now fails it"
+    how: "Give the step an unzip, or take cargo-binstall another way on Windows: for example a step before it, on Windows only, that puts Git for Windows' usr/bin (which has unzip) or a choco-installed unzip on the PATH; or a newer pin of taiki-e/install-action if it no longer needs unzip there. Check the job on a pull request, on windows-latest, before merging"
+    acceptance: "cargo binstall (windows-latest) passes on a pull request's head on the current windows-latest image"
+    model: "Sonnet 5.5, low: one workflow step, checked by a run"
+    seen: "2026-12-10 by the release lane: on #773 (head c5bb8df9, run 48571533101) the same step failed another way, install-action's 'installation failed due to bash startup failure' (actions/partner-runner-images#169), and passed on its one re-run; the same job passed in v10.0.0-rc.49's Release run (48577732981). The failure may depend on which windows-latest image a job gets"
+    built: "2026-12-10: #781 (merge a250e4b3). A Windows-only step before Install cargo-binstall runs choco install unzip (unzip 6.0.0). cargo binstall (windows-latest) passed on #781's heads with it, and on the final head; cargo binstall (macos-latest) and brew install (macos-latest) were cancelled once each for want of a runner (E-INSTALL-MACOS-QUEUE) and passed on the next head. Whether the image still lacks unzip without the step was not tried"
   - id: R-RELEASE-MIXED-FORMULA-COLUMN
     title: "A release carrying E-MIXED-FORMULA-COLUMN's wrong-answer fix: =IF(n > 3, \"big\", n) keeps its numbers as numbers"
     kind: "A release"
