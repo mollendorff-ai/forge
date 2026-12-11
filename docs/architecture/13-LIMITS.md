@@ -73,7 +73,7 @@ Two failures are not panics and end the whole process, whichever way in: running
 | Limit | Where it is checked | On `main` at 011be25 |
 | --- | --- | --- |
 | Studio's WebAssembly module at most 3,000,000 bytes gzipped, usable within 3 seconds on 10 Mbps (ADR-070) | the forge-wasm job of `.github/workflows/ci.yml` | 2,319,604 bytes gzipped (7,106,390 unpacked) |
-| `tools/list` of `forge mcp` under 28,000 bytes, so a client that loads every tool into its context pays little; a new field or a longer description is paid for by shorter text elsewhere | `the_tool_list_stays_short` in `src/mcp/server.rs` | 24 tools; the line `forge mcp` wrote was 27,893 bytes |
+| `tools/list` of `forge mcp` under 28,000 bytes, so a client that loads every tool into its context pays little; a new field or a longer description is paid for by shorter text elsewhere | `the_tool_list_stays_short` in `src/mcp/server.rs` | 25 tools; the line `forge mcp` wrote was 28,024 bytes, the tools alone under 28,000 |
 | The skill's body under 500 lines and 20,000 characters, the Agent Skills specification's advice | `MOST_LINES`, `MOST_CHARACTERS` in `validation/repo/src/skill.rs` | 201 lines and 13,797 characters, front matter included |
 
 ## Measured times
