@@ -69,6 +69,14 @@ backlog:
     acceptance: "Two pull requests queued one after the other both merge with no session merging main into either; main's run on each merge commit green; docs/SESSIONS.md says how to queue"
     model: "Sonnet 5.5, medium: workflow triggers, one setting, a page"
 
+  - id: R-RELEASE-ENGINE-SWARM
+    title: "A release carrying the engine swarm's wrong-answer fixes of 2026-12-10 (#774, #775, #780, #788, #789, #778)"
+    kind: "A release"
+    why: "Asked 2026-12-11 by the engine lane's coordinator. Five engine sessions merged fixes of wrong answers given in silence and of valid inputs refused, each with its test of the exact case and its figure from outside Forge: #774 (E-UNARY-PLUS, E-LET-NAME-TAKEN-FOR-A-SCALAR, E-LOGICAL-RANGE-EMPTY-AND-TEXT, E-ISREF-ISFORMULA-ALWAYS-FALSE), #775 (E-RANGE-NAN-TEXT, E-EMPTY-TEXT-EXPORTED-AS-NO-CELL, and COUNTIF(range, \"=\") matching only an empty cell, measured in the maintainer's Excel for iPhone), #780 (E-TYPED-TEXT-NOT-A-NUMBER, E-CHOSEN-RESULT-TYPED), #788 (E-COLUMNS-IGNORES-ITS-ARGUMENT, E-UNIQUE-NUMBER-AND-TEXT, E-FILTER-SORT-BAD-ARGUMENTS), #789 (E-VARIANCE-STATUS-TYPE-WORD) and #778 (E-BREAK-EVEN-ROOT-AT-A-BOUND, E-BREAK-EVEN-SEARCH-FROM-THE-INPUT, E-GOAL-SEEK-ROOT-OF-THE-OTHER-SIGN, E-NEGATIVE-OPTION-VALUES). By docs/STABILITY.md a fix of a wrong answer is released at once; one rc for all of them rather than six. main's run on each merge commit was green"
+    how: "The next rc after 10.0.0-rc.49, by docs/MAINTAINING.md; its CHANGELOG gathers the changelog.d/ fragments of those pull requests. #774 and #775 change behaviour a user can see (AND, OR and XOR of only empty cells and text are #VALUE!; COUNTIF(t, \"*\") and MATCH(\"*\", t, 0) find a cell holding \"\"; =SUM(\"a\", 1) is #VALUE!), each under Changed or Fixed in its fragment"
+    acceptance: "git tag --contains 6af7aa0e names a release; its forge gives =+5 5, =SUM(\"a\", 1) #VALUE!, COUNTIF over [\"\", \"apple\", \"Banana\", \"x\"] with \"=\" 0 and VARIANCE_STATUS(90, 100, \"revenue\") -1"
+    model: "Sonnet 5.5, low: a release by the book"
+
 done:
   - id: R-WINDOWS-INSTALL-UNZIP
     title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
