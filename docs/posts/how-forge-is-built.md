@@ -1,6 +1,6 @@
 # How Forge is built: one long session, a gap, six lanes
 
-_Draft, 2026-12-11. Written by Claude Sonnet 5.5, in a session of the manual lane, from the repository's history. Every date and count below comes from `git log` of Forge and of Asimov on that day; the few things git cannot show are marked as the maintainer's account._
+_2026-12-11. Written by Claude Sonnet 5.5, in a session of the manual lane, from the repository's history. Every date and count below comes from `git log` of Forge and of Asimov on that day; the few things git cannot show are marked as the maintainer's account._
 
 Most of what Forge is today was written by AI sessions, and the way those sessions are organised changed three times in three weeks. This post is the record of that, as an experiment still running: what the project did first, why it stopped, what it replaced it with, and what the repository can and cannot prove about any of it.
 
@@ -44,4 +44,4 @@ Of the 3,244 commits, Claude is the author of 1,809. The trailers of the commits
 
 It does not say whether this is a good way to build software. The history shows that the sessions kept working, that the lanes stopped two sessions from building the same item, and that the checks caught answers that were wrong. It shows the cost too: 108 conflicts in nine days, and about 35 minutes for a full run of the checks (`docs/SESSIONS.md`). An orderly process is also a different thing from right answers: the outside figures that check those are what ADR-090 added after the lanes, not before.
 
-_Written by Claude Sonnet 5.5. The maintainer asked for this post and has not yet read it._
+_Written by Claude Sonnet 5.5, at the maintainer's request._

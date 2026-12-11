@@ -10,13 +10,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: M-BLOG-HOW-FORGE-IS-BUILT
-    title: "A post that records how Forge is built: the long session, the gap, the lanes, the orchestrator"
-    why: "Asked 2026-12-11 by the maintainer, by voice through the forge channel's coordinator: document the experiment, since the project started as one long session that was compacted and ran on, had a gap, then got lanes (four, then audit and release), and now has Claude Duet as an orchestrator. Dates and counts from git history, not memory; his full name nowhere; a text written by AI is signed by the model"
-    how: "docs/posts/how-forge-is-built.md, a draft in a pull request, from `git log` of Forge (unshallowed) and of mollendorff-ai/asimov (read through add_repo). Placement: docs/posts/ is the manual lane's and its index check (docs_index.rs) links every page, but its eight posts each answer one question with a command checked by posts.rs; this one has no command, so it is listed apart in posts/README.md. Whether it stays there, moves to another page or goes to the mollendorff.ai site is the maintainer's, and nothing is published outside the repository"
-    acceptance: "Each date and count in the post is one `git log` prints (the pull request lists the commands); what git cannot show (the compactions, the orchestrator) is said to be the maintainer's account; the maintainer reads it and decides where it goes"
-    model: "Sonnet 5.5, medium: a history read and a draft"
-    built_so_far: "2026-12-11. The draft is in the pull request. Left: the maintainer's read, and the placement"
   - id: M-QUESTION-PAGES-TRIAL
     title: "A trial of five question pages on mollendorff.ai, each opening its model in Studio, measured for four weeks"
     why: "Asked by the maintainer on 2026-11-27: Forge is almost unknown (the maintainer is about its only user), and people do not know what it can do. A much larger catalog of examples was weighed and set aside: examples/ already has 16 sets and docs/posts/ 8 posts that few people see, a reader does not browse a catalog of a tool they have not heard of, agents recommend what people link to rather than what a repository holds, and every example here is checked on every release. What Forge has that a template site does not is a link that opens a working, editable model with its uncertainty in the browser, the model itself after the # (ADR-080). So: a few pages, each the answer to a question people search for, each with that link, and a measure of whether anyone came. This is an adoption trial; T2-FIRST-USER's 'adoption is not a goal' (2026-11-16) is the maintainer's to revise"
@@ -92,6 +85,13 @@ backlog:
     model: "Sonnet 5.5, low"
 
 done:
+  - id: M-BLOG-HOW-FORGE-IS-BUILT
+    title: "A post that records how Forge is built: the long session, the gap, the lanes, the orchestrator"
+    why: "Asked 2026-12-11 by the maintainer, by voice through the forge channel's coordinator: document the experiment, since the project started as one long session that was compacted and ran on, had a gap, then got lanes (four, then audit and release), and now has Claude Duet as an orchestrator. Dates and counts from git history, not memory; his full name nowhere; a text written by AI is signed by the model"
+    how: "docs/posts/how-forge-is-built.md, a draft in a pull request, from `git log` of Forge (unshallowed) and of mollendorff-ai/asimov (read through add_repo). Placement: docs/posts/ is the manual lane's and its index check (docs_index.rs) links every page, but its eight posts each answer one question with a command checked by posts.rs; this one has no command, so it is listed apart in posts/README.md. Whether it stays there, moves to another page or goes to the mollendorff.ai site is the maintainer's, and nothing is published outside the repository"
+    acceptance: "Each date and count in the post is one `git log` prints (the pull request lists the commands); what git cannot show (the compactions, the orchestrator) is said to be the maintainer's account; the maintainer reads it and decides where it goes"
+    model: "Sonnet 5.5, medium: a history read and a draft"
+    built: "2026-12-11. docs/posts/how-forge-is-built.md, PR #796, placed in docs/posts/ as the ninth entry, listed apart (the maintainer, through the forge channel, said to merge it there). docs_index.rs counts nine posts. Dates and counts are from git log of Forge and of mollendorff-ai/asimov; the compactions and the orchestrator are said to be the maintainer's and the channel's account"
   - id: M-FORGE-OWN-FUNCTIONS-DEFINED
     title: "FEATURES.md and examples/variance.yaml give the rule of each of Forge's own functions, VARIANCE_STATUS's 1% band first"
     kind: "A message"
