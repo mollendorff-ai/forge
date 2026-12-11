@@ -69,6 +69,7 @@ backlog:
     acceptance: "Two pull requests queued one after the other both merge with no session merging main into either; main's run on each merge commit green; docs/SESSIONS.md says how to queue"
     model: "Sonnet 5.5, medium: workflow triggers, one setting, a page"
 
+done:
   - id: R-RELEASE-ENGINE-SWARM
     title: "A release carrying the engine swarm's wrong-answer fixes of 2026-12-10 (#774, #775, #780, #788, #789, #778)"
     kind: "A release"
@@ -76,8 +77,7 @@ backlog:
     how: "The next rc after 10.0.0-rc.49, by docs/MAINTAINING.md; its CHANGELOG gathers the changelog.d/ fragments of those pull requests. #774 and #775 change behaviour a user can see (AND, OR and XOR of only empty cells and text are #VALUE!; COUNTIF(t, \"*\") and MATCH(\"*\", t, 0) find a cell holding \"\"; =SUM(\"a\", 1) is #VALUE!), each under Changed or Fixed in its fragment"
     acceptance: "git tag --contains 6af7aa0e names a release; its forge gives =+5 5, =SUM(\"a\", 1) #VALUE!, COUNTIF over [\"\", \"apple\", \"Banana\", \"x\"] with \"=\" 0 and VARIANCE_STATUS(90, 100, \"revenue\") -1"
     model: "Sonnet 5.5, low: a release by the book"
-
-done:
+    built: "2026-12-11: 10.0.0-rc.50 (#793, merge 7120c8c3). git tag --contains 6af7aa0e names v10.0.0-rc.50; its released forge (x86_64 Linux musl archive, checked against checksums.txt) gives =+5 5, =SUM(\"a\", 1) #VALUE!, COUNTIF over [\"\", \"apple\", \"Banana\", \"x\"] with \"=\" 0 and VARIANCE_STATUS(90, 100, \"revenue\") -1. Release run 48808842764: Build aarch64-apple-darwin and brew install (macos-latest) each got no runner once (E-INSTALL-MACOS-QUEUE) and passed on their one re-run; every other job passed. The page has the five archives, checksums.txt, forge.cdx.json, forge.intoto.jsonl and six .sigstore bundles; crates.io and Formula/forge.rb name 10.0.0-rc.50. It also carries #765 (MC.Exponential) and #791 (forge elasticity). No session was running, so no hold or released note was sent. The risks register's rows were re-dated, not re-read for text: some (SUM(1, \"x\"), UNIQUE, SORT) describe behaviour the swarm fixed, for the engine lane"
   - id: R-WINDOWS-INSTALL-UNZIP
     title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
     why: "Found 2026-12-10 by the features lane on #765 (head ceae29b2, run 48570728699): the Install workflow's cargo binstall (windows-latest) fails at its step Install cargo-binstall, twice (the run and its one re-run), before anything of the pull request runs. taiki-e/install-action@fe3acb53 says 'this action requires unzip to install cargo-binstall', then 'main.sh: line 219: unzip: command not found', on runner image windows-2025-vs2026, version 20261207. The same job passed on #765's earlier heads the day before, so every pull request that is not pages alone now fails it"
