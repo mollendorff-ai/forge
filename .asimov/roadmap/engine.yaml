@@ -488,6 +488,13 @@ backlog:
     how: "COUNTUNIQUE compares a number and a text as different values, as UNIQUE does"
     acceptance: "A unit test inline in array/unique.rs asserting COUNTUNIQUE({1;\"1\"}) 2, its figure from Excel's ROWS(UNIQUE({1;\"1\"})), written first and seen to fail"
     model: "Sonnet 5.5, low"
+  - id: E-ELASTICITY-SPECS
+    title: "The R comparison runs its three elasticity specs against forge elasticity"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): forge elasticity exists, and validation/r/tests/analytics/sensitivity.yaml holds three specs of analysis_type elasticity (elasticity_rankings, elasticity_unit, elasticity_cobb_douglas) that no runner reads. The command's unit tests hold their figures by hand and from Python, not R's"
+    how: "A runner in validation/r (the engine lane's path) that writes each spec's model (a linear one: price, volume, fixed_cost; a multiplicative one: x, or labor and capital), runs forge elasticity --format json (or the forge_elasticity tool) and compares each input's elasticity and rank to r_expected within the spec's tolerance of 0.01; VALIDATION.md's counts and the R README rise with it"
+    acceptance: "The three specs run and pass against R 4.3.3 in CI; validation/repo's function_cases still agrees with the counts"
+    model: "Sonnet 5.5, medium"
+
 done:
   - id: E-BREAK-EVEN-ROOT-AT-A-BOUND
     title: "forge break-even and goal-seek find a root that lies on --min, rather than answering the other bound"

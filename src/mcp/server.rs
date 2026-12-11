@@ -14,6 +14,7 @@ use rmcp::service::{MaybeSendFuture, RequestContext};
 use rmcp::{tool_handler, ErrorData, RoleServer, ServerHandler};
 
 mod analysis_tools;
+mod elasticity_tool;
 mod model_tools;
 mod reference_tools;
 mod uncertainty_tools;
@@ -37,6 +38,7 @@ impl ForgeMcpServer {
         Self {
             tool_router: Self::model_tools()
                 + Self::analysis_tools()
+                + Self::elasticity_tool()
                 + Self::uncertainty_tools()
                 + Self::reference_tools(),
             root: None,
@@ -99,6 +101,7 @@ impl ForgeMcpServer {
             "forge_variance" => self.variance(args(a)?),
             "forge_compare" => self.compare(args(a)?),
             "forge_scenarios" => self.scenarios(args(a)?),
+            "forge_elasticity" => self.elasticity(args(a)?),
             "forge_tornado" => self.tornado(args(a)?),
             "forge_game" => self.game(args(a)?),
             "forge_insights" => self.insights(args(a)?),
@@ -149,7 +152,7 @@ pub fn stopped(what: &str, panic: Box<dyn std::any::Any + Send>) -> String {
 }
 
 /// What the server tells the agent it serves.
-const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Model every part of the question: an input given as a range or as chances is an MC. distribution for simulate, never its likely value; a rival who answers your move is a game; a choice, then chance, then another choice is a decision tree, and the chance at which the choice changes is decision-tree with vary. Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. Forge does the arithmetic; never calculate a result yourself and type it in. In an answer, write each number as a link to its result, [?](model.yaml#name), and let forge_calculate (markdown) fill it in. 24 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare. Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 205 Excel-compatible functions. All tools return structured JSON. A first model: read forge_examples name=reference (a short model for each kind of question, with the command that answers it) and forge_schema summary=true, then start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
+const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Model every part of the question: an input given as a range or as chances is an MC. distribution for simulate, never its likely value; a rival who answers your move is a game; a choice, then chance, then another choice is a decision tree, and the chance at which the choice changes is decision-tree with vary. Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. Forge does the arithmetic; never calculate a result yourself and type it in. In an answer, write each number as a link to its result, [?](model.yaml#name), and let forge_calculate (markdown) fill it in. 25 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare, elasticity (which input moves the output most per 1%). Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 205 Excel-compatible functions. All tools return structured JSON. A first model: read forge_examples name=reference (a short model for each kind of question, with the command that answers it) and forge_schema summary=true, then start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ForgeMcpServer {
@@ -344,7 +347,7 @@ scalars:
         let server = ForgeMcpServer::new();
         let tools = server.tool_router.list_all();
         let count = tools.len();
-        assert_eq!(count, 24, "Expected 24 tools, got {count}");
+        assert_eq!(count, 25, "Expected 25 tools, got {count}");
     }
 
     /// The list every client reads at the start of a session (T3-MCP-TOKENS):

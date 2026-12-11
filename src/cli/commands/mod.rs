@@ -68,7 +68,9 @@ mod watch;
 pub mod write_up;
 
 // Re-exports
-pub use analysis::{break_even, goal_seek, sensitivity, sensitivity_in_format, variance};
+pub use analysis::{
+    break_even, elasticity, goal_seek, sensitivity, sensitivity_in_format, variance,
+};
 pub use audit::audit;
 pub use compare::{compare, comparison_json, render_comparison, terminal_width};
 #[cfg(feature = "cli")]
@@ -97,7 +99,9 @@ pub use validate::{validate, validate_core, validate_core_with};
 pub use watch::watch;
 
 // Core function re-exports (return structured results, no printing)
-pub use analysis::{goal_seek_core, pct_is_meaningful, sensitivity_core, variance_core};
+pub use analysis::{
+    elasticity_core, goal_seek_core, pct_is_meaningful, sensitivity_core, variance_core,
+};
 pub use audit::audit_core;
 pub use compare::compare_core;
 pub use examples::examples_core;

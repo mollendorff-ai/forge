@@ -18,6 +18,7 @@
 //! - `forge_break_even` - Find where output = 0
 //! - `forge_variance` - Budget vs actual analysis
 //! - `forge_compare` - Multi-scenario comparison
+//! - `forge_elasticity` - Rank the inputs by % moved in an output per 1%
 //!
 //! ### Analysis Engines
 //! - `forge_simulate` - Monte Carlo simulation
@@ -316,7 +317,7 @@ mod tests {
 
     /// The server lists its tools at once (`ForgeMcpServer::list_tools`,
     /// written as `#[tool_handler]` writes it, as a future that is ready): the
-    /// 24 tools to a client of an initialized session, and from protocol
+    /// 25 tools to a client of an initialized session, and from protocol
     /// 2026-07-28, named in a request's `_meta`, the same tools with leave to
     /// keep the list (`ttlMs` 0, `cacheScope` public, `resultType` complete).
     /// The answers are byte for byte those rmcp's generated `list_tools` gave.
@@ -343,7 +344,7 @@ mod tests {
                 .map(|tool| tool["name"].as_str().unwrap().to_string())
                 .collect()
         };
-        assert_eq!(names(&initialized).len(), 24);
+        assert_eq!(names(&initialized).len(), 25);
         assert_eq!(initialized["tools"], per_request["tools"]);
         let fields = |result: &serde_json::Value| -> Vec<String> {
             result.as_object().unwrap().keys().cloned().collect()
@@ -368,7 +369,7 @@ mod tests {
         // The answer to 7 comes first, and is passed over
         let answer: serde_json::Value = serde_json::from_str(&session.answer(8)).unwrap();
         assert_eq!(answer["id"], 8);
-        assert_eq!(answer["result"]["tools"].as_array().map(Vec::len), Some(24));
+        assert_eq!(answer["result"]["tools"].as_array().map(Vec::len), Some(25));
     }
 
     mod root {

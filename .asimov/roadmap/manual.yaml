@@ -77,6 +77,13 @@ backlog:
     how: "In that bullet: the signature [threshold, \"cost\" or \"revenue\"]; \"revenue\", in any case, is the default written out (over budget is favorable); other text is #VALUE!; TRUE and \"0.5\" are read as 1 and 0.5"
     acceptance: "The bullet says so, and its table of cases holds =VARIANCE_STATUS(90, 100, \"revenue\") -1 and =VARIANCE_STATUS(110, 100, \"revenue\") 1"
     model: "Haiku 5.5, low: one bullet"
+  - id: M-ELASTICITY-DOCS
+    title: "The guide, FEATURES.md, the skill and EXAMPLES.md say when to run forge elasticity, and how it differs from forge tornado"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): forge elasticity, the MCP tool forge_elasticity and POST /api/v1/elasticity exist, with --help and docs/cli/README.md and docs/MCP.md's tool section written by the features lane. No guide page, no row in FEATURES.md's table of commands and no line in the skill says which question it answers"
+    how: "A section in the guide beside the tornado's (which input matters most per 1% of it, in one unit-free ranking, with no range to choose; tornado answers how far the output swings over a range you give); a row in FEATURES.md; the skill's list of analyses; a run block that validation/repo executes (the bagel's year.profit, or a model of the page's own). A page names only what the newest release has: say it needs the next release until one has it"
+    acceptance: "The pages say it; validation/repo passes with the run block"
+    model: "Sonnet 5.5, low"
+
 done:
   - id: M-FORGE-OWN-FUNCTIONS-DEFINED
     title: "FEATURES.md and examples/variance.yaml give the rule of each of Forge's own functions, VARIANCE_STATUS's 1% band first"

@@ -1,6 +1,6 @@
 # Forge MCP Integration Guide
 
-Forge implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) over stdin/stdout using JSON-RPC 2.0. This gives AI agents structured access to all 24 Forge tools.
+Forge implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) over stdin/stdout using JSON-RPC 2.0. This gives AI agents structured access to all 25 Forge tools.
 
 Forge uses [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the Model Context Protocol project's official Rust SDK) for protocol handling. Tool definitions use typed request structs with automatic JSON schema generation. Additional transports (SSE, WebSocket) are planned for a future release.
 
@@ -46,7 +46,7 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | forge mcp
 ```
 
-The first line it prints is the answer to `initialize`, with the protocol version it speaks and its `instructions`; the second lists the 24 tools.
+The first line it prints is the answer to `initialize`, with the protocol version it speaks and its `instructions`; the second lists the 25 tools.
 
 A system that does not speak MCP can reach every tool over HTTP: `forge serve` serves each one at `POST /api/v1/<name>` (`forge_goal_seek` at `/api/v1/goal-seek`), with the same arguments and answers, and describes them in an OpenAPI document ([FEATURES.md](FEATURES.md#http-rest-api-server)).
 
@@ -110,12 +110,12 @@ When calling `forge_calculate` with `content` and `dry_run: false`, the server c
 
 The response will contain both the calculation results and a `calculated_content` field with the updated YAML.
 
-## Available Tools (24)
+## Available Tools (25)
 
 | Category | Count | Tools |
 |----------|-------|-------|
 | **Core** | 6 | validate, calculate, edit, audit, export, import |
-| **Analysis** | 5 | sensitivity, goal_seek, break_even, variance, compare |
+| **Analysis** | 6 | sensitivity, goal_seek, break_even, variance, compare, elasticity |
 | **Engines** | 9 | simulate, scenarios, decision_tree, real_options, tornado, bootstrap, bayesian, game, insights |
 | **Discovery** | 4 | schema, functions, templates, examples |
 
@@ -342,6 +342,24 @@ Compare calculation results across multiple scenarios side-by-side.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_compare","arguments":{"file_path":"/path/to/model.yaml","scenarios":["base","optimistic"]}}}
+```
+
+#### `forge_elasticity`
+
+Rank the inputs an output reads by elasticity: the percent the output moves for 1% more of each input, at the file's values (ADR-091). It needs no ranges.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `file_path` | string | no* | Model path |
+| `content` | string | no* | Raw YAML model content (alternative to `file_path`) |
+| `includes` | object | no | Inline include content as namespace-to-YAML map |
+| `output_var` | string | yes | The output to rank the inputs of |
+| `plan` | boolean | no | Calculate MC.* inputs at plan, as `forge_calculate` does |
+
+*One of `file_path` or `content` is required.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_elasticity","arguments":{"file_path":"/path/to/model.yaml","output_var":"profit"}}}
 ```
 
 ### Engine Tools

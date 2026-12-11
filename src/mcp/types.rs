@@ -11,26 +11,26 @@ use serde::Deserialize;
 /// Parameters for the `forge_validate` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ValidateRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// A write-up (Markdown) to check or fill in
     pub markdown: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
 }
 
 /// Parameters for the `forge_calculate` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CalculateRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// A write-up (Markdown) to check or fill in
     pub markdown: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Whether to perform a dry run (don't update file)
     #[serde(default)]
@@ -45,11 +45,11 @@ pub struct CalculateRequest {
 /// Parameters for the `forge_edit` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct EditRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// The changes, made in turn; none is made unless all can be
     pub changes: Vec<crate::edit::Change>,
@@ -61,15 +61,15 @@ pub struct EditRequest {
 /// Parameters for the `forge_audit` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct AuditRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Name of the variable to audit
     pub variable: String,
-    /// MC.* inputs at plan, as `forge_calculate`'s `plan`
+    /// At plan, as `forge_calculate`'s `plan`
     #[serde(default)]
     pub plan: bool,
 }
@@ -77,11 +77,11 @@ pub struct AuditRequest {
 /// Parameters for the `forge_export` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ExportRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub yaml_path: Option<String>,
     /// Raw YAML content (alternative to `yaml_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Path for the output Excel file. If omitted, the Excel workbook is returned
     /// inline as a base64-encoded string in the `excel_base64` response field.
@@ -100,11 +100,11 @@ pub struct ImportRequest {
 /// Parameters for the `forge_sensitivity` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct SensitivityRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Name of the input variable to vary
     pub vary: String,
@@ -116,7 +116,7 @@ pub struct SensitivityRequest {
     pub vary2: Option<String>,
     /// Optional range for second variable
     pub range2: Option<String>,
-    /// MC.* inputs at plan, as `forge_calculate`'s `plan`
+    /// At plan, as `forge_calculate`'s `plan`
     #[serde(default)]
     pub plan: bool,
 }
@@ -124,11 +124,11 @@ pub struct SensitivityRequest {
 /// Parameters for the `forge_goal_seek` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct GoalSeekRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Name of the target output variable
     pub target: String,
@@ -143,7 +143,7 @@ pub struct GoalSeekRequest {
     /// How close the output must get to the target value
     #[serde(default = "default_tolerance")]
     pub tolerance: f64,
-    /// MC.* inputs at plan, as `forge_calculate`'s `plan`
+    /// At plan, as `forge_calculate`'s `plan`
     #[serde(default)]
     pub plan: bool,
 }
@@ -155,11 +155,11 @@ const fn default_tolerance() -> f64 {
 /// Parameters for the `forge_break_even` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BreakEvenRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Name of the output variable to find zero crossing
     pub output: String,
@@ -169,7 +169,7 @@ pub struct BreakEvenRequest {
     pub min: Option<f64>,
     /// Optional maximum bound for search
     pub max: Option<f64>,
-    /// MC.* inputs at plan, as `forge_calculate`'s `plan`
+    /// At plan, as `forge_calculate`'s `plan`
     #[serde(default)]
     pub plan: bool,
 }
@@ -194,15 +194,15 @@ pub struct VarianceRequest {
 /// Parameters for the `forge_compare` tool.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CompareRequest {
-    /// Path to the YAML model (or `content`)
+    /// Model path (or `content`)
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// List of scenario names to compare
     pub scenarios: Vec<String>,
-    /// MC.* inputs at plan, as `forge_calculate`'s `plan`
+    /// At plan, as `forge_calculate`'s `plan`
     #[serde(default)]
     pub plan: bool,
 }
@@ -214,7 +214,7 @@ pub struct SimulateRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Number of simulation iterations (default: from YAML config or 10000)
     pub iterations: Option<usize>,
@@ -246,11 +246,11 @@ pub struct ScenariosRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Optional: run only this named scenario
     pub scenario_filter: Option<String>,
-    /// MC.* inputs at plan, as `forge_calculate`'s `plan`
+    /// At plan, as `forge_calculate`'s `plan`
     #[serde(default)]
     pub plan: bool,
 }
@@ -262,7 +262,7 @@ pub struct DecisionTreeRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// `node.branch` of a chance node
     pub vary: Option<String>,
@@ -275,8 +275,24 @@ pub struct RealOptionsRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
+}
+
+/// Parameters for the `forge_elasticity` tool.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ElasticityRequest {
+    /// Path to the model, or `content`
+    pub file_path: Option<String>,
+    /// YAML text (instead of `file_path`)
+    pub content: Option<String>,
+    /// Included files by namespace (with `content`)
+    pub includes: Option<HashMap<String, String>>,
+    /// The output to rank the inputs of
+    pub output_var: String,
+    /// At plan, as `forge_calculate`'s `plan`
+    #[serde(default)]
+    pub plan: bool,
 }
 
 /// Parameters for the `forge_tornado` tool.
@@ -286,11 +302,11 @@ pub struct TornadoRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Optional: override the output variable to analyze
     pub output_var: Option<String>,
-    /// MC.* inputs at plan, as `forge_calculate`'s `plan`
+    /// At plan, as `forge_calculate`'s `plan`
     #[serde(default)]
     pub plan: bool,
 }
@@ -302,7 +318,7 @@ pub struct GameRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Only this game
     pub game: Option<String>,
@@ -331,7 +347,7 @@ pub struct BootstrapRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Override number of bootstrap iterations
     pub iterations: Option<usize>,
@@ -348,7 +364,7 @@ pub struct BayesianRequest {
     pub file_path: Option<String>,
     /// YAML text (instead of `file_path`)
     pub content: Option<String>,
-    /// Included files by namespace, nested too (with `content`)
+    /// Included files by namespace (with `content`)
     pub includes: Option<HashMap<String, String>>,
     /// Optional: specific variable to query (omit for all nodes)
     pub query_var: Option<String>,

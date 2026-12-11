@@ -38,7 +38,7 @@ sequenceDiagram
     Agent->>Rel: install.sh: the latest release and checksums.txt
     Rel-->>Agent: forge in ~/.local/bin, checked
     Agent->>MCP: start forge mcp, list the tools
-    MCP-->>Agent: 24 tools, and instructions that say when
+    MCP-->>Agent: 25 tools, and instructions that say when
     Person->>Agent: a question that rests on figures
     Agent->>MCP: forge_examples name=reference, forge_schema summary
     MCP-->>Agent: a model of each kind, the format's keys

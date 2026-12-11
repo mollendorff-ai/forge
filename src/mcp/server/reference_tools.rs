@@ -28,7 +28,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_functions",
-        description = "List all 205 supported Excel-compatible functions with descriptions and syntax. Organized by category (Financial, Statistical, Math, Lookup, etc.)."
+        description = "List the 205 Excel-compatible functions, by category, with syntax."
     )]
     pub(super) fn functions(Parameters(_req): Parameters<FunctionsRequest>) -> String {
         to_json(&functions_core())
@@ -36,7 +36,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_templates",
-        description = "The blocks forge_edit's insert adds: a game of two players, a game of many players alike, a tournament, a population whose strategies spread. Without a name, lists them; with one, its YAML. Each is valid in format 5.5.0 or later (insert raises an earlier model to it). Insert with forge_edit: {op: insert, path: <template>, new_name: <the game's name>}."
+        description = "The blocks forge_edit's insert adds: a game of two players, a game of many players alike, a tournament, a population whose strategies spread. Without a name, lists them; with one, its YAML. Each needs format 5.5.0 or later (insert raises an earlier model). Insert with forge_edit: {op: insert, path: <template>, new_name: <the game's name>}."
     )]
     pub(super) fn templates(
         Parameters(req): Parameters<TemplatesRequest>,
@@ -48,7 +48,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_examples",
-        description = "Runnable YAML examples of every Forge capability: no name lists them, a name gives its YAML. `reference`: a short model of each kind of question, to read before a first model; `starter`: a first model."
+        description = "Runnable YAML examples: no name lists them, a name gives its YAML. `reference`: a short model of each kind of question, to read before a first model; `starter`: a first model."
     )]
     pub(super) fn examples(Parameters(req): Parameters<ExamplesRequest>) -> Result<String, String> {
         examples_core(req.name.as_deref())
