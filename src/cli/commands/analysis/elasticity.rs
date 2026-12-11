@@ -181,10 +181,19 @@ pub fn elasticity(
         result.output.bright_blue(),
         display_number(result.output_value).bold()
     );
-    outln!(
-        c,
-        "   1% more of an input moves the output by this many percent:"
-    );
+    if result.rows.is_empty() {
+        outln!(
+            c,
+            "   {}",
+            "No input to rank: the output is a value itself, or a formula that reads no input"
+                .yellow()
+        );
+    } else {
+        outln!(
+            c,
+            "   1% more of an input moves the output by this many percent:"
+        );
+    }
     outln!(c);
     let width = result
         .rows
@@ -463,6 +472,22 @@ mod tests {
         assert!(text.contains("Elasticity complete"), "{text}");
     }
 
+    /// Blind cases 28 and 29 (an output that is an input, one that reads none)
+    /// are questions of the agent's; the answer given is a line that says so,
+    /// the exit code 0, and no row.
+    #[test]
+    fn an_output_that_reads_no_input_says_so() {
+        let (_dir, path) = model("a: {value: 3}\ny: {formula: \"=7\"}\n");
+        for output in ["y", "a"] {
+            let ran = forge(&["elasticity", &path, "--output", output]);
+            assert!(ran.success(), "{}", ran.both());
+            let text = ran.printed();
+            assert!(text.contains("No input to rank"), "{text}");
+            assert!(!text.contains("moves the output"), "{text}");
+        }
+        assert!(core(&path, "y").rows.is_empty());
+    }
+
     #[test]
     fn the_command_prints_json_that_leaves_out_what_is_not_there() {
         let (_dir, path) = model(WITH_ZERO);
@@ -492,6 +517,200 @@ mod tests {
             let ran = forge(&["elasticity", &path, "--output", "nope", "--format", format]);
             assert!(!ran.success(), "{format}");
             assert!(ran.both().contains("nope"), "{}", ran.both());
+        }
+    }
+}
+
+#[cfg(test)]
+mod blind_cases {
+    //! The blind cases of ADR-090: a fresh Opus agent, given only the roadmap
+    //! item, ADR-091's decision and `forge elasticity --help`, and never the
+    //! code, wrote each model and its figure, the central difference
+    //! `(Y(1.01 x) - Y(0.99 x)) / (0.02 Y)` worked by hand and checked with a
+    //! script of its own (`fractions.Fraction` for the rational ones). The
+    //! figures are as it wrote them, to 6 significant digits, so each is held
+    //! to 5e-6 relative (half a unit of its sixth digit; the agent's own 1e-6
+    //! is tighter than the rounding of the figures it wrote: case 5's
+    //! 3.33333 is 3.3333333) unless a case says otherwise; a tie lists its
+    //! names in order (the agent asked only for a stable order).
+
+    use super::elasticity_core;
+    use std::path::Path;
+
+    /// A case: the model, the output, and each input of the ranking in order
+    /// with its elasticity (`None` for none), and the relative tolerance.
+    struct Case {
+        name: &'static str,
+        model: &'static str,
+        output: &'static str,
+        rows: &'static [(&'static str, Option<f64>)],
+        tolerance: f64,
+    }
+
+    const fn case(
+        name: &'static str,
+        model: &'static str,
+        output: &'static str,
+        rows: &'static [(&'static str, Option<f64>)],
+    ) -> Case {
+        Case {
+            name,
+            model,
+            output,
+            rows,
+            tolerance: 5e-6,
+        }
+    }
+
+    const CASES: [Case; 24] = [
+        // 1. Product of two inputs: Y linear in each, E = price * volume / Y = 1
+        case("1 product", "_forge_version: \"5.4.0\"\nprice: {value: 100}\nvolume: {value: 1000}\nrevenue: {formula: \"=price * volume\"}\n", "revenue", &[("price", Some(1.0)), ("volume", Some(1.0))]),
+        // 2. One input only: 3 * 5 / 15
+        case("2 one input", "_forge_version: \"5.4.0\"\nx: {value: 5}\ny: {formula: \"=3 * x\"}\n", "y", &[("x", Some(1.0))]),
+        // 3. A constant in the output: 2 * 5 / 20
+        case("3 affine", "_forge_version: \"5.4.0\"\nx: {value: 5}\ny: {formula: \"=2 * x + 10\"}\n", "y", &[("x", Some(0.5))]),
+        // 4. A sum: 30 / 100 and 70 / 100
+        case("4 sum", "_forge_version: \"5.4.0\"\na: {value: 30}\nb: {value: 70}\ntotal: {formula: \"=a + b\"}\n", "total", &[("b", Some(0.7)), ("a", Some(0.3))]),
+        // 5. Profit 3000: 10 * 1000 / 3000, -6 * 1000 / 3000, (10 - 6) * 1000 / 3000, -1000 / 3000, by size
+        case("5 profit", "_forge_version: \"5.4.0\"\nprice: {value: 10}\nvolume: {value: 1000}\nunit_cost: {value: 6}\nfixed: {value: 1000}\nprofit: {formula: \"=price * volume - unit_cost * volume - fixed\"}\n", "profit", &[("price", Some(3.33333)), ("unit_cost", Some(-2.0)), ("volume", Some(1.33333)), ("fixed", Some(-0.333_333))]),
+        // 6. A square: (9.1809 - 8.8209) / 0.18 = 2
+        case("6 square", "_forge_version: \"5.4.0\"\nx: {value: 3}\ny: {formula: \"=x ^ 2\"}\n", "y", &[("x", Some(2.0))]),
+        // 7. A cube: (8.242408 - 7.762392) / 0.16 = 3.0001, the derivative's 3 is 1e-4 off
+        case("7 cube", "_forge_version: \"5.4.0\"\nx: {value: 2}\ny: {formula: \"=x ^ 3\"}\n", "y", &[("x", Some(3.0001))]),
+        // 8. A square root: Python's (sqrt(16.16) - sqrt(15.84)) / 0.08
+        case("8 square root", "_forge_version: \"5.4.0\"\nx: {value: 16}\ny: {formula: \"=SQRT(x)\"}\n", "y", &[("x", Some(0.500_006))]),
+        // 9. Cobb-Douglas: the ADR's 0.700005, and Python's 0.300006
+        case("9 cobb-douglas", "_forge_version: \"5.4.0\"\nL: {value: 100}\nK: {value: 50}\nQ: {formula: \"=L ^ 0.7 * K ^ 0.3\"}\n", "Q", &[("L", Some(0.700_005)), ("K", Some(0.300_006))]),
+        // 10. A ratio: a is linear; (1/1.01 - 1/0.99) / 0.02 = -1.0001 for b
+        case("10 ratio", "_forge_version: \"5.4.0\"\na: {value: 10}\nb: {value: 4}\nr: {formula: \"=a / b\"}\n", "r", &[("b", Some(-1.0001)), ("a", Some(1.0))]),
+        // 11. An inverse square: -0.04 / (0.99980001 * 0.02)
+        case("11 inverse square", "_forge_version: \"5.4.0\"\nx: {value: 2}\ny: {formula: \"=1 / x ^ 2\"}\n", "y", &[("x", Some(-2.0004))]),
+        // 12. A negative input: ((-5.05 * 4) - (-4.95 * 4)) / (0.02 * -20) = 1
+        case("12 negative input", "_forge_version: \"5.4.0\"\na: {value: -5}\nb: {value: 4}\ny: {formula: \"=a * b\"}\n", "y", &[("a", Some(1.0)), ("b", Some(1.0))]),
+        // 13. A negative input under an even power: 0.36 / 0.18
+        case("13 negative square", "_forge_version: \"5.4.0\"\nx: {value: -3}\ny: {formula: \"=x ^ 2\"}\n", "y", &[("x", Some(2.0))]),
+        // 14. A negative output: 40 / -60 and -100 / -60
+        case("14 negative output", "_forge_version: \"5.4.0\"\na: {value: 40}\nb: {value: 100}\ny: {formula: \"=a - b\"}\n", "y", &[("b", Some(1.66667)), ("a", Some(-0.666_667))]),
+        // 15. An input the output does not read is not listed
+        case("15 unread input", "_forge_version: \"5.4.0\"\nprice: {value: 100}\nvolume: {value: 1000}\nheadcount: {value: 12}\nrevenue: {formula: \"=price * volume\"}\nstaff_cost: {formula: \"=headcount * 50000\"}\n", "revenue", &[("price", Some(1.0)), ("volume", Some(1.0))]),
+        // 16. A chain of formulas, no formula an input: Y = 1000 (1 - t), -1000 * 0.25 / 750
+        case("16 chain", "_forge_version: \"5.4.0\"\np: {value: 20}\nq: {value: 50}\nt: {value: 0.25}\nrate_fixed: {formula: \"=0.1\"}\ngross: {formula: \"=p * q\"}\nnet: {formula: \"=gross * (1 - t)\"}\nafter_fee: {formula: \"=net * (1 - rate_fixed) / 0.9\"}\n", "after_fee", &[("p", Some(1.0)), ("q", Some(1.0)), ("t", Some(-0.333_333))]),
+        // 17. An input at 0 has none and is last; Y does not move with b while a is 0
+        case("17 input at zero", "_forge_version: \"5.4.0\"\na: {value: 0}\nb: {value: 5}\nc: {value: 10}\ny: {formula: \"=a * b + c\"}\n", "y", &[("c", Some(1.0)), ("b", Some(0.0)), ("a", None)]),
+        // 18. An output at 0: none for each input
+        case("18 output at zero", "_forge_version: \"5.4.0\"\na: {value: 5}\nb: {value: 5}\ny: {formula: \"=a - b\"}\n", "y", &[("a", None), ("b", None)]),
+        // 19. An output that does not move: (7 - 7) / 0.14
+        case("19 constant output", "_forge_version: \"5.4.0\"\na: {value: 3}\ny: {formula: \"=a * 0 + 7\"}\n", "y", &[("a", Some(0.0))]),
+        // 20. A tie
+        case("20 tie", "_forge_version: \"5.4.0\"\nb: {value: 3}\na: {value: 2}\ny: {formula: \"=a * b\"}\n", "y", &[("a", Some(1.0)), ("b", Some(1.0))]),
+        // 21. A kink: MAX(10.1, 10) - MAX(9.9, 10) = 0.1, over 0.2
+        case("21 kink", "_forge_version: \"5.4.0\"\na: {value: 10}\nb: {value: 10}\ny: {formula: \"=MAX(a, b)\"}\n", "y", &[("a", Some(0.5)), ("b", Some(0.5))]),
+        // 22. A very small input is not an input at 0: 1e-9 / 1.000000001
+        case("22 very small input", "_forge_version: \"5.4.0\"\na: {value: 0.000000001}\nb: {value: 1}\ny: {formula: \"=a + b\"}\n", "y", &[("b", Some(1.0)), ("a", Some(1e-9))]),
+        // 24. A single very large input: 2 * 1.01e300 is finite
+        case("24 very large input", "_forge_version: \"5.4.0\"\nx: {value: 1e300}\ny: {formula: \"=2 * x\"}\n", "y", &[("x", Some(1.0))]),
+        // 25. Compound growth: p linear, Python's central differences for n and g
+        case("25 compound growth", "_forge_version: \"5.4.0\"\np: {value: 1000}\ng: {value: 0.05}\nn: {value: 10}\nfv: {formula: \"=p * (1 + g) ^ n\"}\n", "fv", &[("p", Some(1.0)), ("n", Some(0.487_904)), ("g", Some(0.476_192))]),
+    ];
+
+    /// 23, a very large input and one far smaller: the difference of two numbers
+    /// near 1e9 loses about 7 digits in a double, so the agent held it to 1e-4.
+    const LARGE_AND_SMALL: Case = Case {
+        name: "23 large and small",
+        model: "_forge_version: \"5.4.0\"\na: {value: 1000000000}\nb: {value: 1}\ny: {formula: \"=a + b\"}\n",
+        output: "y",
+        rows: &[("a", Some(1.0)), ("b", Some(1e-9))],
+        tolerance: 1e-4,
+    };
+
+    /// 26, the first R spec's shape: a 0.666672, c 0.666672 and b -0.333351
+    /// (the derivative's -1/3 is 1.7e-5 off)
+    const R_SHAPE: Case = case(
+        "26 first R spec",
+        "_forge_version: \"5.4.0\"\na: {value: 8}\nb: {value: 27}\nc: {value: 8}\ny: {formula: \"=a ^ (2/3) * c ^ (2/3) / b ^ (1/3)\"}\n",
+        "y",
+        &[("a", Some(0.666_672)), ("c", Some(0.666_672)), ("b", Some(-0.333_351))],
+    );
+
+    fn run(case: &Case) -> Vec<(String, Option<f64>)> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(&path, case.model).unwrap();
+        let result = elasticity_core(Path::new(&path), case.output, false).expect(case.name);
+        result
+            .rows
+            .into_iter()
+            .map(|r| (r.input, r.elasticity))
+            .collect()
+    }
+
+    fn assert_case(case: &Case) {
+        let got = run(case);
+        let names: Vec<&str> = got.iter().map(|(n, _)| n.as_str()).collect();
+        let want_names: Vec<&str> = case.rows.iter().map(|(n, _)| *n).collect();
+        assert_eq!(names, want_names, "{}: {got:?}", case.name);
+        for ((name, got), (_, want)) in got.iter().zip(case.rows) {
+            match (got, want) {
+                (None, None) => {},
+                (Some(got), Some(want)) => {
+                    let off = (got - want).abs();
+                    assert!(
+                        off <= case.tolerance * want.abs().max(1e-300) || off < 1e-12,
+                        "{} {name}: {got} against {want}",
+                        case.name
+                    );
+                },
+                _ => panic!("{} {name}: {got:?} against {want:?}", case.name),
+            }
+        }
+    }
+
+    #[test]
+    fn the_agents_cases_give_its_figures_in_its_order() {
+        for case in &CASES {
+            assert_case(case);
+        }
+        assert_case(&R_SHAPE);
+        assert_case(&LARGE_AND_SMALL);
+    }
+
+    fn refused(model: &str, output: &str, plan: bool) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(&path, model).unwrap();
+        elasticity_core(Path::new(&path), output, plan)
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default()
+    }
+
+    /// 27: an unknown output is refused, naming it
+    #[test]
+    fn an_unknown_output_is_refused_by_name() {
+        let message = refused(CASES[0].model, "revnue", false);
+        assert!(message.contains("revnue"), "{message}");
+    }
+
+    /// 30: an `MC.*` input is refused without `--plan`, and at plan is its
+    /// plan figure, the Triangular's mode 100: revenue 100000, each input 1
+    #[test]
+    fn an_uncertain_input_needs_the_plan_and_then_is_ranked() {
+        let model = "_forge_version: \"5.4.0\"\nprice: {formula: \"=MC.Triangular(80, 100, 130)\"}\nvolume: {value: 1000}\nrevenue: {formula: \"=price * volume\"}\n";
+        let message = refused(model, "revenue", false);
+        assert!(message.contains("--plan"), "{message}");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(&path, model).unwrap();
+        let result = elasticity_core(Path::new(&path), "revenue", true).unwrap();
+        assert!((result.output_value - 100_000.0).abs() < 1e-6);
+        let rows: Vec<(&str, f64)> = result
+            .rows
+            .iter()
+            .map(|r| (r.input.as_str(), r.elasticity.unwrap()))
+            .collect();
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        for (name, got) in rows {
+            assert!((got - 1.0).abs() < 1e-6, "{name}: {got}");
         }
     }
 }
