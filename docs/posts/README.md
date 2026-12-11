@@ -15,3 +15,7 @@ Each post asks one question about a made-up household or business, runs the comm
 
 7. [What do 300 extra dollars a month do to a mortgage?](mortgage.md) ([`examples/mortgage`](../../examples/mortgage/README.md); `calculate`, `goal-seek`).
 8. [Where did October's money go?](household.md) ([`examples/household`](../../examples/household/README.md); `calculate`, `variance`).
+
+**About the project, not a question** (no commands, so `validation/repo/src/posts.rs` has no case for it):
+
+9. [How Forge is built: one long session, a gap, six lanes](how-forge-is-built.md): the history of the sessions that wrote it, from the repository's own log.
