@@ -1,13 +1,13 @@
 //! Function definitions - THE SINGLE SOURCE OF TRUTH
 //!
-//! This file contains all 204 function definitions.
+//! This file contains all 205 function definitions.
 //! Separated from registry.rs to keep files under 1500 lines.
 
 use super::{Category, FunctionDef};
 
 /// All supported functions - THE SINGLE SOURCE OF TRUTH
 ///
-/// Total: 204 functions (includes aliases)
+/// Total: 205 functions (includes aliases)
 pub static FUNCTIONS: &[FunctionDef] = &[
     // ══════════════════════════════════════════════════════════════════════════
     // MATH (21 total)
@@ -1438,7 +1438,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         scalar: true,
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // MONTE CARLO (6 total)
+    // MONTE CARLO (7 total)
     // ══════════════════════════════════════════════════════════════════════════
     FunctionDef {
         name: "MC.Normal",
@@ -1473,6 +1473,13 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         category: Category::MonteCarlo,
         description: "Lognormal distribution, of the value's own mean and standard deviation, not its logarithm's",
         syntax: "=MC.Lognormal(mean, std_dev)",
+        scalar: true,
+    },
+    FunctionDef {
+        name: "MC.Exponential",
+        category: Category::MonteCarlo,
+        description: "Exponential distribution of the given mean, not R's rate: rexp(n, 0.1) is MC.Exponential(10)",
+        syntax: "=MC.Exponential(mean)",
         scalar: true,
     },
     FunctionDef {

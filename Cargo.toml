@@ -40,7 +40,7 @@ exclude = [
 # Note: examples/ is included because src/cli/commands/examples.rs uses include_str!(),
 # and so is the skill's reference (forge_examples name=reference)
 
-# Main binary (204 functions, all features)
+# Main binary (205 functions, all features)
 # Build: cargo build --release
 # cargo binstall mollendorff-forge downloads the binary of the GitHub release
 # (forge-<target>.tar.gz, forge-<target>.zip on Windows) instead of building it.

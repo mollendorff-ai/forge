@@ -10,6 +10,13 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-ADR-091-PAGES
+    title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
+    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
+    how: "Add [091] to The analyses' row; page 09 names MC.Exponential(mean) and its quantile beside the others, and its plan-figure diagram (mean for normal, lognormal) adds exponential"
+    acceptance: "Both name it; validation/repo passes"
+    model: "Sonnet 5.5, low"
+
   - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
     title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
     kind: "A message"

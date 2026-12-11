@@ -1,6 +1,6 @@
 # Forge
 
-> Financial models as plain text: a YAML file of inputs, formulas and tables, calculated the same way every time by one Rust engine (204 Excel-style functions, Monte Carlo, scenarios, break-even, decision trees, game theory). It runs as the `forge` command, as an MCP server for AI agents (`forge mcp`), and in the browser (Forge Studio). It is newer than any model's training: read these pages, not memory.
+> Financial models as plain text: a YAML file of inputs, formulas and tables, calculated the same way every time by one Rust engine (205 Excel-style functions, Monte Carlo, scenarios, break-even, decision trees, game theory). It runs as the `forge` command, as an MCP server for AI agents (`forge mcp`), and in the browser (Forge Studio). It is newer than any model's training: read these pages, not memory.
 
 Install: `curl -fsSL https://raw.githubusercontent.com/mollendorff-ai/forge/main/install.sh | sh`, or `cargo install mollendorff-forge`. Every command is `forge <command> <file.yaml>`; `forge --help` lists them.
 

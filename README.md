@@ -147,7 +147,7 @@ Every page is listed in [the documentation's index](docs/README.md).
 ## What else it does
 
 - **Beyond the spreadsheet**: scenarios, goal seek, a tornado, decision trees, real options, a bootstrap, Bayesian networks and games, each a command on the same file: [which command answers which question](docs/FEATURES.md#which-command-answers-which-question).
-- **204 functions**, most of them Excel's under Excel's names, and a few it lacks (`VARIANCE`, `PREV` for the row above): [FUNCTIONS.md](docs/FUNCTIONS.md). `forge export` writes a workbook with live formulas; `forge import` reads one back.
+- **205 functions**, most of them Excel's under Excel's names, and a few it lacks (`VARIANCE`, `PREV` for the row above): [FUNCTIONS.md](docs/FUNCTIONS.md). `forge export` writes a workbook with live formulas; `forge import` reads one back.
 - **[Forge Studio](studio/README.md)**: the same engine in your browser tab. No server, no account, no cookies, no analytics; it works offline, and your model stays on your device.
 - **[Four ways to use it](docs/WORKFLOWS.md)**, from one person with a text file to an agent in a pipeline whose change a person reviews as a pull request; `forge serve` is a REST API, and [an editor](docs/FEATURES.md#editors) completes a model's keys as you type.
 

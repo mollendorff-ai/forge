@@ -192,6 +192,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-087](ADR-087-THE-C4-DIAGRAMS.md) | The C4 Diagrams: Four Surfaces Around One Engine, Each Drawn to Level 3 | Accepted (2026-12-04) by the architecture lane: flowcharts in C4's shapes, the engine a container drawn once, a level 3 for each surface; built 2026-12-05 on pages 00, 01, 06 and 08 (roadmap A-C4-PAGES) |
 | [ADR-089](ADR-089-A-PANIC-ENDS-ONE-REQUEST.md) | A Panic Ends One Request, Not the Server | Accepted (2026-12-05) by the maintainer; built: the release profile unwinds, `forge serve` answers a panic with 500 (tower-http's `CatchPanicLayer`) and `forge mcp` with a JSON-RPC error |
 | [ADR-090](ADR-090-WHO-CHECKS-AN-ANSWER-IS-NOT-WHO-WROTE-IT.md) | Who Checks an Answer Is Not Who Wrote It | Accepted (2026-12-08) by the maintainer; built: the release and audit lanes, blind cases before a merge (R-BLIND-TESTS, a step under Pull requests in `docs/SESSIONS.md`), and mutants on the diff (R-MUTANTS-ON-DIFF, the Mutants on the diff job of `ci.yml`) |
+| [ADR-091](ADR-091-MC-EXPONENTIAL-AND-ELASTICITY.md) | MC.Exponential Takes the Mean, and Elasticity Is a Command of Its Own | Accepted (2026-12-09) by the features lane; the maintainer may revise it. Built: `MC.Exponential(mean)` (roadmap F-EXPONENTIAL-DISTRIBUTION). Not built yet: `forge elasticity` (roadmap F-ELASTICITY-COMMAND) |
 
 ### Numbers not in the list
 

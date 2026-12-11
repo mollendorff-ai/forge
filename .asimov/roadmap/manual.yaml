@@ -63,6 +63,13 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
+  - id: M-EXPONENTIAL-DOCS
+    title: "The guide, FEATURES.md and the skill name MC.Exponential(mean), and that it is the mean, not R's rate"
+    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION (ADR-091): forge functions, --help and the counts already say it; docs/FEATURES.md's table of distributions, the skill's list (skills/forge-modelling/references/yaml.md, line of 'The distributions:') and the guide's page on uncertainty do not"
+    how: "A row in FEATURES.md's table beside MC.Lognormal's (waits, times to failure, gaps between events), with the conversion rexp(n, 0.1) is MC.Exponential(10); the same in the skill's list. Also the other lists a review found (2026-12-10): FEATURES.md's 'six distributions (normal, triangular, uniform, PERT, lognormal, discrete)' near its top, docs/MCP.md's list of distributions (forge_simulate), and docs/FPA-PREDICTION-METHODS.md's table. Only once released (a page names only what the newest release has)"
+    acceptance: "The three say it; validation/repo passes"
+    model: "Sonnet 5.5, low"
+
 
   - id: M-VARIANCE-STATUS-REVENUE
     title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""

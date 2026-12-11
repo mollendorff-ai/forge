@@ -59,7 +59,7 @@ forge mcp                           # Start MCP server
 forge serve --port 8080             # Start REST API
 
 # Reference
-forge functions                     # List all 204 functions
+forge functions                     # List all 205 functions
 forge schema v5                     # Show JSON schema
 forge examples monte-carlo          # Show example YAML
 ```
@@ -242,7 +242,7 @@ summary:
 - `forge import` turns such sheets back into the included file (`rates.yaml`, beside the imported model, with its scalars and its tables) and their references into `@rates.fx.eur_usd` and `@rates.prices.eur`, with an `_includes` entry. If a file of that name is already there and calculates to the sheets' values (usually the original), it is kept as it is; if it holds other values, the import stops before writing anything.
 - With the MCP server and inline `content`, pass the included files in the `includes` map (see [MCP.md](MCP.md)).
 
-### 204 Excel-Compatible Functions
+### 205 Excel-Compatible Functions
 
 The full list, by category, is in [FUNCTIONS.md](FUNCTIONS.md); `forge functions` prints it. Most are Excel's, under Excel's names, so a formula reads as it would in a cell. Some are not in Excel: `VARIANCE`, `VARIANCE_PCT` and `VARIANCE_STATUS` (which knows that a cost under budget is good news), `BREAKEVEN_UNITS`, `BREAKEVEN_REVENUE`, `SCENARIO`, `PREV` for the row above, `COUNTUNIQUE`, and the six `MC.*` distributions `forge simulate` draws. A formula can hold a list in braces as in Excel, a row `{1,2,3}` or a column `{1;2;3}`: `=LARGE(x, {1,2,3})` ([ADR-064](architecture/ADR-064-ARRAY-CONSTANTS.md)). `TREND` and `GROWTH` are left out on purpose: they return arrays. `XMATCH` takes no wildcards and no binary search. Each function is checked against Gnumeric, LibreOffice, R or Python ([how we know the numbers are right](../README.md#how-we-know-the-numbers-are-right)). A worked example of the loan and regression functions is in `examples/capex-plan`.
 
