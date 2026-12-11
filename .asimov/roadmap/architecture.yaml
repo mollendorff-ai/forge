@@ -10,6 +10,13 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-QUEUE-PAGES
+    title: "The pages that say how work lands, once the merge queue is on (ADR-092)"
+    why: "Filed 2026-12-11 with ADR-092. When R-MERGE-QUEUE (release) is built, 07-TESTING-ARCHITECTURE.md's diagram of which workflow runs what (a merge_group event, the CI passed gate, the post-merge jobs and the bypass) and ADR-092's status line (built) are out of date"
+    how: "Add merge_group and the gate job to the diagram of page 07 and render it (validation/mermaid, check.mjs, look at the PNG); ADR-092's Status line says what is built; docs/SESSIONS.md and docs/MAINTAINING.md are the release lane's"
+    acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Sonnet 5.5, low: a diagram and a status line"
+
   - id: A-ADR-091-PAGES
     title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
     why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
@@ -32,6 +39,12 @@ backlog:
     model: "Haiku 5.5, low: a table row and counts"
 
 done:
+  - id: A-ADR-MERGE-QUEUE
+    title: "ADR-092: how work gets onto main (a merge queue, a file for each roadmap item, the heavy checks left where they are)"
+    why: "Asked 2026-12-11 through the maintainer by a session of the forge channel: lanes merged main in 270 times in 8 days (108 conflicts, 101 in a roadmap file), every push reruns every check, and ci.yml has no merge_group"
+    acceptance: "The ADR is in the index, with the status the maintainer gave; architecture_docs passes"
+    model: "Sonnet 5.5, medium: an ADR checked against ci.yml and the history"
+    built: "2026-12-11: ADR-092 (#794), figures replayed from git history and ci.yml. Accepted the same day by the maintainer as proposed, with the bypass for the Actions app on the two jobs that push to main; step 2 waits for a change to asimov, which reads one roadmap file for each lane (checked at its commit of 2026-11-25). Filed in release's backlog: R-MERGE-QUEUE-ADR-092 and R-ROADMAP-FILE-PER-ITEM; here: A-QUEUE-PAGES"
   - id: AR-MIXED-COLUMN
     title: "The data model page shows ColumnValue::Mixed, a formula column of more than one kind"
     why: "Filed 2026-12-09 by the engine lane (E-MIXED-FORMULA-COLUMN). A row formula whose rows give text and numbers (=IF(n > 3, \"big\", n)) is now ColumnValue::Mixed(Vec<CellValue>) (src/types.rs), each row kept as its kind, as in Excel; a column of one kind is Number, Text or Boolean as before. 02-DATA-MODEL.md's class diagram lists ColumnValue's variants without it, and ADR-059 decision 3 says every calculated column stays Number, which was already untrue of text and is less true now"
