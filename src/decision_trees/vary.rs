@@ -354,10 +354,10 @@ fn is_a_band(into: &Change, out: &Change) -> bool {
 }
 
 /// Whether a tie `gap` long is a band: under one step of the grid. A tie that
-/// spans a step or more is a region (see [`Varied::settled`]), so a gap of
-/// exactly one step is not a band. The two ends of a gap are found by halving
-/// inside different steps, so a tree whose gap is exactly one step cannot be
-/// made, and the boundary is held here.
+/// spans a step or more is a region (see [`vary`]), so a gap of exactly one
+/// step is not a band. The two ends of a gap are found by halving, which lands
+/// off the grid, so a tree whose gap is exactly one step cannot be made on
+/// purpose, and the boundary is held here.
 fn under_a_step(gap: f64) -> bool {
     gap < STEP
 }
