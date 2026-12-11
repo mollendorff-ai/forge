@@ -5,7 +5,13 @@
 # for another lane goes at the end of that lane's backlog.
 # Items done before the split (2026-11-25) are in ../roadmap.yaml.
 
-current: {}
+current:
+  id: A-ADR-MERGE-QUEUE
+  title: "ADR-092: how work gets onto main (a merge queue, a file for each roadmap item, the heavy checks left where they are), Proposed"
+  why: "Asked 2026-12-11 through the maintainer by a session of the forge channel: lanes merge main in 270 times in 8 days (108 conflicts, 101 in a roadmap file), every push reruns every check, and ci.yml has no merge_group. R-MERGE-QUEUE (release) already holds step 1"
+  how: "docs/architecture/ADR-092-HOW-WORK-GETS-ONTO-MAIN.md, its rows in the By number and Testing and validation tables of README.md; the figures replayed from git history and ci.yml"
+  acceptance: "The ADR is Proposed and in the index; the maintainer accepts, changes or refuses it; architecture_docs passes. When accepted: file step 2 in release's backlog, and A-QUEUE-PAGES here"
+  model: "Sonnet 5.5, medium: an ADR checked against ci.yml and the history"
 
 previous: {}
 
