@@ -65,7 +65,7 @@ mod tests {
         // the posts are the posts index's to link
         let mut posts = pages_in(&root().join("docs/posts"), "docs/posts");
         posts.retain(|page| page != "docs/posts/README.md");
-        assert_eq!(posts.len(), 8, "{posts:?}");
+        assert_eq!(posts.len(), 9, "{posts:?}");
         let posts_index = read("docs/posts/README.md");
         assert_eq!(
             unlinked(&posts_index, "docs/posts/", &posts),
