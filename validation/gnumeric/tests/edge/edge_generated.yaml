@@ -10,8 +10,9 @@
 # gp.x: 1, 2, empty, 4, 5, 7     gp.y: 2, empty, 6, 8, 11, 13
 #   the pairs with both cells: (1, 2), (4, 8), (5, 11), (7, 13)
 # gt.t: "", " a  b ", "Banana", "date", "x", "Hello World"  (an empty text
-#   first) above "c", ignoring case: date, x, Hello World; at most "b": only
-#   " a  b " ("banana" comes after "b")
+#   first, which is text: Excel's COUNTIF page, * matches any sequence of
+#   characters, the empty one too) above "c", ignoring case: date, x, Hello
+#   World; at most "b": "" and " a  b " ("banana" comes after "b")
 # gr.v: 629.65, 1.005, 1E-12, -0, 0, -0.93: three values above 0
 
 _forge_version: "5.4.0"
@@ -159,7 +160,9 @@ assumptions:
     value: null
     formula: "=RRI(1, 100, -50)"
     expected: -1.5
-  # Criteria compare text with text, and a pattern matches neither a date nor an empty text
+  # Criteria compare text with text, and a pattern matches no date; an empty
+  # text is text (E-EMPTY-TEXT-EXPORTED-AS-NO-CELL: the export wrote it as no
+  # cell, and these three gave 1, 5 and 2 in Forge and in the workbook)
   test_countif_text_above:
     value: null
     formula: "=COUNTIF(gt.t, \">c\")"
@@ -167,19 +170,19 @@ assumptions:
   test_countif_text_at_most:
     value: null
     formula: "=COUNTIF(gt.t, \"<=b\")"
-    expected: 1
+    expected: 2
   test_countif_dates_are_not_text:
     value: null
     formula: "=COUNTIF(gt.d, \"<=b\")"
     expected: 0
-  test_countif_star_skips_empty_text:
+  test_countif_star_counts_empty_text:
     value: null
     formula: "=COUNTIF(gt.t, \"*\")"
-    expected: 5
-  test_match_star_skips_empty_text:
+    expected: 6
+  test_match_star_finds_empty_text:
     value: null
     formula: "=MATCH(\"*\", gt.t, 0)"
-    expected: 2
+    expected: 1
   # RANK.EQ counts the values above, exactly
   test_rank_zero_beside_tiny:
     value: null

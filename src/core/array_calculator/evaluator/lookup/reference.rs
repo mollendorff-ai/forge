@@ -262,7 +262,9 @@ pub fn eval_columns(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
             return Ok(Value::Number(precision::count(table.len())));
         }
     }
-    // For 1D arrays (single column), columns is always 1
+    // Work the argument out: its error, refusal or unknown function is the answer.
+    // Any other value is one column (a table column is a list).
+    evaluate(&args[0], ctx)?;
     Ok(Value::Number(1.0))
 }
 
@@ -996,6 +998,23 @@ mod tests {
         assert_eq!(h::text("ADDRESS(2, 3, 1, FALSE)"), "R2C3");
         h::is_exactly("ROWS(5)", 1.0);
         h::is_exactly_in("COLUMNS(t)", &h::sweep_table(), 4.0);
+    }
+
+    // COLUMNS works out its argument: an error in it is the answer, and an
+    // unknown function or a wrong argument count is refused (E-COLUMNS-IGNORES-ITS-ARGUMENT).
+    // Figures from Excel's documentation and LibreOffice 26: COLUMNS(1/0) is
+    // #DIV/0!, COLUMNS(NA()) is #N/A.
+    #[test]
+    fn columns_works_out_its_argument() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::fails_with("COLUMNS(1/0)", "Division by zero");
+        h::fails_with("COLUMNS(NA())", "#N/A");
+        h::fails_with("COLUMNS(UNKNOWNFN(1))", "Unknown function: UNKNOWNFN");
+        h::fails_with(
+            "COLUMNS(UNIQUE({1,2,1}, TRUE))",
+            "UNIQUE requires 1 argument(s), got 2",
+        );
+        h::is_exactly("IFERROR(COLUMNS(1/0), -1)", -1.0);
     }
 
     /// Absolute and relative parts of an address, and a name that is no

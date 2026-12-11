@@ -69,6 +69,15 @@ backlog:
     how: "A row in FEATURES.md's table beside MC.Lognormal's (waits, times to failure, gaps between events), with the conversion rexp(n, 0.1) is MC.Exponential(10); the same in the skill's list. Also the other lists a review found (2026-12-10): FEATURES.md's 'six distributions (normal, triangular, uniform, PERT, lognormal, discrete)' near its top, docs/MCP.md's list of distributions (forge_simulate), and docs/FPA-PREDICTION-METHODS.md's table. Only once released (a page names only what the newest release has)"
     acceptance: "The three say it; validation/repo passes"
     model: "Sonnet 5.5, low"
+
+
+  - id: M-VARIANCE-STATUS-REVENUE
+    title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""
+    why: "Filed 2026-12-10 by the engine lane, on the maintainer's answer to E-VARIANCE-STATUS-TYPE-WORD: VARIANCE_STATUS's third argument is a threshold, \"cost\" or \"revenue\" (in any case), and any other text is #VALUE!, naming the three. docs/FEATURES.md (its VARIANCE_STATUS bullet, 'VARIANCE_STATUS(actual, budget, [threshold or \"cost\"])') still names two, and says nothing of a typed TRUE or \"0.5\" read as the threshold (1 and 0.5) or of the error for other text; its export section (the line 'VARIANCE_STATUS needs its third argument written as a number or \"cost\"') also leaves out \"revenue\", which the export now writes as the default. It is the manual lane's page, so the engine lane did not edit it"
+    how: "In that bullet: the signature [threshold, \"cost\" or \"revenue\"]; \"revenue\", in any case, is the default written out (over budget is favorable); other text is #VALUE!; TRUE and \"0.5\" are read as 1 and 0.5"
+    acceptance: "The bullet says so, and its table of cases holds =VARIANCE_STATUS(90, 100, \"revenue\") -1 and =VARIANCE_STATUS(110, 100, \"revenue\") 1"
+    model: "Haiku 5.5, low: one bullet"
+done:
   - id: M-FORGE-OWN-FUNCTIONS-DEFINED
     title: "FEATURES.md and examples/variance.yaml give the rule of each of Forge's own functions, VARIANCE_STATUS's 1% band first"
     kind: "A message"
@@ -76,7 +85,7 @@ backlog:
     how: "A short paragraph in FEATURES.md with the rule of each of VARIANCE, VARIANCE_PCT, VARIANCE_STATUS (its 1% band, a threshold, \"cost\", a budget of 0), BREAKEVEN_UNITS and BREAKEVEN_REVENUE (when each is an error) and SCENARIO; examples/variance.yaml's comment corrected. The engine lane's E-FUNCTIONS-LIST-OWN-FUNCTIONS changes forge functions"
     acceptance: "FEATURES.md gives the 1% band and |budget|; a guide or FEATURES.md example that shows VARIANCE_STATUS(101, 100) 0 is run by validation/repo, so the page fails when the band changes"
     model: "Sonnet 5.5, low: a paragraph and a comment"
-done:
+    built: "2026-12-10. docs/FEATURES.md has 'Forge's own functions in a cell': the rule of VARIANCE, VARIANCE_PCT (|budget|, a budget of 0 an error), VARIANCE_STATUS (the 1% band, a number as the threshold, \"cost\", a budget of 0), BREAKEVEN_UNITS, BREAKEVEN_REVENUE, and a table of 22 formulas with their results, each calculated by validation/repo/src/own_functions_page.rs (VARIANCE_STATUS(101, 100) is 0). examples/variance.yaml's comment gives VARIANCE_PCT over |budget| and the 1% band. SCENARIO left to its own page"
   - id: M-HAIKU-LOADS-SKILL
     title: "Haiku 5.5 loads the skill for each kind of question, and finishes it"
     why: "Found 2026-12-07 by M-AGENT-WEAK-FIXES, M-AGENT-SONNET-FRESH and M-SKILL-STORE-RESULTS: on the fresh questions, Sonnet 5.5 loaded the skill five times of five and got every figure; Haiku 5.5 loaded it three of five, then two of five on the same setup, and each run that did not load it left out a part step 2 names (a range held at its likely value, the rival not played, a tree written as scalars) or gave a chance it had not calculated (HAIKU-5-5-STORE.md, H1). No Haiku run of fifteen did step 6. So the misses are whether the skill is loaded and followed to its end, not its text once read"

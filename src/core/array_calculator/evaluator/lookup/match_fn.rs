@@ -145,8 +145,8 @@ pub(super) fn exact_match(lookup: &Value, val: &Value, wildcards: bool) -> bool 
     if wildcards {
         if let Value::Text(pattern) = lookup {
             if wildcard::has_wildcards(pattern) {
-                // An empty text is an empty cell in the workbook: no match
-                return matches!(val, Value::Text(t) if !t.is_empty() && wildcard::matches(pattern, t));
+                // An empty text is text, which `*` matches, as in Excel
+                return matches!(val, Value::Text(t) if wildcard::matches(pattern, t));
             }
         }
     }

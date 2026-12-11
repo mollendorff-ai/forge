@@ -1419,8 +1419,8 @@ pub static FUNCTIONS: &[FunctionDef] = &[
     FunctionDef {
         name: "VARIANCE_STATUS",
         category: Category::ForgeNative,
-        description: "Variance status",
-        syntax: "=VARIANCE_STATUS(actual, budget)",
+        description: "Variance status: 1 favorable, 0 within the threshold, -1 unfavorable",
+        syntax: "=VARIANCE_STATUS(actual, budget, [threshold or \"cost\" or \"revenue\"])",
         scalar: true,
     },
     FunctionDef {
