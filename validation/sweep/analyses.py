@@ -1102,21 +1102,10 @@ HELD = {
     "v10_revenue.licences_variance_pct": "E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE (CLI: 10.00)",
     # Found by this file (2026-12-08):
     "s_mode_lognormal": "M-PLAN-FIGURE-WORDS: Lognormal's plan is its mean, --help says likeliest",
-    "be_exact_root_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND",
-    "be_linear_root_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND",
     "be_step_jump_only": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI)",
     "be_if_jump": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI)",
-    "be_exact_units_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND",
-    "be_quad_unbounded": "E-BREAK-EVEN-SEARCH-FROM-THE-INPUT",
     # Found by this file (2026-12-09):
-    "gs_root_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND (goal-seek shares the root finder)",
-    "gs_flat_region_at_min": "E-BREAK-EVEN-ROOT-AT-A-BOUND (goal-seek shares the root finder)",
-    "gs_quad_unbounded": "E-BREAK-EVEN-SEARCH-FROM-THE-INPUT (goal-seek shares the root finder)",
     "cmp_dear_included_row": "E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE",
-    "gs_negative_value": "E-NEGATIVE-OPTION-VALUES (CLI)",
-    "gs_negative_min": "E-NEGATIVE-OPTION-VALUES (CLI)",
-    "be_negative_min": "E-NEGATIVE-OPTION-VALUES (CLI)",
-    "gs_fixed_negative": "E-GOAL-SEEK-ROOT-OF-THE-OTHER-SIGN",
     "gs_tolerance_default": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI; goal-seek shares the root finder)",
 }
 

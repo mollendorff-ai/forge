@@ -411,6 +411,62 @@ scalars:
             .is_err());
     }
 
+    /// `forge_goal_seek` and `forge_break_even` answer the cases of the
+    /// audit lane as the commands do (the shared root finder): a root on
+    /// `min`, the plan price between a quadratic's roots, a root below 0 for
+    /// a positive input and a negative value. Figures by hand: the profit is
+    /// 5,000 - fixed (12.5 - 7.5, times 1,000 units); -50 p^2 + 1,300 p - 7,500
+    /// has its lower root at (1300 - sqrt(190000)) / 100 = 8.64110105645933
+    #[test]
+    fn the_seek_tools_find_roots_on_a_bound_between_roots_and_below_zero() {
+        let line = "_forge_version: \"5.1.0\"\na:\n  units: 1000\n  price: 12.5\n  vc: 7.5\n  fixed: 10000\nr:\n  profit: {formula: \"=a.units * (a.price - a.vc) - a.fixed\"}\n";
+        let quad = "_forge_version: \"5.1.0\"\na:\n  price: 10\nr:\n  demand: {formula: \"=1000 - 50 * a.price\"}\n  profit: {formula: \"=(a.price - 6) * r.demand - 1500\"}\n";
+        let server = ForgeMcpServer::new();
+        let solution = |tool: &str, args: serde_json::Value| {
+            let said = server.call(tool, args);
+            assert!(said.is_ok(), "{tool}: {said:?}");
+            let answer = json(&said.unwrap_or_default());
+            (
+                answer["solution"].as_f64().unwrap_or(f64::NAN),
+                answer["converged"].as_bool(),
+            )
+        };
+        let cases = [
+            (
+                "forge_break_even",
+                serde_json::json!({"content": line, "output": "r.profit", "vary": "a.fixed", "min": 5000, "max": 6000}),
+                5000.0,
+            ),
+            (
+                "forge_goal_seek",
+                serde_json::json!({"content": line, "target": "r.profit", "value": 1000, "vary": "a.fixed", "min": 4000, "max": 6000}),
+                4000.0,
+            ),
+            (
+                "forge_break_even",
+                serde_json::json!({"content": quad, "output": "r.profit", "vary": "a.price"}),
+                8.641_101_056_459_33,
+            ),
+            (
+                "forge_goal_seek",
+                serde_json::json!({"content": line, "target": "r.profit", "value": 6000, "vary": "a.fixed"}),
+                -1000.0,
+            ),
+            (
+                "forge_goal_seek",
+                serde_json::json!({"content": line, "target": "r.profit", "value": -500, "vary": "a.fixed"}),
+                5500.0,
+            ),
+        ];
+        for (tool, args, want) in cases {
+            let (got, converged) = solution(tool, args.clone());
+            assert!(
+                converged == Some(true) && (got - want).abs() < 1e-3,
+                "{tool} {args}: {got}, by hand {want}"
+            );
+        }
+    }
+
     #[test]
     fn test_tool_names() {
         let server = ForgeMcpServer::new();
