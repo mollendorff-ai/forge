@@ -10,6 +10,114 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.50'></a>
+## [10.0.0-rc.50] - 2026-12-11
+
+Wrong answers against Excel fixed, and valid inputs that were refused: a formula may start with `+` (`=+5` is 5); text that is no number typed into `SUM` and the other aggregates is `#VALUE!` (`=SUM("a", 1)` was 1); `AND`, `OR` and `XOR` over only empty cells and text are `#VALUE!`; `COUNTIF(range, "=")` counts only empty cells; `ISREF` and `ISFORMULA` answer for their argument; a name bound by `LET` is not read as the scalar of the same name; `COLUMNS`, `UNIQUE`, `FILTER` and `SORT` follow Excel on their arguments; `forge goal-seek` and `forge break-even` find a root at a bound, from the input's own value, or below 0; and `VARIANCE_STATUS` takes `"revenue"`. A model that relied on one of the old answers gives a different one from this release on. New: `MC.Exponential(mean)` and `forge elasticity`.
+
+### Added
+
+- **`MC.Exponential(mean)`, for waits, times to failure and the gaps between events.**
+  It takes the mean, in the value's own units as Forge's other distributions
+  do, not R's rate: `rexp(n, 0.1)` and Excel's `EXPON.DIST(x, 0.1, TRUE)` are
+  `MC.Exponential(10)`. A mean of 0 or below is refused, naming the
+  conversion. Its plan figure is its mean (ADR-091). Forge has 205 functions.
+
+- **`forge elasticity FILE --output-var <variable>` ranks the inputs of an output by elasticity.**
+  Elasticity is the percent the output moves for 1% more of an input, at the
+  values in the file: it has no unit, so inputs in dollars, units and rates
+  share one scale, and it needs no range for each input as `forge tornado`
+  does. It is calculated 1% either side of the input, `(Y(1.01 x) - Y(0.99 x))
+  / (0.02 Y)`, for each scalar with a value and no formula that the output
+  reads, and ranked by size, largest first. An input at 0, a date, or an
+  output at 0 has none: its row says so and is listed last. `--format json`,
+  `--plan` for a model with `MC.*` inputs (refused without it), the MCP tool
+  `forge_elasticity` (25 tools now) and the REST route `POST /api/v1/elasticity`
+  (ADR-091).
+
+### Changed
+
+- **A distribution called with nothing between its parentheses names the arguments it takes.**
+  `MC.Normal()` says `MC.Normal requires 2 arguments: (mean, stdev)`; it said
+  `Invalid argument: cannot parse float from empty string`. An argument that
+  is not a number names the distribution: `MC.Normal: invalid argument: ...`.
+
+- **A row where every argument of `AND`, `OR` or `XOR` is empty or text is now `#VALUE!`, as in Excel, where it was FALSE.** `=IF(OR(opt_a, opt_b), 1, 0)` over a row with both cells empty fails that column; wrap the arguments in `N()` or fill the cells to keep the old answer. A text typed into the call is read as before.
+
+- **`docs/FEATURES.md` gives the rule of each of Forge's own functions.** `VARIANCE_STATUS` counts anything within 1% of the budget as on target (`=VARIANCE_STATUS(101, 100)` is 0), `VARIANCE_PCT` divides by the size of the budget and is an error for a budget of 0, and `BREAKEVEN_UNITS` and `BREAKEVEN_REVENUE` say when they are errors. A table of 22 formulas is calculated by `validation/repo`. The comment in `examples/variance.yaml` says the same.
+
+### Fixed
+
+- **`COLUMNS` works out its argument, as `ROWS` does.** `COLUMNS(1/0)` and
+  `COLUMNS(NA())` gave 1, and `COLUMNS(UNKNOWNFN(1))` and
+  `COLUMNS(UNIQUE({1,2,1}, TRUE))` passed `forge calculate` and
+  `forge validate`, so a typo inside `COLUMNS` was never reported. The
+  argument's error is now the answer (`#DIV/0!`, `#N/A`), and a refusal or an
+  unknown function is reported as anywhere else, as in Excel and LibreOffice.
+
+- **`forge export` writes a text cell that holds `""` as text, not as no
+  cell.** A text column with `""` in a row (`t: ['', 'x', 'y']`) was written
+  with no cell there, so the workbook read it as empty: `ISBLANK` TRUE and
+  `ISTEXT` FALSE in Gnumeric and LibreOffice, where Forge, as Excel's ISBLANK
+  page says of a cell that holds text, gives FALSE and TRUE, and `COUNTA` 2
+  where Forge gives 3. It is written as the formula `=""`, which every engine
+  reads as text of length 0, and `forge import` reads it back as `""`. A
+  formula row that gives `""` caches `""` for a viewer that does not
+  recalculate, where it showed 0.
+- **A text that holds `""` is text to `COUNTIF`, `SUMIF`, `MATCH` and the
+  other criteria, as in Excel.** Forge read it as no cell, so that it agreed
+  with the workbook `forge export` wrote. On `t: ['', ' a  b ', 'Banana',
+  'date', 'x', 'Hello World']`, `COUNTIF(t.t, "*")` is 6 (was 5): Excel's
+  COUNTIF page says `*` matches any sequence of characters, the empty one too.
+  `MATCH("*", t.t, 0)` is 1 (was 2), `COUNTIF(t.t, "<=b")` 2 (was 1) and
+  `COUNTIF(t.t, "<>")` 6 (was 5), as Gnumeric and LibreOffice give on the
+  exported workbook.
+- **`COUNTIF(range, "=")` counts only the empty cells, not a cell that
+  holds `""`.** It counted both, as `COUNTIF(range, "")` rightly does;
+  Excel for iPhone, measured by the maintainer on 2026-12-10, gives 0 for
+  `"="` on a cell that holds `""` among apple, Banana and x, where Forge gave
+  1. <!-- test: measured_by_the_maintainers_excel -->
+
+- **`FILTER` and `SORT` give `#VALUE!` for the arguments Excel refuses.**
+  `SUM(FILTER({1;2}, {"a";1}))` gave 2 and `SUM(FILTER({1;2}, {"a";"b"}))`
+  gave 0, dropping the rows whose include was text; and `SORT` with a
+  `sort_index` of 0 or below sorted by the first column. Text in `include` and
+  a `sort_index` below 1 are now `#VALUE!`, as in Excel and LibreOffice. A
+  negative second argument no longer sorts descending: it is Excel's
+  `sort_index`, which is never negative.
+
+- **`ISREF` and `ISFORMULA` answer for their argument, as in Excel.** Both were always FALSE. `ISREF(inputs.price)` and `ISREF(g.b)` are TRUE, `ISREF(5)` FALSE; `ISFORMULA(inputs.calc)` and `ISFORMULA(g.k)` are TRUE for a scalar and a column whose value a formula gives, `ISFORMULA(inputs.price)` FALSE.
+
+- **A name that `LET` binds or `LAMBDA` takes as a parameter is not a reference to the scalar or column of the same name.** `t.x: =LET(x, 2, x * 3)` and `=LAMBDA(x, x * 3)(2)` were refused as a circular dependency, a column `x: =LAMBDA(x, x * 3)(a)` as a read of the row above, and `t.y: =LET(z, 2, z * 3)` beside `t.z: =t.y + 1` as scalars that depend on each other; they are 6, 6, 3 and 6, 6 and 7.
+
+- **`AND`, `OR` and `XOR` leave a range's empty cells and text out, and give `#VALUE!` when a range holds no logical value, as in Excel.** `AND(g.a)` on 1, empty, 3 was FALSE (TRUE), `AND(g.t, TRUE)` over a text column FALSE (TRUE), and `AND(g.t)`, `OR(g.t)` and `XOR(g.t)` FALSE (`#VALUE!`).
+
+- **The text `NaN`, `inf` or `infinity` is a word, not a number, as in
+  Excel.** A range that held one, as `=IF(n > 3, "NaN", n)` on 4, 1, 2 does,
+  made `SUM` refuse with `#NUM!: SUM has no result for these arguments`; it
+  now leaves the word out, as Excel's SUM page says of text in a range, and
+  gives 3. A criterion or a number read from text does not take them for
+  numbers either; `VALUE("NaN")`, which reads text its own way, was already
+  `#VALUE!`.
+
+- **`forge goal-seek` and `forge break-even` (and their MCP tools) take a root that lies on `--min`.** With profit = 5,000 - fixed, `--vary a.fixed --min 5000 --max 6000` answered 6,000 with exit 0; it is 5,000 (hand; R's `uniroot` gives 5000). An end already at the target is the answer, in the commands, the tools and `forge insights`.
+- **Without bounds the search uses the input's own value, and says what it tried.** A price of 10 between the roots of -50 p^2 + 1300 p - 7500 was refused as "does not cross"; the lower root, 8.64110105645933, is found, with or without `--min 0 --max 30`. When every point tried is on one side of the target the message says so and what to give, and it names a division by a result that passes zero only when the output does grow without bound.
+- **`forge goal-seek` finds an answer below 0 for a positive input.** 4,000 - fixed is 5,000 at -1,000 (hand); the search stopped at 0.
+- **A negative number after `--value`, `--min`, `--max`, `--range` and `--range2` is accepted** by goal-seek, break-even and sensitivity; the parser cut `-500` to `-5`.
+
+- **Text that is no number, typed into SUM, AVERAGE, MAX, MIN, PRODUCT, MEDIAN or STDEV, is `#VALUE!`, as in Excel: `=SUM("a", 1)` was 1.** A reference's text is still left out, and COUNT and NPV still ignore such text. A formula that gave `""` to blank a value, such as `=SUM(IF(x > 0, x, ""), 1)`, is now `#VALUE!` where the `""` is chosen: write 0, or leave the cell out.
+- **`VARIANCE_STATUS` refuses a third argument that is neither a number nor "cost", and reads a typed TRUE or "0.5" as the threshold.** `=VARIANCE_STATUS(80, 100, "costs")` was -1 (unfavorable) and is an error that names the two choices; `TRUE` and `"0.5"` give 0.
+- **IF, IFS, CHOOSE and SWITCH are typed by the result they give: `=SUM(IF(TRUE, TRUE, flag), 1)` is 2, as in Excel.** It was 1 when `flag` was a name beside the TRUE.
+
+- **A formula may start a term with `+`, as in Excel: `=+5` is 5, `=+-2^2` and `=2+-+-2` are 4.** They were refused with "Unexpected token".
+
+- **`UNIQUE` keeps a number and the same digits as text apart, as Excel does.**
+  `ROWS(UNIQUE({1;"1"}))` gave 1, because 1 and `"1"` were one value to it;
+  Excel gives 2 (measured in Excel for iPhone), as its `=` does (`1="1"` is
+  FALSE). <!-- test: unique_keeps_a_number_and_its_text_apart -->
+
+- **`VARIANCE_STATUS` takes a threshold, `"cost"` or `"revenue"` as its third argument, and any other text is an error that names the three.** `=VARIANCE_STATUS(80, 100, "costs")` was -1 (unfavorable), read as no argument at all; it is now `#VALUE!`. `"revenue"`, in any case, is the default written out, so `=VARIANCE_STATUS(90, 100, "revenue")` is still -1. `forge export` writes the call the same way, and no longer writes `"0.5"`, `TRUE` or other text as a formula with the 1% band (it writes the value), and `forge functions` shows the third argument.
+
 <a id='changelog-10.0.0-rc.49'></a>
 ## [10.0.0-rc.49] - 2026-12-10
 
