@@ -350,7 +350,16 @@ fn is_a_band(into: &Change, out: &Change) -> bool {
     let mut either: Vec<&String> = into.from_tied.iter().chain(&out.to_tied).collect();
     either.sort();
     either.dedup();
-    out.lo - into.past < STEP && either.iter().copied().eq(&into.to_tied)
+    under_a_step(out.lo - into.past) && either.iter().copied().eq(&into.to_tied)
+}
+
+/// Whether a tie `gap` long is a band: under one step of the grid. A tie that
+/// spans a step or more is a region (see [`Varied::settled`]), so a gap of
+/// exactly one step is not a band. The two ends of a gap are found by halving
+/// inside different steps, so a tree whose gap is exactly one step cannot be
+/// made, and the boundary is held here.
+fn under_a_step(gap: f64) -> bool {
+    gap < STEP
 }
 
 /// The chance node `varied` names, split at the dot after which its branch
@@ -514,6 +523,18 @@ mod tests {
             .with_node("better", better)
             .with_node("door", door)
             .with_node("verdict", verdict)
+    }
+
+    /// The grid has 1,000 steps of the probability, so a step is 0.001 (hand
+    /// figure, not `STEP`): a tie of half a step is a band; one of exactly a
+    /// step, or more, spans a step and is a region.
+    #[test]
+    fn a_tie_is_a_band_only_under_one_step() {
+        assert!(under_a_step(0.0005));
+        assert!(under_a_step(0.000_999_999));
+        assert!(!under_a_step(0.001));
+        assert!(!under_a_step(0.0015));
+        assert!(!under_a_step(1.0));
     }
 
     #[test]
