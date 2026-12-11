@@ -228,6 +228,24 @@ pub struct SensitivityArgs {
 }
 
 #[derive(Args)]
+pub struct ElasticityArgs {
+    /// Path to YAML file
+    pub file: PathBuf,
+
+    /// Output variable to rank the inputs of (--output is accepted too)
+    #[arg(long = "output-var", visible_alias = "output")]
+    pub output_var: String,
+
+    /// Output format: table (default) or json
+    #[arg(long, default_value = "table", value_parser = ["table", "json"])]
+    pub format: String,
+
+    /// Run an uncertain model at plan
+    #[arg(long, help = WHAT_IF_PLAN)]
+    pub plan: bool,
+}
+
+#[derive(Args)]
 pub struct GoalSeekArgs {
     /// Path to YAML file
     pub file: PathBuf,

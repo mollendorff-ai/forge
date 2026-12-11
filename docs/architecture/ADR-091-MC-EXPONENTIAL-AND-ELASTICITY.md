@@ -1,6 +1,6 @@
 # ADR-091: MC.Exponential Takes the Mean, and Elasticity Is a Command of Its Own
 
-**Status:** Accepted (2026-12-09) by the features lane; the maintainer may revise it. Built: `MC.Exponential(mean)` (roadmap F-EXPONENTIAL-DISTRIBUTION). Not built yet: `forge elasticity` (roadmap F-ELASTICITY-COMMAND)
+**Status:** Accepted (2026-12-09) by the features lane; the maintainer may revise it. Built: `MC.Exponential(mean)` (roadmap F-EXPONENTIAL-DISTRIBUTION). `forge elasticity`, its MCP tool `forge_elasticity` and the route `POST /api/v1/elasticity` (roadmap F-ELASTICITY-COMMAND)
 **Date:** 2026-12-09
 **For:** roadmap F-EXPONENTIAL-DISTRIBUTION and F-ELASTICITY-COMMAND; the R comparison's specs in `validation/r/tests/analytics/monte_carlo.yaml` and `sensitivity.yaml`
 

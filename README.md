@@ -122,7 +122,7 @@ where I can open the bagel example myself in a browser.
 
 [Seven more prompts](docs/PROMPTS.md), each run by a fresh agent, and why this one is written as it is; [Forge with an AI](docs/guide/ai.md) for the skill, rules for an agent, and why YAML and not a workbook.
 
-**The MCP server**: `forge mcp` gives an AI client 24 tools (calculate, edit, simulate, decision trees, games and the rest), each taking a file or the YAML inline:
+**The MCP server**: `forge mcp` gives an AI client 25 tools (calculate, edit, simulate, decision trees, games and the rest), each taking a file or the YAML inline:
 
 ```json
 { "mcpServers": { "forge": { "command": "forge", "args": ["mcp"] } } }

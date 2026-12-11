@@ -29,6 +29,7 @@ COMMANDS:
   sensitivity   - One/two-variable data tables
   goal-seek     - Find input for target output
   break-even    - Find zero-crossing point
+  elasticity    - Rank inputs by % moved in an output per 1%
   variance      - Budget vs actual analysis
   compare       - Multi-scenario comparison
   report        - Scalars side by side, from a calculated file
@@ -71,6 +72,7 @@ Commands:
   sensitivity    Run sensitivity analysis on model variables
   goal-seek      Find input value to achieve target output
   break-even     Find break-even point (where output = 0)
+  elasticity     Rank the inputs by how much 1% of each moves an output
   simulate       Run Monte Carlo simulation
   scenarios      Run scenario analysis with probability weights
   decision-tree  Analyze decision trees with backward induction
@@ -1708,10 +1710,11 @@ CONFIGURATION:
     }
   }
 
-AVAILABLE TOOLS (24):
+AVAILABLE TOOLS (25):
   Core:      forge_validate, forge_calculate, forge_edit, forge_audit, forge_export,
              forge_import
-  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare
+  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare,
+             forge_elasticity
   Engines:   forge_simulate, forge_scenarios, forge_decision_tree, forge_real_options,
              forge_tornado, forge_bootstrap, forge_bayesian, forge_game,
              forge_insights

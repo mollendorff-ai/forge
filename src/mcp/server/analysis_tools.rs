@@ -185,7 +185,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_scenarios",
-        description = "Run probability-weighted scenario analysis (Base/Bull/Bear). Each scenario overrides scalar values and calculates results. A scenario without a probability is left out of the weighting and named in `unweighted`; forge_compare puts it beside the others."
+        description = "Probability-weighted scenario analysis (Base/Bull/Bear): each scenario overrides scalars and calculates. A scenario without a probability is left out of the weighting and named in `unweighted`; forge_compare puts it beside the others."
     )]
     pub(super) fn scenarios(
         &self,
@@ -244,7 +244,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_insights",
-        description = "What is surprising in a model (ADR-082): near break-evens, a plan near its worst point, a mean far from plan, a driver's borrowed sign, a game's equilibria. Each finding has `says` and its `command`."
+        description = "What is surprising in a model: near break-evens, a plan near its worst point, a mean far from plan, a driver's borrowed sign, a game's equilibria. Each finding has `says` and its `command`."
     )]
     pub(super) fn insights(
         &self,

@@ -134,13 +134,6 @@ backlog:
     how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
     acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; a free name in the body read where the LAMBDA is written, not where it is called (LET(x, 5, f, LAMBDA(y, x + y), LET(x, 100, f(1))) 6: Forge evaluates a LAMBDA's body in its caller's context, which the review of E-LET-NAME-TYPED found, unreachable until this item); the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
     model: "Sonnet 5.5, medium: a call resolved through the context's names"
-  - id: F-ELASTICITY-COMMAND
-    title: "forge elasticity: each input's elasticity at the file's values, ranked, which the R comparison's three specs ask for"
-    why: "ADR-091 (2026-12-09) decided elasticity is a command of its own: the three elasticity specs of validation/r/tests/analytics/sensitivity.yaml give an output and base values, no ranges, and ask for every input's elasticity ranked"
-    how: "As ADR-091 section 2: forge elasticity FILE --output <variable>, each input the output reads (a scalar with a value and no formula), the central difference (Y(1.01 x) - Y(0.99 x)) / (0.02 Y), ranked by size; an input or output at 0 has none; --plan for a model with MC.* inputs; --format json, an MCP tool (paid for under the 28,000-byte list) and a REST route. Blind cases from the ADR; then file the engine lane's item to run the three specs"
-    acceptance: "The three specs' figures (0.667, 0.667, -0.333; 1.0; 0.7, 0.3) as unit tests, from the spec's derivations; the MCP tool list under its test; the ADR's status says built"
-    model: "Sonnet 5.5, medium: a command, its tool and its tests"
-
   - id: F-SCENARIO-OF-ANY-SCALAR
     title: "SCENARIO(scenario, scalar) gives the scalar's value in that scenario, set or not, or says it reads only what the scenario sets"
     kind: "A refusal of a valid input"
@@ -182,6 +175,13 @@ backlog:
     model: "Opus 5.5, high: a model format, its ADR and the import and export round trip"
 
 done:
+  - id: F-ELASTICITY-COMMAND
+    title: "forge elasticity: each input's elasticity at the file's values, ranked, which the R comparison's three specs ask for"
+    why: "ADR-091 (2026-12-09) decided elasticity is a command of its own: the three elasticity specs of validation/r/tests/analytics/sensitivity.yaml give an output and base values, no ranges, and ask for every input's elasticity ranked"
+    how: "As ADR-091 section 2: forge elasticity FILE --output <variable>, each input the output reads (a scalar with a value and no formula), the central difference (Y(1.01 x) - Y(0.99 x)) / (0.02 Y), ranked by size; an input or output at 0 has none; --plan for a model with MC.* inputs; --format json, an MCP tool (paid for under the 28,000-byte list) and a REST route. Blind cases from the ADR; then file the engine lane's item to run the three specs"
+    acceptance: "The three specs' figures (0.667, 0.667, -0.333; 1.0; 0.7, 0.3) as unit tests, from the spec's derivations; the MCP tool list under its test; the ADR's status says built"
+    model: "Sonnet 5.5, medium: a command, its tool and its tests"
+    built: "2026-12-11. forge elasticity FILE --output-var <variable> (--output is accepted; --format table or json; --plan): src/cli/commands/analysis/elasticity.rs. Its inputs are the leaves of forge audit's tree for the output: scalars with a value and no formula, an included file's as @costs.flour, each once; the elasticity is (Y(1.01 x) - Y(0.99 x)) / (0.02 Y) with the model calculated for the output alone; ranked by size, largest first, ties by name; an input at 0, a date, an output at 0, or an output that does not calculate 1% either side has no elasticity, its row says why and is listed last. forge_elasticity (src/mcp/server/elasticity_tool.rs, a router of its own: analysis_tools.rs is at the 1,500-line limit) and POST /api/v1/elasticity from the tool list; 25 tools, the list under its 28,000 bytes by shortening the shared fields' docs and six tools' descriptions (under 28,000). The three specs' figures as unit tests: 0.667, 0.667, -0.333 (150000 by hand), 1.0, and Cobb-Douglas 0.7000045501726837 and 0.30000595029722743 from Python's central difference (0.7 and 0.3 within the spec's tolerance), plus a negative input and output, a zero input, a zero output, a date, an output that fails on one side, an included file's inputs, the plan, the table, JSON and the tool. ADR-091 says built. Filed: E-ELASTICITY-SPECS (engine), M-ELASTICITY-DOCS (manual), A-ELASTICITY-PAGES (architecture)"
   - id: F-LOGNORMAL-WARNINGS-MUTANTS
     title: "The warnings fields and their printing, measured by mutants"
     why: "Found 2026-12-10 at handoff: #732 (MC.Lognormal warns when its arguments look like a logarithm's mean and sd) merged 2026-12-09 while its Mutants on the diff job never finished, so the lines it added to src/cli/commands/results.rs, src/cli/commands/simulate/print.rs, src/cli/commands/validate/report.rs and src/monte_carlo/engine.rs were never measured; src/monte_carlo/warnings.rs was, in F-LOGNORMAL-SD-CAP's run"

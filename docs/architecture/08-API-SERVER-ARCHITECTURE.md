@@ -97,7 +97,7 @@ sequenceDiagram
 | `POST /api/v1/export` | `yaml_path` (or `file_path`, the name the other four give it), or `content` with `includes`; `excel_path`, or none; a field it does not know is refused (`deny_unknown_fields` in `src/api/export.rs`) | `export_core`, or `export_buffer_core` with no `excel_path` | `exported`, the paths, `message`; with no `excel_path`, also what `forge_export` answers: `excel_base64`, `byte_count`, `table_count`, `scalar_count`, `warnings` (ADR-081, addendum of 2026-12-05) |
 | `POST /api/v1/import` | `excel_path`, `yaml_path` | `import_core` | `imported`, the paths, `message` |
 
-Each of the other 19 tools (24 in all, beside the five own endpoints) has an endpoint made from the tool list when the server starts, so a new tool gets its endpoint, its line in `GET /`, its name in `features` and its path in the document with nothing else to write (ADR-081):
+Each of the other 20 tools (25 in all, beside the five own endpoints) has an endpoint made from the tool list when the server starts, so a new tool gets its endpoint, its line in `GET /`, its name in `features` and its path in the document with nothing else to write (ADR-081):
 
 | Method and path | Request | Calls | Answer's `data` |
 | --- | --- | --- | --- |

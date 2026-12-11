@@ -24,6 +24,12 @@ backlog:
     how: "Name root.rs beside goal_seek.rs in that row, and add the input's value and the other side of 0 to its description of the search"
     acceptance: "The row names both files and the two steps; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Haiku 5.5, low: one table row"
+  - id: A-ELASTICITY-PAGES
+    title: "Page 09 names forge elasticity beside the tornado and sensitivity, and the pages that count the tools say 25"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): src/cli/commands/analysis/elasticity.rs (the core and the table) and src/mcp/server/elasticity_tool.rs (the tool, with its own router) are new; the REST route comes from the tool list. The features lane changed the count of tools in docs/architecture/15-USER-PATHS.md (24 to 25) and the ADR-091 status in the index; the rest of docs/architecture is the architecture lane's"
+    how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
+    acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: a table row and counts"
 
 done:
   - id: AR-MIXED-COLUMN

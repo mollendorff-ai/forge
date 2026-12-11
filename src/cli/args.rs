@@ -33,6 +33,7 @@ COMMANDS:
   sensitivity   - One/two-variable data tables
   goal-seek     - Find input for target output
   break-even    - Find zero-crossing point
+  elasticity    - Rank inputs by % moved in an output per 1%
   variance      - Budget vs actual analysis
   compare       - Multi-scenario comparison
   report        - Scalars side by side, from a calculated file
@@ -457,6 +458,23 @@ EXAMPLES:
   -> Find minimum price for positive margin")]
     /// Find break-even point (where output = 0)
     BreakEven(BreakEvenArgs),
+
+    #[command(
+        long_about = "Rank the inputs of a model by their elasticity: how many percent an output moves for 1% more of an input, at the values in the file.
+
+Elasticity has no unit, so inputs in dollars, units and rates share one scale. It needs no range for an input, as forge tornado does: it is the percent change of the output for a change of 1% of the input, calculated 1% either side, (Y(1.01 x) - Y(0.99 x)) / (0.02 Y). The inputs are the scalars with a value and no formula that the output reads, each ranked by the size of its elasticity, largest first. An input at 0, a date, or an output at 0 has none: its row says so and is listed last.
+
+--output-var names the output; --output is accepted too. A model with an uncertain input (MC.*) is calculated at plan with --plan, and refused without it.
+
+EXAMPLES:
+  forge elasticity model.yaml --output-var profit
+  -> Each input's elasticity of profit, ranked
+
+  forge elasticity model.yaml --output-var profit --format json
+  -> The same, as JSON"
+    )]
+    /// Rank the inputs by how much 1% of each moves an output
+    Elasticity(ElasticityArgs),
 
     #[command(long_about = "Run Monte Carlo simulation for probabilistic analysis.
 
@@ -945,10 +963,11 @@ CONFIGURATION:
     }
   }
 
-AVAILABLE TOOLS (24):
+AVAILABLE TOOLS (25):
   Core:      forge_validate, forge_calculate, forge_edit, forge_audit, forge_export,
              forge_import
-  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare
+  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare,
+             forge_elasticity
   Engines:   forge_simulate, forge_scenarios, forge_decision_tree, forge_real_options,
              forge_tornado, forge_bootstrap, forge_bayesian, forge_game,
              forge_insights

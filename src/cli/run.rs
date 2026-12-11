@@ -5,10 +5,10 @@
 
 use super::args::{
     AuditArgs, BayesianArgs, BootstrapArgs, BreakEvenArgs, CalculateArgs, Cli, Commands,
-    CompareArgs, DecisionTreeArgs, ExamplesArgs, ExportArgs, FunctionsArgs, GoalSeekArgs,
-    ImportArgs, McpArgs, RealOptionsArgs, ReportArgs, ScenariosArgs, SchemaArgs, SensitivityArgs,
-    ServeArgs, SimulateArgs, TemplatesArgs, TornadoArgs, UpdateArgs, UpgradeArgs, ValidateArgs,
-    VarianceArgs, WatchArgs,
+    CompareArgs, DecisionTreeArgs, ElasticityArgs, ExamplesArgs, ExportArgs, FunctionsArgs,
+    GoalSeekArgs, ImportArgs, McpArgs, RealOptionsArgs, ReportArgs, ScenariosArgs, SchemaArgs,
+    SensitivityArgs, ServeArgs, SimulateArgs, TemplatesArgs, TornadoArgs, UpdateArgs, UpgradeArgs,
+    ValidateArgs, VarianceArgs, WatchArgs,
 };
 use super::console::{errln, out};
 use super::Console;
@@ -105,6 +105,7 @@ impl Commands {
             Self::Sensitivity(a) => a.run(c),
             Self::GoalSeek(a) => a.run(c),
             Self::BreakEven(a) => a.run(c),
+            Self::Elasticity(a) => a.run(c),
             Self::Simulate(a) => a.run(c),
             Self::Scenarios(a) => a.run(c),
             Self::DecisionTree(a) => a.run(c),
@@ -243,6 +244,12 @@ impl SensitivityArgs {
             &self.output_var,
             (&self.format, self.verbose, self.plan),
         )
+    }
+}
+
+impl ElasticityArgs {
+    fn run(self, c: &mut Console<'_>) -> ForgeResult<()> {
+        super::elasticity(c, &self.file, &self.output_var, (&self.format, self.plan))
     }
 }
 

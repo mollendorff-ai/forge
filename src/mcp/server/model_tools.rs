@@ -142,10 +142,8 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_export",
-        description = "Export a Forge YAML model to an Excel workbook. \
-            If `excel_path` is provided, writes the .xlsx file to disk. \
-            If omitted, returns the workbook inline as base64 in the \
-            `excel_base64` response field (for sandboxed clients)."
+        description = "Export a model to an Excel workbook: written to `excel_path`, \
+            or, without it, returned as base64 in `excel_base64`."
     )]
     pub(super) fn export(
         &self,

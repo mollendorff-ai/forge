@@ -105,7 +105,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_decision_tree",
-        description = "Backward induction on a decision tree: optimal path, expected value, policy, risk profile. vary: the chance at which each choice changes; the node's other branches share the rest."
+        description = "Backward induction: optimal path, expected value, policy, risk profile. vary: the chance at which each choice changes; the node's other branches share the rest."
     )]
     pub(super) fn decision_tree(
         &self,
@@ -124,7 +124,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_real_options",
-        description = "Value managerial flexibility (defer/expand/abandon) using real options pricing. Returns option values, exercise probabilities, and project value with options."
+        description = "Real options pricing of defer/expand/abandon flexibility: option values, exercise probabilities, project value with options."
     )]
     pub(super) fn real_options(
         &self,
@@ -143,7 +143,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_bootstrap",
-        description = "Non-parametric bootstrap resampling for confidence intervals. Returns original estimate, bootstrap mean, std error, bias, confidence intervals and nine percentiles of the bootstrap distribution (not every resample)."
+        description = "Bootstrap confidence intervals: estimate, mean, std error, bias, intervals, and nine percentiles of the distribution (not every resample)."
     )]
     pub(super) fn bootstrap(
         &self,

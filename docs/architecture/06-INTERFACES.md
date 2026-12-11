@@ -242,7 +242,7 @@ A change to a command touches each door that exposes it. The table says what eac
 
 | Concern | Command line | MCP | REST | forge-wasm | Studio |
 | --- | --- | --- | --- | --- | --- |
-| Arguments | `src/cli/args.rs` | `src/mcp/types.rs` | `src/api/handlers.rs` for the five own endpoints; the other 19 take the tool's arguments, made in `src/api/tools.rs` (ADR-081) | `run_on_files` in `forge-wasm/src/lib.rs` | `studio/tools.js` (Tools view) |
+| Arguments | `src/cli/args.rs` | `src/mcp/types.rs` | `src/api/handlers.rs` for the five own endpoints; the other 20 take the tool's arguments, made in `src/api/tools.rs` (ADR-081) | `run_on_files` in `forge-wasm/src/lib.rs` | `studio/tools.js` (Tools view) |
 | Model from text | no | `content`, `includes` | `content`, `includes` | `files` | the open set |
 | Writes the file | `calculate`: yes, unless `--dry-run`, `--scenario` or `--plan`; `edit`: unless `--dry-run` | as the command line for a `file_path`; never for `content`; `export` only with `excel_path`; `import` always | as MCP | never | never (edits text) |
 | Listed in | `forge --help` | the tool count test, [MCP.md](../MCP.md) | [08](08-API-SERVER-ARCHITECTURE.md) | `TOOLS` | [studio/README.md](../../studio/README.md) |

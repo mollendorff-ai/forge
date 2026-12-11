@@ -263,6 +263,10 @@ mod tests {
                 json!({"file_path": example("scenarios.yaml")}),
             ),
             (
+                "forge_elasticity",
+                json!({"file_path": example("tornado.yaml"), "output_var": "valuation.npv"}),
+            ),
+            (
                 "forge_tornado",
                 json!({"file_path": example("tornado.yaml")}),
             ),
