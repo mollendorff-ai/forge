@@ -96,7 +96,7 @@ fn is_copy(
     name.starts_with('@')
         && kept.iter().any(|(other, (value, _))| {
             let mut moved = model.clone();
-            moved.set_input(other, value + 1.0).is_ok()
+            moved.set_input(other, value.next_up()).is_ok()
                 && input_at(&moved, name) != input_at(model, name)
         })
 }
@@ -625,6 +625,31 @@ mod includes_and_dates {
         assert_eq!(rows.len(), 1, "{rows:?}");
         assert_eq!(rows[0].0, "@a.x");
         assert!((rows[0].1 - 1.0).abs() < 1e-9, "{rows:?}");
+    }
+
+    /// Two files, each included once, are two inputs: `y = x + z` at 10 and 30
+    /// is 40, and the elasticities are 10 / 40 and 30 / 40.
+    #[test]
+    fn two_files_are_two_inputs() {
+        let (_dir, path) = folder(&[
+            (
+                "main.yaml",
+                "_includes:\n  - file: shared.yaml\n    as: a\n  - file: third.yaml\n    as: b\ny: {formula: \"=@a.x + @b.z\"}\n",
+            ),
+            SHARED,
+            ("third.yaml", "z: {value: 30}\n"),
+        ]);
+        let result = elasticity_core(Path::new(&path), "y", false).unwrap();
+        let rows: Vec<(&str, f64)> = result
+            .rows
+            .iter()
+            .map(|r| (r.input.as_str(), r.elasticity.unwrap()))
+            .collect();
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        assert_eq!(rows[0].0, "@b.z");
+        assert!((rows[0].1 - 0.75).abs() < 1e-9, "{rows:?}");
+        assert_eq!(rows[1].0, "@a.x");
+        assert!((rows[1].1 - 0.25).abs() < 1e-9, "{rows:?}");
     }
 
     const NESTED: [(&str, &str); 4] = [
