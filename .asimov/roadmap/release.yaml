@@ -77,6 +77,20 @@ backlog:
     acceptance: "git tag --contains 6af7aa0e names a release; its forge gives =+5 5, =SUM(\"a\", 1) #VALUE!, COUNTIF over [\"\", \"apple\", \"Banana\", \"x\"] with \"=\" 0 and VARIANCE_STATUS(90, 100, \"revenue\") -1"
     model: "Sonnet 5.5, low: a release by the book"
 
+  - id: R-MERGE-QUEUE-ADR-092
+    title: "R-MERGE-QUEUE as ADR-092 decides it: merge_group on each required workflow, one gate job, mutants by the addendum, a bypass for two jobs"
+    why: "Filed 2026-12-11 by the architecture lane. ADR-092 (accepted by the maintainer the same day) widens R-MERGE-QUEUE's how from merge_group on ci.yml alone, from 270 merges of main into branches in 8 days (108 conflicts) and ci.yml's jobs"
+    how: "The parts a to h of ADR-092's decision 1: merge_group on ci.yml, validation.yml, codeql.yml, diagrams.yml and expected-values.yml; each decides its skips from git diff base_sha head_sha, not paths: (the changes job reads HEAD^1 HEAD for a pull request only); a last job CI passed that needs every other and fails unless each succeeded or was skipped for a stated reason, the only required check; the mutants job passes in the queue without running when the pull request's earlier run passed and the folders it changes in src/ are unchanged (ADR-090's addendum), the queue's status-check timeout above the longest shard (76 minutes seen); the Actions app bypasses the ruleset for Update Generated Docs and the Homebrew formula only (the maintainer's setting, decided yes 2026-12-11); show that gh api .../pulls/{n}/ccr/auto_merge enqueues, on two pull requests, before the setting is on; three entries built side by side to start; keep the run on main for now. The CI change merges before the setting"
+    acceptance: "R-MERGE-QUEUE's, and CI passed is the one required check; docs/SESSIONS.md says how to queue and drops the rule on what is new on main; the architecture lane's A-QUEUE-PAGES follows"
+    model: "Sonnet 5.5, medium: workflows, one gate job, a page"
+
+  - id: R-ROADMAP-FILE-PER-ITEM
+    title: "A file for each roadmap item, so two pull requests no longer conflict in a roadmap (ADR-092 step 2)"
+    why: "Filed 2026-12-11 by the architecture lane. 101 of the 108 conflicts of 2026-12-03 to 12-11 touched a roadmap file and 88 touched nothing else but roadmaps and changelog fragments. asimov reads one .asimov/roadmap/<lane>.yaml for each lane (bin/asimov roadmap_file, at its commit of 2026-11-25), so this waits for a change to asimov, a session of its own outside Forge that the maintainer starts"
+    how: "After asimov reads a folder: .asimov/roadmap/<lane>/<ID>.yaml, priority: as a field (a folder has no order), moving an item to done as a field and its built: line; migrate the 472 items of the six roadmaps; validation/repo/src/lanes.rs, the pages that name a lane's roadmap file, AGENTS.md and docs/SESSIONS.md. 16-RISKS.md (15 conflicts) is a second step if the conflicts remain"
+    acceptance: "Two pull requests that each move an item to done merge with no conflict; cargo test -p mollendorff-forge-repo -- lanes passes"
+    model: "Opus 5.5, high: a change to the format every lane works by"
+
 done:
   - id: R-WINDOWS-INSTALL-UNZIP
     title: "cargo binstall (windows-latest) installs cargo-binstall on a runner image without unzip"
