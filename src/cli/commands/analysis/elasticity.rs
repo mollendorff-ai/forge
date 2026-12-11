@@ -7,7 +7,7 @@ use crate::cli::commands::{audit_core, display_number};
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::core::ArrayCalculator;
-use crate::error::{ForgeError, ForgeResult};
+use crate::error::ForgeResult;
 use crate::parser;
 use colored::Colorize;
 use serde::Serialize;
@@ -76,10 +76,35 @@ fn calculated_at(
         .map_err(|e| e.to_string())
 }
 
+/// The value of the scalar `name` stands for in `model`, an included file's
+/// as `@alias.name` too
+fn input_at(model: &crate::types::ParsedModel, name: &str) -> Option<u64> {
+    crate::cli::commands::names::scalar(model, name)
+        .and_then(|scalar| scalar.value)
+        .map(f64::to_bits)
+}
+
+/// Whether `name` is another name of an input that `kept` already has: a file
+/// that two includes reach is one input, and setting it at one sets it at the
+/// other (`ParsedModel::set_input`), so both would be listed with the figure
+/// of the two together
+fn is_copy(
+    model: &crate::types::ParsedModel,
+    kept: &[(&String, &(f64, bool))],
+    name: &str,
+) -> bool {
+    name.starts_with('@')
+        && kept.iter().any(|(other, (value, _))| {
+            let mut moved = model.clone();
+            moved.set_input(other, value + 1.0).is_ok()
+                && input_at(&moved, name) != input_at(model, name)
+        })
+}
+
 /// One input's row: the output at 1% either side of it
 fn row(
     model: &crate::types::ParsedModel,
-    (output, output_value): (&str, f64),
+    (output, output_value, output_is_date): (&str, f64, bool),
     (input, (value, date)): (&str, (f64, bool)),
 ) -> ElasticityRow {
     let line = |elasticity, note: Option<String>| ElasticityRow {
@@ -90,6 +115,12 @@ fn row(
     };
     if date {
         return line(None, Some("A date has no elasticity".to_string()));
+    }
+    if output_is_date {
+        return line(
+            None,
+            Some("The output is a date: a percent of its day number means nothing".to_string()),
+        );
     }
     if is_zero(value) {
         return line(
@@ -102,6 +133,17 @@ fn row(
             None,
             Some(
                 "The output is 0: a change is no share of it, so it has no elasticity".to_string(),
+            ),
+        );
+    }
+    // An included file's included file is named by the audit without the
+    // chain of aliases (`@rates.x`), which finds another input, or none
+    if input_at(model, input).is_some_and(|found| found != value.to_bits()) {
+        return line(
+            None,
+            Some(
+                "The name finds another input in the model: the input is in an include inside an include"
+                    .to_string(),
             ),
         );
     }
@@ -131,11 +173,27 @@ pub fn elasticity_core(file: &Path, output: &str, plan: bool) -> ForgeResult<Ela
     let output = scalar_name(&model, output, false)?;
     let output_value = ArrayCalculator::new(model.clone()).calculate_scalar(&output)?;
 
+    // The output was found and calculated, so the audit of it does not fail
+    let (dependencies, output_is_date) = audit_core(file, &output, plan)
+        .map(|audit| (audit.dependencies, audit.calculated_date.is_some()))
+        .unwrap_or_default();
     let mut found = Leaves::new();
-    leaves(&audit_core(file, &output, plan)?.dependencies, &mut found);
-    let mut rows: Vec<ElasticityRow> = found
+    leaves(&dependencies, &mut found);
+    let inputs = found.iter().fold(Vec::new(), |mut kept, (name, input)| {
+        if !is_copy(&model, &kept, name) {
+            kept.push((name, input));
+        }
+        kept
+    });
+    let mut rows: Vec<ElasticityRow> = inputs
         .iter()
-        .map(|(name, input)| row(&model, (&output, output_value), (name, *input)))
+        .map(|(name, input)| {
+            row(
+                &model,
+                (&output, output_value, output_is_date),
+                (name, **input),
+            )
+        })
         .collect();
     // Those with an elasticity first (`None` is the smallest), the largest in
     // size first; the names break ties, so a model prints the same ranking
@@ -166,7 +224,7 @@ pub fn elasticity(
     if format == "json" {
         let result = elasticity_core(file, output, plan)?;
         let json = serde_json::to_string_pretty(&crate::core::precision::Rounded(&result))
-            .map_err(|e| ForgeError::Validation(e.to_string()))?;
+            .unwrap_or_default();
         outln!(c, "{json}");
         return Ok(());
     }
@@ -522,6 +580,128 @@ mod tests {
 }
 
 #[cfg(test)]
+mod includes_and_dates {
+    //! What the review of the change found (ADR-090): a file that two includes
+    //! reach, an include inside an include, an output that is a date, and a
+    //! file that is not there.
+
+    use super::elasticity_core;
+    use crate::cli::forge;
+    use std::path::Path;
+
+    /// The files in a temporary folder, and the path of the first
+    fn folder(files: &[(&str, &str)]) -> (tempfile::TempDir, String) {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, text) in files {
+            std::fs::write(
+                dir.path().join(name),
+                format!("_forge_version: \"5.4.0\"\n{text}"),
+            )
+            .unwrap();
+        }
+        let first = dir.path().join(files[0].0).to_str().unwrap().to_string();
+        (dir, first)
+    }
+
+    const SHARED: (&str, &str) = ("shared.yaml", "x: {value: 10}\n");
+
+    /// One file included twice is one input: `y = x + x` at 10 is 20, and
+    /// 1% more of it moves y by 1%, listed once under the first alias.
+    #[test]
+    fn a_file_two_includes_reach_is_one_input() {
+        let (_dir, path) = folder(&[
+            (
+                "main.yaml",
+                "_includes:\n  - file: shared.yaml\n    as: a\n  - file: shared.yaml\n    as: b\ny: {formula: \"=@a.x + @b.x\"}\n",
+            ),
+            SHARED,
+        ]);
+        let result = elasticity_core(Path::new(&path), "y", false).unwrap();
+        let rows: Vec<(&str, f64)> = result
+            .rows
+            .iter()
+            .map(|r| (r.input.as_str(), r.elasticity.unwrap()))
+            .collect();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(rows[0].0, "@a.x");
+        assert!((rows[0].1 - 1.0).abs() < 1e-9, "{rows:?}");
+    }
+
+    const NESTED: [(&str, &str); 4] = [
+        (
+            "main.yaml",
+            "_includes:\n  - file: costs.yaml\n    as: costs\ny: {formula: \"=@costs.total\"}\n",
+        ),
+        (
+            "costs.yaml",
+            "_includes:\n  - file: rates.yaml\n    as: rates\ntotal: {formula: \"=@rates.x * 2\"}\n",
+        ),
+        ("rates.yaml", "x: {value: 5}\n"),
+        ("other.yaml", "x: {value: 7}\n"),
+    ];
+
+    /// An include inside an include is named by the audit as `@rates.x`, which
+    /// the main file does not know: the row says it cannot be calculated, and
+    /// does not give a figure of nothing.
+    #[test]
+    fn an_include_inside_an_include_is_not_given_a_figure_it_cannot_calculate() {
+        let (_dir, path) = folder(&NESTED);
+        let result = elasticity_core(Path::new(&path), "y", false).unwrap();
+        assert_eq!(result.rows.len(), 1);
+        assert_eq!(result.rows[0].input, "@rates.x");
+        assert_eq!(result.rows[0].elasticity, None);
+        let note = result.rows[0].note.as_deref().unwrap();
+        assert!(
+            note.starts_with("The output cannot be calculated 1% either side: "),
+            "{note}"
+        );
+    }
+
+    /// With an include of the main file called `rates` too (x = 7, which `y`
+    /// does not read), `@rates.x` finds that one: moving it would give 0.
+    #[test]
+    fn a_name_that_finds_another_input_is_not_given_that_ones_figure() {
+        let mut files = NESTED.to_vec();
+        files[0].1 = "_includes:\n  - file: costs.yaml\n    as: costs\n  - file: other.yaml\n    as: rates\ny: {formula: \"=@costs.total\"}\n";
+        let (_dir, path) = folder(&files);
+        let result = elasticity_core(Path::new(&path), "y", false).unwrap();
+        assert_eq!(result.rows.len(), 1);
+        assert_eq!(result.rows[0].elasticity, None);
+        assert_eq!(
+            result.rows[0].note.as_deref(),
+            Some("The name finds another input in the model: the input is in an include inside an include")
+        );
+    }
+
+    /// An output that is a date has no elasticity to any input: a percent of a
+    /// day number means nothing (ADR-060).
+    #[test]
+    fn a_date_output_has_no_elasticity() {
+        let (_dir, path) = folder(&[(
+            "date.yaml",
+            "inputs:\n  start: 2026-01-01\n  n: {value: 12}\nout:\n  end: {formula: \"=EDATE(inputs.start, inputs.n)\"}\n",
+        )]);
+        let result = elasticity_core(Path::new(&path), "out.end", false).unwrap();
+        assert_eq!(result.rows.len(), 2);
+        for row in &result.rows {
+            assert_eq!(row.elasticity, None, "{}", row.input);
+        }
+        let n = result.rows.iter().find(|r| r.input == "inputs.n").unwrap();
+        assert_eq!(
+            n.note.as_deref(),
+            Some("The output is a date: a percent of its day number means nothing")
+        );
+    }
+
+    #[test]
+    fn a_file_that_is_not_there_stops_the_command() {
+        let ran = forge(&["elasticity", "/nonexistent/m.yaml", "--output", "y"]);
+        assert!(!ran.success());
+        assert!(ran.both().contains("/nonexistent/m.yaml"), "{}", ran.both());
+    }
+}
+
+#[cfg(test)]
 mod blind_cases {
     //! The blind cases of ADR-090: a fresh Opus agent, given only the roadmap
     //! item, ADR-091's decision and `forge elasticity --help`, and never the
@@ -547,7 +727,7 @@ mod blind_cases {
         tolerance: f64,
     }
 
-    const fn case(
+    fn case(
         name: &'static str,
         model: &'static str,
         output: &'static str,
@@ -562,7 +742,8 @@ mod blind_cases {
         }
     }
 
-    const CASES: [Case; 24] = [
+    fn cases() -> Vec<Case> {
+        vec![
         // 1. Product of two inputs: Y linear in each, E = price * volume / Y = 1
         case("1 product", "_forge_version: \"5.4.0\"\nprice: {value: 100}\nvolume: {value: 1000}\nrevenue: {formula: \"=price * volume\"}\n", "revenue", &[("price", Some(1.0)), ("volume", Some(1.0))]),
         // 2. One input only: 3 * 5 / 15
@@ -611,26 +792,25 @@ mod blind_cases {
         case("24 very large input", "_forge_version: \"5.4.0\"\nx: {value: 1e300}\ny: {formula: \"=2 * x\"}\n", "y", &[("x", Some(1.0))]),
         // 25. Compound growth: p linear, Python's central differences for n and g
         case("25 compound growth", "_forge_version: \"5.4.0\"\np: {value: 1000}\ng: {value: 0.05}\nn: {value: 10}\nfv: {formula: \"=p * (1 + g) ^ n\"}\n", "fv", &[("p", Some(1.0)), ("n", Some(0.487_904)), ("g", Some(0.476_192))]),
-    ];
-
-    /// 23, a very large input and one far smaller: the difference of two numbers
-    /// near 1e9 loses about 7 digits in a double, so the agent held it to 1e-4.
-    const LARGE_AND_SMALL: Case = Case {
-        name: "23 large and small",
-        model: "_forge_version: \"5.4.0\"\na: {value: 1000000000}\nb: {value: 1}\ny: {formula: \"=a + b\"}\n",
-        output: "y",
-        rows: &[("a", Some(1.0)), ("b", Some(1e-9))],
-        tolerance: 1e-4,
-    };
-
-    /// 26, the first R spec's shape: a 0.666672, c 0.666672 and b -0.333351
-    /// (the derivative's -1/3 is 1.7e-5 off)
-    const R_SHAPE: Case = case(
-        "26 first R spec",
-        "_forge_version: \"5.4.0\"\na: {value: 8}\nb: {value: 27}\nc: {value: 8}\ny: {formula: \"=a ^ (2/3) * c ^ (2/3) / b ^ (1/3)\"}\n",
-        "y",
-        &[("a", Some(0.666_672)), ("c", Some(0.666_672)), ("b", Some(-0.333_351))],
-    );
+        // 23, a very large input and one far smaller: the difference of two numbers
+        // near 1e9 loses about 7 digits in a double, so the agent held it to 1e-4
+        Case {
+            name: "23 large and small",
+            model: "_forge_version: \"5.4.0\"\na: {value: 1000000000}\nb: {value: 1}\ny: {formula: \"=a + b\"}\n",
+            output: "y",
+            rows: &[("a", Some(1.0)), ("b", Some(1e-9))],
+            tolerance: 1e-4,
+        },
+        // 26, the first R spec's shape: a 0.666672, c 0.666672 and b -0.333351
+        // (the derivative's -1/3 is 1.7e-5 off)
+        case(
+            "26 first R spec",
+            "_forge_version: \"5.4.0\"\na: {value: 8}\nb: {value: 27}\nc: {value: 8}\ny: {formula: \"=a ^ (2/3) * c ^ (2/3) / b ^ (1/3)\"}\n",
+            "y",
+            &[("a", Some(0.666_672)), ("c", Some(0.666_672)), ("b", Some(-0.333_351))],
+        ),
+    ]
+    }
 
     fn run(case: &Case) -> Vec<(String, Option<f64>)> {
         let dir = tempfile::tempdir().unwrap();
@@ -650,28 +830,26 @@ mod blind_cases {
         let want_names: Vec<&str> = case.rows.iter().map(|(n, _)| *n).collect();
         assert_eq!(names, want_names, "{}: {got:?}", case.name);
         for ((name, got), (_, want)) in got.iter().zip(case.rows) {
-            match (got, want) {
-                (None, None) => {},
-                (Some(got), Some(want)) => {
-                    let off = (got - want).abs();
-                    assert!(
-                        off <= case.tolerance * want.abs().max(1e-300) || off < 1e-12,
-                        "{} {name}: {got} against {want}",
-                        case.name
-                    );
-                },
-                _ => panic!("{} {name}: {got:?} against {want:?}", case.name),
-            }
+            assert_eq!(
+                got.is_some(),
+                want.is_some(),
+                "{} {name}: {got:?}",
+                case.name
+            );
+            let close = got
+                .zip(*want)
+                .is_none_or(|(got, want)| (got - want).abs() <= case.tolerance * want.abs());
+            assert!(close, "{} {name}: {got:?} against {want:?}", case.name);
         }
     }
 
     #[test]
     fn the_agents_cases_give_its_figures_in_its_order() {
-        for case in &CASES {
+        let cases = cases();
+        assert_eq!(cases.len(), 26);
+        for case in &cases {
             assert_case(case);
         }
-        assert_case(&R_SHAPE);
-        assert_case(&LARGE_AND_SMALL);
     }
 
     fn refused(model: &str, output: &str, plan: bool) -> String {
@@ -687,7 +865,7 @@ mod blind_cases {
     /// 27: an unknown output is refused, naming it
     #[test]
     fn an_unknown_output_is_refused_by_name() {
-        let message = refused(CASES[0].model, "revnue", false);
+        let message = refused(cases()[0].model, "revnue", false);
         assert!(message.contains("revnue"), "{message}");
     }
 

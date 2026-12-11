@@ -494,6 +494,13 @@ backlog:
     how: "A runner in validation/r (the engine lane's path) that writes each spec's model (a linear one: price, volume, fixed_cost; a multiplicative one: x, or labor and capital), runs forge elasticity --format json (or the forge_elasticity tool) and compares each input's elasticity and rank to r_expected within the spec's tolerance of 0.01; VALIDATION.md's counts and the R README rise with it"
     acceptance: "The three specs run and pass against R 4.3.3 in CI; validation/repo's function_cases still agrees with the counts"
     model: "Sonnet 5.5, medium"
+  - id: E-AUDIT-NESTED-INCLUDE-NAMES
+    title: "forge audit names an input of an include inside an include @rates.x, not @costs.@rates.x"
+    kind: "A message"
+    why: "Found 2026-12-11 by the features lane, in the review of forge elasticity (F-ELASTICITY-COMMAND). With main.yaml including costs.yaml as costs, costs.yaml including rates.yaml as rates (x: 5) and costs' total = @rates.x * 2, forge audit total lists the input as @rates.x (src/cli/commands/audit.rs, Scope::new gives an include's include the prefix @rates. alone, not @costs.@rates.). The main file has no include called rates, so the name finds nothing there (set_input says no _includes entry with as: rates); when the main file has its own include called rates (x: 7), the name finds that one. Two different files under one alias also fall into one entry of a map keyed by the name. forge elasticity answers a row that says so, or a note that the name finds another input, where it gave 0.0 from moving the wrong file's input; it cannot name the right input until the audit does"
+    how: "Scope::new takes the prefix of its parent: format!(\"{prefix}@{ns}.\"), so a nested input is @costs.@rates.x, the chain form that set_input reads (src/types/overrides.rs include_chain). Check forge audit's output for nested includes in the guide and the examples that name one"
+    acceptance: "A unit test of forge audit on the three files above lists @costs.@rates.x; forge elasticity main.yaml --output y then gives it an elasticity of 1.0 (Y = 2 x at 5 is 10, linear), where it now says the name cannot be calculated"
+    model: "Sonnet 5.5, low: a prefix, and the tests that read audit names"
 
 done:
   - id: E-BREAK-EVEN-ROOT-AT-A-BOUND

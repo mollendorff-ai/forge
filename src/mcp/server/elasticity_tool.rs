@@ -70,6 +70,12 @@ mod tests {
     }
 
     #[test]
+    fn the_tool_asks_for_a_model_when_it_gets_none() {
+        let message = err_text(ForgeMcpServer::new().elasticity(request(None, "profit")));
+        assert!(message.contains("file_path"), "{message}");
+    }
+
+    #[test]
     fn the_tool_reads_a_file_and_says_why_it_fails() {
         let server = ForgeMcpServer::new();
         let answer = json(&ok_text(server.elasticity(Parameters(ElasticityRequest {
