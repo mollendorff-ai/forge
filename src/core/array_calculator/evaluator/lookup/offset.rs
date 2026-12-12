@@ -87,16 +87,21 @@ impl Place {
         }
     }
 
-    /// The cells: one value for one cell, else a column of them
-    pub fn cells(&self, ctx: &EvalContext) -> Result<Value, EvalError> {
-        if self.width > 1 {
-            return Err(EvalError::new(format!(
-                "The block is {} rows by {} columns, and Forge has no two-dimensional values \
+    /// The refusal of a block wider than one column
+    fn too_wide(&self) -> EvalError {
+        EvalError::new(format!(
+            "The block is {} rows by {} columns, and Forge has no two-dimensional values \
                  (ADR-064): read it a column at a time, each with a width of 1, such as \
                  SUM(OFFSET(ref, rows, cols, height, 1)) + SUM(OFFSET(ref, rows, cols + 1, \
                  height, 1)). ROWS and COLUMNS of the block are answered",
-                self.height, self.width
-            )));
+            self.height, self.width
+        ))
+    }
+
+    /// The cells: one value for one cell, else a column of them
+    pub fn cells(&self, ctx: &EvalContext) -> Result<Value, EvalError> {
+        if self.width > 1 {
+            return Err(self.too_wide());
         }
         let (values, header) = match &self.within {
             Within::Table { table, number } => match name_at(ctx, table, *number) {
@@ -137,7 +142,7 @@ impl Place {
             }
         }
         // The column itself, shared, not copied (T1-COLUMN-COPIES)
-        if self.row == 0 && self.height > 1 && self.height() == values.len() {
+        if self.row == 0 && self.height != 1 && self.height() == values.len() {
             return Ok(Value::Array(values));
         }
         let mut cells = (self.row..self.row + self.height).map(|row| {
@@ -175,7 +180,7 @@ fn name_at(ctx: &EvalContext, table: &str, number: i64) -> Option<String> {
 /// names one the export lays out: a bare name is a column of the row
 /// formula's table, and `group.name` a scalar when there is one, as the
 /// reference is read.
-pub fn table_column(reference: &Reference, ctx: &EvalContext) -> Option<(String, usize)> {
+fn table_column(reference: &Reference, ctx: &EvalContext) -> Option<(String, usize)> {
     match reference {
         Reference::Scalar(name) => {
             let table = ctx.formula_table.as_deref()?;
@@ -251,7 +256,7 @@ fn indexed(expr: &Expr, args: &[Expr], ctx: &EvalContext) -> Result<Referred, Ev
     };
     if base.width > 1 {
         // Refused as OFFSET refuses the block
-        base.cells(ctx)?;
+        return Err(base.too_wide());
     }
     // Checked as INDEX checks them: a column has one column
     let row = from_one("row_num", number_or(&args[1], ctx, f64::NAN)?)?.trunc();
@@ -271,10 +276,10 @@ fn indexed(expr: &Expr, args: &[Expr], ctx: &EvalContext) -> Result<Referred, Ev
         .to_i64()
         .filter(|row| *row <= base.height)
         .ok_or_else(|| EvalError::new(format!("#REF!: INDEX row {row} out of bounds")))?;
+    // One column wide, as the base is
     Ok(Referred::Place(Place {
         row: base.row + at - 1,
         height: 1,
-        width: 1,
         ..base
     }))
 }
@@ -309,10 +314,9 @@ fn size(arg: Option<&Expr>, ctx: &EvalContext, name: &str, of: i64) -> Result<i6
 /// ROWS(OFFSET($A$5,0,0,-2,1)) is 2, A4:A5; `validation/sweep/excel_asked.py`
 /// rows 28 and 29)
 const fn spanned(start: i64, size: i64) -> (i64, i64) {
-    if size < 0 {
-        (start.saturating_add(size + 1), -size)
-    } else {
-        (start, size)
+    match size.signum() {
+        -1 => (start.saturating_add(size + 1), -size),
+        _ => (start, size),
     }
 }
 
@@ -377,9 +381,14 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
 /// `from` moved by the whole number `by`: as far as an `i64` goes, which is
 /// past either end of a sheet
 fn moved_by(from: i64, by: f64) -> i64 {
+    let edge = if by.is_sign_negative() {
+        i64::MIN
+    } else {
+        i64::MAX
+    };
     by.to_i64()
         .and_then(|by| from.checked_add(by))
-        .unwrap_or(if by < 0.0 { i64::MIN } else { i64::MAX })
+        .unwrap_or(edge)
 }
 
 /// OFFSET of one value: the value itself, unmoved and of one cell; Forge
@@ -706,6 +715,15 @@ mod tests {
             result.tables["d"].columns["n"].values,
             crate::types::ColumnValue::Number(vec![11.0, 11.0, 11.0])
         );
+        // A value has no column: Excel's COLUMN refuses what is no reference
+        let text = "_forge_version: \"5.4.0\"\nd:\n  a: [10, 20, 30]\n  b: [1, 2, 3]\n  \
+                    n: \"=LET(b, {5;6}, COLUMN(b))\"\n";
+        let model = crate::parser::parse_model_text("m.yaml", text, &HashMap::new()).unwrap();
+        let err = ArrayCalculator::new(model).calculate_all().unwrap_err();
+        assert!(
+            err.to_string().contains("COLUMN needs a table column"),
+            "{err}"
+        );
     }
 
     /// ROW, COLUMN, ROWS and COLUMNS of what INDIRECT, INDEX and OFFSET give:
@@ -873,6 +891,27 @@ mod tests {
         assert_eq!(failed, Vec::<String>::new());
     }
 
+    /// In a table calculated row by row with PREV, OFFSET reads the rows
+    /// already known, and a column past its last row as empty; another
+    /// table of fewer rows is read as empty past its end. By hand, with x 1,
+    /// 2, 3: a is b's row above (0 first) plus x, b is a plus a's first row
+    /// plus x's rows 2 and 3 (2 + 3), so a is 1, 9, 18 and b 7, 15, 24; and
+    /// e.y's three rows from 10, 20 are 10, 20 and an empty cell: 30
+    #[test]
+    fn offset_in_a_prev_group_reads_the_rows_known() {
+        let text = "_forge_version: \"5.4.0\"\nt:\n  x: [1, 2, 3]\n  \
+                    a: \"=PREV(b, 0) + x\"\n  \
+                    b: \"=a + OFFSET(a, 0, 0, 1, 1) + SUM(OFFSET(x, 1, 0))\"\n  \
+                    c: \"=SUM(OFFSET(e.y, 0, 0, 3))\"\ne:\n  y: [10, 20]\n";
+        let model = crate::parser::parse_model_text("m.yaml", text, &HashMap::new()).unwrap();
+        let result = ArrayCalculator::new(model).calculate_all().unwrap();
+        let column = |name: &str| result.tables["t"].columns[name].values.clone();
+        let numbers = |n: &[f64]| crate::types::ColumnValue::Number(n.to_vec());
+        assert_eq!(column("a"), numbers(&[1.0, 9.0, 18.0]));
+        assert_eq!(column("b"), numbers(&[7.0, 15.0, 24.0]));
+        assert_eq!(column("c"), numbers(&[30.0, 30.0, 30.0]));
+    }
+
     /// A column whose neighbours Forge does not know (a table no sheet lays
     /// out, such as an included file's, or a list LET names) moves only
     /// down it; a scalar not at all
@@ -888,9 +927,15 @@ mod tests {
         h::is_exactly_in("COUNT(OFFSET(t.v, 1, 0))", &ctx, 2.0);
         h::is_exactly_in("SUM(INDIRECT(\"t.v\"))", &ctx, 60.0);
         h::is_exactly_in("INDIRECT(\"t.one\")", &ctx, 4.0);
+        // A column of one row is its one value, not a list of one
+        assert_eq!(
+            h::eval("OFFSET(t.one, 0, 0)", &ctx).ok(),
+            Some(Value::Number(4.0))
+        );
         h::is_exactly_in("LET(x, t.v, SUM(OFFSET(x, 2, 0)))", &ctx, 30.0);
         h::is_exactly_in("SUM(OFFSET({1,2,3}, 1, 0))", &ctx, 5.0);
         h::is_exactly_in("OFFSET(1 + 2, 0, 0)", &ctx, 3.0);
+        h::is_exactly_in("OFFSET(ABS(-5), 0, 0)", &ctx, 5.0);
         h::is_exactly_in("OFFSET(5, 0, 0, 1, 1)", &ctx, 5.0);
         h::is_exactly_in("OFFSET(5, 0, 0, -1, -1)", &ctx, 5.0);
         h::is_exactly_in("SUM(OFFSET(t.v, 0, 0, 3, -1))", &ctx, 60.0);

@@ -25,7 +25,8 @@ impl WorkbookRefs {
         (calls, locals): (&[Call], &Locals),
         has_range: &mut bool,
     ) -> Result<(String, usize), String> {
-        let close = matching_paren(tokens, at + 1).ok_or("OFFSET: missing )")?;
+        // From OFFSET's name: the scan counts parentheses only
+        let close = matching_paren(tokens, at).ok_or("OFFSET: missing )")?;
         let args = split_arguments(&tokens[at + 2..close]);
         let range = match args.first() {
             Some([Token::Identifier(word)]) if locals.get(word).is_none() => {
@@ -53,7 +54,9 @@ impl WorkbookRefs {
                 return Some(self.column_range("", table, letter));
             }
         }
-        if word.starts_with('@') || self.scalars.contains_key(word) {
+        // A scalar's name comes first; an included file's table
+        // (`@costs.prices.flour`) splits to no table of the model
+        if self.scalars.contains_key(word) {
             return None;
         }
         let (table, column) = word.split_once('.')?;
@@ -107,6 +110,16 @@ mod tests {
             scalar("=OFFSET(t.z, 1, 0, 1, 1) * 2").unwrap(),
             "=OFFSET('t'!$C$2:$C$4, 1, 0, 1, 1) * 2"
         );
+    }
+
+    /// A scalar named as a table's column is the scalar, as Forge reads the
+    /// name first: written as its value
+    #[test]
+    fn a_scalar_named_as_a_column_is_no_range() {
+        let t = ["x"].map(String::from).to_vec();
+        let refs = WorkbookRefs::new([("t", t, 3)], ["t.x"]);
+        let written = refs.to_excel("=OFFSET(t.x, 1, 0)", Context::Scalar { group: None });
+        assert!(written.is_err_and(|e| e.contains(NOT_A_COLUMN)));
     }
 
     /// What Forge reads as no table column, or moves only down, is written

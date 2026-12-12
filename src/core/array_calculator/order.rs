@@ -875,6 +875,12 @@ mod tests {
         };
         assert_eq!(reach_of("=OFFSET(INDEX(d.a, 1), 0, e.b)"), tables(&["d"]));
         assert_eq!(reach_of("=OFFSET(d.a)"), tables(&["d"]));
+        // A call inside the first argument has commas of its own: both of
+        // IF's tables are in it, and the table after the argument is not
+        assert_eq!(
+            reach_of("=OFFSET(IF(x, d.a, e.b), 0, f.c)"),
+            tables(&["d", "e"])
+        );
         assert_eq!(reach_of("=OFFSET(a * 2, 0, 0)"), tables(&[]));
         assert_eq!(reach_of("=OFFSET + INDIRECT"), tables(&[]));
         assert_eq!(reach_of("=INDIRECT(\"d.k\")"), tables(&[]));
@@ -940,6 +946,33 @@ mod tests {
         assert_eq!(
             calculator.cell_dependencies(&super::Cell::Scalar("s.y".into())),
             []
+        );
+    }
+
+    /// What a scalar's reach orders it after: the formula columns of the
+    /// table its OFFSET moves across, not other scalars; and for a built
+    /// INDIRECT the formula cells, not the data
+    #[test]
+    fn a_reach_orders_after_formula_cells_only() {
+        use super::Cell;
+        let mut model = ParsedModel::new();
+        model.add_table(table("d", &[("a", vec![1.0])], &[("k", "=a * 2")]));
+        scalar(&mut model, "s.v", Some(7.0), None);
+        scalar(&mut model, "s.y", None, Some("=1 + 1"));
+        scalar(&mut model, "s.x", None, Some("=SUM(OFFSET(d.a, 0, 1))"));
+        scalar(&mut model, "s.z", None, Some("=INDIRECT(\"s.\" & \"v\")"));
+        let calculator = ArrayCalculator::new(model);
+        let k = Cell::Column {
+            table: "d".into(),
+            column: "k".into(),
+        };
+        assert_eq!(
+            calculator.order_dependencies(&Cell::Scalar("s.x".into())),
+            std::slice::from_ref(&k)
+        );
+        assert_eq!(
+            calculator.order_dependencies(&Cell::Scalar("s.z".into())),
+            [k, Cell::Scalar("s.y".into())]
         );
     }
 }

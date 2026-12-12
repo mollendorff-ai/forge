@@ -2,7 +2,7 @@
 //!
 //! Functions
 
-use super::offset::{is_place_call, place_of_column, refer, table_column, Referred};
+use super::offset::{is_place_call, place_of_column, refer, Referred};
 use crate::core::array_calculator::evaluator::{
     evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
 };
@@ -188,23 +188,15 @@ pub fn eval_column(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
                 "#VALUE!: COLUMN() is the column of a table's row formula: a scalar has no column",
             )
         })?,
-        Some(reference) if is_place_call(reference) => {
+        // A table column, or the cells OFFSET, INDEX or INDIRECT give: what
+        // is not one, a name LET binds among them, has no column
+        Some(reference) => {
             let Referred::Place(place) = refer(reference, ctx)? else {
                 return Err(not_a_column("COLUMN"));
             };
             return Ok(numbers(
                 place.columns().ok_or_else(|| not_a_column("COLUMN"))?,
             ));
-        },
-        Some(reference) => {
-            let Expr::Reference(name) = reference else {
-                return Err(not_a_column("COLUMN"));
-            };
-            // Read as any reference is, so a name that is unknown says so
-            evaluate_without_row(reference, ctx)?;
-            table_column(name, ctx)
-                .ok_or_else(|| not_a_column("COLUMN"))?
-                .1
         },
     };
     Ok(Value::Number(precision::count(number)))
