@@ -10,9 +10,10 @@
 //!   gets an Excel name no other name of the formula has.) Excel 2021 and
 //!   `LibreOffice` 24.8 have LET; only Excel 365 has LAMBDA, and no engine
 //!   Forge can check against.
-//! - `COUNTUNIQUE(t.c)` counts distinct values as Forge does: exact text for a
-//!   text column (`EXACT`, since Excel's `UNIQUE` ignores case), the number
-//!   for a number column (`ROWS(UNIQUE(..))`).
+//! - `COUNTUNIQUE(t.c)` counts distinct values as Forge does, as
+//!   `ROWS(UNIQUE(..))`: Excel's `UNIQUE` takes "a" and "A" as one value, and
+//!   so does Forge (Excel iOS, 2026-12-12). An earlier export wrote a text
+//!   column with `EXACT`, which import still reads back.
 //!
 //! A LET or LAMBDA call that is a whole value, calculation or body of another
 //! is merged into it: `LET(x, LET(a, 5, a * 2), x + 1)` is written `LET(a, 5,
@@ -323,9 +324,8 @@ impl WorkbookRefs {
                 )
             },
         };
-        let is_text = self
-            .column_key(column)
-            .and_then(|key| self.text_columns.get(&key).copied())
+        self.column_key(column)
+            .filter(|key| self.text_columns.contains_key(key))
             .ok_or_else(|| format!("COUNTUNIQUE: '{column}' is not a column of numbers or text"))?;
         let mut range = false;
         // A scalar of the same name is read first, as everywhere
@@ -334,13 +334,9 @@ impl WorkbookRefs {
             _ => return Err(format!("COUNTUNIQUE: '{column}' is not a column")),
         };
         *has_range = true;
-        let text = if is_text {
-            // Each value counts 1 / (how many values are exactly it)
-            format!("SUMPRODUCT(1 / MMULT(--EXACT({r}, TRANSPOSE({r})), ROW({r})^0))")
-        } else {
-            format!("ROWS(UNIQUE({r}))")
-        };
-        Ok((text, close + 1))
+        // Text is compared without regard to case, as Forge does
+        // (E-UNIQUE-TEXT-CASE)
+        Ok((format!("ROWS(UNIQUE({r}))"), close + 1))
     }
 
     /// The `text_columns` key of a column reference in a scalar formula,
@@ -546,7 +542,7 @@ mod tests {
     fn count_unique_of_a_column() {
         assert_eq!(
             scalar("=COUNTUNIQUE(t.name)").unwrap(),
-            "=SUMPRODUCT(1 / MMULT(--EXACT('t'!$A$2:$A$4, TRANSPOSE('t'!$A$2:$A$4)), ROW('t'!$A$2:$A$4)^0))"
+            "=ROWS(UNIQUE('t'!$A$2:$A$4))"
         );
         assert_eq!(
             scalar("=COUNTUNIQUE(t.n)").unwrap(),

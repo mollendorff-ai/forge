@@ -6,10 +6,11 @@ use crate::core::array_calculator::evaluator::{
 use crate::core::precision;
 
 /// What makes two values the same for UNIQUE and COUNTUNIQUE: the same text
-/// as printed, and a number, a logical value and a text of the same digits
-/// are three values, as `=` takes them.
+/// without regard to case (Excel's `ROWS(UNIQUE({"a";"A"}))` is 1, measured
+/// in the maintainer's Excel on iOS, 2026-12-12), and a number, a logical value
+/// and a text of the same digits are three values, as `=` takes them.
 fn same_value_key(v: &Value) -> (String, bool) {
-    (v.as_text(), matches!(v, Value::Text(_)))
+    (v.as_text().to_lowercase(), matches!(v, Value::Text(_)))
 }
 
 /// Evaluate UNIQUE function - returns unique values from an array
@@ -102,8 +103,8 @@ mod tests {
             ("COUNTUNIQUE({\"1\";\"01\"})", 2.0),
             ("COUNTUNIQUE({1;2;3;2;1})", 3.0),
             ("COUNTUNIQUE({\"\";\"\"})", 1.0),
-            // Excel's UNIQUE ignores case (its documentation): this case fails
-            // until the maintainer answers E-UNIQUE-TEXT-CASE
+            // Excel iOS, 2026-12-12 (maintainer, one-cell array formula):
+            // =ROWS(UNIQUE({"a";"A"})) gives 1 (E-UNIQUE-TEXT-CASE)
             ("COUNTUNIQUE({\"a\";\"A\"})", 1.0),
             ("COUNTUNIQUE({1,2,2})", 2.0),
         ] {
@@ -114,6 +115,28 @@ mod tests {
     // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
     // hand as it wrote them: equal values are one, a number, a logical value
     // and a text are three kinds.
+    // UNIQUE takes "a" and "A" as one value and keeps the first spelling
+    // (E-UNIQUE-TEXT-CASE). Excel iOS, 2026-12-12: ROWS(UNIQUE({"a";"A"})) is 1.
+    #[test]
+    fn unique_ignores_the_case_of_text_and_keeps_the_first() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("ROWS(UNIQUE({\"a\";\"A\"}))", 1.0);
+        is_exactly("ROWS(UNIQUE({\"a\";\"A\";\"b\"}))", 2.0);
+        // the first spelling is kept, compared as exact text
+        for (formula, first) in [
+            ("INDEX(UNIQUE({\"a\";\"A\";\"b\"}), 1)", "a"),
+            ("INDEX(UNIQUE({\"A\";\"a\"}), 1)", "A"),
+        ] {
+            assert_eq!(
+                eval(formula, &EvalContext::new()),
+                Ok(Value::Text(first.to_string())),
+                "{formula}"
+            );
+        }
+        // a logical value is still no text, whatever its case
+        is_exactly("ROWS(UNIQUE({TRUE;\"true\"}))", 2.0);
+    }
+
     #[test]
     fn unique_blind_cases() {
         use super::super::super::tests::is_exactly;
