@@ -78,8 +78,9 @@ CASES = [
     ("o_past_the_end", "=SUM(OFFSET(d.a, 1, 0))", 140),
     ("o_past_the_end_count", "=COUNT(OFFSET(d.a, 1, 0))", 4),
     # Negative height and width: Excel's page says they must be positive, and
-    # LibreOffice gives #REF!; Excel is said to count up and to the left. Asked
-    # of the maintainer's Excel (UNSURE below).
+    # LibreOffice gives #REF!; Excel counts up and to the left: the
+    # maintainer's Excel gives ROWS(OFFSET($A$5,0,0,-2,1)) 2 and
+    # COLUMNS(OFFSET($D$5,0,0,1,-2)) 2 (excel_asked.py rows 28 and 29, 2026-12-12).
     ("o_height_negative", "=SUM(OFFSET(d.a, 4, 0, -2, 1))", 90),     # A5:A6 if counted up from A6
     ("o_width_negative", "=SUM(OFFSET(d.b, 0, 0, 5, -2))", 165),     # A2:B6 if counted left from B
     # ── INDIRECT ─────────────────────────────────────────────────────────────
@@ -140,16 +141,16 @@ CASES = [
     ("a_len", "=LEN(ADDRESS(10, 100))", 6),                           # $CV$10
 ]
 
-# Where Excel's page leaves the figure open: asked of the maintainer's Excel.
-UNSURE = {
-    "o_height_negative": "Excel's page: height must be positive (LibreOffice #REF!); Excel may count up",
-    "o_width_negative": "Excel's page: width must be positive (LibreOffice #REF!); Excel may count left",
-    "n_rows_scalar": "LibreOffice refuses a number; Excel's page asks for an array or reference",
-    "n_columns_scalar": "LibreOffice refuses a number; Excel's page asks for an array or reference",
-}
+# Where Excel's page leaves the figure open, while the maintainer's Excel is
+# asked (none now: rows 28 to 31 of excel_asked.py answered on 2026-12-12).
+UNSURE = {}
 
 # Where LibreOffice is not Excel's judge.
 LIBREOFFICE_DIFFERS = {
+    "o_height_negative": "LibreOffice gives #REF!; Excel counts up (excel_asked.py row 28)",
+    "o_width_negative": "LibreOffice gives #REF!; Excel counts left (excel_asked.py row 29)",
+    "n_rows_scalar": "LibreOffice refuses a number; Excel gives 1 (excel_asked.py row 30)",
+    "n_columns_scalar": "LibreOffice refuses a number; Excel gives 1 (excel_asked.py row 31)",
     "a_abs_5": "LibreOffice takes abs_num 5 to 8 (its own sheet-relative forms); Excel's page: 1 to 4",
 }
 
