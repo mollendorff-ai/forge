@@ -2,9 +2,11 @@
 //! (roadmap M-FUNCTIONS-PAGE-IS-GENERATED).
 //!
 //! The "Update Generated Docs" job of `.github/workflows/ci.yml` writes the
-//! page whole after each push to `main`, so a line written there by hand is
-//! deleted minutes after it merges: #676's paragraph on `MC.Lognormal` was,
-//! and `main`'s checks went red. Here the page is written the way that job's
+//! page whole after each push to `main` and fails when it differs from the
+//! file (it pushes nothing: `main`'s ruleset takes no push from a job). It
+//! used to commit the page, so a line written by hand was deleted minutes
+//! after it merged: #676's paragraph on `MC.Lognormal` was, and `main`'s
+//! checks went red. Here the page is written the way that job's
 //! `jq` writes it and compared with the file, so a hand edit fails before it
 //! merges. Prose about a function goes in `docs/FEATURES.md`.
 
