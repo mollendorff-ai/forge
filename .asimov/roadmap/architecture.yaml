@@ -37,6 +37,12 @@ backlog:
     how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
     acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Haiku 5.5, low: a table row and counts"
+  - id: A-ADR-FUNCTIONS-OF-ONE-VALUE
+    title: "An ADR for the rule that a function of one value given an array works on each item"
+    why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY and E-NUMBER-FUNCTIONS-OF-AN-ARRAY): one rule chosen for every function of one value, written in src/core/array_calculator/evaluator/each_item.rs's module doc and the engine items' built: lines. Given an array, LEN, UPPER, MOD, ROUND, SIN and the others of that file's list give the array of their results, each item worked alone, as Excel does; arrays of more than one item pair up item by item (two lengths are #VALUE!), an array of one item is its item, one value goes with each item; each argument is evaluated once. The limit: Forge has no error value inside an array, so an item in error fails the whole formula, naming the item (engine E-ERROR-IN-AN-ITEM)"
+    how: "Write the ADR from each_item.rs and the two items' built: lines, index it in docs/architecture/README.md, and name it in the evaluator's page"
+    acceptance: "The ADR is indexed; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Sonnet 5.5, low: the rule is decided and written in the code"
 
 done:
   - id: A-ADR-092-PUSHES

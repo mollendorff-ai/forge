@@ -9,6 +9,7 @@ mod aggregation;
 mod criterion;
 mod dates;
 pub(crate) mod day_count;
+mod each_item;
 mod financial;
 mod logical;
 mod lookup;
@@ -77,6 +78,9 @@ pub struct EvalContext {
     /// while one is, the row is hidden (see [`EvalContext::row`])
     pub whole_args: std::cell::RefCell<Vec<usize>>,
     pub hidden_row: std::cell::Cell<usize>,
+    /// The arguments already evaluated, by the address of their node, that
+    /// the function of one value being called reads (`each_item.rs`)
+    pub given: std::cell::RefCell<Vec<(usize, Value)>>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
     /// may use, with the full name each stands for. A name in `scalars`
     /// comes first, so a column or a LAMBDA parameter laid over the context
@@ -110,6 +114,7 @@ impl EvalContext {
             growing_table: None,
             whole_args: std::cell::RefCell::new(Vec::new()),
             hidden_row: std::cell::Cell::new(0),
+            given: std::cell::RefCell::new(Vec::new()),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
             formula_table: None,
@@ -246,6 +251,9 @@ pub fn wrapped_in_parentheses(body: &str) -> bool {
 /// Returns `EvalError` if the expression cannot be evaluated (e.g., unknown
 /// function, type mismatch, or division by zero).
 pub fn evaluate(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
+    if let Some(value) = each_item::given(expr, ctx) {
+        return Ok(value);
+    }
     // An argument read as a whole column: evaluated with the row hidden
     if ctx.hidden_row.get() == 0 && !ctx.whole_args.borrow().is_empty() {
         let address = std::ptr::from_ref(expr) as usize;
@@ -319,15 +327,8 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
             }
         },
 
-        Expr::FunctionCall { name, args } => match evaluate_call(name, args, ctx)? {
-            Value::Number(n) if n.is_infinite() => {
-                Err(EvalError::new(format!("#NUM!: {name} result is too large")))
-            },
-            // Excel never returns NaN; it returns #NUM! when a function has no result
-            Value::Number(n) if n.is_nan() => Err(EvalError::new(format!(
-                "#NUM!: {name} has no result for these arguments"
-            ))),
-            value => Ok(value),
+        Expr::FunctionCall { name, args } => {
+            each_item::finite(name, evaluate_call(name, args, ctx)?)
         },
 
         Expr::CallResult { callable, args } => {
@@ -523,65 +524,80 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
     }
 }
 
-/// Evaluate a function call - dispatches to category-specific modules
+/// Evaluate a function call: a function of one value on each item of an
+/// array it is given (`each_item.rs`)
 fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     let upper_name = name.to_uppercase();
+    if each_item::of_one_value(&upper_name) {
+        return each_item::each_item(&upper_name, args, ctx, || {
+            dispatch(name, &upper_name, args, ctx)
+        });
+    }
+    dispatch(name, &upper_name, args, ctx)
+}
 
+/// Evaluate a function call - dispatches to category-specific modules
+fn dispatch(
+    name: &str,
+    upper_name: &str,
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<Value, EvalError> {
     // ═══════════════════════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════════════════════
-    if let Some(result) = math::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = math::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = aggregation::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = aggregation::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = logical::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = logical::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = text::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = text::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = dates::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = dates::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = lookup::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = lookup::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = financial::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = financial::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = normal::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = normal::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = schedule::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = schedule::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = regression::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = regression::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = statistical::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = statistical::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = trig::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = trig::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════════════════════
     {
-        if let Some(result) = conditional::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = conditional::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = array::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = array::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = info::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = info::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = forge::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = forge::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = advanced::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = advanced::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
     }
@@ -1128,14 +1144,9 @@ mod tests {
     #[test]
     fn test_array_in_scalar_argument_is_error() {
         let ctx = array_ctx();
-        for formula in ["PMT(p.a, 10, 1000)", "ROUND(1.5, p.a)", "TEXT(p.a, \"0\")"] {
-            let err = eval(formula, &ctx).unwrap_err();
-            assert!(
-                err.message.contains("single value"),
-                "{formula}: {}",
-                err.message
-            );
-        }
+        // ROUND and TEXT, functions of one value, take each item (each_item.rs)
+        let err = eval("PMT(p.a, 10, 1000)", &ctx).unwrap_err();
+        assert!(err.message.contains("single value"), "{}", err.message);
         let err = eval("IFS(p.a > 1, 1, TRUE(), 2)", &ctx).unwrap_err();
         assert!(err.message.contains("single value"), "{}", err.message);
     }
