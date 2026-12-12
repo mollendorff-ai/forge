@@ -342,23 +342,40 @@ jobs:
 
   # The formula in Formula/ (this repository is the Homebrew tap) installs the
   # binaries of the release, so it is rewritten from this release's checksums.
+  # main's ruleset takes no push from a job (ADR-092's addendum of 2026-12-12):
+  # the formula goes to main as a pull request of a GitHub App, which CI passed
+  # reports on and the merge queue takes. The App is not on the bypass list, and
+  # its key is a secret of an environment that only a release tag may use.
   homebrew:
     name: Update Homebrew formula
     needs: release
     runs-on: ubuntu-latest
+    environment: release-formula
+    # the queue's run of the pull request takes about half an hour
+    timeout-minutes: 150
     permissions:
-      contents: write
+      contents: read
     outputs:
       version: ${{ steps.formula.outputs.version }}
     steps:
+      - name: Token of the formula's GitHub App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.FORMULA_APP_ID }}
+          private-key: ${{ secrets.FORMULA_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
+          token: ${{ steps.app.outputs.token }}
 
       - name: Write the formula for this release
         id: formula
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ github.ref_name }}"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
@@ -366,19 +383,40 @@ jobs:
           scripts/homebrew-formula.sh "${TAG#v}" /tmp/checksums.txt > Formula/forge.rb
           git diff --stat
 
-      - name: Commit it to main
+      - name: Open its pull request, queue it and wait for the merge
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
         run: |
+          TAG="${{ github.ref_name }}"
           if git diff --quiet Formula/forge.rb; then
-            echo "The formula is already for ${{ github.ref_name }}"
+            echo "The formula is already for $TAG"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -m "Homebrew formula for ${{ github.ref_name }}" Formula/forge.rb
-          for attempt in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep 10
+          branch="release/formula-${TAG#v}"
+          git config user.name "${APP}[bot]"
+          git config user.email "${APP}[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "Homebrew formula for $TAG" Formula/forge.rb
+          # The branch is the App's own: a second run of the job replaces it
+          git push --force origin "$branch"
+          gh pr view "$branch" --json number >/dev/null 2>&1 \
+            || gh pr create --base main --head "$branch" \
+              --title "Homebrew formula for $TAG" \
+              --body "Written by the release's homebrew job from the checksums of $TAG. The queue's run of CI passed lets it into main."
+          gh pr merge "$branch" --auto --merge
+          # install (below) installs from main, so the job ends when it has merged
+          for attempt in $(seq 1 140); do
+            state=$(gh pr view "$branch" --json state --jq .state)
+            echo "pull request $branch: $state"
+            [ "$state" = MERGED ] && exit 0
+            if [ "$state" = CLOSED ]; then
+              echo "The formula's pull request was closed without merging"
+              exit 1
+            fi
+            sleep 60
           done
+          echo "The formula's pull request did not merge in 140 minutes"
           exit 1
 
   # brew install and cargo binstall, as a user runs them, give this version.

@@ -542,7 +542,10 @@ mod tests {
             ),
             (rel, "pages.yml", "pages.yml"),
             (rel, "install.yml", "install.yml"),
-            (rel, "for attempt in 1 2 3", "retries three times"),
+            (rel, "FORMULA_APP_PRIVATE_KEY", "FORMULA_APP_PRIVATE_KEY"),
+            (rel, "FORMULA_APP_ID", "FORMULA_APP_ID"),
+            (rel, "environment: release-formula", "`release-formula`"),
+            (rel, "seq 1 140", "140 minutes"),
             (
                 ci,
                 "gh workflow run release.yml --ref",
