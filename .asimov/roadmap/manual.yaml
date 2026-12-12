@@ -83,6 +83,12 @@ backlog:
     how: "A section in the guide beside the tornado's (which input matters most per 1% of it, in one unit-free ranking, with no range to choose; tornado answers how far the output swings over a range you give); a row in FEATURES.md; the skill's list of analyses; a run block that validation/repo executes (the bagel's year.profit, or a model of the page's own). A page names only what the newest release has: say it needs the next release until one has it"
     acceptance: "The pages say it; validation/repo passes with the run block"
     model: "Sonnet 5.5, low"
+  - id: M-IMPORT-STRUCTURED-REFERENCES-DOCS
+    title: "The Excel guide page says forge import reads an Excel table's structured references and a whole column, and what stays a value"
+    why: "Filed 2026-12-12 by features' F-IMPORT-STRUCTURED-REFERENCES: forge import now reads =SUM(SalesTbl[revenue]) and =SUM(Sales!D:D) as =SUM(sales.revenue); docs/guide/excel.md and the import's page in docs/FEATURES.md do not say what is read (Table[col], Table[[#Data],[col]], and in a row of the table Table[[#This Row],[col]] and Table[@col]; a whole column inside SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, MEDIAN) nor what stays a value with its warning ([#All], [#Headers], [#Totals], COUNTA, ROWS, MATCH, INDEX and COUNTIF over a whole column, a bare column in a scalar, a table with a totals row)"
+    how: "A short section in the Excel lesson, with a run block that validation/repo executes if one fits (the guide's import example), and the same in FEATURES.md. A page names only what the newest release has: say it needs the next release until one has it"
+    acceptance: "The pages say it; validation/repo passes"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: M-BLOG-HOW-FORGE-IS-BUILT
