@@ -156,9 +156,8 @@ LIBREOFFICE_DIFFERS = {
 # Where Forge differs from Excel's figure, the roadmap item that holds it.
 HELD = {}
 for item, ids in {
-    "ADR-064: a block wider than one column is refused, Forge has no two-dimensional values (E-OFFSET-ONE-VALUE)": "o_two_wide",
-    "excel_asked.py round lookup, rows 28 and 29, unanswered (E-OFFSET-ONE-VALUE)": "o_height_negative o_width_negative",
-    "E-INDIRECT-FORMULA-COLUMN": "i_formula_column",
+    "ADR-064: a block wider than one column is refused, Forge has no two-dimensional values (E-OFFSET-ONE-VALUE)":
+        "o_two_wide o_width_negative",
     "E-ROW-AND-COLUMN-SHAPE": "n_rows_horizontal n_columns_horizontal",
 }.items():
     for cid in ids.split():

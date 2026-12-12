@@ -272,18 +272,33 @@ fn whole(arg: &Expr, ctx: &EvalContext, name: &str) -> Result<f64, EvalError> {
         .trunc())
 }
 
-/// A height or width: the reference's when it is not given, and 1 or more
+/// A height or width: the reference's when it is not given; a negative one
+/// counts up or left (`spanned`), and 0 is #REF!
 fn size(arg: Option<&Expr>, ctx: &EvalContext, name: &str, of: i64) -> Result<i64, EvalError> {
     let Some(arg) = arg else {
         return Ok(of);
     };
     let size = whole(arg, ctx, name)?;
-    if size < 1.0 {
+    if size == 0.0 {
         return Err(EvalError::new(format!(
-            "#REF!: OFFSET's {name} is {size}: a block has 1 row and 1 column or more"
+            "#REF!: OFFSET's {name} is 0: a block has 1 row and 1 column or more"
         )));
     }
-    Ok(size.to_i64().unwrap_or(i64::MAX))
+    // Past either end of a sheet, and far from overflowing an i64
+    Ok(size.clamp(-1e12, 1e12).to_i64().unwrap_or_default())
+}
+
+/// The first row or column and the count of a block that starts at `start`
+/// and is `size` long: a negative size counts up or left from `start`, as
+/// Excel does (the maintainer's Excel for iPhone, 2026-12-12:
+/// ROWS(OFFSET($A$5,0,0,-2,1)) is 2, A4:A5; `validation/sweep/excel_asked.py`
+/// rows 28 and 29)
+const fn spanned(start: i64, size: i64) -> (i64, i64) {
+    if size < 0 {
+        (start.saturating_add(size + 1), -size)
+    } else {
+        (start, size)
+    }
 }
 
 /// The cells `OFFSET(reference, rows, cols, [height], [width])` names
@@ -300,10 +315,10 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
     let cols = whole(&args[2], ctx, "cols")?;
     let height = size(args.get(3), ctx, "height", base.height)?;
     let width = size(args.get(4), ctx, "width", base.width)?;
-    let row = moved_by(base.row, rows);
+    let (row, height) = spanned(moved_by(base.row, rows), height);
     if row < -1 {
         return Err(EvalError::new(
-            "#REF!: OFFSET moves above the sheet's first row",
+            "#REF!: OFFSET reaches above the sheet's first row",
         ));
     }
     if row.saturating_add(height - 1) > LAST_ROW {
@@ -311,12 +326,12 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
             "#REF!: OFFSET reaches past the sheet's last row",
         ));
     }
-    let within = match base.within {
+    let (within, width) = match base.within {
         Within::Table { table, number } => {
-            let number = moved_by(number, cols);
+            let (number, width) = spanned(moved_by(number, cols), width);
             if number < 1 {
                 return Err(EvalError::new(
-                    "#REF!: OFFSET moves left of the sheet's first column",
+                    "#REF!: OFFSET reaches left of the sheet's first column",
                 ));
             }
             if number.saturating_add(width - 1) > LAST_COLUMN {
@@ -324,16 +339,16 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
                     "#REF!: OFFSET reaches past the sheet's last column",
                 ));
             }
-            Within::Table { table, number }
+            (Within::Table { table, number }, width)
         },
         Within::List(values) => {
-            if cols != 0.0 || width > 1 || row < 0 {
+            if cols != 0.0 || width.abs() > 1 || row < 0 {
                 return Err(EvalError::new(
                     "OFFSET moves out of a list whose neighbours Forge does not know: only a \
                      column of a table of the model has cells beside and above it",
                 ));
             }
-            Within::List(values)
+            (Within::List(values), 1)
         },
     };
     Ok(Referred::Place(Place {
@@ -359,7 +374,7 @@ fn one_value(args: &[Expr], ctx: &EvalContext, value: Value) -> Result<Referred,
     let cols = whole(&args[2], ctx, "cols")?;
     let height = size(args.get(3), ctx, "height", 1)?;
     let width = size(args.get(4), ctx, "width", 1)?;
-    if rows != 0.0 || cols != 0.0 || height != 1 || width != 1 {
+    if rows != 0.0 || cols != 0.0 || height.abs() != 1 || width.abs() != 1 {
         return Err(EvalError::new(
             "OFFSET cannot offset a scalar: Forge does not know the cells around one value",
         ));
@@ -546,6 +561,37 @@ mod tests {
         is_on_d("=COUNT(OFFSET(d.a, 0, 4, 2, 1))", 0.0);
     }
 
+    /// A negative height counts up and a negative width left from where
+    /// OFFSET moves to, as Excel does: the maintainer's Excel for iPhone
+    /// (2026-12-12, `validation/sweep/excel_asked.py` rows 28 and 29) gives
+    /// ROWS(OFFSET($A$5,0,0,-2,1)) 2 and COLUMNS(OFFSET($D$5,0,0,1,-2)) 2.
+    /// So OFFSET(d.a, 4, 0, -2, 1) is A5:A6, 40 + 50 = 90 (refs.py's
+    /// `o_height_negative`), OFFSET(d.a, 0, 0, -2, 1) A1:A2, the header and
+    /// 10, and three rows up from A2, or two columns left from A, are off the
+    /// sheet: #REF!
+    #[test]
+    fn a_negative_height_counts_up_and_a_negative_width_left() {
+        is_on_d("=ROWS(OFFSET(d.a, 4, 0, -2, 1))", 2.0);
+        is_on_d("=SUM(OFFSET(d.a, 4, 0, -2, 1))", 90.0);
+        is_on_d("=COLUMNS(OFFSET(d.k, 0, 0, 1, -2))", 2.0);
+        is_on_d("=COLUMNS(OFFSET(d.b, 0, 0, 1, -2))", 2.0);
+        is_on_d("=MIN(ROW(OFFSET(d.a, 4, 0, -2, 1)))", 4.0);
+        is_on_d("=SUM(COLUMN(OFFSET(d.k, 0, 0, 1, -2)))", 7.0);
+        is_on_d("=SUM(OFFSET(d.a, 0, 0, -2, 1))", 10.0);
+        is_on_d("=OFFSET(d.b, 0, 0, -1, -1)", 1.0);
+        // B2:B6 counted left two columns is A2:B6, 165 in Excel: two columns
+        // wide, refused (ADR-064)
+        fails_on_d("=SUM(OFFSET(d.b, 0, 0, 5, -2))", "two-dimensional");
+        fails_on_d(
+            "=SUM(OFFSET(d.a, 0, 0, -3, 1))",
+            "above the sheet's first row",
+        );
+        fails_on_d(
+            "=COLUMNS(OFFSET(d.a, 0, 0, 1, -2))",
+            "left of the sheet's first column",
+        );
+    }
+
     /// The sheet ends at row 1,048,576 (row 1,048,574 of a table, counted
     /// from 0 below its header) and column XFD, 16,384: a block that reaches
     /// past either end is #REF!, as Excel's page says of a block off the
@@ -585,7 +631,6 @@ mod tests {
                 "=SUM(OFFSET(d.a, 0, 0, 1E+20))",
                 "past the sheet's last row",
             ),
-            ("=SUM(OFFSET(d.a, 0, 0, -1))", "#REF!"),
             ("=SUM(OFFSET(d.a, 0, 0, \"x\"))", "height must be a number"),
             (
                 "=SUM(OFFSET(d.a, 0, 0, 1, \"x\"))",
@@ -598,15 +643,12 @@ mod tests {
 
     /// A formula column OFFSET reaches is read once it is calculated; one
     /// that is not yet is refused with the order named, never read as empty.
-    /// D2:D6 is 150 in Excel: a scalar is calculated before d.k unless it
-    /// names d.k, as the message says to. The formula's own column is a
-    /// circular reference in Excel
+    /// D2:D6 is 150 in Excel: a scalar whose OFFSET moves across d is
+    /// calculated after d's formula columns (`order`, `reached_dependencies`).
+    /// The formula's own column is a circular reference in Excel
     #[test]
     fn offset_does_not_read_a_column_before_it_is_calculated() {
-        fails_on_d(
-            "=SUM(OFFSET(d.a, 0, 3))",
-            "OFFSET reaches d.k, which is not calculated before this formula",
-        );
+        is_on_d("=SUM(OFFSET(d.a, 0, 3))", 150.0);
         is_on_d("=SUM(OFFSET(d.a, 0, 3)) + 0 * COUNT(d.k)", 150.0);
         let text = "_forge_version: \"5.4.0\"\nd:\n  a: [1, 2]\n  m: \"=SUM(OFFSET(a, 0, 1))\"\n";
         let model = crate::parser::parse_model_text("m.yaml", text, &HashMap::new()).unwrap();
@@ -819,6 +861,8 @@ mod tests {
         h::is_exactly_in("SUM(OFFSET({1,2,3}, 1, 0))", &ctx, 5.0);
         h::is_exactly_in("OFFSET(1 + 2, 0, 0)", &ctx, 3.0);
         h::is_exactly_in("OFFSET(5, 0, 0, 1, 1)", &ctx, 5.0);
+        h::is_exactly_in("OFFSET(5, 0, 0, -1, -1)", &ctx, 5.0);
+        h::is_exactly_in("SUM(OFFSET(t.v, 0, 0, 3, -1))", &ctx, 60.0);
         h::is_exactly_in("OFFSET(INDEX({1,2,3}, 2), 0, 0)", &ctx, 2.0);
         h::is_exactly_in("ROW(INDEX(t.v, 2))", &ctx, 2.0);
         for formula in [

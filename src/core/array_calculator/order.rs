@@ -3,7 +3,7 @@
 
 use super::names::ScalarName;
 use super::parser::{parse, Expr, Reference};
-use super::tokenizer::tokenize;
+use super::tokenizer::{tokenize, Token};
 use super::{plan, ArrayCalculator};
 use crate::error::ForgeResult;
 use std::rc::Rc;
@@ -67,7 +67,8 @@ pub(super) fn is_name_char(c: char) -> bool {
 }
 
 /// The names a formula reads (`revenue`, `assumptions.rate`), without the
-/// contents of string literals. A name that LET or LAMBDA binds is not one
+/// contents of string literals but for the one text INDIRECT is given, which
+/// names what it reads (`INDIRECT("d.k")` reads `d.k`). A name that LET or LAMBDA binds is not one
 /// where it is bound: `LET(x, 2, x * 3)` reads no cell called `x`. A formula
 /// that does not parse is read by its text, function names and numbers
 /// included; they match no cell, so they add no dependency.
@@ -140,6 +141,13 @@ fn free_words(expr: &Expr, hidden: &mut Vec<String>, words: &mut Vec<String>) {
             }
         },
         Expr::FunctionCall { name, args } => {
+            if let (true, Some(Expr::Text(text))) =
+                (name.eq_ignore_ascii_case("INDIRECT"), args.first())
+            {
+                if !text.is_empty() && !words.contains(text) {
+                    words.push(text.clone());
+                }
+            }
             if let Some(read) = scoped_arguments(name, args) {
                 for (arg, bound) in read {
                     let depth = hidden.len();
@@ -195,6 +203,59 @@ pub(super) fn strip_string_literals(formula: &str) -> String {
     result
 }
 
+/// What a formula may read that no name in it says: the tables whose
+/// columns OFFSET moves across from a reference in its first argument, and
+/// whether an INDIRECT builds its text (any text but one written in the call).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Reach {
+    tables: Vec<String>,
+    built_text: bool,
+}
+
+impl Reach {
+    /// Whether the formula reaches past its names at all
+    const fn is_some(&self) -> bool {
+        !self.tables.is_empty() || self.built_text
+    }
+}
+
+/// The [`Reach`] of `formula`, read from its tokens
+pub(super) fn reach_of(formula: &str) -> Reach {
+    let tokens = tokenize(formula.trim_start_matches('=').trim()).unwrap_or_default();
+    let mut reach = Reach::default();
+    for (at, token) in tokens.iter().enumerate() {
+        let Token::Identifier(word) = token else {
+            continue;
+        };
+        if !matches!(tokens.get(at + 1), Some(Token::OpenParen)) {
+            continue;
+        }
+        if word.eq_ignore_ascii_case("INDIRECT") {
+            reach.built_text |= !matches!(
+                (tokens.get(at + 2), tokens.get(at + 3)),
+                (Some(Token::Text(_)), Some(Token::CloseParen))
+            );
+        } else if word.eq_ignore_ascii_case("OFFSET") {
+            // The tables named in the first argument
+            let mut depth = 0_usize;
+            for token in &tokens[at + 2..] {
+                match token {
+                    Token::OpenParen => depth += 1,
+                    Token::CloseParen | Token::Comma if depth == 0 => break,
+                    Token::CloseParen => depth -= 1,
+                    Token::Identifier(name) => {
+                        if let Some((table, _)) = name.split_once('.') {
+                            reach.tables.push(table.to_string());
+                        }
+                    },
+                    _ => {},
+                }
+            }
+        }
+    }
+    reach
+}
+
 impl ArrayCalculator {
     /// [`ArrayCalculator::calculation_order`] with each cell's dependencies,
     /// from the plan when a model with the same formulas was ordered before.
@@ -218,10 +279,94 @@ impl ArrayCalculator {
         Ok(order)
     }
 
-    /// The formula cells that `cell`'s formula reads. Names that are data
+    /// The formula cells that `cell`'s formula reads: the cells it names
+    /// ([`Self::named_dependencies`]), and for a scalar the formula cells it
+    /// may reach past its names ([`Self::reached_dependencies`]).
+    pub(super) fn cell_dependencies(&self, cell: &Cell) -> Vec<Cell> {
+        let mut deps = self.named_dependencies(cell);
+        if let Cell::Scalar(name) = cell {
+            for dep in self.reached_dependencies(name) {
+                if !deps.contains(&dep) {
+                    deps.push(dep);
+                }
+            }
+        }
+        deps
+    }
+
+    /// The formula cells a scalar's OFFSET or INDIRECT may reach though its
+    /// formula does not name them (E-INDIRECT-FORMULA-COLUMN): every formula
+    /// column of a table OFFSET moves across, and, for an INDIRECT whose text
+    /// is built, every formula column and formula scalar. Each is calculated
+    /// first unless it reaches, through the names of the formulas on its
+    /// way, a scalar with such a reach (this one among them): so no edge
+    /// added here closes a cycle, since every way back from the cell it
+    /// leads to is made of named edges. A cell left out stays where it was,
+    /// and OFFSET or INDIRECT then names the order in its refusal.
+    fn reached_dependencies(&self, name: &str) -> Vec<Cell> {
+        let reach = self.reach_of_scalar(name);
+        if !reach.is_some() {
+            return Vec::new();
+        }
+        let columns = self.model.tables.iter().flat_map(|(table, t)| {
+            let reached = reach.built_text || reach.tables.contains(table);
+            t.row_formulas
+                .keys()
+                .filter(move |_| reached)
+                .map(move |column| Cell::Column {
+                    table: table.clone(),
+                    column: column.clone(),
+                })
+        });
+        let scalars = self
+            .model
+            .scalars
+            .iter()
+            .filter(|(other, scalar)| {
+                reach.built_text && *other != name && scalar.formula.is_some()
+            })
+            .map(|(other, _)| Cell::Scalar(other.clone()));
+        columns
+            .chain(scalars)
+            .filter(|cell| !self.reaches_a_reach(cell))
+            .collect()
+    }
+
+    /// The [`Reach`] of scalar `name`'s formula
+    fn reach_of_scalar(&self, name: &str) -> Reach {
+        reach_of(
+            self.model
+                .scalars
+                .get(name)
+                .and_then(|scalar| scalar.formula.as_deref())
+                .unwrap_or(""),
+        )
+    }
+
+    /// Whether `start`, or a cell it reaches through named edges, is a
+    /// scalar whose formula reaches past its names
+    fn reaches_a_reach(&self, start: &Cell) -> bool {
+        let mut seen: Vec<Cell> = Vec::new();
+        let mut stack = vec![start.clone()];
+        while let Some(cell) = stack.pop() {
+            if seen.contains(&cell) {
+                continue;
+            }
+            if let Cell::Scalar(name) = &cell {
+                if self.reach_of_scalar(name).is_some() {
+                    return true;
+                }
+            }
+            stack.extend(self.named_dependencies(&cell));
+            seen.push(cell);
+        }
+        false
+    }
+
+    /// The formula cells that `cell`'s formula names. Names that are data
     /// (an input column, a scalar without a formula) need no edge and are
     /// left out.
-    pub(super) fn cell_dependencies(&self, cell: &Cell) -> Vec<Cell> {
+    pub(super) fn named_dependencies(&self, cell: &Cell) -> Vec<Cell> {
         let mut deps = Vec::new();
         match cell {
             Cell::Column { table, column } => {
@@ -251,7 +396,7 @@ impl ArrayCalculator {
             Cell::Columns { .. } => {
                 let members = cell.members();
                 for member in &members {
-                    for dep in self.cell_dependencies(member) {
+                    for dep in self.named_dependencies(member) {
                         if !members.contains(&dep) && !deps.contains(&dep) {
                             deps.push(dep);
                         }
@@ -596,5 +741,127 @@ mod tests {
         let read = scoped_arguments("let", &five).unwrap();
         let bound: Vec<_> = read.iter().map(|(_, names)| names.clone()).collect();
         assert_eq!(bound, [vec![], vec!["a"], vec!["a", "b"]]);
+    }
+
+    /// The text INDIRECT is given is a name it reads: a formula column or
+    /// scalar it names is calculated first (E-INDIRECT-FORMULA-COLUMN), and
+    /// a cycle through the text is a cycle, as through any name
+    #[test]
+    fn indirects_text_orders_what_it_names_and_cycles_through_it_are_cycles() {
+        let mut model = ParsedModel::new();
+        model.add_table(table("d", &[("a", vec![1.0, 2.0])], &[("k", "=a * 2")]));
+        scalar(&mut model, "s.x", None, Some("=SUM(INDIRECT(\"d.k\"))"));
+        scalar(&mut model, "s.v", Some(7.0), None);
+        scalar(&mut model, "s.w", None, Some("=s.v * 3"));
+        scalar(
+            &mut model,
+            "s.y",
+            None,
+            Some("=INDIRECT(\"s.w\") + INDIRECT(\"\")*0"),
+        );
+        let result = ArrayCalculator::new(model).calculate_all();
+        assert!(result.is_err(), "INDIRECT(\"\") is refused");
+        let mut model = ParsedModel::new();
+        model.add_table(table("d", &[("a", vec![1.0, 2.0])], &[("k", "=a * 2")]));
+        scalar(&mut model, "s.x", None, Some("=SUM(INDIRECT(\"d.k\"))"));
+        scalar(&mut model, "s.v", Some(7.0), None);
+        scalar(&mut model, "s.w", None, Some("=s.v * 3"));
+        scalar(&mut model, "s.y", None, Some("=INDIRECT(\"s.w\")"));
+        // 2 x (1 + 2), and 7 x 3, by hand
+        let result = ArrayCalculator::new(model).calculate_all().unwrap();
+        assert!((value(&result, "s.x") - 6.0).abs() < f64::EPSILON);
+        assert!((value(&result, "s.y") - 21.0).abs() < f64::EPSILON);
+
+        for (formulas, scalars) in [
+            (
+                vec![("k", "=SUM(INDIRECT(\"d.m\"))"), ("m", "=k + 1")],
+                vec![],
+            ),
+            (
+                vec![],
+                vec![("s.x", "=INDIRECT(\"s.y\")"), ("s.y", "=s.x + 1")],
+            ),
+        ] {
+            let mut model = ParsedModel::new();
+            model.add_table(table("d", &[("a", vec![1.0, 2.0])], &formulas));
+            for (name, formula) in scalars {
+                scalar(&mut model, name, None, Some(formula));
+            }
+            let err = ArrayCalculator::new(model).calculate_all().unwrap_err();
+            assert!(
+                matches!(err, crate::error::ForgeError::CircularDependency(_)),
+                "{err}"
+            );
+        }
+    }
+
+    /// A scalar whose OFFSET moves across a table, or whose INDIRECT builds
+    /// its text, is calculated after the formula cells it may reach; a cell
+    /// that reaches it back, even through other names, is left where it was,
+    /// so no cycle is made: there OFFSET reads only what is calculated, and
+    /// refuses the rest with the order named
+    #[test]
+    fn a_reach_past_the_names_orders_only_what_does_not_reach_back() {
+        // OFFSET(d.a, 0, 2) is d.k, 2 x (1 + 2) = 6 by hand; d.m reaches the
+        // scalar through s.mid, so it is not ordered before it, and no cycle
+        // is reported
+        let mut model = ParsedModel::new();
+        model.add_table(table(
+            "d",
+            &[("a", vec![1.0, 2.0]), ("b", vec![10.0, 20.0])],
+            &[("k", "=a * 2"), ("m", "=a + s.mid")],
+        ));
+        scalar(&mut model, "s.x", None, Some("=SUM(OFFSET(d.a, 0, 2))"));
+        scalar(&mut model, "s.mid", None, Some("=s.x + 1"));
+        scalar(
+            &mut model,
+            "s.y",
+            None,
+            Some("=SUM(INDIRECT(\"d.\" & \"k\"))"),
+        );
+        let result = ArrayCalculator::new(model).calculate_all().unwrap();
+        assert!((value(&result, "s.x") - 6.0).abs() < f64::EPSILON);
+        assert!((value(&result, "s.y") - 6.0).abs() < f64::EPSILON);
+        assert_eq!(numbers(&result, "d", "m"), vec![8.0, 9.0]);
+
+        // OFFSET onto d.m, which reads the scalar back: a circular reference
+        // in Excel, refused here with the order named, never read as empty
+        let mut model = ParsedModel::new();
+        model.add_table(table("d", &[("a", vec![1.0, 2.0])], &[("m", "=a + s.mid")]));
+        scalar(&mut model, "s.x", None, Some("=SUM(OFFSET(d.a, 0, 1))"));
+        scalar(&mut model, "s.mid", None, Some("=s.x + 1"));
+        let err = ArrayCalculator::new(model).calculate_all().unwrap_err();
+        assert!(err.to_string().contains("which is not calculated"), "{err}");
+
+        // A built text reaches a formula scalar too: s.w is 21
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "s.v", Some(7.0), None);
+        scalar(&mut model, "s.w", None, Some("=s.v * 3"));
+        scalar(&mut model, "s.x", None, Some("=INDIRECT(\"s.\" & \"w\")"));
+        let result = ArrayCalculator::new(model).calculate_all().unwrap();
+        assert!((value(&result, "s.x") - 21.0).abs() < f64::EPSILON);
+    }
+
+    /// What a formula's tokens say it reaches past its names
+    #[test]
+    fn the_reach_of_a_formula() {
+        use super::{reach_of, Reach};
+        let tables = |names: &[&str]| Reach {
+            tables: names.iter().map(ToString::to_string).collect(),
+            built_text: false,
+        };
+        assert_eq!(reach_of("=OFFSET(INDEX(d.a, 1), 0, e.b)"), tables(&["d"]));
+        assert_eq!(reach_of("=OFFSET(d.a)"), tables(&["d"]));
+        assert_eq!(reach_of("=OFFSET(a * 2, 0, 0)"), tables(&[]));
+        assert_eq!(reach_of("=OFFSET + INDIRECT"), tables(&[]));
+        assert_eq!(reach_of("=INDIRECT(\"d.k\")"), tables(&[]));
+        assert_eq!(reach_of("=\"unclosed"), tables(&[]));
+        for built in [
+            "=INDIRECT(x)",
+            "=INDIRECT(\"d.\" & \"k\")",
+            "=INDIRECT(\"d.k\"",
+        ] {
+            assert!(reach_of(built).built_text, "{built}");
+        }
     }
 }

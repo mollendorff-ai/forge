@@ -583,7 +583,9 @@ mod tests {
         for (name, formula) in [
             ("vl", "=VLOOKUP(k, t.k, 1, FALSE)"),
             ("hl", "=HLOOKUP(k, t.k, 1, FALSE)"),
-            ("off", "=OFFSET(t.v, k - 1, 0)"),
+            // One cell, as Excel reads it: a height of 3 is a range
+            // (E-OFFSET-ONE-VALUE)
+            ("off", "=OFFSET(t.v, k - 1, 0, 1, 1)"),
             ("total", "=k + SUM(t.v)"),
         ] {
             t.row_formulas.insert(name.to_string(), formula.to_string());

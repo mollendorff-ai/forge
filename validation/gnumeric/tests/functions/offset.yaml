@@ -111,3 +111,11 @@ assumptions:
     value: -1
     formula: =IFERROR(SUM(OFFSET(d.a, -2, 0)), -1)
     expected: -1
+  # A negative height counts up: A6 up two rows is A5:A6 (the maintainer's
+  # Excel for iPhone, 2026-12-12: ROWS(OFFSET($A$5,0,0,-2,1)) is 2;
+  # validation/sweep/excel_asked.py row 28)
+  test_offset_negative_height_counts_up:
+    value: 90
+    formula: =SUM(OFFSET(d.a, 4, 0, -2, 1))
+    expected: 90
+    gnumeric_skip: "Gnumeric 1.12 gives #VALUE! and LibreOffice #REF! for a negative height; Excel counts up, as Forge does (excel_asked.py row 28, 2026-12-12)"
