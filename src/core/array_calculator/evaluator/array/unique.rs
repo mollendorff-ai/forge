@@ -76,9 +76,6 @@ mod tests {
         is_exactly("ROWS(UNIQUE({\"1\";\"1\"}))", 1.0);
     }
 
-    // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
-    // hand as it wrote them: equal values are one, a number, a logical value
-    // and a text are three kinds.
     // COUNTUNIQUE agrees with ROWS(UNIQUE(...)) (E-COUNTUNIQUE-NUMBER-AND-TEXT).
     // Figure from Excel's ROWS(UNIQUE({1;"1"})), 2, measured 2026-12-09.
     #[test]
@@ -114,6 +111,9 @@ mod tests {
         }
     }
 
+    // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
+    // hand as it wrote them: equal values are one, a number, a logical value
+    // and a text are three kinds.
     #[test]
     fn unique_blind_cases() {
         use super::super::super::tests::is_exactly;
