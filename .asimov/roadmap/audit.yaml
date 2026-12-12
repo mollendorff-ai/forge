@@ -38,15 +38,6 @@ backlog:
   # ee42f85: Gnumeric cases are the formula:/expected: pairs of
   # validation/gnumeric/tests/ that call a function of the family.
 
-  - id: AU-MAP-DECISION-TREE-BAYESIAN
-    title: "forge decision-tree and forge bayesian against exact solutions"
-    why: "decision_trees.yaml (10 tests, R's data.tree) and bayesian.yaml (10 tests, bnlearn, within 2 to 5 percentage points: E-BAYESIAN-EXACT) check them. The 2026-12-07 pass filed E-DECISION-TREE-INPUT-CHECKS, E-BAYESIAN-IMPOSSIBLE-EVIDENCE, E-NEGATIVE-ZERO-AND-PRECISION and E-DEEP-TREE-STACK (done). F-TREE-VARY-VALUES and F-TREE-VARY-REST changed what --vary prints"
-    how: "Trees solved by hand: a decision after a test (Bayes' rule written out), ties between options, a probability summing to 1 within rounding, --vary's switch points by algebra. Bayesian networks small enough to enumerate exactly in Python (fractions), the posteriors compared to the last digit"
-    acceptance: "Cases run, each difference filed; last_audited set"
-    source: "Exact enumeration in Python with fractions; hand-solved trees"
-    last_audited: "2026-12-07"
-    model: "Opus 5.5, high"
-
   - id: AU-MAP-OTHER-ANALYSES
     title: "forge real-options, bootstrap, tornado and sensitivity at their edges"
     why: "Each has an R spec: real_options.yaml (15, derivmkts, price only; E-REAL-OPTIONS-QUANTLIB for the Greeks), bootstrap.yaml (13, R's boot), tornado.yaml (8), sensitivity.yaml (10). The 2026-12-07 pass found the compound and switch options wrong (E-REAL-OPTIONS-COMPOUND-WRONG, done; F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS) and tornado's failed ends unclear (E-ANALYSIS-MESSAGES-NAME-THE-PLACE)"
@@ -111,6 +102,15 @@ backlog:
     acceptance: "The sweep runs in validation.yml; its first run's differences are each filed as an item or named in known.py with Excel's answer; the open wrong-answer items it reproduces (E-RANGE-BOOLEANS-AND-TEXT, E-INDEX-COLUMN-ARGUMENT, E-ROW-AND-COLUMN-SHAPE, E-TYPED-LOGICAL-AND-TEXT-ARGS) are found by it, so it is seen to catch what the hand sweep did"
     model: "Opus 5.5, high: it decides what counts as a wrong answer across every function"
 done:
+  - id: AU-MAP-DECISION-TREE-BAYESIAN
+    title: "forge decision-tree and forge bayesian against exact solutions"
+    why: "decision_trees.yaml (10 tests, R's data.tree) and bayesian.yaml (10 tests, bnlearn, within 2 to 5 percentage points: E-BAYESIAN-EXACT) check them. The 2026-12-07 pass filed E-DECISION-TREE-INPUT-CHECKS, E-BAYESIAN-IMPOSSIBLE-EVIDENCE, E-NEGATIVE-ZERO-AND-PRECISION and E-DEEP-TREE-STACK (done). F-TREE-VARY-VALUES and F-TREE-VARY-REST changed what --vary prints"
+    how: "Trees solved by hand: a decision after a test (Bayes' rule written out), ties between options, a probability summing to 1 within rounding, --vary's switch points by algebra. Bayesian networks small enough to enumerate exactly in Python (fractions), the posteriors compared to the last digit"
+    acceptance: "Cases run, each difference filed; last_audited set"
+    source: "Exact enumeration in Python with fractions; hand-solved trees"
+    last_audited: "2026-12-12, 10.0.0-rc.50 (validation/sweep/trees.py); earlier 2026-12-07"
+    model: "Opus 5.5, high"
+    built: "2026-12-12, on the released 10.0.0-rc.50 (x86_64 musl, its checksum checked): validation/sweep/trees.py, 267 checks, 260 agree, 7 held by four items filed 2026-12-07 and still open, nothing new. Six trees solved by hand in fractions, each figure from -o's YAML: --help's tree (200,000; --vary switch at 4/7); a test before a launch with Bayes' rule written out (P(good | yes) 0.64, P(good | no) 0.16, test 18 against 10 without, after no stop); three outcomes with --vary sharing the rest in proportion (switch at 5/21, not 1/5 as an equal share would give); two switches on one --vary through a shared node (B to C at 1/10, C to A at 1/2, each worth 30 and 50 there); every choice a loss; thirds written to 16 digits. Each EV, policy, branch value, risk profile path with its value and probability, best and worst case and P(value > 0) agree; sums of 0.99 and a cycle are refused; a tie in binary (0.5 x 0.2 + 0.5 x 0.4 against 0.3) is flagged, and its --vary switch is at 1/2. Three networks enumerated exactly in fractions, 14 evidence sets: examples/bayesian.yaml, rain and a sprinkler with two parents (explaining away: wet, then wet with the sprinkler on), a chain of four with three states and a node of two parents; every posterior to 1e-12 and the most likely state. A prior that is a formula under --scenario and a named query read by a formula agree (3/5, 6/7 under stress). Held: a probability of -0.2 and a branch with value: and next: accepted (E-DECISION-TREE-INPUT-CHECKS), evidence of probability 0 answered with nothing and exit 0 (E-BAYESIAN-IMPOSSIBLE-EVIDENCE), P(value > 0) written -0.0 (E-NEGATIVE-ZERO-AND-PRECISION), states yes and no unquoted in -o's YAML (E-YAML-OUTPUT-OLD-BOOLEANS). --vary of a branch at probability 1, with the others at 0, is refused with a message that says why (no share is defined). Findings: 0"
   - id: AU-MAP-SIMULATE
     title: "forge simulate: the samplers, the statistics it prints, the decision: section, the value of information and expected shortfall"
     why: "validation/r/tests/analytics/sampling.yaml (11 tests: KS and chi-squared of Forge's draws against each of the six distributions, Latin hypercube strata, copula correlations) and monte_carlo.yaml (12 tests, means and percentiles within 1% and 5% of R's own draws; 3 skipped, Exponential) and value_of_information.yaml (5, R's voi) check it with a tolerance. The 2026-12-07 pass checked the samplers by hand against scipy and filed E-SAMPLER-GOODNESS-OF-FIT, E-VOI-SE-LATIN-HYPERCUBE, E-RISK-METRICS-VS-R and F-LOGNORMAL-LOG-PARAMETERS-WARNING; E-BOOTSTRAP-PERCENTILE-STATISTIC (done) showed a percentile defined differently in two commands"
