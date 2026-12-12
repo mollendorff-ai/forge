@@ -17,13 +17,6 @@ backlog:
     acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Sonnet 5.5, low: a diagram and a status line"
 
-  - id: A-ADR-091-PAGES
-    title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
-    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
-    how: "Add [091] to The analyses' row; page 09 names MC.Exponential(mean) and its quantile beside the others, and its plan-figure diagram (mean for normal, lognormal) adds exponential"
-    acceptance: "Both name it; validation/repo passes"
-    model: "Sonnet 5.5, low"
-
   - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
     title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
     kind: "A message"
@@ -38,7 +31,22 @@ backlog:
     acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Haiku 5.5, low: a table row and counts"
 
+  - id: A-ADR-092-VALIDATION-GATE
+    title: "ADR-092's addendum: how the checks of validation.yml (Gnumeric, R, the games) gate main, as CI passed waits only on ci.yml"
+    kind: "A gap in a decision"
+    why: "Filed 2026-12-12 on the release lane's report, through the coordinator. The ruleset requires one check, CI passed, a job of ci.yml that needs only ci.yml's jobs; validation.yml has a merge_group trigger and runs in the queue, but a job of another workflow cannot be a need, so its failure would not stop a merge. ADR-092 says every check still gates main and, in decision 1 item c, that CI passed needs every other job: true of ci.yml alone. The outside oracles are where ADR-090 finds wrong answers. Confirmed on main (ci.yml's ci-passed needs list) on 2026-12-12; whether validation.yml's runs gate the queue by some other setting is not visible from here"
+    how: "Weigh: ci.yml calls validation.yml as a reusable workflow (workflow_call) so CI passed can need it, which keeps one required check and the skips decided by changes; or the ruleset requires each validation job by name as well, which the pages-only skip makes pending forever unless each reports; or validation.yml's jobs move into ci.yml. An addendum to ADR-092 with the choice, then an item in the release lane's backlog"
+    acceptance: "The addendum is merged and says which; a failing Gnumeric, R or games case in the queue stops the merge, shown on the queue's run"
+    model: "Sonnet 5.5, medium: an option weighed against two workflows and the ruleset"
+
 done:
+  - id: A-ADR-091-PAGES
+    title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
+    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
+    how: "Add [091] to The analyses' row; page 09 names MC.Exponential(mean) and its quantile beside the others, and its plan-figure diagram (mean for normal, lognormal) adds exponential"
+    acceptance: "Both name it; validation/repo passes"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-12: docs/architecture/README.md's The analyses row names [091]; page 09 has a bullet, The distributions, naming the seven MC.* inputs and each one's quantile (inverse_cdf in src/monte_carlo/distributions.rs; MC.Exponential(mean) is -mean * ln(1 - p), R's qexp(p, 1 / mean), its argument the mean and not a rate), and the plan_of node of the plan flowchart adds exponential to the mean's inputs, rendered with validation/mermaid and looked at"
   - id: A-ADR-092-PUSHES
     title: "ADR-092's addendum: how the two jobs that push to main get their change in, under the ruleset"
     why: "Asked 2026-12-12 by the forge channel's coordinator, for the maintainer: main has an active ruleset (main-merge-queue, no bypass actor, the queue and CI passed), and the Actions app, which item e of ADR-092 named for the bypass, cannot be added to its list"

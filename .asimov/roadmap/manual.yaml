@@ -63,6 +63,29 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
+  - id: M-ELASTICITY-DOCS
+    title: "The guide, FEATURES.md, the skill and EXAMPLES.md say when to run forge elasticity, and how it differs from forge tornado"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): forge elasticity, the MCP tool forge_elasticity and POST /api/v1/elasticity exist, with --help and docs/cli/README.md and docs/MCP.md's tool section written by the features lane. No guide page, no row in FEATURES.md's table of commands and no line in the skill says which question it answers"
+    how: "A section in the guide beside the tornado's (which input matters most per 1% of it, in one unit-free ranking, with no range to choose; tornado answers how far the output swings over a range you give); a row in FEATURES.md; the skill's list of analyses; a run block that validation/repo executes (the bagel's year.profit, or a model of the page's own). A page names only what the newest release has: say it needs the next release until one has it"
+    acceptance: "The pages say it; validation/repo passes with the run block"
+    model: "Sonnet 5.5, low"
+
+  - id: M-SIMULATE-STATISTICS-DEFINED
+    title: "docs/FEATURES.md and forge simulate --help say what each printed statistic is"
+    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). Every figure forge simulate prints agrees exactly with R on the run's own draws (383 checks), but the page does not say which definitions they are, so a reader cannot check one in Excel: the percentiles are Excel's PERCENTILE.INC (R's quantile type 7, interpolating between the sorted draws); a threshold's probability is the share of draws that meet it, strict or not as written; the drivers are Spearman's rank correlation with tied ranks averaged; the standard deviation divides by n today (E-SIMULATE-STD-DEV-SAMPLE asks for n - 1: write it once that is done); P0 and P100 are the minimum and the maximum; a percentile and an expected shortfall are whole numbers (until E-SIMULATE-FRACTIONAL-PERCENT)."
+    how: "One line under Results in docs/FEATURES.md, and one under OUTPUT in --help"
+    acceptance: "The page names each definition; a reader's PERCENTILE.INC of the workbook's Output_Samples (1,000 runs or fewer) gives the printed percentiles"
+    model: "Sonnet 5.5, low: a paragraph"
+
+
+done:
+  - id: M-VARIANCE-STATUS-REVENUE
+    title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""
+    why: "Filed 2026-12-10 by the engine lane, on the maintainer's answer to E-VARIANCE-STATUS-TYPE-WORD: VARIANCE_STATUS's third argument is a threshold, \"cost\" or \"revenue\" (in any case), and any other text is #VALUE!, naming the three. docs/FEATURES.md (its VARIANCE_STATUS bullet, 'VARIANCE_STATUS(actual, budget, [threshold or \"cost\"])') still names two, and says nothing of a typed TRUE or \"0.5\" read as the threshold (1 and 0.5) or of the error for other text; its export section (the line 'VARIANCE_STATUS needs its third argument written as a number or \"cost\"') also leaves out \"revenue\", which the export now writes as the default. It is the manual lane's page, so the engine lane did not edit it"
+    how: "In that bullet: the signature [threshold, \"cost\" or \"revenue\"]; \"revenue\", in any case, is the default written out (over budget is favorable); other text is #VALUE!; TRUE and \"0.5\" are read as 1 and 0.5"
+    acceptance: "The bullet says so, and its table of cases holds =VARIANCE_STATUS(90, 100, \"revenue\") -1 and =VARIANCE_STATUS(110, 100, \"revenue\") 1"
+    model: "Haiku 5.5, low: one bullet"
+    built: "2026-12-12, on Sonnet 5.5 (the item names Haiku 5.5). docs/FEATURES.md's VARIANCE_STATUS bullet names the three choices, \"revenue\" in any case as the default written out, TRUE read as 1, \"0.5\" as 0.5 and any other text as #VALUE!; the export line adds \"revenue\"; the table of cases holds =VARIANCE_STATUS(90, 100, \"revenue\") -1, (110, 100, \"revenue\") 1, (160, 100, TRUE) 0, (160, 100, \"0.5\") 1 and (105, 100, \"other\") as an error, which validation/repo calculates (own_functions_page.rs)"
   - id: M-EXPONENTIAL-DOCS
     title: "The guide, FEATURES.md and the skill name MC.Exponential(mean), and that it is the mean, not R's rate"
     why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION (ADR-091): forge functions, --help and the counts already say it; docs/FEATURES.md's table of distributions, the skill's list (skills/forge-modelling/references/yaml.md, line of 'The distributions:') and the guide's page on uncertainty do not"
@@ -71,20 +94,7 @@ backlog:
     model: "Sonnet 5.5, low"
 
 
-  - id: M-VARIANCE-STATUS-REVENUE
-    title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""
-    why: "Filed 2026-12-10 by the engine lane, on the maintainer's answer to E-VARIANCE-STATUS-TYPE-WORD: VARIANCE_STATUS's third argument is a threshold, \"cost\" or \"revenue\" (in any case), and any other text is #VALUE!, naming the three. docs/FEATURES.md (its VARIANCE_STATUS bullet, 'VARIANCE_STATUS(actual, budget, [threshold or \"cost\"])') still names two, and says nothing of a typed TRUE or \"0.5\" read as the threshold (1 and 0.5) or of the error for other text; its export section (the line 'VARIANCE_STATUS needs its third argument written as a number or \"cost\"') also leaves out \"revenue\", which the export now writes as the default. It is the manual lane's page, so the engine lane did not edit it"
-    how: "In that bullet: the signature [threshold, \"cost\" or \"revenue\"]; \"revenue\", in any case, is the default written out (over budget is favorable); other text is #VALUE!; TRUE and \"0.5\" are read as 1 and 0.5"
-    acceptance: "The bullet says so, and its table of cases holds =VARIANCE_STATUS(90, 100, \"revenue\") -1 and =VARIANCE_STATUS(110, 100, \"revenue\") 1"
-    model: "Haiku 5.5, low: one bullet"
-  - id: M-ELASTICITY-DOCS
-    title: "The guide, FEATURES.md, the skill and EXAMPLES.md say when to run forge elasticity, and how it differs from forge tornado"
-    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): forge elasticity, the MCP tool forge_elasticity and POST /api/v1/elasticity exist, with --help and docs/cli/README.md and docs/MCP.md's tool section written by the features lane. No guide page, no row in FEATURES.md's table of commands and no line in the skill says which question it answers"
-    how: "A section in the guide beside the tornado's (which input matters most per 1% of it, in one unit-free ranking, with no range to choose; tornado answers how far the output swings over a range you give); a row in FEATURES.md; the skill's list of analyses; a run block that validation/repo executes (the bagel's year.profit, or a model of the page's own). A page names only what the newest release has: say it needs the next release until one has it"
-    acceptance: "The pages say it; validation/repo passes with the run block"
-    model: "Sonnet 5.5, low"
-
-done:
+    built: "2026-12-12. MC.Exponential(mean) is named, with the mean (not R's rate: rexp(n, 0.1) is MC.Exponential(10)) and that --plan takes it as the plan figure, in docs/FEATURES.md (the line at its top, a row of the distributions table beside MC.Lognormal, and the count of seven), docs/MCP.md, docs/FPA-PREDICTION-METHODS.md, the skill's references/yaml.md and the guide's 05-how-likely.md; checked by hand against forge calculate --plan (MC.Exponential(10) plans at 10) and the error for a mean of 0, both in rc.50, which has the distribution. No test holds the wording: the pages are read, not run"
   - id: M-BLOG-HOW-FORGE-IS-BUILT
     title: "A post that records how Forge is built: the long session, the gap, the lanes, the orchestrator"
     why: "Asked 2026-12-11 by the maintainer, by voice through the forge channel's coordinator: document the experiment, since the project started as one long session that was compacted and ran on, had a gap, then got lanes (four, then audit and release), and now has Claude Duet as an orchestrator. Dates and counts from git history, not memory; his full name nowhere; a text written by AI is signed by the model"
