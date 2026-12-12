@@ -1126,12 +1126,10 @@ jobs:
     needs: [test, lint, build, repo-checks]
     runs-on: ubuntu-22.04
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    # One run at a time, so two merges close together do not push over each other
+    # One run at a time, so two merges close together do not write the badge over each other
     concurrency:
       group: update-generated-docs
       cancel-in-progress: false
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1175,24 +1173,13 @@ jobs:
           message: "${{ env.FUNC_COUNT }}"
           color: blue
 
-      - name: Commit if changed
+      - name: The page on main is the page the catalog writes
+        # main's ruleset takes no push from a job (ADR-092's addendum), so the
+        # page is not committed: a pull request carries the page it changes,
+        # and functions_md_is_what_ci_writes fails one that does not
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/FUNCTIONS.md
-          if git diff --staged --quiet; then
-            echo "No changes to FUNCTIONS.md"
-          else
-            git commit -m "docs: auto-update FUNCTIONS.md [skip ci]"
-            # main can move while this job runs (a release tags it, the
-            # Homebrew formula is committed): put the commit on top and retry
-            for attempt in 1 2 3 4 5; do
-              if git push origin HEAD:main; then exit 0; fi
-              echo "main moved; rebasing (attempt $attempt)"
-              sleep $((attempt * 5))
-              git pull --rebase origin main || { git rebase --abort; exit 1; }
-            done
-            echo "Could not push FUNCTIONS.md after 5 attempts"
+          if ! git diff --exit-code docs/FUNCTIONS.md; then
+            echo "docs/FUNCTIONS.md differs from forge functions --json: a pull request carries the page it changes"
             exit 1
           fi
 

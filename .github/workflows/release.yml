@@ -342,23 +342,43 @@ jobs:
 
   # The formula in Formula/ (this repository is the Homebrew tap) installs the
   # binaries of the release, so it is rewritten from this release's checksums.
+  # main's ruleset takes no push from a job (ADR-092's addendum of 2026-12-12):
+  # the formula goes to main as a pull request of a GitHub App, which CI passed
+  # reports on and the merge queue takes. The App is not on the bypass list, and
+  # its key is a secret of an environment that only a release tag may use.
   homebrew:
     name: Update Homebrew formula
     needs: release
     runs-on: ubuntu-latest
+    environment: release-formula
+    # the queue's run of the pull request takes about half an hour
+    timeout-minutes: 150
     permissions:
-      contents: write
+      contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.formula.outputs.version }}
     steps:
+      - name: Token of the formula's GitHub App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.FORMULA_APP_ID }}
+          private-key: ${{ secrets.FORMULA_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # The App's token goes to git only for the push below, not to the formula
+      # script, which is code of main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
+          persist-credentials: false
 
       - name: Write the formula for this release
         id: formula
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ github.ref_name }}"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
@@ -366,19 +386,71 @@ jobs:
           scripts/homebrew-formula.sh "${TAG#v}" /tmp/checksums.txt > Formula/forge.rb
           git diff --stat
 
-      - name: Commit it to main
+      - name: Open its pull request and queue it
+        id: pr
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
         run: |
+          TAG="${{ github.ref_name }}"
           if git diff --quiet Formula/forge.rb; then
-            echo "The formula is already for ${{ github.ref_name }}"
+            echo "The formula is already for $TAG"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -m "Homebrew formula for ${{ github.ref_name }}" Formula/forge.rb
-          for attempt in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep 10
+          branch="release/formula-${TAG#v}"
+          git config user.name "${APP}[bot]"
+          git config user.email "${APP}[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "Homebrew formula for $TAG" Formula/forge.rb
+          # The branch is the App's own: a second run of the job replaces it
+          git push --force "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          # Only an open pull request is reused: an earlier one that was closed
+          # or merged is history, and this formula is not on main
+          number=$(GH_TOKEN="$APP_TOKEN" gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            url=$(GH_TOKEN="$APP_TOKEN" gh pr create --base main --head "$branch" \
+              --title "Homebrew formula for $TAG" \
+              --body "Written by the release's homebrew job from the checksums of $TAG. The queue's run of CI passed lets it into main.")
+            number="${url##*/}"
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          # A rerun may find it queued already, which gh reports as an error:
+          # the wait below fails when it is neither queued nor merged
+          GH_TOKEN="$APP_TOKEN" gh pr merge "$number" --auto --merge \
+            || echo "gh pr merge failed; the wait below says whether it is queued"
+
+      # The App's token lasts an hour and the queue's run can take longer, so
+      # the wait reads the pull request with the job's own token
+      - name: Wait until the formula is on main
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          idle=0
+          for attempt in $(seq 1 140); do
+            state=$(gh pr view "$NUMBER" --json state,autoMergeRequest,isInMergeQueue \
+              --jq '[.state, (.autoMergeRequest != null), .isInMergeQueue] | @tsv') || state="UNKNOWN"
+            echo "pull request #$NUMBER: $state"
+            case "$state" in
+              MERGED*) exit 0 ;;
+              CLOSED*)
+                echo "The formula's pull request was closed without merging"
+                exit 1
+                ;;
+              "OPEN	false	false")
+                # not queued and no auto-merge: the queue let it go
+                idle=$((idle + 1))
+                if [ "$idle" -ge 5 ]; then
+                  echo "The formula's pull request left the queue and is not queued again"
+                  exit 1
+                fi
+                ;;
+              *) idle=0 ;;
+            esac
+            sleep 60
           done
+          echo "The formula's pull request did not merge in 140 minutes"
           exit 1
 
   # brew install and cargo binstall, as a user runs them, give this version.

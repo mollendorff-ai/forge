@@ -45,62 +45,71 @@ ROUND_2026_12_09 = [
     (24, '=ROWS(UNIQUE({1;"1"}))', "2", "1", "E-UNIQUE-NUMBER-AND-TEXT"),
 ]
 
-# Round of AU-MAP-LOOKUP, asked about 10.0.0-rc.47: (row, formula, Excel's
-# answer, None until the maintainer answers, Forge's, what asks it). OFFSET's
+# Round of AU-MAP-LOOKUP, asked about 10.0.0-rc.47 and answered on 2026-12-12
+# (the maintainer's Excel for iPhone, transcribed from a screenshot): (row,
+# formula, Excel's answer, Forge's when asked, what holds the difference). OFFSET's
 # rows refer to the sheet's own column A, as ROWS and COLUMNS, so no cell's
 # value is read: Excel's page says height and width must be positive,
 # LibreOffice gives #REF!, and Excel is said to count up and to the left (2).
 ROUND_LOOKUP = [
-    (25, "=ADDRESS(1,1,5)", None, "refused", "known.py address-abs-num-past-4"),
-    (26, "=ADDRESS(2,0,2,FALSE)", None, "refused", "known.py address-r1c1-zero"),
-    (27, "=ADDRESS(0,3,3,FALSE)", None, "refused", "known.py address-r1c1-zero"),
-    (28, "=ROWS(OFFSET($A$5,0,0,-2,1))", None, "1", "refs.py o_height_negative"),
-    (29, "=COLUMNS(OFFSET($D$5,0,0,1,-2))", None, "1", "refs.py o_width_negative"),
-    (30, "=ROWS(5)", None, "1", "refs.py n_rows_scalar"),
-    (31, "=COLUMNS(5)", None, "1", "refs.py n_columns_scalar"),
+    (25, "=ADDRESS(1,1,5)", "#VALUE!", "refused", "Forge agrees (#VALUE!)"),
+    (26, "=ADDRESS(2,0,2,FALSE)", "R2C", "refused", "E-ADDRESS-R1C1-ZERO"),
+    (27, "=ADDRESS(0,3,3,FALSE)", "RC3", "refused", "E-ADDRESS-R1C1-ZERO"),
+    (28, "=ROWS(OFFSET($A$5,0,0,-2,1))", "2", "1", "E-OFFSET-ONE-VALUE"),
+    (29, "=COLUMNS(OFFSET($D$5,0,0,1,-2))", "2", "1", "E-OFFSET-ONE-VALUE"),
+    (30, "=ROWS(5)", "1", "1", "Forge agrees"),
+    (31, "=COLUMNS(5)", "1", "1", "Forge agrees"),
 ]
 
-# Round of AU-MAP-LOGICAL-INFORMATION, asked about 10.0.0-rc.47: (row,
-# formula, Excel's answer, None until the maintainer answers, Forge's, what
-# asks it). Text typed as a condition: LibreOffice refuses every text,
+# Round of AU-MAP-LOGICAL-INFORMATION, asked about 10.0.0-rc.47 and answered
+# on 2026-12-12: (row, formula, Excel's answer, Forge's when asked, what
+# holds the difference). Rows 37 and 43 came back #NAME?, the workbook's
+# doing: write() gave XOR and IFS no _xlfn. prefix (PREFIX has them now), and
+# were answered from a two-row workbook the same day. Text typed as a condition: LibreOffice refuses every text,
 # Gnumeric skips it or reads it, and Excel's pages say only that a range's
 # text is ignored and that a range with no logical value is #VALUE!. Rows 46
 # and 47 are on Excel's N and TYPE pages (a date is its serial number, a
 # number); they confirm E-DATE-READ-AS-A-NUMBER.
 ROUND_LOGICAL = [
-    (32, '=AND("x")', None, "FALSE", "known.py logical-typed-text"),
-    (33, '=AND(TRUE,"x")', None, "FALSE", "known.py logical-typed-text"),
-    (34, '=OR(FALSE,"x")', None, "FALSE", "known.py logical-typed-text"),
-    (35, '=AND("TRUE")', None, "TRUE", "known.py logical-typed-text"),
-    (36, '=AND("1")', None, "TRUE", "known.py logical-typed-text"),
-    (37, '=XOR("TRUE",TRUE)', None, "FALSE", "known.py logical-typed-text"),
-    (38, '=NOT("x")', None, "TRUE", "known.py logical-typed-text"),
-    (39, '=IF("x",1,2)', None, "2", "known.py logical-typed-text"),
-    (40, '=IF("",1,2)', None, "2", "known.py logical-typed-text"),
-    (41, '=IF("1",1,2)', None, "1", "known.py logical-typed-text"),
-    (42, '=IF(" TRUE",1,2)', None, "2", "known.py logical-typed-text"),
-    (43, '=IFS("x",1,TRUE,2)', None, "2", "known.py logical-typed-text"),
-    (44, "=ISNUMBER({1,2})", None, "FALSE", "known.py information-of-an-array"),
-    (45, "=N({1,2})", None, "0", "known.py information-of-an-array"),
-    (46, "=N(DATE(2024,1,15))", None, "0", "E-DATE-READ-AS-A-NUMBER"),
-    (47, "=TYPE(DATE(2024,1,15))", None, "2", "E-DATE-READ-AS-A-NUMBER"),
+    (32, '=AND("x")', "#VALUE!", "FALSE", "E-LOGICAL-TYPED-TEXT"),
+    (33, '=AND(TRUE,"x")', "TRUE", "FALSE", "E-LOGICAL-TYPED-TEXT"),
+    (34, '=OR(FALSE,"x")', "FALSE", "FALSE", "Forge agrees"),
+    (35, '=AND("TRUE")', "TRUE", "TRUE", "Forge agrees"),
+    (36, '=AND("1")', "#VALUE!", "TRUE", "E-LOGICAL-TYPED-TEXT"),
+    (37, '=XOR("TRUE",TRUE)', "FALSE", "FALSE", "Forge agrees"),
+    (38, '=NOT("x")', "#VALUE!", "TRUE", "E-LOGICAL-TYPED-TEXT"),
+    (39, '=IF("x",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
+    (40, '=IF("",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
+    (41, '=IF("1",1,2)', "#VALUE!", "1", "E-LOGICAL-TYPED-TEXT"),
+    (42, '=IF(" TRUE",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
+    (43, '=IFS("x",1,TRUE,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
+    (44, "=ISNUMBER({1,2})", "TRUE", "FALSE", "E-INFORMATION-OF-AN-ARRAY"),
+    (45, "=N({1,2})", "1", "0", "E-INFORMATION-OF-AN-ARRAY"),
+    (46, "=N(DATE(2024,1,15))", "45306", "0", "E-DATE-READ-AS-A-NUMBER"),
+    (47, "=TYPE(DATE(2024,1,15))", "1", "2", "E-DATE-READ-AS-A-NUMBER"),
 ]
-# Round of AU-MAP-FINANCIAL, asked about 10.0.0-rc.48: (row, formula, Excel's
-# answer, None until the maintainer answers, Forge's, what asks it). XNPV's
+# Round of AU-MAP-FINANCIAL, asked about 10.0.0-rc.48 and answered on
+# 2026-12-12: (row, formula, Excel's answer, Forge's when asked, what holds the
+# difference). XNPV's
 # page says its values hold one positive and one negative, and both pages
 # that a value or a date that is not a number is #VALUE!; the engines split
 # on each, and Forge reads numeric text and leaves other text out with its
 # date. PMT's page names type 0 and 1 only. Row 55: an XIRR whose first flow
-# is 0 is reported to give about 3E-9 in Excel, where the root is 10%.
+# is 0 is reported to give about 3E-9 in Excel, where the root is 10%: it
+# does (2.98E-09), and that is no root (the flows' XNPV there is about 100),
+# so Forge keeps 10%, XIRR's page's definition. The maintainer decided
+# 2026-12-12 that sound math comes before Excel's compatibility: a known
+# Excel difference, not a finding. Rows 50 to 52 are #NUM!, not the #VALUE! the
+# page names; row 53 reads "1100" as a number, as Forge does.
 ROUND_FINANCIAL = [
-    (48, "=XNPV(0.1,{100,100},{45000,45365})", None, "190.91", "finedge.py xnpv_one_sign"),
-    (49, "=XNPV(0.1,{100},{45000})", None, "100", "finedge.py xnpv_one_value"),
-    (50, '=XNPV(0.1,{-1000,"600"},{45000,45182})', None, "-427.85", "finedge.py xnpv_numeric_text_value"),
-    (51, '=XNPV(0.1,{-1000,600},{45000,"2023-09-13"})', None, "-427.85", "finedge.py xnpv_numeric_text_date"),
-    (52, '=XNPV(0.1,{-1000,"a",600},{45000,45100,45182})', None, "-427.85", "finedge.py xnpv_text_value"),
-    (53, '=XIRR({-1000,"1100"},{45000,45365})', None, "0.1", "finedge.py xirr_numeric_text_value"),
-    (54, "=PMT(0.1,3,1000,0,2)", None, "-365.56", "finedge.py pmt_type_2"),
-    (55, "=XIRR({0,-1000,1100},{44900,45000,45365})", None, "0.1", "finedge.py xirr_leading_zero"),
+    (48, "=XNPV(0.1,{100,100},{45000,45365})", "190.9091", "190.91", "Forge agrees"),
+    (49, "=XNPV(0.1,{100},{45000})", "100", "100", "Forge agrees"),
+    (50, '=XNPV(0.1,{-1000,"600"},{45000,45182})', "#NUM!", "-427.85", "E-XNPV-TEXT-IS-NUM-ERROR"),
+    (51, '=XNPV(0.1,{-1000,600},{45000,"2023-09-13"})', "#NUM!", "-427.85", "E-XNPV-TEXT-IS-NUM-ERROR"),
+    (52, '=XNPV(0.1,{-1000,"a",600},{45000,45100,45182})', "#NUM!", "-427.85", "E-XNPV-TEXT-IS-NUM-ERROR"),
+    (53, '=XIRR({-1000,"1100"},{45000,45365})', "0.1", "0.1", "Forge agrees"),
+    (54, "=PMT(0.1,3,1000,0,2)", "-365.559", "-365.56", "Forge agrees"),
+    (55, "=XIRR({0,-1000,1100},{44900,45000,45365})", "2.98E-09", "0.1", "known Excel difference: its figure is no root (decided 2026-12-12)"),
 ]
 # Round of E-XMATCH-LOGICAL-AS-NUMBER's blind cases (2026-12-12), asked about
 # the Lookup branch: (row, formula, Excel's answer, None until the maintainer
@@ -124,12 +133,17 @@ CELLS_F3_F6 = [1, None, 3, None]
 ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL,
           "financial": ROUND_FINANCIAL, "closest": ROUND_CLOSEST}
 
-PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws."}
+PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws.",
+          "XOR": "_xlfn.", "IFS": "_xlfn.", "SWITCH": "_xlfn.", "LET": "_xlfn.", "ISFORMULA": "_xlfn."}
+# Rows Forge cannot read as written (the sheet's own cells): refs.py judges
+# the same question on Forge's names.
+ELSEWHERE = {28: "refs.py o_height_negative", 29: "refs.py o_width_negative"}
 
 
 def excel_formula(formula):
     """The formula as a workbook stores it: the newer functions with their prefixes."""
-    return re.sub(r"\b(UNIQUE|XMATCH|XLOOKUP|SORT|FILTER)\(", lambda m: PREFIX[m.group(1)] + m.group(1) + "(", formula)
+    names = "|".join(PREFIX)
+    return re.sub(r"(?<![\w.])(" + names + r")\(", lambda m: PREFIX[m.group(1)] + m.group(1) + "(", formula)
 
 
 def write(path, cases):
@@ -174,11 +188,25 @@ def forge_answer(forge, formula, workdir):
     out = subprocess.run([forge, "calculate", y, "--dry-run"], capture_output=True, text=True)
     m = re.search(r"t\.c = (.*)", out.stdout)
     if not m:
-        return "refused"
+        err = re.search(r"t\.c: (#(?:VALUE!|NUM!|DIV/0!|N/A|REF!|NAME\?|CALC!))", out.stdout + out.stderr)
+        return err.group(1) if err else "refused"
     v = m.group(1).strip()
     if re.fullmatch(r"=(TRUE|FALSE)[<>].*", formula):
         return "TRUE" if v == "1" else "FALSE"
     return v
+
+
+def agrees(got, excel, formula):
+    """Forge's answer against Excel's as the sheet shows it: a logical value
+    Forge prints as 1 or 0, a number to the digits Excel shows."""
+    if excel in ("TRUE", "FALSE") and got in ("1", "0"):
+        return got == ("1" if excel == "TRUE" else "0")
+    try:
+        x, g = float(excel), float(got)
+    except ValueError:
+        return got == excel
+    digits = max(1, len(re.sub(r"[^0-9]", "", excel.split("E")[0]).lstrip("0")))
+    return float(f"{g:.{digits}g}") == float(f"{x:.{digits}g}")
 
 
 def main():
@@ -187,13 +215,17 @@ def main():
         return
     forge = os.environ.get("FORGE", "forge")
     os.makedirs("work", exist_ok=True)
-    differ = 0
-    for row, formula, excel, _, held in ROUND_2026_12_09:
-        got = forge_answer(forge, formula, "work")
-        if got != excel:
-            differ += 1
-            print(f"{row:3} {formula:52} Excel {excel:7} Forge {got:9} {held}")
-    print(f"== {len(ROUND_2026_12_09)} cases; {differ} where Forge is not Excel")
+    asked = differ = 0
+    for name, cases in ROUNDS.items():
+        for row, formula, excel, _, held in cases:
+            if excel is None or row in ELSEWHERE:
+                continue
+            asked += 1
+            got = forge_answer(forge, formula, "work")
+            if not agrees(got, excel, formula):
+                differ += 1
+                print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}")
+    print(f"== {asked} answered cases; {differ} where Forge is not Excel; rows {', '.join(map(str, ELSEWHERE))} judged in refs.py")
     for name, cases in ROUNDS.items():
         waiting = [row for row, _, excel, _, _ in cases if excel is None]
         if waiting:
