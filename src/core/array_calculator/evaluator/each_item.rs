@@ -568,20 +568,26 @@ mod tests {
             assert_eq!(wrong(&cases), Vec::<String>::new());
         }
 
-        /// The four cases that put `PI()` inside an array constant, which
-        /// Excel refuses as a formula and Forge refuses with Excel's rule: a
-        /// question for the maintainer, kept failing until it is answered
+        /// The four cases the agent wrote with `PI()` inside an array
+        /// constant, which Excel refuses as a formula and Forge refuses with
+        /// Excel's rule: rewritten with the constant's value written out (pi,
+        /// pi / 2, pi / 4), by the maintainer's decision of 2026-12-12; each
+        /// tests and expects what it did
         #[test]
-        fn each_case_with_a_formula_in_an_array_constant_gives_its_figure() {
+        fn each_case_with_pi_written_out_gives_its_figure() {
             let cases = [
                 // SIN(0)+SIN(pi/2) = 0+1 = 1; COS(0)+COS(pi) = 1-1 = 0 (combined below separately)
-                ("X58", "=SUM(SIN({0;PI()/2}))", 1.0),
+                ("X58", "=SUM(SIN({0;1.5707963267948966}))", 1.0),
                 // COS(0)+COS(pi) = 1 + -1 = 0
-                ("X59", "=SUM(COS({0;PI()}))", 0.0),
+                ("X59", "=SUM(COS({0;3.141592653589793}))", 0.0),
                 // TAN(0)+TAN(pi/4) = 0 + 1 = 1 (floating 0.9999999999999999)
-                ("X60", "=SUM(TAN({0;PI()/4}))", 1.0),
+                ("X60", "=SUM(TAN({0;0.7853981633974483}))", 1.0),
                 // DEGREES(pi)+DEGREES(pi/2) = 180 + 90 = 270
-                ("X68", "=SUM(DEGREES({PI();PI()/2}))", 270.0),
+                (
+                    "X68",
+                    "=SUM(DEGREES({3.141592653589793;1.5707963267948966}))",
+                    270.0,
+                ),
             ];
             assert_eq!(wrong(&cases), Vec::<String>::new());
         }
