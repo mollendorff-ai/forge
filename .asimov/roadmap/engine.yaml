@@ -502,6 +502,21 @@ backlog:
     acceptance: "A unit test of forge audit on the three files above lists @costs.@rates.x; forge elasticity main.yaml --output y then gives it an elasticity of 1.0 (Y = 2 x at 5 is 10, linear), where it now says the name cannot be calculated"
     model: "Sonnet 5.5, low: a prefix, and the tests that read audit names"
 
+  - id: E-MODE-TYPED-TEXT
+    title: "MODE and MODE.SNGL read a typed value as the other aggregates do: numeric text and TRUE count, other text is #VALUE!"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-12 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.50; validation/sweep/rc50.py, cases mode_text, mode_numtext, mode_sngl_text, mode_logical). rc.48 (E-TYPED-LOGICAL-AND-TEXT-ARGS) and rc.50 (E-TYPED-TEXT-NOT-A-NUMBER) made a value typed into SUM, AVERAGE, MAX, MIN, PRODUCT, MEDIAN, STDEV, VAR, GEOMEAN and the .S and .P variants count as Excel's pages say; MODE and MODE.SNGL were left out, since eval_mode_etc (src/core/array_calculator/evaluator/statistical.rs:86) still reads its arguments with collect_numeric_values, which drops every typed value that is not a number. Excel's MODE page: 'If an array or reference argument contains text, logical values, or empty cells, those values are ignored ... Arguments that are error values or text that cannot be translated into numbers cause errors.' So MODE(\"a\", 1, 1) is #VALUE! (Forge 1, in silence; MODE.SNGL(\"a\", 1, 1) the same), MODE(\"2\", 1, 2) is 2 (Forge #N/A, no value occurs twice: the 2 typed as text is dropped) and MODE(TRUE, 1, 2) is 1 (Forge #N/A; LibreOffice 26.2 gives 1). A reference's text and logical values stay left out, as they are now"
+    how: "Read MODE's arguments through the typed path the other aggregates take (typed.rs: is_typed, typed_number), so a typed TRUE is 1, typed numeric text its number, and other typed text #VALUE!"
+    acceptance: "Tests in statistical.rs written first and seen to fail, with the figures above from Excel's MODE page: MODE(\"a\", 1, 1) and MODE.SNGL(\"a\", 1, 1) #VALUE!, MODE(\"2\", 1, 2) 2, MODE(TRUE, 1, 2) 1, and MODE of a column holding \"a\", 1, 1 still 1. validation/sweep/rc50.py's four mode_ cases agree (remove them from its HELD)"
+    model: "Sonnet 5.5, medium: one function onto a path that exists, its figures given"
+  - id: E-SIMULATE-WORKBOOK-PERCENTILES
+    title: "forge simulate's workbook gives the percentiles its report gives: P5 is there, and no column is left empty"
+    kind: "A message"
+    why: "Found 2026-12-12 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.50; validation/sweep/rc50.py, the MC.Exponential run). forge simulate -o run.xlsx writes a Summary sheet whose table is headed Variable, Mean, Median, Std Dev, Min, Max, P10, P25, P50, P75, P90, P95, P99 (src/monte_carlo/excel_export.rs:104), and fills each percentile the run has: a run that asks for none has P5 to P95, so the P99 column is empty in every row, and P5, which the report prints and the JSON of -o run.json holds (p5: 0.513274041726989 for MC.Exponential(10), 20,000 draws, seed 7: R's qexp(0.05, 0.1) is 0.5129), is not in the workbook. A reader of the workbook sees a P99 with no figure and no P5"
+    how: "Head the table with the percentiles the run has (those the report prints, the ones asked for among them), in order, as the JSON does"
+    acceptance: "An in-process test of the export on a run with no percentiles asked for: the Summary sheet's heads are Variable to Max, then P5, P10, P25, P50, P75, P90, P95, each with a figure; on a run that asks for 99, P99 is there with its figure. rc50.py's percentile checks then read P5 and P99 too"
+    model: "Sonnet 5.5, low: a header row and its loop"
+
 done:
   - id: E-BREAK-EVEN-ROOT-AT-A-BOUND
     title: "forge break-even and goal-seek find a root that lies on --min, rather than answering the other bound"
