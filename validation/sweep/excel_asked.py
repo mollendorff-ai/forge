@@ -127,6 +127,7 @@ ROUND_CLOSEST = [
     (58, "=XMATCH(0.5,$F$3:$F$6,-1)", None, "#N/A", "blind_cases_awaiting_excel, case 33"),
     (59, "=ISBLANK($F$4)", "TRUE", "TRUE", "the check of row 58"),
     (60, "=XMATCH(1,FILTER({1,2},{FALSE,FALSE}),-1)", "#CALC!", "#N/A", "blind_cases_awaiting_excel, case 42"),
+    (61, "=XMATCH(2,{3,3},1,-1)", None, "2", "xmatch_logical_3 of statistics_finance_batch.yaml (LibreOffice gives 1)"),
 ]
 # What F3:F6 hold for the rows that read them
 CELLS_F3_F6 = [1, None, 3, None]

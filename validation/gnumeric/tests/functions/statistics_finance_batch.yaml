@@ -980,7 +980,7 @@ assumptions:
     value: null
     formula: "=XMATCH(1.5, {TRUE, 0.5}, -1)"
     expected: 2.0
-    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 2 for the logical cases, and Excel's XMATCH page the tie"
+    gnumeric_skip: "LibreOffice reads TRUE as 1 and gives 1 (ADR-090's limit); Excel for iOS gives 2 (measured 2026-12-09, validation/sweep/excel_asked.py row 3)"
   xmatch_logical_1:
     value: null
     formula: "=XMATCH(0.2, {FALSE, 0.5}, 1)"
@@ -990,12 +990,12 @@ assumptions:
     value: null
     formula: "=XLOOKUP(1.5, {TRUE, 0.5}, {10, 20}, -9, -1)"
     expected: 20.0
-    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 20 for the logical cases, and Excel's XMATCH page the tie"
+    gnumeric_skip: "LibreOffice reads TRUE as 1 and gives 10 (ADR-090's limit); Excel for iOS gives 20 (measured 2026-12-09, validation/sweep/excel_asked.py row 4)"
   xmatch_logical_3:
     value: null
     formula: "=XMATCH(2, {3, 3}, 1, -1)"
     expected: 2.0
-    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 2 for the logical cases, and Excel's XMATCH page the tie"
+    gnumeric_skip: "LibreOffice gives 1 for a tie searched from the last; Excel's XMATCH page says the first found in the search order is returned, so 2 (asked of Excel: validation/sweep/excel_asked.py row 61)"
   xmatch_text_0:
     value: null
     formula: "=XMATCH(\"cow\", {\"ant\", \"bee\", \"cat\", \"dog\", \"eel\"}, -1)"
