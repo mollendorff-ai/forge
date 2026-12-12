@@ -83,13 +83,6 @@ backlog:
     acceptance: "Two pull requests that each move an item to done merge with no conflict; cargo test -p mollendorff-forge-repo -- lanes passes"
     model: "Opus 5.5, high: a change to the format every lane works by"
 
-  - id: R-FUNCTIONS-PAGE-NO-PUSH
-    title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
-    why: "Filed 2026-12-12 by the architecture lane. main's ruleset has no bypass actor, so the job's git push is refused. docs/FUNCTIONS.md is already compared with forge functions --json on every pull request and in the queue (functions_md_is_what_ci_writes), and the job committed once in two weeks (54089269, 2026-12-07)"
-    how: "In ci.yml's update-docs job drop the Commit if changed step and the contents: write permission; after the page is generated, fail the job when git diff shows it differs from the file; keep the badge step. docs/SESSIONS.md's line on FUNCTIONS.md says a pull request carries the page it changes"
-    acceptance: "main's run on a merge is green with no push step; docs/SESSIONS.md and page 07's diagram say update-docs writes nothing to main"
-    model: "Sonnet 5.5, low: one step removed and a check"
-
   - id: R-FORMULA-BY-PULL-REQUEST
     title: "The Homebrew formula reaches main as a pull request of a GitHub App, through the queue (ADR-092's addendum of 2026-12-12)"
     why: "Filed 2026-12-12 by the architecture lane. release.yml's homebrew job pushes Formula/forge.rb to main, which the ruleset refuses; the Actions app cannot be put on its bypass list, and GITHUB_TOKEN's pull request starts no run, so CI passed never reports on it. ADR-092's addendum: a dedicated App, Contents and Pull requests write, not on the bypass list, its token minted for the run"
@@ -97,7 +90,29 @@ backlog:
     acceptance: "A release's formula is on main by the queue with no push; install.yml green on it; the maintainer's bypass list still holds only what he put there"
     model: "Sonnet 5.5, medium: a release job and a token, shown on a real release"
 
+  - id: R-SESSIONS-SWARM-LESSONS
+    title: "docs/SESSIONS.md gains what the engine lane's first swarm (2026-12-10) learnt about sessions run by a coordinator"
+    why: "Filed 2026-12-12 by the engine lane's coordinator. Five child sessions and one coordinator merged #774, #775, #778, #780, #788 and #789; these held for every one of them and are in no page: (1) a child session's auto mode refuses an approval the coordinator relays (taking a failing blind case out): only the maintainer's own message in that child's session works, so ask him early; (2) a blind case can fail in another workstream's code (SUM(UNIQUE({2;\"2\";2;3}))): it stays failing, is recorded in the owning item, and the coordinator orders the merges; (3) the Gnumeric case count in README.md, VALIDATION.md and validation/gnumeric/README.md conflicts at every merge, and each pull request sets it from the merged suite; (4) a child's send_message to the coordinator can fail silently: the coordinator reads list_sessions' post_turn_summary at each check; (5) an Excel question goes to the maintainer as a phone-sized workbook (openpyxl, one sheet, three columns, and a check row showing that A2 holds \"\" and not an empty cell). Added 2026-12-12 by the second swarm: (6) a child's auto mode also refuses, on the coordinator's word, an edit of another lane's file that a check requires (moving a done item's row of docs/architecture/16-RISKS.md to Closed): the child leaves the item open, and the coordinator makes that edit on the child's branch; (7) gh api -X PUT repos/{o}/{r}/pulls/{n}/ccr/auto_merge -f merge_method=merge enqueues (shown on #802, 2026-12-12: the queue's branch gh-readonly-queue/main/pr-802-... and its merge_group runs started at once, and it merged six minutes later), though the pull request's auto_merge field still reads null: the queue's branches and merge_group runs show what is queued"
+    how: "A short part of docs/SESSIONS.md, Working as a swarm, with the seven points; written with R-MERGE-QUEUE's change to Pull requests, since a coordinator now orders the queue rather than merges"
+    acceptance: "docs/SESSIONS.md holds the seven points; make validate-docs passes"
+    model: "Sonnet 5.5, low: a page"
+
+  - id: R-SESSIONS-THIRD-MUTANT-GONE
+    title: "docs/SESSIONS.md stops naming the third equivalent mutant (match_fn.rs:215:69), which E-LOOKUP-EQUIVALENT-MUTANTS rewrites away"
+    why: "Filed 2026-12-12 by the engine lane's coordinator. The engine lane's lookup pull request (E-LOOKUP-EQUIVALENT-MUTANTS, second swarm) rewrites match_fn.rs's three comparisons so none has an equivalent mutant and empties .cargo/mutants.toml's exclude_re. Once it is on main, the point of docs/SESSIONS.md 'A third equivalent mutant is match_fn.rs:215:69...', and the sentence of the Mutants point that says .cargo/mutants.toml lists two, describe what is gone"
+    how: "After that pull request merges: remove the point, and say the list of equivalent mutants is empty"
+    acceptance: "git grep '215:69' docs/ finds nothing; make validate-docs passes"
+    model: "Sonnet 5.5, low: a page"
+
 done:
+  - id: R-FUNCTIONS-PAGE-NO-PUSH
+    title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
+    why: "Filed 2026-12-12 by the architecture lane. main's ruleset has no bypass actor, so the job's git push is refused. docs/FUNCTIONS.md is already compared with forge functions --json on every pull request and in the queue (functions_md_is_what_ci_writes), and the job committed once in two weeks (54089269, 2026-12-07)"
+    how: "In ci.yml's update-docs job drop the Commit if changed step and the contents: write permission; after the page is generated, fail the job when git diff shows it differs from the file; keep the badge step. docs/SESSIONS.md's line on FUNCTIONS.md says a pull request carries the page it changes"
+    acceptance: "main's run on a merge is green with no push step; docs/SESSIONS.md and page 07's diagram say update-docs writes nothing to main"
+    model: "Sonnet 5.5, low: one step removed and a check"
+    built: "2026-12-12: ci.yml's update-docs job lost its Commit if changed step and its contents: write permission and fails when git diff shows docs/FUNCTIONS.md differs from the page the catalog writes; docs/SESSIONS.md, page 07's diagram, page 10 and functions_page.rs say it writes nothing to main. Shown on the pull request: the new step passes when the page matches; main's own run on the merge shows the job green"
+
   - id: R-RELEASE-ENGINE-SWARM
     title: "A release carrying the engine swarm's wrong-answer fixes of 2026-12-10 (#774, #775, #780, #788, #789, #778)"
     kind: "A release"

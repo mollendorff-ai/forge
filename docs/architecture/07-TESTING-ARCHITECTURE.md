@@ -160,7 +160,7 @@ flowchart TB
     jb --> push
     jr --> push
     j2 --> push
-    push(["on a push to main"]) --> ud["update-docs: FUNCTIONS.md"]
+    push(["on a push to main"]) --> ud["update-docs: checks FUNCTIONS.md,<br/>writes nothing to main"]
     push --> ar["auto-release: tag a new version"]
     val --> v1["gnumeric and sweep"]
     val --> v2["r"]
