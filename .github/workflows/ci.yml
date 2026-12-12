@@ -37,38 +37,14 @@ on:
       - '.well-known/**'
   pull_request:
     branches: [ main ]
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'examples/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'schema/**'
-      - 'editors/**'
-      - 'forge-wasm/**'
-      - 'studio/**'
-      - 'validation/**'
-      - '.github/workflows/*.yml'
-      - 'docs/**'
-      - '**/*.md'
-      - 'skills/**'
-      - '.asimov/**'
-      # What the checks read or run, though no source changes with it: the
-      # build and its settings, lint and format settings, the scripts and
-      # hook CI runs, test data, and the files validation/repo checks
-      - 'build.rs'
-      - '.cargo/**'
-      - 'clippy.toml'
-      - 'rustfmt.toml'
-      - 'Makefile'
-      - 'scripts/**'
-      - '.cargo-husky/**'
-      - 'test-data/**'
-      - 'proptest-regressions/**'
-      - 'install.sh'
-      - 'server.json'
-      - 'CITATION.cff'
-      - '.well-known/**'
+    # No paths: here, as the push above has: CI passed (below) is the one
+    # check a merge queue requires, so it must report on every pull request,
+    # and the changes job decides which jobs a change needs (ADR-092)
+  # The merge queue's run on the commit that will land (ADR-092): the same
+  # checks, on the pull request merged into what the queue holds ahead of it.
+  # A merge_group event has no path filter
+  merge_group:
+    types: [checks_requested]
 
 # A pull request's newer push cancels its older run. Every other run (a push
 # to main) has a group of its own, so that one that hangs cannot hold up the
@@ -109,17 +85,25 @@ jobs:
         id: kind
         env:
           EVENT: ${{ github.event_name }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
         # The pull request's paths are read from the merge commit CI checks
         # out against its first parent, the base it was made on: never
         # against origin/main as it is when the job starts, which already
         # holds the pull request once it has merged (#756 merged before this
-        # job ran, the diff was empty, and its tests were skipped). An empty
-        # list is code; a diff that fails fails this job.
+        # job ran, the diff was empty, and its tests were skipped). The
+        # merge queue's are read between the commit it holds ahead and the
+        # one that will land (ADR-092). An empty list is code; a diff that
+        # fails fails this job.
         run: |
           set -o pipefail
           kind=code
-          if [ "$EVENT" = pull_request ]; then
-            git diff --name-only HEAD^1 HEAD | tee changed.txt
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ]; then
+            if [ "$EVENT" = merge_group ]; then
+              git diff --name-only "$QUEUE_BASE" "$QUEUE_HEAD" | tee changed.txt
+            else
+              git diff --name-only HEAD^1 HEAD | tee changed.txt
+            fi
             if [ -s changed.txt ]; then
               kind=$(scripts/hook_changes.sh < changed.txt)
             fi
@@ -905,10 +889,67 @@ jobs:
   # against the tests of cli and decision_trees, ran 2h35m in one job and
   # lost its runner. mutants-plan counts the diff's mutants (cargo mutants
   # --list, no build: seconds) and asks for one shard per 20, at most 8.
+  # In the merge queue the mutants run again only when they must (ADR-092,
+  # decision 1 d; ADR-090's addendum): not when the pull request's own head
+  # passed Mutants on the diff and the queue's commit changes none of the
+  # folders of src/ that the pull request changes. Anything else, a missing
+  # or red run included, runs them on the queue's commit against its base.
+  queue-mutants:
+    name: Do the mutants run in the queue
+    needs: changes
+    if: github.event_name == 'merge_group' && needs.changes.outputs.kind != 'pages'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Did the pull request's head pass, and do its folders stand
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -o pipefail
+          run=true
+          # refs/heads/gh-readonly-queue/main/pr-<number>-<sha>
+          number=$(printf '%s' "$HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')
+          if [ -n "$number" ]; then
+            pr_head=$(gh api "repos/$REPO/pulls/$number" --jq .head.sha)
+            passed=$(gh api "repos/$REPO/commits/$pr_head/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.name == "Mutants on the diff" and .conclusion == "success")] | length')
+            echo "pull request $number, head $pr_head: Mutants on the diff passed $passed time(s)"
+            if [ "$passed" -ge 1 ] && git cat-file -e "$pr_head^{commit}" 2>/dev/null; then
+              # The folders the pull request changes in src/ (a file at the
+              # top of src/ is the whole of src/, which is the cautious reading)
+              mapfile -t dirs < <(git diff --name-only "$QUEUE_BASE...$pr_head" -- src/ | while read -r f; do
+                d=$(dirname "$f"); [ "$d" = src ] && echo src/ || echo "$d/"; done | sort -u)
+              run=false
+              for d in "${dirs[@]}"; do
+                if [ -n "$(git diff --name-only "$pr_head" "$QUEUE_HEAD" -- "$d")" ]; then
+                  echo "$d changed between the pull request's head and the queue's commit"
+                  run=true
+                fi
+              done
+            fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+          echo "Mutants in the queue: run=$run" >>"$GITHUB_STEP_SUMMARY"
+
   mutants-plan:
     name: Mutants to try
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.kind != 'pages'
+    needs: [changes, queue-mutants]
+    if: always() && needs.changes.result == 'success' && needs.changes.outputs.kind != 'pages' && (github.event_name == 'pull_request' || (github.event_name == 'merge_group' && needs.queue-mutants.outputs.run == 'true'))
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     outputs:
@@ -987,19 +1028,95 @@ jobs:
   # passed, red when one failed, was cancelled or never ran
   mutants:
     name: Mutants on the diff
-    needs: [changes, mutants-plan, mutants-shard]
-    if: always() && github.event_name == 'pull_request' && needs.changes.outputs.kind != 'pages'
+    needs: [changes, queue-mutants, mutants-plan, mutants-shard]
+    if: always() && needs.changes.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.kind != 'pages'
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:
       - name: Every shard passed
         env:
+          EVENT: ${{ github.event_name }}
+          QUEUE: ${{ needs.queue-mutants.result }}
+          QUEUE_RUN: ${{ needs.queue-mutants.outputs.run }}
           PLAN: ${{ needs.mutants-plan.result }}
           SHARDS: ${{ needs.mutants-shard.result }}
           COUNT: ${{ needs.mutants-plan.outputs.count }}
         run: |
+          # In the queue, a run the pull request's own head already passed
+          # (queue-mutants) is not run again
+          if [ "$EVENT" = merge_group ]; then
+            [ "$QUEUE" = success ] || { echo "queue-mutants: $QUEUE"; exit 1; }
+            if [ "$QUEUE_RUN" = false ]; then
+              echo "Mutants on the diff passed on the pull request's head, and the queue's commit changes none of its folders"
+              exit 0
+            fi
+          fi
           echo "$COUNT mutants; plan: $PLAN; shards: $SHARDS"
           [ "$PLAN" = success ] && [ "$SHARDS" = success ]
+
+  # The one check a ruleset requires (ADR-092, decision 1 c): it needs every
+  # other job and fails unless each ran and succeeded, or was skipped because
+  # the change holds pages alone. A job added to this workflow is required
+  # without the ruleset being edited, and a skipped job cannot read as a pass
+  # without the reason. The jobs of main's own run (update-docs, auto-release)
+  # are not needed: they run after the merge.
+  ci-passed:
+    name: CI passed
+    needs:
+      - changes
+      - test
+      - lint
+      - repo-checks
+      - msrv
+      - core-browser
+      - forge-wasm
+      - build
+      - vscode
+      - mcp-smoke
+      - coverage
+      - queue-mutants
+      - mutants
+    if: always()
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Each job succeeded, or the change holds pages alone
+        env:
+          EVENT: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          event = os.environ["EVENT"]
+          kind = needs["changes"]["outputs"].get("kind", "")
+          # These run for every change; the others only for code
+          always = ["changes", "build", "repo-checks", "vscode"]
+          code = ["test", "lint", "msrv", "core-browser", "forge-wasm", "mcp-smoke", "coverage"]
+          # Mutants on the diff runs on a pull request and in the queue
+          if event in ("pull_request", "merge_group"):
+              code.append("mutants")
+          if event == "merge_group":
+              code.append("queue-mutants")
+          want = always + (code if kind != "pages" else [])
+          bad = []
+          for job, need in needs.items():
+              result = need["result"]
+              if result in ("failure", "cancelled"):
+                  bad.append(f"{job}: {result}")
+              elif job in want and result != "success":
+                  bad.append(f"{job}: {result}, wanted success (the change holds {kind or 'nothing known'})")
+          for job in sorted(needs):
+              print(f"{job}: {needs[job]['result']}")
+          print(f"the change holds: {kind}")
+          if kind not in ("pages", "code"):
+              bad.append("the changes job gave no kind")
+          if bad:
+              print("CI did not pass:")
+              print("\n".join(f"  {line}" for line in bad))
+              sys.exit(1)
+          print("CI passed")
+          PY
 
   update-docs:
     name: Update Generated Docs
