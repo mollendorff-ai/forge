@@ -166,6 +166,15 @@ backlog:
     acceptance: "Tests written first and seen to fail: a model with d: {v: ['n/a', 100, 200], s: '=SUM(d.v)'} is read and s is 300 (Excel's SUM page; hand: 100 + 200); forge import of a sheet column n/a, 100, 200 gives that column and forge export gives it back cell for cell; COUNT(d.v) 2 and COUNTA(d.v) 3. Then E-RANGE-NUMERIC-TEXT (engine) is unblocked"
     model: "Opus 5.5, high: a model format, its ADR and the import and export round trip"
 
+  - id: F-DECISION-TIE-SHARE
+    title: "A decision's share of runs each option is best in does not depend on the order the options are written in"
+    kind: "A message"
+    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). ADR-083 (addendum of 2026-11-29, step 1) gives a draw where two options tie to the option written first, in the share of runs each is best in. On a choice where bet pays x (4 or 10, each half the time) and safe pays 4, safe is never better than bet; written first, the report says \"safe 3.99 best in 50.0% of runs\" and bet 50.0%; written second, safe 0.0% and bet 100.0% (simulate.py's TIE and TIE_SWAPPED, 2,000 runs, seed 3). The order of a list changes a figure the report states as a fact about the options. The best choice and the EVPI do not change with the order, and the tie rule in the halves of the value of information (step 2's addendum) is a different use."
+    how: "An addendum to ADR-083: a tied draw split equally among the options that tie (the shares still sum to 1 and no longer depend on the order), or a share of runs where an option is best or tied, printed as such; the report, JSON, MCP, REST and Studio's card follow"
+    acceptance: "On the choice above, safe's share is the same written first or second (0 if a tie is shared out as best or tied only where strictly best, 0.25 if split) and the report says how a tie is counted; validation/sweep/simulate.py's held case agrees"
+    model: "Opus 5.5, medium: a rule of an ADR, and its five surfaces"
+
+
 done:
   - id: F-VARY-BAND-STEP-MUTANT
     title: "A test, or a rewrite, for the mutant of is_a_band that no test catches: vary.rs:353:24, < to <="
