@@ -1052,7 +1052,9 @@ jobs:
             fi
           fi
           echo "$COUNT mutants; plan: $PLAN; shards: $SHARDS"
-          [ "$PLAN" = success ] && [ "$SHARDS" = success ]
+          # A change with no mutant (a workflow, a test-only file) has no shard to run
+          [ "$PLAN" = success ] || exit 1
+          [ "$COUNT" = 0 ] || [ "$SHARDS" = success ]
 
   # The one check a ruleset requires (ADR-092, decision 1 c): it needs every
   # other job and fails unless each ran and succeeded, or was skipped because
