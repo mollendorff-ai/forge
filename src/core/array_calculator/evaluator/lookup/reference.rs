@@ -15,10 +15,10 @@ use num_traits::ToPrimitive;
 /// `INDIRECT(ref_text`, [a1])
 /// Returns the reference specified by a text string
 pub fn eval_indirect(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    Ok(match indirect(args, ctx)? {
-        Referred::Place(place) => place.cells(ctx)?,
-        Referred::Value(value) => value,
-    })
+    match indirect(args, ctx)? {
+        Referred::Place(place) => place.cells(ctx),
+        Referred::Value(value) => Ok(value),
+    }
 }
 
 /// What INDIRECT's text names: a scalar's value, or the place of a table's

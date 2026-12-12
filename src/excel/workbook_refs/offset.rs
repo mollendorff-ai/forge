@@ -119,6 +119,7 @@ mod tests {
             "=OFFSET(t.x * 2, 0, 0)",
             "=OFFSET(INDEX(t.x, 1), 1, 0)",
             "=OFFSET(t.nope, 1, 0)",
+            "=OFFSET(nope.x, 1, 0)",
             "=OFFSET(nope, 1, 0)",
             "=OFFSET(@inc.t.x, 1, 0)",
             "=OFFSET()",

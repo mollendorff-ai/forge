@@ -154,12 +154,13 @@ fn counted(first: i64, count: i64) -> Vec<usize> {
 
 /// The name of column `number` of `table`, as the export lays it out
 fn name_at(ctx: &EvalContext, table: &str, number: i64) -> Option<String> {
-    let number = usize::try_from(number).ok()?;
-    ctx.column_numbers
-        .get(table)?
-        .iter()
-        .find(|(_, at)| **at == number)
-        .map(|(name, _)| name.clone())
+    let number = usize::try_from(number).unwrap_or_default();
+    ctx.column_numbers.get(table).and_then(|columns| {
+        columns
+            .iter()
+            .find(|(_, at)| **at == number)
+            .map(|(name, _)| name.clone())
+    })
 }
 
 /// The table and the number of the table column `reference` names, if it
@@ -392,17 +393,31 @@ mod tests {
     /// `d`: a header row, then `a` in A, `b` in B, `t` in C and `k` in D,
     /// rows 2 to 6. The error's message when it fails.
     fn on_d(formula: &str) -> Result<f64, String> {
-        let text = format!(
+        x_of(&format!(
             "_forge_version: \"5.4.0\"\nd:\n  a: [10, 20, 30, 40, 50]\n  b: [1, 2, 3, 4, 5]\n  \
              t: [\"x\", \"y\", \"z\", \"w\", \"v\"]\n  k: \"=a * 1\"\ns:\n  y: 7\n  x: {{formula: {}}}\n",
             serde_json::to_string(formula).unwrap_or_default()
-        );
-        let model = crate::parser::parse_model_text("d.yaml", &text, &HashMap::new())
-            .map_err(|e| e.to_string())?;
-        let result = ArrayCalculator::new(model)
-            .calculate_all()
-            .map_err(|e| e.to_string())?;
-        result.scalars["s.x"].value.ok_or_else(|| "no value".into())
+        ))
+    }
+
+    /// The number scalar `s.x` of the model `text` calculates to, or the
+    /// message of what fails: the model or its calculation
+    fn x_of(text: &str) -> Result<f64, String> {
+        crate::parser::parse_model_text("d.yaml", text, &HashMap::new())
+            .map_err(|e| e.to_string())
+            .and_then(|model| {
+                ArrayCalculator::new(model)
+                    .calculate_all()
+                    .map_err(|e| e.to_string())
+            })
+            // None, a value that is no number, is NaN: equal to no figure
+            .map(|result| result.scalars["s.x"].value.unwrap_or(f64::NAN))
+    }
+
+    /// What the helper says when the model is not one
+    #[test]
+    fn the_helper_says_what_failed() {
+        assert!(x_of("d: [").is_err());
     }
 
     /// `formula` on table `d` is exactly `value`
@@ -634,6 +649,8 @@ mod tests {
         is_on_d("=ROWS(INDIRECT(\"d.b\"))", 5.0);
         is_on_d("=COLUMNS(INDEX(d.a, 2))", 1.0);
         is_on_d("=ROWS(OFFSET(5, 0, 0))", 1.0);
+        // A scalar is one cell, unmoved
+        is_on_d("=OFFSET(s.y, 0, 0) * 2", 14.0);
         is_on_d("=COLUMNS(OFFSET(5, 0, 0))", 1.0);
         is_on_d("=ROW(INDEX(d.a, 2, 1))", 2.0);
         is_on_d("=ROW(INDEX(OFFSET(d.a, 1, 0, 3, 1), 3))", 4.0);
@@ -680,12 +697,7 @@ mod tests {
              w: {{formula: \"=s.v * 3\"}}\n  x: {{formula: {}}}\n",
             serde_json::to_string(formula).unwrap_or_default()
         );
-        let model = crate::parser::parse_model_text("b.yaml", &text, &HashMap::new())
-            .map_err(|e| e.to_string())?;
-        let result = ArrayCalculator::new(model)
-            .calculate_all()
-            .map_err(|e| e.to_string())?;
-        result.scalars["s.x"].value.ok_or_else(|| "no value".into())
+        x_of(&text)
     }
 
     /// Blind cases (docs/SESSIONS.md), written by a fresh agent on another
@@ -825,6 +837,20 @@ mod tests {
             h::fails_in(formula, &ctx, "cannot offset a scalar");
         }
         h::fails_in("COLUMN(OFFSET(t.v, 0, 0))", &ctx, "needs a table column");
+        // An error in any argument is passed on, whatever the reference
+        for (formula, error) in [
+            ("OFFSET(1/0, 0, 0)", "Division by zero"),
+            ("OFFSET(5, \"x\", 0)", "rows must be a number"),
+            ("OFFSET(5, 0, \"x\")", "cols must be a number"),
+            ("OFFSET(5, 0, 0, \"x\")", "height must be a number"),
+            ("OFFSET(5, 0, 0, 1, \"x\")", "width must be a number"),
+            ("ROW(INDEX(nope, 1))", "Unknown variable: nope"),
+            ("ROW(INDEX({1,2,3}, 5))", "#REF!"),
+            ("ROW(INDEX(t.v, 1/0))", "Division by zero"),
+            ("ROW(INDEX(t.v, 1, 1/0))", "Division by zero"),
+        ] {
+            h::fails_in(formula, &ctx, error);
+        }
         assert_eq!(
             h::eval("OFFSET(t.v, 1, 0, 1, 1)", &ctx).ok(),
             Some(Value::Number(20.0))
