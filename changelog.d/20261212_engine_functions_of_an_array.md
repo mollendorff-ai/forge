@@ -16,5 +16,10 @@
   `CONCATENATE`, a function of one value in Excel, gives one text per item
   of an array where it joined them all as `CONCAT` does.
   An item whose result is an error still fails the whole formula, naming
-  the item.
+  the item, as Forge cannot yet keep an error inside one item. So that no
+  answer is wrong in silence, `ISNUMBER`, `ISERROR`, `IFERROR` and the other
+  functions that read an error as an answer refuse such an item's error
+  until then (roadmap E-ERROR-IN-AN-ITEM):
+  `SUMPRODUCT(--ISNUMBER(FIND("B", UPPER(d.t))))` (Excel 3) and
+  `SUM(IFERROR(SQRT({4;-1}), 0))` (Excel 2) are refused.
   <!-- test: a_function_of_one_number_works_on_each_item -->

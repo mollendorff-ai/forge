@@ -14,7 +14,9 @@
 //! argument is never evaluated again (a `ROUND` of a `ROUND` would double
 //! its work at each level) and an empty cell stays an empty cell. Forge has
 //! no error value inside an array: an item whose result is an error fails
-//! the whole formula, naming the item, as `1/{1;0}` does.
+//! the whole formula, naming the item, as `1/{1;0}` does, and what reads an
+//! error as an answer (`ISNUMBER`, `IFERROR`) refuses it ([`refused`]) until
+//! an item can hold one (roadmap E-ERROR-IN-AN-ITEM).
 
 use super::{evaluate, EvalContext, EvalError, Expr, Value};
 
@@ -107,10 +109,41 @@ pub(super) fn each_item(
             });
             with_given(args, item.collect(), ctx, &call)
                 .and_then(|result| finite(name, result))
-                .map_err(|e| EvalError::new(format!("{} (item {} of {length})", e.message, at + 1)))
+                .map_err(|e| in_item(e, at + 1, length))
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Value::Array(results.into()))
+}
+
+/// What the error of an item says past the item: Forge cannot keep it in its
+/// item, as Excel does, so what reads an error as an answer (ISNUMBER,
+/// ISERROR, IFERROR) refuses it ([`refused`]) rather than read the whole
+/// array as one error and answer wrongly in silence
+const NOT_HELD: &str = "an error inside an array is not held in its item yet, E-ERROR-IN-AN-ITEM";
+
+/// The error `e` of item `at` of `length`, said once however deep it is
+fn in_item(e: EvalError, at: usize, length: usize) -> EvalError {
+    if e.message.contains(NOT_HELD) {
+        return e;
+    }
+    EvalError::new(format!("{} (item {at} of {length}; {NOT_HELD})", e.message))
+}
+
+/// `result` for a function that reads an error as an answer (ISNUMBER,
+/// ISERROR, IFERROR and the like), unless it is the error of an item, which
+/// is refused: `ISNUMBER(FIND("B", {"b";"B"}))` is `{FALSE;TRUE}` in Excel,
+/// and FALSE for the whole array would be wrong.
+///
+/// # Errors
+///
+/// The error of an item, as [`each_item`] gives it.
+pub(super) fn refused(
+    result: Result<Value, EvalError>,
+) -> Result<Result<Value, EvalError>, EvalError> {
+    match result {
+        Err(e) if e.message.contains(NOT_HELD) => Err(e),
+        other => Ok(other),
+    }
 }
 
 /// `call` with each argument of `args` given as what it gave in `values`
@@ -149,6 +182,7 @@ pub(super) fn finite(name: &str, value: Value) -> Result<Value, EvalError> {
 mod tests {
     use super::super::tests as h;
     use super::super::{EvalContext, Value};
+    use super::NOT_HELD;
 
     /// The audit's table `d` (AU-MAP-ARRAY): `t`, eight one-letter texts,
     /// and `n`, eight numbers
@@ -260,6 +294,34 @@ mod tests {
         h::is_exactly_in("SUM(ABS(t.b))", &ctx, 0.0);
     }
 
+    /// An error in one item cannot be kept in its item, so what reads an
+    /// error as an answer refuses it rather than answer for the whole array:
+    /// Excel gives 3 for the first (FIND finds B in b, B and b), 2 for the
+    /// second (IFERROR makes the -1's #NUM! a 0), 64 for TYPE of an array
+    #[test]
+    fn an_item_in_error_is_refused_where_an_error_would_be_an_answer() {
+        let ctx = audit();
+        for formula in [
+            "SUMPRODUCT(--ISNUMBER(FIND(\"B\", UPPER(d.t))))",
+            "SUMPRODUCT(--ISERROR(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISNA(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISTEXT(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISLOGICAL(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISBLANK(FIND(\"B\", d.t)))",
+            "TYPE(SQRT({4;-1}))",
+            "SUM(IFERROR(SQRT({4;-1}), 0))",
+            "SUM(IFNA(SQRT({4;-1}), 0))",
+        ] {
+            assert!(h::error_in(formula, &ctx).contains(NOT_HELD), "{formula}");
+        }
+        // an error of the whole argument is still read as an answer
+        assert!(h::truth("ISERROR(SQRT(-1))"));
+        h::is_exactly("IFERROR(SQRT(-1), 7)", 7.0);
+        // said once, however deep: SQRT's item, then MOD's
+        let error = h::error_in("MOD({1;2}, SQRT({4;-1}))", &ctx);
+        assert_eq!(error.matches(NOT_HELD).count(), 1, "{error}");
+    }
+
     /// What a call was given is its own: one formula, read again in the next
     /// row, reads that row's value and not the last one's ("abc" 3, "de" 2)
     #[test]
@@ -293,16 +355,16 @@ mod tests {
         );
         assert_eq!(
             h::error_in("SQRT({4;-1})", &ctx),
-            "Eval error: SQRT of negative number (item 2 of 2)"
+            format!("Eval error: SQRT of negative number (item 2 of 2; {NOT_HELD})")
         );
         // EXP(1000) is too large: #NUM! in Excel, as is -8 to the power 0.5
         assert_eq!(
             h::error_in("EXP({1;1000})", &ctx),
-            "Eval error: #NUM!: EXP result is too large (item 2 of 2)"
+            format!("Eval error: #NUM!: EXP result is too large (item 2 of 2; {NOT_HELD})")
         );
         assert_eq!(
             h::error_in("POWER({-8;4}, 0.5)", &ctx),
-            "Eval error: #NUM!: negative base with a fractional exponent (item 1 of 2)"
+            format!("Eval error: #NUM!: negative base with a fractional exponent (item 1 of 2; {NOT_HELD})")
         );
         // an array of no items, alone or beside a longer one (FILTER keeping
         // nothing; #CALC! in Excel)
@@ -322,7 +384,7 @@ mod tests {
         // beside an array, in each item: the first item's call reports it
         assert_eq!(
             h::error_in("MOD({1;2}, 1/0)", &ctx),
-            format!("{} (item 1 of 2)", h::error_in("1/0", &ctx))
+            format!("{} (item 1 of 2; {NOT_HELD})", h::error_in("1/0", &ctx))
         );
     }
 
