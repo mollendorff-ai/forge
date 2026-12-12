@@ -215,32 +215,34 @@ pub(super) fn xmatch_index(
         return Ok(Some(i));
     }
     if match_mode == -1 || match_mode == 1 {
-        // A value of no kind (a one-element array) is its number, if it has one
-        let wanted = match Kind::of(lookup_value) {
-            Kind::Other => lookup_value.as_number().map_or(Kind::Other, Kind::Number),
-            kind => kind,
+        // A one-element array is its element
+        let single = match lookup_value {
+            Value::Array(items) if items.len() == 1 => &items[0],
+            other => other,
         };
+        let wanted = Kind::of(single);
         if !matches!(wanted, Kind::Other) {
             // The closest value of the lookup value's kind on the chosen
             // side (numbers, a date as its day number, as MATCH takes them;
-            // logicals, FALSE below TRUE; or texts, ignoring case; never one for another); the
-            // first met wins a tie
+            // logicals, FALSE below TRUE; or texts, ignoring case; never one
+            // for another); the first met wins a tie
             let side = if match_mode == -1 {
                 Ordering::Less
             } else {
                 Ordering::Greater
             };
-            let mut best: Option<usize> = None;
+            let mut best: Option<(usize, Kind)> = None;
             for &i in &order {
                 let kind = Kind::of(&arr[i]);
                 let on_side = kind.compare(&wanted) == Some(side);
-                let closer =
-                    best.is_none_or(|b| kind.compare(&Kind::of(&arr[b])) == Some(side.reverse()));
+                let closer = best
+                    .as_ref()
+                    .is_none_or(|(_, b)| kind.compare(b) == Some(side.reverse()));
                 if on_side && closer {
-                    best = Some(i);
+                    best = Some((i, kind));
                 }
             }
-            return Ok(best);
+            return Ok(best.map(|(i, _)| i));
         }
     }
     Ok(None)
@@ -1044,16 +1046,48 @@ mod tests {
         }
     }
 
-    /// A one-element array is its value for the closest match, as it is in
-    /// Excel (XMATCH({2}, {1, 3}, 1) is {2}: 3 is the next larger, second); an
-    /// array of two values is no single lookup value, and finds nothing
+    /// A one-element array is its element for the closest match, as it is in
+    /// Excel (XMATCH({2}, {1, 3}, 1) is {2}: 3 is the next larger, second),
+    /// of its own kind (a logical in one is still no number); an array of
+    /// two values is no single lookup value, and finds nothing
     #[test]
     fn an_array_as_the_lookup_value_of_the_closest_match() {
         use crate::core::array_calculator::evaluator::tests as h;
         h::is_exactly("XMATCH({2}, {1, 3}, 1)", 2.0);
-        h::fails_with(
+        h::is_exactly("XMATCH({\"b\"}, {\"a\", \"c\"}, 1)", 2.0);
+        for formula in [
+            "XMATCH({TRUE}, {0.5, 3}, 1)",
+            "XMATCH({\"5\"}, {3, 7}, 1)",
             "XMATCH({1, 2}, {1, 2, 3}, 1)",
-            "#N/A: XMATCH: value not found",
-        );
+        ] {
+            h::fails_in(formula, &EvalContext::new(), "#N/A");
+        }
+    }
+
+    /// XLOOKUP and XMATCH find the next smaller or larger text, ignoring
+    /// case: with ant, bee, cat, dog, eel, "cow" is next larger dog (4) and
+    /// next smaller cat (3), as in Excel and `LibreOffice` (the figures of
+    /// E-XLOOKUP-TEXT-APPROXIMATE)
+    #[test]
+    fn the_next_text_of_xlookup_and_xmatch() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let names = "{\"ant\", \"bee\", \"cat\", \"dog\", \"eel\"}";
+        let values = "{1, 2, 3, 4, 5}";
+        for (lookup, mode, search, expected) in [
+            ("cow", -1, 1, 3.0),
+            ("cow", 1, 1, 4.0),
+            ("COW", -1, 1, 3.0),
+            ("COW", 1, -1, 4.0),
+            ("cow", -1, 2, 3.0),
+            ("cow", 1, 2, 4.0),
+            ("zzz", 1, 1, -99.0),
+            ("aaa", -1, 1, -99.0),
+        ] {
+            h::is_exactly(
+                &format!("XLOOKUP(\"{lookup}\", {names}, {values}, -99, {mode}, {search})"),
+                expected,
+            );
+        }
+        h::is_exactly(&format!("XMATCH(\"cow\", {names}, -1)"), 3.0);
     }
 }

@@ -996,6 +996,21 @@ assumptions:
     formula: "=XMATCH(2, {3, 3}, 1, -1)"
     expected: 2.0
     libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 2 for the logical cases, and Excel's XMATCH page the tie"
+  xmatch_text_0:
+    value: null
+    formula: "=XMATCH(\"cow\", {\"ant\", \"bee\", \"cat\", \"dog\", \"eel\"}, -1)"
+    expected: 3.0
+    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; LibreOffice 26 and Excel give 3 for the next smaller or larger text"
+  xmatch_text_1:
+    value: null
+    formula: "=XMATCH(\"COW\", {\"ant\", \"bee\", \"cat\", \"dog\", \"eel\"}, 1)"
+    expected: 4.0
+    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; LibreOffice 26 and Excel give 4 for the next smaller or larger text"
+  xmatch_text_2:
+    value: null
+    formula: "=XLOOKUP(\"cow\", {\"ant\", \"bee\", \"cat\", \"dog\", \"eel\"}, {1, 2, 3, 4, 5}, -99, 1)"
+    expected: 4.0
+    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; LibreOffice 26 and Excel give 4 for the next smaller or larger text"
   xmatch_6:
     value: null
     formula: "=XMATCH(10, vals.ten, -1)"
