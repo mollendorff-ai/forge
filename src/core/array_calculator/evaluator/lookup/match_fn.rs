@@ -993,23 +993,52 @@ mod tests {
         h::is_exactly("XLOOKUP(0, {1, 2, 3}, {\"a\", \"b\", \"c\"}, 0, -1)", 0.0);
     }
 
-    /// The blind cases whose figure the agent could not settle from Excel's
-    /// documentation, kept as written until the maintainer's Excel answers
-    /// (a closest match of a kind other than the lookup value's): 19 and 23
-    /// give #N/A if only items of the lookup value's kind take part
+    /// The blind cases a fresh agent marked UNCERTAIN, each with the figure
+    /// it wrote, kept as written until the maintainer's Excel answers (its
+    /// question: does a closest match consider only items of the lookup
+    /// value's kind, and does a blank cell count as 0?). 19 and 23 are #N/A
+    /// if only items of that kind take part (2 under Excel's full order of
+    /// types); 33 is #N/A if a blank is skipped (2 if it counts as 0); 42, an
+    /// empty array from FILTER, is #CALC! as Excel gives it
     #[test]
     fn blind_cases_awaiting_excel() {
         use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        h::fails_in("XMATCH(10, {1, \"z\", TRUE}, 1)", &ctx, "#N/A");
+        h::fails_in("XMATCH(FALSE, {1, \"a\", TRUE}, -1)", &ctx, "#N/A");
+        let blanks = h::table(&[(
+            "v",
+            vec![
+                Value::Number(1.0),
+                Value::Null,
+                Value::Number(3.0),
+                Value::Null,
+            ],
+        )]);
+        h::fails_in("XMATCH(0.5, t.v, -1)", &blanks, "#N/A");
         h::fails_in(
-            "XMATCH(10, {1, \"z\", TRUE}, 1)",
-            &EvalContext::new(),
-            "#N/A",
+            "XMATCH(1, FILTER({1, 2}, {FALSE, FALSE}), -1)",
+            &ctx,
+            "#CALC!",
         );
-        h::fails_in(
-            "XMATCH(FALSE, {1, \"a\", TRUE}, -1)",
-            &EvalContext::new(),
-            "#N/A",
-        );
+    }
+
+    /// Blind case 32: a blank cell in the range, with a lookup value between
+    /// the numbers (A1 = 1, A2 blank, A3 = 3, A4 blank): 1 whether a blank
+    /// is skipped or counts as 0
+    #[test]
+    fn blind_case_of_a_range_with_blanks() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let blanks = h::table(&[(
+            "v",
+            vec![
+                Value::Number(1.0),
+                Value::Null,
+                Value::Number(3.0),
+                Value::Null,
+            ],
+        )]);
+        h::is_exactly_in("XMATCH(2, t.v, -1)", &blanks, 1.0);
     }
 
     /// Blind cases of the next smaller or larger text, from the same agent
