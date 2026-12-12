@@ -86,7 +86,7 @@ shop:
     formula: "=MC.PERT(40, 55, 70)"
 ```
 
-- `MC.PERT(40, 55, 70)` is a distribution: the lowest, the likeliest and the highest value, with most draws near the likeliest. `MC.Triangular(28, 32, 38)` is a triangle with the same three. [Distributions](../FEATURES.md#distributions) lists the others: `MC.Normal`, `MC.Uniform`, `MC.Lognormal` and more.
+- `MC.PERT(40, 55, 70)` is a distribution: the lowest, the likeliest and the highest value, with most draws near the likeliest. `MC.Triangular(28, 32, 38)` is a triangle with the same three. [Distributions](../FEATURES.md#distributions) lists the others: `MC.Normal`, `MC.Uniform`, `MC.Lognormal`, `MC.Exponential` (the mean, not R's rate) and more.
 - `value: 55` is the **plan**, the input as it was. `forge simulate` calculates the model once at the plan, beside the thousands of draws.
 
 ## What to ask
