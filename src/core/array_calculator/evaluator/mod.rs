@@ -349,7 +349,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     let mut new_ctx = ctx.clone();
                     for (param, arg_expr) in params.iter().zip(args.iter()) {
                         let value = evaluate(arg_expr, ctx)?;
-                        new_ctx.bind(param.clone(), value, typed::is_typed(arg_expr, ctx));
+                        new_ctx.bind_arg(param, value, arg_expr, ctx);
                     }
 
                     // Evaluate the body with the new context

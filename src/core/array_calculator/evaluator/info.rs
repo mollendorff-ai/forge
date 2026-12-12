@@ -633,6 +633,19 @@ mod tests {
             }
         }
 
+        // The mirror in a LAMBDA: a parameter bound to a reference is that
+        // reference (Excel's ISFORMULA page), a value is no reference
+        #[test]
+        fn a_lambda_parameter_is_what_it_is_bound_to() {
+            for (formula, expected) in [
+                ("IF(LAMBDA(r, ISFORMULA(r))(inputs.calc), 1, 0)", 1.0),
+                ("IF(LAMBDA(r, ISFORMULA(r))(inputs.price), 1, 0)", 0.0),
+                ("IF(LAMBDA(calc, ISFORMULA(calc))(inputs.price), 1, 0)", 0.0),
+            ] {
+                assert_eq!(let_answer(formula), Ok(expected), "{formula}");
+            }
+        }
+
         #[test]
         fn a_let_name_spelt_like_a_formula_column_in_a_row_formula() {
             // g.k holds a formula; LET binds k to 5 in the row formula

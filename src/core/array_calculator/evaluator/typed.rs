@@ -78,6 +78,21 @@ impl EvalContext {
     }
 }
 
+impl EvalContext {
+    /// Bind `name` to `value`, the result of `arg` evaluated in `outer`, as
+    /// a `LAMBDA` binds a parameter to its argument: as [`bind`](Self::bind)
+    /// does, and a parameter bound to a reference is what that names to
+    /// ISFORMULA.
+    pub(super) fn bind_arg(&mut self, name: &str, value: Value, arg: &Expr, outer: &Self) {
+        let typed = is_typed(arg, outer);
+        let holds = !typed && super::info::holds_formula(arg, outer) == Some(true);
+        self.bind(name.to_string(), value, typed);
+        if !typed {
+            self.typed_names.names_formula(name, holds);
+        }
+    }
+}
+
 /// Whether `arg` is typed into the list rather than a reference to cells.
 ///
 /// A name (a scalar, a column) is a reference, and so is what `INDEX`,
