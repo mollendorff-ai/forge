@@ -734,4 +734,42 @@ mod tests {
         let (yaml, warnings) = imported(&xlsx);
         never_wrong(&yaml, &warnings, "total", 105.0);
     }
+
+    /// A table that does not start in column A: its letters come from the
+    /// table's own first column (`C` to `F`), as calamine gives it. The figure
+    /// is 105, or a value with its warning, never another one.
+    #[test]
+    fn a_table_that_starts_in_another_column_never_gives_another_figure() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("offset.xlsx");
+        let mut workbook = Workbook::new();
+        let sales = workbook.add_worksheet().set_name("Sales").unwrap();
+        for (col, header) in ["region", "units", "price", "revenue"].iter().enumerate() {
+            sales
+                .write_string(0, u16::try_from(col).unwrap() + 2, *header)
+                .unwrap();
+        }
+        for (i, (region, units, price)) in [("N", 10.0, 2.5), ("S", 20.0, 3.0), ("E", 5.0, 4.0)]
+            .iter()
+            .enumerate()
+        {
+            let row = u32::try_from(i).unwrap() + 1;
+            sales.write_string(row, 2, *region).unwrap();
+            sales.write_number(row, 3, *units).unwrap();
+            sales.write_number(row, 4, *price).unwrap();
+            sales.write_number(row, 5, units * price).unwrap();
+        }
+        let table = Table::new().set_name("SalesTbl").set_autofilter(false);
+        sales.add_table(0, 2, 3, 5, &table).unwrap();
+        let summary = workbook.add_worksheet().set_name("Summary").unwrap();
+        summary.write_string(0, 0, "Name").unwrap();
+        summary.write_string(0, 1, "Value").unwrap();
+        summary.write_string(1, 0, "total").unwrap();
+        summary
+            .write_formula(1, 1, Formula::new("SUM(SalesTbl[revenue])"))
+            .unwrap();
+        workbook.save(&path).unwrap();
+        let (yaml, warnings) = imported(&path);
+        never_wrong(&yaml, &warnings, "total", 105.0);
+    }
 }

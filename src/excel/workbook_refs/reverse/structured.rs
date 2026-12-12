@@ -103,6 +103,15 @@ fn quoted(sheet: &str) -> String {
 
 /// The function whose parentheses `written` ends inside, in capitals
 fn enclosing_function(written: &str) -> Option<String> {
+    // Text between double quotes holds no function (`"SUM("`)
+    let mut in_text = false;
+    let written: String = written
+        .chars()
+        .filter(|&c| {
+            in_text ^= c == '"';
+            !in_text && c != '"'
+        })
+        .collect();
     let mut depth = 0;
     for (at, c) in written.char_indices().rev() {
         match c {
@@ -231,7 +240,7 @@ impl ReverseRefs {
         let letter = &found
             .columns
             .iter()
-            .find(|(name, _)| name.trim().eq_ignore_ascii_case(&header))?
+            .find(|(name, _)| name.trim().to_lowercase() == header.to_lowercase())?
             .1;
         let cells = match part {
             Part::Data => {
@@ -292,6 +301,19 @@ impl ReverseRefs {
         let sheet = sheet_before(written).or_else(|| at.map(|(sheet, _)| sheet.to_string()))?;
         let function = enclosing_function(written)?;
         if !IGNORING_TEXT.contains(&function.as_str()) {
+            return None;
+        }
+        // A table object's headers are text, which these functions leave out,
+        // and nothing is above it: on any other sheet the header can be a
+        // number or a date, and a cell above the table is in the column too
+        let covered = |letter: &str| {
+            self.tables.values().any(|table| {
+                table.sheet == sheet
+                    && table.rows.0 == 2
+                    && table.columns.iter().any(|(_, at)| at == letter)
+            })
+        };
+        if !covered(&a) || !covered(&b) {
             return None;
         }
         let SheetKind::Table {
@@ -500,6 +522,48 @@ mod tests {
         assert_eq!(
             empty.expand_columns("=SUM(Sales!D:D)", None),
             "=SUM(Sales!D:D)"
+        );
+    }
+
+    #[test]
+    fn a_whole_column_is_read_only_over_an_excel_table_headed_in_row_one() {
+        // A sheet that is no Excel table: its header may be a number
+        let mut plain = refs();
+        plain.tables.clear();
+        assert_eq!(
+            plain.expand_columns("=SUM(Sales!D:D)", None),
+            "=SUM(Sales!D:D)"
+        );
+        // A table under a title: a cell above it is in the column
+        let mut lower = refs();
+        lower.tables.get_mut("salestbl").unwrap().rows = (4, 6);
+        assert_eq!(
+            lower.expand_columns("=SUM(Sales!D:D)", None),
+            "=SUM(Sales!D:D)"
+        );
+        // A column outside the table
+        assert_eq!(expand("=SUM(Sales!E:E)", None), "=SUM(Sales!E:E)");
+    }
+
+    #[test]
+    fn text_with_a_bracket_or_a_function_in_it_is_no_function() {
+        assert_eq!(
+            expand("=LEN(\"SUM(\" & SalesTbl[region])", None),
+            "=LEN(\"SUM(\" & SalesTbl[region])"
+        );
+        assert_eq!(
+            enclosing_function("=1 + SUM(\"a(\", "),
+            Some("SUM".to_string())
+        );
+    }
+
+    #[test]
+    fn a_header_is_matched_in_any_case_and_script() {
+        let mut accented = refs();
+        accented.tables.get_mut("salestbl").unwrap().columns[3].0 = "coût".to_string();
+        assert_eq!(
+            accented.expand_columns("=SUM(SalesTbl[COÛT])", None),
+            "=SUM(Sales!D2:D4)"
         );
     }
 
