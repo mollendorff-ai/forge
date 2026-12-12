@@ -83,6 +83,20 @@ backlog:
     acceptance: "Two pull requests that each move an item to done merge with no conflict; cargo test -p mollendorff-forge-repo -- lanes passes"
     model: "Opus 5.5, high: a change to the format every lane works by"
 
+  - id: R-FUNCTIONS-PAGE-NO-PUSH
+    title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
+    why: "Filed 2026-12-12 by the architecture lane. main's ruleset has no bypass actor, so the job's git push is refused. docs/FUNCTIONS.md is already compared with forge functions --json on every pull request and in the queue (functions_md_is_what_ci_writes), and the job committed once in two weeks (54089269, 2026-12-07)"
+    how: "In ci.yml's update-docs job drop the Commit if changed step and the contents: write permission; after the page is generated, fail the job when git diff shows it differs from the file; keep the badge step. docs/SESSIONS.md's line on FUNCTIONS.md says a pull request carries the page it changes"
+    acceptance: "main's run on a merge is green with no push step; docs/SESSIONS.md and page 07's diagram say update-docs writes nothing to main"
+    model: "Sonnet 5.5, low: one step removed and a check"
+
+  - id: R-FORMULA-BY-PULL-REQUEST
+    title: "The Homebrew formula reaches main as a pull request of a GitHub App, through the queue (ADR-092's addendum of 2026-12-12)"
+    why: "Filed 2026-12-12 by the architecture lane. release.yml's homebrew job pushes Formula/forge.rb to main, which the ruleset refuses; the Actions app cannot be put on its bypass list, and GITHUB_TOKEN's pull request starts no run, so CI passed never reports on it. ADR-092's addendum: a dedicated App, Contents and Pull requests write, not on the bypass list, its token minted for the run"
+    how: "In the homebrew job: actions/create-github-app-token (pinned by sha) with vars.FORMULA_APP_ID and secrets.FORMULA_APP_PRIVATE_KEY, the job in environment release-formula; write the formula as now to a branch release/formula-<version>, open the pull request, queue it (gh pr merge --auto, or the route R-MERGE-QUEUE found); the install job runs on that branch's formula or waits for the merge; a failed or ejected pull request fails the release's last job. Until the maintainer has made the App, a session opens the formula's pull request by hand (scripts/homebrew-formula.sh <version> checksums.txt) and queues it. Show first, on one release, that the queue takes a pull request of the App; if it will not, the maintainer's bypass limited to pull requests is the fallback. Whether Formula/forge.rb may count as pages for hook_changes.sh (a full run of 35 minutes for one file otherwise) is checked with git grep for a test that reads it. The maintainer's steps, for a phone, are in the addendum's order: create the App forge-release-bot (organisation Settings, Developer settings, GitHub Apps, New; Webhook off; Repository permissions Contents and Pull requests read and write; only this account), note its App ID, generate a private key, install it on forge alone; in the repository's Settings, Environments, New environment release-formula, Deployment branches and tags, Selected, add the tag rule v*, then a secret FORMULA_APP_PRIVATE_KEY (the whole .pem) and a variable FORMULA_APP_ID; Settings, General, Pull Requests, Allow auto-merge on"
+    acceptance: "A release's formula is on main by the queue with no push; install.yml green on it; the maintainer's bypass list still holds only what he put there"
+    model: "Sonnet 5.5, medium: a release job and a token, shown on a real release"
+
 done:
   - id: R-RELEASE-ENGINE-SWARM
     title: "A release carrying the engine swarm's wrong-answer fixes of 2026-12-10 (#774, #775, #780, #788, #789, #778)"

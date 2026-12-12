@@ -1,6 +1,6 @@
 # ADR-092: How Work Gets onto Main: a Merge Queue, a File for Each Roadmap Item, and the Heavy Checks Left Where They Are
 
-**Status:** Accepted (2026-12-11) by the maintainer, as proposed, with the bypass of decision 1, item e granted; nothing built. Step 1 is roadmap R-MERGE-QUEUE (release lane), widened by R-MERGE-QUEUE-ADR-092; step 2 is R-ROADMAP-FILE-PER-ITEM, which waits for a change to asimov, outside Forge
+**Status:** Accepted (2026-12-11) by the maintainer, as proposed, with the bypass of decision 1, item e granted; nothing built. Step 1 is roadmap R-MERGE-QUEUE (release lane), widened by R-MERGE-QUEUE-ADR-092; step 2 is R-ROADMAP-FILE-PER-ITEM, which waits for a change to asimov, outside Forge. An addendum of 2026-12-12 replaces item e: the page is no longer pushed, and the formula goes through the queue as a pull request of a GitHub App that is not on the bypass list
 **Date:** 2026-12-11
 **Decided by:** the maintainer, who accepted the recommendation (2026-12-11) and said yes to a bypass for the GitHub Actions app limited to the two jobs of item e; the analysis and the recommendation are Claude's, in a session configured for Sonnet 5.5, from a request to weigh three steps that another session proposed
 **For:** roadmap A-ADR-MERGE-QUEUE (architecture) and R-MERGE-QUEUE (release). It changes none of ADR-004's 100% coverage, ADR-057's validation in this repository or ADR-090's outside figures, blind cases and mutants; it says where they run. It has the queue apply the rule of ADR-090's addendum (decision 1, item d)
@@ -60,3 +60,24 @@ Three steps, in this order, each with what changes from the proposal.
 - `merge_group` and the REST route are GitHub's, and behaviour not shown here (the path filter, the status-check timeout, what the REST merge route does under a queue) is to be shown on two real pull requests, as R-MERGE-QUEUE's acceptance says, before the setting is on.
 - A queue tests the commit that lands, not what lands after it: a bypass push of e is outside it, which is why h keeps the run on `main`.
 - Runner concurrency is the limit on the queue's width. A run is two dozen jobs, so three side by side are about seventy, on a limit the runners' plan sets.
+
+## Addendum (2026-12-12): the two pushes, now that `main` has a ruleset
+
+For roadmap A-ADR-092-PUSHES. The ruleset `main-merge-queue` is active (read 2026-12-12): no bypass actor, and the rules are `deletion`, `non_fast_forward`, the merge queue (three entries built, a 90-minute timeout) and one required check, `CI passed`, from the Actions app. Item e had the Actions app bypass it for Update Generated Docs and the Homebrew formula. The maintainer reports that the Actions app cannot be chosen in the bypass list (searching "actions" finds nothing, and "GitHub" finds only the merge queue). A push by either job is refused as it stands.
+
+The maintainer asked by voice for a custom GitHub App on the bypass list. Which jobs need a credential at all, and whether the App needs the bypass, are Claude's, and stand unless the maintainer says otherwise before the release lane builds them. Item e's text is kept; this replaces it.
+
+1. **Update Generated Docs stops pushing.** `docs/FUNCTIONS.md` is already checked on every pull request and in the queue (`functions_md_is_what_ci_writes` in `validation/repo/src/functions_page.rs`), so the page on `main` is what the job would write. The job committed once in the two weeks before this (54089269, 2026-12-07). Its commit step goes, and the job fails when the page differs; the badge step stays, as it writes a gist, not `main`. No credential.
+2. **The Homebrew formula goes through the queue as a pull request.** `release.yml`'s `homebrew` job opens it with the token of a dedicated GitHub App, `forge-release-bot`: Contents and Pull requests read and write, nothing else, installed on this repository alone, and **not on the bypass list**. The job mints the token for the run (`actions/create-github-app-token`) from a secret of an environment that only a release tag may use, and queues the pull request. `CI passed` reports on it as on any other, and the queue's run is the one that lets it in.
+
+Why the App and a pull request, and not the others:
+
+- **`GITHUB_TOKEN` opening the pull request** is no credential held, but a pull request it opens starts no `pull_request` run, so `CI passed` never reports on it and the queue never takes it.
+- **The App on the bypass list** is the maintainer's first answer. A bypass is for every rule of the ruleset and any file: with the key, a push of any content, a force-push and a deletion of `main` would all go through. The pull request path leaves the key able to do one thing, ask to merge a change, which the checks and the queue judge.
+- **A deploy key on the bypass list** has the same reach, never expires, and cannot be limited to Contents.
+- **The formula in a repository of its own** (`homebrew-forge`) takes a token that cannot touch `main`, but every existing `brew tap` of this repository would keep the last formula it has.
+- **The formula in the next release's pull request** lags a release: `brew install` gives the previous version, and `install.yml` checks that it gives this one.
+
+What remains: one standing secret, the App's private key. It can open a pull request but cannot merge it past a check; the formula is the one file where a bad merge points users at a binary, so the queue's run on it is the check. The formula's checksums come from the release's `checksums.txt` (`scripts/homebrew-formula.sh`), which a later step may compare in the queue.
+
+Costs: the formula lands after a queue run, not at once, and `install.yml`, which copies `Formula/forge.rb` from the checkout, must run on the pull request's branch or wait for the merge. Until the App exists, a session opens the formula's pull request by hand (`scripts/homebrew-formula.sh <version> checksums.txt`) and queues it. If the queue will not take the App's pull request, the maintainer's bypass, limited to pull requests (the ruleset's "bypass mode: pull requests only"), is the fallback.

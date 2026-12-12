@@ -39,6 +39,12 @@ backlog:
     model: "Haiku 5.5, low: a table row and counts"
 
 done:
+  - id: A-ADR-092-PUSHES
+    title: "ADR-092's addendum: how the two jobs that push to main get their change in, under the ruleset"
+    why: "Asked 2026-12-12 by the forge channel's coordinator, for the maintainer: main has an active ruleset (main-merge-queue, no bypass actor, the queue and CI passed), and the Actions app, which item e of ADR-092 named for the bypass, cannot be added to its list"
+    acceptance: "The addendum is merged, in the index; the release lane's items name it; architecture_docs passes"
+    model: "Sonnet 5.5, medium: an option weighed against the ruleset and the workflows"
+    built: "2026-12-12: an addendum to ADR-092 (the original item e kept). Update Generated Docs stops pushing (the page is checked on every pull request and in the queue; the job committed once in two weeks); the formula goes through the queue as a pull request of a dedicated GitHub App that is not on the bypass list, with the maintainer's bypass limited to pull requests as the fallback. Filed in release's backlog: R-FUNCTIONS-PAGE-NO-PUSH and R-FORMULA-BY-PULL-REQUEST"
   - id: A-ADR-MERGE-QUEUE
     title: "ADR-092: how work gets onto main (a merge queue, a file for each roadmap item, the heavy checks left where they are)"
     why: "Asked 2026-12-11 through the maintainer by a session of the forge channel: lanes merged main in 270 times in 8 days (108 conflicts, 101 in a roadmap file), every push reruns every check, and ci.yml has no merge_group"
