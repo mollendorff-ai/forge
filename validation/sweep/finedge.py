@@ -42,8 +42,9 @@ figure; a case Forge refuses as a model (a refusal, not an error value) is
 run alone and judged on Forge only. An error on any side is -999999 (E).
 
 ASK lists the cases no page settles, asked of the maintainer's Excel in
-excel_asked.py's round financial: they print every side's answer and no
-verdict. HELD names the roadmap item that holds a difference already filed;
+excel_asked.py, while they wait: they print every side's answer and no
+verdict (round financial was answered on 2026-12-12 and its cases now carry
+Excel's figures). HELD names the roadmap item that holds a difference already filed;
 NOT_A_JUDGE the engines that are no judge of a case, with the reason.
 """
 import calendar, datetime as dt, math, os, re, subprocess, sys
@@ -471,30 +472,33 @@ CASES = [
     ("accrint_settle_at_issue", "=ACCRINT(DATE(2008,3,1), DATE(2008,8,31), DATE(2008,3,1), 0.1, 1000, 2, 0)", E, None, "Excel's page: issue >= settlement is #NUM!"),
 ]
 
-# No page settles these: asked of the maintainer's Excel (excel_asked.py,
-# round financial). Each prints every side's answer.
-ASK = {
-    "xnpv_one_sign": ("=XNPV(0.1, {100, 100}, {45000, 45365})",
-        "XNPV's page says the values must hold one positive and one negative; the sum is still defined, 100 + 100 / 1.1"),
-    "xnpv_one_value": ("=XNPV(0.1, {100}, {45000})", "the same, for one value: 100"),
-    "xnpv_numeric_text_value": ('=XNPV(0.1, {-1000, "600"}, {45000, 45182})',
-        "Excel's page: a nonnumeric value is #VALUE!; Forge and Gnumeric read \"600\" (-427.85), LibreOffice leaves the pair out (-1000)"),
-    "xnpv_numeric_text_date": ('=XNPV(0.1, {-1000, 600}, {45000, "2023-09-13"})',
-        "Excel's page: a date that is not a valid date is #VALUE!; all three read the text as 45182"),
-    "xnpv_text_value": ('=XNPV(0.1, {-1000, "a", 600}, {45000, 45100, 45182})',
-        "Excel's page: #VALUE!; Forge leaves the pair out (ADR-059 measured an empty cell, not text)"),
-    "xirr_numeric_text_value": ('=XIRR({-1000, "1100"}, {45000, 45365})',
-        "Excel's page: #VALUE!; Forge and Gnumeric read \"1100\" (10%), LibreOffice refuses it"),
-    "xirr_leading_zero": ("=XIRR({0, -1000, 1100}, {44900, 45000, 45365})",
-        "a first flow of 0 still dates the start, and the root is 10% to 1E-15; Excel is reported to give about 3E-9 or #NUM! when the first flow is 0"),
-    "pmt_type_2": ("=PMT(0.1, 3, 1000, 0, 2)", "PMT's page names 0 and 1 only; CUMIPMT's says any other is #NUM!"),
-}
+# No page settled these: asked of the maintainer's Excel (excel_asked.py,
+# round financial, rows 48 to 55) and answered on 2026-12-12, each figure
+# Excel's. Excel's XNPV gives #NUM! for text among its values or dates,
+# numeric or not, where its page says #VALUE!; its XIRR reads "1100" as a
+# number; its PMT takes type 2 as 1, payments at the start.
+ASK = {}
+CASES += [
+    ("xnpv_one_sign", "=XNPV(0.1, {100, 100}, {45000, 45365})", xnpv_(0.1, [100, 100], [45000, 45365]), None,
+     "Excel 190.9091 (row 48): flows of one sign are calculated, 100 + 100 / 1.1"),
+    ("xnpv_one_value", "=XNPV(0.1, {100}, {45000})", 100, None, "Excel 100 (row 49)"),
+    ("xnpv_numeric_text_value", '=XNPV(0.1, {-1000, "600"}, {45000, 45182})', E, None, "Excel #NUM! (row 50)"),
+    ("xnpv_numeric_text_date", '=XNPV(0.1, {-1000, 600}, {45000, "2023-09-13"})', E, None, "Excel #NUM! (row 51)"),
+    ("xnpv_text_value", '=XNPV(0.1, {-1000, "a", 600}, {45000, 45100, 45182})', E, None, "Excel #NUM! (row 52)"),
+    ("xirr_numeric_text_value", '=XIRR({-1000, "1100"}, {45000, 45365})', 0.1, 1e-9, "Excel 0.1 (row 53)"),
+    ("pmt_type_2", "=PMT(0.1, 3, 1000, 0, 2)", pmt_(0.1, 3, 1000, 0, 1), None, "Excel -365.559 (row 54): type 2 is 1"),
+    # Excel gives 2.98E-09 (row 55), which is no root: the flows' XNPV there is about 100. The figure is
+    # XIRR's page's definition, the root, 10%; Excel's answer is a question for the maintainer (JUDGED).
+    ("xirr_leading_zero", "=XIRR({0, -1000, 1100}, {44900, 45000, 45365})", 0.1, 1e-9, "the root; Excel 2.98E-09, no root"),
+]
 
 # A difference already filed, by its roadmap item (lane: id)
 HELD = {
     **{c: "features: F-ACCRINT-CALC-METHOD" for c in
        ("accrint_page_true", "accrint_page_false", "accrint_false_after_first", "accrint_true_after_first")},
     "accrint_par_omitted": "engine: E-EMPTY-ARGUMENTS",
+    **{c: "engine: E-XNPV-TEXT-IS-NUM-ERROR" for c in
+       ("xnpv_numeric_text_value", "xnpv_numeric_text_date", "xnpv_text_value")},
 }
 # Engines that are no judge of a case: {id: {engine: reason}}
 NOT_A_JUDGE = {}
@@ -526,6 +530,8 @@ not_a_judge("Gnumeric", "Gnumeric's calc_method TRUE, and its default, accrue fr
             "is past it", "accrint_true_after_first", "accrint_default_after_first")
 not_a_judge("LibreOffice", "LibreOffice 26.2's ACCRINT takes no calc_method, its eighth argument", "accrint_page_true",
             "accrint_page_false", "accrint_false_after_first", "accrint_true_after_first")
+not_a_judge("LibreOffice", "LibreOffice refuses it; Excel, measured (excel_asked.py rows 49 and 53), calculates it",
+            "xnpv_one_value", "xirr_numeric_text_value")
 
 # Differences judged and not filed, with the reason
 JUDGED = {}
@@ -586,7 +592,8 @@ def main():
         extra = f" -- refused: {refused[cid]}" if cid in refused else ""
         print(f"  {cid}: {formula} ({why}); figure {want}; " + ", ".join(f"{who} {x}" for who, x in off) + f"{extra}  [{note}]")
     print(f"agree {agree}, held {held}, judged {judged}, new {new}")
-    print("== asked of Excel (excel_asked.py, round financial):")
+    if ASK:
+        print("== asked of Excel, waiting (excel_asked.py):")
     for cid, (formula, why) in ASK.items():
         f, lo, gn = res[cid]
         print(f"  {cid}: {formula}: Forge {f}, LibreOffice {lo}, Gnumeric {gn} ({why})")
