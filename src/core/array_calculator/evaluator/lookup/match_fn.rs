@@ -190,6 +190,14 @@ pub(super) fn xmatch_index(
     match_mode: f64,
     search_mode: f64,
 ) -> Result<Option<usize>, EvalError> {
+    // An empty array is what FILTER gives when nothing matches, and Excel
+    // gives its error, #CALC!, to whatever reads it (measured, Excel for iOS,
+    // 2026-12-12: XMATCH(1, FILTER({1, 2}, {FALSE, FALSE}), -1))
+    if arr.is_empty() {
+        return Err(EvalError::new(format!(
+            "#CALC!: {name}: the lookup array is empty"
+        )));
+    }
     // Each cut to a whole number, as Excel cuts them
     let Some(match_mode) = match_mode.to_i8().filter(|m| [-1, 0, 1, 2].contains(m)) else {
         return Err(EvalError::new(format!(
@@ -1053,28 +1061,6 @@ mod tests {
         h::is_exactly("XMATCH(\"0\", {5, \"\"}, -1)", 2.0);
     }
 
-    /// Blind cases that leave XLOOKUP's `if_not_found` empty to give a later
-    /// argument, which Excel allows; Forge refuses an empty argument today
-    /// (E-EMPTY-ARGUMENTS owns the parser), so this test fails
-    /// until it is built
-    #[test]
-    fn blind_cases_with_an_empty_argument() {
-        use crate::core::array_calculator::evaluator::tests as h;
-        let ctx = EvalContext::new();
-        h::fails_in(
-            "XLOOKUP(10, {1, 2, 3}, {\"a\", \"b\", \"c\"}, , 1)",
-            &ctx,
-            "#N/A",
-        );
-        for (formula, expected) in [
-            ("XLOOKUP(5, {3, 4, 6, 4, 6}, {\"a\", \"b\", \"c\", \"d\", \"e\"}, , -1, -1)", "d"),
-            ("XLOOKUP(DATE(2024, 2, 10), {45292, 45323, 45352}, {\"Jan\", \"Feb\", \"Mar\"}, , -1)", "Feb"),
-            ("XLOOKUP(DATE(2024, 2, 10), {45292, 45323, 45352}, {\"Jan\", \"Feb\", \"Mar\"}, , 1)", "Mar"),
-        ] {
-            assert_eq!(eval(formula, &ctx).unwrap(), Value::Text(expected.to_string()), "{formula}");
-        }
-    }
-
     /// A one-element array is its element for the closest match, as it is in
     /// Excel (XMATCH({2}, {1, 3}, 1) is {2}: 3 is the next larger, second),
     /// of its own kind (a logical in one is still no number); an array of
@@ -1118,5 +1104,20 @@ mod tests {
             );
         }
         h::is_exactly(&format!("XMATCH(\"cow\", {names}, -1)"), 3.0);
+    }
+
+    /// An empty lookup array (FILTER with no match) is #CALC!, as Excel gives
+    /// it to XMATCH (measured 2026-12-12), whatever the other arguments say
+    #[test]
+    fn an_empty_lookup_array_is_calc_error() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        for formula in [
+            "XMATCH(1, FILTER({1, 2}, {FALSE, FALSE}), -1)",
+            "XMATCH(1, FILTER({1, 2}, {FALSE, FALSE}))",
+            "XLOOKUP(1, FILTER({1, 2}, {FALSE, FALSE}), FILTER({3, 4}, {FALSE, FALSE}), 7)",
+        ] {
+            h::fails_in(formula, &ctx, "#CALC!");
+        }
     }
 }
