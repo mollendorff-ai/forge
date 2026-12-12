@@ -7,6 +7,7 @@ use crate::core::array_calculator::evaluator::{excel_date_serial, number_or, wil
 use crate::core::precision;
 use crate::core::precision::same;
 use num_traits::ToPrimitive;
+use std::cmp::Ordering;
 
 /// Evaluate MATCH function
 /// `MATCH(lookup_value`, `lookup_array`, [`match_type`])
@@ -36,7 +37,7 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         arr.iter()
             .position(|val| exact_match(&lookup_value, val, true))
     } else {
-        approximate_match(&lookup_value, &arr, match_type < 0.0)
+        approximate_match(&lookup_value, &arr, match_type.is_sign_negative())
     };
     found
         .map(|i| Value::Number(precision::count(i + 1)))
@@ -97,6 +98,20 @@ enum Kind<'v> {
     Text(&'v str),
     Boolean(bool),
     Other,
+}
+
+impl Kind<'_> {
+    /// How two values of one kind compare: numbers as numbers, logicals with
+    /// FALSE below TRUE, texts ignoring case (an empty text below every other);
+    /// any other pair is not comparable
+    fn compare(&self, other: &Self) -> Option<Ordering> {
+        match (self, other) {
+            (Self::Number(a), Self::Number(b)) => a.partial_cmp(b),
+            (Self::Boolean(a), Self::Boolean(b)) => Some(a.cmp(b)),
+            (Self::Text(a), Self::Text(b)) => Some(a.to_lowercase().cmp(&b.to_lowercase())),
+            _ => None,
+        }
+    }
 }
 
 impl<'v> Kind<'v> {
@@ -200,24 +215,28 @@ pub(super) fn xmatch_index(
         return Ok(Some(i));
     }
     if match_mode == -1 || match_mode == 1 {
-        if let Some(wanted) = lookup_value.as_number() {
-            // The closest number on the chosen side; the first met wins a tie
-            let mut best: Option<(usize, f64)> = None;
+        let wanted = Kind::of(lookup_value);
+        if !matches!(wanted, Kind::Other) {
+            // The closest value of the lookup value's kind on the chosen
+            // side (numbers, a date as its day number, as MATCH takes them;
+            // logicals, FALSE below TRUE; or texts, ignoring case; never one for another); the
+            // first met wins a tie
+            let side = if match_mode == -1 {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            };
+            let mut best: Option<usize> = None;
             for &i in &order {
-                let Some(v) = arr[i].as_number() else {
-                    continue;
-                };
-                let side = if match_mode < 0 {
-                    v < wanted
-                } else {
-                    v > wanted
-                };
-                let closer = best.is_none_or(|(_, b)| if match_mode < 0 { v > b } else { v < b });
-                if side && closer {
-                    best = Some((i, v));
+                let kind = Kind::of(&arr[i]);
+                let on_side = kind.compare(&wanted) == Some(side);
+                let closer =
+                    best.is_none_or(|b| kind.compare(&Kind::of(&arr[b])) == Some(side.reverse()));
+                if on_side && closer {
+                    best = Some(i);
                 }
             }
-            return Ok(best.map(|(i, _)| i));
+            return Ok(best);
         }
     }
     Ok(None)
@@ -836,16 +855,188 @@ mod tests {
         is_exactly("XMATCH(4, {1, \"a\", 5}, 1)", 3.0);
     }
 
-    /// The next larger or smaller number skips the values that are none
+    /// The next larger or smaller value skips the values of another kind
     #[test]
     fn a_closest_match_skips_text() {
         use crate::core::array_calculator::evaluator::tests as h;
         h::is_exactly("XMATCH(5, {\"a\", 3, 7}, 1)", 3.0);
         h::is_exactly("XMATCH(5, {\"a\", 3, 7}, -1)", 2.0);
-        // A text has no closest number: only an exact match finds it
+        // A text has a closest text, ignoring case (Excel, LibreOffice 26):
+        // the next larger after "b" is "c"
+        h::is_exactly("XMATCH(\"b\", {\"a\", \"c\"}, 1)", 2.0);
+        h::is_exactly("XMATCH(\"b\", {\"a\", \"c\"}, -1)", 1.0);
+    }
+
+    /// A logical is no number for the next smaller or larger: Excel (iOS,
+    /// measured 2026-12-09) gives XMATCH(1.5, {TRUE, 0.5}, -1) 2 and
+    /// XLOOKUP(1.5, {TRUE, 0.5}, {10, 20}, -9, -1) 20; the same for FALSE
+    /// as 0 on the larger side, and for a logical lookup value
+    #[test]
+    fn a_logical_is_not_a_number_for_the_closest() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("XMATCH(1.5, {TRUE, 0.5}, -1)", 2.0);
+        h::is_exactly("XLOOKUP(1.5, {TRUE, 0.5}, {10, 20}, -9, -1)", 20.0);
+        h::is_exactly("XMATCH(0.2, {FALSE, 0.5}, 1)", 2.0);
+        h::is_exactly("XMATCH(1, {TRUE, 0.5}, -1)", 2.0);
+        h::is_exactly("XMATCH(0, {FALSE, 0.5}, 1)", 2.0);
+        h::fails_with("XMATCH(TRUE, {0.5, 3}, 1)", "#N/A: XMATCH: value not found");
+    }
+
+    /// The first of two equally close numbers in the search order wins
+    /// (Excel's XMATCH page: the search starts at the first item, or the
+    /// last with -1, and the first found is returned)
+    #[test]
+    fn a_tie_for_the_closest_goes_to_the_first_searched() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("XMATCH(2, {3, 3}, 1)", 1.0);
+        h::is_exactly("XMATCH(2, {3, 3}, 1, -1)", 2.0);
+        h::is_exactly("XMATCH(4, {3, 3}, -1)", 1.0);
+        h::is_exactly("XMATCH(4, {3, 3}, -1, -1)", 2.0);
+    }
+
+    /// Search mode -2, a binary search of values sorted descending (Excel's
+    /// XMATCH page): 3 is third in {5, 4, 3, 2, 1}
+    #[test]
+    fn search_mode_minus_two_is_accepted() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("XMATCH(3, {5, 4, 3, 2, 1}, 0, -2)", 3.0);
+    }
+
+    /// An empty text takes no part in a text MATCH of type 1
+    /// (`LibreOffice` 24.2 recalculating forge export)
+    #[test]
+    fn match_passes_over_empty_text() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("MATCH(\"b\", {\"a\", \"\", \"c\"}, 1)", 1.0);
+        h::is_exactly("MATCH(\"d\", {\"a\", \"\", \"c\"}, 1)", 3.0);
+    }
+
+    /// A number finds a date text only by its exact day number, not rounded
+    /// to 15 digits (Gnumeric 1.12; 2023-03-15 is 45000)
+    #[test]
+    fn a_number_finds_a_date_text_exactly() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("MATCH(45000, {\"2023-03-15\", \"2023-03-16\"}, 0)", 1.0);
         h::fails_with(
-            "XMATCH(\"b\", {\"a\", \"c\"}, 1)",
-            "#N/A: XMATCH: value not found",
+            "MATCH(45000 + 1E-11, {\"2023-03-15\", \"2023-03-16\"}, 0)",
+            "#N/A",
         );
+    }
+
+    /// Blind cases, written by a fresh agent from Excel's documentation of
+    /// XMATCH and XLOOKUP alone (docs/SESSIONS.md, Pull requests); each
+    /// figure is the agent's derivation from the documented rules (numbers
+    /// compared as numbers, the first found in the search order wins a tie,
+    /// an exact match beats the closest, a match is of the lookup value's
+    /// kind), not Forge's answer
+    #[test]
+    fn blind_cases_of_the_closest_match() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, expected) in [
+            ("XMATCH(5, {5}, -1)", 1.0),
+            ("XMATCH(5, {6}, 1)", 1.0),
+            ("XMATCH(0, {-2, -1, 1, 2}, -1)", 2.0),
+            ("XMATCH(0, {-2, -1, 1, 2}, 1)", 3.0),
+            ("XMATCH(-0.5, {-2, -1, 1}, 1)", 3.0),
+            ("XMATCH(-0.5, {-2, -1, 1}, -1)", 2.0),
+            ("XMATCH(4, {3, 4, 5}, -1)", 2.0),
+            ("XMATCH(5, {3, 4, 6, 4, 6}, -1, 1)", 2.0),
+            ("XMATCH(5, {3, 4, 6, 4, 6}, -1, -1)", 4.0),
+            ("XMATCH(5, {3, 4, 6, 4, 6}, 1, 1)", 3.0),
+            ("XMATCH(5, {3, 4, 6, 4, 6}, 1, -1)", 5.0),
+            ("XMATCH(9.99999999999999E+307, {1, 2, 3}, -1)", 3.0),
+            ("XMATCH(-9.99999999999999E+307, {1, 2, 3}, 1)", 1.0),
+            ("XMATCH(5, {1, \"a\", TRUE, 7}, 1)", 4.0),
+            ("XMATCH(5, {1, \"a\", TRUE, 0.5}, -1)", 1.0),
+            ("XMATCH(TRUE, {1, TRUE, 0}, 0)", 2.0),
+            ("XMATCH(TRUE, {1, 0, FALSE}, -1)", 3.0),
+            ("XMATCH(\"\", {\"a\", \"\", 1}, 0)", 2.0),
+            ("XMATCH(10, {10, \"10\"}, 0)", 1.0),
+            ("XMATCH(\"10\", {10, \"10\"}, 0)", 2.0),
+            ("XMATCH(4, {1, 3, 5, 7}, -1, 2)", 2.0),
+            ("XMATCH(4, {1, 3, 5, 7}, 1, 2)", 3.0),
+            ("XMATCH(4, {7, 5, 3, 1}, -1, -2)", 3.0),
+            ("XMATCH(4, {7, 5, 3, 1}, 1, -2)", 2.0),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+        for formula in [
+            "XMATCH(5, {6}, -1)",
+            "XMATCH(-9.99999999999999E+307, {1, 2, 3}, -1)",
+            "XMATCH(TRUE, {1, \"a\", FALSE}, 1)",
+        ] {
+            h::fails_in(formula, &EvalContext::new(), "#N/A");
+        }
+        for (formula, expected) in [
+            (
+                "XLOOKUP(10, {1, 2, 3}, {\"a\", \"b\", \"c\"}, \"none\", 1)",
+                "none",
+            ),
+            (
+                "XLOOKUP(2.5, {1, 2, 3}, {\"a\", \"b\", \"c\"}, \"none\", -1)",
+                "b",
+            ),
+        ] {
+            assert_eq!(
+                eval(formula, &EvalContext::new()).unwrap(),
+                Value::Text(expected.to_string()),
+                "{formula}"
+            );
+        }
+        // XLOOKUP's if_not_found is the number 0, not an empty value
+        h::is_exactly("XLOOKUP(0, {1, 2, 3}, {\"a\", \"b\", \"c\"}, 0, -1)", 0.0);
+    }
+
+    /// The blind cases whose figure the agent could not settle from Excel's
+    /// documentation, kept as written until the maintainer's Excel answers
+    /// (a closest match of a kind other than the lookup value's): 19 and 23
+    /// give #N/A if only items of the lookup value's kind take part
+    #[test]
+    fn blind_cases_awaiting_excel() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::fails_in(
+            "XMATCH(10, {1, \"z\", TRUE}, 1)",
+            &EvalContext::new(),
+            "#N/A",
+        );
+        h::fails_in(
+            "XMATCH(FALSE, {1, \"a\", TRUE}, -1)",
+            &EvalContext::new(),
+            "#N/A",
+        );
+    }
+
+    /// Blind cases of the next smaller or larger text, from the same agent
+    /// (E-XLOOKUP-TEXT-APPROXIMATE builds what they ask: text compared
+    /// ignoring case, an empty text below every other)
+    #[test]
+    fn blind_cases_of_the_closest_text() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("XMATCH(\"bb\", {\"a\", \"c\", \"b\"}, -1)", 3.0);
+        h::is_exactly("XMATCH(\"b\", {\"a\", \"c\", \"B\"}, 1)", 3.0);
+        h::is_exactly("XMATCH(\"b\", {\"\", \"a\", 1}, -1)", 2.0);
+        h::is_exactly("XMATCH(\"0\", {5, \"\"}, -1)", 2.0);
+    }
+
+    /// Blind cases that leave XLOOKUP's `if_not_found` empty to give a later
+    /// argument, which Excel allows; Forge refuses an empty argument today
+    /// (E-EMPTY-ARGUMENTS owns the parser), so this test fails
+    /// until it is built
+    #[test]
+    fn blind_cases_with_an_empty_argument() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        h::fails_in(
+            "XLOOKUP(10, {1, 2, 3}, {\"a\", \"b\", \"c\"}, , 1)",
+            &ctx,
+            "#N/A",
+        );
+        for (formula, expected) in [
+            ("XLOOKUP(5, {3, 4, 6, 4, 6}, {\"a\", \"b\", \"c\", \"d\", \"e\"}, , -1, -1)", "d"),
+            ("XLOOKUP(DATE(2024, 2, 10), {45292, 45323, 45352}, {\"Jan\", \"Feb\", \"Mar\"}, , -1)", "Feb"),
+            ("XLOOKUP(DATE(2024, 2, 10), {45292, 45323, 45352}, {\"Jan\", \"Feb\", \"Mar\"}, , 1)", "Mar"),
+        ] {
+            assert_eq!(eval(formula, &ctx).unwrap(), Value::Text(expected.to_string()), "{formula}");
+        }
     }
 }

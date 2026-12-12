@@ -976,6 +976,26 @@ assumptions:
     formula: "=XMATCH(100, vals.ten, 1)"
     expected: 10.0
     libreoffice: "Gnumeric 1.12 has no XMATCH"
+  xmatch_logical_0:
+    value: null
+    formula: "=XMATCH(1.5, {TRUE, 0.5}, -1)"
+    expected: 2.0
+    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 2 for the logical cases, and Excel's XMATCH page the tie"
+  xmatch_logical_1:
+    value: null
+    formula: "=XMATCH(0.2, {FALSE, 0.5}, 1)"
+    expected: 2.0
+    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 2 for the logical cases, and Excel's XMATCH page the tie"
+  xmatch_logical_2:
+    value: null
+    formula: "=XLOOKUP(1.5, {TRUE, 0.5}, {10, 20}, -9, -1)"
+    expected: 20.0
+    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 20 for the logical cases, and Excel's XMATCH page the tie"
+  xmatch_logical_3:
+    value: null
+    formula: "=XMATCH(2, {3, 3}, 1, -1)"
+    expected: 2.0
+    libreoffice: "Gnumeric 1.12 has no XMATCH or XLOOKUP; Excel (iOS, 2026-12-09) gives 2 for the logical cases, and Excel's XMATCH page the tie"
   xmatch_6:
     value: null
     formula: "=XMATCH(10, vals.ten, -1)"
