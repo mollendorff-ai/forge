@@ -105,6 +105,9 @@ mod tests {
             ("COUNTUNIQUE({\"1\";\"01\"})", 2.0),
             ("COUNTUNIQUE({1;2;3;2;1})", 3.0),
             ("COUNTUNIQUE({\"\";\"\"})", 1.0),
+            // Excel's UNIQUE ignores case (its documentation): this case fails
+            // until the maintainer answers E-UNIQUE-TEXT-CASE
+            ("COUNTUNIQUE({\"a\";\"A\"})", 1.0),
             ("COUNTUNIQUE({1,2,2})", 2.0),
         ] {
             is_exactly(formula, expected);
