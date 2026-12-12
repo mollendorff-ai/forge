@@ -46,6 +46,11 @@ on:
       - 'Cargo.toml'
       - 'src/**'
       - 'validation/**'
+  # The merge queue's run on the commit that will land (ADR-092). A
+  # merge_group event has no path filter, so the changes job below reads the
+  # paths from the diff and the suites skip when none is one of the above
+  merge_group:
+    types: [checks_requested]
 
 # A pull request's newer push cancels its older run. Every other run (a push
 # to main) has a group of its own, so that one that hangs cannot hold up the
@@ -61,8 +66,41 @@ permissions:
   contents: read
 
 jobs:
+  # Whether the suites run. Every event but the queue's has been through the
+  # path filter above; the queue's has not, so it reads its own diff
+  changes:
+    name: Do the suites run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.run.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Does the change touch what the suites read
+        id: run
+        env:
+          EVENT: ${{ github.event_name }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -o pipefail
+          run=true
+          if [ "$EVENT" = merge_group ]; then
+            run=false
+            if git diff --name-only "$QUEUE_BASE" "$QUEUE_HEAD" | tee changed.txt |
+                grep -Eq '^(\.github/workflows/validation\.yml|Cargo\.toml|src/|validation/)'; then
+              run=true
+            fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+
   gnumeric:
     name: Formulas vs Gnumeric
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -130,6 +168,8 @@ jobs:
 
   r:
     name: Functions and analytics vs R
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -179,6 +219,8 @@ jobs:
 
   games:
     name: Games vs Gambit, axelrod and R
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

@@ -69,17 +69,33 @@ mod tests {
 
     #[test]
     fn a_page_only_change_runs_the_repository_checks() {
-        // push and pull_request each list the paths that start CI
+        // push lists the paths that start CI, and pull_request lists none:
+        // CI passed is the one check a merge queue requires (ADR-092), so it
+        // reports on every pull request, and the changes job says which jobs
+        // a change needs
         let ci = read(".github/workflows/ci.yml");
         let head = ci.split("\nconcurrency:").next().unwrap_or_default();
         // A roadmap-only change too: its lanes check holds every roadmap
         for path in ["docs/**", "**/*.md", "skills/**", ".asimov/**"] {
             assert_eq!(
                 head.matches(&format!("      - '{path}'\n")).count(),
-                2,
-                "{path} is in the filter of both push and pull_request"
+                1,
+                "{path} is in the filter of push"
             );
         }
+        let pull_request = head
+            .split("\n  pull_request:")
+            .nth(1)
+            .and_then(|rest| rest.split("\n  merge_group:").next())
+            .unwrap_or_default();
+        assert!(
+            !pull_request.contains("\n    paths:"),
+            "pull_request has no paths filter, so CI passed reports on every pull request"
+        );
+        assert!(
+            head.contains("\n  merge_group:\n"),
+            "ci.yml runs in the merge queue"
+        );
     }
 
     /// The actions `text` of the workflow `path` uses without pinning them to
