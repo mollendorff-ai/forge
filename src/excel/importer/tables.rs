@@ -772,4 +772,25 @@ mod tests {
         let (yaml, warnings) = imported(&path);
         never_wrong(&yaml, &warnings, "total", 105.0);
     }
+
+    /// The same workbook read from its bytes, as Forge Studio's page does:
+    /// the tables are read from a workbook in memory as from a file.
+    #[test]
+    fn a_workbook_read_from_its_bytes_has_its_tables_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let xlsx = workbook(
+            dir.path(),
+            "B{r}*C{r}",
+            &[(1, "total", "SUM(SalesTbl[revenue])")],
+        );
+        let (model, warnings) =
+            crate::excel::ExcelImporter::from_bytes(std::fs::read(&xlsx).unwrap())
+                .import_with_warnings()
+                .unwrap();
+        assert_eq!(warnings, Vec::<String>::new());
+        assert_eq!(
+            model.scalars["summary.total"].formula.as_deref(),
+            Some("=SUM(sales.revenue)")
+        );
+    }
 }
