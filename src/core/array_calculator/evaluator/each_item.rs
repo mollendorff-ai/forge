@@ -37,9 +37,9 @@ pub(super) fn of_one_value(name: &str) -> bool {
     )
 }
 
-/// The value of `expr` when it is an argument already evaluated by
-/// [`each_item`], which the function called is now reading.
-pub(super) fn given(expr: &Expr, ctx: &EvalContext) -> Option<Value> {
+/// What `expr` gave, a value or an error, when it is an argument already
+/// evaluated by [`each_item`], which the function called is now reading.
+pub(super) fn given(expr: &Expr, ctx: &EvalContext) -> Option<Result<Value, EvalError>> {
     let given = ctx.given.borrow();
     if given.is_empty() {
         return None;
@@ -52,26 +52,30 @@ pub(super) fn given(expr: &Expr, ctx: &EvalContext) -> Option<Value> {
         .map(|(_, value)| value.clone())
 }
 
-/// The number of items of `value` when it is an array of more than one
-fn items(value: &Value) -> Option<usize> {
+/// The number of items of `value` when it is an array: by then an array of
+/// one item has been made that item, so it is none or more than one
+fn items(value: &Result<Value, EvalError>) -> Option<usize> {
     match value {
-        Value::Array(items) if items.len() > 1 => Some(items.len()),
+        Ok(Value::Array(items)) => Some(items.len()),
         _ => None,
     }
 }
 
 /// Call `name`, a function of one value ([`of_one_value`]), by `call`: on
 /// its arguments' values, or on each item when one of them is an array of
-/// more than one item. Arrays of more than one item must be of one length;
-/// an array of one item is that item, and a single value is given to every
-/// call.
+/// more than one item. Arrays of more than one item must be of one length
+/// (Excel gives #N/A past the shorter, an error item Forge cannot hold); an
+/// array of one item is that item, an array of none is #CALC! (Excel has
+/// none: what would give one is #CALC! there), and a single value is given
+/// to every call. An argument in error is given as it is, to each call, so
+/// the function reports it as it did.
 pub(super) fn each_item(
     name: &str,
     args: &[Expr],
     ctx: &EvalContext,
     call: impl Fn() -> Result<Value, EvalError>,
 ) -> Result<Value, EvalError> {
-    let values = args
+    let values: Vec<Result<Value, EvalError>> = args
         .iter()
         .map(|arg| {
             evaluate(arg, ctx).map(|value| match value {
@@ -80,20 +84,25 @@ pub(super) fn each_item(
                 value => value,
             })
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect();
     let lengths: Vec<usize> = values.iter().filter_map(items).collect();
     let Some(&length) = lengths.first() else {
         return with_given(args, values, ctx, &call);
     };
+    if lengths.contains(&0) {
+        return Err(EvalError::new(format!(
+            "#CALC!: {name} is given an array of no items"
+        )));
+    }
     if let Some(other) = lengths.iter().find(|&&other| other != length) {
         return Err(EvalError::new(format!(
-            "#VALUE!: {name}: arrays of {length} and {other} items do not pair up"
+            "{name}: arrays of {length} and {other} items do not pair up (Excel gives #N/A past the shorter)"
         )));
     }
     let results = (0..length)
         .map(|at| {
             let item = values.iter().map(|value| match value {
-                Value::Array(items) => items[at].clone(),
+                Ok(Value::Array(items)) => Ok(items[at].clone()),
                 other => other.clone(),
             });
             with_given(args, item.collect(), ctx, &call)
@@ -104,10 +113,10 @@ pub(super) fn each_item(
     Ok(Value::Array(results.into()))
 }
 
-/// `call` with each argument of `args` given as its value in `values`
+/// `call` with each argument of `args` given as what it gave in `values`
 fn with_given(
     args: &[Expr],
-    values: Vec<Value>,
+    values: Vec<Result<Value, EvalError>>,
     ctx: &EvalContext,
     call: &impl Fn() -> Result<Value, EvalError>,
 ) -> Result<Value, EvalError> {
@@ -251,6 +260,28 @@ mod tests {
         h::is_exactly_in("SUM(ABS(t.b))", &ctx, 0.0);
     }
 
+    /// What a call was given is its own: one formula, read again in the next
+    /// row, reads that row's value and not the last one's ("abc" 3, "de" 2)
+    #[test]
+    fn a_formula_read_row_after_row_reads_each_row() {
+        use crate::core::array_calculator::{parser::parse, tokenizer::tokenize};
+        let mut ctx = h::table(&[("w", h::texts(&["abc", "de"]))]);
+        let formula = parse(tokenize("LEN(t.w)").unwrap_or_default()).ok();
+        let lengths: Vec<Option<Value>> = (0..2)
+            .map(|row| {
+                ctx.current_row = Some(row);
+                formula
+                    .as_ref()
+                    .and_then(|f| super::super::evaluate(f, &ctx).ok())
+            })
+            .collect();
+        assert_eq!(
+            lengths,
+            [Some(Value::Number(3.0)), Some(Value::Number(2.0))]
+        );
+        assert!(ctx.given.borrow().is_empty());
+    }
+
     /// Arrays of two lengths, both above one, do not pair up; an item's error
     /// fails the formula, naming the item, as `1/{1;0}` does
     #[test]
@@ -258,7 +289,7 @@ mod tests {
         let ctx = EvalContext::new();
         assert_eq!(
             h::error_in("MOD({1;2;3}, {1;2})", &ctx),
-            "Eval error: #VALUE!: MOD: arrays of 3 and 2 items do not pair up"
+            "Eval error: MOD: arrays of 3 and 2 items do not pair up (Excel gives #N/A past the shorter)"
         );
         assert_eq!(
             h::error_in("SQRT({4;-1})", &ctx),
@@ -273,8 +304,26 @@ mod tests {
             h::error_in("POWER({-8;4}, 0.5)", &ctx),
             "Eval error: #NUM!: negative base with a fractional exponent (item 1 of 2)"
         );
+        // an array of no items, alone or beside a longer one (FILTER keeping
+        // nothing; #CALC! in Excel)
+        let ctx = h::table(&[
+            ("v", h::numbers(&[10.0, 20.0])),
+            ("f", h::numbers(&[0.0, 0.0])),
+        ]);
+        for formula in [
+            "MOD(FILTER(t.v, t.f), 2)",
+            "MOD({1;2}, FILTER(t.v, t.f))",
+            "LEN(FILTER(t.v, t.f))",
+        ] {
+            assert!(h::error_in(formula, &ctx).contains("#CALC!"), "{formula}");
+        }
         // an argument in error fails before any item is worked
         assert_eq!(h::error_in("LEN(1/0)", &ctx), h::error_in("1/0", &ctx));
+        // beside an array, in each item: the first item's call reports it
+        assert_eq!(
+            h::error_in("MOD({1;2}, 1/0)", &ctx),
+            format!("{} (item 1 of 2)", h::error_in("1/0", &ctx))
+        );
     }
 
     /// Blind cases (ADR-090): written by a fresh agent on another model from

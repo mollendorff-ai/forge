@@ -80,7 +80,7 @@ pub struct EvalContext {
     pub hidden_row: std::cell::Cell<usize>,
     /// The arguments already evaluated, by the address of their node, that
     /// the function of one value being called reads (`each_item.rs`)
-    pub given: std::cell::RefCell<Vec<(usize, Value)>>,
+    pub given: std::cell::RefCell<Vec<(usize, Result<Value, EvalError>)>>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
     /// may use, with the full name each stands for. A name in `scalars`
     /// comes first, so a column or a LAMBDA parameter laid over the context
@@ -251,8 +251,8 @@ pub fn wrapped_in_parentheses(body: &str) -> bool {
 /// Returns `EvalError` if the expression cannot be evaluated (e.g., unknown
 /// function, type mismatch, or division by zero).
 pub fn evaluate(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
-    if let Some(value) = each_item::given(expr, ctx) {
-        return Ok(value);
+    if let Some(given) = each_item::given(expr, ctx) {
+        return given;
     }
     // An argument read as a whole column: evaluated with the row hidden
     if ctx.hidden_row.get() == 0 && !ctx.whole_args.borrow().is_empty() {

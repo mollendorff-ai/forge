@@ -83,6 +83,12 @@ backlog:
     how: "A section in the guide beside the tornado's (which input matters most per 1% of it, in one unit-free ranking, with no range to choose; tornado answers how far the output swings over a range you give); a row in FEATURES.md; the skill's list of analyses; a run block that validation/repo executes (the bagel's year.profit, or a model of the page's own). A page names only what the newest release has: say it needs the next release until one has it"
     acceptance: "The pages say it; validation/repo passes with the run block"
     model: "Sonnet 5.5, low"
+  - id: M-CONCATENATE-NOT-CONCAT
+    title: "The function catalog stops calling CONCATENATE an alias for CONCAT"
+    why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY): CONCATENATE is a function of one value in Excel, so given an array it gives one text per item (CONCATENATE({\"a\";\"c\"}, \"x\") is ax, cx), where CONCAT joins every item into one text; Forge now does both as Excel does. src/functions/definitions.rs still describes CONCATENATE as \"Alias for CONCAT\", and docs/FUNCTIONS.md, generated from it, says the same"
+    how: "Describe CONCATENATE as joining its texts, each item of an array alone (CONCAT joins a range into one text), in src/functions/definitions.rs"
+    acceptance: "forge functions --json describes CONCATENATE without the word alias; docs/FUNCTIONS.md follows after the next push to main"
+    model: "Haiku 5.5, low: one description"
 
 done:
   - id: M-BLOG-HOW-FORGE-IS-BUILT

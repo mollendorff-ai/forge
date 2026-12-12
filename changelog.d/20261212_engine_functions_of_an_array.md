@@ -13,6 +13,8 @@
   "MOD requires numbers" and is 2, and
   `FILTER(SEQUENCE(10), MOD(SEQUENCE(10), 2) = 0)` keeps the even numbers.
   Two arrays pair up item by item, and a single value goes with each item.
+  `CONCATENATE`, a function of one value in Excel, gives one text per item
+  of an array where it joined them all as `CONCAT` does.
   An item whose result is an error still fails the whole formula, naming
   the item.
   <!-- test: a_function_of_one_number_works_on_each_item -->
