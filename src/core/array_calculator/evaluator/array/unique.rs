@@ -30,7 +30,8 @@ pub fn eval_countunique(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
     let values = collect_values_as_vec(&args[0], ctx)?;
     let mut seen = std::collections::HashSet::new();
     for v in values.iter() {
-        seen.insert(v.as_text());
+        // A number and the same digits as text are two values, as UNIQUE takes them.
+        seen.insert((v.as_text(), matches!(v, Value::Text(_))));
     }
     Ok(Value::Number(precision::count(seen.len())))
 }
@@ -81,6 +82,17 @@ mod tests {
     // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
     // hand as it wrote them: equal values are one, a number, a logical value
     // and a text are three kinds.
+    // COUNTUNIQUE agrees with ROWS(UNIQUE(...)) (E-COUNTUNIQUE-NUMBER-AND-TEXT).
+    // Figure from Excel's ROWS(UNIQUE({1;"1"})), 2, measured 2026-12-09.
+    #[test]
+    fn countunique_keeps_a_number_and_its_text_apart() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("COUNTUNIQUE({1;\"1\"})", 2.0);
+        is_exactly("COUNTUNIQUE({1;1})", 1.0);
+        is_exactly("COUNTUNIQUE({\"1\";\"1\"})", 1.0);
+        is_exactly("COUNTUNIQUE({TRUE;1;\"TRUE\"})", 3.0);
+    }
+
     #[test]
     fn unique_blind_cases() {
         use super::super::super::tests::is_exactly;

@@ -2,6 +2,7 @@
 //!
 //! Functions: IF, IFERROR, IFNA, IFS
 
+use crate::core::array_calculator::evaluator::typed;
 use crate::core::array_calculator::evaluator::{
     evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
 };
@@ -12,9 +13,14 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
     let condition = evaluate(&args[0], ctx)?;
     if let Value::Array(conditions) = &condition {
         if conditions.len() != 1 {
+            typed::forget_given(args);
             return eval_if_array(conditions, args, ctx);
         }
     }
+    // The call says which argument it gave, so the type is not read from a
+    // second reading of a condition that may be volatile
+    let at = if condition.is_truthy() { 1 } else { 2 };
+    typed::record_given(args, Some(at).filter(|&at| at < args.len()));
     if condition.is_truthy() {
         evaluate(&args[1], ctx)
     } else if args.len() > 2 {
@@ -131,15 +137,17 @@ pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
             "IFS requires an even number of arguments (condition, value pairs)",
         ));
     }
-    for pair in args.chunks(2) {
+    for (pair, at) in args.chunks(2).zip((0..).step_by(2)) {
         let condition = evaluate(&pair[0], ctx)?;
         if matches!(&condition, Value::Array(items) if items.len() != 1) {
             return Err(EvalError::new("IFS: a condition must be a single value"));
         }
         if condition.is_truthy() {
+            typed::record_given(args, Some(at + 1));
             return evaluate(&pair[1], ctx);
         }
     }
+    typed::forget_given(args);
     Err(EvalError::new(
         "#N/A: IFS: no condition is TRUE (consider adding TRUE as the last condition)",
     ))
