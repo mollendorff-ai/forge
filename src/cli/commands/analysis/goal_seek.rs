@@ -344,7 +344,7 @@ mod tests {
             assert_eq!(
                 seek_within("150", "=x", 0.0, (Some(5.0), Some(5.0))),
                 Err(
-                    "Validation error: The lowest value to try (5) must be below the highest (5)"
+                    "Validation error: No solution found. --min and --max are both 5, where 'y' is 5, not the target value 0."
                         .to_string()
                 )
             );
@@ -453,13 +453,14 @@ mod tests {
             );
         }
 
-        /// A reciprocal passes through infinity at x = 5 and is 5 at x = 7,
-        /// which no pair of ends brackets: below zero at the low end, just
-        /// above at the high end. The error says the output changes sign, and
-        /// what that means; a plain miss does not say it.
+        /// A reciprocal passes through infinity at x = 5 and is never 0
+        /// (hand), and no pair of ends brackets 0: below zero at the low end,
+        /// just above at the high end. The error says the output changes
+        /// sign, where, and what that means; a plain miss does not say it.
+        /// (10 / (x - 5) = 5 at 7, past the pole, is found: root.rs)
         #[test]
         fn a_jump_through_a_pole_is_named() {
-            let said = seek("1", "=10 / (x - 5)", 5.0).unwrap_err();
+            let said = seek("1", "=10 / (x - 5)", 0.0).unwrap_err();
             assert!(
                 said.starts_with(
                     "Validation error: No solution found. Varying 'x' from -1000 to 100000, \
@@ -469,9 +470,9 @@ mod tests {
             );
             assert!(
                 said.ends_with(
-                    "does not cross the target value 5. The output changes sign between the \
-                     ends without crossing 5, as a division by a result that passes zero does \
-                     (it jumps through infinity): seek a target on that result instead."
+                    "does not cross the target value 0. The output changes sign between the \
+                     ends without crossing 0, as a division by a result that passes zero does \
+                     (it jumps through infinity near 5): seek a target on that result instead."
                 ),
                 "{said}"
             );
@@ -480,26 +481,66 @@ mod tests {
                 .contains("changes sign"));
         }
 
-        /// The output cannot be calculated at an end of the first range (x =
-        /// 0.01 or 100), at a widened end (x = 10,000, or -10,000 for a negative x),
-        /// or at the first midpoint (50.005): the search stops with that error.
+        /// E-SEEK-POLE-AND-ERROR-POINTS: the output cannot be calculated at an
+        /// end of the first range (x = 0.01 or 100), at a widened end (x =
+        /// 10,000, or -10,000 for a negative x), or at the first midpoint
+        /// (50.005). The search goes on where it does, and finds each root,
+        /// by hand: SQRT(x - 1) = 5 at 26, SQRT(50 - x) = 5 at 25, x - 75 =
+        /// 0 at 75. SQRT(5000 - x) = 100 at -5000 and SQRT(x + 5000) = 100
+        /// at 5000 lie past the range tried, and the refusal names the first
+        /// value where the model does not calculate.
         #[test]
-        fn an_output_that_cannot_be_calculated_stops_the_search() {
-            for (x, formula, value) in [
-                ("1", "=SQRT(x - 1)", 5.0),
-                ("1", "=SQRT(50 - x)", 5.0),
-                ("1", "=SQRT(5000 - x)", 100.0),
-                ("-1", "=SQRT(x + 5000)", 100.0),
-                ("1", "=IF(AND(x > 49, x < 51), SQRT(-1), x - 75)", 0.0),
+        fn an_output_that_cannot_be_calculated_does_not_stop_the_search() {
+            for (formula, value, root) in [
+                ("=SQRT(x - 1)", 5.0, 26.0),
+                ("=SQRT(50 - x)", 5.0, 25.0),
+                ("=IF(AND(x > 49, x < 51), SQRT(-1), x - 75)", 0.0, 75.0),
             ] {
-                assert_eq!(
-                    seek(x, formula, value),
-                    Err(format!(
-                        "Formula evaluation error: y: SQRT of negative number (formula: {formula})"
-                    )),
-                    "{formula}"
+                let (solution, _, converged) = seek("1", formula, value).unwrap();
+                assert!(
+                    converged && (solution - root).abs() < 1e-6,
+                    "{formula}: {solution}"
                 );
             }
+            for (x, formula, beyond) in [
+                ("1", "=SQRT(5000 - x)", "At 'x' = 10000,"),
+                ("-1", "=SQRT(x + 5000)", "At 'x' = -10000,"),
+            ] {
+                let said = seek(x, formula, 100.0).unwrap_err();
+                assert!(
+                    said.starts_with("Validation error: No solution found. Varying 'x' from"),
+                    "{said}"
+                );
+                assert!(
+                    said.ends_with(&format!(
+                        "{beyond} 'y' cannot be calculated: Formula evaluation error: y: SQRT \
+                         of negative number (formula: {formula})"
+                    )),
+                    "{said}"
+                );
+            }
+        }
+
+        /// E-SEEK-POLE-AND-ERROR-POINTS: x - 50 crosses 0 at 50, inside the
+        /// region 49 to 51 where the model does not calculate: the refusal
+        /// names the crossing and a value it could not calculate at
+        #[test]
+        fn a_crossing_where_the_model_does_not_calculate_is_named() {
+            let said = seek("1", "=IF(AND(x > 49, x < 51), SQRT(-1), x - 50)", 0.0).unwrap_err();
+            assert!(
+                said.starts_with(
+                    "Validation error: No solution found: 'y' crosses the target value 0 \
+                     between 'x' = 4"
+                ),
+                "{said}"
+            );
+            assert!(said.contains("and cannot be calculated at "), "{said}");
+            assert!(
+                said.ends_with(
+                    "SQRT of negative number (formula: =IF(AND(x > 49, x < 51), SQRT(-1), x - 50))"
+                ),
+                "{said}"
+            );
         }
 
         /// A step from -1 to 1 never comes within the tolerance of 0: the

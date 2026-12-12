@@ -6,6 +6,8 @@ use super::engine::DecisionTreeEngine;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod ties;
+
 /// How many equal steps of the probability are tried between 0 and 1
 const STEPS: u32 = 1_000;
 
@@ -229,137 +231,6 @@ impl Varied<'_> {
         }
         (lo, hi)
     }
-
-    /// The switch of `decision` at `point`, with its value and its two
-    /// choices' values a step either side, within `(floor, ceiling)`: the
-    /// decision's switches before and after it
-    fn switch(&self, decision: &str, point: Point, (floor, ceiling): (f64, f64)) -> Switch {
-        let side = |p: f64| {
-            let options = self.at(p, decision).options;
-            Side {
-                probability: p,
-                below: options[&point.below],
-                above: options[&point.above],
-            }
-        };
-        Switch {
-            decision: decision.to_string(),
-            at: point.at,
-            value: self.at(point.at, decision).value,
-            before: side((point.at - STEP).max(floor)),
-            after: side((point.end() + STEP).min(ceiling)),
-            tied_to: point.tied_to,
-            tied: point.tied,
-            below: point.below,
-            above: point.above,
-        }
-    }
-
-    /// The switch of a change into a tie from one choice, `into`, and out of
-    /// it to one, `out`: a tie region, or None when the tie held the choice
-    /// it began from and ends on it.
-    fn through_a_tie(into: &Change, out: &Change) -> Option<Point> {
-        let (below, above) = (&into.from, &out.to);
-        (!(into.to_tied.contains(below) && below == above)).then(|| Point {
-            at: into.at(),
-            tied_to: Some(out.at()),
-            below: below.clone(),
-            above: above.clone(),
-            tied: into.to_tied.clone(),
-        })
-    }
-
-    /// The changes with each band of the engine's tolerance folded away: a
-    /// change into a tie of the choices on its two sides, out of it within a
-    /// step, is one change from the first to the last, at the exact point
-    /// where the best choice changes. (A tie that ends where it began is no
-    /// band: the choices on its two sides are fewer than those tied.)
-    fn settled(&self, decision: &str, changes: Vec<Change>) -> Vec<Change> {
-        let mut kept: Vec<Change> = Vec::new();
-        for change in changes {
-            match kept.pop() {
-                Some(into) if is_a_band(&into, &change) => {
-                    let (lo, past) =
-                        self.bisect(decision, (into.lo, change.past), |c| c.best == into.from);
-                    kept.push(Change {
-                        lo,
-                        past,
-                        to_tied: change.to_tied,
-                        to: change.to,
-                        ..into
-                    });
-                },
-                last => {
-                    kept.extend(last);
-                    kept.push(change);
-                },
-            }
-        }
-        kept
-    }
-
-    /// The switches of `decision` from its changes, by rising probability.
-    /// Each change of its best choices is a switch, naming the choices tied
-    /// after it, but a change from one choice into a tie followed by the
-    /// change out of it to one is one switch ([`Self::through_a_tie`]).
-    fn switches(&self, decision: &str, changes: Vec<Change>) -> Vec<Switch> {
-        let changes = self.settled(decision, changes);
-        let mut points = Vec::new();
-        let mut i = 0;
-        while i < changes.len() {
-            let change = &changes[i];
-            let out = changes.get(i + 1).filter(|out| {
-                change.from_tied.len() == 1 && change.to_tied.len() > 1 && out.to_tied.len() == 1
-            });
-            if let Some(out) = out {
-                points.extend(Self::through_a_tie(change, out));
-                i += 2;
-            } else {
-                points.push(Point {
-                    at: change.at(),
-                    tied_to: None,
-                    below: change.from.clone(),
-                    above: change.to.clone(),
-                    tied: if change.to_tied.len() > 1 {
-                        change.to_tied.clone()
-                    } else {
-                        Vec::new()
-                    },
-                });
-                i += 1;
-            }
-        }
-        let ends: Vec<f64> = points.iter().map(Point::end).collect();
-        let ats: Vec<f64> = points.iter().map(|p| p.at).collect();
-        points
-            .into_iter()
-            .enumerate()
-            .map(|(k, point)| {
-                let floor = if k == 0 { 0.0 } else { ends[k - 1] };
-                let ceiling = ats.get(k + 1).copied().unwrap_or(1.0);
-                self.switch(decision, point, (floor, ceiling))
-            })
-            .collect()
-    }
-}
-
-/// Whether `out` ends, within a step, the tie `into` began, a tie of the
-/// choices before and after it alone: the band of the engine's tolerance
-/// around a crossing
-fn is_a_band(into: &Change, out: &Change) -> bool {
-    let mut either: Vec<&String> = into.from_tied.iter().chain(&out.to_tied).collect();
-    either.sort();
-    either.dedup();
-    under_a_step(out.lo - into.past) && either.iter().copied().eq(&into.to_tied)
-}
-
-/// Whether a tie `gap` long is a band: under one step of the grid. A tie that
-/// spans a step or more is a region (see [`vary`]), so a gap of exactly one
-/// step is not a band. The two ends of a gap are found by halving, which lands
-/// off the grid, so a tree whose gap is exactly one step cannot be made on
-/// purpose, and the boundary is held here.
-fn under_a_step(gap: f64) -> bool {
-    gap < STEP
 }
 
 /// The chance node `varied` names, split at the dot after which its branch
@@ -525,18 +396,6 @@ mod tests {
             .with_node("verdict", verdict)
     }
 
-    /// The grid has 1,000 steps of the probability, so a step is 0.001 (hand
-    /// figure, not `STEP`): a tie of half a step is a band; one of exactly a
-    /// step, or more, spans a step and is a region.
-    #[test]
-    fn a_tie_is_a_band_only_under_one_step() {
-        assert!(under_a_step(0.0005));
-        assert!(under_a_step(0.000_999_999));
-        assert!(!under_a_step(0.001));
-        assert!(!under_a_step(0.0015));
-        assert!(!under_a_step(1.0));
-    }
-
     #[test]
     fn the_choice_at_each_decision_changes_where_rolling_the_tree_back_says() {
         let found = vary(&settlement(), "verdict.win").unwrap();
@@ -699,124 +558,6 @@ mod tests {
         let s = &found.switches[0];
         assert_eq!((s.below.as_str(), s.above.as_str()), ("b_sure", "a_gamble"));
         assert!((s.at - 0.5).abs() <= 1e-12, "{}", s.at);
-    }
-
-    /// `v` wins 40 with the varied probability p, else 0. `half` rides it
-    /// half the time, so it is worth 20 p; `full` is `v` less 10, 40 p - 10.
-    /// One inner decision is a sure 4 or `half`, max(4, 20 p); the other a
-    /// sure 2, `half` or `full`, max(2, 20 p, 40 p - 10). Worked by hand: the
-    /// first is worth more up to p = 0.2 (4 against at most 4), both are
-    /// worth 20 p from 0.2 to 0.5 (40 p - 10 <= 20 p there), and the second
-    /// more past 0.5. The root takes `first` or `second`, named here.
-    fn two_ways_tied_from_a_fifth_to_a_half(first: &str, second: &str) -> DecisionTreeConfig {
-        let v = Node::chance("v")
-            .with_branch("win", Branch::terminal(40.0).with_probability(0.5))
-            .with_branch("lose", Branch::terminal(0.0).with_probability(0.5));
-        let half = Node::chance("half")
-            .with_branch("rides", Branch::continuation("v").with_probability(0.5))
-            .with_branch("nothing", Branch::terminal(0.0).with_probability(0.5));
-        let early = Node::decision("early")
-            .with_branch("sure", Branch::terminal(4.0))
-            .with_branch("half", Branch::continuation("half"));
-        let late = Node::decision("late")
-            .with_branch("sure", Branch::terminal(2.0))
-            .with_branch("half", Branch::continuation("half"))
-            .with_branch("full", Branch::continuation("v").with_cost(10.0));
-        let root = Node::decision("choose")
-            .with_branch(first, Branch::continuation("early"))
-            .with_branch(second, Branch::continuation("late"));
-        DecisionTreeConfig::new("t")
-            .with_root(root)
-            .with_node("early", early)
-            .with_node("late", late)
-            .with_node("half", half)
-            .with_node("v", v)
-    }
-
-    /// The root's switch, by hand: `early` up to 0.2, the two tied to 0.5,
-    /// `late` above; worth 4 at 0.2; at 0.199 `early` 4 and `late` 20 p =
-    /// 3.98; at 0.501 `early` 20 p = 10.02 and `late` 40 p - 10 = 10.04. The
-    /// engine names `a_late` in a tie, first by name, so without the tie the
-    /// switch would read early to late at 0.2 and hide the half where either
-    /// will do; named the other way round, at 0.5, hiding the fifth.
-    #[test]
-    fn a_tie_region_is_one_switch_with_its_two_ends() {
-        for (first, second) in [("b_early", "a_late"), ("a_early", "b_late")] {
-            let found = vary(
-                &two_ways_tied_from_a_fifth_to_a_half(first, second),
-                "v.win",
-            )
-            .unwrap();
-            let root: Vec<&Switch> = found
-                .switches
-                .iter()
-                .filter(|s| s.decision == "root")
-                .collect();
-            assert_eq!(root.len(), 1, "{root:?}");
-            let s = root[0];
-            assert_eq!((s.below.as_str(), s.above.as_str()), (first, second));
-            assert!((s.at - 0.2).abs() <= 1e-8, "{}", s.at);
-            let to = s.tied_to.unwrap_or_default();
-            assert!((to - 0.5).abs() <= 1e-8, "{to}");
-            assert!((s.value - 4.0).abs() <= 1e-8, "{}", s.value);
-            assert!((s.before.probability - 0.199).abs() <= 1e-8);
-            assert!((s.before.below - 4.0).abs() <= 1e-9);
-            assert!((s.before.above - 3.98).abs() <= 1e-6, "{:?}", s.before);
-            assert!((s.after.probability - 0.501).abs() <= 1e-8);
-            assert!((s.after.below - 10.02).abs() <= 1e-6, "{:?}", s.after);
-            assert!((s.after.above - 10.04).abs() <= 1e-6, "{:?}", s.after);
-        }
-    }
-
-    /// The inner decisions of the same tree, by hand: `early` takes `half`
-    /// past 20 p = 4, 0.2; `late` takes `half` past 20 p = 2, 0.1, and `full`
-    /// past 40 p - 10 = 20 p, 0.5, where the two are tied at the step itself
-    /// and nowhere else: a point, not a region
-    #[test]
-    fn a_tie_at_one_point_is_a_switch_at_that_point() {
-        let found = vary(&two_ways_tied_from_a_fifth_to_a_half("b", "a"), "v.win").unwrap();
-        let inner: Vec<(&str, &str, &str, f64, Option<f64>)> = found
-            .switches
-            .iter()
-            .filter(|s| s.decision != "root")
-            .map(|s| {
-                (
-                    s.decision.as_str(),
-                    s.below.as_str(),
-                    s.above.as_str(),
-                    s.at,
-                    s.tied_to,
-                )
-            })
-            .collect();
-        let want = [
-            ("late", "sure", "half", 0.1),
-            ("early", "sure", "half", 0.2),
-            ("late", "half", "full", 0.5),
-        ];
-        assert_eq!(inner.len(), 3, "{inner:?}");
-        for (got, (decision, below, above, at)) in inner.iter().zip(want) {
-            assert_eq!((got.0, got.1, got.2, got.4), (decision, below, above, None));
-            assert!((got.3 - at).abs() <= 1e-12, "{got:?}");
-        }
-    }
-
-    /// The same values with `full` moved to the first inner decision: it is
-    /// worth more up to 0.2 and past 0.5, and tied between, so its choice
-    /// never changes and the root has no switch
-    #[test]
-    fn a_tie_that_ends_on_the_choice_it_began_from_is_no_switch() {
-        let mut tree = two_ways_tied_from_a_fifth_to_a_half("b_early", "a_late");
-        let full = tree.nodes["late"].branches.shift_remove("full").unwrap();
-        tree.nodes["early"]
-            .branches
-            .insert("full".to_string(), full);
-        let found = vary(&tree, "v.win").unwrap();
-        assert!(
-            found.switches.iter().all(|s| s.decision != "root"),
-            "{:?}",
-            found.switches
-        );
     }
 
     #[test]
@@ -1219,6 +960,56 @@ nodes:
                 (0.6, None, 40.0),
                 (0.599, 40.0, 39.95),
                 (0.601, 40.0, 40.05),
+            );
+        }
+
+        /// E-TREE-TIE-REGION-ENDS' blind cases, a fresh agent's from the item,
+        /// ADR-084 and --help, by hand: a = 100 p and b = 40 meet at 0.4 at
+        /// every scale (case 27); b and d reach one node, so they are tied
+        /// everywhere and a gives way to the two at 0.4, with no end (case
+        /// 28); a decision node, an unknown branch, and a branch with no
+        /// other to give way are refused (cases 29 and 30)
+        #[test]
+        fn tie_region_ends_blind_cases() {
+            let tree = |d: &str, s: f64| {
+                format!("root:\n  type: decision\n  name: Pick\n  branches:\n    a: {{value: {}}}\n    b: {{next: c}}\n{d}nodes:\n  c:\n    type: chance\n    branches:\n      up: {{probability: 0.5, value: {}}}\n      down: {{probability: 0.5, value: 0}}\n", 40.0 * s, 100.0 * s)
+            };
+            for scale in [1.0, 1e-6, 1e6] {
+                let found = varied(&tree("", scale), "c.up");
+                let s = &found.switches;
+                assert_eq!(s.len(), 1, "{s:?}");
+                assert_eq!(
+                    (s[0].below.as_str(), s[0].above.as_str(), s[0].tied_to),
+                    ("a", "b", None)
+                );
+                assert!((s[0].at - 0.4).abs() <= 1e-15, "{scale}: {s:?}");
+            }
+            let found = varied(&tree("    d: {next: c}\n", 1.0), "c.up");
+            let s = &found.switches;
+            assert_eq!(s.len(), 1, "{s:?}");
+            assert_eq!(
+                (s[0].below.as_str(), &s[0].tied, s[0].tied_to),
+                ("a", &vec!["b".to_string(), "d".to_string()], None)
+            );
+            assert!((s[0].at - 0.4).abs() <= 1e-15, "{s:?}");
+            let refused = |yaml: &str, branch: &str| {
+                vary(&yaml_serde::from_str(yaml).unwrap(), branch).unwrap_err()
+            };
+            let one = tree("", 1.0);
+            assert_eq!(
+                refused(&one, "Pick.a"),
+                "--vary: 'Pick' is not a chance node of the tree"
+            );
+            assert_eq!(
+                refused(&one, "c.nothing"),
+                "--vary: 'c' has no branch 'nothing'"
+            );
+            let only = one
+                .replace("      down: {probability: 0.5, value: 0}\n", "")
+                .replace("0.5, value: 100", "1.0, value: 5");
+            assert_eq!(
+                refused(&only, "c.up"),
+                "--vary: 'c' has no other branch with a probability to give way to 'up'"
             );
         }
     }
