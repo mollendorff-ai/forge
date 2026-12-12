@@ -62,10 +62,10 @@ ROUND_LOOKUP = [
 ]
 
 # Round of AU-MAP-LOGICAL-INFORMATION, asked about 10.0.0-rc.47 and answered
-# on 2026-12-12 but for rows 37 and 43: (row, formula, Excel's answer or None,
-# Forge's when asked, what holds the difference). Rows 37 and 43 came back
-# #NAME?, the workbook's doing: write() gave XOR and IFS no _xlfn. prefix
-# (PREFIX has them now), and they were asked again. Text typed as a condition: LibreOffice refuses every text,
+# on 2026-12-12: (row, formula, Excel's answer, Forge's when asked, what
+# holds the difference). Rows 37 and 43 came back #NAME?, the workbook's
+# doing: write() gave XOR and IFS no _xlfn. prefix (PREFIX has them now), and
+# were answered from a two-row workbook the same day. Text typed as a condition: LibreOffice refuses every text,
 # Gnumeric skips it or reads it, and Excel's pages say only that a range's
 # text is ignored and that a range with no logical value is #VALUE!. Rows 46
 # and 47 are on Excel's N and TYPE pages (a date is its serial number, a
@@ -76,13 +76,13 @@ ROUND_LOGICAL = [
     (34, '=OR(FALSE,"x")', "FALSE", "FALSE", "Forge agrees"),
     (35, '=AND("TRUE")', "TRUE", "TRUE", "Forge agrees"),
     (36, '=AND("1")', "#VALUE!", "TRUE", "E-LOGICAL-TYPED-TEXT"),
-    (37, '=XOR("TRUE",TRUE)', None, "FALSE", "known.py logical-typed-text"),
+    (37, '=XOR("TRUE",TRUE)', "FALSE", "FALSE", "Forge agrees"),
     (38, '=NOT("x")', "#VALUE!", "TRUE", "E-LOGICAL-TYPED-TEXT"),
     (39, '=IF("x",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
     (40, '=IF("",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
     (41, '=IF("1",1,2)', "#VALUE!", "1", "E-LOGICAL-TYPED-TEXT"),
     (42, '=IF(" TRUE",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
-    (43, '=IFS("x",1,TRUE,2)', None, "2", "known.py logical-typed-text"),
+    (43, '=IFS("x",1,TRUE,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
     (44, "=ISNUMBER({1,2})", "TRUE", "FALSE", "E-INFORMATION-OF-AN-ARRAY"),
     (45, "=N({1,2})", "1", "0", "E-INFORMATION-OF-AN-ARRAY"),
     (46, "=N(DATE(2024,1,15))", "45306", "0", "E-DATE-READ-AS-A-NUMBER"),

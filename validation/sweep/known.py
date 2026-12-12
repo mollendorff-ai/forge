@@ -160,7 +160,7 @@ RULES = [
     Rule("logical-typed-text", ["AND", "OR", "XOR", "NOT", "IF", "IFS"],
          lambda c: any(a.startswith('"') for i, a in enumerate(c["args"])
                        if c["fn"] in ("AND", "OR", "XOR", "NOT") or (c["fn"] == "IF" and i == 0) or (c["fn"] == "IFS" and i % 2 == 0)),
-         "Text typed as a condition (\"x\", \"\", \"1\", \"TRUE\"): LibreOffice refuses every text and Gnumeric skips it or reads it. Excel (excel_asked.py rows 32 to 42) reads \"TRUE\", gives #VALUE! for any other text in IF and NOT and for AND or OR with no logical value left, and skips it beside one (AND(TRUE,\"x\") TRUE); Forge skips text it cannot read and reads \"1\". XOR and IFS asked again (rows 37 and 43)",
+         "Text typed as a condition (\"x\", \"\", \"1\", \"TRUE\"): LibreOffice refuses every text and Gnumeric skips it or reads it. Excel (excel_asked.py rows 32 to 43) reads \"TRUE\", gives #VALUE! for any other text in IF and NOT and for AND or OR with no logical value left, and skips it beside one (AND(TRUE,\"x\") TRUE); Forge skips text it cannot read and reads \"1\". XOR(\"TRUE\",TRUE) is FALSE and IFS(\"x\",1,TRUE,2) #VALUE! (rows 37 and 43)",
          "E-LOGICAL-TYPED-TEXT (engine)"),
     Rule("date-read-as-text", ["AND", "OR", "XOR", "NOT", "IF", "IFS", "N", "TYPE", "ISNUMBER", "ISTEXT", "SWITCH"],
          lambda c: any("DATE(" in a or re.search(r"\b[gh]\.d\b", a) for a in c["args"]),

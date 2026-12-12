@@ -51,7 +51,7 @@ FORGE=../../target/release/forge python3 -I rc50.py    # 193 cases of what 10.0.
 FORGE=../../target/release/forge python3 -I native.py  # 124 cases of Forge's own functions, PREV, SCENARIO, LET and LAMBDA, each with its figure derived from the definition
 FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
-FORGE=../../target/release/forge python3 -I excel_asked.py  # 55 cases only Excel could judge, against the maintainer's Excel (answered 2026-12-09 and 2026-12-12; rows 37 and 43 asked again)
+FORGE=../../target/release/forge python3 -I excel_asked.py  # 55 cases only Excel could judge, against the maintainer's Excel (answered 2026-12-09 and 2026-12-12)
 python3 -I summarize.py work/dates_result.json         # counts by function
 python3 -I samples.py work/dates_result.json 5         # examples of each kind
 ```
