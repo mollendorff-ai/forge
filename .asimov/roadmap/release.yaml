@@ -104,6 +104,13 @@ backlog:
     acceptance: "git grep '215:69' docs/ finds nothing; make validate-docs passes"
     model: "Sonnet 5.5, low: a page"
 
+  - id: R-SOUND-MATH-BEFORE-EXCEL
+    title: "docs/SESSIONS.md's \"Which source decides\" says that sound math comes before Excel's compatibility"
+    why: "Filed 2026-12-12 by the audit lane, at the maintainer's word that day: \"the rule zero that we should follow is FP&A grade ... we need to have the math sound and no errors ... Excel compatibility is important ... but it's not the main rule.\" docs/SESSIONS.md (Auditing) says \"Where engines differ, Excel decides\". The case that brought it: Excel gives XIRR({0,-1000,1100},{44900,45000,45365}) = 2.98E-09, which is no root (the flows' XNPV there is about 100); the root is 10% (Python's bisection, LibreOffice 26.2), and Forge keeps it (validation/sweep/excel_asked.py row 55)."
+    how: "In docs/SESSIONS.md's Auditing section: where engines differ, Excel decides, unless Excel's figure is mathematically wrong (a root that is none, a figure its own definition contradicts): then the definition decides, and Excel's figure is recorded as a known Excel difference in the sweep that met it, not filed as a finding. AGENTS.md's rule on a wrong answer may name it too."
+    acceptance: "SESSIONS.md states the order (sound math, then Excel), with row 55 as its example; make validate-docs passes"
+    model: "Sonnet 5.5, low: a paragraph of a page"
+
 done:
   - id: R-FUNCTIONS-PAGE-NO-PUSH
     title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
