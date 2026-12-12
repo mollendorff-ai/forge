@@ -51,12 +51,26 @@ impl Varied<'_> {
             })
         };
         (!(tied.contains(below) && below == above)).then(|| {
+            // Inside the region the choices are worth the same; where one is
+            // still ahead there, by less than the engine's tolerance, the
+            // values never meet, and the end is the engine's
             let inside = f64::midpoint(into.past, out.lo);
-            let (lo, past) = self.bisect(decision, (into.lo, inside), |c| ahead(c, below));
-            let (last, gone) = self.bisect(decision, (inside, out.past), |c| !ahead(c, above));
+            let middle = self.at(inside, decision);
+            let at = if ahead(&middle, below) {
+                into.at()
+            } else {
+                let (lo, past) = self.bisect(decision, (into.lo, inside), |c| ahead(c, below));
+                f64::midpoint(lo, past)
+            };
+            let tied_to = if ahead(&middle, above) {
+                out.at()
+            } else {
+                let (last, gone) = self.bisect(decision, (inside, out.past), |c| !ahead(c, above));
+                f64::midpoint(last, gone)
+            };
             Point {
-                at: f64::midpoint(lo, past),
-                tied_to: Some(f64::midpoint(last, gone)),
+                at,
+                tied_to: Some(tied_to),
                 below: below.clone(),
                 above: above.clone(),
                 tied: tied.clone(),
@@ -243,17 +257,10 @@ mod tests {
         }
     }
 
-    /// E-TREE-TIE-REGION-ENDS, the audit lane's tree. With p the chance of
-    /// m.up, m is 260 p - 60 and h is 130 p, so early is max(50, 130 p) and
-    /// late max(30, 130 p, 260 p - 60) (hand): early is best up to 5/13,
-    /// the two are worth 130 p up to 6/13, and late is best past it. The
-    /// ends are where the values meet, to the last digit, whatever the
-    /// values' scale: before, they were where the values came within the
-    /// engine's tolerance, 3.8e-10 off at this scale and 7.7e-6 at 1e-6
-    #[test]
-    fn a_tie_regions_ends_are_where_the_values_meet() {
-        for scale in [1.0, 1e-6, 1e6] {
-            let yaml = "
+    /// The audit lane's tree of E-TREE-TIE-REGION-ENDS, every value times
+    /// `scale`
+    fn audit_tree(scale: f64) -> String {
+        "
 root:
   type: decision
   name: When
@@ -283,11 +290,58 @@ nodes:
       up: {probability: 0.5, value: UP}
       down: {probability: 0.5, value: DOWN}
 "
-            .replace("SAFE_E", &(50.0 * scale).to_string())
-            .replace("SAFE_L", &(30.0 * scale).to_string())
-            .replace("SIXTY", &(60.0 * scale).to_string())
-            .replace("UP", &(200.0 * scale).to_string())
-            .replace("DOWN", &(-60.0 * scale).to_string());
+        .replace("SAFE_E", &(50.0 * scale).to_string())
+        .replace("SAFE_L", &(30.0 * scale).to_string())
+        .replace("SIXTY", &(60.0 * scale).to_string())
+        .replace("UP", &(200.0 * scale).to_string())
+        .replace("DOWN", &(-60.0 * scale).to_string())
+    }
+
+    /// The code review's case: a cost of 1e-8 on one choice's way to h
+    /// leaves the two a hundred-millionth apart across the region, which
+    /// the engine still calls tied, so the values never meet there. That
+    /// end is where they come within 1e-8 (hand: 1e-8 / 130 from 5/13 or
+    /// 6/13, under 1e-9 with the engine's tolerance), not the middle of
+    /// the region; the other end is where the values meet, exactly
+    #[test]
+    fn a_tie_whose_values_never_meet_ends_where_the_engine_says() {
+        let risky = "risky: {next: h}";
+        for (nth, near_at, near_to) in [(1, 1e-9, 1e-15), (0, 1e-15, 1e-9)] {
+            let yaml = audit_tree(1.0);
+            let k = yaml.match_indices(risky).nth(nth).map_or(0, |m| m.0);
+            let yaml = format!(
+                "{}risky: {{next: h, cost: 0.00000001}}{}",
+                &yaml[..k],
+                &yaml[k + risky.len()..]
+            );
+            let tree: DecisionTreeConfig = yaml_serde::from_str(&yaml).unwrap();
+            let found = vary(&tree, "m.up").unwrap();
+            let s: Vec<&Switch> = found
+                .switches
+                .iter()
+                .filter(|s| s.decision == "root")
+                .collect();
+            assert_eq!(s.len(), 1, "{nth}: {s:?}");
+            let to = s[0].tied_to.unwrap_or_default();
+            assert!(
+                (s[0].at - 5.0 / 13.0).abs() <= near_at && (to - 6.0 / 13.0).abs() <= near_to,
+                "{nth}: {} to {to}",
+                s[0].at
+            );
+        }
+    }
+
+    /// E-TREE-TIE-REGION-ENDS, the audit lane's tree. With p the chance of
+    /// m.up, m is 260 p - 60 and h is 130 p, so early is max(50, 130 p) and
+    /// late max(30, 130 p, 260 p - 60) (hand): early is best up to 5/13,
+    /// the two are worth 130 p up to 6/13, and late is best past it. The
+    /// ends are where the values meet, to the last digit, whatever the
+    /// values' scale: before, they were where the values came within the
+    /// engine's tolerance, 3.8e-10 off at this scale and 7.7e-6 at 1e-6
+    #[test]
+    fn a_tie_regions_ends_are_where_the_values_meet() {
+        for scale in [1.0, 1e-6, 1e6] {
+            let yaml = audit_tree(scale);
             let tree: DecisionTreeConfig = yaml_serde::from_str(&yaml).unwrap();
             let found = vary(&tree, "m.up").unwrap();
             let root: Vec<&Switch> = found

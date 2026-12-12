@@ -18,3 +18,7 @@
   within the engine's tie tolerance: 3.8e-10 off, and 7.7e-6 off with
   every value of the tree a millionth as large.
   <!-- test: a_tie_regions_ends_are_where_the_values_meet -->
+- **`forge goal-seek` and `forge_goal_seek` refuse a tolerance below 0.**
+  `--tolerance=-1` was taken, and an exact answer printed
+  "Error: 3.5e-14 (tolerance: -1)".
+  <!-- test: a_negative_tolerance_is_refused_and_zero_is_not -->

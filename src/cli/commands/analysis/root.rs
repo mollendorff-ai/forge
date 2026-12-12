@@ -48,7 +48,9 @@ pub fn seek(
         tolerance,
         points: Vec::new(),
         failed: Vec::new(),
-        poles: Vec::new(),
+        apart: Vec::new(),
+        pole: None,
+        unreached: None,
     };
 
     if let (Some(min), Some(max)) = bounds {
@@ -137,9 +139,14 @@ struct Search<'a> {
     points: Vec<Point>,
     /// The values where it was not, each with its error
     failed: Vec<(f64, ForgeError)>,
-    /// Pairs of neighbouring values the output jumps through infinity
-    /// between: never a crossing
-    poles: Vec<(f64, f64)>,
+    /// Pairs of neighbouring values never taken as a crossing: the output
+    /// jumps through infinity between them, or cannot be calculated there
+    apart: Vec<(f64, f64)>,
+    /// Where the first pole found is
+    pole: Option<f64>,
+    /// The refusal of the first crossing where the model does not
+    /// calculate, said when no other pair gives an answer
+    unreached: Option<String>,
 }
 
 impl Search<'_> {
@@ -222,6 +229,9 @@ impl Search<'_> {
         if let Some(answer) = self.turns() {
             return answer;
         }
+        if let Some(said) = &self.unreached {
+            return Err(ForgeError::Validation(said.clone()));
+        }
         match (self.points.is_empty(), self.failed.first()) {
             // A refusal of the question itself (an output the model does not
             // have), the same at every value: said as it is
@@ -233,12 +243,13 @@ impl Search<'_> {
     }
 
     /// Bisect each pair of neighbouring points that straddles the target,
-    /// until one ends at a root (the answer) or where the model does not
-    /// calculate (a refusal that names the value); a pair that ends at a
-    /// pole is kept apart and the next pair is tried.
+    /// until one ends at a root (the answer); a pair that ends at a pole, or
+    /// where the model does not calculate, is kept apart and the next pair
+    /// is tried (the first of the latter is the refusal when nothing else
+    /// is found).
     fn resolve(&mut self) -> Option<ForgeResult<GoalSeekResult>> {
         loop {
-            let pair = match first_bracket(&self.points, &self.poles, (self.value, self.tolerance))
+            let pair = match first_bracket(&self.points, &self.apart, (self.value, self.tolerance))
             {
                 Found::Nowhere => return None,
                 Found::Hit(x, y) => return Some(Ok(self.solved((x, y), 0))),
@@ -247,13 +258,17 @@ impl Search<'_> {
             match self.bisect(pair, self.value, self.tolerance) {
                 Ended::Root(point, iterations) => return Some(Ok(self.solved(point, iterations))),
                 Ended::Pole(a, b) => self.pole(a, b),
-                Ended::Undefined(x, e, ((low, y_low), (high, y_high))) => {
+                Ended::Undefined(x, e, (low, high)) => {
                     let (vary, target, value) = (self.vary, self.target, self.value);
-                    return Some(Err(ForgeError::Validation(format!(
+                    let ((a, y_a), (b, y_b)) = (low, high);
+                    self.unreached.get_or_insert_with(|| {
+                        format!(
                         "No solution found: '{target}' crosses the target value {value} between \
-                         '{vary}' = {low} ({y_low}) and {high} ({y_high}), and cannot be \
-                         calculated at {x} between them: {e}"
-                    ))));
+                         '{vary}' = {a} ({y_a}) and {b} ({y_b}), and cannot be calculated at {x} \
+                         between them: {e}"
+                    )
+                    });
+                    self.set_apart(low, high);
                 },
             }
         }
@@ -262,9 +277,15 @@ impl Search<'_> {
     /// Keep the pole between `a` and `b`: both points, and the pair as one
     /// that is never a crossing.
     fn pole(&mut self, a: Point, b: Point) {
+        self.pole.get_or_insert_with(|| f64::midpoint(a.0, b.0));
+        self.set_apart(a, b);
+    }
+
+    /// Keep both points, and the pair as one that is never a crossing.
+    fn set_apart(&mut self, a: Point, b: Point) {
         self.points.push(a);
         self.points.push(b);
-        self.poles.push((a.0, b.0));
+        self.apart.push((a.0, b.0));
     }
 
     /// Bisect `(low, high)`, whose outputs straddle `on`, until the output
@@ -341,7 +362,7 @@ impl Search<'_> {
 /// answer (an end that is a root is not bisected away from); else the pair of
 /// neighbouring points that straddle the target, the lowest first, but never
 /// a pair across a pole.
-fn first_bracket(points: &[Point], poles: &[(f64, f64)], (value, tolerance): (f64, f64)) -> Found {
+fn first_bracket(points: &[Point], apart: &[(f64, f64)], (value, tolerance): (f64, f64)) -> Found {
     if let Some(&(x, y)) = points.iter().find(|p| (p.1 - value).abs() <= tolerance) {
         return Found::Hit(x, y);
     }
@@ -351,7 +372,7 @@ fn first_bracket(points: &[Point], poles: &[(f64, f64)], (value, tolerance): (f6
         .windows(2)
         .filter(|w| {
             let pair = (w[0].0.to_bits(), w[1].0.to_bits());
-            !poles.iter().any(|p| (p.0.to_bits(), p.1.to_bits()) == pair)
+            !apart.iter().any(|p| (p.0.to_bits(), p.1.to_bits()) == pair)
         })
         .find(|w| straddles(w[0].1, w[1].1, value))
         .map_or(Found::Nowhere, |w| Found::Between((w[0], w[1])))
@@ -518,16 +539,16 @@ mod tests {
             );
         }
         assert_eq!(
-            found("5", "=x - 5", 0.0, (Some(6.0), Some(6.0))).map(|r| r.solution),
-            Err("Validation error: No solution found. --min and --max are both 6, where 'y' is 1, not the target value 0.".to_string())
+            found("5", "=x - 5", 0.0, (Some(6.0), Some(6.0))).err(),
+            Some("Validation error: No solution found. --min and --max are both 6, where 'y' is 1, not the target value 0.".to_string())
         );
         assert_eq!(
-            found("5", "=SQRT(x - 7)", 0.0, (Some(6.0), Some(6.0))).map(|r| r.solution),
-            Err("Validation error: No solution found. --min and --max are both 6, where 'y' cannot be calculated: Formula evaluation error: y: SQRT of negative number (formula: =SQRT(x - 7)).".to_string())
+            found("5", "=SQRT(x - 7)", 0.0, (Some(6.0), Some(6.0))).err(),
+            Some("Validation error: No solution found. --min and --max are both 6, where 'y' cannot be calculated: Formula evaluation error: y: SQRT of negative number (formula: =SQRT(x - 7)).".to_string())
         );
         assert_eq!(
-            found("5", "=x - 5", 0.0, (Some(7.0), Some(6.0))).map(|r| r.solution),
-            Err(
+            found("5", "=x - 5", 0.0, (Some(7.0), Some(6.0))).err(),
+            Some(
                 "Validation error: The lowest value to try (7) must be below the highest (6)"
                     .to_string()
             )
@@ -587,6 +608,28 @@ mod tests {
                 && ran.both().contains("x = 5.00 →"),
             "{}",
             ran.both()
+        );
+    }
+
+    /// The code review's case: (x - 50) / (x - 5) does not calculate from 4
+    /// to 6, and the first ends 0.03 and 300 straddle 5 only through the
+    /// pole there, where the bisection ends in the failing region. That pair
+    /// is set aside and the search goes on: (x - 50) / (x - 5) = 5 at x =
+    /// -6.25 (hand: x - 50 = 5 x - 25); the slope there is 45 / (x - 5)^2 =
+    /// 0.356, so within 1e-4 of 5 is within 2.8e-4 of -6.25
+    #[test]
+    fn a_crossing_inside_a_failing_region_does_not_stop_the_search() {
+        let at = found(
+            "3",
+            "=IF(ABS(x - 5) < 1, SQRT(-1), (x - 50) / (x - 5))",
+            5.0,
+            (None, None),
+        )
+        .unwrap();
+        assert!(
+            at.converged && (at.solution + 6.25).abs() <= 2.81e-4,
+            "{}",
+            at.solution
         );
     }
 

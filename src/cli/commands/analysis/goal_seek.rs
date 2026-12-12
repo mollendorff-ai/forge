@@ -26,6 +26,13 @@ pub fn goal_seek_core(
     tolerance: f64,
     plan: bool,
 ) -> ForgeResult<crate::cli::commands::results::GoalSeekResult> {
+    // A tolerance below 0 is met by no output, and NaN by none either
+    // (E-SEEK-NEGATIVE-TOLERANCE); 0 asks for the last float
+    if tolerance.is_nan() || tolerance < 0.0 {
+        return Err(ForgeError::Validation(format!(
+            "The tolerance must be 0 or more, not {tolerance}"
+        )));
+    }
     let mut base_model = parser::parse_model(file)?;
     crate::cli::commands::plan::at_plan_or_refused(
         &mut base_model,
@@ -597,6 +604,58 @@ mod tests {
                     line = "─".repeat(50)
                 )
             );
+        }
+
+        /// E-SEEK-NEGATIVE-TOLERANCE: --tolerance=-1 was taken, and printed
+        /// "Error: 3.5e-14 (tolerance: -1)" for an exact answer. Below 0, and
+        /// NaN, are refused, by the command and by `forge_goal_seek`; 0 stays
+        /// valid, and y = x - 5 from the input 1 ends at 5 (hand), the
+        /// bisection running to the last float
+        #[test]
+        fn a_negative_tolerance_is_refused_and_zero_is_not() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = model(dir.path(), "1", "=x - 5");
+            let said = "The tolerance must be 0 or more, not -1";
+            let refused = goal_seek_core(&path, "y", 0.0, "x", (None, None), -1.0, false);
+            assert_eq!(
+                refused.err().map(|e| e.to_string()),
+                Some(format!("Validation error: {said}"))
+            );
+            let nan = goal_seek_core(&path, "y", 0.0, "x", (None, None), f64::NAN, false);
+            assert!(nan.is_err_and(|e| e.to_string().contains("must be 0 or more, not NaN")));
+            let file = path.to_str().unwrap();
+            let ran = crate::cli::forge(&[
+                "goal-seek",
+                file,
+                "--target",
+                "y",
+                "--value",
+                "0",
+                "--vary",
+                "x",
+                "--tolerance=-1",
+            ]);
+            assert!(
+                !ran.success() && ran.both().contains(said),
+                "{}",
+                ran.both()
+            );
+            let server = crate::mcp::ForgeMcpServer::new();
+            let args = |tolerance: f64| serde_json::json!({"file_path": file, "target": "y", "value": 0.0, "vary": "x", "tolerance": tolerance});
+            let tool = server.call("forge_goal_seek", args(-1.0));
+            assert!(tool.as_ref().is_err_and(|e| e.contains(said)), "{tool:?}");
+            let zero: serde_json::Value = server
+                .call("forge_goal_seek", args(0.0))
+                .ok()
+                .and_then(|j| serde_json::from_str(&j).ok())
+                .unwrap_or_default();
+            let solution = zero["solution"].as_f64().unwrap_or_default();
+            assert!(
+                zero["converged"] == true && (solution - 5.0).abs() <= 1e-12,
+                "{zero}"
+            );
+            let exact = goal_seek_core(&path, "y", 0.0, "x", (None, None), 0.0, false).unwrap();
+            assert!((exact.solution - 5.0).abs() <= 1e-12, "{}", exact.solution);
         }
 
         #[test]

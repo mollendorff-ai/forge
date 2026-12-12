@@ -184,10 +184,7 @@ impl Search<'_> {
         };
         match (sorted.first(), sorted.last()) {
             (Some(&low), Some(&high)) => {
-                let pole = self
-                    .poles
-                    .first()
-                    .map(|p| crate::core::precision::to_15_digits(f64::midpoint(p.0, p.1)));
+                let pole = self.pole.map(crate::core::precision::to_15_digits);
                 let said = no_crossing((vary, target, self.value), (low, high), pole, range);
                 match failure {
                     Some(failure) => format!("{said} {failure}"),
@@ -570,14 +567,25 @@ mod tests {
         }
     }
 
+    /// 1 / (x - 5) is 0.1 only at x = 15 (hand), outside --min 0 --max 10:
+    /// the pole near 5 is found, neither side of it reaches 0.1, and the
+    /// refusal names the pole
+    #[test]
+    fn a_pole_with_the_target_on_neither_side_is_no_solution() {
+        let said = found("3", "=1 / (x - 5)", 0.1, (Some(0.0), Some(10.0))).unwrap_err();
+        assert!(
+            said.starts_with("Validation error: No solution found."),
+            "{said}"
+        );
+        assert!(said.contains("jumps through infinity near 5"), "{said}");
+    }
+
     /// E-SEEK-POLE-AND-ERROR-POINTS, case 3: 1 / (x - 5) is never 0 (hand), and
     /// its midpoint on --min 0 --max 10 is the pole itself: the answer is no
     /// solution, naming the pole, not the division by zero there
     #[test]
     fn a_pole_at_the_midpoint_is_no_solution_and_not_an_error() {
-        let said = found("3", "=1 / (x - 5)", 0.0, (Some(0.0), Some(10.0)))
-            .map(|r| r.solution)
-            .unwrap_err();
+        let said = found("3", "=1 / (x - 5)", 0.0, (Some(0.0), Some(10.0))).unwrap_err();
         assert!(
             said.starts_with("Validation error: No solution found."),
             "{said}"
@@ -811,8 +819,7 @@ mod tests {
                 std::fs::write(&path, super::model(x, formula)).unwrap();
                 let got = crate::cli::commands::analysis::goal_seek_core(
                     &path, "y", value, "x", bounds, tolerance, false,
-                )
-                .map_err(|e| e.to_string());
+                );
                 let at = got
                     .as_ref()
                     .map(|r| (r.solution, r.converged, r.iterations));
@@ -890,7 +897,7 @@ mod tests {
         #[test]
         fn each_target_out_of_reach_is_refused_with_no_solution() {
             for &(case, x, formula, value, bounds, said) in REFUSED {
-                let got = found(x, formula, value, bounds).map(|r| r.solution);
+                let got = found(x, formula, value, bounds);
                 assert!(
                     got.as_ref()
                         .is_err_and(|e| e.starts_with(&format!("Validation error: {said}"))),
@@ -899,12 +906,12 @@ mod tests {
             }
             // 10 must not be a division by zero; 17 says what cannot be
             // calculated, with a value of x
-            let ten = found("3", "=1 / (x - 5)", 0.0, (Some(0.0), Some(10.0))).map(|r| r.solution);
+            let ten = found("3", "=1 / (x - 5)", 0.0, (Some(0.0), Some(10.0)));
             assert!(
                 ten.as_ref().is_err_and(|e| !e.contains("Division by zero")),
                 "{ten:?}"
             );
-            let all = found("3", "=SQRT(-1 - x*x)", 1.0, (None, None)).map(|r| r.solution);
+            let all = found("3", "=SQRT(-1 - x*x)", 1.0, (None, None));
             assert!(
                 all.as_ref()
                     .is_err_and(|e| e.contains("cannot be calculated")
@@ -921,7 +928,7 @@ mod tests {
         /// maintainer, written in the pull request
         #[test]
         fn case_10_reciprocal_never_zero_without_bounds() {
-            let got = found("3", "=1 / (x - 5)", 0.0, (None, None)).map(|r| r.solution);
+            let got = found("3", "=1 / (x - 5)", 0.0, (None, None));
             assert!(
                 got.as_ref()
                     .is_err_and(|e| e.starts_with("Validation error: No solution found")),
