@@ -1,3 +1,0 @@
-### Changed
-
-- **Six roadmap items from a third round of checking Forge's answers.** A workbook in the 1904 date system imports with every date four years and a day early; a column whose last cells are empty imports short, so the model fails `forge validate`; a scalar with no value is called an unknown name; `forge bayesian` prints a posterior of zeros for evidence that cannot happen; a YAML file Forge writes leaves `yes` and `no` unquoted, which older YAML readers take as booleans; and the games suite judges stability wrongly at a tie, so some weekly seeds would fail with no fault in Forge. Games against Gambit beyond the suite's draws, Bayesian networks solved exactly, and Studio against the native build on every uncertain example all matched.

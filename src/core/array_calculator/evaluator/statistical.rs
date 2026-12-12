@@ -1,8 +1,8 @@
 //! Statistical functions: VAR, VARP, STDEV, STDEVP, MODE, PERCENTILE, QUARTILE, CORREL, LARGE, SMALL, RANK
 
 use super::{
-    collect_numbers_and_dates, collect_numeric_values, evaluate, number_or_date, paired_numbers,
-    require_args, require_args_range,
+    collect_numbers_and_dates, collect_numeric_values, collect_value_list, evaluate,
+    number_or_date, paired_numbers, require_args, require_args_range,
 };
 use super::{EvalContext, EvalError, Expr, Value};
 use crate::core::array_calculator::evaluator::number_or;
@@ -38,7 +38,7 @@ pub fn try_evaluate(
 
 /// Evaluate `VAR` and `VAR.S`.
 fn eval_var_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_numeric_values(args, ctx)?;
+    let values = collect_value_list(args, ctx)?.0;
     if values.len() < 2 {
         return Err(EvalError::new("VAR requires at least 2 values"));
     }
@@ -49,7 +49,7 @@ fn eval_var_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 
 /// Evaluate `VAR.P` and `VARP`.
 fn eval_var_p_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_numeric_values(args, ctx)?;
+    let values = collect_value_list(args, ctx)?.0;
     if values.is_empty() {
         return Err(EvalError::new("VARP requires at least 1 value"));
     }
@@ -60,7 +60,7 @@ fn eval_var_p_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
 /// Evaluate `STDEV` and `STDEV.S`.
 fn eval_stdev_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_numeric_values(args, ctx)?;
+    let values = collect_value_list(args, ctx)?.0;
     if values.len() < 2 {
         return Err(EvalError::new("STDEV requires at least 2 values"));
     }
@@ -72,7 +72,7 @@ fn eval_stdev_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
 /// Evaluate `STDEV.P` and `STDEVP`.
 fn eval_stdev_p_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_numeric_values(args, ctx)?;
+    let values = collect_value_list(args, ctx)?.0;
     if values.is_empty() {
         return Err(EvalError::new("STDEVP requires at least 1 value"));
     }
@@ -187,7 +187,7 @@ fn eval_percentile_exc_etc(
 
 /// Evaluate `GEOMEAN`.
 fn eval_geomean(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_numeric_values(args, ctx)?;
+    let values = collect_value_list(args, ctx)?.0;
     if values.is_empty() {
         return Err(EvalError::new("GEOMEAN of empty set"));
     }

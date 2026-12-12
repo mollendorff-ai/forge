@@ -55,7 +55,7 @@ pub fn import_text_core(bytes: Vec<u8>) -> ForgeResult<ImportText> {
 /// row formulas as `=...` strings, in the table's column order. A name with
 /// a row formula is written as the formula.
 fn table_to_value(table: &crate::types::Table) -> yaml_serde::Value {
-    use crate::types::ColumnValue;
+    use crate::types::{CellValue, ColumnValue};
     use yaml_serde::Value;
     let mut map = yaml_serde::Mapping::new();
     // A column with a format: in its long form (ADR-061)
@@ -82,6 +82,15 @@ fn table_to_value(table: &crate::types::Table) -> yaml_serde::Value {
                 v.iter().map(|t| Value::String(t.clone())).collect()
             },
             ColumnValue::Boolean(v) => v.iter().map(|b| Value::Bool(*b)).collect(),
+            // Each row as it is (only a formula gives such a column)
+            ColumnValue::Mixed(cells) => cells
+                .iter()
+                .map(|cell| match cell {
+                    CellValue::Number(n) => number(*n),
+                    CellValue::Text(t) => Value::String(t.clone()),
+                    CellValue::Boolean(b) => Value::Bool(*b),
+                })
+                .collect(),
             // An empty cell is null (ADR-059)
             ColumnValue::Blanks(v) => v.iter().map(|n| n.map_or(Value::Null, number)).collect(),
         };
@@ -724,6 +733,27 @@ mod import_output_tests {
 #[cfg(test)]
 mod tests {
     use super::number;
+
+    /// A column of text and numbers (only a formula gives one) is written
+    /// row by row as it is
+    #[test]
+    fn a_column_of_more_than_one_kind_is_written_as_it_is() {
+        use crate::types::{CellValue, Column, ColumnValue, Table};
+        let mut table = Table::new("t".to_string());
+        table.add_column(Column::new(
+            "x".to_string(),
+            ColumnValue::Mixed(vec![
+                CellValue::Text("a".into()),
+                CellValue::Number(1.0),
+                CellValue::Boolean(true),
+            ]),
+        ));
+        let value = super::table_to_value(&table);
+        assert_eq!(
+            yaml_serde::to_string(&value).unwrap_or_default(),
+            "x:\n- a\n- 1\n- true\n"
+        );
+    }
 
     #[test]
     fn a_whole_number_below_1e15_is_written_as_an_integer() {

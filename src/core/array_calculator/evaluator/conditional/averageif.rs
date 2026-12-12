@@ -7,6 +7,7 @@
 //! - AVERAGEIF(range, criteria, [`average_range`])
 //! - `AVERAGEIFS(average_range`, `criteria_range1`, criteria1, [`criteria_range2`, criteria2], ...)
 
+use super::super::range::range_number;
 use super::super::{
     collect_values_as_vec, evaluate, require_args_range, Criterion, EvalContext, EvalError, Expr,
     Value,
@@ -28,7 +29,7 @@ pub fn eval_averageif(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
     for (i, val) in range_vals.iter().enumerate() {
         if criteria.matches(val) {
             if let Some(avg_val) = avg_range_vals.get(i) {
-                if let Some(n) = avg_val.as_number() {
+                if let Some(n) = range_number(avg_val) {
                     total += n;
                     count += 1;
                 }
@@ -54,7 +55,7 @@ pub fn eval_averageifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalEr
         .iter()
         .enumerate()
         .filter(|(i, _)| matches[*i])
-        .filter_map(|(_, v)| v.as_number())
+        .filter_map(|(_, v)| range_number(v))
         .collect();
     if matching.is_empty() {
         return Err(EvalError::new("AVERAGEIFS: no matching values"));

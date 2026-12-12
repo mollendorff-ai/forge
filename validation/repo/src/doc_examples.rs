@@ -3,7 +3,7 @@
 //!
 //! The doc once showed invented outputs (`45678.91`, `245678.90`) and models
 //! that could not run. Each `yaml` block with a `_forge_version` is run with
-//! the command its sections call for; the first plain code block after it is
+//! the command its sections call for; the first plain (or `text`) code block after it is
 //! its output, and each number in that block must match a number in the
 //! result at the precision the doc shows.
 
@@ -211,7 +211,7 @@ mod tests {
             let output = blocks[index + 1..]
                 .iter()
                 .take_while(|(l, b)| !(l == "yaml" && b.contains("_forge_version")))
-                .find(|(l, _)| l.is_empty());
+                .find(|(l, _)| l.is_empty() || l == "text");
             let Some((_, output)) = output else { continue };
             let actual = numbers_in(&result);
             for (value, decimals) in shown_numbers(output) {

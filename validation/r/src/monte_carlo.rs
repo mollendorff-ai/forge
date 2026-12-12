@@ -87,7 +87,8 @@ fn build_mc_formula(distribution: &str, params: &HashMap<String, f64>) -> Result
             param("mode")?,
             param("max")?
         )),
-        "exponential" => Err("Exponential distribution not supported by forge".to_string()),
+        // R takes the rate, Forge the mean, its inverse (ADR-091)
+        "exponential" => Ok(format!("=MC.Exponential({})", 1.0 / param("rate")?)),
         other => Err(format!("Unsupported distribution: {other}")),
     }
 }
@@ -302,16 +303,21 @@ mod tests {
             formula("lognormal", &[("meanlog", 0.0), ("sdlog", 0.0)]),
             ok("=MC.Lognormal(1, 0)")
         );
+        // The specs' rates 0.1 and 0.5 are means of 1/0.1 = 10 and 1/0.5 = 2
+        assert_eq!(
+            formula("exponential", &[("rate", 0.1)]),
+            ok("=MC.Exponential(10)")
+        );
+        assert_eq!(
+            formula("exponential", &[("rate", 0.5)]),
+            ok("=MC.Exponential(2)")
+        );
     }
 
     #[test]
     fn a_distribution_that_forge_lacks_or_a_missing_parameter_is_said() {
         let formula = |name: &str, pairs: &[(&str, f64)]| build_mc_formula(name, &params(pairs));
         let err = |text: &str| Err(text.to_string());
-        assert_eq!(
-            formula("exponential", &[("rate", 1.0)]),
-            err("Exponential distribution not supported by forge")
-        );
         assert_eq!(
             formula("weibull", &[]),
             err("Unsupported distribution: weibull")
@@ -323,6 +329,7 @@ mod tests {
             ("lognormal", &["meanlog", "sdlog"][..]),
             ("triangular", &["min", "mode", "max"][..]),
             ("pert", &["min", "mode", "max"][..]),
+            ("exponential", &["rate"][..]),
         ] {
             for left_out in all {
                 let given: Vec<(&str, f64)> = all
@@ -562,7 +569,7 @@ mod tests {
         );
         assert_eq!(
             result_of("  t:\n    distribution: exponential\n", &forge, &r),
-            skipped("Cannot build formula: Exponential distribution not supported by forge")
+            skipped("Cannot build formula: Missing 'rate' param")
         );
     }
 

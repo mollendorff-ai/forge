@@ -1,6 +1,6 @@
 # ADR-040: Financial Analytics Validation
 
-**Status:** Accepted
+**Status:** Accepted; an addendum of 2026-12-10 gives VARIANCE_PCT and VARIANCE_STATUS as built, on the budget's size (roadmap A-ADR-008-040-AS-BUILT)
 **Date:** 2025-12-17
 **Author:** Claude Opus 4.5
 
@@ -48,7 +48,7 @@ These are **forge-native functions** - they don't exist in Excel or Gnumeric. We
 
 **Formula**:
 
-```
+```text
 BREAKEVEN_UNITS(fixed_costs, price, variable_cost) = fixed_costs / (price - variable_cost)
 ```
 
@@ -89,7 +89,7 @@ result <- breakeven_units(50000, 100, 60)
 
 **Formula**:
 
-```
+```text
 BREAKEVEN_REVENUE(fixed_costs, margin_pct) = fixed_costs / margin_pct
 ```
 
@@ -129,7 +129,7 @@ result <- breakeven_revenue(50000, 0.4)
 
 **Formula**:
 
-```
+```text
 VARIANCE(actual, budget) = actual - budget
 ```
 
@@ -176,7 +176,7 @@ result_negative <- variance(95000, 100000)
 
 **Formula**:
 
-```
+```text
 VARIANCE_PCT(actual, budget) = (actual - budget) / budget
 ```
 
@@ -223,7 +223,7 @@ result_negative <- variance_pct(95000, 100000)
 
 **Formula**:
 
-```
+```text
 VARIANCE_STATUS(actual, budget, threshold) =
   if actual > budget * (1 + threshold): 1 (over budget)
   if actual < budget * (1 - threshold): -1 (under budget)
@@ -389,7 +389,7 @@ cat("VARIANCE_STATUS(120000, 100000, 0.1):", variance_status(120000, 100000, 0.1
 
 **Expected Output**:
 
-```
+```text
 BREAKEVEN_UNITS(50000, 100, 60): 1250
 BREAKEVEN_REVENUE(50000, 0.4): 125000
 VARIANCE(120000, 100000): 20000
@@ -678,6 +678,17 @@ For forge-native functions, we use **R**:
 
 ---
 
-*Trust the arithmetic. Validate with R.*
+_Trust the arithmetic. Validate with R._
 
 — Claude Opus 4.5
+
+## Addendum (2026-12-10): VARIANCE_PCT and VARIANCE_STATUS as built
+
+Found by the audit lane (AU-MAP-FORGE-NATIVE-AND-ADVANCED, roadmap A-ADR-008-040-AS-BUILT). The formulas above are kept as they were; two are not what Forge does for a negative budget, and the default and the edges are missing. What Forge does is `eval_variance_pct` and `eval_variance_status` in `src/core/array_calculator/evaluator/forge.rs`, and each figure below is a case of `validation/sweep/native.py`, its id in brackets. ADR-008's addendum gives the same rules from its side.
+
+- **`VARIANCE_PCT(actual, budget) = (actual - budget) / |budget|`**, not `/ budget`: a result better than a budgeted loss is positive, the variance's sign (`VARIANCE_PCT(-80, -100)` is 0.2, where the formula above gives -0.2; `pct_neg_budget`). A budget of 0 is an error (`VARIANCE_PCT(50, 0)`, `pct_budget_zero`). The examples above are unchanged: 0.2 and -0.05.
+- **`VARIANCE_STATUS` measures the band on the budget's size**: 0 when `|actual - budget| / |budget|` is at most the threshold, else 1 above the budget and -1 below. For a positive budget this is the formula above, edges included (`VARIANCE_STATUS(110, 100, 0.1)` is 0, `th_at_upper`); for a negative one it is not: `VARIANCE_STATUS(-105, -100, 0.1)` is 0 (5 off a budget of size 100, `th_neg_budget_within`), where `budget * (1 + threshold)` gives -110 and so 1.
+- **The threshold is optional, and may be the word `cost` instead**: with none the band is 1% (`VARIANCE_STATUS(101, 100)` is 0; `st_one_pct_over`, held under M-FORGE-OWN-FUNCTIONS-DEFINED, assumed no band); `cost` keeps the 1% band and turns the sign round (`VARIANCE_STATUS(80, 100, "cost")` is 1, `st_cost_under`). A budget of 0 gives the sign of the actual (`VARIANCE_STATUS(5, 0)` is 1, `st_budget_zero`).
+- **`BREAKEVEN_UNITS` and `BREAKEVEN_REVENUE` refuse a margin they cannot divide by**: a unit margin (`price - variable_cost`) of 0 or below is an error (`bu_margin_zero`), and so is a margin ratio of 0 or below, or above 1.
+
+These rules are now judged by `validation/sweep/native.py`'s cases, figures by hand, beside the R validation this ADR describes.

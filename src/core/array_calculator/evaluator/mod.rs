@@ -16,6 +16,7 @@ mod math;
 pub(crate) use criterion::Criterion;
 mod normal;
 pub(crate) use normal::standard_cdf;
+mod range;
 mod regression;
 mod schedule;
 mod scope;
@@ -23,6 +24,7 @@ mod serial;
 mod statistical;
 pub(crate) mod text;
 mod trig;
+mod typed;
 mod values;
 pub(crate) mod wildcard;
 pub use scope::{evaluate_without_row, Aliases};
@@ -87,6 +89,11 @@ pub struct EvalContext {
     pub formula_table: Option<String>,
     /// The column number of the row formula being evaluated
     pub formula_column: Option<usize>,
+    /// The `LET` and `LAMBDA` names bound to a typed value (`typed.rs`)
+    pub typed_names: typed::TypedNames,
+    /// The full names (`summary.total`, `t.margin`) of the scalars and the
+    /// columns whose value a formula gives: what ISFORMULA answers from
+    pub formula_names: std::rc::Rc<std::collections::HashSet<String>>,
 }
 
 impl EvalContext {
@@ -107,6 +114,8 @@ impl EvalContext {
             column_numbers: std::rc::Rc::default(),
             formula_table: None,
             formula_column: None,
+            typed_names: typed::TypedNames::default(),
+            formula_names: std::rc::Rc::default(),
         }
     }
 
@@ -340,7 +349,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     let mut new_ctx = ctx.clone();
                     for (param, arg_expr) in params.iter().zip(args.iter()) {
                         let value = evaluate(arg_expr, ctx)?;
-                        new_ctx.scalars.insert(param.clone(), value);
+                        new_ctx.bind(param.clone(), value, typed::is_typed(arg_expr, ctx));
                     }
 
                     // Evaluate the body with the new context
@@ -660,15 +669,35 @@ pub(crate) fn collect_numbers_and_dates(
     args: &[Expr],
     ctx: &EvalContext,
 ) -> Result<(Vec<f64>, bool), EvalError> {
+    collect(args, ctx, false)
+}
+
+/// The numbers of a value list (`SUM`, `AVERAGE`, `MAX`, `STDEV`), as
+/// `collect_numbers_and_dates` reads them, and a logical value or numeric
+/// text typed into the list too, as Excel counts it (`typed.rs`).
+pub(crate) fn collect_value_list(
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<(Vec<f64>, bool), EvalError> {
+    collect(args, ctx, true)
+}
+
+fn collect(
+    args: &[Expr],
+    ctx: &EvalContext,
+    value_list: bool,
+) -> Result<(Vec<f64>, bool), EvalError> {
     let mut values = Vec::new();
     let (mut dates, mut plain) = (false, false);
 
     for arg in args {
         let val = evaluate(arg, ctx)?;
         match val {
+            // Only the numbers and dates of a range or an array: its logical
+            // values and text are left out, as in Excel (`range.rs`)
             Value::Array(arr) => {
                 for v in arr.iter() {
-                    if let Some(n) = v.as_number() {
+                    if let Some(n) = range::range_number(v) {
                         values.push(n);
                         if is_a_date(v) {
                             dates = true;
@@ -692,7 +721,23 @@ pub(crate) fn collect_numbers_and_dates(
                     } else {
                         plain = true;
                     }
+                } else if value_list && typed::is_typed(arg, ctx) {
+                    // Text typed into the list is its number, SUM(1, "5"),
+                    // and #VALUE! when it is none (the SUM, AVERAGE, MAX,
+                    // MIN, PRODUCT, MEDIAN and STDEV pages): SUM("a", 1)
+                    let n = typed::typed_number(&val).ok_or_else(|| {
+                        EvalError::new(format!(
+                            "#VALUE!: \"{text}\" typed into the list is not a number"
+                        ))
+                    })?;
+                    values.push(n);
+                    plain = true;
                 }
+            },
+            // TRUE typed into the list is 1 (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
+            Value::Boolean(_) if value_list && typed::is_typed(arg, ctx) => {
+                values.extend(typed::typed_number(&val));
+                plain = true;
             },
             _ => {},
         }
@@ -1129,8 +1174,13 @@ mod tests {
             assert!((h::number("SUM(\"2026-01-31\", 1)") - 46054.0).abs() < 1e-12);
             assert!((h::number("AVERAGE(\"2026-01-31\", \"2026-02-02\")") - 46054.0).abs() < 1e-12);
             assert!((h::number("COUNT(\"2026-01-31\", 1, \"x\")") - 2.0).abs() < 1e-12);
-            // Text that is not a date is still not a number here
-            assert!((h::number("SUM(\"x\", 1)") - 1.0).abs() < 1e-12);
+            // Text that is not a date is no number: #VALUE! (E-TYPED-TEXT-NOT-A-NUMBER)
+            let err = h::eval(
+                "SUM(\"x\", 1)",
+                &crate::core::array_calculator::evaluator::EvalContext::new(),
+            )
+            .unwrap_err();
+            assert!(err.message.contains("#VALUE!"), "{}", err.message);
         }
     }
 

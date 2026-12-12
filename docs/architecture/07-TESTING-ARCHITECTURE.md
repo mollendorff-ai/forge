@@ -58,15 +58,18 @@ CI fixes the seed (`PROPTEST_RNG_SEED=1`), so a pull request sees the same cases
 | --- | --- | --- |
 | 100% coverage: lines, functions, regions | CI job `coverage` (floors in `.github/workflows/ci.yml`, which only rise), `make coverage` (fails below 100); for `validation/repo`, `validation/r` and `validation/gnumeric`, CI job `repo-checks`, at 100 | Measured by `scripts/coverage.sh`: the tests, then the built program for `main` and MCP. Measured with Rust 1.100 or later, as CI's stable is (older toolchains count fewer regions inside macros and read 100% where CI does not): the script refuses an older `rustc`, and `RUSTUP_TOOLCHAIN=1.100.0 make coverage` picks one. No `cfg(coverage)` code, no `coverage(off)` |
 | Pedantic clippy on stable and on the oldest supported Rust | CI jobs `lint`, `msrv`, `core-browser`, `forge-wasm` | `pedantic`, `nursery` and `cargo` groups in every crate; no `allow` or `expect` attributes (a budget that only falls) |
-| Formatting | CI job `lint`, the pre-commit hook (`.cargo-husky/hooks/pre-commit`) | No `rustfmt::skip` |
+| Formatting | CI job `lint`, the pre-commit hook (`.cargo-husky/hooks/pre-commit`, for a change of code) | No `rustfmt::skip` |
+| Tests and lint before they reach CI | The pre-commit hook: format, clippy and `validation/repo` for a change of code, the Markdown lint and `validation/repo` alone for pages, roadmaps and changelog fragments. The pre-push hook (`.cargo-husky/hooks/pre-push`): `cargo test --all-features`, when the branch changes more than those pages | `docs/SESSIONS.md` (Committing); the hooks are copied into `.git/hooks/` by cargo-husky once, so a change to them is copied by hand |
 | No file over 1,500 lines, tests included | `conventions.rs` (`no_source_file_is_longer_than_1500_lines`) | Split by what the code does |
 | No crate in two versions | `clippy.toml` (`allowed-duplicate-crates`), counted in `no_skipping.rs` | Only the maintainer may allow one, for a core library with no fix on our side |
 
 `no_skipping.rs` keeps a budget for each way round these rules (lint attributes, lints allowed in a `Cargo.toml`, lint groups a crate does not enable, coverage-only code, ignored tests, formatting skips, test files outside the code, allowed duplicate crates). A count that rises fails the test; a count that falls fails it too until the budget is lowered in the same change, so the budgets only fall.
 
+**Mutants on the diff.** Coverage says each line ran, not that a wrong line fails a test, so the CI job `mutants` (Mutants on the diff, pull requests only, `scripts/mutants_on_diff.sh`) has cargo-mutants change each line the pull request touches in `src/` (a `<` to `<=`, a `+` to `-`, a function that returns its default) and run the tests; a mutant no test catches fails the job (ADR-090). It runs in two stages: first each mutant against the tests of the folders the change touches (about 30 seconds a mutant; a change to a file at the top of `src/` runs every test), then only the survivors against the whole suite (about 3 minutes a mutant), and a timeout counts as caught. A mutant that no input can tell apart from the code is listed in `.cargo/mutants.toml` with its reason, counted in `no_skipping.rs`, and may only fall: a new one is rewritten away, not added.
+
 ## Against other engines
 
-The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057).
+The suites in `validation/` are workspace crates (`gnumeric`, `r`, `repo`) or Python and R scripts (`games`, `sweep`). They run the built binary, as a user would, against engines Forge does not share code with (ADR-037, ADR-057). The engine lane keeps them; the audit lane checks answers from outside them too, against what Forge says it does, and files each wrong answer for the lane that owns the code, with a figure that does not come from Forge (ADR-090). For a change in what Forge answers, a fresh agent writes cases from the item and its documentation before the merge (R-BLIND-TESTS, a step under Pull requests in `docs/SESSIONS.md`); the mutants run on a diff (R-MUTANTS-ON-DIFF) are built, and described under Gates that cannot be switched off.
 
 ```mermaid
 flowchart LR
@@ -84,7 +87,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `validation/gnumeric` | Every formula case in its spec files | Gnumeric, LibreOffice | `validation.yml`, on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly |
 | `validation/sweep` | Generated arguments, drawn from a seed toward the edges | Gnumeric and LibreOffice | `validation.yml`: a few thousand cases per pull request, many more weekly (ADR-062) |
-| `validation/r` | Math, date and financial functions; the analytics (simulation, bootstrap, tornado, ...) | R | `validation.yml` |
+| `validation/r` | Math, date and financial functions; the analytics (simulation, bootstrap, tornado, ...). The specs of scenarios, variance and break-even load no test (E-R-SPECS-THAT-RUN-NOTHING) | R | `validation.yml` |
 | `validation/games` | Equilibria, tournaments, dynamics, games of many players | Gambit, axelrod, egttools, R | `validation.yml` |
 | `validation/mermaid` | Every ` ```mermaid ` block of every Markdown file renders | mermaid 12.3.0 in Chromium, as GitHub draws it | `diagrams.yml`, on pull requests and pushes to main that change a Markdown file |
 
@@ -110,9 +113,12 @@ An expected value is never changed silently: a pull request that changes or remo
 | `agent_rules.rs`, `agents_md.rs`, `skill.rs` | The rules the guide gives an agent hold against `forge mcp`; `AGENTS.md` holds the rules and `CLAUDE.md` only imports them; the modelling skill's steps happen |
 | `lanes.rs` | Each lane in `.asimov/project.yaml` has its roadmap, and a change's changelog entry is a fragment in `changelog.d/` |
 | `function_cases.rs` | Every function Forge lists has a case that checks it against another engine |
+| `functions_page.rs` | `docs/FUNCTIONS.md` is exactly what CI writes from `forge functions --json`, so a hand-written line fails before it merges |
+| `own_functions_page.rs` | The rules `docs/FEATURES.md` gives for `VARIANCE`, `VARIANCE_PCT`, `VARIANCE_STATUS`, `BREAKEVEN_UNITS` and `BREAKEVEN_REVENUE` are what `forge calculate` gives: each row of its table is run |
 | `metadata.rs` | `CITATION.cff`, `.well-known/security.txt`, `server.json` (the MCP Registry's entry), `.claude-plugin/marketplace.json`, `skills/.claude-plugin/plugin.json` and `plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json` (the Claude Code plugins, ADR-086) agree with `Cargo.toml`, `SECURITY.md` and the binary |
 | `studio_links.rs` | Each Forge Studio link in the docs carries its model byte for byte (ADR-080) |
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |
+| `wasm_tools.rs` | `forge-wasm/README.md` has a row for each tool of the WebAssembly module (`TOOLS` in `forge-wasm/src/lib.rs`) |
 | `risks.rs` | The register of known risks ([16](16-RISKS.md)): each roadmap item an open risk names is in a roadmap, and is not done unless the row is marked accepted |
 | `no_skipping.rs` | The budgets above |
 
@@ -149,6 +155,7 @@ flowchart TB
     ci --> j6["coverage: llvm-cov against the floors"]
     ci --> j7["mcp-smoke: a real stdio session"]
     ci --> j8["vscode"]
+    ci --> j9["mutants: each line a pull request<br/>changes in src/, mutated"]
     j1 --> push
     jb --> push
     jr --> push

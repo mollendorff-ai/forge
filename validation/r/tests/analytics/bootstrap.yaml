@@ -91,6 +91,27 @@ tests:
       ci_bounds: 0.10
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # Test 3b: The 90th percentile (Percentile), interpolated as R's quantile
+  # type 7: the original estimate is 0.081 (a nearest rank read 0.08 before
+  # E-BOOTSTRAP-PERCENTILE-STATISTIC)
+  # ─────────────────────────────────────────────────────────────────────────────
+  percentile_p90:
+    data: [0.05, -0.02, 0.08, 0.03, -0.05, 0.12, 0.01, -0.01, 0.06, 0.04,
+           0.02, -0.03, 0.07, 0.04, -0.02, 0.09, 0.00, -0.04, 0.05, 0.03]
+    statistic: percentile
+    percentile_value: 90
+    method: percentile
+    confidence_levels: [0.90]
+    seed: 42
+    iterations: 10000
+    r_expected:
+      original_estimate: 0.081
+    tolerance:
+      mean: 0.05
+      std: 0.25
+      ci_bounds: 0.15
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Test 4: Bootstrap Std Dev (Percentile)
   # ─────────────────────────────────────────────────────────────────────────────
   percentile_std:
@@ -324,6 +345,7 @@ metadata:
     - median
     - std
     - var
+    - percentile
   r_packages:
     - boot
   validation_method: "R boot package round-trip comparison"

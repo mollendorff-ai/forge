@@ -3,7 +3,7 @@
 
 use super::ExcelExporter;
 use crate::excel::workbook_refs::dates::{excel_serial, Holds};
-use crate::types::{ColumnValue, ParsedModel, Table};
+use crate::types::{CellValue, ColumnValue, ParsedModel, Table};
 
 impl ExcelExporter {
     /// Whether each column of numbers or text holds text (`COUNTUNIQUE` is
@@ -17,10 +17,11 @@ impl ExcelExporter {
                     Some((name.as_str(), false))
                 },
                 // Months (`2026-01`) and other dates Excel cannot hold are
-                // text in the workbook; a column of dates is marked after
-                crate::types::ColumnValue::Text(_) | crate::types::ColumnValue::Date(_) => {
-                    Some((name.as_str(), true))
-                },
+                // text in the workbook; a column of dates is marked after. A
+                // column of text and numbers is counted as text is.
+                crate::types::ColumnValue::Text(_)
+                | crate::types::ColumnValue::Date(_)
+                | crate::types::ColumnValue::Mixed(_) => Some((name.as_str(), true)),
                 crate::types::ColumnValue::Boolean(_) => None,
             })
     }
@@ -50,7 +51,9 @@ impl ExcelExporter {
     /// `n/a` among dates, a date before 1900-03-01, a month (`2026-01`), a
     /// number written as text (`"5"`). Forge reads a number from such text
     /// its own way, and Excel its own: a formula that reads one is written
-    /// as values (ADR-054). A column of words reads the same in both.
+    /// as values (ADR-054). A column of words reads the same in both, and so
+    /// does a formula column of words and numbers (E-MIXED-FORMULA-COLUMN):
+    /// it is one of these only when one of its texts has a digit.
     pub(super) fn mixed_columns(table: &Table) -> impl Iterator<Item = &str> {
         table
             .columns
@@ -61,6 +64,9 @@ impl ExcelExporter {
                         && v.iter()
                             .any(|text| text.bytes().any(|b| b.is_ascii_digit()))
                 },
+                ColumnValue::Mixed(cells) => cells.iter().any(|cell| {
+                    matches!(cell, CellValue::Text(text) if text.bytes().any(|b| b.is_ascii_digit()))
+                }),
                 _ => false,
             })
             .map(|(name, _)| name.as_str())

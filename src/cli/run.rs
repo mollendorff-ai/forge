@@ -5,10 +5,10 @@
 
 use super::args::{
     AuditArgs, BayesianArgs, BootstrapArgs, BreakEvenArgs, CalculateArgs, Cli, Commands,
-    CompareArgs, DecisionTreeArgs, ExamplesArgs, ExportArgs, FunctionsArgs, GoalSeekArgs,
-    ImportArgs, McpArgs, RealOptionsArgs, ReportArgs, ScenariosArgs, SchemaArgs, SensitivityArgs,
-    ServeArgs, SimulateArgs, TemplatesArgs, TornadoArgs, UpdateArgs, UpgradeArgs, ValidateArgs,
-    VarianceArgs, WatchArgs,
+    CompareArgs, DecisionTreeArgs, ElasticityArgs, ExamplesArgs, ExportArgs, FunctionsArgs,
+    GoalSeekArgs, ImportArgs, McpArgs, RealOptionsArgs, ReportArgs, ScenariosArgs, SchemaArgs,
+    SensitivityArgs, ServeArgs, SimulateArgs, TemplatesArgs, TornadoArgs, UpdateArgs, UpgradeArgs,
+    ValidateArgs, VarianceArgs, WatchArgs,
 };
 use super::console::{errln, out};
 use super::Console;
@@ -105,6 +105,7 @@ impl Commands {
             Self::Sensitivity(a) => a.run(c),
             Self::GoalSeek(a) => a.run(c),
             Self::BreakEven(a) => a.run(c),
+            Self::Elasticity(a) => a.run(c),
             Self::Simulate(a) => a.run(c),
             Self::Scenarios(a) => a.run(c),
             Self::DecisionTree(a) => a.run(c),
@@ -243,6 +244,12 @@ impl SensitivityArgs {
             &self.output_var,
             (&self.format, self.verbose, self.plan),
         )
+    }
+}
+
+impl ElasticityArgs {
+    fn run(self, c: &mut Console<'_>) -> ForgeResult<()> {
+        super::elasticity(c, &self.file, &self.output_var, (&self.format, self.plan))
     }
 }
 
@@ -393,7 +400,12 @@ impl TemplatesArgs {
 
 impl SchemaArgs {
     fn run(self, c: &mut Console<'_>) -> ForgeResult<()> {
-        super::schema(c, self.version.as_deref(), self.list, self.summary)
+        super::schema(
+            c,
+            self.version.as_deref(),
+            self.list,
+            self.summary.as_ref().map(Option::as_deref),
+        )
     }
 }
 
@@ -875,12 +887,14 @@ mod tests {
             })
         }
 
+        /// Seven hex digits or more: `git rev-parse --short=7` lengthens a
+        /// commit whose first seven are shared with another object
         fn is_a_commit(commit: &str) -> bool {
-            commit.len() == 7 && commit.chars().all(|c| c.is_ascii_hexdigit())
+            commit.len() >= 7 && commit.chars().all(|c| c.is_ascii_hexdigit())
         }
 
         #[test]
-        fn a_stamp_is_a_seven_digit_commit_with_or_without_modified() {
+        fn a_stamp_is_a_commit_of_seven_digits_or_more_with_or_without_modified() {
             assert_eq!(stamp("forge 1.0.0", "forge 1.0.0"), None);
             assert_eq!(
                 stamp("forge 1.0.0 (a8ec1db)", "forge 1.0.0"),
@@ -889,6 +903,7 @@ mod tests {
             let modified = stamp("forge 1.0.0 (a8ec1db, modified)", "forge 1.0.0");
             assert_eq!(modified, Some("a8ec1db"));
             assert!(is_a_commit("a8ec1db"));
+            assert!(is_a_commit("baf7201b"));
             assert!(!is_a_commit("a8ec1d"));
             assert!(!is_a_commit("a8ec1dz"));
         }

@@ -4,6 +4,8 @@
 
 **Implemented** - v8.5.0
 
+> **Note (2026-12-08):** Since 10.0.0-rc.44, `switch` and `compound` are refused when a model is read. They took too few inputs to be valued: a compound printed 8.85M where 3.66M bounds any reading (E-REAL-OPTIONS-COMPOUND-WRONG). Defer, expand, contract and abandon are as below. The inputs the two need are roadmap F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS ([09](09-ANALYSIS-ENGINES.md)).
+
 ## Context
 
 Traditional NPV assumes:

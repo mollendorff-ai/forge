@@ -291,9 +291,10 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
     for arg in &args[1..] {
         let val = evaluate(arg, ctx)?;
         match val {
+            // A logical value of a range is no flow (`range.rs`)
             Value::Array(arr) => {
                 for v in arr.iter() {
-                    if let Some(n) = v.as_number() {
+                    if let Some(n) = super::range::range_number(v) {
                         npv += n / (1.0 + rate).powi(period);
                         period += 1;
                     }
@@ -302,6 +303,15 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
             Value::Number(n) => {
                 npv += n / (1.0 + rate).powi(period);
                 period += 1;
+            },
+            // TRUE and "700" typed into the list are flows of their own:
+            // dropping one moves every later flow a period earlier
+            // (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
+            other if super::typed::is_typed(arg, ctx) => {
+                if let Some(n) = super::typed::typed_number(&other) {
+                    npv += n / (1.0 + rate).powi(period);
+                    period += 1;
+                }
             },
             _ => {},
         }
@@ -325,7 +335,13 @@ fn eval_irr(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
             let guess = evaluate(guess, ctx)?
                 .as_cell_number()
                 .ok_or_else(|| EvalError::new("IRR guess must be a number"))?;
-            (flows.iter().filter_map(Value::as_number).collect(), guess)
+            (
+                flows
+                    .iter()
+                    .filter_map(super::range::range_number)
+                    .collect(),
+                guess,
+            )
         },
         _ => (collect_numeric_values(args, ctx)?, 0.1),
     };

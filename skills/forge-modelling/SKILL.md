@@ -33,9 +33,9 @@ With no shell and no tools, write the YAML all the same, say that you could not 
 First find each of these in the question. Each one left out of the model gives a wrong answer, not a shorter one:
 
 - **An input given as a range or as chances** ("between 20% and 50%, most likely 28%", "worth nothing 60% of the time"): an `MC.` distribution, and `forge simulate`. Never hold it at its likely value. Answer with the plan and how often it comes out well ("in 66 futures of 100").
-- **A rival who answers your move** (match a price cut, or start a price war): a game, and `forge game`. Model both sides, not yours alone.
+- **A rival who answers your move** (match a price cut, or start a price war): a game, and `forge game`. Model both sides, not yours alone. When a payoff rests on a range (how many customers switch), the game takes it at plan (`forge game --plan`); then find where the best reply changes (`forge break-even --plan` on what the move adds) and its chance (`forge simulate`). Never stop at the plan's equilibrium.
 - **A choice, then chance, then another choice** (refuse, perhaps a better offer, then trial): a decision tree, and `forge decision-tree`. The chance at which the choice changes is `--vary node.branch`.
-- **How many to break even, with uncertain inputs**: `forge break-even` at the plan, then `forge simulate --seek` for the level that comes out well most of the time (nine seasons in ten).
+- **How many to break even** (sales a day, grooms a month), certain or not: `forge break-even`, never your own arithmetic; with uncertain inputs, `forge break-even --plan` at the plan, then `forge simulate --seek` for the level that comes out well most of the time (nine seasons in ten).
 
 If the question has any of them, read [references/yaml.md](references/yaml.md) now, before writing: a short model of each kind, the command that answers it, and the example closest to the question. With the MCP server and not this skill, `forge_examples` with `name: "reference"` serves the same page. Copy that model and change its numbers, rather than guess at the format. Otherwise start from `forge examples starter`, which prints a first model with comments. A model has two kinds of group, and each writes a formula its own way:
 
@@ -63,6 +63,7 @@ year:
 - **A table** (`products`): columns of the same length, one row per item. A column formula is a bare string, `"=price * units_per_month"`, calculated row by row from the table's own columns.
 - A scalar reduces a column by naming its table: `=SUM(products.revenue)`. Write full names (`inputs.monthly_costs`); a key of the formula's own group works too.
 - Names may be Unicode (`hypothèses.coût_unitaire`). `forge functions` lists the functions (Excel's names: `SUM`, `IF`, `NPV`, `PMT`, ...).
+- **Label each number you make up**, one the question did not give: `monthly_costs: {value: 3000, source: "a guess: rent 2,000, power 1,000", validation_status: ESTIMATED}`. And end a model you wrote with an `expect:` of the results you checked by hand (step 5): `expect:`, then `year.profit: 69600` under it, which needs `_forge_version: "5.6.0"`. `forge audit` lists the inputs with no `source:`, and says when a file has no `expect:`.
 
 ## 3. Calculate, then validate
 
@@ -174,6 +175,7 @@ A link names a model's result, at plan or in a scenario. It cannot name yet what
 - **A table's column is set with a list**, one value for each row (step 4); edit does not add or remove rows.
 - **`forge calculate` rewrites the file.** Use `--dry-run` to look first; the `.bak` holds the file as it was.
 - **A model with `MC.` distributions** (`MC.Normal(100, 10)`) is for `forge simulate`: `forge calculate` refuses it, and `forge calculate --plan` calculates it at its plan and writes nothing: such a file keeps no results, as its results are a simulation's. `forge validate` checks it at its plan, each uncertain input at its `value:`, without asking for stored results.
+- **One case of an uncertain input** (the chain opens, the worst weather) is a scenario that sets it, `scenarios: {chain: {scalars: {inputs.chain_opens: 1}}}`, run with `forge calculate model.yaml --plan --scenario chain`. `forge edit --set` refuses an `MC.` input: it is a formula, not a number.
 - **Paths after `install.sh --examples`** are under `forge-examples/` (`forge-examples/bagel/bagel.yaml`), not `examples/`.
 - **A choice between options** (which to do, and what it is worth to know first) is a `decision:` section, model format 5.7.0: `maximize:` or `minimize:` a scalar, and two to twenty `options:` that each set inputs in `scalars:`. `forge simulate` then prints each option's mean, the best, the EVPI and what each uncertain input is worth (`examples/questions/mortgage_or_tfsa_decision.yaml`).
 - **A chance at which a choice changes** (at what chance of winning refusing pays) is `forge decision-tree model.yaml --vary node.branch` on the tree itself, one command: `settlement.yaml --vary verdict.win` gives 65.38%. Do not write the tree again as scalars for `forge goal-seek`; that has given 68%. With the MCP tools it is `forge_decision_tree` with `vary`.

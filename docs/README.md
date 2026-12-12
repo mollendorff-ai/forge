@@ -23,6 +23,7 @@ Lessons, read in order, on one model: Bagel Lune, a made-up bagel shop.
 - [4. What if](guide/04-what-if.md): scenarios, break-even, goal seek, the tornado
 - [5. How likely](guide/05-how-likely.md): uncertain inputs and `forge simulate`
 - [6. What will they do](guide/06-what-will-they-do.md): a price war, as a game
+- [From a workbook to a model and back](guide/excel.md): `forge import`, `forge export`, what Excel cannot hold
 - [Forge Studio, a tour](guide/studio.md): the browser app, with pictures
 - [What Forge finds surprising](guide/insights.md): `forge insights`, each finding with its command
 - [Forge with an AI](guide/ai.md): a chat that runs commands, the MCP server in a client, rules for an agent

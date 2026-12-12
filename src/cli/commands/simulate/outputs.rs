@@ -4,6 +4,61 @@
 
 use crate::error::{ForgeError, ForgeResult};
 
+/// A simulation that would draw nothing, or report nothing, is refused,
+/// saying what to add (E-SIMULATE-NOTHING-TO-REPORT): it used to run 10,000
+/// times and print "Simulation complete" over no figures. A model with a
+/// `decision:` section being decided reports that, so it needs no output,
+/// and compares its options even with nothing uncertain. Whether anything is
+/// uncertain is asked of the model as written (`as_read`), before a scenario
+/// that may fix its uncertain inputs.
+///
+/// # Errors
+///
+/// Returns an error when no input is drawn from a distribution, or when
+/// nothing is reported.
+pub(super) fn something_to_simulate(
+    config: &crate::monte_carlo::MonteCarloConfig,
+    (model, as_read): (&crate::types::ParsedModel, &crate::types::ParsedModel),
+    deciding: bool,
+) -> ForgeResult<()> {
+    // A distribution that cannot be read is said where it is drawn
+    let drawn = crate::monte_carlo::uncertain::uncertain_inputs(as_read);
+    if !deciding && drawn.is_ok_and(|u| u.is_empty()) {
+        return Err(ForgeError::Validation(
+            "Nothing to simulate: no input of the model is drawn from a distribution, so every \
+             run would give the same figures. Write an uncertain input as one, as in \
+             price: {value: 4, formula: \"=MC.Triangular(3.5, 4, 5)\"}"
+                .to_string(),
+        ));
+    }
+    if config.outputs.is_empty() && !deciding {
+        let ends = crate::core::ArrayCalculator::new(model.clone()).graph_ends();
+        return Err(ForgeError::Validation(nothing_to_report(&ends)));
+    }
+    Ok(())
+}
+
+/// What a simulation with no output says: the section to add, with the
+/// formulas nothing else reads (the model's results) to choose from.
+fn nothing_to_report(ends: &[String]) -> String {
+    let first = ends
+        .first()
+        .map_or("<a formula of the model>", String::as_str);
+    let said = format!(
+        "Nothing to report: monte_carlo: names no output. Name one under it, as in\n  \
+         monte_carlo:\n    outputs:\n      - variable: {first}"
+    );
+    match ends.len() {
+        0 => said,
+        n if n <= 8 => format!("{said}\nnaming a result of the model: {}", ends.join(", ")),
+        n => format!(
+            "{said}\nnaming a result of the model: {}, and {} more",
+            ends[..8].join(", "),
+            n - 8
+        ),
+    }
+}
+
 /// The outputs as simulated: a table column (`months.profit`) becomes one
 /// output per row (`months.profit (row 1)`, ...), and each output learns
 /// from the model whether its highest results are the worst (`better: lower`).
@@ -129,6 +184,63 @@ mod tests {
         path
     }
 
+    /// The investigator's two cases of 2026-12-07 (E-SIMULATE-NOTHING-TO-REPORT):
+    /// a model with no MC. input and one with no output each printed
+    /// "Simulation complete" after 10,000 runs, over nothing.
+    #[test]
+    fn a_model_with_nothing_to_draw_or_nothing_to_report_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let refused = |name: &str, text: &str| {
+            let path = write(dir.path(), name, text);
+            simulate_core(&path, SimulateOptions::default())
+                .map(|_| ())
+                .unwrap_err()
+                .to_string()
+        };
+        let fixed = "_forge_version: \"5.1.0\"\nprice: 4\nunits: 100\nprofit:\n  formula: \"=price * units\"\nmonte_carlo:\n  outputs:\n    - variable: profit\n";
+        assert_eq!(
+            refused("fixed.yaml", fixed),
+            "Validation error: Nothing to simulate: no input of the model is drawn from a distribution, so every run would give the same figures. Write an uncertain input as one, as in price: {value: 4, formula: \"=MC.Triangular(3.5, 4, 5)\"}"
+        );
+        // A scenario does not excuse a model with nothing uncertain as written
+        let path = write(
+            dir.path(),
+            "scenario.yaml",
+            &format!("{fixed}scenarios:\n  dear:\n    price: 5\n"),
+        );
+        let options = SimulateOptions {
+            scenario: Some("dear"),
+            ..SimulateOptions::default()
+        };
+        let said = simulate_core(&path, options)
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        assert!(
+            said.starts_with("Validation error: Nothing to simulate:"),
+            "{said}"
+        );
+        let silent = "_forge_version: \"5.1.0\"\nprice:\n  formula: \"=MC.Triangular(3.5, 4, 5)\"\nunits: 100\nrevenue:\n  formula: \"=price * units\"\nprofit:\n  formula: \"=revenue - 300\"\n";
+        assert_eq!(
+            refused("silent.yaml", silent),
+            "Validation error: Nothing to report: monte_carlo: names no output. Name one under it, as in\n  monte_carlo:\n    outputs:\n      - variable: profit\nnaming a result of the model: profit"
+        );
+    }
+
+    /// With no formula the section is all it can show; past eight results
+    /// the rest are counted
+    #[test]
+    fn the_results_to_choose_from_are_listed_up_to_eight() {
+        assert_eq!(
+            super::nothing_to_report(&[]),
+            "Nothing to report: monte_carlo: names no output. Name one under it, as in\n  monte_carlo:\n    outputs:\n      - variable: <a formula of the model>"
+        );
+        let ends: Vec<String> = (1..=10).map(|i| format!("r{i}")).collect();
+        assert!(super::nothing_to_report(&ends).ends_with(
+            "\nnaming a result of the model: r1, r2, r3, r4, r5, r6, r7, r8, and 2 more"
+        ));
+    }
+
     /// The README's uncertain month (`examples/bagel/bagel_mini_simulate.yaml`),
     /// worked out without Forge. Its profit is linear in the dozens a day `d`:
     /// 403.2 d - 26,174 (a margin of 16 - 2.56 on 30 days, staff of 680.80 a
@@ -220,5 +332,36 @@ monte_carlo:
         for (y, u) in result.outputs["t.y (row 2)"].samples.iter().zip(draws) {
             assert!((y - 3.0 * u).abs() < 1e-12, "{y} at {u}");
         }
+    }
+
+    /// The R comparison's spec `exponential_slow`
+    /// (`validation/r/tests/analytics/monte_carlo.yaml`): R's `rexp(n, 0.1)`
+    /// has mean and sd 1/rate = 10 and median ln(2)/rate = 6.93, its 5th
+    /// and 95th percentiles 0.51 and 29.96 (`qexp`), each within the spec's
+    /// tolerance: 2% for the mean, 10% for the sd, 5% for a percentile
+    /// (ADR-091)
+    #[test]
+    fn an_exponential_input_is_simulated_as_r_draws_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "wait.yaml",
+            "_forge_version: \"5.1.0\"\nwait:\n  formula: \"=MC.Exponential(10)\"\ndays:\n  formula: \"=wait * 1\"\nmonte_carlo:\n  iterations: 10000\n  seed: 42\n  outputs:\n    - variable: days\n",
+        );
+        let result = simulate_core(&path, SimulateOptions::default()).unwrap();
+        let stats = &result.outputs["days"].statistics;
+        let near = |got: f64, r: f64, tolerance: f64| (got - r).abs() <= tolerance * r;
+        assert!(near(stats.mean, 10.0, 0.02), "mean {}", stats.mean);
+        assert!(near(stats.std_dev, 10.0, 0.10), "sd {}", stats.std_dev);
+        for (p, r) in [(5, 0.51), (50, 6.93), (95, 29.96)] {
+            let got = stats.percentiles[&p];
+            assert!(near(got, r, 0.05), "P{p} {got}");
+        }
+        // Its plan figure is its mean, 10
+        let plan = &result.plan_inputs["wait"];
+        assert_eq!(
+            (plan.value.to_bits(), plan.from),
+            (10.0_f64.to_bits(), "mean")
+        );
     }
 }

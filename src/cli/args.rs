@@ -8,16 +8,16 @@ pub use options::*;
 
 #[derive(Parser)]
 #[command(name = "forge")]
-#[command(about = "Git-native financial modeling in YAML. 204 functions. Release candidate.")]
+#[command(about = "Git-native financial modeling in YAML. 205 functions. Release candidate.")]
 #[command(long_about = "Forge - Git-native financial modeling
-204 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
+205 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
 
 COMMANDS:
   calculate     - Execute formulas, update values
   edit          - Change values and formulas, comments kept
   validate      - Check model integrity
   audit         - Trace formula dependencies
-  functions     - List all 204 supported functions
+  functions     - List all 205 supported functions
   templates     - Blocks forge edit --insert adds: a game, a tournament
   schema        - Display JSON schema for model validation
   examples      - Show runnable YAML examples
@@ -33,6 +33,7 @@ COMMANDS:
   sensitivity   - One/two-variable data tables
   goal-seek     - Find input for target output
   break-even    - Find zero-crossing point
+  elasticity    - Rank inputs by % moved in an output per 1%
   variance      - Budget vs actual analysis
   compare       - Multi-scenario comparison
   report        - Scalars side by side, from a calculated file
@@ -131,7 +132,7 @@ A WRITE-UP (a .md file, ADR-085): each number is a link to the result it is,
     // Its help is EditArgs' own: a doc comment here would replace it
     Edit(crate::cli::commands::EditArgs),
 
-    /// Show audit trail for a specific variable
+    /// Show audit trail for a specific variable, and the inputs with no source
     Audit(AuditArgs),
 
     #[command(
@@ -435,7 +436,8 @@ A name can be written without its group (price for assumptions.price)
 when only one scalar has it.
 
 OPTIONS:
-  --min, --max: Override automatic bounds for the search
+  --min, --max: Bounds the search keeps to (without them it starts near the
+  input and widens up to 1,000 times until the output crosses the target)
   --tolerance: How close the output must get to the target (default: 0.0001)")]
     /// Find input value to achieve target output
     GoalSeek(GoalSeekArgs),
@@ -457,6 +459,23 @@ EXAMPLES:
     /// Find break-even point (where output = 0)
     BreakEven(BreakEvenArgs),
 
+    #[command(
+        long_about = "Rank the inputs of a model by their elasticity: how many percent an output moves for 1% more of an input, at the values in the file.
+
+Elasticity has no unit, so inputs in dollars, units and rates share one scale. It needs no range for an input, as forge tornado does: it is the percent change of the output for a change of 1% of the input, calculated 1% either side, (Y(1.01 x) - Y(0.99 x)) / (0.02 Y). The inputs are the scalars with a value and no formula that the output reads, each ranked by the size of its elasticity, largest first. An input at 0, a date, or an output at 0 has none: its row says so and is listed last.
+
+--output-var names the output; --output is accepted too. A model with an uncertain input (MC.*) is calculated at plan with --plan, and refused without it.
+
+EXAMPLES:
+  forge elasticity model.yaml --output-var profit
+  -> Each input's elasticity of profit, ranked
+
+  forge elasticity model.yaml --output-var profit --format json
+  -> The same, as JSON"
+    )]
+    /// Rank the inputs by how much 1% of each moves an output
+    Elasticity(ElasticityArgs),
+
     #[command(long_about = "Run Monte Carlo simulation for probabilistic analysis.
 
 Uses probability distributions (MC.Normal, MC.Triangular, etc.) to model
@@ -468,6 +487,8 @@ DISTRIBUTIONS:
   MC.Uniform(min, max)          - Equal probability in range
   MC.PERT(min, mode, max)       - Smooth project estimates
   MC.Lognormal(mean, stdev)     - Non-negative values (prices, revenue)
+  MC.Exponential(mean)          - Waits and times between events (mean, not
+                                  R's rate: rexp(n, 0.1) is MC.Exponential(10))
   MC.Discrete({0, 0.3}, {0.9, 0.1}) - A few outcomes, each with its probability
 
 YAML CONFIGURATION:
@@ -609,7 +630,9 @@ OUTPUT:
   - Decision policy (what to do at each decision node)
   - Risk profile (best/worst case)
   - With --vary node.branch: the probability at which each choice changes
-    (the node's other branches share what is left)
+    (the node's other branches share what is left), what the decision is
+    worth there and what each choice is worth a step either side; two
+    choices worth the same over a range are one switch, with both ends
 
 EXAMPLES:
   forge decision-tree model.yaml              # Analyze tree
@@ -630,7 +653,10 @@ OPTION TYPES:
   expand   - Scale up if successful
   contract - Scale down if weak
   abandon  - Exit and recover salvage value
-  switch   - Change inputs/outputs
+
+switch and compound are refused: they need inputs a real option does not
+take yet (what is switched to; each stage's cost and date). Write such a
+choice as a decision tree.
 
 YAML CONFIGURATION:
   real_options:
@@ -713,7 +739,7 @@ YAML CONFIGURATION:
     seed: 12345
     data: [0.05, -0.02, 0.08, 0.03, -0.05, 0.12]
     statistic: mean  # or median, std, var, min, max, percentile
-    # percentile_value: 90  # with statistic: percentile
+    # percentile_value: 90  # with statistic: percentile, interpolated as PERCENTILE()
     method: bca      # the interval: percentile (default), basic or bca
 
 OUTPUT:
@@ -819,6 +845,8 @@ The versions are model formats (_forge_version), not Forge versions:
 
 EXAMPLES:
   forge schema                # List available versions
+  forge schema --summary      # Each section and its keys, about 2 KB
+  forge schema --summary games  # A section's keys and theirs: a game's forms
   forge schema v5.1           # Show the v5.1.0 schema
   forge schema v5.1 > s.json  # Pipe to file for IDE use")]
     /// Display JSON schema for model validation
@@ -935,10 +963,11 @@ CONFIGURATION:
     }
   }
 
-AVAILABLE TOOLS (24):
+AVAILABLE TOOLS (25):
   Core:      forge_validate, forge_calculate, forge_edit, forge_audit, forge_export,
              forge_import
-  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare
+  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare,
+             forge_elasticity
   Engines:   forge_simulate, forge_scenarios, forge_decision_tree, forge_real_options,
              forge_tornado, forge_bootstrap, forge_bayesian, forge_game,
              forge_insights
@@ -977,8 +1006,10 @@ Additional endpoints:
 Security:
   The API reads and writes the files that requests name, as your user.
   By default it listens on 127.0.0.1, rejects requests whose Host header
-  is not this machine, and does not allow browser requests from other
-  websites (no CORS). To listen on another address, set a token; requests
+  is not this machine, and refuses with 403 a request that a browser
+  sends from a page of another origin than its own (another site or
+  port, or a file opened in the browser) unless --cors-origin lists that
+  origin. To listen on another address, set a token; requests
   to /api/v1/* must then send 'Authorization: Bearer <token>'.
   --root DIR refuses any path outside DIR, as for forge mcp.
 
