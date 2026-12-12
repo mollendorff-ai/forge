@@ -999,7 +999,7 @@ mod tests {
     /// value's kind, and does a blank cell count as 0?). 19 and 23 are #N/A
     /// if only items of that kind take part (2 under Excel's full order of
     /// types); 33 is #N/A if a blank is skipped (2 if it counts as 0); 42, an
-    /// empty array from FILTER, is #CALC! as Excel gives it
+    /// empty array from FILTER, is #CALC! (Excel for iOS, 2026-12-12: answered, and Forge gives #N/A, a wrong answer held by E-EXCEL-ERRORS-FILTER-SORT-TYPES)
     #[test]
     fn blind_cases_awaiting_excel() {
         use crate::core::array_calculator::evaluator::tests as h;

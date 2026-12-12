@@ -102,8 +102,27 @@ ROUND_FINANCIAL = [
     (54, "=PMT(0.1,3,1000,0,2)", None, "-365.56", "finedge.py pmt_type_2"),
     (55, "=XIRR({0,-1000,1100},{44900,45000,45365})", None, "0.1", "finedge.py xirr_leading_zero"),
 ]
+# Round of E-XMATCH-LOGICAL-AS-NUMBER's blind cases (2026-12-12), asked about
+# the Lookup branch: (row, formula, Excel's answer, None until the maintainer
+# answers, Forge's, what asks it). Does a closest match (match_mode -1 or 1)
+# consider only the items of the lookup value's kind, or Excel's whole order
+# of types (numbers, text, FALSE, TRUE)? Rows 56 and 57 give #N/A on the first
+# reading and 2 on the second. Row 58 reads F3:F6, which hold 1, an empty
+# cell, 3 and an empty cell: #N/A if an empty cell is skipped, 2 if it counts
+# as 0; row 59 checks that the cells are empty and not "". Row 60, answered
+# 2026-12-12 in Excel for iOS as a one-cell array formula: an empty array
+# from FILTER is #CALC!.
+ROUND_CLOSEST = [
+    (56, '=XMATCH(10,{1,"z",TRUE},1)', None, "#N/A", "blind_cases_awaiting_excel, case 19"),
+    (57, '=XMATCH(FALSE,{1,"a",TRUE},-1)', None, "#N/A", "blind_cases_awaiting_excel, case 23"),
+    (58, "=XMATCH(0.5,$F$3:$F$6,-1)", None, "#N/A", "blind_cases_awaiting_excel, case 33"),
+    (59, "=ISBLANK($F$4)", "TRUE", "TRUE", "the check of row 58"),
+    (60, "=XMATCH(1,FILTER({1,2},{FALSE,FALSE}),-1)", "#CALC!", "#N/A", "blind_cases_awaiting_excel, case 42"),
+]
+# What F3:F6 hold for the rows that read them
+CELLS_F3_F6 = [1, None, 3, None]
 ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL,
-          "financial": ROUND_FINANCIAL}
+          "financial": ROUND_FINANCIAL, "closest": ROUND_CLOSEST}
 
 PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws."}
 
@@ -137,6 +156,11 @@ def write(path, cases):
             s.cell(r, c).alignment = Alignment(horizontal="center")
     for col, width in zip("ABCD", [4, 9, 9, 48]):
         s.column_dimensions[col].width = width
+    if any("$F$3" in formula for _, formula, _, _, _ in cases):
+        s["F2"] = "Cells F3 to F6 are read by the rows above; leave them as they are"
+        for r, value in enumerate(CELLS_F3_F6, 3):
+            if value is not None:
+                s.cell(r, 6, value)
     s.freeze_panes = "A3"
     wb.save(path)
 
