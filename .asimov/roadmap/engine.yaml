@@ -478,23 +478,7 @@ backlog:
     kind: "A question for the maintainer: a wrong answer or the tolerance as documented"
     why: "Found 2026-12-12 by a fresh agent's blind cases for E-SEEK-POLE-AND-ERROR-POINTS (case 10, blind::case_10_reciprocal_never_zero_without_bounds, failing; moved into this item's acceptance). y = 1 / (x - 5), input 3, goal-seek 0 without bounds answers x = 30,000, where y = 1/29,995 = 3.3e-5 is within the tolerance 1e-4 of 0; 1 / (x - 5) is 0 at no finite x (hand), and with --min 0 --max 10 Forge says No solution found. main answered the same. --help says the tolerance is how close the output must get to the target, so 30,000 is an answer by that rule; Excel's Goal Seek stops on a change below its own 0.001 the same way"
     how: "The maintainer decides: keep the tolerance as documented (then the blind case's figure is wrong, and it is changed with the maintainer's word), or refuse a point within the tolerance that no pair of points straddles when the output still falls towards the target past it"
-    acceptance: |
-      The blind case below, moved here word for word from src/cli/commands/analysis/root/look.rs (mod tests, mod blind, whose `found` helper it uses) on the maintainer's word of 2026-12-12, is put back in that module with the fix and passes; it is not changed:
-
-        /// Case 10 without bounds: 1/(x - 5) is never 0 for any finite x
-        /// (hand), so the answer is a refusal, as with --min 0 --max 10.
-        /// Forge answers 30,000, where 1/29,995 = 3.3e-5 is within the
-        /// tolerance 1e-4 of 0 (main did the same): a question for the
-        /// maintainer, written in the pull request
-        #[test]
-        fn case_10_reciprocal_never_zero_without_bounds() {
-            let got = found("3", "=1 / (x - 5)", 0.0, (None, None));
-            assert!(
-                got.as_ref()
-                    .is_err_and(|e| e.starts_with("Validation error: No solution found")),
-                "{got:?}"
-            );
-        }
+    acceptance: "The blind case below, moved here word for word from src/cli/commands/analysis/root/look.rs (mod tests, mod blind, whose `found` helper it uses) on the maintainer's word of 2026-12-12, is put back in that module with the fix and passes; it is not changed:\n\n  /// Case 10 without bounds: 1/(x - 5) is never 0 for any finite x\n  /// (hand), so the answer is a refusal, as with --min 0 --max 10.\n  /// Forge answers 30,000, where 1/29,995 = 3.3e-5 is within the\n  /// tolerance 1e-4 of 0 (main did the same): a question for the\n  /// maintainer, written in the pull request\n  #[test]\n  fn case_10_reciprocal_never_zero_without_bounds() {\n      let got = found(\"3\", \"=1 / (x - 5)\", 0.0, (None, None));\n      assert!(\n          got.as_ref()\n              .is_err_and(|e| e.starts_with(\"Validation error: No solution found\")),\n          \"{got:?}\"\n      );\n  }"
     model: "Opus 5.5, medium: a rule of the root finder, after a decision"
   - id: E-MODE-TYPED-TEXT
     title: "MODE and MODE.SNGL read a typed value as the other aggregates do: numeric text and TRUE count, other text is #VALUE!"
