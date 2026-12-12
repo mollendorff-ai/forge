@@ -339,14 +339,32 @@ mod tests {
         let ran = crate::guide::check_commands(YAML_REFERENCE, &doc, &mut run, &path);
         assert!(ran.is_ok(), "{ran:?}");
         let (checked, _) = ran.unwrap_or_default();
-        assert_eq!(checked.written, 6);
-        assert_eq!(checked.commands, 7);
-        assert!(checked.lines >= 18, "{checked:?}");
+        assert_eq!(checked.written, 8);
+        assert_eq!(checked.commands, 12);
+        assert!(checked.lines >= 23, "{checked:?}");
     }
 
     #[test]
     fn the_skill_sends_an_agent_to_the_yaml_reference() {
         assert!(crate::read(SKILL).contains("(references/yaml.md)"));
+    }
+
+    /// The 2 KB summary does not show a tournament's keys, so the pages for
+    /// an agent send one writing a game to the section's own view, which
+    /// does (M-SCHEMA-SUMMARY-SECTION)
+    #[test]
+    fn the_pages_for_an_agent_send_a_game_to_its_sections_keys() {
+        assert!(
+            crate::read(YAML_REFERENCE).contains("Before a game, `forge schema --summary games`")
+        );
+        assert!(crate::read("docs/guide/ai.md").contains("`forge schema --summary games`"));
+        assert!(crate::read("docs/MCP.md").contains("| `section` | string | no |"));
+        let games = crate::forge(&["schema", "--summary", "games"]).printed();
+        for key in ["tournament", "generations", "payoffs"] {
+            assert!(games.contains(key), "{key}: {games}");
+        }
+        let summary = crate::forge(&["schema", "--summary"]).printed();
+        assert!(!summary.contains("generations"), "{summary}");
     }
 
     /// Haiku 5.5 loaded the skill in two or three runs of five and went to
@@ -466,6 +484,83 @@ mod tests {
         assert!(help.contains("other branches share what is left"), "{help}");
     }
 
+    /// The test-market question of `fresh-questions` (F3) as a tree: a test
+    /// of accuracy `a` and `b`, the chances after it by the reference's
+    /// Bayes' rule, and the test free.
+    fn test_market(a: f64, b: f64) -> String {
+        let p: f64 = 0.5;
+        let good = p.mul_add(a, (1.0 - p) * (1.0 - b));
+        let after_good = p * a / good;
+        let after_bad = p * (1.0 - a) / (1.0 - good);
+        let market = |chance: f64| {
+            format!(
+                "      branches:\n        success: {{probability: {chance}, value: 3000000}}\n        failure: {{probability: {}, value: -2000000}}\n",
+                1.0 - chance
+            )
+        };
+        format!(
+            "_forge_version: \"5.1.0\"\ndecision_tree:\n  name: Test first or launch now\n  root:\n    type: decision\n    name: Now\n    branches:\n      launch_now: {{next: market_now}}\n      test_first: {{cost: 0, next: test}}\n      drop: {{value: 0}}\n  nodes:\n    market_now:\n      type: chance\n{}    test:\n      type: chance\n      branches:\n        good: {{probability: {good}, next: after_good}}\n        bad: {{probability: {}, next: after_bad}}\n    after_good:\n      type: decision\n      branches:\n        launch: {{next: market_good}}\n        drop: {{value: 0}}\n    after_bad:\n      type: decision\n      branches:\n        launch: {{next: market_bad}}\n        drop: {{value: 0}}\n    market_good:\n      type: chance\n{}    market_bad:\n      type: chance\n{}",
+            market(p),
+            1.0 - good,
+            market(after_good),
+            market(after_bad)
+        )
+    }
+
+    /// Haiku 5.5 gave the test market's worth as 1,000,000, what knowing for
+    /// certain is worth, in every run (M-TEST-WORTH-NOT-PERFECT): the
+    /// reference tells the two apart, and its way gives 600,000 and
+    /// 1,000,000 on that question. Asked what the test is worth at most, two
+    /// runs of three answered with the ceiling or with the gain net of the
+    /// test's cost (M-TEST-WORTH-AT-MOST): both texts say which figure
+    /// answers it.
+    #[test]
+    fn the_yaml_reference_tells_a_tests_worth_from_knowing_for_certain() {
+        let doc = crate::read(YAML_REFERENCE);
+        assert!(doc.contains("| What a test, survey or pilot that can be wrong is worth |"));
+        let section = doc
+            .split("### A test that can be wrong")
+            .nth(1)
+            .and_then(|rest| rest.split("\n## ").next())
+            .unwrap_or_default();
+        for said in [
+            "Bayes' rule, never the accuracy itself",
+            "`p·a + (1−p)·(1−b)`",
+            "`p·a / (p·a + (1−p)·(1−b))`",
+            "`p·(1−a) / (p·(1−a) + (1−p)·b)`",
+            "the value of its branch with the test's `cost:` set to 0, less the best branch without the test",
+            "the most any test could be worth",
+            "Asked what a test is worth at most, answer with that difference, the first figure of the answer",
+            "its cost is not taken off it",
+            "a ceiling for any test: say it after, if at all, never as the answer",
+        ] {
+            assert!(section.contains(said), "{said}");
+        }
+        let served = crate::forge(&["examples", "decision-tree"]).printed();
+        for said in [
+            "A test that can be wrong is a chance node",
+            "Bayes' rule, never",
+            "p*a / g, and\n# after a bad result p*(1-a) / (1-g)",
+            "with the test's cost: 0, less the best branch without it",
+            "not this test's worth",
+            "Asked what a test is worth at most, answer with that difference, first",
+            "its cost is not taken off it",
+            "never as the answer",
+        ] {
+            assert!(served.contains(said), "{said}");
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (file, a, b, worth) in [
+            ("imperfect.yaml", 0.8, 0.9, "$1,100,000.00"),
+            ("certain.yaml", 1.0, 1.0, "$1,500,000.00"),
+        ] {
+            std::fs::write(dir.path().join(file), test_market(a, b)).expect("a model");
+            let out = crate::forge_in(dir.path(), &["decision-tree", file]).printed();
+            assert!(out.contains(&format!("test_first {worth}")), "{out}");
+            assert!(out.contains("launch_now $500,000.00"), "{out}");
+        }
+    }
+
     /// `MC.Lognormal` takes the value's own mean and standard deviation, and
     /// R's `rlnorm` and Excel's `LOGNORM.INV` the logarithm's: the pages'
     /// conversion is the formulas they give, and Forge draws what they say
@@ -485,12 +580,15 @@ mod tests {
             format!("{from_median:.2} {:.2}", from_median * v),
             "111.80 55.90"
         );
-        for page in [YAML_REFERENCE, "docs/FUNCTIONS.md"] {
+        // docs/FUNCTIONS.md is written by CI from `forge functions --json`, so
+        // the conversion is in docs/FEATURES.md, beside the distributions
+        for page in [YAML_REFERENCE, "docs/FEATURES.md"] {
             let doc = crate::read(page);
             assert!(doc.contains("`MC.Lognormal(111.1, 55.24)`"), "{page}");
             assert!(doc.contains("logarithm"), "{page}");
         }
-        assert!(crate::read("docs/FUNCTIONS.md").contains("`MC.Lognormal(111.8, 55.9)`"));
+        assert!(crate::read("docs/FEATURES.md").contains("`MC.Lognormal(111.8, 55.9)`"));
+        assert!(crate::read("docs/FUNCTIONS.md").contains("not its logarithm"));
         for page in [
             "docs/FEATURES.md",
             "docs/FPA-PREDICTION-METHODS.md",
@@ -515,6 +613,281 @@ mod tests {
         let out = crate::forge_in(dir.path(), &["simulate", "price.yaml"]).printed();
         assert!(out.contains("Mean:      111.10"), "{out}");
         assert!(out.contains("Median:    99.48"), "{out}");
+    }
+
+    /// The reference's `--vary` block shows each switch's worth and the
+    /// choices a step either side, and the text says what they and a tie
+    /// region tell (M-TREE-VARY-VALUES): refuse is 39,920 at 62.40% and
+    /// 40,080 at 62.60%: (40,080 - 39,920) / 2 = 80 for each 0.1 point.
+    #[test]
+    fn the_yaml_reference_says_what_a_switchs_values_and_a_tie_tell() {
+        let doc = crate::read(YAML_REFERENCE);
+        // The $80 from the block's own lines, which the reference's check runs
+        let refuse_at = |at: &str| {
+            doc.lines()
+                .find(|l| l.trim_start().starts_with(&format!("at {at}%:")))
+                .and_then(|l| l.rsplit('$').next())
+                .and_then(|v| v.replace(',', "").parse::<f64>().ok())
+        };
+        let (below, above) = (refuse_at("62.40"), refuse_at("62.60"));
+        let gain = (above.unwrap_or_default() - below.unwrap_or_default()) / 2.0;
+        assert_eq!(gain.to_bits(), 80.0_f64.to_bits(), "{below:?} {above:?}");
+        for said in [
+            "the two lines under it give each choice a step either side",
+            "refusing gains $80 on accepting for each 0.1 point of chance past 62.50%",
+            "\"early\" or \"late\" (worth the same) up to 50.00%",
+            "in between either is right",
+        ] {
+            assert!(doc.contains(said), "references/yaml.md says {said}");
+        }
+    }
+
+    /// A Sonnet 5.5 agent set a chance input with `forge edit --set`, was
+    /// refused without seeing it, and worked the case and the break-even out
+    /// by hand (M-SKILL-ONE-CASE-OF-AN-UNCERTAIN-INPUT). The skill says a case
+    /// is a scenario with `--plan`, and a break-even is `forge break-even`,
+    /// and both do what it says. By hand: 250 grooms at 50 a month for 12
+    /// months, less 100,000, is 50,000; with the chain taking a fifth of the
+    /// revenue, 120,000 - 100,000 = 20,000; the break-even is 100,000 / 600 =
+    /// 166.67 grooms a month.
+    #[test]
+    fn one_case_of_an_uncertain_input_is_a_scenario_at_plan() {
+        let skill = crate::read(SKILL);
+        for said in [
+            "`forge break-even`, never your own arithmetic",
+            "`forge calculate model.yaml --plan --scenario chain`",
+            "`forge edit --set` refuses an `MC.` input",
+        ] {
+            assert!(skill.contains(said), "SKILL.md says {said}");
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        std::fs::write(
+            dir.path().join("salon.yaml"),
+            "_forge_version: \"5.1.0\"\ninputs:\n  grooms: 250\n  price: 50\n  chain_opens: {formula: \"=MC.Discrete({0, 1}, {0.75, 0.25})\", value: 0}\nyear:\n  profit: {formula: \"=12 * inputs.grooms * inputs.price * (1 - 0.2 * inputs.chain_opens) - 100000\"}\nscenarios:\n  chain:\n    scalars:\n      inputs.chain_opens: 1\n",
+        )
+        .expect("a model");
+        let set = crate::forge_in(
+            dir.path(),
+            &["edit", "salon.yaml", "--set", "inputs.chain_opens=1"],
+        );
+        assert_ne!(set.code, Some(0), "{}", set.out);
+        assert!(set.err.contains("it is a formula"), "{}", set.err);
+        let plan = crate::forge_in(dir.path(), &["calculate", "salon.yaml", "--plan"]).printed();
+        assert!(plan.contains("year.profit = 50000"), "{plan}");
+        let chain = crate::forge_in(
+            dir.path(),
+            &["calculate", "salon.yaml", "--plan", "--scenario", "chain"],
+        )
+        .printed();
+        assert!(chain.contains("year.profit = 20000"), "{chain}");
+        let even = crate::forge_in(
+            dir.path(),
+            &[
+                "break-even",
+                "salon.yaml",
+                "--plan",
+                "--output",
+                "year.profit",
+                "--vary",
+                "inputs.grooms",
+            ],
+        )
+        .printed();
+        assert!(even.contains("166.67"), "{even}");
+    }
+
+    /// `forge audit` lists the inputs with no `source:` and says when a file
+    /// has no `expect:` (F-AUDIT-ASSUMPTIONS). The skill tells an agent to
+    /// label each number it makes up and to pin what it checked
+    /// (M-SKILL-LABEL-INVENTED-INPUTS): its shop, written as the skill says,
+    /// leaves the audit with nothing to list and passes its own `expect:`.
+    #[test]
+    fn the_skills_labelled_input_and_expect_leave_the_audit_nothing_to_list() {
+        let skill = crate::read(SKILL);
+        let labelled = "monthly_costs: {value: 3000, source: \"a guess: rent 2,000, power 1,000\", validation_status: ESTIMATED}";
+        for said in [
+            labelled,
+            "`year.profit: 69600`",
+            "`_forge_version: \"5.6.0\"`",
+            "`forge audit` lists the inputs with no `source:`",
+        ] {
+            assert!(skill.contains(said), "SKILL.md says {said}");
+        }
+        let shop = written_model(&skill, "shop.yaml").expect("the skill writes shop.yaml");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        std::fs::write(dir.path().join("shop.yaml"), &shop).expect("a model");
+        let bare = crate::forge_in(dir.path(), &["audit", "shop.yaml", "year.profit"]).printed();
+        assert!(
+            bare.contains("Inputs with no source: inputs.monthly_costs (1 of 1)"),
+            "{bare}"
+        );
+        assert!(bare.contains("No expect: in this file"), "{bare}");
+        // By hand: (20 × 200 + 40 × 120) × 12 − 3,000 × 12 = 105,600 − 36,000 = 69,600
+        let labelled_shop = shop
+            .replace("\"5.1.0\"", "\"5.6.0\"")
+            .replace("monthly_costs: 3000", labelled)
+            + "\nexpect:\n  year.profit: 69600\n";
+        std::fs::write(dir.path().join("labelled.yaml"), labelled_shop).expect("a model");
+        let _ = crate::forge_in(dir.path(), &["calculate", "labelled.yaml"]).printed();
+        let checked = crate::forge_in(dir.path(), &["validate", "labelled.yaml"]).printed();
+        assert!(checked.contains("1 expected results match"), "{checked}");
+        let audit =
+            crate::forge_in(dir.path(), &["audit", "labelled.yaml", "year.profit"]).printed();
+        assert!(!audit.contains("Inputs with no source"), "{audit}");
+        assert!(!audit.contains("No expect:"), "{audit}");
+    }
+
+    /// A Haiku 5.5 agent wrote a game's switchers as `MC.PERT`, was refused
+    /// by `forge_game` and held them at their likely value, so its answer had
+    /// no chance in it (M-SKILL-GAME-RANGE). The skill's rival bullet and the
+    /// reference say what to do, and the reference's model gives the figures
+    /// over MCP as its page shows them on the command line.
+    #[test]
+    fn a_rivals_reply_that_rests_on_a_range_gets_its_threshold_and_chance() {
+        let skill = crate::read(SKILL);
+        for said in [
+            "the game takes it at plan (`forge game --plan`)",
+            "`forge break-even --plan` on what the move adds",
+            "its chance (`forge simulate`)",
+            "Never stop at the plan's equilibrium",
+        ] {
+            assert!(skill.contains(said), "SKILL.md says {said}");
+        }
+        let doc = crate::read(YAML_REFERENCE);
+        let section = doc
+            .split("### A rival's reply that rests on a range")
+            .nth(1)
+            .unwrap_or_default();
+        assert!(section.contains("Do not hold the range at its likely value"));
+        assert!(section.contains("with `plan: true`"));
+        let (dir, path) = crate::guide::page_folder();
+        let model = written_model(section, "rivals_range.yaml").unwrap_or_default();
+        std::fs::write(dir.path().join("rivals_range.yaml"), &model).unwrap();
+        let mut s = Session::start(&path);
+        let file = json!({"file_path": "rivals_range.yaml"});
+        let refused = s.call("forge_game", &file);
+        assert!(refused.failed && refused.text.contains("plan: true"));
+        let game = answer(
+            &mut s,
+            "forge_game",
+            &json!({"file_path": "rivals_range.yaml", "plan": true}),
+        );
+        let payoff = game[0]["equilibria"][0]["players"]["us"]["payoff"]
+            .as_f64()
+            .unwrap_or_default();
+        assert_eq!(payoff.to_bits(), 8000.0_f64.to_bits());
+        let even = answer(
+            &mut s,
+            "forge_break_even",
+            &json!({"file_path": "rivals_range.yaml", "output": "month.cut_pays_alone",
+                    "vary": "market.switchers", "plan": true}),
+        );
+        let at = even["solution"].as_f64().unwrap_or_default();
+        assert!((at - 250.0).abs() < 1e-3, "{even}");
+        let simulated = answer(&mut s, "forge_simulate", &file);
+        let outputs = &simulated["monte_carlo_results"]["outputs"];
+        let chance = |name: &str| {
+            outputs[name]["thresholds"]["> 0"]
+                .as_f64()
+                .unwrap_or_default()
+        };
+        assert!((chance("month.cut_pays_alone") - 0.7188).abs() < 1e-4);
+        assert!((chance("month.cut_pays_answering") - 0.875).abs() < 1e-4);
+        assert!(section.contains("in 72 futures of 100; answering a cut pays in 88"));
+    }
+
+    /// A rival who answers next month is a tournament that goes on, and the
+    /// answer is the figure of each plan against the rival, not the ranking
+    /// (M-REFERENCE-REPEATED-GAME). The figures are worked out by hand: with
+    /// 10,000 both holding, 10,400 cutting first, 7,000 holding while the
+    /// rival cuts and 8,000 both cutting, holding for good against
+    /// `tit_for_tat` earns 10,000 a round, and cutting for good
+    /// `0.2 * 10,400 + 0.8 * 8,000 = 8,480` at a chance of 0.8 that the match
+    /// goes on; they are equal at `(10,400 - 10,000) / (10,400 - 8,000) = 1/6`.
+    #[test]
+    fn a_rival_who_answers_next_month_is_a_tournament_that_goes_on() {
+        let doc = crate::read(YAML_REFERENCE);
+        let section = doc
+            .split("### A rival who answers next month")
+            .nth(1)
+            .unwrap_or_default();
+        assert!(section.contains("`continuation:`"));
+        assert!(section.contains("It is not the ranking"));
+        assert!(section.contains("holding earns 10,000 a month (`match.hold.rival`)"));
+        assert!(section.contains("cutting for good 8,480 (`match.cut.rival`"));
+        let (dir, path) = crate::guide::page_folder();
+        let model = written_model(section, "rival_next_month.yaml").unwrap_or_default();
+        std::fs::write(dir.path().join("rival_next_month.yaml"), &model).unwrap();
+        let mut s = Session::start(&path);
+        let played = answer(
+            &mut s,
+            "forge_game",
+            &json!({"file_path": "rival_next_month.yaml"}),
+        );
+        let tournament = played
+            .as_array()
+            .and_then(|all| all.iter().find(|one| one["kind"] == "tournament"))
+            .cloned()
+            .unwrap_or_default();
+        let against = |plan: &str| {
+            tournament["matches"][plan]["rival"]
+                .as_f64()
+                .unwrap_or_default()
+        };
+        assert_eq!(against("hold").to_bits(), 10_000.0_f64.to_bits());
+        assert!((against("cut") - 8_480.0).abs() < 1e-6, "{tournament}");
+        let even = answer(
+            &mut s,
+            "forge_break_even",
+            &json!({"file_path": "rival_next_month.yaml", "output": "month.cut_for_good_gain",
+                    "vary": "market.stay", "min": 0, "max": 0.99}),
+        );
+        let at = even["solution"].as_f64().unwrap_or_default();
+        assert!((at - 1.0 / 6.0).abs() < 1e-4, "{even}");
+        assert!(section.contains("below a chance of 1/6 (0.1667) that it goes on"));
+    }
+
+    /// A session that wrote a game from `price_war.yaml` found the templates
+    /// only after its model was written, and met the dynamics' baseline with
+    /// no page saying a loss needs one (M-GAME-TEMPLATE-POINTERS): the
+    /// reference and the games lesson name both before their first game.
+    #[test]
+    fn the_game_pages_send_a_reader_to_a_template_first() {
+        let lesson = crate::read("docs/guide/06-what-will-they-do.md");
+        let reference = crate::read(YAML_REFERENCE);
+        let rival = reference
+            .split("## A rival's reply\n")
+            .nth(1)
+            .unwrap_or_default();
+        for (page, first_game) in [(lesson.as_str(), "## The game"), (rival, "games:")] {
+            let before = page.split(first_game).next().unwrap_or_default();
+            assert!(before.len() < page.len(), "{first_game}");
+            for said in [
+                "`forge templates`",
+                "`forge edit model.yaml --insert game_of_two=duel`",
+                "`chicken`",
+                "`public-goods`",
+                "`axelrod`",
+                "`hawk-dove`",
+            ] {
+                assert!(before.contains(said), "{said} before {first_game}");
+            }
+            assert!(page.contains("a baseline above 2 is enough"));
+        }
+        let listed = crate::forge(&["templates"]).printed();
+        for kind in ["game_of_two", "game_of_many", "tournament", "dynamics"] {
+            assert!(listed.contains(kind), "{kind}");
+        }
+        // The error the pages quote, on a population whose table has a loss
+        let (dir, path) = crate::guide::page_folder();
+        let model = "_forge_version: \"5.5.0\"\ngames:\n  street:\n    players: [us, them]\n    strategies: [hold, cut]\n    symmetric: true\n    payoffs:\n      hold: {hold: 10, cut: -2}\n      cut: {hold: 12, cut: 4}\n    dynamics:\n      start: {hold: 0.9, cut: 0.1}\n      generations: 20\n";
+        std::fs::write(dir.path().join("loss.yaml"), model).unwrap();
+        let refused = crate::forge_in(&path, &["game".to_string(), "loss.yaml".to_string()]);
+        assert!(
+            refused.err.contains("a baseline above 2 is enough"),
+            "{}",
+            refused.err
+        );
     }
 
     /// A Grok agent wrote `MC.Discrete([0, 50], [0.6, 0.4])` when the
@@ -570,6 +943,7 @@ mod tests {
                 "breakeven",
                 "monte-carlo",
                 "scenarios",
+                "decision-tree",
                 "decision-tree",
                 "chicken"
             ]

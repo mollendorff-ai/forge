@@ -9,7 +9,7 @@ The rules every model keeps (step 2 of the skill):
 - In a table every column has the same length, and a column formula is a bare `"=..."` calculated row by row.
 - Write full names, `group.name`. A scalar reduces a column by naming its table: `=SUM(months.cash)`.
 
-With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. Before a first model, `forge schema --summary` (`forge_schema` with `summary: true`) gives a format's sections and keys in about 2 KB; without it, the full JSON Schema. `forge_functions` gives the 204 functions.
+With the MCP tools, each command below is the tool of the same name (`forge decision-tree` is `forge_decision_tree`) with `file_path`, or `content` holding the YAML. Before a first model, `forge schema --summary` (`forge_schema` with `summary: true`) gives a format's sections and keys in about 2 KB; without it, the full JSON Schema. Before a game, `forge schema --summary games` (`section: "games"`) gives that section's keys and theirs, a tournament's and `dynamics` among them, or start from `forge templates`. `forge_functions` gives the 205 functions.
 
 ## Every part of the question
 
@@ -30,7 +30,8 @@ Find each of these in the question before you choose a row of the table below. A
 | How likely, what range, the plan against the average | [Uncertain inputs](#how-likely) | `forge simulate` | `monte-carlo` | [mortgage_or_tfsa.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa.yaml), [job_offer.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/job_offer.yaml) |
 | A few named futures, each with its odds | [Scenarios](#a-few-futures) | `forge scenarios` | `scenarios` | [scenarios.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/scenarios.yaml) |
 | Accept or refuse, choices made in turn | [A decision tree](#choices-made-in-turn) | `forge decision-tree` | `decision-tree` | [settlement.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/settlement.yaml) |
-| Which option, when the inputs are uncertain, and what knowing first is worth | [A decision](#which-option) | `forge simulate` | none | [mortgage_or_tfsa_decision.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa_decision.yaml) |
+| What a test, survey or pilot that can be wrong is worth | [A test in the tree](#a-test-that-can-be-wrong) | `forge decision-tree` | `decision-tree` | none |
+| Which option, when the inputs are uncertain, and what knowing for certain is worth (the most any test could be worth) | [A decision](#which-option) | `forge simulate` | none | [mortgage_or_tfsa_decision.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/mortgage_or_tfsa_decision.yaml) |
 | What a rival does in reply | [A game](#a-rivals-reply) | `forge game` | `chicken` | [price_cut.yaml](https://github.com/mollendorff-ai/forge/blob/main/examples/questions/price_cut.yaml) |
 
 `forge examples <name>` (with the MCP tools, `forge_examples` with `name`) prints the example named in the fourth column, and only those: a file of the last column, such as `settlement.yaml`, is not a name it knows. After `install.sh --examples` those files are in `forge-examples/` (`forge-examples/questions/settlement.yaml`).
@@ -208,11 +209,23 @@ $ forge decision-tree offer.yaml --vary verdict.win
       At "second_offer": choose "refuse"
          refuse $48,000.00  ← chosen
          accept $45,000.00
-      At "second_offer": choose "accept" up to 56.25%, "refuse" above
-      At "root": choose "accept" up to 62.50%, "refuse" above
+      At "second_offer": choose "accept" up to 56.25%, "refuse" above; worth $45,000.00 at 56.25%
+         at 56.15%: "accept" $45,000.00, "refuse" $44,920.00
+         at 56.35%: "accept" $45,000.00, "refuse" $45,080.00
+      At "root": choose "accept" up to 62.50%, "refuse" above; worth $40,000.00 at 62.50%
+         at 62.40%: "accept" $40,000.00, "refuse" $39,920.00
+         at 62.60%: "accept" $40,000.00, "refuse" $40,080.00
 ```
 
-Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars. The node's other branches share what is left, so here `lose` is 1 − `win`, and the figures `--vary` prints need no correction.
+Each switch ends with what the choices are worth where they meet, and the two lines under it give each choice a step either side: here refusing gains $80 on accepting for each 0.1 point of chance past 62.50%, so a chance a little off the switch puts little at stake. Two choices worth the same over a range share it, as in `choose "early" up to 20.00%, "early" or "late" (worth the same) up to 50.00%, "late" above`: in between either is right. Both need Forge 10.0.0-rc.46 or later. Forge rolls each choice back at every node: above 56.25% the later offer is refused too, so refusing the first pays above 62.50%, where a tree that always takes the later offer says 66.67%. For the chance at which a choice changes, use `--vary node.branch` on the tree, not a copy of the tree in scalars. The node's other branches share what is left, so here `lose` is 1 − `win`, and the figures `--vary` prints need no correction.
+
+### A test that can be wrong
+
+A test, survey or pilot that can be wrong is a chance node of the tree: its results (good, bad) are its branches, each followed by a decision, and the market after each result is a chance node with the chance as it stands after that result. Those chances come from the test's accuracy by Bayes' rule, never the accuracy itself: with a chance `p` of success, a test that says so `a` of the time when it is true and says no `b` of the time when it is false gives a good result with probability `p·a + (1−p)·(1−b)`, after which success has the chance `p·a / (p·a + (1−p)·(1−b))`; after a bad result, `p·(1−a) / (p·(1−a) + (1−p)·b)`.
+
+The test is worth the value of its branch with the test's `cost:` set to 0, less the best branch without the test: the most worth paying for it. It is not what knowing for certain is worth: that, the same tree with a test that is never wrong (`a` and `b` of 1), or a `decision:`'s value of information, is the most any test could be worth, and a test that can be wrong is worth less.
+
+Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it (that gives what testing gains at its price, a second figure), and the cost is then set against it. The value of a test that is never wrong is a ceiling for any test: say it after, if at all, never as the answer.
 
 ## Which option
 
@@ -257,6 +270,8 @@ $ forge simulate choose.yaml
 
 ## A rival's reply
 
+Start from a template rather than an example's file: `forge templates` lists the four kinds (`game_of_two`, `game_of_many`, `tournament`, `dynamics`), and `forge edit model.yaml --insert game_of_two=duel` writes a valid one into your model, named `duel`, to change. `forge examples` has the closest of each kind: `chicken` (two players, once), `public-goods` (many players), `axelrod` (a tournament), `hawk-dove` (a population).
+
 A game (format 5.5.0) is a payoff table under `games:`: the players, their strategies, and for each strategy of the row's player its payoff against each of the other's. With `symmetric: true` both players have the same table.
 
 ```yaml
@@ -280,4 +295,130 @@ $ forge game rivals.yaml
          us: cut (payoff 4.00)
 ```
 
-A payoff may be a formula of the model's inputs (`=3 - c`). `forge templates` lists the other kinds of game (many players, a tournament, a population), and `forge edit model.yaml --insert game_of_two=duel` adds one.
+A payoff may be a formula of the model's inputs (`=3 - c`). A population's `dynamics:` refuses a payoff at or below minus its `baseline` (0 if not given), since a share cannot fall below 0: when a payoff can be negative (a loss), give `baseline:` above minus the least payoff, as the error says ("a baseline above 2 is enough").
+
+### A rival's reply that rests on a range
+
+A game takes fixed payoffs: `forge game` refuses an `MC.` input. Do not hold the range at its likely value and stop there. Keep the uncertain input with its plan as `value:`, write each payoff as a formula of it, and write the difference that decides each reply (what cutting adds, against holding). Then three commands: the game at plan, the figure at which the best reply changes, and the chance it is passed.
+
+```yaml
+# rivals_range.yaml
+_forge_version: "5.5.0"
+
+market:
+  customers: 1000
+  margin: 10
+  margin_after_cut: 8
+  switchers: {formula: "=MC.Triangular(100, 300, 500)", value: 300}
+
+month:
+  both_hold: {formula: "=market.customers * market.margin"}
+  cut_alone: {formula: "=(market.customers + market.switchers) * market.margin_after_cut"}
+  held_alone: {formula: "=(market.customers - market.switchers) * market.margin"}
+  both_cut: {formula: "=market.customers * market.margin_after_cut"}
+  cut_pays_alone: {formula: "=month.cut_alone - month.both_hold"}
+  cut_pays_answering: {formula: "=month.both_cut - month.held_alone"}
+
+games:
+  price_war:
+    players: [us, them]
+    strategies: [hold, cut]
+    symmetric: true
+    payoffs:
+      hold: {hold: =month.both_hold, cut: =month.held_alone}
+      cut: {hold: =month.cut_alone, cut: =month.both_cut}
+
+monte_carlo:
+  iterations: 10000
+  seed: 7
+  outputs:
+    - variable: month.cut_pays_alone
+      thresholds: ["> 0"]
+    - variable: month.cut_pays_answering
+      thresholds: ["> 0"]
+```
+
+```text
+$ forge game rivals_range.yaml --plan
+      us: hold is dominated by cut
+         us: cut (payoff 8,000.00)
+```
+
+```text
+$ forge break-even rivals_range.yaml --output-var month.cut_pays_alone --vary market.switchers --plan
+   market.switchers = 250.00 (250.000000369269) → month.cut_pays_alone = 0.000003
+```
+
+```text
+$ forge simulate rivals_range.yaml
+         P(month.cut_pays_alone > 0) = 71.88%
+         P(month.cut_pays_answering > 0) = 87.50%
+```
+
+The answer has all three: at plan both cut and each makes 8,000 where both holding gives 10,000; cutting first pays when more than 250 customers switch, in 72 futures of 100; answering a cut pays in 88. Over MCP the same is `forge_game` and `forge_break_even` with `plan: true`, and `forge_simulate`.
+
+### A rival who answers next month
+
+When the rival's answer comes in the next round, and the rivalry may end after any round, one month's game is not the whole question: play it as a tournament that goes on (`continuation:`, the chance the match goes on after a round). Write the month's game as above, then a tournament of it with the rival's built-in strategy (`tit_for_tat` answers last round's move) and each plan of yours as a strategy (`always_cooperate` holds for good, `always_defect` cuts for good: the first strategy of the game is the one `cooperate` plays). Read `continuation:` from an input, so that `forge break-even` can move it. Do not work the repeated play out as a series of your own: the tournament plays it.
+
+The answer is the row of each plan against the rival, `match.<yours>.<rival>`, a payoff per round, compared. It is not the ranking, which also plays each strategy against itself and ranks strategies you are not choosing between: here `rival` ranks first and `cut` last, while cutting for good beats holding against the rival below a chance of 1/6.
+
+```yaml
+# rival_next_month.yaml
+_forge_version: "5.5.0"
+
+market:
+  customers: 1000
+  margin: 10
+  margin_after_cut: 8
+  switchers: 300
+  stay: 0.8
+
+month:
+  both_hold: {formula: "=market.customers * market.margin"}
+  cut_alone: {formula: "=(market.customers + market.switchers) * market.margin_after_cut"}
+  held_alone: {formula: "=(market.customers - market.switchers) * market.margin"}
+  both_cut: {formula: "=market.customers * market.margin_after_cut"}
+  cut_for_good_gain: {formula: "=next_month.match.cut.rival - next_month.match.hold.rival"}
+
+games:
+  price_war:
+    players: [us, them]
+    strategies: [hold, cut]
+    symmetric: true
+    payoffs:
+      hold: {hold: =month.both_hold, cut: =month.held_alone}
+      cut: {hold: =month.cut_alone, cut: =month.both_cut}
+
+  next_month:
+    tournament:
+      round: price_war
+      players:
+        hold: always_cooperate
+        cut: always_defect
+        rival: tit_for_tat
+      continuation: =market.stay
+```
+
+```text
+$ forge game rival_next_month.yaml
+next_month: a tournament of price_war
+   goes on after each round with chance 0.80, self-play
+   Ranking (payoff per round; share of moves that cooperate):
+       1. rival  9266.667  cooperates 0.733  (tit_for_tat)
+       2. hold   9000.000  cooperates 1.000  (always_cooperate)
+       3. cut    8960.000  cooperates 0.000  (always_defect)
+   Each row's payoff per round against each column:
+              hold    cut  rival
+      hold  10000.000 7000.000 10000.000
+      cut   10400.000 8000.000 8480.000
+      rival 10000.000 7800.000 10000.000
+   Collectively stable (no player does better against it than it does against itself): cut, rival
+```
+
+```text
+$ forge break-even rival_next_month.yaml --output-var month.cut_for_good_gain --vary market.stay --min 0 --max 0.99
+   market.stay = 0.1667 (0.166666658520699) → month.cut_for_good_gain = 0.00002
+```
+
+The answer: against a rival who answers next month, holding earns 10,000 a month (`match.hold.rival`) and cutting for good 8,480 (`match.cut.rival`: 10,400 the first month, then 8,000, which averages 0.2 x 10,400 + 0.8 x 8,000 at a chance of 0.8 that the match goes on). Cutting pays only when the match is likely to end soon: below a chance of 1/6 (0.1667) that it goes on. `forge break-even` needs `--min 0 --max 0.99`, since a continuation is a chance from 0 to 0.9999. Over MCP the same is `forge_game` and `forge_break_even` with `min` and `max`.

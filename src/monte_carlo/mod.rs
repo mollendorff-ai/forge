@@ -1,7 +1,7 @@
 //! Monte Carlo Simulation Module
 //!
 //! Provides probabilistic analysis capabilities for FP&A:
-//! - Distribution sampling (Normal, Triangular, Uniform, PERT, Lognormal)
+//! - Distribution sampling (Normal, Triangular, Uniform, PERT, Lognormal, Exponential)
 //! - Latin Hypercube and Monte Carlo sampling methods
 //! - Statistical output (percentiles, probability thresholds)
 //! - Sensitivity analysis via correlation coefficients
@@ -37,6 +37,7 @@ pub mod sampler;
 pub mod sensitivity;
 pub mod statistics;
 pub mod uncertain;
+pub mod warnings;
 
 // Re-exports
 pub use config::MonteCarloConfig;

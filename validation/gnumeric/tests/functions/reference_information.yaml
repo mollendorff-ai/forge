@@ -1,0 +1,24 @@
+# ISREF (roadmap E-ISREF-ISFORMULA-ALWAYS-FALSE). Excel's ISREF page: TRUE
+# when the value is a reference. Gnumeric 1.12 recalculating the exported
+# workbook gives the same figures. ISFORMULA over a table's cell is #REF! in
+# Gnumeric once exported, so unit tests (evaluator/info.rs) hold it. A condition is written IF(..., 1, 0).
+
+_forge_version: "5.3.0"
+
+g:
+  b: [1, 2, 0]
+  k: '=b * 1'
+
+assumptions:
+  test_isref_of_a_column:
+    value: 1
+    formula: =IF(ISREF(g.b), 1, 0)
+    expected: 1
+  test_isref_of_a_cell:
+    value: 1
+    formula: =IF(ISREF(INDEX(g.b, 2)), 1, 0)
+    expected: 1
+  test_isref_of_a_number:
+    value: 0
+    formula: =IF(ISREF(5), 1, 0)
+    expected: 0

@@ -7,7 +7,7 @@ Read on 2026-12-06, on `main` at d849cd7.
 | Path | Who | Containers it crosses | Taught by |
 | --- | --- | --- | --- |
 | [An agent finds Forge and answers with it](#an-agent-finds-forge-and-answers-with-it) | AI agent | the repository on GitHub (plugins, skill, `llms.txt`), the MCP Registry, GitHub Releases, `forge mcp` or `forge`, the engine | [Forge with an AI](../guide/ai.md), [lesson 1](../guide/01-first-ten-minutes.md), [lesson 3](../guide/03-keeping-a-model.md), [Numbers in a write-up](../guide/write-ups.md) |
-| [A modeller brings a workbook from Excel](#a-modeller-brings-a-workbook-from-excel) | Modeller | `forge`, the engine's importer and exporter, git, the spreadsheet | [FEATURES.md](../FEATURES.md#excel-integration), [lesson 3](../guide/03-keeping-a-model.md), [PROMPTS.md](../PROMPTS.md#2-bring-a-workbook-in-from-excel-and-back); no lesson (a gap) |
+| [A modeller brings a workbook from Excel](#a-modeller-brings-a-workbook-from-excel) | Modeller | `forge`, the engine's importer and exporter, git, the spreadsheet | [FEATURES.md](../FEATURES.md#excel-integration), [lesson 3](../guide/03-keeping-a-model.md), [the Excel lesson](../guide/excel.md), [PROMPTS.md](../PROMPTS.md#2-bring-a-workbook-in-from-excel-and-back) |
 | [A person opens a Studio link, offline, and shares one](#a-person-opens-a-studio-link-offline-and-shares-one) | Modeller, or anyone sent a link | GitHub Pages, the offline cache, the Studio page, the Forge worker, Studio's storage | [Forge Studio, a tour](../guide/studio.md), [Numbers in a write-up](../guide/write-ups.md#a-link-to-the-model-in-studio) |
 | [A program checks models on every pull request](#a-program-checks-models-on-every-pull-request) | Program | GitHub Releases, `forge`, the engine | [Models checked on every pull request](../guide/pipeline.md) |
 | [A Rust developer embeds the engine](#a-rust-developer-embeds-the-engine) | Rust developer | crates.io, the engine library | [EMBEDDING.md](../EMBEDDING.md), not the guide |
@@ -38,7 +38,7 @@ sequenceDiagram
     Agent->>Rel: install.sh: the latest release and checksums.txt
     Rel-->>Agent: forge in ~/.local/bin, checked
     Agent->>MCP: start forge mcp, list the tools
-    MCP-->>Agent: 24 tools, and instructions that say when
+    MCP-->>Agent: 25 tools, and instructions that say when
     Person->>Agent: a question that rests on figures
     Agent->>MCP: forge_examples name=reference, forge_schema summary
     MCP-->>Agent: a model of each kind, the format's keys
@@ -70,7 +70,7 @@ An agent called from a program takes the same path with Forge installed where th
 
 ### What the agent trials found
 
-The manual lane's trials (`M-AGENT-*` on its roadmap, run in `mollendorff-ai/forge-agent-trial`) are what this path is drawn from:
+The trials of fresh agents (run in `mollendorff-ai/forge-agent-trial`) are what this path is drawn from. The rounds below were the manual lane's (`M-AGENT-*`); since 2026-12-08 the audit lane runs them (ADR-090), and the manual lane makes the fixes they call for (M-AGENT-WEAK-FIXES, M-HAIKU-LOADS-SKILL):
 
 - **Nothing installed, nothing found.** Agents with web search and nothing installed never searched, asked or not whether there is a tool for it (rounds A and the cold search of 2026-12-06): each answered by hand or in its own Python. The listings (Registry, `llms.txt`, Context7) reach an agent only once someone has installed Forge or named it.
 - **Installed is not enough; told when is.** With the server connected and no word on when to use it, none of five called a tool (round M); with the rules of [ai.md](../guide/ai.md#rules-for-an-agent-in-your-model-repository) in `CLAUDE.md`, all five did (round N). The server's instructions now begin with when (F-MCP-WHEN): with them, five of five used the tools on round W's prompts, against one of five on the same prompts without them; Haiku 5.5 with the server alone calculated every model at the first try (M-AGENT-WEAK-MODEL).
@@ -115,12 +115,12 @@ sequenceDiagram
 
 | Step | Container | Code | Taught by |
 | --- | --- | --- | --- |
-| Imports the workbook | `forge`, the engine's importer | `src/excel/importer/`: which sheets are scalars (`layout.rs`, `cells_read.rs`), formulas translated back (`workbook_refs/reverse.rs`) ([05](05-EXCEL-INTEGRATION.md#import)) | [FEATURES.md](../FEATURES.md#import-forge-import), `forge import --help`; no lesson |
+| Imports the workbook | `forge`, the engine's importer | `src/excel/importer/`: which sheets are scalars (`layout.rs`, `cells_read.rs`), formulas translated back (`workbook_refs/reverse.rs`) ([05](05-EXCEL-INTEGRATION.md#import)) | [the Excel lesson](../guide/excel.md#in-forge-import), [FEATURES.md](../FEATURES.md#import-forge-import), `forge import --help` |
 | Calculates it | `forge`, the engine | `calculate_core`, the results written into the file | [lesson 3](../guide/03-keeping-a-model.md#forge-calculate-writes-the-results) |
 | Keeps it in git | git, outside Forge | the file is text; `*.bak` in `.gitignore` | [lesson 3](../guide/03-keeping-a-model.md#keep-it-in-git) |
 | Changes an input | `forge`, the engine | `edit` keeps a change only if the model reads back with it (ADR-075) | [lesson 3](../guide/03-keeping-a-model.md#change-it-with-forge-edit) |
 | Checks every stored result | `forge`, the engine | `validate_core`, its exit status | [lesson 3](../guide/03-keeping-a-model.md#forge-validate-the-results-are-out-of-date) |
-| Exports a workbook | `forge`, the engine's exporter | `export_core`, `src/excel/exporter/`; what is not exported from `carried.rs` ([05](05-EXCEL-INTEGRATION.md#export)) | [FEATURES.md](../FEATURES.md#export-forge-export), [WORKFLOWS.md](../WORKFLOWS.md#1-a-person-alone) |
+| Exports a workbook | `forge`, the engine's exporter | `export_core`, `src/excel/exporter/`; what is not exported from `carried.rs` ([05](05-EXCEL-INTEGRATION.md#export)) | [the Excel lesson](../guide/excel.md#out-forge-export), [FEATURES.md](../FEATURES.md#export-forge-export), [WORKFLOWS.md](../WORKFLOWS.md#1-a-person-alone) |
 
 The same path through an AI is [PROMPTS.md](../PROMPTS.md#2-bring-a-workbook-in-from-excel-and-back)'s second prompt, run by a fresh agent twice. In Studio, Files opens a workbook through forge-wasm's `import` and saves one through its `export`, so a person with nothing installed takes this path in a browser tab, without git.
 
@@ -165,6 +165,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | The first visit keeps the page | Offline cache, GitHub Pages | `studio/sw.js`: every file at install, a new release whole when Studio is next opened | [studio.md](../guide/studio.md#keep-your-work), [studio/README.md](../../studio/README.md#a-link-that-carries-a-model) |
 | Opens a link | Studio page | `studio/link.js`: the fragment read whole or not at all; the query carries only `?example=` and `&model=` | [studio.md](../guide/studio.md#open-a-model), [write-ups.md](../guide/write-ups.md#a-link-to-the-model-in-studio) |
+| Starts a model of their own | Studio page, Forge worker | New model, on the welcome card and on Files: a group and its first input written as a file of three lines (`studio/newmodel.js`), which Forge reads like any other, then Add open on the group | [studio.md](../guide/studio.md#a-model-of-your-own) |
 | Keeps the model | Studio's storage | `localStorage`, `app.js` alone ([06](06-INTERFACES.md#the-browser-forge-wasm-and-forge-studio)) | [studio.md](../guide/studio.md#keep-your-work) |
 | Calculates | Forge worker | `studio/forge.js`, `studio/worker.js`, `call` in `forge-wasm/src/lib.rs` on files in memory | [studio.md](../guide/studio.md#open-a-model) |
 | Changes a number | Studio page, Forge worker | `edit` then `calculate` (ADR-075); a change Forge refuses is shown in its words, the failed formula first, without the command line's wrapping (`studio/refusal.js`) | [studio.md](../guide/studio.md#change-a-number) |
@@ -233,5 +234,5 @@ The crate built without default features has no command line and no Excel (`carg
 
 ## Gaps found
 
-- **No lesson brings a workbook in.** The guide's lessons start from YAML; `forge import` and `forge export` are taught only by the reference ([FEATURES.md](../FEATURES.md#excel-integration)), by [WORKFLOWS.md](../WORKFLOWS.md#1-a-person-alone) in one line, and by a prompt for an AI ([PROMPTS.md](../PROMPTS.md#2-bring-a-workbook-in-from-excel-and-back)). A modeller whose model is a workbook, with the spreadsheet page 00 draws beside Forge, has no lesson. Filed for the manual lane: M-GUIDE-EXCEL.
+- **A lesson brings a workbook in** ([From a workbook to a model and back](../guide/excel.md), M-GUIDE-EXCEL), run by the guide check on a workbook Forge exports from the bagel shop. It does not run a workbook someone made in Excel: the check has no such file.
 - **An agent's path starts with a person.** The trials show no agent finds Forge unprompted, so the listings serve agents whose person already chose Forge. This is known and the manual lane's to weigh (M-QUESTION-PAGES-TRIAL's decision of 2026-12-01); nothing to file.

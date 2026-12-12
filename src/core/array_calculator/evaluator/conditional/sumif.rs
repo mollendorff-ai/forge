@@ -7,6 +7,7 @@
 //! - SUMIF(range, criteria, [`sum_range`])
 //! - `SUMIFS(sum_range`, `criteria_range1`, criteria1, [`criteria_range2`, criteria2], ...)
 
+use super::super::range::range_number;
 use super::super::{
     collect_values_as_vec, evaluate, require_args_range, Criterion, EvalContext, EvalError, Expr,
     Value,
@@ -26,7 +27,7 @@ pub fn eval_sumif(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
     for (i, val) in range_vals.iter().enumerate() {
         if criteria.matches(val) {
             if let Some(sum_val) = sum_range_vals.get(i) {
-                if let Some(n) = sum_val.as_number() {
+                if let Some(n) = range_number(sum_val) {
                     total += n;
                 }
             }
@@ -48,7 +49,7 @@ pub fn eval_sumifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
         .iter()
         .enumerate()
         .filter(|(i, _)| matches[*i])
-        .filter_map(|(_, v)| v.as_number())
+        .filter_map(|(_, v)| range_number(v))
         .sum();
     Ok(Value::Number(total))
 }

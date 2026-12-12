@@ -288,22 +288,25 @@ impl Parser {
         Ok(left)
     }
 
-    /// Power: percent ( "^" power )?   (right-associative)
+    /// Power: `percent ( "^" percent )*`. As in Excel, `^` groups left to
+    /// right: `2^3^2` is (2^3)^2, 64
     fn power(&mut self) -> Result<Expr, ParseError> {
-        let left = self.percent()?;
+        let mut left = self.percent()?;
+        let mut links = 0;
 
-        if self.match_operator("^") {
+        while self.match_operator("^") {
             self.enter()?;
-            let right = self.power()?; // right-associative
-            self.depth -= 1;
-            Ok(Expr::BinaryOp {
+            links += 1;
+            let right = self.percent()?;
+            left = Expr::BinaryOp {
                 op: "^".to_string(),
                 left: Box::new(left),
                 right: Box::new(right),
-            })
-        } else {
-            Ok(left)
+            };
         }
+
+        self.depth -= links;
+        Ok(left)
     }
 
     /// Percent: `unary "%"*`. As in Excel, `%` binds tighter than `^` and
@@ -323,9 +326,15 @@ impl Parser {
         Ok(expr)
     }
 
-    /// Unary: ( "-" ) unary | postfix
+    /// Unary: ( "-" | "+" ) unary | postfix. As in Excel, a `+` sign
+    /// leaves its operand as it is
     fn unary(&mut self) -> Result<Expr, ParseError> {
-        if self.match_operator("-") {
+        if self.match_operator("+") {
+            self.enter()?;
+            let operand = self.unary()?;
+            self.depth -= 1;
+            Ok(operand)
+        } else if self.match_operator("-") {
             self.enter()?;
             let operand = self.unary()?;
             self.depth -= 1;
@@ -770,19 +779,23 @@ mod tests {
 
     #[test]
     fn test_parse_operator_precedence_power() {
-        // 2 ^ 3 ^ 2 should be 2 ^ (3 ^ 2) (right-associative)
-        let expr = parse_formula("2 ^ 3 ^ 2").unwrap();
+        // As in Excel, 2 ^ 3 ^ 2 is (2 ^ 3) ^ 2, and a sign binds tighter
+        let pow = |l: Expr, r: Expr| Expr::BinaryOp {
+            op: "^".to_string(),
+            left: Box::new(l),
+            right: Box::new(r),
+        };
         assert_eq!(
-            expr,
-            Expr::BinaryOp {
-                op: "^".to_string(),
-                left: Box::new(Expr::Number(2.0)),
-                right: Box::new(Expr::BinaryOp {
-                    op: "^".to_string(),
-                    left: Box::new(Expr::Number(3.0)),
-                    right: Box::new(Expr::Number(2.0)),
-                }),
-            }
+            parse_formula("2 ^ 3 ^ 2").unwrap(),
+            pow(pow(Expr::Number(2.0), Expr::Number(3.0)), Expr::Number(2.0))
+        );
+        let minus_one = Expr::UnaryOp {
+            op: "-".to_string(),
+            operand: Box::new(Expr::Number(1.0)),
+        };
+        assert_eq!(
+            parse_formula("2^-1^2").unwrap(),
+            pow(pow(Expr::Number(2.0), minus_one), Expr::Number(2.0))
         );
     }
 
@@ -942,6 +955,20 @@ mod tests {
                 end: Box::new(Expr::Reference(Reference::Scalar("B10".to_string()))),
             }
         );
+    }
+
+    #[test]
+    fn a_plus_sign_leaves_its_operand_as_it_is() {
+        assert_eq!(parse_formula("+5").unwrap(), Expr::Number(5.0));
+        assert_eq!(parse_formula("+-+5").unwrap(), parse_formula("-5").unwrap());
+        assert_eq!(
+            parse_formula("2+-+-2").unwrap(),
+            parse_formula("2+(-(-2))").unwrap()
+        );
+        at_the_limit(|n| format!("{}1", "+".repeat(n)), MAX_DEPTH - 1);
+        // Each sign gives its level back when its term is done
+        let many = format!("SUM(1{})", ", +1".repeat(MAX_DEPTH * 2));
+        assert!(parse_formula(&many).is_ok());
     }
 
     #[test]

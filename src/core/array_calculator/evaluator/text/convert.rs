@@ -48,7 +48,7 @@ pub fn eval_value(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 }
 
 /// The number written in `text`, as VALUE reads it
-fn read_number(text: &str) -> Option<f64> {
+pub fn read_number(text: &str) -> Option<f64> {
     let t = text.trim();
     if t.is_empty() {
         return None;

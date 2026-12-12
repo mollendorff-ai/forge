@@ -14,12 +14,12 @@ use crate::cli::{examples_core, functions_core, schema_core, schema_summary_core
 impl ForgeMcpServer {
     #[tool(
         name = "forge_schema",
-        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model. Write new models as _forge_version \"5.1.0\": inputs as plain numbers (price: 16), formula scalars as {formula: \"=...\"}, tables as lists and row-formula strings. Later formats add a period column (5.2.0), an empty cell, null (5.3.0), a date scalar and format: beside unit: (5.4.0); with no summary, version omitted lists them."
+        description = "JSON Schema of the model formats; summary: true gives a 2 KB view of one (sections, keys, how a formula is written): read it before a first model; with section (games), that section's keys and theirs. New models: _forge_version \"5.1.0\" (5.5.0 for games); inputs plain numbers, formula scalars {formula: \"=...\"}. With no summary, version omitted lists the formats."
     )]
     pub(super) fn schema(Parameters(req): Parameters<SchemaRequest>) -> Result<String, String> {
         let version = req.version.as_deref();
-        if req.summary {
-            schema_summary_core(version)
+        if req.summary || req.section.is_some() {
+            schema_summary_core(version, req.section.as_deref())
         } else {
             schema_core(version)
         }
@@ -28,7 +28,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_functions",
-        description = "List all 204 supported Excel-compatible functions with descriptions and syntax. Organized by category (Financial, Statistical, Math, Lookup, etc.)."
+        description = "List the 205 Excel-compatible functions, by category, with syntax."
     )]
     pub(super) fn functions(Parameters(_req): Parameters<FunctionsRequest>) -> String {
         to_json(&functions_core())
@@ -36,7 +36,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_templates",
-        description = "The blocks forge_edit's insert adds: a game of two players, a game of many players alike, a tournament, a population whose strategies spread. Without a name, lists them; with one, its YAML. Each is valid in format 5.5.0 or later (insert raises an earlier model to it). Insert with forge_edit: {op: insert, path: <template>, new_name: <the game's name>}."
+        description = "The blocks forge_edit's insert adds: a game of two players, a game of many players alike, a tournament, a population whose strategies spread. Without a name, lists them; with one, its YAML. Each needs format 5.5.0 or later (insert raises an earlier model). Insert with forge_edit: {op: insert, path: <template>, new_name: <the game's name>}."
     )]
     pub(super) fn templates(
         Parameters(req): Parameters<TemplatesRequest>,
@@ -48,7 +48,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_examples",
-        description = "Runnable YAML examples of every Forge capability: no name lists them, a name gives its YAML. `reference`: a short model of each kind of question, to read before a first model; `starter`: a first model."
+        description = "Runnable YAML examples: no name lists them, a name gives its YAML. `reference`: a short model of each kind of question, to read before a first model; `starter`: a first model."
     )]
     pub(super) fn examples(Parameters(req): Parameters<ExamplesRequest>) -> Result<String, String> {
         examples_core(req.name.as_deref())
@@ -69,6 +69,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5".into()),
             summary: false,
+            section: None,
         })));
         assert!(text.contains("$schema"));
     }
@@ -78,14 +79,39 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5.7".into()),
             summary: true,
+            section: None,
         })));
         assert!(text.starts_with("Model format 5.7.0: "), "{text}");
         assert!(text.len() < 4096);
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v99".into()),
             summary: true,
+            section: None,
         }))
         .is_err());
+    }
+
+    #[test]
+    fn test_call_schema_summary_of_a_section() {
+        let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: None,
+            summary: true,
+            section: Some("games".into()),
+        })));
+        assert!(text.starts_with("games: "), "{text}");
+        assert!(text.contains("game_of_many"), "{text}");
+        let err = ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: None,
+            summary: true,
+            section: Some("nope".into()),
+        }));
+        assert!(err.is_err_and(|e| e.contains("no section 'nope'")));
+        let implied = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
+            version: None,
+            summary: false,
+            section: Some("decision".into()),
+        })));
+        assert!(implied.starts_with("decision: "), "{implied}");
     }
 
     #[test]
@@ -93,6 +119,7 @@ mod tests {
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v1".into()),
             summary: false,
+            section: None,
         }))
         .is_ok());
     }
@@ -102,6 +129,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: None,
             summary: false,
+            section: None,
         })));
         assert!(text.contains("available_versions"));
     }
@@ -111,6 +139,7 @@ mod tests {
         assert!(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v99".into()),
             summary: false,
+            section: None,
         }))
         .is_err());
     }
@@ -123,7 +152,7 @@ mod tests {
             parsed.get("edition").is_none(),
             "there is no enterprise edition"
         );
-        assert_eq!(parsed["total"].as_u64().unwrap(), 204);
+        assert_eq!(parsed["total"].as_u64().unwrap(), 205);
     }
 
     #[test]
@@ -208,6 +237,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: Some("v5.4".into()),
             summary: false,
+            section: None,
         })));
         let validator = jsonschema::validator_for(&json(&text)).unwrap();
         let plan = example("bagel", "bagel.yaml");
@@ -226,6 +256,7 @@ mod tests {
         let text = ok_text(ForgeMcpServer::schema(Parameters(SchemaRequest {
             version: None,
             summary: false,
+            section: None,
         })));
         let versions = json(&text)["available_versions"].clone();
         assert!(versions
@@ -247,7 +278,7 @@ mod tests {
             .flat_map(|c| c["functions"].as_array().unwrap())
             .map(|f| f["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names.len(), 204);
+        assert_eq!(names.len(), 205);
         let plan = example("bagel", "bagel.yaml");
         for function in ["SUM", "MIN", "NPV"] {
             assert!(names.contains(&function), "{function}");

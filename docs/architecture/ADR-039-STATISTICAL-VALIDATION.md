@@ -1,5 +1,7 @@
 # ADR-039: Statistical Validation
 
+> **Note (2026-12-08):** `MC.Lognormal(mean, sd)` takes the mean and standard deviation of the value itself, and R's `rlnorm` those of its logarithm, so the mapping below is not one to one: `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`. The conversion is in `docs/FEATURES.md`, beside the distributions; a warning is roadmap F-LOGNORMAL-LOG-PARAMETERS-WARNING.
+>
 > **Note (2026-11-08):** Validation against R is in force, in forge-e2e-r. Its tolerances are relative (1% to 5%, `validation/r/src/stats.rs`), not the 1e-10, 1e-6 and 1e-3 below.
 
 **Status:** Accepted
@@ -129,7 +131,7 @@ cat("99% CI:", ci_99$percent[4], "to", ci_99$percent[5], "\n")
 
 **Expected Output**:
 
-```
+```text
 Original mean: 0.031
 Bootstrap mean: 0.0315
 Std error: 0.018
@@ -270,7 +272,7 @@ qchisq(0.95, df=2)
 - `MC.Uniform(min, max)` → R: `runif(n, min, max)`
 - `MC.Triangular(min, mode, max)` → R: custom or `triangle` package
 - `MC.PERT(min, mode, max)` → R: custom or `mc2d` package
-- `MC.Lognormal(mean, sd)` → R: `rlnorm(n, meanlog, sdlog)`
+- `MC.Lognormal(mean, sd)` → R: `rlnorm(n, meanlog, sdlog)` (see the note of 2026-12-08 at the top: the two take different parameters)
 
 **Validation approach**:
 
@@ -358,7 +360,7 @@ Functions with **large random variance**:
 
 Determine tolerance threshold:
 
-```
+```text
 Is the function exact?            → 1e-10
 Is it a statistical distribution? → 1e-6
 Is it bootstrap/resampling?       → 1e-3
@@ -514,7 +516,7 @@ echo "All statistical validation passed"
 - [boot package](https://cran.r-project.org/package=boot)
 - [stats package](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)
 - Efron, B. (1979) "Bootstrap Methods: Another Look at the Jackknife"
-- Davison, A. C. & Hinkley, D. V. (1997) *Bootstrap Methods and Their Application*
+- Davison, A. C. & Hinkley, D. V. (1997) _Bootstrap Methods and Their Application_
 
 ### Forge ADRs
 
@@ -526,6 +528,6 @@ echo "All statistical validation passed"
 
 ---
 
-*Trust the math. Validate with R.*
+_Trust the math. Validate with R._
 
 — Claude Opus 4.5

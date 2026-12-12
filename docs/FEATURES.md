@@ -11,7 +11,7 @@ A spreadsheet calculates cells. Each of these questions needs more than that, an
 | How likely is the year to make money? | `forge simulate`: Monte Carlo with six distributions (normal, triangular, uniform, PERT, lognormal, discrete), percentiles, and the input value that reaches a chosen probability |
 | Which input matters most? | `forge tornado`, `forge sensitivity` |
 | What if things go well, or badly? | `forge scenarios`: probability-weighted, with the expected value |
-| Invest now, wait, or walk away? | `forge decision-tree` (backward induction), `forge real-options` (Black-Scholes and binomial: defer, expand, contract, abandon, switch) |
+| Invest now, wait, or walk away? | `forge decision-tree` (backward induction), `forge real-options` (Black-Scholes and binomial: defer, expand, contract, abandon) |
 | How sure is that average? | `forge bootstrap`: percentile, basic and BCa intervals |
 | How does one risk lead to another? | `forge bayesian`: Bayesian networks, with evidence and under a scenario; a probability may be a formula over the model, and a named query's posterior is a scalar later formulas read |
 | What will a rival do, and what then? | `forge game`: the equilibria of a game in the model's `games:` section (dominated strategies, pure and mixed; a symmetric game of any number of players is written as one payoff for each strategy over how many of the others play each; with two strategies, its symmetric mixes and whether a population returns to each), the shares of a population generation by generation (`dynamics:`), and tournaments of repeated play between built-in strategies |
@@ -59,7 +59,7 @@ forge mcp                           # Start MCP server
 forge serve --port 8080             # Start REST API
 
 # Reference
-forge functions                     # List all 204 functions
+forge functions                     # List all 205 functions
 forge schema v5                     # Show JSON schema
 forge examples monte-carlo          # Show example YAML
 ```
@@ -242,7 +242,7 @@ summary:
 - `forge import` turns such sheets back into the included file (`rates.yaml`, beside the imported model, with its scalars and its tables) and their references into `@rates.fx.eur_usd` and `@rates.prices.eur`, with an `_includes` entry. If a file of that name is already there and calculates to the sheets' values (usually the original), it is kept as it is; if it holds other values, the import stops before writing anything.
 - With the MCP server and inline `content`, pass the included files in the `includes` map (see [MCP.md](MCP.md)).
 
-### 204 Excel-Compatible Functions
+### 205 Excel-Compatible Functions
 
 The full list, by category, is in [FUNCTIONS.md](FUNCTIONS.md); `forge functions` prints it. Most are Excel's, under Excel's names, so a formula reads as it would in a cell. Some are not in Excel: `VARIANCE`, `VARIANCE_PCT` and `VARIANCE_STATUS` (which knows that a cost under budget is good news), `BREAKEVEN_UNITS`, `BREAKEVEN_REVENUE`, `SCENARIO`, `PREV` for the row above, `COUNTUNIQUE`, and the six `MC.*` distributions `forge simulate` draws. A formula can hold a list in braces as in Excel, a row `{1,2,3}` or a column `{1;2;3}`: `=LARGE(x, {1,2,3})` ([ADR-064](architecture/ADR-064-ARRAY-CONSTANTS.md)). `TREND` and `GROWTH` are left out on purpose: they return arrays. `XMATCH` takes no wildcards and no binary search. Each function is checked against Gnumeric, LibreOffice, R or Python ([how we know the numbers are right](../README.md#how-we-know-the-numbers-are-right)). A worked example of the loan and regression functions is in `examples/capex-plan`.
 
@@ -359,7 +359,7 @@ forge serve                                     # localhost only
 FORGE_API_TOKEN=... forge serve --host 0.0.0.0  # other machines, token required
 ```
 
-The API reads and writes the files that requests name, as the user running it. By default it listens on 127.0.0.1, rejects requests whose `Host` header is not this machine, and allows no browser requests from other websites. Listening on another address needs a token; requests to `/api/v1/*` then send `Authorization: Bearer <token>`. Use `--cors-origin <origin>` to let a specific web app call it. `--root DIR` refuses any path outside `DIR`, after `..` and links are resolved, as for `forge mcp` ([MCP.md](MCP.md#keeping-files-inside-one-folder)).
+The API reads and writes the files that requests name, as the user running it. By default it listens on 127.0.0.1, rejects requests whose `Host` header is not this machine, and refuses, with 403 on every route, a request that a browser sends from a page of another origin than its own: another site, another port of this machine, or a file opened in the browser. So a web page cannot reach the tools unless `--cors-origin` lists its origin. Listening on another address needs a token; requests to `/api/v1/*` then send `Authorization: Bearer <token>`. Use `--cors-origin <origin>` to let a specific web app call it, once for each origin. `--root DIR` refuses any path outside `DIR`, after `..` and links are resolved, as for `forge mcp` ([MCP.md](MCP.md#keeping-files-inside-one-folder)).
 
 **Endpoints:**
 
@@ -393,7 +393,7 @@ curl -X POST http://localhost:8080/api/v1/calculate \
 
 Give `file_path` or `content`, not both. Include paths in inline content must be relative and cannot use `..`.
 
-**Response:** every answer is `{"success": true, "request_id": "...", "data": {...}}` with HTTP 200, also when the model could not be read or calculated: `success` says the request was handled, and the `data` says whether the operation worked (`valid`, `calculated`, `audited`, `exported`, `imported`) with the reason in `message`. Numbers have 15 significant digits.
+**Response:** an answer is `{"success": true, "request_id": "...", "data": {...}}` with HTTP 200, and `data` says whether the operation worked (`valid`, `calculated`, `audited`, `exported`, `imported`) with the reason in `message`. A model that reads but does not pass is still 200 with `valid: false`. A request its tool fails (a missing file, a model that does not parse or calculate, an export with no model named) is HTTP 422 with `{"success": false, "request_id": "...", "error": "..."}`, `error` being the MCP tool's message, such as `Validation failed: ...`. A body with no `Content-Type` is read as JSON. Numbers have 15 significant digits.
 
 **Each endpoint**, on a model `model.yaml` with `sales.price: 40`, `sales.units: 120` and `sales.revenue: {formula: "=sales.price * sales.units"}`:
 
@@ -477,7 +477,7 @@ curl -s localhost:8080/api/v1/goal-seek -d '{"file_path": "examples/starter.yaml
 
 `GET /api/v1/openapi.json` is an OpenAPI 3.1 document of every endpoint, made from the same schemas MCP's `tools/list` gives each tool, so a client or an SDK generator needs nothing else ([ADR-081](architecture/ADR-081-EVERY-TOOL-OVER-REST.md)). The five endpoints above answer in their own shapes (`valid`, `calculated`, ...); the others answer as their tools do.
 
-A model that cannot be read answers in the same shape with the operation's flag false, for example `{"valid": false, "file_path": "missing.yaml", "message": "IO error: No such file or directory (os error 2)"}`. The tests in `src/api/server.rs` (`bagel_over_http`) run each endpoint on `examples/bagel` and assert the numbers the command-line tests assert.
+A model that cannot be read is HTTP 422 with `success: false` and the tool's message in `error`, for example `Validation failed: ...` for a file that is not there. The tests in `src/api/server.rs` (`bagel_over_http`) run each endpoint on `examples/bagel` and assert the numbers the command-line tests assert.
 
 ---
 
@@ -571,6 +571,11 @@ The price barely drives profit: a higher price brings fewer units (the correlati
 | `MC.Lognormal(mean, std_dev)` | the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm` and Excel's `LOGNORM.INV` have them | Prices and values that cannot go negative |
 | `MC.Discrete({values}, {probabilities})` | two array constants, a row `{0, 0.3}` or a column `{0; 0.3}` | A few specific outcomes: `MC.Discrete({0, 0.3}, {0.9, 0.1})` is 0 nine times in ten and 0.3 the tenth |
 
+`MC.Lognormal(mean, std_dev)` takes the mean and standard deviation of the value itself, not of its logarithm as R's `rlnorm(meanlog, sdlog)` and Excel's `LOGNORM.INV(p, mean, standard_dev)` have them: `MC.Lognormal(100, 50)` draws values whose mean is 100 and whose standard deviation is 50. To convert, work out the two numbers once and type them in (an `MC.` function takes numbers, not formulas):
+
+- From R's or Excel's `μ` and `σ` (of the logarithm): the mean is `EXP(μ + σ^2/2)` and the standard deviation is that times `SQRT(EXP(σ^2) - 1)`. `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`, whose median is `EXP(4.6)`, 99.48.
+- From a median `m` and a coefficient of variation `v` (the standard deviation over the mean): the mean is `m * SQRT(1 + v^2)` and the standard deviation is that times `v`. A median of 100 that varies by half is `MC.Lognormal(111.8, 55.9)`.
+
 Every argument is a finite number: `inf`, `NaN` and a literal too large for a number (`1E+400`) are refused with the scalar and the argument named, and so is a distribution whose `max - min` or whose draws would overflow (`MC.Normal(0, 1E+308)`).
 
 An `MC.*` formula is a scalar with a formula (`units: {formula: "=MC.PERT(...)"}`); a bare string is an error in a scalar group. It can also be in an included file: the input is then named `@costs.ingredients.flour_per_kg`, and `examples/bagel/costs_risk.yaml` shows the pattern (it reads the certain prices from `costs.yaml` and makes two uncertain). A table column can be one too (`shock: "=MC.Normal(0, 0.06)"`): each row is then drawn on its own, as an input named `years.shock (row 2)`, so a column of yearly shocks is a path rather than one draw repeated, and the rows are independent; `examples/realestate/realestate_flex.yaml` shows it. The plan value of each row is the distribution's mode, mean or midpoint. `forge calculate` cannot evaluate `MC.*` and says to run `forge simulate`, naming each scalar and column. `forge calculate --plan` calculates the model once with each uncertain input at its plan figure, the one `forge simulate` gives each output's value at plan with, after the scenario if there is one, prints those figures and writes nothing: it is how Forge Studio shows an uncertain model on its cards (ADR-076). `forge scenarios`, `compare`, `goal-seek`, `break-even`, `sensitivity`, `tornado`, `audit` and `game` refuse an uncertain model the same way and take `--plan` too (`plan: true` in their MCP tools, REST and forge-wasm), each with every uncertain input at its plan figure: on `examples/bagel/bagel_simulate.yaml`, `forge break-even --output year.profit --vary price_per_dozen --plan` gives `bagel.yaml`'s 15.97. A scenario that sets an uncertain input fixes it at its own number. The MCP `forge_calculate` tool, the REST API and forge-wasm take `plan: true`, and their answer's `at_plan` lists the figures.
@@ -639,7 +644,7 @@ Scenario Analysis models strategic decision-making through distinct future state
 
 **Key Features:**
 
-- Define 2-10 scenarios with probability weights (must sum to 1.0)
+- Define as many scenarios as the question has, each with a probability between 0 and 1; the probabilities of those weighed must sum to 1
 - Keep choices beside them: a scenario without a probability is left out of the weighting, named in the output, and compared with `forge compare`
 - Override any scalar variable per scenario
 - Calculate expected values across all scenarios
@@ -748,6 +753,41 @@ assumptions:
 A value exactly on budget is "On target" and is not counted as favorable. A scalar that is missing, or empty, in one of the two files is listed under `not_compared` rather than compared with 0. `--threshold` (default 10) marks variances whose percentage is at least that large. The percentage is `n/m` (not meaningful, as finance reports write it) when the budget is zero or the budget and the actual are on opposite sides of zero: a profit of 786 that became a loss of 28,314 is 29,100 worse, not "-3,700%". Such a change is always an alert, since it is larger than any share of the budget; read the variance. JSON, YAML and the MCP tool keep the computed `variance_pct` and add `pct_meaningful: false`; the Excel report writes `n/m` in the cell. `-o report.xlsx` or `-o report.yaml` writes the table. The MCP `forge_variance` tool returns the same fields, with `better` on each entry.
 
 `examples/bagel/bagel.yaml` (the plan) and `examples/bagel/actual.yaml` (what happened) are a worked pair.
+
+### Forge's own functions in a cell
+
+`forge variance` uses these rules, and a formula can call them too. Each row below is run by `validation/repo` (`own_functions_page.rs`), so the page fails when a rule changes.
+
+- `VARIANCE(actual, budget)` is `actual - budget`.
+- `VARIANCE_PCT(actual, budget)` divides by the size of the budget, `|budget|`, so a result that got worse is negative even when the budget is a loss; a budget of 0 is an error.
+- `VARIANCE_STATUS(actual, budget, [threshold or "cost"])` is 1 (favorable), 0 (on target) or -1 (unfavorable). It is on target when the variance as a share of `|budget|` is within the threshold: 1% (0.01) when none is given, so 101 against a budget of 100 is 0, not a miss. A number as the third argument is the threshold as a fraction (0.1 is 10%). `"cost"` flips the direction (under budget is favorable) and keeps the 1% band. A budget of 0 gives the sign of the actual.
+- `BREAKEVEN_UNITS(fixed_costs, price, variable_cost)` is an error unless the price is above the variable cost.
+- `BREAKEVEN_REVENUE(fixed_costs, margin)` is an error unless the margin is above 0 and at most 1.
+
+| Formula | Result |
+| --- | --- |
+| `=VARIANCE(110, 100)` | 10 |
+| `=VARIANCE_PCT(110, 100)` | 0.1 |
+| `=VARIANCE_PCT(-80, -100)` | 0.2 |
+| `=VARIANCE_PCT(5, 0)` | error |
+| `=VARIANCE_STATUS(101, 100)` | 0 |
+| `=VARIANCE_STATUS(99, 100)` | 0 |
+| `=VARIANCE_STATUS(101.01, 100)` | 1 |
+| `=VARIANCE_STATUS(98.9, 100)` | -1 |
+| `=VARIANCE_STATUS(100.5, 100, "cost")` | 0 |
+| `=VARIANCE_STATUS(95, 100, "cost")` | 1 |
+| `=VARIANCE_STATUS(105, 100, "cost")` | -1 |
+| `=VARIANCE_STATUS(105, 100, 0.1)` | 0 |
+| `=VARIANCE_STATUS(112, 100, 0.1)` | 1 |
+| `=VARIANCE_STATUS(5, 0)` | 1 |
+| `=VARIANCE_STATUS(-5, 0)` | -1 |
+| `=VARIANCE_STATUS(0, 0)` | 0 |
+| `=BREAKEVEN_UNITS(10000, 50, 30)` | 500 |
+| `=BREAKEVEN_UNITS(10000, 30, 30)` | error |
+| `=BREAKEVEN_REVENUE(10000, 0.4)` | 25000 |
+| `=BREAKEVEN_REVENUE(10000, 0)` | error |
+| `=BREAKEVEN_REVENUE(10000, 1.5)` | error |
+| `=BREAKEVEN_REVENUE(10000, 1)` | 10000 |
 
 ---
 
@@ -877,7 +917,7 @@ Value managerial flexibility using financial options theory.
 
 ### Overview
 
-Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon, switch). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
+Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
 
 **Why Real Options for FP&A:**
 
@@ -889,7 +929,7 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 
 **Key Features:**
 
-- Six option types: Defer, Expand, Contract, Abandon, Switch, Compound
+- Four option types: Defer, Expand, Contract, Abandon. `switch` and `compound` are refused: they need inputs a real option does not take yet (what the project switches to; each stage's cost and date), so write such a choice as a decision tree
 - Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is not used
 - Models volatility and time value explicitly
 - Supports American and European exercise styles
@@ -903,8 +943,6 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 | Expand | Scale up if successful | Build Phase 2 after Phase 1 | Upside capture |
 | Contract | Scale down if weak | Reduce capacity in downturn | Downside protection |
 | Abandon | Exit and recover salvage | Sell assets if project fails | Loss limitation |
-| Switch | Change inputs/outputs | Switch fuel types based on prices | Operational flexibility |
-| Compound | Option on option | Pilot project before full rollout | Staged learning |
 
 ### Configuration
 
@@ -956,11 +994,10 @@ real_options:
 - Path-dependent payoffs
 - Best for: Most real options
 
-**Monte Carlo** (Slowest, most flexible):
+**Monte Carlo** (accepted, not a simulation yet):
 
-- Complex/exotic options
-- Multiple state variables
-- Best for: Compound options, switching
+- Values each option on a binomial tree of 200 steps
+- `monte_carlo_iterations` is not used
 
 ### CLI Usage
 
@@ -990,7 +1027,7 @@ Best option: expand, project value $9.12M. Decision: `ACCEPT (with Double capaci
 How the project value is worked out:
 
 - **Defer** already includes investing today as one choice, so the project value with it is the option value. Adding the NPV would count it twice.
-- **Expand, abandon, contract, switch, compound** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
+- **Expand, abandon, contract** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
 - The options overlap (you cannot both wait and expand a factory you have built), so Forge compares them and reports the best one. It never adds them up.
 - Without `traditional_npv` in `real_options`, Forge still values every option but leaves the decision open.
 
@@ -1004,7 +1041,7 @@ One-way sensitivity analysis with visual ranking of input impact.
 
 ### Overview
 
-Tornado Diagrams identify which input variables have the biggest impact on output variance. Visualizes sensitivity as horizontal bars sorted by magnitude, creating a "tornado" shape.
+Tornado Diagrams identify which input variables have the biggest impact on an output. Each input is moved to its low and then its high value while every other input keeps the model's own value, and the inputs are listed by how far that moves the output, largest first: a "tornado" shape.
 
 **Why Tornado Diagrams for FP&A:**
 
@@ -1019,108 +1056,79 @@ Tornado Diagrams identify which input variables have the biggest impact on outpu
 - One-way sensitivity (vary one input at a time)
 - Automatic ranking by impact magnitude
 - Low/high range testing for each input
-- Visual output format for presentations
+- A bar chart printed in the terminal
 - Integration with existing Forge models
 
 ### Configuration
+
+From [`examples/tornado.yaml`](../examples/tornado.yaml):
 
 ```yaml
 _forge_version: "5.1.0"
 
 tornado:
-  output: "valuation.npv"       # Variable to analyze
-  steps: 2                      # 2 = low/high only, 3+ for gradients
+  output: valuation.npv         # the variable to analyze
 
-  inputs:
-    - name: "revenue_growth"
-      low: 0.02                 # Pessimistic: 2% growth
-      high: 0.08                # Optimistic: 8% growth
-      base: 0.05                # Base case: 5% (optional, defaults to midpoint)
+  inputs:                       # each low must be below its high
+    - name: revenue_growth
+      low: 0.05
+      high: 0.20
 
-    - name: "discount_rate"
-      low: 0.08
-      high: 0.12
-
-    - name: "operating_margin"
+    - name: operating_margin
       low: 0.15
-      high: 0.25
-
-    - name: "tax_rate"
-      low: 0.20
       high: 0.30
 
-    - name: "working_capital_pct"
-      low: 0.10
+    - name: discount_rate
+      low: 0.08
       high: 0.15
+
+    - name: tax_rate
+      low: 0.20
+      high: 0.35
+
+    - name: initial_investment
+      low: 800000
+      high: 1500000
 ```
+
+The base case, the middle of the tornado, is the model's own value of each input (here `assumptions.revenue_growth: 0.10` and the rest), not the midpoint of its range.
 
 ### CLI Usage
 
 ```bash
-# Generate tornado analysis
-forge tornado valuation.yaml --output sensitivity.yaml
+# Print the tornado diagram
+forge tornado tornado.yaml
 
-# Generate visualization (ASCII art)
-forge tornado valuation.yaml --visualize
+# Analyze another output than the section's
+forge tornado tornado.yaml --output-var valuation.npv
+
+# Write the results to a YAML file
+forge tornado tornado.yaml --output sensitivity.yaml
 ```
 
-### Output Format
+### Output
 
-```yaml
-tornado_results:
-  output: "valuation.npv"
-  base_value: 1200000           # NPV at base case
-
-  sensitivities:
-    - variable: "revenue_growth"
-      base: 0.05
-      low_value: 750000         # NPV when revenue_growth = 0.02
-      high_value: 1650000       # NPV when revenue_growth = 0.08
-      swing: 450000             # (1650K - 750K) / 2 = impact range
-
-    - variable: "discount_rate"
-      base: 0.10
-      low_value: 1520000        # NPV when rate = 0.08
-      high_value: 880000        # NPV when rate = 0.12
-      swing: 320000
-
-    - variable: "operating_margin"
-      base: 0.20
-      low_value: 1020000
-      high_value: 1380000
-      swing: 180000
-
-    - variable: "tax_rate"
-      base: 0.25
-      low_value: 1275000
-      high_value: 1125000
-      swing: 75000
-
-    - variable: "working_capital_pct"
-      base: 0.125
-      low_value: 1240000
-      high_value: 1160000
-      swing: 40000
-```
-
-### Visualization
+`forge tornado examples/tornado.yaml` prints:
 
 ```text
-NPV Sensitivity Analysis (Base: $1.2M)
+📊 Tornado Diagram:
+   Base value: -625,000.00
 
-Revenue Growth    |████████████████████| ± $450K
-Discount Rate     |██████████████      | ± $320K
-Operating Margin  |██████████          | ± $180K
-Tax Rate          |████                | ± $75K
-Working Capital   |██                  | ± $40K
+   assumptions.initial_investment |██████████████████████████████| swing 700,000.00  (output -425,000.00 at low, -1,125,000.00 at high)
+   assumptions.operating_margin   |████████████                  | swing 281,250.00  (output -718,750.00 at low, -437,500.00 at high)
+   assumptions.revenue_growth     |███████                       | swing 163,686.79  (output -673,140.94 at low, -509,454.15 at high)
+   assumptions.tax_rate           |███                           | swing 75,000.00  (output -600,000.00 at low, -675,000.00 at high)
+   assumptions.discount_rate      |██                            | swing 67,523.31  (output -603,645.07 at low, -671,168.37 at high)
 ```
+
+The printed swing is the size of the whole range between the output at the input's low and at its high (700,000 from -425,000 to -1,125,000), not half of it. With `--output`, the file holds `output`, `base_value`, and for each input (`bars`, largest first) `input_name`, `input_low`, `input_high`, `output_at_low`, `output_at_high`, `swing` (high less low, so negative when a higher input lowers the output) and `abs_swing`; then `total_variance`, the sum of the `abs_swing`s.
 
 **Interpretation:**
 
-- Revenue growth drives 70% of NPV variance
-- Focus forecasting effort on revenue and discount rate
-- Tax rate and working capital have minimal impact
-- Model is most sensitive to top-line assumptions
+- The investment alone moves NPV by 700,000, more than the next two together
+- Focus estimating effort on the investment and the operating margin
+- Tax rate and discount rate have the least impact over these ranges
+- A swing depends on the range given: a wider range for an input gives a longer bar
 
 ---
 
@@ -1503,7 +1511,7 @@ forge export model.yaml output.xlsx
 - `PREV(value, first)` is written row by row as what it means: `first` in the first row, and `value` read in the row above in every other row (`=(G2)`), the way a schedule is built by hand. `ROW()` is written `(ROW() - 1)`, the number of the table's row. A period column is written as its dates, like every date column. A column that only reads the row above comes back from `forge import` as the `PREV(value, first)` it was. A `PREV` whose number of rows back is calculated is written as values.
 - Forge names that Excel spells otherwise are translated: `AVG` to `AVERAGE`, `POW` to `POWER`, `E()` to `EXP(1)`, and `COLUMNS(table)` to the table's range. `STDEV.S`, `STDEV.P`, `VAR.S`, `VAR.P` and `RANK.EQ` are written with the prefix Excel stores them with.
 
-Checked in CI by forge-e2e-gnumeric: each case's model is exported, the workbook is recalculated by Gnumeric (or, for the 70 cases Gnumeric 1.12 cannot judge, such as `LET`, `UNIQUE`, `XLOOKUP` and `DATEDIF`, by LibreOffice 24.8 or later), and the result must equal the expected value, as must Forge's own result before export and after export and import.
+Checked in CI by forge-e2e-gnumeric: each case's model is exported, the workbook is recalculated by Gnumeric (or, for the cases Gnumeric 1.12 cannot judge, such as `LET`, `UNIQUE`, `XLOOKUP` and `DATEDIF`, by LibreOffice 24.8 or later), and the result must equal the expected value, as must Forge's own result before export and after export and import.
 
 ### Import (`forge import`)
 

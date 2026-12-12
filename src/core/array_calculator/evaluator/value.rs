@@ -25,6 +25,17 @@ pub enum Value {
     Null,
 }
 
+/// A cell of a column of more than one kind, as a formula reads it
+impl From<&crate::types::CellValue> for Value {
+    fn from(cell: &crate::types::CellValue) -> Self {
+        match cell {
+            crate::types::CellValue::Number(n) => Self::Number(*n),
+            crate::types::CellValue::Text(text) => Self::Text(text.clone()),
+            crate::types::CellValue::Boolean(b) => Self::Boolean(*b),
+        }
+    }
+}
+
 impl PartialEq for Value {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {

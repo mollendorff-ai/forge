@@ -8,8 +8,9 @@ with both spreadsheet engines. A confirmed case goes into
 
 `generate.py` draws each function's arguments from a seed, weighted toward the
 edges (month ends, Feb 29, zero, halves, 1E±12, multi-byte text, wildcards,
-columns with empty cells), over a catalogue of 148 functions, and judges each
-case against both engines (LibreOffice alone where `JUDGES` says why). Forge
+columns with empty cells), over a catalogue of 176 entries (168 functions,
+some called two ways, as AND of values and of a column), and judges each case
+against both engines (LibreOffice alone where `JUDGES` says why). Forge
 alone against the judges, or all three different, fails unless a rule in
 `known.py` covers it: one class of input each, with its reason and where it is
 tracked.
@@ -36,15 +37,27 @@ cargo build --release
 cd validation/sweep
 FORGE=../../target/release/forge python3 -I dates.py   # 5,201 date cases
 FORGE=../../target/release/forge python3 -I fin.py     # 2,758 financial cases
+FORGE=../../target/release/forge python3 -I finedge.py # 192 financial cases at the edges (dated flows, two roots, type 1, each basis), each with its figure from Excel's page or a derivation
 FORGE=../../target/release/forge python3 -I vdb.py     # 1,368 VDB cases
 FORGE=../../target/release/forge python3 -I stats.py   # 1,234 statistical and conditional cases
 FORGE=../../target/release/forge python3 -I mathf.py   # 1,009 math cases
 FORGE=../../target/release/forge python3 -I lookup.py  # 846 lookup cases
 FORGE=../../target/release/forge python3 -I text.py    # 2,823 text cases
 FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number read as text
+FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
+FORGE=../../target/release/forge python3 -I refs.py    # 79 cases of OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS and ADDRESS, each with Excel's figure
+FORGE=../../target/release/forge python3 -I mixedcol.py # 87 cases of row formulas whose rows give different kinds of value (text, TRUE, a date, an error), each with Excel's figure
+FORGE=../../target/release/forge python3 -I native.py  # 124 cases of Forge's own functions, PREV, SCENARIO, LET and LAMBDA, each with its figure derived from the definition
+FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
+FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
+FORGE=../../target/release/forge python3 -I excel_asked.py  # 24 cases only Excel could judge, against the maintainer's Excel (2026-12-09)
 python3 -I summarize.py work/dates_result.json         # counts by function
 python3 -I samples.py work/dates_result.json 5         # examples of each kind
 ```
+
+`excel_asked.py --write <file>.xlsx` writes its questions as one narrow sheet
+for the maintainer's Excel on a phone (columns #, Excel, Forge); each round's
+answers are kept in the script, with the release they were asked about.
 
 Needs `ssconvert` (Gnumeric) and `soffice` (LibreOffice) on the path, as the
 Gnumeric suite does. A Forge scalar is a number, so a formula that gives text
@@ -70,3 +83,38 @@ column; `VALUE`), whose cases are in
 `TEXT` with a time or fraction format (refused with a message: Forge has dates
 only), and an approximate `MATCH` or a binary `XMATCH` on values that are not
 sorted the way they need (Excel's answer there comes from its binary search).
+
+`arrayf.py` (UNIQUE, FILTER, SORT, SEQUENCE, RANDARRAY, and functions of one
+value given an array) works otherwise: Gnumeric 1.12 has none of the five and
+`forge export` writes them as values, so it writes its own workbook with
+openpyxl (`python3-openpyxl`), the five under Excel's `_xlfn.` names, for
+LibreOffice 26 to recalculate (Ubuntu's 24.2 lacks them: install it from
+noble-backports as `validation.yml` does). Each case carries Excel's figure;
+the script prints each case where Forge or LibreOffice differs from it, with
+the roadmap item that holds the difference, and counts those no item holds.
+
+`analyses.py` checks commands no spreadsheet has: `forge scenarios`,
+`forge variance`, `forge break-even`, `forge goal-seek`, `forge simulate --seek`,
+`forge compare`, `forge insights` and `forge audit`, each through the command
+line and its MCP tool (`forge mcp`, over its standard input). Its models are
+small enough to solve on paper; each figure is worked in a comment beside it,
+or comes from R (`uniroot` for the roots, `qnorm`, `weighted.mean`).
+`simulate --seek` is judged on the run's own draws, read from the workbook of a
+plain run with the same seed. It needs no spreadsheet, only PyYAML and
+openpyxl. It prints each case where Forge differs, with the
+roadmap item that holds it, and counts those no item holds.
+
+`operators.py` checks the formula grammar: every pair of the twelve binary
+operators in both orders, bare and with each grouping, the sign and % beside
+each, and each operator on every kind of operand (a number, numeric text,
+text, "", TRUE, FALSE, an empty cell). Excel's figure comes from `excel()` in
+the script, Microsoft's page "Calculation operators and precedence in Excel"
+written as a program; LibreOffice 26 recalculates the same formulas in a
+workbook written with openpyxl. Gnumeric 1.12 is no judge here: it groups `^`
+right to left. Each case runs alone through Forge, as a column so its answer
+keeps its kind, and again as a scalar. Each difference from Excel is matched
+to the roadmap item that holds it, and checked to be that item's reading
+(the script works out Forge's answer under it); it exits 1 when a difference
+is held by no item, a difference of LibreOffice's is not what its own
+reading gives (TRUE as 1, 0^0 as 1), or a scalar answers otherwise than its
+column.

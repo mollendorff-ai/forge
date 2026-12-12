@@ -142,10 +142,8 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_export",
-        description = "Export a Forge YAML model to an Excel workbook. \
-            If `excel_path` is provided, writes the .xlsx file to disk. \
-            If omitted, returns the workbook inline as base64 in the \
-            `excel_base64` response field (for sandboxed clients)."
+        description = "Export a model to an Excel workbook: written to `excel_path`, \
+            or, without it, returned as base64 in `excel_base64`."
     )]
     pub(super) fn export(
         &self,
@@ -213,6 +211,26 @@ mod tests {
             content: Some(yaml),
             includes: Some(includes),
         }))
+    }
+
+    /// F-LOGNORMAL-LOG-PARAMETERS-WARNING: the answer carries the warning.
+    #[test]
+    fn validate_warns_of_a_lognormal_that_looks_like_a_logarithms() {
+        let content = "_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 200\n  seed: 1\n  outputs:\n    - variable: m.out\nm:\n  x:\n    value: 100\n    formula: \"=MC.Lognormal(4.6, 0.47)\"\n  out:\n    formula: \"=x * 2\"\n";
+        let text = ok_text(ForgeMcpServer::new().validate(Parameters(ValidateRequest {
+            markdown: None,
+            file_path: None,
+            content: Some(content.to_string()),
+            includes: None,
+        })));
+        let answer: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(answer["passed"], true);
+        let warnings = answer["warnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0]
+            .as_str()
+            .unwrap()
+            .ends_with("write MC.Lognormal(111.1, 55.24)"));
     }
 
     #[test]
