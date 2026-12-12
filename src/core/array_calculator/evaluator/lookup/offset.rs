@@ -91,8 +91,8 @@ impl Place {
     pub fn cells(&self, ctx: &EvalContext) -> Result<Value, EvalError> {
         if self.width > 1 {
             return Err(EvalError::new(format!(
-                "OFFSET gives a block {} rows by {} columns, and Forge has no two-dimensional \
-                 values (ADR-064): read it a column at a time, each with a width of 1, such as \
+                "The block is {} rows by {} columns, and Forge has no two-dimensional values \
+                 (ADR-064): read it a column at a time, each with a width of 1, such as \
                  SUM(OFFSET(ref, rows, cols, height, 1)) + SUM(OFFSET(ref, rows, cols + 1, \
                  height, 1)). ROWS and COLUMNS of the block are answered",
                 self.height, self.width
@@ -101,6 +101,14 @@ impl Place {
         let (values, header) = match &self.within {
             Within::Table { table, number } => match name_at(ctx, table, *number) {
                 Some(name) => {
+                    let own = ctx.formula_table.as_deref() == Some(table.as_str())
+                        && ctx.formula_column == ctx.number_of(table, &name);
+                    if own {
+                        return Err(EvalError::new(format!(
+                            "OFFSET reaches {table}.{name}, the column of this formula \
+                             itself: a circular reference"
+                        )));
+                    }
                     let values = ctx.get_column(table, &name).ok_or_else(|| {
                         EvalError::new(format!(
                             "OFFSET reaches {table}.{name}, which is not calculated before this \
@@ -209,7 +217,14 @@ pub fn refer(expr: &Expr, ctx: &EvalContext) -> Result<Referred, EvalError> {
             let Value::Array(values) = value else {
                 return Ok(Referred::Value(value));
             };
-            let within = table_column(reference, ctx).map_or_else(
+            // A bare name a LET or LAMBDA binds over a column is its value
+            let column = table_column(reference, ctx).filter(|(table, _)| match reference {
+                Reference::Scalar(name) => ctx
+                    .get_column(table, name)
+                    .is_some_and(|column| column.as_slice() == values.as_slice()),
+                Reference::TableColumn { .. } => true,
+            });
+            let within = column.map_or_else(
                 || Within::List(Arc::clone(&values)),
                 |(table, number)| Within::Table {
                     table,
@@ -657,7 +672,7 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(
-            err.contains("OFFSET reaches d.m, which is not calculated"),
+            err.contains("OFFSET reaches d.m, the column of this formula itself"),
             "{err}"
         );
     }
@@ -674,6 +689,22 @@ mod tests {
         assert_eq!(
             result.tables["d"].columns["n"].values,
             crate::types::ColumnValue::Number(vec![7.0, 7.0, 7.0])
+        );
+    }
+
+    /// A name LET binds over a column of the row formula's table is the value
+    /// bound, not the column: OFFSET of {5;6} sums to 11 in each row (by
+    /// hand; Excel's LET page: a name is its value), where reading d.b would
+    /// give 6
+    #[test]
+    fn a_let_name_over_a_column_is_its_value() {
+        let text = "_forge_version: \"5.4.0\"\nd:\n  a: [10, 20, 30]\n  b: [1, 2, 3]\n  \
+                    n: \"=LET(b, {5;6}, SUM(OFFSET(b, 0, 0)))\"\n";
+        let model = crate::parser::parse_model_text("m.yaml", text, &HashMap::new()).unwrap();
+        let result = ArrayCalculator::new(model).calculate_all().unwrap();
+        assert_eq!(
+            result.tables["d"].columns["n"].values,
+            crate::types::ColumnValue::Number(vec![11.0, 11.0, 11.0])
         );
     }
 

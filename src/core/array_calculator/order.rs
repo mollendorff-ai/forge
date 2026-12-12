@@ -6,6 +6,7 @@ use super::parser::{parse, Expr, Reference};
 use super::tokenizer::{tokenize, Token};
 use super::{plan, ArrayCalculator};
 use crate::error::ForgeResult;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 /// A cell with a formula: a whole table column (row formula) or a scalar.
@@ -144,7 +145,7 @@ fn free_words(expr: &Expr, hidden: &mut Vec<String>, words: &mut Vec<String>) {
             if let (true, Some(Expr::Text(text))) =
                 (name.eq_ignore_ascii_case("INDIRECT"), args.first())
             {
-                if !text.is_empty() && !words.contains(text) {
+                if !text.is_empty() && !hidden.contains(text) && !words.contains(text) {
                     words.push(text.clone());
                 }
             }
@@ -279,11 +280,13 @@ impl ArrayCalculator {
         Ok(order)
     }
 
-    /// The formula cells that `cell`'s formula reads: the cells it names
-    /// ([`Self::named_dependencies`]), and for a scalar the formula cells it
-    /// may reach past its names ([`Self::reached_dependencies`]).
-    pub(super) fn cell_dependencies(&self, cell: &Cell) -> Vec<Cell> {
-        let mut deps = self.named_dependencies(cell);
+    /// The cells `cell` is calculated after: those it names
+    /// ([`Self::cell_dependencies`]), and for a scalar the formula cells it
+    /// may reach past its names ([`Self::reached_dependencies`]). Only the
+    /// order reads the second kind: a cell is skipped, and an output found,
+    /// by the cells it names.
+    pub(super) fn order_dependencies(&self, cell: &Cell) -> Vec<Cell> {
+        let mut deps = self.cell_dependencies(cell);
         if let Cell::Scalar(name) = cell {
             for dep in self.reached_dependencies(name) {
                 if !deps.contains(&dep) {
@@ -308,27 +311,32 @@ impl ArrayCalculator {
         if !reach.is_some() {
             return Vec::new();
         }
-        let columns = self.model.tables.iter().flat_map(|(table, t)| {
-            let reached = reach.built_text || reach.tables.contains(table);
-            t.row_formulas
-                .keys()
-                .filter(move |_| reached)
-                .map(move |column| Cell::Column {
+        let columns: Vec<Cell> = self
+            .model
+            .tables
+            .iter()
+            .filter(|(table, _)| reach.built_text || reach.tables.contains(table))
+            .flat_map(|(table, t)| {
+                t.row_formulas.keys().map(move |column| Cell::Column {
                     table: table.clone(),
                     column: column.clone(),
                 })
-        });
-        let scalars = self
+            })
+            .collect();
+        let scalars: Vec<Cell> = self
             .model
             .scalars
             .iter()
             .filter(|(other, scalar)| {
                 reach.built_text && *other != name && scalar.formula.is_some()
             })
-            .map(|(other, _)| Cell::Scalar(other.clone()));
+            .map(|(other, _)| Cell::Scalar(other.clone()))
+            .collect();
+        let back = self.reaching_a_reach(columns.iter().chain(&scalars));
         columns
+            .into_iter()
             .chain(scalars)
-            .filter(|cell| !self.reaches_a_reach(cell))
+            .filter(|cell| !back.contains(cell))
             .collect()
     }
 
@@ -343,30 +351,45 @@ impl ArrayCalculator {
         )
     }
 
-    /// Whether `start`, or a cell it reaches through named edges, is a
-    /// scalar whose formula reaches past its names
-    fn reaches_a_reach(&self, start: &Cell) -> bool {
-        let mut seen: Vec<Cell> = Vec::new();
-        let mut stack = vec![start.clone()];
+    /// The cells among `cells`, and every cell they name on the way, that
+    /// reach through named edges a scalar whose formula reaches past its
+    /// names: found in one walk, each cell's named edges read once
+    fn reaching_a_reach<'a>(&self, cells: impl Iterator<Item = &'a Cell>) -> BTreeSet<Cell> {
+        // Each cell reached from `cells`, with the cells it names
+        let mut named: BTreeMap<Cell, Vec<Cell>> = BTreeMap::new();
+        let mut stack: Vec<Cell> = cells.cloned().collect();
         while let Some(cell) = stack.pop() {
-            if seen.contains(&cell) {
+            if named.contains_key(&cell) {
                 continue;
             }
-            if let Cell::Scalar(name) = &cell {
-                if self.reach_of_scalar(name).is_some() {
-                    return true;
-                }
-            }
-            stack.extend(self.named_dependencies(&cell));
-            seen.push(cell);
+            let deps = self.cell_dependencies(&cell);
+            stack.extend(deps.iter().cloned());
+            named.insert(cell, deps);
         }
-        false
+        // From the scalars with a reach, back along the named edges
+        let mut named_by: BTreeMap<&Cell, Vec<&Cell>> = BTreeMap::new();
+        for (cell, deps) in &named {
+            for dep in deps {
+                named_by.entry(dep).or_default().push(cell);
+            }
+        }
+        let mut back: BTreeSet<Cell> = BTreeSet::new();
+        let mut stack: Vec<&Cell> = named
+            .keys()
+            .filter(|cell| matches!(cell, Cell::Scalar(n) if self.reach_of_scalar(n).is_some()))
+            .collect();
+        while let Some(cell) = stack.pop() {
+            if back.insert(cell.clone()) {
+                stack.extend(named_by.get(cell).into_iter().flatten());
+            }
+        }
+        back
     }
 
     /// The formula cells that `cell`'s formula names. Names that are data
     /// (an input column, a scalar without a formula) need no edge and are
     /// left out.
-    pub(super) fn named_dependencies(&self, cell: &Cell) -> Vec<Cell> {
+    pub(super) fn cell_dependencies(&self, cell: &Cell) -> Vec<Cell> {
         let mut deps = Vec::new();
         match cell {
             Cell::Column { table, column } => {
@@ -396,7 +419,7 @@ impl ArrayCalculator {
             Cell::Columns { .. } => {
                 let members = cell.members();
                 for member in &members {
-                    for dep in self.named_dependencies(member) {
+                    for dep in self.cell_dependencies(member) {
                         if !members.contains(&dep) && !deps.contains(&dep) {
                             deps.push(dep);
                         }
@@ -863,5 +886,60 @@ mod tests {
         ] {
             assert!(reach_of(built).built_text, "{built}");
         }
+    }
+
+    /// The cells a scalar may reach only order it: a failing column it does
+    /// not read does not stop it
+    #[test]
+    fn a_reach_does_not_skip_a_scalar() {
+        // d.k fails in its first row (1 / 0); s.x reads only d.a: 1 + 2
+        let mut model = ParsedModel::new();
+        model.add_table(table(
+            "d",
+            &[("a", vec![1.0, 2.0])],
+            &[("k", "=1 / (a - 1)")],
+        ));
+        scalar(&mut model, "s.x", None, Some("=SUM(OFFSET(d.a, 0, 0))"));
+        let x = ArrayCalculator::new(model).calculate_scalar("s.x");
+        assert!(x.is_ok_and(|x| (x - 3.0).abs() < f64::EPSILON));
+    }
+
+    /// A built INDIRECT leaves the outputs nothing names as they are: the
+    /// cells `forge insights` checks when the model names none
+    #[test]
+    fn a_reach_hides_no_output() {
+        // s.profit is read by nothing, s.lookup's built text may reach it
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "s.rev", Some(10.0), None);
+        scalar(&mut model, "s.cost", Some(4.0), None);
+        scalar(&mut model, "s.profit", None, Some("=s.rev - s.cost"));
+        scalar(
+            &mut model,
+            "s.lookup",
+            None,
+            Some("=INDIRECT(\"s.\" & \"rev\")"),
+        );
+        let mut ends = ArrayCalculator::new(model).graph_ends();
+        ends.sort();
+        assert_eq!(ends, ["s.lookup", "s.profit"]);
+    }
+
+    /// A name LET binds, written as INDIRECT's text, is no cell's name: no
+    /// cycle through `s.x`, whose short name it also is
+    #[test]
+    fn indirects_text_bound_by_let_names_no_cell() {
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "s.x", None, Some("=LET(x, 2, x + 1)"));
+        scalar(
+            &mut model,
+            "s.y",
+            None,
+            Some("=LET(x, 2, ISERROR(INDIRECT(\"x\")) + x)"),
+        );
+        let calculator = ArrayCalculator::new(model);
+        assert_eq!(
+            calculator.cell_dependencies(&super::Cell::Scalar("s.y".into())),
+            []
+        );
     }
 }

@@ -35,16 +35,14 @@ pub fn indirect(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError>
     if let Some((table, column, values)) = column {
         return Ok(Referred::Place(place_of_column(table, column, values, ctx)));
     }
-    // A column of the model the context does not hold yet is a formula
-    // column calculated after this formula
-    if let Some((table, column)) = ref_str.split_once('.') {
-        if ctx.number_of(table, column).is_some() {
-            return Err(EvalError::new(format!(
-                "INDIRECT: {ref_str} is a formula column not calculated before this formula: \
-                 Forge orders formulas by the names they read, and a text built here is not \
-                 one. Name it in the formula too, such as + 0 * COUNT({ref_str})"
-            )));
-        }
+    // A formula column or scalar the context does not hold yet is
+    // calculated after this formula
+    if ctx.formula_names.contains(ref_str.as_str()) {
+        return Err(EvalError::new(format!(
+            "INDIRECT: {ref_str} is a formula not calculated before this formula: Forge \
+             orders formulas by the names they read, and a text built here is not one. Name \
+             it in the formula too, such as + 0 * COUNT({ref_str})"
+        )));
     }
     Err(EvalError::new(format!(
         "INDIRECT: cannot resolve '{ref_str}'"
@@ -995,6 +993,14 @@ mod tests {
         ctx.scalars.insert("rate".into(), Value::Number(0.5));
         h::is_exactly_in("INDIRECT(\"rate\")", &ctx, 0.5);
         h::is_exactly_in("SUM(INDIRECT(\"t.col\"))", &ctx, 3.0);
+        // A formula the context does not hold yet: the order is named
+        let mut later = ctx.clone();
+        later.formula_names = std::rc::Rc::new(std::iter::once("s.w".to_string()).collect());
+        h::fails_in(
+            "INDIRECT(\"s.w\")",
+            &later,
+            "INDIRECT: s.w is a formula not calculated before this formula",
+        );
         for missing in ["t.nope", "nope.col", "nope"] {
             h::fails_in(
                 &format!("INDIRECT(\"{missing}\")"),
