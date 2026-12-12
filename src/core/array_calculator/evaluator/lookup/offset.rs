@@ -10,7 +10,7 @@
 //! two-dimensional values (ADR-064): a block wider than one column is
 //! refused, but for its rows and columns, which ROWS and COLUMNS count.
 
-use super::index::from_one;
+use super::index::from_zero;
 use crate::core::array_calculator::evaluator::{
     evaluate, evaluate_without_row, number_or, require_args_range, EvalContext, EvalError, Expr,
     Value,
@@ -195,6 +195,17 @@ fn table_column(reference: &Reference, ctx: &EvalContext) -> Option<(String, usi
     }
 }
 
+/// The table column whose list `values` is, shared and not a copy (what a
+/// LET or LAMBDA name bound to the column holds), with its number
+fn bound_column(values: &Arc<Vec<Value>>, ctx: &EvalContext) -> Option<(String, usize)> {
+    ctx.tables.iter().find_map(|(table, columns)| {
+        columns
+            .iter()
+            .find(|(_, column)| Arc::ptr_eq(column, values))
+            .and_then(|(name, _)| Some((table.clone(), ctx.number_of(table, name)?)))
+    })
+}
+
 /// The place `table.column` is, for a column the context holds
 pub fn place_of_column(table: &str, column: &str, values: &[Value], ctx: &EvalContext) -> Place {
     let within = ctx.number_of(table, column).map_or_else(
@@ -229,6 +240,9 @@ pub fn refer(expr: &Expr, ctx: &EvalContext) -> Result<Referred, EvalError> {
                     .is_some_and(|column| column.as_slice() == values.as_slice()),
                 Reference::TableColumn { .. } => true,
             });
+            // A name LET or LAMBDA binds to a column is that column, as
+            // Excel's LET binds a reference: the list is the column's own
+            let column = column.or_else(|| bound_column(&values, ctx));
             let within = column.map_or_else(
                 || Within::List(Arc::clone(&values)),
                 |(table, number)| Within::Table {
@@ -258,20 +272,20 @@ fn indexed(expr: &Expr, args: &[Expr], ctx: &EvalContext) -> Result<Referred, Ev
         // Refused as OFFSET refuses the block
         return Err(base.too_wide());
     }
-    // Checked as INDEX checks them: a column has one column
-    let row = from_one("row_num", number_or(&args[1], ctx, f64::NAN)?)?.trunc();
+    // Checked as INDEX checks them: a column has one column, and a row of 0
+    // is the whole column (Microsoft's INDEX page)
+    let row = from_zero("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
     if let Some(arg) = args.get(2) {
-        let col = from_one("col_num", number_or(arg, ctx, f64::NAN)?)?.trunc();
-        if col > 1.0 {
+        let col = from_zero("col_num", number_or(arg, ctx, f64::NAN)?)?;
+        if let Some(col) = col.map(f64::trunc).filter(|col| *col > 1.0) {
             return Err(EvalError::new(format!(
                 "#REF!: INDEX column {col} is past the array, which is one column"
             )));
         }
     }
-    // Row 0 is the whole column (Microsoft's INDEX page)
-    if row < 1.0 {
+    let Some(row) = row.map(f64::trunc) else {
         return Ok(Referred::Place(base));
-    }
+    };
     let at = row
         .to_i64()
         .filter(|row| *row <= base.height)
@@ -726,6 +740,33 @@ mod tests {
         );
     }
 
+    /// A name LET binds to a column is that column, as Excel's LET binds a
+    /// reference: LET(r, B2:B6, COLUMN(r)) is 2 and OFFSET from it moves as
+    /// from B (A2:A6, 150, by hand); a name bound to a value has no column,
+    /// as Excel's COLUMN refuses one (#VALUE!, its page)
+    #[test]
+    fn a_let_name_bound_to_a_column_is_that_column() {
+        is_on_d("=LET(r, d.b, COLUMN(r))", 2.0);
+        is_on_d("=LET(r, d.b, SUM(OFFSET(r, 0, -1)))", 150.0);
+        is_on_d("=LET(r, d.a, MAX(ROW(r)))", 5.0);
+        fails_on_d("=LET(x, 5, COLUMN(x))", "COLUMN needs a table column");
+        fails_on_d("=LET(x, d.b * 1, COLUMN(x))", "COLUMN needs a table column");
+    }
+
+    /// A row of 0 is the whole column where INDEX gives a reference
+    /// (Microsoft's INDEX page): ROW of A2:A6 is rows 1 to 5 by Forge's
+    /// count, COLUMN of B2:B6 2; a column of 0 of one column is the cell.
+    /// INDEX's value of row 0 stays refused, as on main: a scalar formula
+    /// holds one value, where Excel's cell would spill the column
+    #[test]
+    fn index_row_zero_is_the_whole_column_as_a_reference() {
+        is_on_d("=MAX(ROW(INDEX(d.a, 0)))", 5.0);
+        is_on_d("=COLUMN(INDEX(d.b, 0, 1))", 2.0);
+        is_on_d("=ROW(INDEX(d.a, 2, 0))", 2.0);
+        is_on_d("=SUM(OFFSET(INDEX(d.a, 0), 1, 0))", 140.0);
+        fails_on_d("=SUM(INDEX(d.a, 0))", "row_num 0 must be >= 1");
+    }
+
     /// ROW, COLUMN, ROWS and COLUMNS of what INDIRECT, INDEX and OFFSET give:
     /// Excel's ROW(A2:A6) is rows 2 to 6 (1 to 5 by Forge's count, SUM 15),
     /// COLUMN(C2:C6) 3, COLUMN(A2:B2) {1, 2} (SUM 3), ROWS(A2:B6) 5,
@@ -874,21 +915,21 @@ mod tests {
             (72, "=SUM(INDIRECT(\"nope.a\"))", None, "error #REF!: INDIRECT page: same"),
             (73, "=INDIRECT(\"\")", None, "error #REF!: INDIRECT page: same. UNSURE: Excel gives #REF! for empty text; the page is silent on it"),
         ];
-        let failed: Vec<String> = cases
+        // Each case that fails, with what Forge gave
+        let failed: Vec<_> = cases
             .iter()
-            .filter_map(|(n, formula, figure, source)| {
-                let got = on_blind(formula);
-                let right = figure.map_or_else(
+            .map(|case| (case, on_blind(case.1)))
+            .filter(|((_, _, figure, _), got)| {
+                !figure.map_or_else(
                     || got.is_err(),
                     |figure| {
                         got.as_ref()
                             .is_ok_and(|got| got.to_bits() == figure.to_bits())
                     },
-                );
-                (!right).then(|| format!("{n}. {formula}: {got:?}, not {figure:?} ({source})"))
+                )
             })
             .collect();
-        assert_eq!(failed, Vec::<String>::new());
+        assert_eq!(failed, Vec::new());
     }
 
     /// In a table calculated row by row with PREV, OFFSET reads the rows

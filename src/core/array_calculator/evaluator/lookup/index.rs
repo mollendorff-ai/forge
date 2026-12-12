@@ -12,8 +12,7 @@ use num_traits::ToPrimitive;
 /// two-dimensional values (ADR-064): a row constant (`{1,2,3}`) is one row,
 /// indexed by `col_num` when it is given and by the one number when it is
 /// not, as Microsoft's INDEX page says for an array of one row; anything
-/// else is one column. A row or column past the array is #REF!, as in Excel,
-/// and a row or column of 0 is the whole column or row, as the page says
+/// else is one column. A row or column past the array is #REF!, as in Excel
 pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("INDEX", args, 2, 3)?;
 
@@ -46,9 +45,6 @@ pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         _ => ("row", row_num),
     };
 
-    if position.trunc() < 1.0 {
-        return Ok(Value::Array(array));
-    }
     position
         .to_usize()
         .and_then(|at| array.get(at - 1))
@@ -56,10 +52,20 @@ pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         .ok_or_else(|| EvalError::new(format!("#REF!: INDEX {what} {position} out of bounds")))
 }
 
-/// A row or column number: 1-based, cut to a whole number as Excel cuts it,
-/// 0 being the whole column or row. Text that is no number, or a negative
-/// number, is #VALUE! (Microsoft's INDEX page)
-pub(super) fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
+/// A row or column number: 1-based, cut to a whole number as Excel cuts it.
+/// Text that is no number, or a negative number, is #VALUE! (Microsoft's
+/// INDEX page); 0, a whole row or column in Excel, is refused where INDEX
+/// gives a value, since a scalar holds one value ([`from_zero`] takes it
+/// where INDEX gives a reference)
+fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
+    from_zero(name, number)?
+        .ok_or_else(|| EvalError::new(format!("INDEX: {name} {number} must be >= 1")))
+}
+
+/// A row or column number as [`from_one`] reads it, but 0, cut to a whole
+/// number, is `None`: the whole column or row, as Microsoft's INDEX page
+/// says, where INDEX gives a reference (ROW, COLUMN or OFFSET of it)
+pub(super) fn from_zero(name: &str, number: f64) -> Result<Option<f64>, EvalError> {
     if number.is_nan() {
         return Err(EvalError::new(format!(
             "#VALUE!: INDEX: {name} must be a number"
@@ -70,7 +76,7 @@ pub(super) fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
             "#VALUE!: INDEX: {name} {number} is negative"
         )));
     }
-    Ok(number)
+    Ok((number.trunc() >= 1.0).then_some(number))
 }
 
 #[cfg(test)]
@@ -399,9 +405,7 @@ mod tests {
         let ctx = h::table(&[("v", h::numbers(&[10.0, 20.0, 30.0]))]);
         h::is_exactly_in("INDEX(t.v, 1.9)", &ctx, 10.0);
         h::is_exactly_in("INDEX(t.v, 3)", &ctx, 30.0);
-        // 0.5 is cut to 0: the whole column, as Microsoft's INDEX page says
-        // of a row of 0 (a blind case of E-ROW-COLUMN-OF-A-REFERENCE)
-        h::is_exactly_in("SUM(INDEX(t.v, 0.5))", &ctx, 60.0);
+        assert!(h::error_in("INDEX(t.v, 0.5)", &ctx).contains("row_num 0.5 must be >= 1"));
         assert!(h::error_in("INDEX(t.v, 4)", &ctx).contains("out of bounds"));
         assert!(h::error_in("INDEX(t.v, 1E+20)", &ctx).contains("out of bounds"));
     }
@@ -450,14 +454,9 @@ mod tests {
         h::is_exactly_in("INDEX({10,20,30}, 1.7, 1)", &ctx, 10.0);
         h::fails_in("INDEX({10,20,30}, 1, 4)", &ctx, "#REF!");
         h::fails_in("INDEX(5, 1, 2)", &ctx, "#REF!");
-        // A row or column of 0 is the whole column or row (Microsoft's INDEX
-        // page): SUM(INDEX(A1:A3, 0)) is 10 + 20 + 30, SUM(INDEX({1,2}, 1,
-        // 0)) 1 + 2, INDEX({1,2}, 0, 1) row 1's first, 1
-        h::is_exactly_in("SUM(INDEX(t.v, 0))", &ctx, 60.0);
-        h::is_exactly_in("SUM(INDEX(t.v, 0, 1))", &ctx, 60.0);
-        h::is_exactly_in("SUM(INDEX(t.v, 1, 0.5))", &ctx, 10.0);
-        h::is_exactly_in("SUM(INDEX({1,2}, 1, 0))", &ctx, 3.0);
-        h::is_exactly_in("INDEX({1,2}, 0, 1)", &ctx, 1.0);
+        assert!(h::error_in("INDEX(t.v, 1, 0.5)", &ctx).contains("col_num 0.5 must be >= 1"));
+        assert!(h::error_in("INDEX({1,2}, 1, 0)", &ctx).contains("col_num 0 must be >= 1"));
+        assert!(h::error_in("INDEX({1,2}, 0, 1)", &ctx).contains("row_num 0 must be >= 1"));
         h::fails_in(
             "INDEX(t.v, -1)",
             &ctx,
@@ -472,7 +471,7 @@ mod tests {
             ],
         );
         // -0.5 is cut to 0, not negative
-        h::is_exactly_in("SUM(INDEX(t.v, -0.5))", &ctx, 60.0);
+        assert!(h::error_in("INDEX(t.v, -0.5)", &ctx).contains("row_num -0.5 must be >= 1"));
         // A row that is not a constant written in the call is read as a
         // column (E-ROW-AND-COLUMN-SHAPE), and the message says so
         h::fails_in(

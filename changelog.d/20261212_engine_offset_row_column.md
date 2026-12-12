@@ -27,8 +27,11 @@
 
 ### Changed
 
-- **INDEX takes a row or column of 0 as the whole column or row**, as
-  Microsoft's INDEX page says: `SUM(INDEX(d.a, 0))` is the column's sum. It
-  was refused.
+- **Where INDEX gives a reference (in ROW, COLUMN or OFFSET), a row of 0 is
+  the whole column**, as Microsoft's INDEX page says:
+  `MAX(ROW(INDEX(d.a, 0)))` is the column's last row. INDEX's value of row 0
+  stays refused, since a scalar formula holds one value. A name LET binds to
+  a column is that column, as Excel's LET binds a reference:
+  `LET(r, d.b, COLUMN(r))` is 2.
 - **`forge export` writes OFFSET of a table column as Excel's own formula**,
   `OFFSET('d'!$A$2:$A$6, 1, 0)`, where it wrote OFFSET's value.
