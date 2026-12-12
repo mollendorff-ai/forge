@@ -97,6 +97,13 @@ backlog:
     acceptance: "A release's formula is on main by the queue with no push; install.yml green on it; the maintainer's bypass list still holds only what he put there"
     model: "Sonnet 5.5, medium: a release job and a token, shown on a real release"
 
+  - id: R-SESSIONS-SWARM-LESSONS
+    title: "docs/SESSIONS.md gains what the engine lane's first swarm (2026-12-10) learnt about sessions run by a coordinator"
+    why: "Filed 2026-12-12 by the engine lane's coordinator. Five child sessions and one coordinator merged #774, #775, #778, #780, #788 and #789; these held for every one of them and are in no page: (1) a child session's auto mode refuses an approval the coordinator relays (taking a failing blind case out): only the maintainer's own message in that child's session works, so ask him early; (2) a blind case can fail in another workstream's code (SUM(UNIQUE({2;\"2\";2;3}))): it stays failing, is recorded in the owning item, and the coordinator orders the merges; (3) the Gnumeric case count in README.md, VALIDATION.md and validation/gnumeric/README.md conflicts at every merge, and each pull request sets it from the merged suite; (4) a child's send_message to the coordinator can fail silently: the coordinator reads list_sessions' post_turn_summary at each check; (5) an Excel question goes to the maintainer as a phone-sized workbook (openpyxl, one sheet, three columns, and a check row showing that A2 holds \"\" and not an empty cell)"
+    how: "A short part of docs/SESSIONS.md, Working as a swarm, with the five points; written with R-MERGE-QUEUE's change to Pull requests, since a coordinator now orders the queue rather than merges"
+    acceptance: "docs/SESSIONS.md holds the five points; make validate-docs passes"
+    model: "Sonnet 5.5, low: a page"
+
 done:
   - id: R-RELEASE-ENGINE-SWARM
     title: "A release carrying the engine swarm's wrong-answer fixes of 2026-12-10 (#774, #775, #780, #788, #789, #778)"
