@@ -83,13 +83,6 @@ backlog:
     acceptance: "Two pull requests that each move an item to done merge with no conflict; cargo test -p mollendorff-forge-repo -- lanes passes"
     model: "Opus 5.5, high: a change to the format every lane works by"
 
-  - id: R-FUNCTIONS-PAGE-NO-PUSH
-    title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
-    why: "Filed 2026-12-12 by the architecture lane. main's ruleset has no bypass actor, so the job's git push is refused. docs/FUNCTIONS.md is already compared with forge functions --json on every pull request and in the queue (functions_md_is_what_ci_writes), and the job committed once in two weeks (54089269, 2026-12-07)"
-    how: "In ci.yml's update-docs job drop the Commit if changed step and the contents: write permission; after the page is generated, fail the job when git diff shows it differs from the file; keep the badge step. docs/SESSIONS.md's line on FUNCTIONS.md says a pull request carries the page it changes"
-    acceptance: "main's run on a merge is green with no push step; docs/SESSIONS.md and page 07's diagram say update-docs writes nothing to main"
-    model: "Sonnet 5.5, low: one step removed and a check"
-
   - id: R-FORMULA-BY-PULL-REQUEST
     title: "The Homebrew formula reaches main as a pull request of a GitHub App, through the queue (ADR-092's addendum of 2026-12-12)"
     why: "Filed 2026-12-12 by the architecture lane. release.yml's homebrew job pushes Formula/forge.rb to main, which the ruleset refuses; the Actions app cannot be put on its bypass list, and GITHUB_TOKEN's pull request starts no run, so CI passed never reports on it. ADR-092's addendum: a dedicated App, Contents and Pull requests write, not on the bypass list, its token minted for the run"
@@ -105,6 +98,14 @@ backlog:
     model: "Sonnet 5.5, low: a page"
 
 done:
+  - id: R-FUNCTIONS-PAGE-NO-PUSH
+    title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
+    why: "Filed 2026-12-12 by the architecture lane. main's ruleset has no bypass actor, so the job's git push is refused. docs/FUNCTIONS.md is already compared with forge functions --json on every pull request and in the queue (functions_md_is_what_ci_writes), and the job committed once in two weeks (54089269, 2026-12-07)"
+    how: "In ci.yml's update-docs job drop the Commit if changed step and the contents: write permission; after the page is generated, fail the job when git diff shows it differs from the file; keep the badge step. docs/SESSIONS.md's line on FUNCTIONS.md says a pull request carries the page it changes"
+    acceptance: "main's run on a merge is green with no push step; docs/SESSIONS.md and page 07's diagram say update-docs writes nothing to main"
+    model: "Sonnet 5.5, low: one step removed and a check"
+    built: "2026-12-12: ci.yml's update-docs job lost its Commit if changed step and its contents: write permission and fails when git diff shows docs/FUNCTIONS.md differs from the page the catalog writes; docs/SESSIONS.md, page 07's diagram, page 10 and functions_page.rs say it writes nothing to main. Shown on the pull request: the new step passes when the page matches; main's own run on the merge shows the job green"
+
   - id: R-RELEASE-ENGINE-SWARM
     title: "A release carrying the engine swarm's wrong-answer fixes of 2026-12-10 (#774, #775, #780, #788, #789, #778)"
     kind: "A release"
