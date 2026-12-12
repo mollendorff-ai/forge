@@ -6,6 +6,9 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 mod column;
+mod structured;
+
+pub use structured::ExcelTable;
 
 /// What a sheet holds, read back from a workbook.
 #[derive(Debug, Clone)]
@@ -68,6 +71,8 @@ pub struct ReverseRefs {
     /// The workbook's names (in lower case, as Excel compares them) -> what
     /// each stands for (`list_price` -> `Assumptions!$B$7`)
     pub names: HashMap<String, String>,
+    /// The workbook's Excel tables (Ctrl+T), by name in lower case
+    pub tables: HashMap<String, ExcelTable>,
 }
 
 /// One piece of an Excel formula.
@@ -287,7 +292,7 @@ impl ReverseRefs {
     /// read: it is imported as a value, with a warning, all the same.
     #[must_use]
     pub fn reads(&self, formula: &str) -> Vec<Read> {
-        excel_tokens(&self.expand_names(formula))
+        excel_tokens(&self.expand_columns(&self.expand_names(formula), None))
             .unwrap_or_default()
             .into_iter()
             .filter_map(|token| match token {
@@ -407,7 +412,8 @@ impl ReverseRefs {
         };
         let mut out = String::from("=");
         let mut after_value = false;
-        let tokens = excel_tokens(&self.expand_names(formula))?;
+        let tokens =
+            excel_tokens(&self.expand_columns(&self.expand_names(formula), Some((sheet, row))))?;
         let mut skip = 0;
         let mut only_in_count_unique = false;
         // Open parentheses, as in `translate` (ADR-058)
@@ -855,6 +861,7 @@ mod tests {
         ReverseRefs {
             sheets,
             names: HashMap::new(),
+            tables: HashMap::new(),
         }
     }
 
@@ -1255,6 +1262,7 @@ mod tests {
                 ),
             ]),
             names: HashMap::new(),
+            tables: HashMap::new(),
         };
         let empty = refs(table(Vec::new(), HashMap::new()));
         assert!(empty
@@ -1288,6 +1296,7 @@ mod tests {
                 },
             )]),
             names: HashMap::from([("list_price".to_string(), "a!$B$2".to_string())]),
+            tables: HashMap::new(),
         };
         assert_eq!(
             back.to_forge("=LIST_PRICE * 2", "a", 0).as_deref(),

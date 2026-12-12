@@ -189,6 +189,7 @@ mod tests {
                 },
             )]),
             names: HashMap::new(),
+            tables: HashMap::new(),
         };
         assert_eq!(
             back.to_forge("=(ROW() - 1) * A3", "t", 3).unwrap(),

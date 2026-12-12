@@ -61,13 +61,6 @@ backlog:
     acceptance: "The maintainer's choice recorded here; then either the reference's tree shows a test written as formulas and a round on the test-market question writes them, or the ADR"
     model: "Opus 5.5, medium: a choice between a page and a format"
 
-  - id: F-IMPORT-STRUCTURED-REFERENCES
-    title: "forge import turns an Excel table's structured reference and a whole-column reference into Forge's"
-    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43): a sheet Sales holding an Excel table (SalesTbl, A1:D4) and a Summary sheet with =SUM(SalesTbl[revenue]) imports the table right (sales.revenue = units * price) but the total as a value, 165, listed as 'unsupported name SalesTbl'. The same workbook's =MAX(Sales!D2:D4) and =COUNTA(Sales!A2:A4) import as =MAX(sales.revenue) and =COUNTA(sales.region). So a model that was a live formula over a table stops updating when its inputs change. A whole-column reference (=SUM(B:B)-B7) is imported as a value too ('unsupported name B'). Excel tables are what a modeller adds with Ctrl+T, so both are common in workbooks Forge did not write"
-    how: "A structured reference Table[column] (and Table[[#This Row],[column]], which is the row's own value) is the column's name in Forge's table for that table's sheet; a whole column of a table's sheet is that column; ranges the import cannot map stay values and listed, as now"
-    acceptance: "The Summary sheet above imports with =SUM(sales.revenue), and changing a unit count changes the total; tests hold Table[column], the row form and B:B"
-    model: "Sonnet 5.5, medium: the import's reference reader, one new form each"
-
   - id: F-TEXT-ORDER-AND-INDEX-ZERO
     title: "Text compares with <, >, <= and >=, and INDEX(range, 0) is the whole column, as in Excel"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e), against LibreOffice 26.2.5.2 and Gnumeric (ssconvert --recalc), with Excel's documentation deciding where they differ: IF(\"a\" < \"B\", 1, 0) is refused with 'Left operand must be a number' (Excel, LibreOffice and Gnumeric 1, case-insensitive), and so are SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")); COUNTIF and SUMIF with '<c' and = and <> on text already work. SUM(INDEX(d.v, 0)) is refused with 'row_num 0 must be >= 1' (LibreOffice and Excel 15)"
@@ -167,6 +160,13 @@ backlog:
     model: "Opus 5.5, high: a model format, its ADR and the import and export round trip"
 
 done:
+  - id: F-IMPORT-STRUCTURED-REFERENCES
+    title: "forge import turns an Excel table's structured reference and a whole-column reference into Forge's"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43): a sheet Sales holding an Excel table (SalesTbl, A1:D4) and a Summary sheet with =SUM(SalesTbl[revenue]) imports the table right (sales.revenue = units * price) but the total as a value, 165, listed as 'unsupported name SalesTbl'. The same workbook's =MAX(Sales!D2:D4) and =COUNTA(Sales!A2:A4) import as =MAX(sales.revenue) and =COUNTA(sales.region). So a model that was a live formula over a table stops updating when its inputs change. A whole-column reference (=SUM(B:B)-B7) is imported as a value too ('unsupported name B'). Excel tables are what a modeller adds with Ctrl+T, so both are common in workbooks Forge did not write"
+    how: "A structured reference Table[column] (and Table[[#This Row],[column]], which is the row's own value) is the column's name in Forge's table for that table's sheet; a whole column of a table's sheet is that column; ranges the import cannot map stay values and listed, as now"
+    acceptance: "The Summary sheet above imports with =SUM(sales.revenue), and changing a unit count changes the total; tests hold Table[column], the row form and B:B"
+    model: "Sonnet 5.5, medium: the import's reference reader, one new form each"
+    built: "2026-12-12. forge import reads an Excel table's structured references and a whole column of a table's sheet as the cells they stand for before the formula is read, as it reads the workbook's names (src/excel/workbook_refs/reverse/structured.rs, expand_columns): Table[col] and Table[[#Data],[col]] are the range of the table's data rows (Sales!D2:D4, which the translator already reads as sales.revenue), Table[[#This Row],[col]] and Table[@col] the cell beside the formula in a row of the table's sheet, and Sheet!D:D (or D:D on the table's own sheet) the data rows, only inside SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT and MEDIAN (they leave out the header's text; COUNTA counts it) and only when no total row is below the table. [#All], [#Headers], [#Totals], a range of columns and a header the table does not have stay as written, so the formula stays a value with its warning. The tables come from calamine's load_tables (src/excel/importer/tables.rs). Tests: the Summary sheet imports as =SUM(sales.revenue) and 105 becomes 107.5 with 11 units in the first row (by hand: 11 * 2.5 = 27.5), the row forms give units * price, B:B is =SUM(sales.units) and COUNTA(A:A) stays a value"
   - id: F-VARY-BAND-STEP-MUTANT
     title: "A test, or a rewrite, for the mutant of is_a_band that no test catches: vary.rs:353:24, < to <="
     kind: "A test that holds nothing"
