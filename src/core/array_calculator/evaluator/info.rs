@@ -601,6 +601,38 @@ mod tests {
             }
         }
 
+        // Blind cases of a fresh agent (ADR-090), its A1 being inputs.price
+        // (a constant) and its A2 inputs.calc (a formula)
+        #[test]
+        fn isformula_of_let_names_blind_cases() {
+            for (formula, expected) in [
+                ("IF(LET(a, inputs.calc, ISFORMULA(a)), 1, 0)", Ok(1.0)),
+                ("IF(LET(a, inputs.price, ISFORMULA(a)), 1, 0)", Ok(0.0)),
+                ("IF(LET(a, inputs.calc, b, a, ISFORMULA(b)), 1, 0)", Ok(1.0)),
+                (
+                    "IF(LET(a, IF(TRUE, inputs.calc, inputs.price), ISFORMULA(a)), 1, 0)",
+                    Ok(1.0),
+                ),
+                (
+                    "LET(a, inputs.price, a + IF(ISFORMULA(inputs.calc), 1, 0))",
+                    Ok(11.0),
+                ),
+            ] {
+                assert_eq!(let_answer(formula), expected, "{formula}");
+            }
+            for formula in [
+                "LET(a, TRUE, ISFORMULA(a))",
+                "LET(a, \"inputs.calc\", ISFORMULA(a))",
+                "LET(a, inputs.calc * 1, ISFORMULA(a))",
+            ] {
+                let got = let_answer(formula);
+                assert!(
+                    matches!(&got, Err(e) if e.contains("#VALUE!")),
+                    "{formula}: {got:?}"
+                );
+            }
+        }
+
         #[test]
         fn a_let_name_spelt_like_a_formula_column_in_a_row_formula() {
             // g.k holds a formula; LET binds k to 5 in the row formula

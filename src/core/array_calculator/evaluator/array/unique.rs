@@ -5,34 +5,31 @@ use crate::core::array_calculator::evaluator::{
 };
 use crate::core::precision;
 
+/// What makes two values the same for UNIQUE and COUNTUNIQUE: the same text
+/// as printed, and a number, a logical value and a text of the same digits
+/// are three values, as `=` takes them.
+fn same_value_key(v: &Value) -> (String, bool) {
+    (v.as_text(), matches!(v, Value::Text(_)))
+}
+
 /// Evaluate UNIQUE function - returns unique values from an array
 pub fn eval_unique(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("UNIQUE", args, 1)?;
     let values = collect_values_as_vec(&args[0], ctx)?;
-    let mut seen = Vec::new();
-    for v in values.iter() {
-        let text = v.as_text();
-        // A number and the same digits as text are two values, as `=` takes them.
-        let is_text = matches!(v, Value::Text(_));
-        if !seen
-            .iter()
-            .any(|s: &Value| s.as_text() == text && matches!(s, Value::Text(_)) == is_text)
-        {
-            seen.push(v.clone());
-        }
-    }
-    Ok(Value::Array(seen.into()))
+    let mut seen = std::collections::HashSet::new();
+    let unique: Vec<Value> = values
+        .iter()
+        .filter(|v| seen.insert(same_value_key(v)))
+        .cloned()
+        .collect();
+    Ok(Value::Array(unique.into()))
 }
 
 /// Evaluate COUNTUNIQUE function - returns count of unique values
 pub fn eval_countunique(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("COUNTUNIQUE", args, 1)?;
     let values = collect_values_as_vec(&args[0], ctx)?;
-    let mut seen = std::collections::HashSet::new();
-    for v in values.iter() {
-        // A number and the same digits as text are two values, as UNIQUE takes them.
-        seen.insert((v.as_text(), matches!(v, Value::Text(_))));
-    }
+    let seen: std::collections::HashSet<_> = values.iter().map(same_value_key).collect();
     Ok(Value::Number(precision::count(seen.len())))
 }
 
@@ -91,6 +88,27 @@ mod tests {
         is_exactly("COUNTUNIQUE({1;1})", 1.0);
         is_exactly("COUNTUNIQUE({\"1\";\"1\"})", 1.0);
         is_exactly("COUNTUNIQUE({TRUE;1;\"TRUE\"})", 3.0);
+    }
+
+    // Blind cases of a fresh agent (ADR-090) for COUNTUNIQUE, as it wrote
+    // them: figures are Excel's ROWS(UNIQUE(x)) by its documentation, or by hand.
+    #[test]
+    fn countunique_blind_cases() {
+        use super::super::super::tests::is_exactly;
+        for (formula, expected) in [
+            ("COUNTUNIQUE({1})", 1.0),
+            ("COUNTUNIQUE({0})", 1.0),
+            ("COUNTUNIQUE({1;1;1})", 1.0),
+            ("COUNTUNIQUE({1;\"1\";2})", 3.0),
+            ("COUNTUNIQUE({0;FALSE;\"\"})", 3.0),
+            ("COUNTUNIQUE({-1;1;-1})", 2.0),
+            ("COUNTUNIQUE({\"1\";\"01\"})", 2.0),
+            ("COUNTUNIQUE({1;2;3;2;1})", 3.0),
+            ("COUNTUNIQUE({\"\";\"\"})", 1.0),
+            ("COUNTUNIQUE({1,2,2})", 2.0),
+        ] {
+            is_exactly(formula, expected);
+        }
     }
 
     #[test]

@@ -501,6 +501,13 @@ backlog:
     how: "Scope::new takes the prefix of its parent: format!(\"{prefix}@{ns}.\"), so a nested input is @costs.@rates.x, the chain form that set_input reads (src/types/overrides.rs include_chain). Check forge audit's output for nested includes in the guide and the examples that name one"
     acceptance: "A unit test of forge audit on the three files above lists @costs.@rates.x; forge elasticity main.yaml --output y then gives it an elasticity of 1.0 (Y = 2 x at 5 is 10, linear), where it now says the name cannot be calculated"
     model: "Sonnet 5.5, low: a prefix, and the tests that read audit names"
+  - id: E-UNIQUE-TEXT-CASE
+    title: "UNIQUE and COUNTUNIQUE: does Excel take \"a\" and \"A\" as one value?"
+    kind: "A question for the maintainer's Excel"
+    why: "Found 2026-12-12 by the blind cases of E-COUNTUNIQUE-NUMBER-AND-TEXT (a fresh agent, from Excel's UNIQUE documentation, which compares text without regard to case): ROWS(UNIQUE({\"a\";\"A\"})) and COUNTUNIQUE({\"a\";\"A\"}) should be 1. Forge gives 2 (src/core/array_calculator/evaluator/array/unique.rs compares text as printed). The case was left out of the change because a failing test stops the commit and push hooks; the exporter (forge export writes MMULT(EXACT(...)) for text) and cli/commands/excel_io/mod.rs let_lambda_countunique_and_today_are_formulas_both_ways (['a','A','b','a'] gives 3) both hold the case-sensitive figure, which is Forge's own"
+    how: "Ask the maintainer to enter =ROWS(UNIQUE({\"a\";\"A\"})) in Excel. If 1: compare text case-insensitively in UNIQUE and COUNTUNIQUE, export COUNTUNIQUE of text without EXACT, and change that round-trip fixture's figure to 2"
+    acceptance: "ROWS(UNIQUE({\"a\";\"A\"})) and COUNTUNIQUE({\"a\";\"A\"}) equal the figure Excel gives, in a test in unique.rs"
+    model: "Sonnet 5.5, low, once the figure is known"
 
 done:
   - id: E-BREAK-EVEN-ROOT-AT-A-BOUND

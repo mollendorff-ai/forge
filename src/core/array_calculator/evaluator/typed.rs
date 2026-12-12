@@ -706,6 +706,40 @@ mod tests {
         }
     }
 
+    // Blind cases of a fresh agent (ADR-090): a typed logical value counts in
+    // SUM's list, a reference to one is left out (Excel's SUM page). t.f[1]
+    // is a cell holding TRUE, the agent's A3.
+    #[test]
+    fn a_chosen_logical_is_typed_or_a_reference_by_its_branch() {
+        let ctx = table(&[("f", vec![Value::Boolean(true)])]);
+        let a3 = "INDEX(t.f, 1)";
+        for (formula, expected) in [
+            ("SUM(TRUE, 1)".to_string(), 2.0),
+            (format!("SUM({a3}, 1)"), 1.0),
+            (format!("SUM({a3} * 1, 1)"), 2.0),
+            (format!("SUM(IF(1=1, TRUE, {a3}), 1)"), 2.0),
+            (format!("SUM(IF(1=2, TRUE, {a3}), 1)"), 1.0),
+            (format!("SUM(IF({a3}, {a3}, 0), 1)"), 1.0),
+            (format!("SUM(IF(1=1, {a3} * 1, {a3}), 1)"), 2.0),
+            (format!("LET(x, IF(1=1, TRUE, {a3}), SUM(x, 1))"), 2.0),
+            (format!("LET(x, IF(1=2, TRUE, {a3}), SUM(x, 1))"), 1.0),
+            (format!("SUM(CHOOSE(1, TRUE, {a3}), 1)"), 2.0),
+            (format!("SUM(CHOOSE(2, TRUE, {a3}), 1)"), 1.0),
+            (format!("SUM(IFS(1=1, TRUE, 1=1, {a3}), 1)"), 2.0),
+            (format!("SUM(IFS(1=2, TRUE, 1=1, {a3}), 1)"), 1.0),
+            (format!("SUM(SWITCH(1, 1, TRUE, 2, {a3}), 1)"), 2.0),
+            (format!("SUM(SWITCH(2, 1, TRUE, 2, {a3}), 1)"), 1.0),
+            (format!("SUM(SWITCH(3, 1, TRUE, {a3}), 1)"), 1.0),
+            (format!("LET(x, CHOOSE(2, TRUE, {a3}), SUM(x, 1))"), 1.0),
+        ] {
+            let got = eval(&formula, &ctx);
+            assert!(
+                matches!(&got, Ok(Value::Number(n)) if n.to_bits() == f64::to_bits(expected)),
+                "{formula}: {got:?}, expected {expected}"
+            );
+        }
+    }
+
     #[test]
     fn a_choice_that_cannot_be_told_is_none() {
         let ctx = EvalContext::new();
