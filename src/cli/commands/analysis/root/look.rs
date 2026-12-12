@@ -3,7 +3,7 @@
 //! starts to calculate, each side of a pole, and between points where the
 //! output turns; and what it says when the output crosses the target nowhere.
 
-use super::{no_float_between, straddles, Ended, Point, Search, EDGE_STEPS, TURN_POINTS};
+use super::{bisect, no_float_between, straddles, Ended, Point, Search, EDGE_STEPS, TURN_POINTS};
 use crate::cli::commands::results::GoalSeekResult;
 use crate::error::ForgeResult;
 
@@ -128,9 +128,6 @@ impl Search<'_> {
         for (mut bad, mut good) in pairs {
             for _ in 0..EDGE_STEPS {
                 let m = f64::midpoint(bad, good);
-                if m.to_bits() == bad.to_bits() || m.to_bits() == good.to_bits() {
-                    break;
-                }
                 if self.at(m).is_none() {
                     bad = m;
                     continue;
@@ -156,7 +153,8 @@ impl Search<'_> {
             .map(|w| (w[0], w[1]))
             .collect();
         for pair in changes {
-            if let Ended::Pole(a, b) = self.bisect(pair, 0.0, 0.0) {
+            let ended = bisect(&|x| self.eval(x), pair, 0.0, 0.0);
+            if let Ended::Pole(a, b) = ended {
                 self.pole(a, b);
                 if let Some(answer) = self.resolve() {
                     return Some(answer);
@@ -564,6 +562,67 @@ mod tests {
                 "{bounds:?}: {}",
                 at.solution
             );
+        }
+    }
+
+    /// 1000 |x| is 0.5 at x = 0.0005 and -0.0005 (hand), and everywhere
+    /// else it calculates, so only widening the end nearest 0 towards it
+    /// (0.001 and 0.0001 from the input 1; -0.001 and -0.0001 from -1)
+    /// brackets it: the other side of 0 is as far from it as this side
+    #[test]
+    fn the_end_nearest_zero_widens_towards_it() {
+        for (x, root) in [("1", 0.0005), ("-1", -0.0005)] {
+            let at = found(x, "=1000 * ABS(x)", 0.5, (None, None)).unwrap();
+            assert!(
+                at.converged && (at.solution - root).abs() <= 1e-7,
+                "{x}: {}",
+                at.solution
+            );
+        }
+    }
+
+    /// The model of `y` = `formula` on `x`
+    fn parsed(dir: &std::path::Path, formula: &str) -> crate::types::ParsedModel {
+        let path = dir.join("m.yaml");
+        std::fs::write(&path, model("1", formula)).unwrap();
+        crate::parser::parse_model(&path).unwrap()
+    }
+
+    /// Between points whose outputs are the same, a midpoint with that
+    /// output too is no turn: y = 3 everywhere, so the pairs of 0, 10 and
+    /// 20 are each tried once, at 5 and 15. A sawtooth of an odd period,
+    /// MOD(7919.123 x, 1), below 1 everywhere so never 2, turns between
+    /// most pairs at every scale: the pairs are split until `TURN_POINTS`
+    /// points are tried, and no more
+    #[test]
+    fn turns_split_only_where_the_output_turns_and_stop_at_their_budget() {
+        const SAW: [f64; 21] = [
+            0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0,
+            16.0, 17.0, 18.0, 19.0, 20.0,
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        for (formula, xs, added) in [
+            ("=3 + 0 * x", &[0.0, 10.0, 20.0][..], 2),
+            ("=MOD(7919.123 * x, 1)", &SAW[..], super::TURN_POINTS),
+        ] {
+            let model = parsed(dir.path(), formula);
+            let mut search = super::Search {
+                model: &model,
+                vary: "x",
+                target: "y",
+                value: 2.0,
+                tolerance: 1e-4,
+                points: Vec::new(),
+                failed: Vec::new(),
+                apart: Vec::new(),
+                pole: None,
+                unreached: None,
+            };
+            for &x in xs {
+                search.at(x);
+            }
+            assert!(search.turns().is_none(), "{formula}");
+            assert_eq!(search.points.len() - xs.len(), added, "{formula}");
         }
     }
 

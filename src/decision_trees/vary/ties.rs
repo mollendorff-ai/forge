@@ -47,7 +47,9 @@ impl Varied<'_> {
             let v = c.options[best];
             tied.iter().filter(|t| t.as_str() != best).all(|t| {
                 let w = c.options[t];
-                v - w > 4.0 * f64::EPSILON * v.abs().max(w.abs())
+                (v - w)
+                    .total_cmp(&(4.0 * f64::EPSILON * v.abs().max(w.abs())))
+                    .is_gt()
             })
         };
         (!(tied.contains(below) && below == above)).then(|| {

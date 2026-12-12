@@ -255,7 +255,8 @@ impl Search<'_> {
                 Found::Hit(x, y) => return Some(Ok(self.solved((x, y), 0))),
                 Found::Between(pair) => pair,
             };
-            match self.bisect(pair, self.value, self.tolerance) {
+            let ended = bisect(&|x| self.eval(x), pair, self.value, self.tolerance);
+            match ended {
                 Ended::Root(point, iterations) => return Some(Ok(self.solved(point, iterations))),
                 Ended::Pole(a, b) => self.pole(a, b),
                 Ended::Undefined(x, e, (low, high)) => {
@@ -287,75 +288,77 @@ impl Search<'_> {
         self.points.push(b);
         self.apart.push((a.0, b.0));
     }
+}
 
-    /// Bisect `(low, high)`, whose outputs straddle `on`, until the output
-    /// is within `tolerance` of it or no float is left between the ends. A
-    /// midpoint where the model does not calculate is replaced by another
-    /// point between the ends.
-    fn bisect(&self, (mut low, mut high): (Point, Point), on: f64, tolerance: f64) -> Ended {
-        let worst = (low.1 - on).abs().max((high.1 - on).abs());
-        let mut last = low;
-        let mut iterations = 0;
-        for _ in 0..MAX_ITERATIONS {
-            let m = f64::midpoint(low.0, high.0);
-            // No float left between low and high: the midpoint is one of them
-            if m <= low.0 || m >= high.0 {
-                last = if m <= low.0 { low } else { high };
-                break;
-            }
-            let point = match self.between(low.0, high.0) {
-                Ok(point) => point,
-                // Only the value that fails is left between the ends, as
-                // the pole of 1 / (x - 5) is at 5: the ends are as near
-                // as floats allow
-                Err((x, _)) if no_float_between(low.0, x) && no_float_between(x, high.0) => {
-                    last = low;
-                    break;
-                },
-                Err((x, e)) => return Ended::Undefined(x, e, (low, high)),
-            };
-            iterations += 1;
-            last = point;
-            if (point.1 - on).abs() <= tolerance {
-                break;
-            }
-            if straddles(low.1, point.1, on) {
-                high = point;
-            } else {
-                low = point;
-            }
-        }
-        let off = (last.1 - on).abs();
-        if off > tolerance && off > worst {
-            Ended::Pole(low, high)
-        } else {
-            Ended::Root(last, iterations)
-        }
-    }
+/// What a bisection calculates: the output at one value, or why not.
+type Eval<'e> = &'e dyn Fn(f64) -> ForgeResult<f64>;
 
-    /// A point strictly between `low` and `high` where the model calculates:
-    /// the midpoint, else a quarter or an eighth of the way from either end;
-    /// the midpoint's error when none does.
-    fn between(&self, low: f64, high: f64) -> Result<Point, (f64, Box<ForgeError>)> {
-        let mid = f64::midpoint(low, high);
-        let error = match self.eval(mid) {
-            Ok(y) => return Ok((mid, y)),
-            Err(e) => e,
+/// Bisect `(low, high)`, whose outputs straddle `on`, until the output is
+/// within `tolerance` of it or no float is left between the ends. A
+/// midpoint where `eval` fails is replaced by another point between the
+/// ends ([`between`]).
+fn bisect(eval: Eval, (mut low, mut high): (Point, Point), on: f64, tolerance: f64) -> Ended {
+    let worst = (low.1 - on).abs().max((high.1 - on).abs());
+    let mut last = low;
+    let mut iterations = 0;
+    for _ in 0..MAX_ITERATIONS {
+        let m = f64::midpoint(low.0, high.0);
+        // No float left between low and high: the midpoint is one of them
+        if m <= low.0 || m >= high.0 {
+            last = if m <= low.0 { low } else { high };
+            break;
+        }
+        let point = match between(eval, low.0, high.0) {
+            Ok(point) => point,
+            // Only the value that fails is left between the ends, as the
+            // pole of 1 / (x - 3) is at 3: the ends are as near as floats
+            // allow
+            Err(_) if low.0.next_up().next_up() >= high.0 => {
+                last = low;
+                break;
+            },
+            Err((x, e)) => return Ended::Undefined(x, e, (low, high)),
         };
-        let (quarter, three) = (f64::midpoint(low, mid), f64::midpoint(mid, high));
-        for x in [
-            quarter,
-            three,
-            f64::midpoint(low, quarter),
-            f64::midpoint(three, high),
-        ] {
-            let inside = x > low && x < high && x.to_bits() != mid.to_bits();
-            if let Some(y) = self.eval(x).ok().filter(|_| inside) {
-                return Ok((x, y));
-            }
+        iterations += 1;
+        last = point;
+        if (point.1 - on).abs() <= tolerance {
+            break;
         }
-        Err((mid, Box::new(error)))
+        if straddles(low.1, point.1, on) {
+            high = point;
+        } else {
+            low = point;
+        }
     }
+    // Further from `on` than either end, as no point within the tolerance
+    // is (an end within it is an answer, never bisected): a pole
+    if (last.1 - on).abs() > worst {
+        Ended::Pole(low, high)
+    } else {
+        Ended::Root(last, iterations)
+    }
+}
+
+/// A point strictly between `low` and `high` where `eval` calculates: the
+/// midpoint, else a quarter or an eighth of the way from either end; the
+/// midpoint's error when none does.
+fn between(eval: Eval, low: f64, high: f64) -> Result<Point, (f64, Box<ForgeError>)> {
+    let mid = f64::midpoint(low, high);
+    let error = match eval(mid) {
+        Ok(y) => return Ok((mid, y)),
+        Err(e) => e,
+    };
+    let (quarter, three) = (f64::midpoint(low, mid), f64::midpoint(mid, high));
+    [
+        quarter,
+        three,
+        f64::midpoint(low, quarter),
+        f64::midpoint(three, high),
+    ]
+    .into_iter()
+    .filter(|&x| x > low && x < high)
+    .find_map(|x| eval(x).ok().map(|y| (x, y)))
+    .ok_or_else(|| (mid, Box::new(error)))
 }
 
 /// Look through `points` (x, output): a point already at the target is the
@@ -514,6 +517,12 @@ mod tests {
         );
         // Within bounds the same; outside them the input is not looked at:
         // x - 5 is 0 at 5, which --min 6 leaves out (hand)
+        // A target other than 0: y = x is 5 at its input 5 (hand)
+        let five = found("5", "=x", 5.0, (None, None)).unwrap();
+        assert_eq!(
+            (five.solution.to_bits(), five.iterations),
+            (5.0f64.to_bits(), 0)
+        );
         let within = found("5", "=x - 5", 0.0, (Some(0.0), Some(10.0))).unwrap();
         assert_eq!(
             (within.solution.to_bits(), within.iterations),
@@ -630,6 +639,77 @@ mod tests {
             at.converged && (at.solution + 6.25).abs() <= 2.81e-4,
             "{}",
             at.solution
+        );
+    }
+
+    /// 10 + SIGN(x - 50) MIN(15, 1 / |x - 50|) is never 10 (hand: the second
+    /// term is 0 nowhere, and at 50 it does not calculate), and it jumps from
+    /// -5 to 25 at 50, further from 10 than either end (9.98 and 10.02): a
+    /// pole for a target other than 0, not an answer there
+    #[test]
+    fn a_jump_further_from_a_target_than_the_ends_is_a_pole() {
+        let said = found(
+            "20",
+            "=10 + SIGN(x - 50) * MIN(15, 1 / ABS(x - 50))",
+            10.0,
+            (Some(0.0), Some(100.0)),
+        )
+        .unwrap_err();
+        assert!(
+            said.starts_with("Validation error: No solution found."),
+            "{said}"
+        );
+        assert!(said.contains("jumps through infinity near 50"), "{said}");
+    }
+
+    /// Between 3 and the float two above it, only the one float in the
+    /// middle is left: where it fails, a quarter of the way rounds to 3 and
+    /// three quarters to the top end, which are the ends, not points
+    /// between them; on a wide range, a quarter of the way is taken
+    #[test]
+    fn between_takes_only_a_point_strictly_inside_the_ends() {
+        let middle = 3.0f64.next_up();
+        let fails_in_the_middle = |x: f64| {
+            if x.to_bits() == middle.to_bits() {
+                Err(crate::error::ForgeError::Eval("middle".into()))
+            } else {
+                Ok(x)
+            }
+        };
+        let narrow = super::between(&fails_in_the_middle, 3.0, middle.next_up());
+        assert_eq!(narrow.map_err(|(x, _)| x.to_bits()), Err(middle.to_bits()));
+        let fails_at_3 = |x: f64| {
+            if x.to_bits() == 3.0f64.to_bits() {
+                Err(crate::error::ForgeError::Eval("3".into()))
+            } else {
+                Ok(x)
+            }
+        };
+        let wide = super::between(&fails_at_3, 1.0, 5.0);
+        assert_eq!(wide.ok().map(|p| p.0.to_bits()), Some(2.0f64.to_bits()));
+    }
+
+    /// 1 / (x - 3), not calculated at 3 itself, in exact floats: bisected
+    /// on 0 from 1 (-0.5) to 5 (0.5), it closes in on 3 until 3 is the
+    /// only float between the ends, and that is a pole, not a value where it
+    /// cannot be calculated
+    #[test]
+    fn a_pole_at_one_float_ends_the_bisection_as_a_pole() {
+        let reciprocal = |x: f64| {
+            if x.to_bits() == 3.0f64.to_bits() {
+                Err(crate::error::ForgeError::Eval("Division by zero".into()))
+            } else {
+                Ok(1.0 / (x - 3.0))
+            }
+        };
+        let ended = super::bisect(&reciprocal, ((1.0, -0.5), (5.0, 0.5)), 0.0, 0.0);
+        let pole = match ended {
+            super::Ended::Pole(a, b) => Some((a.0, b.0)),
+            _ => None,
+        };
+        assert_eq!(
+            pole.map(|(a, b)| (a.to_bits(), b.to_bits())),
+            Some((3.0f64.next_down().to_bits(), 3.0f64.next_up().to_bits()))
         );
     }
 
