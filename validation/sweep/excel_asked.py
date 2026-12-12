@@ -97,8 +97,9 @@ ROUND_LOGICAL = [
 # date. PMT's page names type 0 and 1 only. Row 55: an XIRR whose first flow
 # is 0 is reported to give about 3E-9 in Excel, where the root is 10%: it
 # does (2.98E-09), and that is no root (the flows' XNPV there is about 100),
-# so Forge keeps 10%, XIRR's page's definition; a question for the
-# maintainer, not a finding. Rows 50 to 52 are #NUM!, not the #VALUE! the
+# so Forge keeps 10%, XIRR's page's definition. The maintainer decided
+# 2026-12-12 that sound math comes before Excel's compatibility: a known
+# Excel difference, not a finding. Rows 50 to 52 are #NUM!, not the #VALUE! the
 # page names; row 53 reads "1100" as a number, as Forge does.
 ROUND_FINANCIAL = [
     (48, "=XNPV(0.1,{100,100},{45000,45365})", "190.9091", "190.91", "Forge agrees"),
@@ -108,7 +109,7 @@ ROUND_FINANCIAL = [
     (52, '=XNPV(0.1,{-1000,"a",600},{45000,45100,45182})', "#NUM!", "-427.85", "E-XNPV-TEXT-IS-NUM-ERROR"),
     (53, '=XIRR({-1000,"1100"},{45000,45365})', "0.1", "0.1", "Forge agrees"),
     (54, "=PMT(0.1,3,1000,0,2)", "-365.559", "-365.56", "Forge agrees"),
-    (55, "=XIRR({0,-1000,1100},{44900,45000,45365})", "2.98E-09", "0.1", "not followed: Excel's figure is no root"),
+    (55, "=XIRR({0,-1000,1100},{44900,45000,45365})", "2.98E-09", "0.1", "known Excel difference: its figure is no root (decided 2026-12-12)"),
 ]
 ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL,
           "financial": ROUND_FINANCIAL}

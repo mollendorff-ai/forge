@@ -488,7 +488,8 @@ CASES += [
     ("xirr_numeric_text_value", '=XIRR({-1000, "1100"}, {45000, 45365})', 0.1, 1e-9, "Excel 0.1 (row 53)"),
     ("pmt_type_2", "=PMT(0.1, 3, 1000, 0, 2)", pmt_(0.1, 3, 1000, 0, 1), None, "Excel -365.559 (row 54): type 2 is 1"),
     # Excel gives 2.98E-09 (row 55), which is no root: the flows' XNPV there is about 100. The figure is
-    # XIRR's page's definition, the root, 10%; Excel's answer is a question for the maintainer (JUDGED).
+    # XIRR's page's definition, the root, 10%; the maintainer decided 2026-12-12 that
+    # sound math comes first, so Excel's figure is a known Excel difference (JUDGED).
     ("xirr_leading_zero", "=XIRR({0, -1000, 1100}, {44900, 45000, 45365})", 0.1, 1e-9, "the root; Excel 2.98E-09, no root"),
 ]
 
