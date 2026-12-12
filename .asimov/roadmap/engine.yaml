@@ -476,9 +476,25 @@ backlog:
   - id: E-SEEK-ASYMPTOTE-WITHIN-TOLERANCE
     title: "goal-seek answers a value where the output only comes near the target, as 1 / (x - 5) comes near 0"
     kind: "A question for the maintainer: a wrong answer or the tolerance as documented"
-    why: "Found 2026-12-12 by a fresh agent's blind cases for E-SEEK-POLE-AND-ERROR-POINTS (case 10, root/look.rs blind::case_10_reciprocal_never_zero_without_bounds, failing). y = 1 / (x - 5), input 3, goal-seek 0 without bounds answers x = 30,000, where y = 1/29,995 = 3.3e-5 is within the tolerance 1e-4 of 0; 1 / (x - 5) is 0 at no finite x (hand), and with --min 0 --max 10 Forge says No solution found. main answered the same. --help says the tolerance is how close the output must get to the target, so 30,000 is an answer by that rule; Excel's Goal Seek stops on a change below its own 0.001 the same way"
+    why: "Found 2026-12-12 by a fresh agent's blind cases for E-SEEK-POLE-AND-ERROR-POINTS (case 10, blind::case_10_reciprocal_never_zero_without_bounds, failing; moved into this item's acceptance). y = 1 / (x - 5), input 3, goal-seek 0 without bounds answers x = 30,000, where y = 1/29,995 = 3.3e-5 is within the tolerance 1e-4 of 0; 1 / (x - 5) is 0 at no finite x (hand), and with --min 0 --max 10 Forge says No solution found. main answered the same. --help says the tolerance is how close the output must get to the target, so 30,000 is an answer by that rule; Excel's Goal Seek stops on a change below its own 0.001 the same way"
     how: "The maintainer decides: keep the tolerance as documented (then the blind case's figure is wrong, and it is changed with the maintainer's word), or refuse a point within the tolerance that no pair of points straddles when the output still falls towards the target past it"
-    acceptance: "blind::case_10_reciprocal_never_zero_without_bounds passes, or is changed on the maintainer's own word"
+    acceptance: |
+      The blind case below, moved here word for word from src/cli/commands/analysis/root/look.rs (mod tests, mod blind, whose `found` helper it uses) on the maintainer's word of 2026-12-12, is put back in that module with the fix and passes; it is not changed:
+
+        /// Case 10 without bounds: 1/(x - 5) is never 0 for any finite x
+        /// (hand), so the answer is a refusal, as with --min 0 --max 10.
+        /// Forge answers 30,000, where 1/29,995 = 3.3e-5 is within the
+        /// tolerance 1e-4 of 0 (main did the same): a question for the
+        /// maintainer, written in the pull request
+        #[test]
+        fn case_10_reciprocal_never_zero_without_bounds() {
+            let got = found("3", "=1 / (x - 5)", 0.0, (None, None));
+            assert!(
+                got.as_ref()
+                    .is_err_and(|e| e.starts_with("Validation error: No solution found")),
+                "{got:?}"
+            );
+        }
     model: "Opus 5.5, medium: a rule of the root finder, after a decision"
 done:
   - id: E-BREAK-EVEN-ROOT-AT-A-BOUND
@@ -1057,7 +1073,7 @@ done:
     how: "A point where the output cannot be calculated is not an answer and not a stop: skip it, or treat it as the pole it is, and go on between its neighbours; name the x in a refusal that does end the search; after a pole is found, look for the target on each side of it"
     acceptance: "Each test written first and seen to fail on main with the message above, then passes: the three cases in-process, figures from the closed forms in the item"
     model: "Opus 5.5, high: a change to how the search treats a point that does not calculate"
-    built: "2026-12-12: a value where the model does not calculate is neither an answer nor a stop: the search goes on between the values that do, halving towards where it starts to (root/look.rs, edges); a midpoint that fails is replaced by a quarter or an eighth of the way; a pair whose outputs straddle the target through infinity is a pole, kept apart, and the target is looked for on each side of it; a pair whose midpoint lies outside its ends is split again (turns, for 1 / (x - 5) - 2 between 3 and 300). A crossing inside a region that does not calculate is set aside like a pole, and refused naming the crossing and a value only when nothing else is found (a_crossing_inside_a_failing_region_does_not_stop_the_search, the code review's case, -6.25 by hand); a model that calculates nowhere names the first value tried; a refusal of the question itself (an output the model lacks) is said as it is. Tests a_root_past_a_pole_is_found (5.5 and 4.5), a_bound_where_the_model_does_not_calculate_is_skipped (1) and a_pole_at_the_midpoint_is_no_solution_and_not_an_error, written first and seen to fail with the item's messages; an_output_that_cannot_be_calculated_does_not_stop_the_search replaces the test that asserted the stop (each root by hand); a_root_beside_a_pole_at_the_midpoint_is_found (5.01) replaces one that asserted its refusal. Blind cases in root/look.rs (blind): all hold but case 10 without bounds (see E-SEEK-ASYMPTOTE-WITHIN-TOLERANCE)"
+    built: "2026-12-12: a value where the model does not calculate is neither an answer nor a stop: the search goes on between the values that do, halving towards where it starts to (root/look.rs, edges); a midpoint that fails is replaced by a quarter or an eighth of the way; a pair whose outputs straddle the target through infinity is a pole, kept apart, and the target is looked for on each side of it; a pair whose midpoint lies outside its ends is split again (turns, for 1 / (x - 5) - 2 between 3 and 300). A crossing inside a region that does not calculate is set aside like a pole, and refused naming the crossing and a value only when nothing else is found (a_crossing_inside_a_failing_region_does_not_stop_the_search, the code review's case, -6.25 by hand); a model that calculates nowhere names the first value tried; a refusal of the question itself (an output the model lacks) is said as it is. Tests a_root_past_a_pole_is_found (5.5 and 4.5), a_bound_where_the_model_does_not_calculate_is_skipped (1) and a_pole_at_the_midpoint_is_no_solution_and_not_an_error, written first and seen to fail with the item's messages; an_output_that_cannot_be_calculated_does_not_stop_the_search replaces the test that asserted the stop (each root by hand); a_root_beside_a_pole_at_the_midpoint_is_found (5.01) replaces one that asserted its refusal. Blind cases in root/look.rs (blind): all hold but case 10 without bounds, which the maintainer moved (2026-12-12) to E-SEEK-ASYMPTOTE-WITHIN-TOLERANCE's acceptance, word for word"
   - id: E-TREE-TIE-REGION-ENDS
     title: "forge decision-tree --vary gives a tie region's two ends where the choices meet, to 15 digits, as it gives a switch"
     kind: "A wrong answer given in silence"

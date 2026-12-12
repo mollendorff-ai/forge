@@ -656,7 +656,9 @@ mod tests {
     /// E-SEEK-POLE-AND-ERROR-POINTS, as a fresh agent wrote them from the
     /// items and --help alone. Each root's figure is its algebra by hand,
     /// beside it, and how near it must be is the tolerance on the output
-    /// over the slope there. A break-even is a goal seek for 0.
+    /// over the slope there. A break-even is a goal seek for 0. Case 10
+    /// without bounds was moved, word for word, on the maintainer's word,
+    /// into the acceptance of E-SEEK-ASYMPTOTE-WITHIN-TOLERANCE (engine).
     mod blind {
         use super::found;
 
@@ -977,21 +979,6 @@ mod tests {
                         && e.contains("SQRT of negative number")
                         && e.contains("At 'x' = ")),
                 "{all:?}"
-            );
-        }
-
-        /// Case 10 without bounds: 1/(x - 5) is never 0 for any finite x
-        /// (hand), so the answer is a refusal, as with --min 0 --max 10.
-        /// Forge answers 30,000, where 1/29,995 = 3.3e-5 is within the
-        /// tolerance 1e-4 of 0 (main did the same): a question for the
-        /// maintainer, written in the pull request
-        #[test]
-        fn case_10_reciprocal_never_zero_without_bounds() {
-            let got = found("3", "=1 / (x - 5)", 0.0, (None, None));
-            assert!(
-                got.as_ref()
-                    .is_err_and(|e| e.starts_with("Validation error: No solution found")),
-                "{got:?}"
             );
         }
     }
