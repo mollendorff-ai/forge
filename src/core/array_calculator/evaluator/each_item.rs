@@ -603,5 +603,20 @@ mod tests {
                 })
                 .collect()
         }
+
+        #[test]
+        fn a_case_that_does_not_calculate_or_differs_is_reported() {
+            assert_eq!(
+                wrong(&[
+                    ("one", "=SUM(d.k)", 15.0),
+                    ("two", "=SUM(d.k)", 16.0),
+                    ("bad", "=1 +", 0.0)
+                ]),
+                [
+                    "two: =SUM(d.k) gave Some(15.0), expected 16".to_string(),
+                    "bad: =1 + gave None, expected 0".to_string(),
+                ]
+            );
+        }
     }
 }
