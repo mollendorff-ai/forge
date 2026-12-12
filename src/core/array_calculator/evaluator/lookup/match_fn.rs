@@ -215,7 +215,11 @@ pub(super) fn xmatch_index(
         return Ok(Some(i));
     }
     if match_mode == -1 || match_mode == 1 {
-        let wanted = Kind::of(lookup_value);
+        // A value of no kind (a one-element array) is its number, if it has one
+        let wanted = match Kind::of(lookup_value) {
+            Kind::Other => lookup_value.as_number().map_or(Kind::Other, Kind::Number),
+            kind => kind,
+        };
         if !matches!(wanted, Kind::Other) {
             // The closest value of the lookup value's kind on the chosen
             // side (numbers, a date as its day number, as MATCH takes them;
@@ -1038,5 +1042,18 @@ mod tests {
         ] {
             assert_eq!(eval(formula, &ctx).unwrap(), Value::Text(expected.to_string()), "{formula}");
         }
+    }
+
+    /// A one-element array is its value for the closest match, as it is in
+    /// Excel (XMATCH({2}, {1, 3}, 1) is {2}: 3 is the next larger, second); an
+    /// array of two values is no single lookup value, and finds nothing
+    #[test]
+    fn an_array_as_the_lookup_value_of_the_closest_match() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("XMATCH({2}, {1, 3}, 1)", 2.0);
+        h::fails_with(
+            "XMATCH({1, 2}, {1, 2, 3}, 1)",
+            "#N/A: XMATCH: value not found",
+        );
     }
 }
