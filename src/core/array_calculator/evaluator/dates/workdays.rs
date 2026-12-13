@@ -17,7 +17,7 @@ fn holidays(args: &[Expr], ctx: &EvalContext) -> Result<BTreeSet<NaiveDate>, Eva
     };
     let value = evaluate(arg, ctx)?;
     let items = match value {
-        Value::Array(items) => std::sync::Arc::unwrap_or_clone(items),
+        Value::Array(items) => items.into_vec(),
         other => vec![other],
     };
     for item in &items {
