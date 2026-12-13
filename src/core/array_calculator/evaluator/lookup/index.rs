@@ -18,31 +18,38 @@ pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
     // The whole array; one value is an array of one, as in Excel (`INDEX(5, 1)` is 5)
     let array = collect_values_as_vec(&args[0], ctx)?;
-    let row_num = from_one("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
+    let row_num = from_zero("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
     let col_num = match args.get(2) {
-        Some(arg) => Some(from_one("col_num", number_or(arg, ctx, f64::NAN)?)?),
+        Some(arg) => Some(from_zero("col_num", number_or(arg, ctx, f64::NAN)?)?),
         None => None,
     };
     let a_row = matches!(&args[0], Expr::Array { column: false, .. });
 
+    // A row or column of 0 is the whole row or column, as Microsoft's INDEX
+    // page says; the position left is the one that picks a value
     let (what, position) = match col_num {
         Some(col) if a_row => {
-            if row_num.trunc() > 1.0 {
+            if row_num.is_some_and(|row| row.trunc() > 1.0) {
                 return Err(EvalError::new(format!(
-                    "#REF!: INDEX row {row_num} is past the array, which is one row"
+                    "#REF!: INDEX row {} is past the array, which is one row",
+                    row_num.unwrap_or_default()
                 )));
             }
             ("column", col)
         },
-        Some(col) if col.trunc() > 1.0 => {
+        Some(col) if col.is_some_and(|col| col.trunc() > 1.0) => {
             return Err(EvalError::new(format!(
-                "#REF!: INDEX column {col} is past the array, which Forge reads as one \
+                "#REF!: INDEX column {} is past the array, which Forge reads as one \
                  column: Forge has no two-dimensional values, and only a row constant \
                  written in the call, such as {{1,2,3}}, is read as a row. To return a \
-                 value from another column, use INDEX(t.other, row)"
+                 value from another column, use INDEX(t.other, row)",
+                col.unwrap_or_default()
             )));
         },
         _ => ("row", row_num),
+    };
+    let Some(position) = position else {
+        return Ok(Value::Array(array));
     };
 
     position
@@ -54,17 +61,7 @@ pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
 /// A row or column number: 1-based, cut to a whole number as Excel cuts it.
 /// Text that is no number, or a negative number, is #VALUE! (Microsoft's
-/// INDEX page); 0, a whole row or column in Excel, is refused where INDEX
-/// gives a value, since a scalar holds one value ([`from_zero`] takes it
-/// where INDEX gives a reference)
-fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
-    from_zero(name, number)?
-        .ok_or_else(|| EvalError::new(format!("INDEX: {name} {number} must be >= 1")))
-}
-
-/// A row or column number as [`from_one`] reads it, but 0, cut to a whole
-/// number, is `None`: the whole column or row, as Microsoft's INDEX page
-/// says, where INDEX gives a reference (ROW, COLUMN or OFFSET of it)
+/// INDEX page); 0, cut to a whole number, is `None`: the whole column or row
 pub(super) fn from_zero(name: &str, number: f64) -> Result<Option<f64>, EvalError> {
     if number.is_nan() {
         return Err(EvalError::new(format!(
@@ -281,6 +278,7 @@ mod tests {
         model.add_table(data);
 
         let calculator = ArrayCalculator::new(model);
+        // A row of 0 is the whole column, which a scalar cannot hold
         let result = calculator.calculate_all();
         assert!(result.is_err());
     }
@@ -405,7 +403,8 @@ mod tests {
         let ctx = h::table(&[("v", h::numbers(&[10.0, 20.0, 30.0]))]);
         h::is_exactly_in("INDEX(t.v, 1.9)", &ctx, 10.0);
         h::is_exactly_in("INDEX(t.v, 3)", &ctx, 30.0);
-        assert!(h::error_in("INDEX(t.v, 0.5)", &ctx).contains("row_num 0.5 must be >= 1"));
+        // 0.5 is cut to 0: the whole column, as Microsoft's INDEX page says
+        h::is_exactly_in("SUM(INDEX(t.v, 0.5))", &ctx, 60.0);
         assert!(h::error_in("INDEX(t.v, 4)", &ctx).contains("out of bounds"));
         assert!(h::error_in("INDEX(t.v, 1E+20)", &ctx).contains("out of bounds"));
     }
@@ -454,9 +453,17 @@ mod tests {
         h::is_exactly_in("INDEX({10,20,30}, 1.7, 1)", &ctx, 10.0);
         h::fails_in("INDEX({10,20,30}, 1, 4)", &ctx, "#REF!");
         h::fails_in("INDEX(5, 1, 2)", &ctx, "#REF!");
-        assert!(h::error_in("INDEX(t.v, 1, 0.5)", &ctx).contains("col_num 0.5 must be >= 1"));
-        assert!(h::error_in("INDEX({1,2}, 1, 0)", &ctx).contains("col_num 0 must be >= 1"));
-        assert!(h::error_in("INDEX({1,2}, 0, 1)", &ctx).contains("row_num 0 must be >= 1"));
+        // A column of 0.5 is cut to 0: the row's value (Microsoft's INDEX page)
+        h::is_exactly_in("INDEX(t.v, 3, 0.5)", &ctx, 30.0);
+        // Row or column 0 is the whole row or column (hand sums: 1 + 2 = 3, 10 + 20 + 30 = 60)
+        h::is_exactly_in("SUM(INDEX({1,2}, 0, 0))", &ctx, 3.0);
+        h::is_exactly_in("SUM(INDEX({1,2}, 0, 1))", &ctx, 1.0);
+        h::is_exactly_in("INDEX({10,20,30}, 0, 2)", &ctx, 20.0);
+        h::is_exactly_in("SUM(INDEX({10,20,30}, 0))", &ctx, 60.0);
+        h::is_exactly_in("SUM(INDEX(t.v, 0, 1))", &ctx, 60.0);
+        h::is_exactly_in("SUM(INDEX(t.v, 0, 0))", &ctx, 60.0);
+        h::fails_in("INDEX({1,2}, 2, 0)", &ctx, "#REF!");
+        h::fails_in("INDEX(t.v, 0, 2)", &ctx, "#REF!");
         h::fails_in(
             "INDEX(t.v, -1)",
             &ctx,
@@ -471,7 +478,8 @@ mod tests {
             ],
         );
         // -0.5 is cut to 0, not negative
-        assert!(h::error_in("INDEX(t.v, -0.5)", &ctx).contains("row_num -0.5 must be >= 1"));
+        // -0.5 is cut to 0: the whole column
+        h::is_exactly_in("SUM(INDEX(t.v, -0.5))", &ctx, 60.0);
         // A row that is not a constant written in the call is read as a
         // column (E-ROW-AND-COLUMN-SHAPE), and the message says so
         h::fails_in(
