@@ -320,18 +320,21 @@ mod tests {
             ),
         ];
         for (formula, want) in cases {
-            let got = eval(formula, &ctx);
-            match (want, &got) {
-                (Ok(w), Ok(Value::Number(g))) => {
-                    assert!(
-                        (g - w).abs() <= w.abs().mul_add(1e-12, 0.005),
-                        "{formula}: {g} want {w}"
-                    );
-                },
-                (Err(code), Err(e)) => {
-                    assert!(e.to_string().contains(code), "{formula}: {e} want {code}");
-                },
-                _ => panic!("{formula}: {got:?} want {want:?}"),
+            let got = eval(formula, &ctx)
+                .map(|v| v.as_number())
+                .map_err(|e| e.to_string());
+            match want {
+                Ok(w) => assert!(
+                    got.clone()
+                        .ok()
+                        .flatten()
+                        .is_some_and(|g| (g - w).abs() <= w.abs().mul_add(1e-12, 0.005)),
+                    "{formula}: {got:?} want {w}"
+                ),
+                Err(code) => assert!(
+                    got.as_ref().err().is_some_and(|e| e.contains(code)),
+                    "{formula}: {got:?} want {code}"
+                ),
             }
         }
     }
