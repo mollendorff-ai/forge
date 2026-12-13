@@ -19,8 +19,9 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
     }
     // The call says which argument it gave, so the type is not read from a
     // second reading of a condition that may be volatile
+    // (an IF with no else gives FALSE: the argument at 2 is none)
     let at = if condition.is_truthy() { 1 } else { 2 };
-    typed::record_given(args, Some(at).filter(|&at| at < args.len()));
+    typed::record_given(args, Some(at));
     if condition.is_truthy() {
         evaluate(&args[1], ctx)
     } else if args.len() > 2 {
