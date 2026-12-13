@@ -44,7 +44,7 @@ backlog:
     acceptance: "Unit tests, written first and seen to fail with the figures above: IF(DATE(2024,1,1), 1, 2) 1, AND(DATE(2024,1,1), TRUE) TRUE, NOT(DATE(2024,1,1)) FALSE, N(DATE(2024,1,15)) 45306 (Excel's day number: 2024-01-15 less 1899-12-30, by hand), the same on a date scalar and a date column's cell; an export test that the workbook's formula reads the date cell, recalculated by Gnumeric (a spec in validation/gnumeric/tests/) to the same figures; known.py's rule date-read-as-text narrowed to what the ADR's addendum keeps"
     model: "Opus 5.5, high: dates run through the evaluator and the export, and ADR-054 is to be read with it"
     decided: "2026-12-13, by the engine lane's coordinator under the maintainer's delegation: built now, all but TYPE and ISNUMBER of a date, which wait for the maintainer's Excel in E-DATE-TYPE-AND-ISNUMBER"
-    progress: "2026-12-13 (E-LOGICAL-TYPED-TEXT, engine workstream D): IF, IFS and NOT read a date given as their condition as its day number, so IF(DATE(2024,1,1), 1, 2) is 1, and AND, OR and XOR read a typed date so too (text_condition in logical/conditionals.rs). Left: a date in a range given to AND, OR and XOR, SWITCH, N, and the export's rules"
+    progress: "2026-12-13 (E-LOGICAL-TYPED-TEXT, engine workstream D): IF, IFS and NOT read a date given as their condition as its day number, so IF(DATE(2024,1,1), 1, 2) is 1, and AND, OR and XOR read a typed date so too (text_condition in logical/conditionals.rs). Left: a date in a range given to AND, OR and XOR, SWITCH, N, and the export's rules. 2026-12-13 (swarm 4, workstream 2): N of a date is its day number in the evaluator (info.rs), N(DATE(2024,1,15)) 45306 on a date scalar and a date column's cell too (tests n_of_a_date_is_its_day_number, n_of_a_date_scalar_and_a_date_column_in_a_model); text typed in the formula stays text, N(\"2024-01-15\") 0 as Excel's N page says. Left for N: the export's rule, which still writes the date as TEXT(...), so the workbook gives 0"
   - id: E-DATE-TYPE-AND-ISNUMBER
     title: "TYPE and ISNUMBER of a date, as Excel gives them"
     kind: "A question for the maintainer"
@@ -52,13 +52,6 @@ backlog:
     how: "Once the maintainer's Excel answers rows 46 and 47, write an addendum to ADR-054 and make TYPE and ISNUMBER of a date give those answers, in the evaluator and the export"
     acceptance: "Unit tests written first and seen to fail, asserting the figures of the maintainer's Excel for TYPE(DATE(2024,1,15)) and ISNUMBER(DATE(2024,1,15)), on a date scalar and a date column's cell too; a Gnumeric spec where Gnumeric agrees with that Excel"
     model: "Sonnet 5.5, medium: two functions, after an answer from Excel"
-  - id: E-INFORMATION-OF-AN-ARRAY
-    title: "ISNUMBER, ISTEXT, ISLOGICAL and N of an array read its values, as Excel does: ISNUMBER({1,2}) is TRUE, N({1,2}) is 1"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-12 by the audit lane: the maintainer's Excel for iPhone answered validation/sweep/excel_asked.py's rounds lookup, logical and financial (a screenshot of 2026-12-12, transcribed by the forge channel's coordinator), checked against the released 10.0.0-rc.50 (rows 44 and 45). In Excel ISNUMBER({1,2}) gives TRUE and N({1,2}) gives 1: each works on every value of the array (a one-cell array formula, as asked, shows the first; Excel 365 spills TRUE, TRUE and 1, 2). LibreOffice and Gnumeric agree. Forge gives FALSE and 0, as if the array were one value that is no number (src/core/array_calculator/evaluator/info.rs:96 and :167). TYPE of an array is 64 (row 6), which is right to read the array whole"
-    how: "Apply ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N to each value of an array argument, as E-NUMBER-FUNCTIONS-OF-AN-ARRAY does for the functions of one number, so a scalar takes the first and SUMPRODUCT(--ISNUMBER({1,\"a\",3})) is 2"
-    acceptance: "Tests in info.rs written first and seen to fail: ISNUMBER({1,2}) TRUE and N({1,2}) 1 (the maintainer's Excel), SUMPRODUCT(--ISNUMBER({1,\"a\",3})) 2 and SUM(N({1,2})) 3 (Excel's element-wise rule, by hand); TYPE({1,2}) still 64. known.py's information-of-an-array then matches nothing and is removed, and excel_asked.py's rows 44 and 45 agree"
-    model: "Sonnet 5.5, medium: after E-NUMBER-FUNCTIONS-OF-AN-ARRAY, whose way it follows"
   - id: E-MODE-TYPED-TEXT
     title: "MODE and MODE.SNGL read a typed value as the other aggregates do: numeric text and TRUE count, other text is #VALUE!"
     kind: "A wrong answer given in silence"
@@ -80,13 +73,6 @@ backlog:
     how: "The maintainer's Excel for iPhone decides both; if Excel gives 8 and 4350, INT (and TRUNC, FLOOR) round to 15 significant digits first, as the comparison operators do (ADR-065)"
     acceptance: "A unit test of both cases with Excel's measured figure, and the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, once Excel has answered"
-  - id: E-UNKNOWN-NAME-UNDER-IFERROR
-    title: "A name that names nothing is reported, inside IFERROR and the IS functions too"
-    kind: "A message"
-    why: "Found 2026-12-09 by the audit lane (AU-MAP-OPERATORS, then AU-MAP-LOGICAL-INFORMATION, 10.0.0-rc.47). =nothing_here + 1 is refused with 'Unknown variable: nothing_here', but =IFERROR(nothing_here, 7) is 7, =ISBLANK(g.typo) FALSE, =ISNUMBER(nothing_here) FALSE and =ISERROR(nothing_here) TRUE, with no word from forge calculate or forge validate. Excel gives the same figures (#NAME? is an error, caught by IFERROR and the IS functions), so no answer is wrong; but a model's typo under IFERROR(..., 0) becomes a silent 0, where Forge's rule everywhere else is to name the unknown name"
-    how: "A warning from calculate and validate that names each unknown name found under IFERROR, IFNA or an IS function, the figures kept as Excel's; or a refusal, if the maintainer decides Forge's rule wins over Excel's figure"
-    acceptance: "An in-process test of forge calculate on =IFERROR(nothing_here, 7) that asserts 7 and a warning naming nothing_here"
-    model: "Sonnet 5.5, low"
   - id: E-LET-CHOICE-READ-TWICE-IN-ISFORMULA
     title: "ISFORMULA of a LET name bound to an IF or CHOOSE with a volatile condition reads the condition twice; the record of a call's choice is never cleared"
     kind: "A wrong answer given in silence"
@@ -505,6 +491,22 @@ backlog:
     model: "Sonnet 5.5, medium: the export's plan, extended to an included table's columns"
 
 done:
+  - id: E-INFORMATION-OF-AN-ARRAY
+    title: "ISNUMBER, ISTEXT, ISLOGICAL and N of an array read its values, as Excel does: ISNUMBER({1,2}) is TRUE, N({1,2}) is 1"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-12 by the audit lane: the maintainer's Excel for iPhone answered validation/sweep/excel_asked.py's rounds lookup, logical and financial (a screenshot of 2026-12-12, transcribed by the forge channel's coordinator), checked against the released 10.0.0-rc.50 (rows 44 and 45). In Excel ISNUMBER({1,2}) gives TRUE and N({1,2}) gives 1: each works on every value of the array (a one-cell array formula, as asked, shows the first; Excel 365 spills TRUE, TRUE and 1, 2). LibreOffice and Gnumeric agree. Forge gives FALSE and 0, as if the array were one value that is no number (src/core/array_calculator/evaluator/info.rs:96 and :167). TYPE of an array is 64 (row 6), which is right to read the array whole"
+    how: "Apply ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N to each value of an array argument, as E-NUMBER-FUNCTIONS-OF-AN-ARRAY does for the functions of one number, so a scalar takes the first and SUMPRODUCT(--ISNUMBER({1,\"a\",3})) is 2"
+    acceptance: "Tests in info.rs written first and seen to fail: ISNUMBER({1,2}) TRUE and N({1,2}) 1 (the maintainer's Excel), SUMPRODUCT(--ISNUMBER({1,\"a\",3})) 2 and SUM(N({1,2})) 3 (Excel's element-wise rule, by hand); TYPE({1,2}) still 64. known.py's information-of-an-array then matches nothing and is removed, and excel_asked.py's rows 44 and 45 agree"
+    model: "Sonnet 5.5, medium: after E-NUMBER-FUNCTIONS-OF-AN-ARRAY, whose way it follows"
+    built: "2026-12-13 (swarm 4, workstream 2): ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N are functions of one value in each_item.rs, so each reads every item; an array of no items is FALSE to an IS function. A scalar given the whole array is refused (returns 2 values), as for MOD({1,2}, 2): the first answer is INDEX(..., 1). Tests in info.rs (mod of_an_array): the_first_answer_is_the_maintainers_excel, each_value_is_read (SUMPRODUCT(--ISNUMBER({1,\"a\",3})) 2, SUM(N({1,2})) 3, TYPE({1,2}) 64), isblank_reads_each_cell_of_a_column"
+  - id: E-UNKNOWN-NAME-UNDER-IFERROR
+    title: "A name that names nothing is reported, inside IFERROR and the IS functions too"
+    kind: "A message"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-OPERATORS, then AU-MAP-LOGICAL-INFORMATION, 10.0.0-rc.47). =nothing_here + 1 is refused with 'Unknown variable: nothing_here', but =IFERROR(nothing_here, 7) is 7, =ISBLANK(g.typo) FALSE, =ISNUMBER(nothing_here) FALSE and =ISERROR(nothing_here) TRUE, with no word from forge calculate or forge validate. Excel gives the same figures (#NAME? is an error, caught by IFERROR and the IS functions), so no answer is wrong; but a model's typo under IFERROR(..., 0) becomes a silent 0, where Forge's rule everywhere else is to name the unknown name"
+    how: "A warning from calculate and validate that names each unknown name found under IFERROR, IFNA or an IS function, the figures kept as Excel's; or a refusal, if the maintainer decides Forge's rule wins over Excel's figure"
+    acceptance: "An in-process test of forge calculate on =IFERROR(nothing_here, 7) that asserts 7 and a warning naming nothing_here"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-13 (swarm 4, workstream 2): src/cli/commands/unknown_names.rs walks each formula's tree, LET and LAMBDA names left out, and reads each name under the first argument of IFERROR, IFNA, TYPE or an IS function as the calculator does (references::Reader); forge calculate (and its JSON, warnings) and forge validate name each one that names nothing; the figures stay Excel's. Test forge_calculate_gives_excels_7_and_names_nothing_here"
   - id: E-SIMULATE-STD-DEV-SAMPLE
     title: "forge simulate's Std Dev is the sample standard deviation of the draws (n - 1), as Excel's STDEV.S and R's sd() give it"
     kind: "A wrong answer given in silence"

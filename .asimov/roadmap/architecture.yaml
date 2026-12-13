@@ -64,6 +64,11 @@ backlog:
     how: "An addendum to ADR-020 recording the refusals and the tree; page 13's rows rewritten"
     acceptance: "No page says either key is accepted and unused; ADR-020's addendum names the checks and the tree"
     model: "Sonnet 5.5, low: three pages"
+  - id: A-CALCULATE-WARNINGS-FIELD
+    title: "docs/EMBEDDING.md names calculate's new warnings field"
+    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). The result of calculate has a warnings list, beside unit_warnings, when a name under IFERROR, IFNA, TYPE or an IS function names nothing in the model; it is left out of the JSON when empty. docs/EMBEDDING.md, line 71, lists the result's fields: tables, unit_warnings, file_updated and dry_run"
+    how: "Add warnings to that list, once a release has it"
+    model: "Sonnet 5.5, low: one line"
 
 done:
   - id: A-ADR-091-PAGES

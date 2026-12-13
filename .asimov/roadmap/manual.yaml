@@ -108,6 +108,11 @@ backlog:
     how: "Read the post's paragraph on the oven again: 'sell the oven if its value falls below 110,000' is now the salvage itself, which a reader may want explained (selling is worth it only below what the sale brings, and the exact boundary is lower)"
     acceptance: "The post's words about the abandon rule say what the figure is"
     model: "Sonnet 5.5, low: a paragraph"
+  - id: M-UNKNOWN-NAME-WARNING
+    title: "The warning for a name that names nothing under IFERROR, IFNA, TYPE or an IS function, in docs/FEATURES.md"
+    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). forge calculate and forge validate now print a warning for each name under the first argument of IFERROR, IFNA, TYPE or an IS function that names nothing in the model (out.x: 'nothing_here' names nothing in the model. IFERROR reads it as Excel's #NAME? error, ...); the figures stay Excel's (IFERROR(nothing_here, 7) is 7). calculate's JSON has a warnings list when there is one, beside unit_warnings (docs/FEATURES.md, line 423, shows that answer). Studio (studio/app.js) lists unit_warnings only"
+    how: "Say in docs/FEATURES.md where calculate's answer is shown that a warnings list may come, and what it names; once a release has it (AGENTS.md: a page names only what the newest release has)"
+    model: "Sonnet 5.5, low: a paragraph"
 
 done:
   - id: M-VARIANCE-STATUS-REVENUE

@@ -16,3 +16,12 @@
   the condition a second time, so half the time it answered for the
   other cell.
   <!-- test: a_let_name_bound_to_a_volatile_choice_is_the_reference_it_holds -->
+
+### Added
+
+- **A name that names nothing under IFERROR, IFNA, TYPE or an IS function
+  is named.** `=IFERROR(nothing_here, 7)` is still 7, as in Excel (the
+  name is the error `#NAME?`, which IFERROR replaces), but `forge
+  calculate` and `forge validate` now warn that `nothing_here` names
+  nothing, so a misspelt name under `IFERROR(..., 0)` is no longer a silent
+  0. calculate's JSON gives the warnings in `warnings`.
