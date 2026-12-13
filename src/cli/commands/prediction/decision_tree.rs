@@ -346,6 +346,69 @@ decision_tree:
             .collect()
     }
 
+    /// E-DECISION-TREE-INPUT-CHECKS (found by solving trees by hand): a
+    /// probability of -0.4 and one of 1.4 sum to 1 and were rolled back to
+    /// 1.4 * 100 = 140 less 0, never a chance; a branch with a value and a
+    /// next dropped its subtree; an unnamed node was named ''.
+    #[test]
+    fn a_probability_outside_0_to_1_and_a_branch_with_value_and_next_are_refused() {
+        let chance = |lo: &str, hi: &str| {
+            format!(
+                "decision_tree:\n  root:\n    type: decision\n    branches:\n      go: {{next: c1}}\n  nodes:\n    c1:\n      type: chance\n      branches:\n        lo: {{probability: {lo}, value: 0}}\n        hi: {{probability: {hi}, value: 100}}\n"
+            )
+        };
+        let both = "decision_tree:\n  root:\n    type: decision\n    branches:\n      a: {value: 1000, next: c1}\n      b: {value: 5}\n  nodes:\n    c1:\n      type: chance\n      branches:\n        lo: {probability: 0.5, value: 0}\n        hi: {probability: 0.5, value: 100}\n";
+        let unnamed_sum = chance("0.4", "0.5");
+        let cases = [
+            (
+                chance("-0.4", "1.4"),
+                "c1.lo: a probability is between 0 and 1, not -0.4",
+            ),
+            (
+                chance("1.4", "-0.4"),
+                "c1.lo: a probability is between 0 and 1, not 1.4",
+            ),
+            (
+                chance("0.5", ".nan"),
+                "c1.hi: a probability is between 0 and 1, not NaN",
+            ),
+            (
+                both.to_string(),
+                "root.a: give value: for an end or next: for a node, not both",
+            ),
+            (
+                unnamed_sum,
+                "Node 'c1': Chance node 'c1' probabilities must sum to 1.0, got 0.9000",
+            ),
+        ];
+        for (text, expected) in cases {
+            let (_dir, path) = model(&text);
+            let error = decision_tree_core(&path).unwrap_err().to_string();
+            assert!(error.ends_with(expected), "{expected}: {error}");
+            let (result, _) = capture(|c| decision_tree(c, &path, false, None, false, None));
+            let error = result.unwrap_err().to_string();
+            assert!(error.ends_with(expected), "{expected}: {error}");
+        }
+        // 0 and 1 are probabilities
+        let (_dir, path) = model(&chance("0", "1"));
+        assert!(decision_tree_core(&path).is_ok());
+    }
+
+    /// A node with no name is named by its id in the optimal path and the
+    /// root's name; by hand: c1 is worth 0.3 * 0 + 0.7 * 100 = 70
+    #[test]
+    fn an_unnamed_node_is_named_by_its_id() {
+        let text = "decision_tree:\n  root:\n    type: decision\n    branches:\n      go: {next: c1}\n  nodes:\n    c1:\n      type: chance\n      branches:\n        lo: {probability: 0.3, value: 0}\n        hi: {probability: 0.7, value: 100}\n";
+        let (_dir, path) = model(text);
+        let result = decision_tree_core(&path).unwrap();
+        assert_eq!(
+            result.optimal_path[..2],
+            ["root → go", "c1 → (await outcome)"]
+        );
+        assert_eq!(result.root_name, "root");
+        assert!((result.root_expected_value - 70.0).abs() < 1e-12);
+    }
+
     #[test]
     fn core_and_command_refuse_a_model_that_is_not_a_tree() {
         for (_dir, path, expected) in refusals() {

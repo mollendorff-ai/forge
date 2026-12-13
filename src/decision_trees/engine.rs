@@ -200,7 +200,7 @@ impl DecisionTreeEngine {
 
         Ok(TreeResult {
             name: self.config.name.clone(),
-            root_name: root.name.clone(),
+            root_name: root.label("root").to_string(),
             node_count: self.config.nodes.len(),
             root_expected_value: node_results["root"].expected_value,
             node_results,
@@ -270,7 +270,7 @@ impl DecisionTreeEngine {
                 stack.push(rolling);
                 stack.push(next);
             } else {
-                let result = Self::summarize(rolling.node, rolling.branch_values)?;
+                let result = Self::summarize(rolling.name, rolling.node, rolling.branch_values)?;
                 results.insert(rolling.name.to_string(), result);
             }
         }
@@ -278,7 +278,11 @@ impl DecisionTreeEngine {
     }
 
     /// A node's result from the values of its branches
-    fn summarize(node: &Node, branch_values: BTreeMap<String, f64>) -> Result<NodeResult, String> {
+    fn summarize(
+        id: &str,
+        node: &Node,
+        branch_values: BTreeMap<String, f64>,
+    ) -> Result<NodeResult, String> {
         // Calculate expected value based on node type
         let (expected_value, optimal_choice) = match node.node_type {
             NodeType::Decision => {
@@ -327,7 +331,7 @@ impl DecisionTreeEngine {
         };
 
         Ok(NodeResult {
-            name: node.name.clone(),
+            name: node.label(id).to_string(),
             node_type: node.node_type,
             expected_value,
             optimal_choice,

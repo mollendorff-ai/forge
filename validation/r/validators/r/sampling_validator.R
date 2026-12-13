@@ -155,8 +155,8 @@ run_json_mode <- function(params_json) {
     output <- list(
       n = n,
       mean = mean(y),
-      # The population standard deviation, as Forge's statistics have it
-      std_dev = sqrt(sum((y - mean(y))^2) / n),
+      # The sample standard deviation (n - 1), as Forge's statistics have it
+      std_dev = sd(y),
       min = min(y),
       max = max(y),
       percentiles = setNames(as.list(quantiles), paste0("p", probs)),

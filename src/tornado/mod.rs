@@ -420,6 +420,30 @@ tornado:
             assert!(error.contains("missing_price"));
         }
 
+        /// E-SENSITIVITY-INPUT-TWICE: `x` and `inp.x` are one input, and drew
+        /// two bars that both added to the total. By hand, out = 3 x - 2 y +
+        /// 0.5 z + 10: x from 0 to 1 swings it by 3 and y by -2, a total of 5.
+        #[test]
+        fn an_input_named_twice_is_refused_naming_both() {
+            let yaml = "_forge_version: \"5.4.0\"\ninp:\n  x: 1\n  y: 2\n  z: 4\nout:\n  lin: {formula: \"=3 * inp.x - 2 * inp.y + 0.5 * inp.z + 10\"}\n";
+            let mut file = NamedTempFile::new().unwrap();
+            file.write_all(yaml.as_bytes()).unwrap();
+            let model = crate::parser::parse_model(file.path()).unwrap();
+            let twice = TornadoConfig::new("out.lin")
+                .with_input(InputRange::new("x", 0.0, 1.0))
+                .with_input(InputRange::new("y", 0.0, 1.0))
+                .with_input(InputRange::new("inp.x", 0.0, 2.0));
+            assert_eq!(
+                TornadoEngine::new(twice, model.clone()).err().unwrap(),
+                "Tornado input 'inp.x' is the input 'x' under another name, inp.x: list each input once"
+            );
+            let once = TornadoConfig::new("out.lin")
+                .with_input(InputRange::new("x", 0.0, 1.0))
+                .with_input(InputRange::new("y", 0.0, 1.0));
+            let result = TornadoEngine::new(once, model).unwrap().analyze().unwrap();
+            assert!((result.total_variance - 5.0).abs() < 1e-12);
+        }
+
         #[test]
         fn test_tornado_rejects_ambiguous_unqualified_input_names() {
             let mut model = ParsedModel::new();

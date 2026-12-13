@@ -242,7 +242,7 @@ forge simulate npv_analysis.yaml
       valuation.npv:
          Mean:      87,437.48
          Median:    88,265.50
-         Std Dev:   17,132.30
+         Std Dev:   17,133.16
          Min:       34,406.02
          Max:       146,902.33
             P10: 64,080.81
