@@ -510,4 +510,42 @@ mod tests {
         h::is_exactly("IF(\"2026-01-31\", 1, 2)", 1.0);
         assert!(!h::truth("NOT(DATE(2026, 1, 31))"));
     }
+
+    /// A date given as a scalar of the model (`when: 2024-01-15`) or as a
+    /// date column's cell or whole column is its day number wherever a
+    /// condition reads it (ADR-054, decision 1). Excel holds the date as the
+    /// number 45306 (2024-01-15 less 1899-12-30, by hand), which is TRUE as a
+    /// condition (IF's page: a number other than 0 is TRUE). The figures:
+    /// IF(when, 1, 2) 1, AND(when, TRUE) 1 (TRUE), NOT(when) 0 (FALSE),
+    /// IFS(when, 1, TRUE, 2) 1, AND(g.d) 1, OR(g.d) 1, XOR(g.d) 0 (two TRUE),
+    /// IF(INDEX(g.d, 1), 1, 2) 1, SWITCH(when, 45306, 1, 2) 1
+    #[test]
+    fn a_date_of_the_model_as_a_condition_is_true() {
+        use crate::core::array_calculator::ArrayCalculator;
+        let cases = [
+            ("=IF(i.when, 1, 2)", 1.0),
+            ("=IF(AND(i.when, TRUE), 1, 0)", 1.0),
+            ("=IF(NOT(i.when), 1, 0)", 0.0),
+            ("=IFS(i.when, 1, TRUE, 2)", 1.0),
+            ("=IF(AND(g.d), 1, 0)", 1.0),
+            ("=IF(OR(g.d), 1, 0)", 1.0),
+            ("=IF(XOR(g.d), 1, 0)", 0.0),
+            ("=IF(INDEX(g.d, 1), 1, 2)", 1.0),
+            ("=SWITCH(i.when, 45306, 1, 2)", 1.0),
+        ];
+        let got: Vec<Option<f64>> = cases
+            .iter()
+            .map(|(formula, _)| {
+                let text = format!(
+                    "_forge_version: \"5.4.0\"\ni:\n  when: 2024-01-15\ng:\n  d: [2024-01-15, 2024-02-01]\ns:\n  x: {{formula: '{formula}'}}\n"
+                );
+                crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+                    .ok()
+                    .and_then(|model| ArrayCalculator::new(model).calculate_all().ok())
+                    .and_then(|model| model.scalars.get("s.x").and_then(|s| s.value))
+            })
+            .collect();
+        let expected: Vec<Option<f64>> = cases.iter().map(|(_, v)| Some(*v)).collect();
+        assert_eq!(got, expected);
+    }
 }
