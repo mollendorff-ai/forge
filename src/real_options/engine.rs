@@ -199,7 +199,8 @@ impl RealOptionsEngine {
                 self.value_with_binomial(option, self.config.binomial_steps)
             },
             // Not a simulation yet: a binomial tree of 200 steps, whatever
-            // `binomial_steps` says (`monte_carlo_iterations` is not used)
+            // `binomial_steps` says (`monte_carlo_iterations` is refused:
+            // MONTE_CARLO_ITERATIONS_REFUSED)
             ValuationMethod::MonteCarlo => self.value_with_binomial(option, 200),
         };
 

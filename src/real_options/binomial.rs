@@ -484,12 +484,12 @@ mod binomial_tests {
         }
     }
 
-    /// Where its probability is one, the tree stays Cox-Ross-Rubinstein's: two
+    /// Where its probability is in [0, 1], the tree stays Cox-Ross-Rubinstein's: two
     /// steps of S=100, K=100, r=5%, sigma=20%, T=1, worked by hand with
     /// u = e^(0.2 sqrt 0.5), d = 1/u, p = (e^(0.025) - d)/(u - d) = 0.553908,
     /// give a European call of 9.540501 (Python, outside Forge)
     #[test]
-    fn a_tree_whose_probability_is_one_is_cox_ross_rubinstein() {
+    fn a_tree_whose_probability_is_in_0_to_1_is_cox_ross_rubinstein() {
         let call =
             BinomialTree::new(100.0, 100.0, 0.05, 0.2, 1.0, 2).call_price(OptionStyle::European);
         assert!((call - 9.540_501_338_582_947).abs() < 1e-9, "{call}");

@@ -51,9 +51,9 @@ backlog:
     model: "Sonnet 5.5, medium: an option weighed against two workflows and the ruleset"
 
   - id: A-REAL-OPTIONS-REFUSED-KEYS
-    title: "Pages 13 and 16 and ADR-020 follow E-UNUSED-ANALYSIS-KEYS and E-REAL-OPTIONS-NONSENSE-VALUED"
-    why: "Filed 2026-12-13 by the engine lane. A tornado's steps other than 2 and real options' monte_carlo_iterations are now refused, saying why, where they were checked and not used: docs/architecture/13-LIMITS.md's row for forge real-options ('monte_carlo_iterations is checked but not used') and its gap row, and 16-RISKS.md's row for E-UNUSED-ANALYSIS-KEYS, describe the old state. A real option now refuses a missing input its kind needs, a negative amount or wait, an expansion_factor below 1, a contraction_factor outside 0 to 1 and two options of one name; and the binomial tree is centred on the forward where Cox-Ross-Rubinstein's probability would leave 0 to 1 (E-REAL-OPTIONS-TREE-PROBABILITY). These change what a real_options: section accepts: ADR-020 says nothing of them"
-    how: "An addendum to ADR-020 recording the refusals and the tree; page 13's rows and page 16's risk row closed or rewritten"
+    title: "Page 13 and ADR-020 follow E-UNUSED-ANALYSIS-KEYS and E-REAL-OPTIONS-NONSENSE-VALUED"
+    why: "Filed 2026-12-13 by the engine lane. A tornado's steps other than 2 and real options' monte_carlo_iterations are now refused, saying why, where they were checked and not used: docs/architecture/13-LIMITS.md's row for forge real-options ('monte_carlo_iterations is checked but not used') and its gap row describe the old state (16-RISKS.md's row was moved to Closed in the same change, at the coordinator's word). A real option now refuses a missing input its kind needs, a negative amount or wait, an expansion_factor below 1, a contraction_factor outside 0 to 1 and two options of one name; and the binomial tree is centred on the forward where Cox-Ross-Rubinstein's probability would leave 0 to 1 (E-REAL-OPTIONS-TREE-PROBABILITY). These change what a real_options: section accepts: ADR-020 says nothing of them"
+    how: "An addendum to ADR-020 recording the refusals and the tree; page 13's rows rewritten"
     acceptance: "No page says either key is accepted and unused; ADR-020's addendum names the checks and the tree"
     model: "Sonnet 5.5, low: three pages"
 

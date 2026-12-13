@@ -132,6 +132,7 @@ impl OptionDefinition {
         Self {
             option_type: OptionType::Expand,
             exercise_cost: Some(exercise_cost),
+            salvage_value: None,
             max_deferral: None,
             expansion_factor,
             ..Self::abandon(name, 0.0)
