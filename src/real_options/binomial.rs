@@ -1,6 +1,7 @@
 //! Binomial Tree Option Pricing
 //!
-//! Cox-Ross-Rubinstein binomial model for American and European options.
+//! Cox-Ross-Rubinstein binomial model for American and European options,
+//! centred on the forward where its probability would leave [0, 1].
 //! Supports early exercise and path-dependent features.
 //! Unit tests check prices against `QuantLib` reference values.
 
@@ -20,6 +21,13 @@ pub struct BinomialTree {
     pub steps: u16,
     /// Dividend yield (continuous)
     pub dividend_yield: f64,
+}
+
+/// A tree's up and down moves and the probability of the up move
+struct Lattice {
+    up: f64,
+    down: f64,
+    p: f64,
 }
 
 /// Option style (American vs European)
@@ -65,28 +73,36 @@ impl BinomialTree {
         self.maturity / f64::from(self.steps)
     }
 
-    /// The price at a node `ups` moves up and `downs` moves down from now
-    fn spot_at(&self, (u, d): (f64, f64), ups: u16, downs: u16) -> f64 {
-        self.spot * u.powi(i32::from(ups)) * d.powi(i32::from(downs))
-    }
-
-    /// Calculate up factor
-    fn up(&self) -> f64 {
-        (self.volatility * self.dt().sqrt()).exp()
-    }
-
-    /// Calculate down factor
-    fn down(&self) -> f64 {
-        1.0 / self.up()
-    }
-
-    /// Calculate risk-neutral probability of up move
-    fn prob_up(&self) -> f64 {
+    /// The tree's moves and its probability of an up move.
+    ///
+    /// Cox-Ross-Rubinstein's (u = e^(sigma sqrt(dt)), d = 1 / u, p =
+    /// (e^((r - q) dt) - d) / (u - d)) wherever that p is a probability. It
+    /// is not when sigma sqrt(dt) is below about |r - q| dt (a low volatility,
+    /// a high rate or yield, few steps), and backward induction on it values
+    /// nothing (E-REAL-OPTIONS-TREE-PROBABILITY): there the tree is centred on
+    /// the forward instead, u = e^((r - q) dt + sigma sqrt(dt)), d = e^((r -
+    /// q) dt - sigma sqrt(dt)), whose risk-neutral p = 1 / (1 + e^(sigma
+    /// sqrt(dt))) is always in (0, 1/2] and whose limit at no volatility is
+    /// the deterministic path. Both converge to the same Black-Scholes value.
+    fn lattice(&self) -> Lattice {
         let dt = self.dt();
-        let u = self.up();
-        let d = self.down();
-        let growth = ((self.rate - self.dividend_yield) * dt).exp();
-        (growth - d) / (u - d)
+        let jump = self.volatility * dt.sqrt();
+        let drift = (self.rate - self.dividend_yield) * dt;
+        let (up, down) = (jump.exp(), (-jump).exp());
+        let p = (drift.exp() - down) / (up - down);
+        if (0.0..=1.0).contains(&p) {
+            return Lattice { up, down, p };
+        }
+        Lattice {
+            up: (drift + jump).exp(),
+            down: (drift - jump).exp(),
+            p: 1.0 / (1.0 + jump.exp()),
+        }
+    }
+
+    /// The price at a node `ups` moves up and `downs` moves down from now
+    fn spot_at(&self, lattice: &Lattice, ups: u16, downs: u16) -> f64 {
+        self.spot * lattice.up.powi(i32::from(ups)) * lattice.down.powi(i32::from(downs))
     }
 
     /// Calculate discount factor per step
@@ -109,14 +125,14 @@ impl BinomialTree {
     /// General option pricing using backward induction
     fn price_option(&self, is_call: bool, style: OptionStyle) -> f64 {
         let n = self.steps;
-        let moves = (self.up(), self.down());
-        let p = self.prob_up();
+        let moves = self.lattice();
+        let p = moves.p;
         let disc = self.discount();
 
         // Build terminal payoffs
         let mut prices = vec![0.0; usize::from(n) + 1];
         for (i, price) in (0..=n).zip(prices.iter_mut()) {
-            let spot_t = self.spot_at(moves, i, n - i);
+            let spot_t = self.spot_at(&moves, i, n - i);
             *price = if is_call {
                 (spot_t - self.strike).max(0.0)
             } else {
@@ -133,7 +149,7 @@ impl BinomialTree {
 
                 if style == OptionStyle::American {
                     // Early exercise value
-                    let spot_t = self.spot_at(moves, i, step - i);
+                    let spot_t = self.spot_at(&moves, i, step - i);
                     let exercise = if is_call {
                         (spot_t - self.strike).max(0.0)
                     } else {
@@ -230,8 +246,8 @@ impl BinomialTree {
     pub fn early_exercise_boundary(&self, is_call: bool) -> Vec<(f64, f64)> {
         let n = self.steps;
         let dt = self.dt();
-        let moves = (self.up(), self.down());
-        let p = self.prob_up();
+        let moves = self.lattice();
+        let p = moves.p;
         let disc = self.discount();
 
         let mut boundary = Vec::new();
@@ -239,7 +255,7 @@ impl BinomialTree {
         // Build terminal payoffs
         let mut prices = vec![0.0; usize::from(n) + 1];
         for (i, price) in (0..=n).zip(prices.iter_mut()) {
-            let spot_t = self.spot_at(moves, i, n - i);
+            let spot_t = self.spot_at(&moves, i, n - i);
             *price = if is_call {
                 (spot_t - self.strike).max(0.0)
             } else {
@@ -255,7 +271,7 @@ impl BinomialTree {
             for i in 0..=step {
                 let at = usize::from(i);
                 let hold = disc * p.mul_add(prices[at + 1], (1.0 - p) * prices[at]);
-                let spot_t = self.spot_at(moves, i, step - i);
+                let spot_t = self.spot_at(&moves, i, step - i);
                 let exercise = if is_call {
                     (spot_t - self.strike).max(0.0)
                 } else {
@@ -414,6 +430,95 @@ mod binomial_tests {
             deep[1].0.abs() < 1e-12 && (deep[1].1 - 60.0).abs() < 1e-9,
             "{deep:?}"
         );
+    }
+
+    /// E-REAL-OPTIONS-TREE-PROBABILITY: where the Cox-Ross-Rubinstein
+    /// probability leaves [0, 1] (sigma sqrt(dt) below |r - q| dt), the value
+    /// is the one the tree converges to, never 0, 1E101 or inf. Each figure is
+    /// a hand derivation: at a volatility near zero the project follows its
+    /// forward V e^((r - q) t), and the American value is the best of
+    /// exercising at each time t, in today's money.
+    #[test]
+    fn a_tree_whose_probability_would_leave_0_to_1_values_the_option() {
+        // Defer of 10 years at volatility 1%, rate 5%, 100 steps: waiting to
+        // the end is worth 100 - 100 e^(-0.5) = 39.346934 (by hand; QuantLib's
+        // finite differences 39.34700). Forge gave 0.0
+        let defer =
+            BinomialTree::new(100.0, 100.0, 0.05, 0.01, 10.0, 100).defer_option_value(10.0, 100.0);
+        assert!((defer - 39.346_934_028_736_66).abs() < 1e-3, "{defer}");
+
+        // Contract to 80% saving 30, volatility 1E-4, yield 8%, one year: a
+        // put on 20 struck at 30, max over t of 30 e^(-0.05 t) - 20 e^(-0.08 t),
+        // at t = 1: 10.074556. Forge gave 5.57E101 at 100 steps, inf at 500
+        let underlying = |steps| {
+            BinomialTree::new(100.0, 100.0, 0.05, 0.0001, 1.0, steps).with_dividend_yield(0.08)
+        };
+        for steps in [100, 500] {
+            let contract = underlying(steps).contract_option_value(0.8, 30.0);
+            assert!(
+                (contract - 10.074_555_807_288_707).abs() < 1e-3,
+                "{steps}: {contract}"
+            );
+        }
+
+        // Abandon for 100 on the same project: 100 (e^(-0.05) - e^(-0.08)) =
+        // 2.811308, the best time being the end. Forge gave 0.0
+        for steps in [100, 200] {
+            let abandon = underlying(steps).abandon_option_value(100.0);
+            assert!(
+                (abandon - 2.811_307_811_407_826).abs() < 1e-3,
+                "{steps}: {abandon}"
+            );
+        }
+
+        // A rate of 100% and volatility 20% at 1 and 2 steps: the defer is a
+        // call deep in the money, S - K e^(-r) = 100 - 100 e^(-1) = 63.212056
+        // (Black-Scholes' d2 is 4.9). Forge gave 38.42 at 1 step, 90.99 at 2
+        for steps in [1, 2] {
+            let defer = BinomialTree::new(100.0, 100.0, 1.0, 0.2, 1.0, steps)
+                .defer_option_value(1.0, 100.0);
+            assert!(
+                (defer - 63.212_055_882_855_765).abs() < 1e-6,
+                "{steps}: {defer}"
+            );
+        }
+    }
+
+    /// Where its probability is in [0, 1], the tree stays Cox-Ross-Rubinstein's: two
+    /// steps of S=100, K=100, r=5%, sigma=20%, T=1, worked by hand with
+    /// u = e^(0.2 sqrt 0.5), d = 1/u, p = (e^(0.025) - d)/(u - d) = 0.553908,
+    /// give a European call of 9.540501 (Python, outside Forge)
+    #[test]
+    fn a_tree_whose_probability_is_in_0_to_1_is_cox_ross_rubinstein() {
+        let call =
+            BinomialTree::new(100.0, 100.0, 0.05, 0.2, 1.0, 2).call_price(OptionStyle::European);
+        assert!((call - 9.540_501_338_582_947).abs() < 1e-9, "{call}");
+    }
+
+    /// The whole boundary of an American put on a tree of 10 steps, S=100,
+    /// K=100, r=5%, sigma=20%, T=1: the lowest node of each step from t=0.9
+    /// down to t=0.3 is worth exercising, and none before. Each spot is
+    /// 100 d^k, d = e^(-0.2 sqrt(0.1)), from the Cox-Ross-Rubinstein
+    /// recursion worked in Python (outside Forge); a hold that adds the
+    /// discount, or divides by the down value, gives another boundary
+    #[test]
+    fn early_exercise_boundary_of_a_put_on_ten_steps() {
+        let boundary =
+            BinomialTree::new(100.0, 100.0, 0.05, 0.20, 1.0, 10).early_exercise_boundary(false);
+        let expected = [
+            (0.9, 56.597_239_229_626_42),
+            (0.8, 60.292_381_975_922_62),
+            (0.7, 64.228_774_650_684_58),
+            (0.6, 68.422_168_073_834_73),
+            (0.5, 72.889_341_411_002_48),
+            (0.4, 77.648_169_312_561_8),
+            (0.3, 82.717_693_436_068_88),
+        ];
+        assert_eq!(boundary.len(), expected.len(), "{boundary:?}");
+        for ((time, spot), (want_time, want_spot)) in boundary.iter().zip(expected) {
+            assert!((time - want_time).abs() < 1e-12, "{boundary:?}");
+            assert!((spot - want_spot).abs() < 1e-9, "{boundary:?}");
+        }
     }
 
     #[test]

@@ -78,7 +78,8 @@ pub struct TornadoConfig {
     /// Input variables with ranges
     #[serde(default)]
     pub inputs: Vec<InputRange>,
-    /// Number of steps for sensitivity (default: 2 for low/high only)
+    /// Points calculated for each input: 2, its low and its high, the only
+    /// number accepted (E-UNUSED-ANALYSIS-KEYS)
     #[serde(default = "default_steps")]
     pub steps: usize,
 }
@@ -116,7 +117,7 @@ impl TornadoConfig {
     ///
     /// # Errors
     ///
-    /// Returns an error if no output or inputs are specified, or steps < 2.
+    /// Returns an error if no output or inputs are specified, or steps is not 2.
     pub fn validate(&self) -> Result<(), String> {
         if self.output.is_empty() {
             return Err("Output variable must be specified".to_string());
@@ -126,8 +127,13 @@ impl TornadoConfig {
             return Err("At least one input variable must be specified".to_string());
         }
 
-        if self.steps < 2 {
-            return Err("Steps must be at least 2".to_string());
+        if self.steps != 2 {
+            return Err(format!(
+                "steps: {} is not used: a tornado calculates each input at its low and its \
+                 high only, so steps is 2 or left out. To see the output at points between \
+                 them, use forge sensitivity --vary <input> --range <low>,<high>,<step>",
+                self.steps
+            ));
         }
 
         for input in &self.inputs {
@@ -205,6 +211,35 @@ mod tests {
             .with_input(InputRange::new("x", 1.0, 3.0))
             .with_steps(1);
         assert_eq!(config.steps, 1);
-        assert_eq!(config.validate().unwrap_err(), "Steps must be at least 2");
+        assert!(config
+            .validate()
+            .unwrap_err()
+            .starts_with("steps: 1 is not used"));
+    }
+
+    /// E-UNUSED-ANALYSIS-KEYS: a tornado calculates each input at its low and
+    /// its high only, and `steps` was checked and then not read (steps:
+    /// 100000000 answered at once). Only 2, what the tornado does, is accepted
+    #[test]
+    fn steps_other_than_two_are_refused_as_they_do_nothing() {
+        let read = |steps: &str| {
+            yaml_serde::from_str::<TornadoConfig>(&format!(
+                "output: y\ninputs: [{{name: x, low: 1, high: 3}}]\n{steps}"
+            ))
+            .map_err(|e| e.to_string())
+            .and_then(|config| config.validate())
+        };
+        assert_eq!(read(""), Ok(()));
+        assert_eq!(read("steps: 2\n"), Ok(()));
+        // A count that is no count is refused when read
+        assert!(read("steps: -1\n").is_err());
+        for steps in [0, 1, 3, 5, 10, 100_000_000] {
+            let message = read(&format!("steps: {steps}\n")).unwrap_err();
+            assert!(
+                message.starts_with(&format!("steps: {steps} is not used"))
+                    && message.contains("forge sensitivity"),
+                "{message}"
+            );
+        }
     }
 }

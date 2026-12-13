@@ -20,7 +20,7 @@ forge real-options examples/bagel/wait_option.yaml
       Sell the oven and fit-out if it fails (Abandon)
          Adds over the traditional NPV: $279.72
          Project value with this option: $60,279.72
-         Rule of thumb: exercise when value < $132,000
+         Rule of thumb: exercise when value < $110,000
 
    Project value with the best option (Wait up to a year): $64,604.68
    Option values overlap, so they are compared, not added.
@@ -32,9 +32,9 @@ forge real-options examples/bagel/wait_option.yaml
 
 With the right to wait, the project is worth 64,604.68, against 60,000 for signing now: waiting adds 4,604.68. The reason is that waiting lets you skip the bad outcomes. If the shop turns out worth less than 180,000 you do not sign; if it is worth more, you sign anyway and have lost only a year of its profit.
 
-The right to sell the oven is worth 279.72. It matters only in the bad cases, when the shop's value falls below 132,000. The two values overlap, so Forge compares them and does not add them.
+The right to sell the oven is worth 279.72. It matters only in the bad cases, when the shop's value falls below 110,000. The two values overlap, so Forge compares them and does not add them.
 
-The rules of thumb are the prices at which each right pays: sign only once the shop's value is above 198,000, and sell the oven if its value falls below 132,000.
+The rules of thumb are the prices at which each right pays: sign only once the shop's value is above 198,000, and sell the oven if its value falls below 110,000.
 
 ## What to take from it
 
