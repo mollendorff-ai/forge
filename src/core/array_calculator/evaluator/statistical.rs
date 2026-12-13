@@ -1,5 +1,7 @@
 //! Statistical functions: VAR, VARP, STDEV, STDEVP, MODE, PERCENTILE, QUARTILE, CORREL, LARGE, SMALL, RANK
 
+use super::serial::date_serial;
+use super::typed;
 use super::{
     collect_numbers_and_dates, collect_numeric_values, collect_value_list, evaluate,
     number_or_date, paired_numbers, require_args, require_args_range,
@@ -82,9 +84,45 @@ fn eval_stdev_p_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
     Ok(Value::Number(variance.sqrt()))
 }
 
+/// The numbers `MODE` counts. Excel's page: text and logical values of an
+/// array or reference are ignored (a date is its day number); typed into the
+/// list, a logical value or numeric text counts and other text is `#VALUE!`.
+fn mode_values(args: &[Expr], ctx: &EvalContext) -> Result<Vec<f64>, EvalError> {
+    let mut values = Vec::new();
+    for arg in args {
+        let value = evaluate(arg, ctx)?;
+        match &value {
+            // Text typed into an array is ignored; a date column's text is its
+            // day number
+            Value::Array(items) => {
+                let literal = typed::is_typed(arg, ctx);
+                values.extend(items.iter().filter_map(|item| match item {
+                    Value::Number(n) => Some(*n),
+                    Value::Text(text) if !literal => date_serial(text),
+                    _ => None,
+                }));
+            },
+            Value::Number(n) => values.push(*n),
+            Value::Text(text) if date_serial(text).is_some() => values.extend(date_serial(text)),
+            Value::Text(text) if typed::is_typed(arg, ctx) => {
+                values.push(typed::typed_number(&value).ok_or_else(|| {
+                    EvalError::new(format!(
+                        "#VALUE!: \"{text}\" typed into the list is not a number"
+                    ))
+                })?);
+            },
+            Value::Boolean(_) if typed::is_typed(arg, ctx) => {
+                values.extend(typed::typed_number(&value));
+            },
+            _ => {},
+        }
+    }
+    Ok(values)
+}
+
 /// Evaluate `MODE` and `MODE.SNGL`.
 fn eval_mode_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_numeric_values(args, ctx)?;
+    let values = mode_values(args, ctx)?;
     // The most frequent value; the first one met when several tie.
     let mut best: Option<(f64, usize)> = None;
     for &v in &values {
@@ -486,6 +524,46 @@ mod tests {
             .contains("#N/A"));
     }
 
+    // Excel's MODE page: text that cannot be translated into a number is an
+    // error; a logical value or numeric text typed in counts; a reference's
+    // text and logical values are ignored (roadmap E-MODE-TYPED-TEXT)
+    #[test]
+    fn mode_reads_a_typed_value_as_the_other_aggregates_do() {
+        let ctx = EvalContext::new();
+        for f in ["MODE(\"a\", 1, 1)", "MODE.SNGL(\"a\", 1, 1)"] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.to_string().contains("#VALUE!")),
+                "{f}: {got:?}"
+            );
+        }
+        assert_eq!(eval("MODE(\"2\", 1, 2)", &ctx).unwrap(), Value::Number(2.0));
+        assert_eq!(eval("MODE(TRUE, 1, 2)", &ctx).unwrap(), Value::Number(1.0));
+        assert_eq!(
+            eval("MODE.SNGL(TRUE, 1, 2)", &ctx).unwrap(),
+            Value::Number(1.0)
+        );
+    }
+
+    #[test]
+    fn mode_of_a_column_with_text_still_leaves_the_text_out() {
+        let mut ctx = EvalContext::new();
+        let mut table = HashMap::new();
+        table.insert(
+            "data".to_string(),
+            vec![
+                Value::Text("a".to_string()),
+                Value::Number(1.0),
+                Value::Number(1.0),
+            ],
+        );
+        ctx.tables.insert(
+            "t".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        assert_eq!(eval("MODE(t.data)", &ctx).unwrap(), Value::Number(1.0));
+    }
+
     #[test]
     fn test_large() {
         let mut ctx = EvalContext::new();
@@ -802,6 +880,140 @@ mod tests {
         fails_with(
             "CORREL({1E308, -1E308, 5}, {1E308, -1E308, 7})",
             "#NUM!: CORREL has no result for these arguments",
+        );
+    }
+
+    /// Blind cases written by a fresh agent from Excel's MODE page alone, as it wrote them (roadmap E-MODE-TYPED-TEXT).
+    #[test]
+    fn blind_cases_of_mode() {
+        let ctx = EvalContext::new();
+        let cases: Vec<(&str, Result<f64, &str>)> = vec![
+            ("MODE({\"a\",\"b\"})", Err("#N/A")),
+            ("MODE(5)", Err("#N/A")),
+            ("MODE(1,2,3)", Err("#N/A")),
+            ("MODE(1,2,2,3)", Ok(2.0)),
+            ("MODE(0,0,-1)", Ok(0.0)),
+            ("MODE(-1.5,-1.5,2,2,2)", Ok(2.0)),
+            ("MODE({1,2,3,3,2})", Ok(2.0)),
+            ("MODE.SNGL({3,1,1,3})", Ok(3.0)),
+            ("MODE({1,TRUE,TRUE,1})", Ok(1.0)),
+            ("MODE({TRUE,TRUE,1,2})", Err("#N/A")),
+            ("MODE({\"2\",\"2\",1,1})", Ok(1.0)),
+            ("MODE(\"2\",\"2\",1)", Ok(2.0)),
+            ("MODE(1,1,\"abc\")", Err("#VALUE!")),
+            (
+                "MODE(9.99999999999999E+307,9.99999999999999E+307,1)",
+                Ok(9.999_999_999_999_99e307),
+            ),
+        ];
+        for (formula, want) in cases {
+            let got = eval(formula, &ctx)
+                .map(|v| v.as_number())
+                .map_err(|e| e.to_string());
+            match want {
+                Ok(w) => assert!(
+                    got.clone()
+                        .ok()
+                        .flatten()
+                        .is_some_and(|g| (g - w).abs() <= w.abs().mul_add(1e-12, 0.0)),
+                    "{formula}: {got:?} want {w}"
+                ),
+                Err(code) => assert!(
+                    got.as_ref().err().is_some_and(|e| e.contains(code)),
+                    "{formula}: {got:?} want {code}"
+                ),
+            }
+        }
+    }
+
+    /// A date column is its day numbers, and an array's numeric text is left
+    /// out as Excel's page says: 2023-01-01 is 44927
+    #[test]
+    fn mode_of_a_date_column_and_of_an_array_with_numeric_text() {
+        let mut ctx = EvalContext::new();
+        let mut table = HashMap::new();
+        table.insert(
+            "d".to_string(),
+            ["2023-01-01", "2023-01-02", "2023-01-02"]
+                .iter()
+                .map(|d| Value::Text((*d).to_string()))
+                .collect::<Vec<_>>(),
+        );
+        ctx.tables.insert(
+            "t".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        assert_eq!(eval("MODE(t.d)", &ctx).unwrap(), Value::Number(44928.0));
+        assert_eq!(
+            eval("MODE(\"2023-01-01\", \"2023-01-01\", 1)", &ctx).unwrap(),
+            Value::Number(44927.0)
+        );
+        assert!(eval("MODE({\"2\", \"2\"})", &ctx).is_err());
+    }
+
+    /// An error argument is that error (Excel's MODE page: arguments that are
+    /// error values cause errors); `1/0` is #DIV/0!, as the blind case
+    /// `MODE(1,1,#DIV/0!)` means, which Forge cannot write
+    #[test]
+    fn mode_of_an_error_argument_is_that_error() {
+        let got = eval("MODE(1, 1, 1/0)", &EvalContext::new());
+        assert!(
+            matches!(&got, Err(e) if e.to_string().contains("Division by zero")),
+            "{got:?}"
+        );
+    }
+
+    /// A single cell of a reference is no typed value: its date counts as its
+    /// day number, its text and its logical value are left out (Excel's MODE
+    /// page: 'if an array or reference argument contains text, logical
+    /// values ... those values are ignored'); 2023-01-01 is 44927
+    #[test]
+    fn mode_of_single_cells_of_a_reference() {
+        let mut ctx = EvalContext::new();
+        let mut table = HashMap::new();
+        table.insert("d".to_string(), vec![Value::Text("2023-01-01".to_string())]);
+        table.insert("s".to_string(), vec![Value::Text("a".to_string())]);
+        table.insert("b".to_string(), vec![Value::Boolean(true)]);
+        ctx.tables.insert(
+            "t".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        assert_eq!(
+            eval("MODE(t.d[0], t.d[0], 1)", &ctx).unwrap(),
+            Value::Number(44927.0)
+        );
+        assert_eq!(
+            eval("MODE(t.s[0], 1, 1)", &ctx).unwrap(),
+            Value::Number(1.0)
+        );
+        // TRUE left out leaves 1 and 2, with no value twice
+        assert!(eval("MODE(t.b[0], 1, 2)", &ctx)
+            .unwrap_err()
+            .to_string()
+            .contains("#N/A"));
+    }
+
+    /// Text typed into an array, a date among it, is ignored (Excel's MODE page)
+    #[test]
+    fn mode_ignores_dates_typed_as_text_inside_an_array() {
+        let got = eval(
+            "MODE({\"2023-01-01\", \"2023-01-01\", 1, 1})",
+            &EvalContext::new(),
+        );
+        assert_eq!(got.unwrap(), Value::Number(1.0));
+    }
+
+    /// The blind case `MODE(1,1,#DIV/0!)` (Excel: an error argument is that
+    /// error, #DIV/0!) is written with an error literal. The maintainer ruled
+    /// on 2026-12-13 that error literals are outside Forge's formula
+    /// language, so Forge refuses the formula, and the refusal is asserted.
+    /// The error argument itself is `mode_of_an_error_argument_is_that_error`.
+    #[test]
+    fn the_blind_case_with_an_error_literal_is_refused() {
+        let got = eval("MODE(1,1,#DIV/0!)", &EvalContext::new());
+        assert!(
+            matches!(&got, Err(e) if e.to_string().contains("is not written in a Forge formula")),
+            "{got:?}"
         );
     }
 }
