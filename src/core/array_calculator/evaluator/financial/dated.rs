@@ -17,12 +17,12 @@ fn dated_cash_flows(
     ctx: &EvalContext,
 ) -> Result<(Vec<f64>, Vec<f64>), EvalError> {
     let dates = match evaluate(dates, ctx)? {
-        Value::Array(arr) => std::sync::Arc::unwrap_or_clone(arr),
+        Value::Array(arr) => arr.into_vec(),
         Value::Number(n) => vec![Value::Number(n)],
         _ => return Err(EvalError::new(format!("{name} requires dates"))),
     };
     let values = match evaluate(values, ctx)? {
-        Value::Array(arr) => std::sync::Arc::unwrap_or_clone(arr),
+        Value::Array(arr) => arr.into_vec(),
         single => vec![single],
     };
     if values.len() == dates.len() {

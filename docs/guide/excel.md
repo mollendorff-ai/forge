@@ -44,6 +44,22 @@ Every Excel formula came back as a Forge formula, with the names of the model (`
 
 A formula Forge cannot express is imported as its value instead, and the import lists it: a reference to another row of a table, a range where Forge reads the row's own value, a named range. The count line is the check: when it says `All 18 formula(s) kept`, nothing came in as a bare number.
 
+## A workbook with Excel tables
+
+A workbook that holds an Excel table (a range turned into a table with Insert, Table, and a name such as `SalesTbl`) is read by the name Excel gives the table's columns. Say `Sales` is the sheet of the table `SalesTbl` (header `region`, `units`, `price`, `revenue`) and a `Summary` sheet adds it up. These come back as formulas of the model, not as numbers:
+
+| In Excel | In the model |
+| --- | --- |
+| `=SUM(SalesTbl[revenue])` | `=SUM(sales.revenue)` |
+| `=SUM(SalesTbl[[#Data],[revenue]])` | `=SUM(sales.revenue)` |
+| `=SUM(Sales!D:D)` | `=SUM(sales.revenue)` |
+| `=SalesTbl[@units] * SalesTbl[@price]`, in a row of the table | `=units * price` |
+| `=SalesTbl[[#This Row],[units]]`, in a row of the table | `=units` |
+
+A whole column such as `Sales!D:D` is read inside `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT` and `MEDIAN`, which leave out the header's text. Anything else stays a value, and the import lists it as a warning, the way it lists a named range it cannot follow: `[#All]`, `[#Headers]` and `[#Totals]`, `COUNTA`, `ROWS`, `MATCH`, `INDEX` and `COUNTIF` over a whole column (`COUNTA(Sales!A:A)` counts the header too), a bare column in a scalar (`=SalesTbl[revenue]` with no function around it), and a table with a totals row. The count line, `All N formula(s) kept`, is where to look.
+
+This needs the release after 10.0.0-rc.50: that release reads such a workbook with the total as a number and the warning `unsupported name 'SalesTbl'`.
+
 ## What an uncertain input becomes
 
 Excel has no distribution, so an input that Forge draws from one is written as its plan value, with the formula in a note and a line in the list. Write a small model with one:

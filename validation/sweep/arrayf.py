@@ -342,17 +342,17 @@ LIBREOFFICE_DIFFERS = {
 # Where Forge differs from Excel's figure, the roadmap item that holds it.
 HELD = {}
 for item, ids in {
-    "E-UNIQUE-SORT-TEXT": "u_text_rows u_text_third u_counta s_text_first s_text_second s_text_last s_text_desc_first "
-                          "s_empty_cells_rows s_of_unique s_mixed_3 s_mixed_5 s_mixed_5_false s_mixed_6_true "
-                          "a_len_unique",
-    "E-EXCEL-ERRORS-FILTER-SORT-TYPES": "f_empty f_wrong_size s_index_past",
+    # E-UNIQUE-SORT-TEXT, E-ROW-AND-COLUMN-SHAPE and E-ARRAY-FUNCTIONS-ON-A-ROW
+    # are done (2026-12-13): their cases agree. SORT's sort_order, which
+    # s_text_desc_first gives, is F-FILTER-SORT-UNIQUE-ARGUMENTS's; FILTER's
+    # include of the wrong size and SORT's sort_index past the array are
+    # #VALUE! since the arrays keep their shape.
+    "E-EXCEL-ERRORS-FILTER-SORT-TYPES": "f_empty",
     "F-FILTER-SORT-UNIQUE-ARGUMENTS": "f_empty_if_empty f_empty_if_empty_text f_empty_if_empty_value "
                                       "f_not_empty_ignores_if_empty s_desc_first s_of_filter q_sort_of s_mixed_desc_1 "
-                                      "s_mixed_desc_3 s_mixed_desc_6",
-    "E-ROW-AND-COLUMN-SHAPE": "f_row_columns q_grid_rows q_grid_columns q_one_row_rows q_columns_fraction r_rows r_columns",
+                                      "s_mixed_desc_3 s_mixed_desc_6 s_text_desc_first",
     "F-UNIQUE-SORT-BY-COLUMN": "u_once_rows u_once_sum u_explicit_defaults u_bycol_on_column u_bycol_on_column_sum "
                                "u_row_bycol u_row_bycol_sum u_row_bycol_once s_row_bycol s_row_bycol_desc s_column_bycol",
-    "E-ARRAY-FUNCTIONS-ON-A-ROW": "u_row_whole u_row_whole_sum s_row_by_rows q_grid_row_major q_grid_row_major_2",
     # FIND of a text not found is an error in its item only
     "E-ERROR-IN-AN-ITEM": "a_upper_exact",
 }.items():

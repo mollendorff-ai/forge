@@ -112,7 +112,7 @@ pub(super) fn each_item(
                 .map_err(|e| in_item(e, at + 1, length))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Value::Array(results.into()))
+    Ok(Value::Array(results.into()).shaped_like_first(&values))
 }
 
 /// What the error of an item says past the item: Forge cannot keep it in its
