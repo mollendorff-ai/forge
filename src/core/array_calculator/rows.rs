@@ -70,7 +70,11 @@ mod tests {
         );
         // An empty cell read gives 0; a one-value array is its value
         assert_eq!(
-            column_from(&[n(1.0), Value::Null, Value::Array(Arc::new(vec![n(3.0)]))]),
+            column_from(&[
+                n(1.0),
+                Value::Null,
+                Value::Array(Arc::new(vec![n(3.0)]).into())
+            ]),
             Ok(ColumnValue::Number(vec![1.0, 0.0, 3.0]))
         );
         assert_eq!(
@@ -85,8 +89,8 @@ mod tests {
         // cell holding ={"a"} or ={TRUE} shows a and TRUE in Excel
         assert_eq!(
             column_from(&[
-                Value::Array(Arc::new(vec![t("a")])),
-                Value::Array(Arc::new(vec![Value::Boolean(true)])),
+                Value::Array(Arc::new(vec![t("a")]).into()),
+                Value::Array(Arc::new(vec![Value::Boolean(true)]).into()),
             ]),
             Ok(ColumnValue::Mixed(vec![
                 CellValue::Text("a".to_string()),
@@ -95,7 +99,7 @@ mod tests {
         );
         assert_eq!(column_from(&[]), Ok(ColumnValue::Number(Vec::new())));
         assert_eq!(
-            column_from(&[n(1.0), Value::Array(Arc::new(vec![n(1.0), n(2.0)]))]),
+            column_from(&[n(1.0), Value::Array(Arc::new(vec![n(1.0), n(2.0)]).into())]),
             Err(
                 "row 2: the result has 2 values, and a row formula gives one value a row. \
                  Aggregate it with a function such as SUM or INDEX"
