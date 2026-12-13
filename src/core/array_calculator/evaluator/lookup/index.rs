@@ -49,7 +49,11 @@ pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         _ => ("row", row_num),
     };
     let Some(position) = position else {
-        return Ok(Value::Array(array));
+        // The whole of one value is that value, as in Excel
+        return Ok(match array.as_slice() {
+            [one] => one.clone(),
+            _ => Value::Array(array),
+        });
     };
 
     position
@@ -407,6 +411,49 @@ mod tests {
         h::is_exactly_in("SUM(INDEX(t.v, 0.5))", &ctx, 60.0);
         assert!(h::error_in("INDEX(t.v, 4)", &ctx).contains("out of bounds"));
         assert!(h::error_in("INDEX(t.v, 1E+20)", &ctx).contains("out of bounds"));
+    }
+
+    /// Blind cases of INDEX with a row or column of 0, written by a fresh
+    /// agent from Microsoft's INDEX page alone (d.v is 1 to 5, so a sum is
+    /// 15; {10,20,30} sums to 60 by hand). Each figure is the agent's
+    #[test]
+    fn blind_cases_of_a_row_or_column_of_zero() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[("v", h::numbers(&[1.0, 2.0, 3.0, 4.0, 5.0]))]);
+        for (formula, figure) in [
+            ("INDEX({7}, 0, 0)", 7.0),
+            ("INDEX(t.v, 1)", 1.0),
+            ("INDEX(t.v, 5)", 5.0),
+            ("INDEX(t.v, 2.9)", 2.0),
+            ("SUM(INDEX(t.v, 0.5))", 15.0),
+            ("SUM(INDEX(t.v, 0))", 15.0),
+            ("SUM(INDEX(t.v, 0, 0))", 15.0),
+            ("SUM(INDEX(t.v, 0, 1))", 15.0),
+            ("INDEX(t.v, 3, 0)", 3.0),
+            ("INDEX(t.v, \"2\")", 2.0),
+            ("INDEX(t.v, TRUE)", 1.0),
+            ("INDEX({10,20,30}, 2)", 20.0),
+            ("INDEX({10,20,30}, 0, 2)", 20.0),
+            ("INDEX({10,20,30}, 0, 3.99)", 30.0),
+            ("SUM(INDEX({10,20,30}, 0))", 60.0),
+            ("SUM(INDEX({10,20,30}, 0, 0.5))", 60.0),
+            ("INDEX({10;20;30}, 2)", 20.0),
+            ("LEN(INDEX({10,\"a\",TRUE}, 0, 2))", 1.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, figure);
+        }
+        for (formula, code) in [
+            ("INDEX(t.v, 6)", "#REF!"),
+            ("INDEX(t.v, 1E+300)", "#REF!"),
+            ("INDEX(t.v, -1)", "#VALUE!"),
+            ("INDEX(t.v, 1, 2)", "#REF!"),
+            ("INDEX(t.v, \"two\")", "#VALUE!"),
+            ("INDEX({10,20,30}, 4)", "#REF!"),
+            ("INDEX({10,20,30}, 1, 4)", "#REF!"),
+            ("INDEX({10,20,30}, 0, -1)", "#VALUE!"),
+        ] {
+            h::fails_in(formula, &ctx, code);
+        }
     }
 
     /// Text where a number goes, or an argument that is an error, is an error
