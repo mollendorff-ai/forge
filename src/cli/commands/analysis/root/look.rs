@@ -4,6 +4,7 @@
 //! output turns; and what it says when the output crosses the target nowhere.
 
 use super::{bisect, no_float_between, straddles, Ended, Point, Search, EDGE_STEPS, TURN_POINTS};
+use crate::cli::commands::display_number;
 use crate::cli::commands::results::GoalSeekResult;
 use crate::error::ForgeResult;
 
@@ -182,7 +183,7 @@ impl Search<'_> {
         };
         match (sorted.first(), sorted.last()) {
             (Some(&low), Some(&high)) => {
-                let pole = self.pole.map(crate::core::precision::to_15_digits);
+                let pole = self.pole;
                 let said = no_crossing((vary, target, self.value), (low, high), pole, range);
                 match failure {
                     Some(failure) => format!("{said} {failure}"),
@@ -204,7 +205,7 @@ impl Search<'_> {
 fn no_crossing(
     (vary, target, value): (&str, &str, f64),
     ((low, y_low), (high, y_high)): (Point, Point),
-    pole: Option<f64>,
+    pole: Option<(Point, Point)>,
     range: &str,
 ) -> String {
     let said = format!(
@@ -224,11 +225,14 @@ fn no_crossing(
                  give --min and --max around a value where it is on the other side."
             )
         },
-        |pole| {
+        |((a, y_a), (b, y_b))| {
+            let near = crate::core::precision::to_15_digits(f64::midpoint(a, b));
             format!(
-                "{said} The output changes sign between the ends without crossing {value}, as a \
-                 division by a result that passes zero does (it jumps through infinity near \
-                 {pole}): seek a target on that result instead."
+                "{said} The output changes sign between the ends without crossing {value}: it \
+                 jumps from {} to {} near {near}, as a division by a result that passes \
+                 zero does, or a step: seek a target on that result instead.",
+                display_number(y_a),
+                display_number(y_b),
             )
         },
     )
@@ -639,7 +643,7 @@ mod tests {
             said.starts_with("Validation error: No solution found."),
             "{said}"
         );
-        assert!(said.contains("jumps through infinity near 50"), "{said}");
+        assert!(said.contains("near 50"), "{said}");
     }
 
     /// x - 5 is 100 only at x = 105 (hand), outside --min 0 --max 10; it
@@ -668,7 +672,7 @@ mod tests {
             said.starts_with("Validation error: No solution found."),
             "{said}"
         );
-        assert!(said.contains("jumps through infinity near 5"), "{said}");
+        assert!(said.contains("near 5"), "{said}");
     }
 
     /// E-SEEK-POLE-AND-ERROR-POINTS, case 3: 1 / (x - 5) is never 0 (hand), and
@@ -681,7 +685,7 @@ mod tests {
             said.starts_with("Validation error: No solution found."),
             "{said}"
         );
-        assert!(said.contains("jumps through infinity near 5"), "{said}");
+        assert!(said.contains("near 5"), "{said}");
     }
 
     /// Blind cases (ADR-090) of E-SEEK-INPUT-ALREADY-AT-TARGET and

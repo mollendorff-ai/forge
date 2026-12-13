@@ -19,7 +19,6 @@ Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again a
 | `forge import` reads a workbook in the 1904 date system as if it were 1900 | Every date is 1,462 days early, with no warning; differences of dates come out right, so the model looks fine | engine, E-IMPORT-1904-DATES | 2026-12-11 |
 | `forge import` drops a column's empty cells at the bottom | The table it writes has columns of different lengths, and `forge validate` refuses it | engine, E-IMPORT-TRAILING-EMPTY-CELLS | 2026-12-11 |
 | `forge import` keeps a formula whose result is text as a formula | It says the formula was kept, and the model it writes does not calculate | engine, E-IMPORT-TEXT-FORMULAS | 2026-12-11 |
-| A decision tree takes probabilities outside 0 to 1, and drops the subtree of a branch with both `value:` and `next:` | -0.4 and 1.4 are taken because they sum to 1 (rolled back to -39.00); a branch's subtree is left out in silence | engine, E-DECISION-TREE-INPUT-CHECKS | 2026-12-11 |
 | `forge bayesian` answers evidence that cannot happen | It prints a posterior of zeros and a most likely state, where a named query refuses | engine, E-BAYESIAN-IMPOSSIBLE-EVIDENCE | 2026-12-11 |
 | Scenario probabilities within 0.001 of 1 are used as written | A chance of profit of 100.09%, and an input that is 3,000 in every scenario expected at 3,002.7 | engine, E-SCENARIO-PROBABILITIES-NORMALISED | 2026-12-11 |
 | Switch and compound real options are refused | A flexibility of either kind cannot be valued until they take the inputs a valuation needs | features, F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS | 2026-12-11 |
@@ -93,6 +92,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| A decision tree took probabilities outside 0 to 1, and dropped the subtree of a branch with both `value:` and `next:` | 2026-12-13, E-DECISION-TREE-INPUT-CHECKS: both are refused, naming `node.branch` |
 | A tornado's `steps` and real options' `monte_carlo_iterations` are checked and not used | 2026-12-13, E-UNUSED-ANALYSIS-KEYS: both refused, saying why: `monte_carlo_iterations` whatever its value (`method: monte_carlo` is a tree of 200 steps), and a tornado's `steps` other than 2 (a tornado calculates each input at its low and its high) |
 | `TRUE` or `FALSE` compared with a number with `<` or `>` was taken as a number: `TRUE>100` was 0 where Excel and the exported workbook give 1 | 2026-12-13, E-LOGICAL-ABOVE-NUMBERS: `<`, `>`, `<=` and `>=` order every number, then every text, then FALSE, then TRUE, as Excel does; text that spells a number stays text (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER) |
 | `forge export` left empty the cells of an included file with `MC.` inputs, and cached its formulas as 0: the bagel's year profit was 68,978.97 in LibreOffice against 786.32 at plan | 2026-12-13, E-EXPORT-INCLUDE-AT-PLAN: an included file is calculated at plan, so LibreOffice recalculates the bagel's workbook to 786.32; a formula that reads an include of an include is written as its value, with the reason |

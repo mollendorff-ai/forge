@@ -427,6 +427,49 @@ scalars:
         assert!(refused.contains("--vary takes node.branch"), "{refused}");
     }
 
+    /// E-DECISION-TREE-INPUT-CHECKS: probabilities of -0.4 and 1.4 sum to 1
+    /// and were rolled back to 140; the tool refuses them as the command does
+    #[test]
+    fn decision_tree_refuses_a_probability_outside_0_to_1() {
+        let content = "decision_tree:\n  root:\n    type: decision\n    branches:\n      go: {next: c1}\n  nodes:\n    c1:\n      type: chance\n      branches:\n        lo: {probability: -0.4, value: 0}\n        hi: {probability: 1.4, value: 100}\n";
+        let refused = err_text(ForgeMcpServer::new().decision_tree(Parameters(
+            DecisionTreeRequest {
+                file_path: None,
+                content: Some(content.into()),
+                includes: None,
+                vary: None,
+            },
+        )));
+        assert!(
+            refused.contains("c1.lo: a probability is between 0 and 1, not -0.4"),
+            "{refused}"
+        );
+    }
+
+    /// E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND: an output that steps over 0
+    /// (IF(units >= 1000, 500, -500), by hand -500 below 1,000 and 500 from
+    /// it) is `converged: false`, not an error, with the output on each side.
+    #[test]
+    fn break_even_of_a_step_is_not_converged_and_gives_each_side() {
+        let content = "_forge_version: \"5.1.0\"\na:\n  units: 100\nr:\n  profit: {formula: \"=IF(a.units >= 1000, 500, -500)\"}\n";
+        let answer = json(&ok_text(ForgeMcpServer::new().break_even(Parameters(
+            crate::mcp::types::BreakEvenRequest {
+                plan: false,
+                file_path: None,
+                content: Some(content.into()),
+                includes: None,
+                output: "r.profit".into(),
+                vary: "a.units".into(),
+                min: Some(1.0),
+                max: Some(2000.0),
+            },
+        ))));
+        assert_eq!(answer["converged"], false);
+        assert_eq!(answer["sides"][0]["output"], -500.0);
+        assert_eq!(answer["sides"][1]["output"], 500.0);
+        assert!(answer["sides"][1]["input"].as_f64().unwrap() - 1000.0 < 1e-9);
+    }
+
     /// An agent that varies one branch is told the others give way, so it
     /// does not take the answer for one whose chances no longer sum to 1
     #[test]

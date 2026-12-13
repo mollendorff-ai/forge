@@ -27,9 +27,10 @@ pub struct Statistics {
     pub mean: f64,
     /// Median (P50)
     pub median: f64,
-    /// Standard deviation
+    /// Sample standard deviation (n - 1), as Excel's STDEV.S gives it; NaN
+    /// for one sample, which has none
     pub std_dev: f64,
-    /// Variance, or `None` when it is larger than the largest `f64`: the
+    /// Sample variance (n - 1), or `None` when one sample has none or it is larger than the largest `f64`: the
     /// variance of values near 1e307 is near 1e613 (ADR-079)
     pub variance: Option<f64>,
     /// Minimum value
@@ -74,9 +75,15 @@ impl Statistics {
             unit = power_of_two_below(samples);
             spread_in_units = spread(unit);
         }
-        let std_dev_in_units = spread_in_units.sqrt();
-        let std_dev = std_dev_in_units * unit;
-        let variance = Some(spread_in_units * unit * unit).filter(|v| v.is_finite());
+        // The population's spread is what the skewness and kurtosis divide
+        // by; the standard deviation and variance reported are the sample's
+        // (n - 1), as Excel's STDEV.S and VAR.S and R's sd() and var() give
+        // them. One draw has none.
+        let population_in_units = spread_in_units.sqrt();
+        // One sample: 1 / 0 is infinite and the spread 0, so both are NaN
+        let sample_scale = n / (n - 1.0);
+        let std_dev = (spread_in_units * sample_scale).sqrt() * unit;
+        let variance = Some(spread_in_units * sample_scale * unit * unit).filter(|v| v.is_finite());
 
         // Min/Max
         let min = sorted[0];
@@ -86,8 +93,8 @@ impl Statistics {
         let median = percentile_sorted(&sorted, 50.0);
 
         // Skewness and Kurtosis, of deviations in the same units
-        let (skewness, kurtosis) = if std_dev_in_units > 0.0 {
-            let z = |x: &f64| (x / unit - mean / unit) / std_dev_in_units;
+        let (skewness, kurtosis) = if population_in_units > 0.0 {
+            let z = |x: &f64| (x / unit - mean / unit) / population_in_units;
             let m3: f64 = samples.iter().map(|x| z(x).powi(3)).sum::<f64>() / n;
             let m4: f64 = samples.iter().map(|x| z(x).powi(4)).sum::<f64>() / n;
             (m3, m4 - 3.0) // Excess kurtosis (normal = 0)
@@ -358,8 +365,10 @@ mod tests {
     fn plain(samples: &[f64]) -> (f64, f64, f64, f64, f64) {
         let n = precision::count(samples.len());
         let mean = samples.iter().sum::<f64>() / n;
-        let variance = samples.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n;
-        let sd = variance.sqrt();
+        let squares = samples.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
+        let sd = (squares / n).sqrt();
+        // The reported figures are the sample's: n - 1
+        let variance = squares / (n - 1.0);
         let m3 = samples
             .iter()
             .map(|x| ((x - mean) / sd).powi(3))
@@ -370,7 +379,7 @@ mod tests {
             .map(|x| ((x - mean) / sd).powi(4))
             .sum::<f64>()
             / n;
-        (mean, variance, sd, m3, m4 - 3.0)
+        (mean, variance, variance.sqrt(), m3, m4 - 3.0)
     }
 
     /// A model that summarizes without overflow keeps every digit (ADR-079)
@@ -401,7 +410,7 @@ mod tests {
         let stats = Statistics::from_samples(&samples);
         assert_exact!(stats.mean, 0.0);
         assert!(
-            (stats.std_dev / 1e307 - 1.0).abs() < 1e-15,
+            (stats.std_dev / (1e307 * (4.0_f64 / 3.0).sqrt()) - 1.0).abs() < 1e-15,
             "{}",
             stats.std_dev
         );
@@ -421,7 +430,7 @@ mod tests {
         let stats = Statistics::from_samples(&samples);
         assert_exact!(stats.mean, mean(&samples));
         // Deviations of -0.4, 0.1 and 0.3 times 1e308 square past it too
-        let sd = (0.26_f64 / 3.0).sqrt() * 1e308;
+        let sd = (0.26_f64 / 2.0).sqrt() * 1e308;
         assert!(
             (stats.std_dev / sd - 1.0).abs() < 1e-15,
             "{}",
@@ -450,6 +459,74 @@ mod tests {
             (hist.bin_edges, hist.counts),
             (vec![-1e308, 0.0, 1e308], vec![1, 2])
         );
+    }
+
+    /// The standard deviation of draws is the sample's (n - 1): Excel's
+    /// STDEV.S and R's `sd()`. Hand: |a - b| / sqrt(2) for two draws.
+    #[test]
+    fn the_std_dev_of_two_draws_is_their_gap_over_root_two() {
+        let (a, b) = (2_162.335_354_338_9, 5_131.182_018_399_1);
+        let stats = Statistics::from_samples(&[a, b]);
+        let hand = (b - a) / 2.0_f64.sqrt();
+        assert!((hand - 2_099.291_608_460_02).abs() < 1e-9, "{hand}");
+        assert!((stats.std_dev - hand).abs() < 1e-9, "{}", stats.std_dev);
+        // VAR.S: the squared gap over two
+        let variance = stats.variance.unwrap_or_default();
+        assert!(
+            (variance - (b - a).powi(2) / 2.0).abs() < 1e-3,
+            "{variance}"
+        );
+    }
+
+    /// R: `sd(1:100)` = 29.01149197588202, `var(1:100)` = 841.6666666666666
+    #[test]
+    fn the_std_dev_of_1_to_100_is_rs_sd() {
+        let samples: Vec<f64> = (1..=100).map(f64::from).collect();
+        let stats = Statistics::from_samples(&samples);
+        assert!((stats.std_dev - 29.011_491_975_882_02).abs() < 1e-12);
+        assert!((stats.variance.unwrap_or_default() - 841.666_666_666_666_6).abs() < 1e-9);
+    }
+
+    /// Skewness and excess kurtosis keep their own (population) definitions.
+    /// By hand, for 1, 2 and 6: the mean is 3, the deviations -2, -1 and 3,
+    /// m2 = 14/3, m3 = 6, m4 = 98/3, so the skewness is 6 / (14/3)^1.5 and
+    /// the excess kurtosis (98/3) / (14/3)^2 - 3 = -1.5.
+    #[test]
+    fn skewness_and_kurtosis_of_1_2_6_are_the_population_moments() {
+        let stats = Statistics::from_samples(&[1.0, 2.0, 6.0]);
+        let skewness = 6.0 / (14.0_f64 / 3.0).powf(1.5);
+        assert!(
+            (stats.skewness - skewness).abs() < 1e-12,
+            "{}",
+            stats.skewness
+        );
+        assert!((stats.kurtosis + 1.5).abs() < 1e-12, "{}", stats.kurtosis);
+    }
+
+    /// Skewness and kurtosis do not change with the scale or the position of
+    /// the values: 1, 2 and 6 times 1e307 (squares past the largest `f64`,
+    /// mean 3e307) give the figures of 1, 2 and 6, by hand as above. The
+    /// sample standard deviation is sqrt(7) times 1e307.
+    #[test]
+    fn skewness_and_kurtosis_of_huge_values_with_a_mean_are_those_of_1_2_6() {
+        let stats = Statistics::from_samples(&[1e307, 2e307, 6e307]);
+        let skewness = 6.0 / (14.0_f64 / 3.0).powf(1.5);
+        assert!(
+            (stats.skewness - skewness).abs() < 1e-9,
+            "{}",
+            stats.skewness
+        );
+        assert!((stats.kurtosis + 1.5).abs() < 1e-9, "{}", stats.kurtosis);
+        assert!((stats.std_dev / (7.0_f64.sqrt() * 1e307) - 1.0).abs() < 1e-12);
+    }
+
+    /// One draw has no standard deviation: not 0
+    #[test]
+    fn one_draw_has_no_std_dev() {
+        let stats = Statistics::from_samples(&[42.0]);
+        assert!(stats.std_dev.is_nan());
+        assert_eq!(stats.variance, None);
+        assert_exact!(stats.skewness, 0.0);
     }
 
     #[test]

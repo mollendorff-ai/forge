@@ -108,8 +108,17 @@ fn resolve(
     use crate::cli::commands::names::scalar_name;
     let mut model = parser::parse_model(file)?;
     crate::cli::commands::plan::at_plan_or_refused(&mut model, plan, "sensitivity")?;
+    let (given, given2) = (vary, vary2);
     let vary = scalar_name(&model, vary, false)?;
     let vary2 = vary2.map(|v| scalar_name(&model, v, false)).transpose()?;
+    if let (Some(given2), Some(second)) = (given2, &vary2) {
+        if *second == vary {
+            return Err(ForgeError::Validation(format!(
+                "--vary '{given}' and --vary2 '{given2}' are the same input, {vary}: vary two \
+                 different inputs"
+            )));
+        }
+    }
     let output = scalar_name(&model, output, true)?;
     for name in std::iter::once(&vary).chain(&vary2) {
         model
@@ -156,6 +165,19 @@ pub fn sensitivity_core(
     plan: bool,
 ) -> ForgeResult<crate::cli::commands::results::SensitivityResult> {
     use crate::cli::commands::results::{SensitivityData, SensitivityEntry, SensitivityResult};
+    match (vary2, range2) {
+        (Some(second), None) => {
+            return Err(ForgeError::Validation(format!(
+                "--vary2 '{second}' needs --range2: give its values, or drop --vary2"
+            )))
+        },
+        (None, Some(_)) => {
+            return Err(ForgeError::Validation(
+                "--range2 needs --vary2: name the second input, or drop --range2".to_string(),
+            ))
+        },
+        _ => {},
+    }
     let Resolved {
         model,
         vary,
@@ -901,6 +923,98 @@ out:
             "Validation error: 's.d' is a date (2026-10-31), and this command varies numbers: \
              varying a date is not supported (ADR-060)"
         );
+    }
+
+    /// E-SENSITIVITY-INPUT-TWICE: two names for one input, and one half of
+    /// a second set of values, were answered in silence. By hand, with
+    /// inp {x: 1, y: 2, z: 4} and out.lin = 3x - 2y + 0.5z + 10: the grid
+    /// at x = 0 and 1, y = 5 and 6 reads 3x + 2 and 3x + 0, were the names
+    /// two inputs.
+    mod twice {
+        use super::super::{sensitivity, sensitivity_core};
+        use crate::cli::Console;
+
+        const MODEL: &str = "_forge_version: \"5.4.0\"\ninp:\n  x: 1\n  y: 2\n  z: 4\nout:\n  lin: {formula: \"=3 * inp.x - 2 * inp.y + 0.5 * inp.z + 10\"}\n";
+
+        fn file() -> (tempfile::TempDir, std::path::PathBuf) {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("m.yaml");
+            std::fs::write(&path, MODEL).unwrap();
+            (dir, path)
+        }
+
+        #[test]
+        fn one_input_under_two_names_is_refused_naming_both() {
+            let (_dir, path) = file();
+            for (vary, vary2) in [("x", "inp.x"), ("inp.x", "inp.x"), ("inp.x", "x")] {
+                let said = sensitivity_core(
+                    &path,
+                    vary,
+                    "0,1,1",
+                    Some(vary2),
+                    Some("5,6,1"),
+                    "out.lin",
+                    false,
+                )
+                .unwrap_err()
+                .to_string();
+                assert_eq!(
+                    said,
+                    format!(
+                        "Validation error: --vary '{vary}' and --vary2 '{vary2}' are the same input, inp.x: vary two different inputs"
+                    )
+                );
+            }
+            // Two inputs are a grid: x = 0, 1 and y = 5, 6 give 3x + 2 and 3x
+            let grid = sensitivity_core(
+                &path,
+                "x",
+                "0,1,1",
+                Some("inp.y"),
+                Some("5,6,1"),
+                "out.lin",
+                false,
+            )
+            .unwrap();
+            let shown = format!("{:?}", grid.data);
+            assert!(
+                shown.contains("matrix: [[Some(2.0), Some(0.0)], [Some(5.0), Some(3.0)]]"),
+                "{shown}"
+            );
+        }
+
+        #[test]
+        fn a_second_input_needs_its_values_and_values_need_their_input() {
+            let (_dir, path) = file();
+            let said = |vary2: Option<&str>, range2: Option<&str>| {
+                sensitivity_core(&path, "x", "0,1,1", vary2, range2, "out.lin", false)
+                    .unwrap_err()
+                    .to_string()
+            };
+            assert_eq!(
+                said(Some("y"), None),
+                "Validation error: --vary2 'y' needs --range2: give its values, or drop --vary2"
+            );
+            assert_eq!(
+                said(None, Some("5,6,1")),
+                "Validation error: --range2 needs --vary2: name the second input, or drop --range2"
+            );
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let mut input = std::io::empty();
+            let mut console = Console::new(&mut out, &mut err, &mut input);
+            let ran = sensitivity(
+                &mut console,
+                &path,
+                ("x", "0,1,1"),
+                (Some("y"), None),
+                "out.lin",
+                (false, false),
+            );
+            assert_eq!(
+                ran.unwrap_err().to_string(),
+                "Validation error: --vary2 'y' needs --range2: give its values, or drop --vary2"
+            );
+        }
     }
 
     mod refused_and_failed {

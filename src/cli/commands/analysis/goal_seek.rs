@@ -10,6 +10,7 @@ use std::path::Path;
 
 use super::root::seek;
 use crate::cli::commands::display_number;
+use crate::cli::commands::results::GoalSeekSide;
 
 /// Run goal-seek and return structured results (no printing).
 ///
@@ -89,7 +90,7 @@ pub fn goal_seek(
         (target, value),
         vary,
         bounds,
-        tolerance,
+        (tolerance, Seeking::Target),
         (verbose, plan),
     )
 }
@@ -102,7 +103,7 @@ fn solve(
     (target, value): (&str, f64),
     vary: &str,
     bounds: (Option<f64>, Option<f64>),
-    tolerance: f64,
+    (tolerance, kind): (f64, Seeking),
     (verbose, plan): (bool, bool),
 ) -> ForgeResult<()> {
     let result = goal_seek_core(file, target, value, vary, bounds, tolerance, plan)?;
@@ -114,8 +115,42 @@ fn solve(
             result.error
         );
     }
-    print_goal_seek_result(c, (vary, target), &result, tolerance);
+    if let Some(sides) = result.sides {
+        return Err(ForgeError::Validation(never_reached(
+            (vary, target, value),
+            &sides,
+            kind,
+        )));
+    }
+    print_goal_seek_result(c, (vary, target), &result);
     Ok(())
+}
+
+/// What a search says when the output jumps over the target between two
+/// neighbouring inputs: no solution, and the jump (E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND).
+fn never_reached(
+    (vary, target, value): (&str, &str, f64),
+    [low, high]: &[GoalSeekSide; 2],
+    kind: Seeking,
+) -> String {
+    let jump = format!(
+        "{target} jumps from {} to {} at {vary} {} without reaching {}",
+        display_number(low.output),
+        display_number(high.output),
+        display_number(f64::midpoint(low.input, high.input)),
+        display_number(value),
+    );
+    match kind {
+        Seeking::BreakEven => format!("No break-even: {jump}"),
+        Seeking::Target => format!("No solution found: {jump}"),
+    }
+}
+
+/// Which command is looking: they word what they did not find differently.
+#[derive(Clone, Copy)]
+enum Seeking {
+    BreakEven,
+    Target,
 }
 
 /// Print goal-seek result summary, with the names as they were asked for
@@ -123,7 +158,6 @@ fn print_goal_seek_result(
     c: &mut Console<'_>,
     (vary, target): (&str, &str),
     result: &crate::cli::commands::results::GoalSeekResult,
-    tolerance: f64,
 ) {
     let iteration = result.iterations;
     outln!(c, "{}", "─".repeat(50));
@@ -143,17 +177,7 @@ fn print_goal_seek_result(
         display_number(result.achieved).green()
     );
 
-    if result.converged {
-        outln!(c, "   {} Within tolerance", "✅".green());
-    } else {
-        outln!(
-            c,
-            "   {} Error: {} (tolerance: {})",
-            "⚠️".yellow(),
-            result.error,
-            tolerance
-        );
-    }
+    outln!(c, "   {} Within tolerance", "✅".green());
     outln!(c, "{}", "─".repeat(50));
 }
 
@@ -198,7 +222,7 @@ pub fn break_even(
         (output, 0.0),
         vary,
         bounds,
-        BREAK_EVEN_TOLERANCE,
+        (BREAK_EVEN_TOLERANCE, Seeking::BreakEven),
         (verbose, plan),
     )
 }
@@ -478,8 +502,9 @@ mod tests {
             assert!(
                 said.ends_with(
                     "does not cross the target value 0. The output changes sign between the \
-                     ends without crossing 0, as a division by a result that passes zero does \
-                     (it jumps through infinity near 5): seek a target on that result instead."
+                     ends without crossing 0: it jumps from -11,258,999,068,426,200.00 to \
+                     11,258,999,068,426,200.00 near 5, as a division by a result that passes \
+                     zero does, or a step: seek a target on that result instead."
                 ),
                 "{said}"
             );
@@ -575,17 +600,17 @@ mod tests {
             }
         }
 
-        /// `forge goal-seek` prints the error beside the tolerance when it is
-        /// over it, and with `--verbose` how the bisection stopped
+        /// `forge goal-seek` refuses an output that jumps over the target, naming
+        /// the jump, and with `--verbose` says how the bisection stopped
         #[test]
-        fn goal_seek_prints_an_error_over_the_tolerance_and_with_verbose_the_steps() {
+        fn goal_seek_refuses_a_jump_over_the_target_and_with_verbose_says_the_steps() {
             let dir = tempfile::tempdir().unwrap();
             let path = model(dir.path(), "1", "=IF(x > 50, 1, -1)");
             let mut out = Vec::new();
             let mut err = Vec::new();
             let mut input = std::io::empty();
             let mut console = Console::new(&mut out, &mut err, &mut input);
-            goal_seek(
+            let ran = goal_seek(
                 &mut console,
                 &path,
                 ("y", 0.0),
@@ -593,16 +618,16 @@ mod tests {
                 (None, None),
                 0.0001,
                 (true, false),
-            )
-            .unwrap();
+            );
             let text = String::from_utf8(out).unwrap();
             let after_file = text.split_once("m.yaml\n").unwrap().1;
             assert_eq!(
                 after_file,
-                format!(
-                    "   Target: y = 0\n   Vary: x\n   Tolerance: 0.0001\n\n   Bisection stopped after 54 evaluations, error 1\n{line}\n🎯 Solution found in 54 iterations:\n   x = 50.00 (50.0000000000001) → y = 1.00\n   ⚠\u{fe0f} Error: 1 (tolerance: 0.0001)\n{line}\n",
-                    line = "─".repeat(50)
-                )
+                "   Target: y = 0\n   Vary: x\n   Tolerance: 0.0001\n\n   Bisection stopped after 54 evaluations, error 1\n"
+            );
+            assert_eq!(
+                ran.unwrap_err().to_string(),
+                "Validation error: No solution found: y jumps from -1.00 to 1.00 at x 50.00 without reaching 0.00"
             );
         }
 
@@ -1029,6 +1054,95 @@ mod tests {
                 err.contains("as 'seller'") && err.contains("buyer, target"),
                 "{err}"
             );
+        }
+
+        /// E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND: an output that jumps over 0 has
+        /// no break-even, and the command says so and fails. By hand, r.profit =
+        /// 4 units - 1,000 CEILING(units / 300): 40 at 260, +200 at 300, -796 at
+        /// 301, -200 at 450; and IF(units >= 1000, 500, -500) jumps at 1,000.
+        mod jumps {
+            use crate::cli::commands::analysis::{break_even, goal_seek_core};
+            use crate::cli::Console;
+            use std::path::PathBuf;
+
+            fn write(dir: &std::path::Path, formula: &str) -> PathBuf {
+                let path = dir.join("m.yaml");
+                std::fs::write(
+                &path,
+                format!(
+                    "_forge_version: \"5.1.0\"\na:\n  units: 100\nr:\n  profit: {{formula: \"{formula}\"}}\n"
+                ),
+            )
+            .unwrap();
+                path
+            }
+
+            fn run(formula: &str, (min, max): (f64, f64)) -> (String, String) {
+                let dir = tempfile::tempdir().unwrap();
+                let path = write(dir.path(), formula);
+                let (mut out, mut err) = (Vec::new(), Vec::new());
+                let mut input = std::io::empty();
+                let mut console = Console::new(&mut out, &mut err, &mut input);
+                let ran = break_even(
+                    &mut console,
+                    &path,
+                    "r.profit",
+                    "a.units",
+                    (Some(min), Some(max)),
+                    (false, false),
+                );
+                (
+                    String::from_utf8(out).unwrap(),
+                    ran.unwrap_err().to_string(),
+                )
+            }
+
+            #[test]
+            fn a_machine_bought_at_300_units_has_no_break_even() {
+                let (out, said) = run(
+                    "=4 * a.units - 1000 * CEILING(a.units / 300, 1)",
+                    (260.0, 450.0),
+                );
+                assert!(!out.contains("Solution found"), "{out}");
+                assert_eq!(
+                said,
+                "Validation error: No solution found. Varying 'a.units' from 260 to 450, the range given, 'r.profit' is 40 at 260 and -200 at 450, and does not cross the target value 0. The output changes sign between the ends without crossing 0: it jumps from 200.00 to -800.00 near 300.000000000001, as a division by a result that passes zero does, or a step: seek a target on that result instead."
+            );
+            }
+
+            #[test]
+            fn an_if_that_steps_over_zero_has_no_break_even() {
+                let (out, said) = run("=IF(a.units >= 1000, 500, -500)", (1.0, 2000.0));
+                assert!(!out.contains("Solution found"), "{out}");
+                assert_eq!(
+                said,
+                "Validation error: No break-even: r.profit jumps from -500.00 to 500.00 at a.units 1,000.00 without reaching 0.00"
+            );
+            }
+
+            /// The tool's answer: converged false, the output on each side
+            #[test]
+            fn the_core_gives_the_two_sides_of_the_jump() {
+                let dir = tempfile::tempdir().unwrap();
+                let path = write(dir.path(), "=IF(a.units >= 1000, 500, -500)");
+                let r = goal_seek_core(
+                    &path,
+                    "r.profit",
+                    0.0,
+                    "a.units",
+                    (Some(1.0), Some(2000.0)),
+                    0.0001,
+                    false,
+                )
+                .unwrap();
+                assert!(!r.converged);
+                let [low, high] = r.sides.unwrap();
+                // Forge compares to 15 digits: the step is at 1,000 to within 1e-9
+                assert!(low.input < high.input && (high.input - 1000.0).abs() < 1e-9);
+                assert!((low.output + 500.0).abs() < 1e-9 && (high.output - 500.0).abs() < 1e-9);
+                let json = serde_json::to_value(&r).unwrap();
+                assert_eq!(json["sides"][1]["output"], 500.0);
+            }
         }
     }
 }

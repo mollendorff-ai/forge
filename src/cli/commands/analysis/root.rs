@@ -13,7 +13,7 @@ use std::cmp::Ordering;
 mod look;
 
 use super::sensitivity::calculate_with_override;
-use crate::cli::commands::results::GoalSeekResult;
+use crate::cli::commands::results::{GoalSeekResult, GoalSeekSide};
 use crate::error::{ForgeError, ForgeResult};
 use crate::types::ParsedModel;
 
@@ -116,7 +116,7 @@ enum Found {
 enum Ended {
     /// At a point, within the tolerance or as near as floats allow (a step),
     /// after so many midpoints
-    Root(Point, i32),
+    Root(Point, i32, (Point, Point)),
     /// Between two neighbouring points whose outputs are further from the
     /// target than the ends' were: the output jumps through infinity there
     Pole(Point, Point),
@@ -140,7 +140,7 @@ struct Search<'a> {
     /// jumps through infinity between them, or cannot be calculated there
     apart: Vec<(f64, f64)>,
     /// Where the first pole found is
-    pole: Option<f64>,
+    pole: Option<(Point, Point)>,
     /// The refusal of the first crossing where the model does not
     /// calculate, said when no other pair gives an answer
     unreached: Option<String>,
@@ -171,7 +171,7 @@ impl Search<'_> {
         self.eval(x)
             .ok()
             .filter(|y| (y - self.value).abs() <= self.tolerance)
-            .map(|y| self.solved((x, y), 0))
+            .map(|y| self.solved((x, y), 0, None))
     }
 
     /// What equal bounds that are not at the target say: the output there.
@@ -185,8 +185,18 @@ impl Search<'_> {
     }
 
     /// The result of a search that ended at `(solution, achieved)`.
-    fn solved(&self, (solution, achieved): Point, iterations: i32) -> GoalSeekResult {
+    fn solved(
+        &self,
+        (solution, achieved): Point,
+        iterations: i32,
+        ends: Option<(Point, Point)>,
+    ) -> GoalSeekResult {
         let error = (achieved - self.value).abs();
+        let converged = error <= self.tolerance;
+        let side = |(input, output): Point| GoalSeekSide { input, output };
+        let sides = ends
+            .filter(|_| !converged)
+            .map(|(low, high)| [side(low), side(high)]);
         GoalSeekResult {
             vary: self.vary.to_string(),
             target: self.target.to_string(),
@@ -195,7 +205,8 @@ impl Search<'_> {
             achieved,
             error,
             iterations,
-            converged: error <= self.tolerance,
+            converged,
+            sides,
         }
     }
 
@@ -249,12 +260,14 @@ impl Search<'_> {
             let pair = match first_bracket(&self.points, &self.apart, (self.value, self.tolerance))
             {
                 Found::Nowhere => return None,
-                Found::Hit(x, y) => return Some(Ok(self.solved((x, y), 0))),
+                Found::Hit(x, y) => return Some(Ok(self.solved((x, y), 0, None))),
                 Found::Between(pair) => pair,
             };
             let ended = bisect(&|x| self.eval(x), pair, self.value, self.tolerance);
             match ended {
-                Ended::Root(point, iterations) => return Some(Ok(self.solved(point, iterations))),
+                Ended::Root(point, iterations, ends) => {
+                    return Some(Ok(self.solved(point, iterations, Some(ends))))
+                },
                 Ended::Pole(a, b) => self.pole(a, b),
                 Ended::Undefined(x, e, (low, high)) => {
                     let (vary, target, value) = (self.vary, self.target, self.value);
@@ -275,7 +288,7 @@ impl Search<'_> {
     /// Keep the pole between `a` and `b`: both points, and the pair as one
     /// that is never a crossing.
     fn pole(&mut self, a: Point, b: Point) {
-        self.pole.get_or_insert_with(|| f64::midpoint(a.0, b.0));
+        self.pole.get_or_insert((a, b));
         self.set_apart(a, b);
     }
 
@@ -332,7 +345,7 @@ fn bisect(eval: Eval, (mut low, mut high): (Point, Point), on: f64, tolerance: f
     if (last.1 - on).abs() > worst {
         Ended::Pole(low, high)
     } else {
-        Ended::Root(last, iterations)
+        Ended::Root(last, iterations, (low, high))
     }
 }
 
@@ -656,7 +669,7 @@ mod tests {
             said.starts_with("Validation error: No solution found."),
             "{said}"
         );
-        assert!(said.contains("jumps through infinity near 50"), "{said}");
+        assert!(said.contains("near 50"), "{said}");
     }
 
     /// Between 3 and the float two above it, only the one float in the

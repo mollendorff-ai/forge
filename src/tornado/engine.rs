@@ -159,10 +159,21 @@ impl TornadoEngine {
         let mut config = config;
         config.output = resolve_scalar_name(&base_model, &config.output)
             .map_err(|error| format!("Tornado output '{}': {error}", config.output))?;
+        // Each input by the name it was given, and by its full name
+        let mut seen: Vec<(String, String)> = Vec::new();
         for input in &mut config.inputs {
-            input.name = resolve_scalar_name(&base_model, &input.name)
-                .map_err(|error| format!("Tornado input '{}': {error}", input.name))?;
+            let given = std::mem::take(&mut input.name);
+            input.name = resolve_scalar_name(&base_model, &given)
+                .map_err(|error| format!("Tornado input '{given}': {error}"))?;
             base_model.refuse_date_input(&input.name, "tornado")?;
+            if let Some((first, _)) = seen.iter().find(|(_, full)| *full == input.name) {
+                return Err(format!(
+                    "Tornado input '{given}' is the input '{first}' under another name, {}: \
+                     list each input once",
+                    input.name
+                ));
+            }
+            seen.push((given, input.name.clone()));
         }
         Ok(Self {
             config,

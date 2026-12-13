@@ -124,23 +124,55 @@ impl Node {
     ///
     /// Returns an error if the node has no branches or chance node probabilities
     /// do not sum to 1.0.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self, id: &str) -> Result<(), String> {
         const TOLERANCE: f64 = 0.001;
+        let name = self.label(id);
 
         if self.branches.is_empty() {
-            return Err(format!("Node '{}' has no branches", self.name));
+            return Err(format!("Node '{name}' has no branches"));
         }
 
         if self.node_type == NodeType::Chance {
             let total_prob: f64 = self.branches.values().map(|b| b.probability).sum();
             if (total_prob - 1.0).abs() > TOLERANCE {
                 return Err(format!(
-                    "Chance node '{}' probabilities must sum to 1.0, got {:.4}",
-                    self.name, total_prob
+                    "Chance node '{name}' probabilities must sum to 1.0, got {total_prob:.4}"
                 ));
             }
         }
 
+        Ok(())
+    }
+}
+
+impl Node {
+    /// The node's name, or its id when it has none
+    #[must_use]
+    pub fn label<'a>(&'a self, id: &'a str) -> &'a str {
+        if self.name.is_empty() {
+            id
+        } else {
+            &self.name
+        }
+    }
+
+    /// Each branch is an end (`value:`) or a way on (`next:`), not both, and
+    /// a chance node's probabilities are probabilities. Messages name a
+    /// branch as `--vary` does, `id.branch`.
+    fn check_branches(&self, id: &str) -> Result<(), String> {
+        for (branch_name, branch) in &self.branches {
+            if branch.value.is_some() && branch.next.is_some() {
+                return Err(format!(
+                    "{id}.{branch_name}: give value: for an end or next: for a node, not both"
+                ));
+            }
+            if self.node_type == NodeType::Chance && !(0.0..=1.0).contains(&branch.probability) {
+                return Err(format!(
+                    "{id}.{branch_name}: a probability is between 0 and 1, not {}",
+                    branch.probability
+                ));
+            }
+        }
         Ok(())
     }
 }
@@ -192,14 +224,17 @@ impl DecisionTreeConfig {
     /// references are broken, or the graph contains cycles.
     pub fn validate(&self) -> Result<(), String> {
         let root = self.root.as_ref().ok_or("No root node defined")?;
-        root.validate()?;
+        root.check_branches("root")?;
+        root.validate("root")?;
 
         // Validate all referenced nodes exist
         self.validate_references(root)?;
 
         // Validate all nodes
         for (name, node) in &self.nodes {
-            node.validate().map_err(|e| format!("Node '{name}': {e}"))?;
+            node.check_branches(name)?;
+            node.validate(name)
+                .map_err(|e| format!("Node '{name}': {e}"))?;
             self.validate_references(node)?;
         }
 
@@ -388,7 +423,7 @@ mod config_tests {
 
     #[test]
     fn a_node_without_branches_is_refused() {
-        let error = Node::decision("Empty").validate().unwrap_err();
+        let error = Node::decision("Empty").validate("e").unwrap_err();
         assert_eq!(error, "Node 'Empty' has no branches");
         let tree = DecisionTreeConfig::new("t")
             .with_root(Node::decision("A").with_branch("go", Branch::continuation("b")))

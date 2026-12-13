@@ -460,6 +460,18 @@ pub struct GoalSeekResult {
     pub error: f64,
     pub iterations: i32,
     pub converged: bool,
+    /// When the search did not converge: the input and output on each side
+    /// of where it stopped, lower input first. The output jumps there from
+    /// one side of the target to the other without reaching it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sides: Option<[GoalSeekSide; 2]>,
+}
+
+/// One input tried by goal-seek, and the output it gave
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct GoalSeekSide {
+    pub input: f64,
+    pub output: f64,
 }
 
 /// Result of variance analysis
