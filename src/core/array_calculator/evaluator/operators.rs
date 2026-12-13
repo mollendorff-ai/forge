@@ -2,7 +2,7 @@
 //! element over arrays, and unary minus. `+` adds as Excel does, a text that
 //! reads as a number or a date included; `&` joins.
 
-use super::{date_serial, EvalError, Value};
+use super::{date_serial, excel_date_serial, EvalError, Value};
 use crate::core::precision::{excel_equal, excel_order, final_sum};
 use std::cmp::Ordering;
 
@@ -208,8 +208,9 @@ fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Va
 /// A value as `<`, `>`, `<=` and `>=` order it: Excel puts every number
 /// below every text, every text below FALSE, and FALSE below TRUE
 /// (Microsoft's "Sort data in a range or table"; E-LOGICAL-ABOVE-NUMBERS and
-/// E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER). A date written as text is its day
-/// number (ADR-054); other text is text, "2" included.
+/// E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER). A date written as text, four, two
+/// and two digits from 1900-03-01 on, is its day number (ADR-054, ADR-060);
+/// other text is text, "2" and a code such as "1-2-3" included.
 #[derive(Clone, Copy)]
 enum Ordered<'v> {
     Number(f64),
@@ -224,7 +225,7 @@ impl<'v> Ordered<'v> {
         match value {
             Value::Number(n) => Ok(Some(Self::Number(*n))),
             Value::Text(text) => Ok(Some(
-                date_serial(text).map_or(Self::Text(text), Self::Number),
+                excel_date_serial(text).map_or(Self::Text(text), Self::Number),
             )),
             Value::Boolean(b) => Ok(Some(Self::Logical(*b))),
             Value::Null => Ok(None),
@@ -541,6 +542,17 @@ mod tests {
             assert_eq!(truth("blank < TRUE"), yes);
             assert_eq!(truth("blank <= blank"), yes);
             assert_eq!(truth("blank < blank"), no);
+        }
+
+        /// Text only loosely shaped like a date, such as a part code, is
+        /// text: above every number by Excel's order of kinds. Only four,
+        /// two and two digits from 1900-03-01 on are a date (ADR-060)
+        #[test]
+        fn a_code_shaped_loosely_like_a_date_is_text() {
+            assert!(h::truth("\"1-2-3\" > 0"));
+            assert!(h::truth("\"10-11-12\" > 1E300"));
+            assert!(h::truth("\"2026-1-5\" > 1E300"));
+            assert!(h::truth("\"1900-01-15\" > 1E300"));
         }
 
         /// A date written as text is ordered as its day number (ADR-054)

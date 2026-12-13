@@ -76,7 +76,7 @@ assumptions:
     value: 0.0
     formula: =IF(TRUE < 0, 1, 0)
     expected: 0
-  test_a_number_at_most_true:
+  test_a_number_at_most_false:
     value: 1.0
     formula: =IF(1E300 <= FALSE, 1, 0)
     expected: 1
