@@ -476,9 +476,9 @@ backlog:
   - id: E-N-OF-TEXT-SHAPED-AS-A-DATE
     title: "N of text that is shaped as a date but is not one: N(\"2024-01-\" & \"15\") is 0 in Excel, 45306 in Forge"
     kind: "A wrong answer given in silence"
-    why: "Found 2026-12-13 by the code review of PR 834 (E-DATE-READ-AS-A-NUMBER, its N part). A date is the text 2024-01-15 in Forge (ADR-054), so N reads any text of that shape as the day number, text typed in the formula too: N(\"2024-01-15\") is 45306, where Excel's N page gives 0 for text (held in info.rs, mod blind). It cannot be 0 while forge import writes Excel's DATE(2023,12,31) as the text \"2023-12-31\" (ADR-054, decision 8): N(DATE(...)) would then be 0 after an import. N(\"2024-01-\" & \"15\"), LET(x, \"2024-01-15\", N(x)), N(TEXT(DATE(2024,1,15), \"yyyy-mm-dd\")) and N(INDEX({\"2024-01-15\",\"x\"}, 1)) give 45306 where Excel's N page gives 0 for text. IF's condition reads such text the same way (text_condition in logical/conditionals.rs)"
+    why: "Found 2026-12-13 by the code review of PR 834 (E-DATE-READ-AS-A-NUMBER, its N part). A date is the text 2024-01-15 in Forge (ADR-054), so N reads any text of that shape as the day number, except text typed in the formula itself (N(\"2024-01-15\") is 0). N(\"2024-01-\" & \"15\"), LET(x, \"2024-01-15\", N(x)), N(TEXT(DATE(2024,1,15), \"yyyy-mm-dd\")) and N(INDEX({\"2024-01-15\",\"x\"}, 1)) give 45306 where Excel's N page gives 0 for text. IF's condition reads such text the same way (text_condition in logical/conditionals.rs)"
     how: "Decide with ADR-054 whether text made by a text function or the & operator, or held in a column typed as text, is a date where N reads it; if not, follow the expression to what made the value (as typed.rs follows a reference)"
-    acceptance: "Unit tests in info.rs of the cases above at 0 (Excel's N page), N(DATE(2024,1,15)) still 45306, and N(DATE(2023,12,31)) still 45291 after forge export and forge import (information_of_an_array.yaml)"
+    acceptance: "Unit tests in info.rs of the cases above at 0 (Excel's N page), N(DATE(2024,1,15)) still 45306, and N(\"2024-01-15\") still 0"
     model: "Opus 5.5, high: what a date is, ADR-054"
   - id: E-ISFORMULA-OF-AN-UNKNOWN-NAME
     title: "ISFORMULA of a name that names nothing: FALSE in Forge, likely #NAME? in Excel"
@@ -492,6 +492,13 @@ backlog:
     why: "Filed 2026-12-13 by the engine lane (PR 834, E-INFORMATION-OF-AN-ARRAY). A scalar formula whose result is an array of more than one item is refused: 'returns 2 values. Aggregate it with a function such as SUM or INDEX'. Excel's one-cell formula shows the first item (the maintainer's Excel for iPhone: ISNUMBER({1,2}) TRUE and N({1,2}) 1, excel_asked.py rows 44 and 45); Excel 365 spills the array. It touches every function of one value given an array (each_item.rs): MOD({1,2}, 2), LEN({\"ab\";\"c\"}), ROUND, the text and number functions, and the information functions ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N. validation/sweep/generate.py writes the information functions of an array as INDEX(f(...), 1) for now"
     how: "The maintainer decides: keep the refusal (a model never holds an answer it did not ask for), or take the first item in a cell of one value (src/core/array_calculator/mod.rs), with an ADR either way"
     model: "Opus 5.5, high, after the decision: every scalar formula's result"
+  - id: E-IMPORTED-DATE-READ-AS-TEXT
+    title: "forge import writes Excel's DATE(...) as text, which N, ISNUMBER and the like read as text: N(DATE(2023,12,31)) is 0 after export and import, 45291 in Excel"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-13 by the engine lane (PR 834, E-DATE-READ-AS-A-NUMBER's N part). ADR-054, decision 8: forge import reads a workbook's DATE(2023,12,31) back as the text \"2023-12-31\" (=A2 > DATE(2026, 6, 1) comes in as =d > \"2026-06-01\"). Text typed in a formula is text to N, as Excel's N page says (N(\"2024-01-15\") is 0, info.rs), so a model whose =N(DATE(2023,12,31)) is 45291 gives 0 once exported and imported. Excel gives 45291: 2023-12-31 is 2 days to 1900-01-01, then 123 years of 365 days and 30 leap days (1904 to 2020) to 2023-01-01, 44927, plus 364, by hand. validation/gnumeric/tests/functions/information_of_an_array.yaml's test_info_n_of_a_date fails at its import step. The same holds for any function that reads typed text otherwise than a date: ISNUMBER, ISTEXT, TYPE of an imported DATE(...)"
+    how: "forge import writes DATE(...) as DATE(...) where the function that reads it tells text from a date (N, ISNUMBER, ISTEXT, TYPE), or as a date value that is not typed text"
+    acceptance: "test_info_n_of_a_date passes its import step: N(DATE(2023,12,31)) 45291 after forge export and forge import; a unit test of the import of =N(DATE(2023,12,31))"
+    model: "Opus 5.5, high: ADR-054's import, read with the export"
 
 done:
   - id: E-LET-CHOICE-READ-TWICE-IN-ISFORMULA

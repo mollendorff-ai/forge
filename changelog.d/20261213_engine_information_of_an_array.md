@@ -8,9 +8,8 @@
   <!-- test: validation/gnumeric/tests/functions/information_of_an_array.yaml -->
 - **N of a date is its day number.** `N(DATE(2024,1,15))` is 45306, and so
   is N of a date input or of a date column's cell; it was 0. `forge export`
-  writes it over the date cell, so the workbook gives 45306 too. A date is
-  its text in Forge, so `N("2024-01-15")` is 45306 as well, where Excel
-  gives 0 for text.
+  writes it over the date cell, so the workbook gives 45306 too. Text
+  typed in the formula is still text: `N("2024-01-15")` is 0, as in Excel.
   <!-- test: n_of_a_date_scalar_and_a_date_column_in_a_model -->
 - **ISFORMULA of a LET or LAMBDA name bound to an IF or CHOOSE reads the
   choice once.** With a volatile condition,
