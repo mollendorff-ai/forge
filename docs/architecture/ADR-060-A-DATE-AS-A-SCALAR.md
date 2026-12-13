@@ -16,7 +16,7 @@ inputs:
   last_actual: 2026-10-31
 ```
 
-```
+```text
 'inputs.last_actual' must be a number, not the text "2026-10-31"
 ```
 
@@ -63,8 +63,8 @@ They do not agree on **which results they show as dates**. LibreOffice shows `=B
    - `forge calculate` prints `inputs.last_actual = 2026-10-31`. When it writes the file back, it writes `last_actual: 2026-10-31`, and a formula scalar's cached `value:` is the date too.
    - `forge report` and Forge Studio's cards show the date.
    - JSON (MCP, the REST API, forge-wasm) gives `"2026-10-31"`, the text, as it does for a cell of a date column. This changes the JSON of a formula scalar whose value is a date, which today is a number. None is in the corpus apart from the forecast. The changelog says so.
-   - `forge compare` shows the dates. *(Built this way: `forge variance` lists a date among the scalars it does not compare, because its variance is a share of the budget, and a share of a day number means nothing. The proposal had it show the difference in days.)*
-   - The commands that set an input to numbers of their own (`sensitivity`, `goal-seek`, `break-even`, `tornado` and `probability-seek`) refuse a date input with a message that names it. `simulate` samples only formula scalars (`MC.*`), so it never sets a date. Varying a date is not decided here. *(Built this way: their outputs are numbers, as before. A date among them would be printed as its day number; none of these commands has a table where a date output means something yet.)*
+   - `forge compare` shows the dates. _(Built this way: `forge variance` lists a date among the scalars it does not compare, because its variance is a share of the budget, and a share of a day number means nothing. The proposal had it show the difference in days.)_
+   - The commands that set an input to numbers of their own (`sensitivity`, `goal-seek`, `break-even`, `tornado` and `probability-seek`) refuse a date input with a message that names it. `simulate` samples only formula scalars (`MC.*`), so it never sets a date. Varying a date is not decided here. _(Built this way: their outputs are numbers, as before. A date among them would be printed as its day number; none of these commands has a table where a date output means something yet.)_
    - `forge audit` shows a date as a date, in the variable's value and in its dependency tree.
 
 6. **Export and import.** A date scalar is written to its sheet as its day number with the number format `yyyy-mm-dd`, and so is a formula scalar whose value is a date. Forge sets the format itself instead of leaving the engine to guess (see the measurement above). In the export a formula that reads a date scalar follows ADR-054's rules, as a reference to a date column does. So `=LEFT(inputs.last_actual, 4)` becomes `=LEFT(TEXT(YEAR($B$2)*10000+…, "0000-00-00"), 4)`, and `">" & inputs.last_actual` becomes `">" & $B$2`. `forge import` reads a scalar cell with a date format, no time of day and a date from 1900-03-01 on as a date scalar. It reads a formula scalar by its formula: whether it is a date is decided by decision 3, not by the cell's format, as for a column (ADR-054, decision 8). A workbook formula that Forge would not have written, such as `=LEFT(B2, 4)` on a date cell (`"4632"` there, `"2026"` in Forge), is imported as its value, with a warning, as it is for a column.
@@ -73,13 +73,13 @@ They do not agree on **which results they show as dates**. LibreOffice shows `=B
 
 ## Consequences
 
-**What gets better**
+### What gets better
 
 - The rolling forecast writes `last_actual: 2026-10-31`, and every output shows that date.
 - A date means one thing in a model, whether it is a cell of a column or a scalar.
 - The workbook shows a date scalar and a `DATE` result as dates in every spreadsheet, because Forge sets the format.
 
-**What it costs**
+### What it costs
 
 - A new format version: the schema, the parser's version check, `forge schema` and `forge upgrade`, the VS Code schema and its test, and the docs of the format, as for 5.3.0.
 - A scalar carries whether it is a date. Every place that prints or writes a scalar's value checks that: the printers of `calculate`, `report`, `compare` and `variance`, the JSON, the write-back, the export and the import, and Studio's cards. The varying commands get a check each.
@@ -91,7 +91,7 @@ They do not agree on **which results they show as dates**. LibreOffice shows `=B
 
   `DATE` inside a formula keeps its answers wherever a number is read: in a comparison (`d = DATE(2026, 1, 31)`), in a criterion (`COUNTIF(due.d, DATE(2026, 2, 28))`) and in arithmetic. These are the rules a date column follows already. None of the four changed answers occurs in the examples, the tests or the validation suites. Measured in the build PR over the whole corpus, and every output that changes is listed there.
 
-**Acceptance**
+### Acceptance
 
 - The rolling forecast writes `last_actual: 2026-10-31` in format 5.4.0. `forge calculate` and `forge report` print 2026-10-31, and its numbers do not change (`src/cli/commands/examples/mod.rs` (its `demo_examples` tests)).
 - In the exported workbook its cell is a date cell (46326, `yyyy-mm-dd`), and the workbook recalculates to the same values in Gnumeric and LibreOffice. `forge import` gives `last_actual: 2026-10-31` back.
@@ -125,3 +125,38 @@ Decision 3 left an aggregate of dates a number (`=MAX(deals.exit_date)` is 47369
 **What changes.** A result can change in a model that reads such a value as text: `=LEFT(MAX(d), 4)` is `"2029"`, was `"4736"`; `=MAX(d) & ""` is `2029-09-08`, was `47369`; `ISNUMBER` and `ISTEXT` of one swap. In the workbook the value is a date cell (a day number with a date format), as a date scalar is. Formulas that read it as a number are unchanged.
 
 **Acceptance.** `fund.last_exit` shows 8 Sep 2029 in `forge calculate`, in the exported workbook (a date cell) and in Studio; tests beside each function, in `rewrite.rs` (the export's reading of the result) and in `examples.rs` (`the_funds_last_exit_is_a_date`) fail on the commit before.
+
+## Addendum (2026-12-13): a scalar keeps its logical value, and text that spells a number (roadmap E-SCALAR-KEEPS-ITS-LOGICAL-VALUE)
+
+The audit of 10.0.0-rc.46 found that a scalar whose formula gives TRUE, FALSE or a number in quotes was held as a number, with no message. A formula that read the scalar then saw 1, 0 or 5 where Excel, and the workbook `forge export` writes, see TRUE, FALSE or the text "5". With `hit: =sales > 100` and `code: ="5"`, Forge gave the following, where Excel and Gnumeric (recalculating Forge's own workbook) give the figure in brackets:
+
+- `IF(hit = TRUE, 1, 0)`: 0 (1)
+- `IF(code = "5", 1, 0)`: 0 (1)
+- `SUM(hit, 10)`: 11 (10)
+- `COUNT(hit)`: 1 (0)
+- `ISLOGICAL(hit)`: FALSE (TRUE)
+- `ISTEXT(code)`: FALSE (TRUE)
+- `COUNTIF(t.b2, want)` with `want: =TRUE` met the number 1 alone, not the TRUE cells (E-SCALAR-LOGICAL-CRITERION).
+
+A table column already kept its logical values, so only a scalar lost them.
+
+**Decision** (taken 2026-12-13 by the engine lane's coordinator under the maintainer's delegation; rule zero, sound math first):
+
+- A scalar whose formula gives TRUE or FALSE keeps its logical value, as a table column does:
+  - It prints as TRUE or FALSE in `forge calculate`, and is `true` or `false` in JSON.
+  - Arithmetic reads it as 1 or 0.
+  - `= TRUE`, the IS functions and a criterion read it as a logical value.
+  - `SUM` and `COUNT` leave it out of a reference, as Excel's pages say.
+- A formula that gives a number in quotes (`="5"`) keeps it as text, as Excel does. It prints as its text and is a string in JSON; `= "5"` and `ISTEXT` read it as text. Arithmetic reads it as Excel reads typed text (`code + 1` is 6).
+- Other text (`="abc"`) is still refused, "result is not a number", as decision 1 has it: a scalar holds no other text.
+
+**How it is held.** `Variable` gains a `kind`: `Number` (a date included, which `is_date` marks), `Logical`, or `Text` with the text. `value` keeps the number that arithmetic reads, so every command that reads a scalar as a number is unchanged: 1 or 0 for a logical value, and 5 for `"5"`. The kind is set each time the formula is calculated. A scenario or an analysis that gives the scalar a number in place of its formula makes it a number again.
+
+**What it does not change.** The model file: `forge calculate` writes the value back as 1, 0 or 5. The model's schema has no logical or text value (`ScalarMapping.value` is a number, null or a date), and the kind comes back from the formula at the next calculation. Writing `value: true` would be a change of model format, with its schema, for a value that is only a cache. The workbook: `forge export` already writes the formula (`=sales>100`, `="5"`), which Excel calculates to TRUE and "5".
+
+**Acceptance.** These tests in `src/core/array_calculator/scalar_kind.rs` were written first and seen to fail with the audit's figures:
+
+- `a_scalar_keeps_its_logical_value_and_its_text`
+- `a_scalar_that_holds_true_as_a_criterion_meets_the_true_cells`
+
+The same scalars are in the Gnumeric suite (`validation/gnumeric/tests/edge/edge_scalar_kind.yaml`), recalculated by Gnumeric.
