@@ -467,7 +467,28 @@ impl WorkbookRefs {
                 }
             },
         }
-        Err(format!("unknown name '{word}'"))
+        Err(self.unknown(word))
+    }
+
+    /// Why `word` has no cell: a name of a file that an included file
+    /// includes (`@base.x` in the file included as `costs`), which the
+    /// workbook has no sheet for, or a name it does not know at all.
+    fn unknown(&self, word: &str) -> String {
+        let alias = word
+            .strip_prefix('@')
+            .and_then(|rest| rest.split_once('.'))
+            .map(|(alias, _)| format!("@{alias}."));
+        let known = |alias: &str| {
+            self.scalars.keys().any(|k| k.starts_with(alias))
+                || self.columns.keys().any(|k| k.starts_with(alias))
+        };
+        match alias {
+            Some(alias) if !known(&alias) => format!(
+                "'{word}' is in a file that the included file includes, and the workbook \
+                 has sheets for the model's own includes only"
+            ),
+            _ => format!("unknown name '{word}'"),
+        }
     }
 
     /// `VLOOKUP` or `HLOOKUP` called at `tokens[at]` means in Excel what it
