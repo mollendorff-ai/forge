@@ -844,4 +844,45 @@ mod tests {
             "#NUM!: CORREL has no result for these arguments",
         );
     }
+
+    /// Blind cases written by a fresh agent from Excel's MODE page alone, as it wrote them (roadmap E-MODE-TYPED-TEXT).
+    #[test]
+    fn blind_cases_of_mode() {
+        let ctx = EvalContext::new();
+        let cases: Vec<(&str, Result<f64, &str>)> = vec![
+            ("MODE({\"a\",\"b\"})", Err("#N/A")),
+            ("MODE(5)", Err("#N/A")),
+            ("MODE(1,2,3)", Err("#N/A")),
+            ("MODE(1,2,2,3)", Ok(2.0)),
+            ("MODE(0,0,-1)", Ok(0.0)),
+            ("MODE(-1.5,-1.5,2,2,2)", Ok(2.0)),
+            ("MODE({1,2,3,3,2})", Ok(2.0)),
+            ("MODE.SNGL({3,1,1,3})", Ok(3.0)),
+            ("MODE({1,TRUE,TRUE,1})", Ok(1.0)),
+            ("MODE({TRUE,TRUE,1,2})", Err("#N/A")),
+            ("MODE({\"2\",\"2\",1,1})", Ok(1.0)),
+            ("MODE(\"2\",\"2\",1)", Ok(2.0)),
+            ("MODE(1,1,\"abc\")", Err("#VALUE!")),
+            ("MODE(1,1,#DIV/0!)", Err("#DIV/0!")),
+            (
+                "MODE(9.99999999999999E+307,9.99999999999999E+307,1)",
+                Ok(9.999_999_999_999_99e307),
+            ),
+        ];
+        for (formula, want) in cases {
+            let got = eval(formula, &ctx);
+            match (want, &got) {
+                (Ok(w), Ok(Value::Number(g))) => {
+                    assert!(
+                        (g - w).abs() <= w.abs().mul_add(1e-12, 0.0),
+                        "{formula}: {g} want {w}"
+                    );
+                },
+                (Err(code), Err(e)) => {
+                    assert!(e.to_string().contains(code), "{formula}: {e} want {code}");
+                },
+                _ => panic!("{formula}: {got:?} want {want:?}"),
+            }
+        }
+    }
 }

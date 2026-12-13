@@ -95,7 +95,7 @@ pub(super) fn eval_xnpv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
     let (values, dates) = dated_cash_flows("XNPV", true, &args[1], &args[2], ctx)?;
     if values.len() != dates.len() || values.is_empty() {
         return Err(EvalError::new(
-            "XNPV: values and dates must have same length",
+            "#NUM!: XNPV: values and dates must have same length",
         ));
     }
     // Excel gives an error for a date before the first (measured on iOS
@@ -285,5 +285,44 @@ mod tests {
         let ctx = EvalContext::new();
         let xirr = eval_number("XIRR({-1000,\"1100\"},{45000,45365})", &ctx);
         assert!((xirr - 0.1).abs() < 1e-9, "{xirr}");
+    }
+
+    /// Blind cases written by a fresh agent from Excel's XNPV page and the measured text rule, as it wrote them; the last is the page's example, 2 decimals (roadmap E-XNPV-TEXT-IS-NUM-ERROR).
+    #[test]
+    fn blind_cases_of_xnpv() {
+        let ctx = EvalContext::new();
+        let cases: Vec<(&str, Result<f64, &str>)> = vec![
+            ("XNPV(0.1,{100},{40000})", Ok(100.0)),
+            ("XNPV(0.25,{-100,250},{40000,40365})", Ok(100.0)),
+            ("XNPV(0,{-100,50,70},{40000,40100,40500})", Ok(20.0)),
+            ("XNPV(-0.5,{0,100},{40000,40365})", Ok(200.0)),
+            ("XNPV(0.25,{-100,-125},{40000,40365})", Ok(-200.0)),
+            ("XNPV(0.25,{0,125},{40000.9,40365.7})", Ok(100.0)),
+            ("XNPV(0.1,{1,2,3},{40000,40100})", Err("#NUM!")),
+            ("XNPV(0.1,{-100,50},{40000,39999})", Err("#NUM!")),
+            ("XNPV(0.1,{-100,\"a\"},{40000,40100})", Err("#NUM!")),
+            ("XNPV(0.1,{-100,50},{40000,\"a\"})", Err("#NUM!")),
+            ("XNPV(0,{1,2},{40000,2958466})", Err("#VALUE!")),
+            ("XNPV(0,{1,2},{1,2958465})", Ok(3.0)),
+            (
+                "XNPV(0.09,{-10000,2750,4250,3250,2750},{39448,39508,39751,39859,39904})",
+                Ok(2086.65),
+            ),
+        ];
+        for (formula, want) in cases {
+            let got = eval(formula, &ctx);
+            match (want, &got) {
+                (Ok(w), Ok(Value::Number(g))) => {
+                    assert!(
+                        (g - w).abs() <= w.abs().mul_add(1e-12, 0.005),
+                        "{formula}: {g} want {w}"
+                    );
+                },
+                (Err(code), Err(e)) => {
+                    assert!(e.to_string().contains(code), "{formula}: {e} want {code}");
+                },
+                _ => panic!("{formula}: {got:?} want {want:?}"),
+            }
+        }
     }
 }
