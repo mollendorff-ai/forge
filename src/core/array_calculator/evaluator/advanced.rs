@@ -926,6 +926,37 @@ mod edge_case_tests {
         assert!(h::error_in("PREV(t.x, 0, 1E+10)", &ctx).contains("whole number"));
     }
 
+    /// SWITCH compares its value with each case as `=` does, so a date is its
+    /// day number (ADR-054, decision 1; Excel's SWITCH page: the value is
+    /// compared with each case, and in Excel a date is the number 45306 for
+    /// 2024-01-15, by hand the days from 1899-12-30). So
+    /// SWITCH(DATE(2024, 1, 15), 45306, "a", "b") is "a", and so is a date
+    /// column's cell and a date written in the formula; a number that is
+    /// another day is "b"
+    #[test]
+    fn a_date_as_switch_value_is_its_day_number() {
+        use crate::core::array_calculator::evaluator::tests::{self as h, eval};
+        use crate::core::array_calculator::evaluator::Value;
+        let ctx = h::table(&[("d", h::texts(&["2024-01-15"]))]);
+        for (formula, expected) in [
+            ("SWITCH(DATE(2024, 1, 15), 45306, \"a\", \"b\")", "a"),
+            ("SWITCH(INDEX(t.d, 1), 45306, \"a\", \"b\")", "a"),
+            ("SWITCH(\"2024-01-15\", 45306, \"a\", \"b\")", "a"),
+            ("SWITCH(45306, DATE(2024, 1, 15), \"a\", \"b\")", "a"),
+            ("SWITCH(DATE(2024, 1, 15), 45307, \"a\", \"b\")", "b"),
+            (
+                "SWITCH(DATE(2024, 1, 15), DATE(2024, 1, 15), \"a\", \"b\")",
+                "a",
+            ),
+        ] {
+            assert_eq!(
+                eval(formula, &ctx),
+                Ok(Value::Text(expected.to_string())),
+                "{formula}"
+            );
+        }
+    }
+
     /// A LAMBDA's parameters and a LET's names must be names; an error in
     /// any part of LET or SWITCH is passed on; SWITCH with no match and no
     /// default is #N/A
