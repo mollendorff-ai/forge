@@ -1,46 +1,73 @@
 //! Information functions: IS*, NA, TYPE, N
 
-use super::typed::{is_typed, Binding};
+use super::typed::{self, is_typed, Binding};
 use super::{evaluate, is_na_error, require_args, EvalContext, EvalError, Expr, Value};
 use crate::core::array_calculator::parser::Reference;
 use crate::core::precision::same;
 
+/// How [`chosen`] learns which argument an `IF` or a `CHOOSE` gave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Choice {
+    /// By reading its condition or index: the call is not evaluated
+    /// otherwise (`ISREF(IF(...))`, `ISFORMULA(IF(...))`), so this is the
+    /// one reading
+    Read,
+    /// By what it recorded when it was just evaluated
+    /// ([`typed::record_given`]): a `LET` or `LAMBDA` name bound to it holds
+    /// the value of that reading, and a second reading of a volatile
+    /// condition could choose another (E-LET-CHOICE-READ-TWICE-IN-ISFORMULA)
+    Recorded,
+}
+
 /// The argument an `IF` or a `CHOOSE` hands on, as Excel hands on a
 /// reference: the one its condition or index chooses, and `None` when that
 /// is a value (a condition that fails, an index with no argument, an `IF`
-/// without the branch it chooses). Any other call is itself.
-fn chosen<'a>(arg: &'a Expr, ctx: &EvalContext) -> Option<&'a Expr> {
+/// without the branch it chooses, an array of conditions). Any other call
+/// is itself.
+fn chosen<'a>(arg: &'a Expr, ctx: &EvalContext, choice: Choice) -> Option<&'a Expr> {
     let Expr::FunctionCall { name, args } = arg else {
         return Some(arg);
     };
-    let pick = if name.eq_ignore_ascii_case("IF") && args.len() >= 2 {
-        match evaluate(&args[0], ctx) {
+    let is_if = name.eq_ignore_ascii_case("IF");
+    if !(is_if || name.eq_ignore_ascii_case("CHOOSE")) || args.len() < 2 {
+        return Some(arg);
+    }
+    let pick = match choice {
+        Choice::Recorded => typed::given_by(args).and_then(|at| args.get(at)),
+        Choice::Read if is_if => match evaluate(&args[0], ctx) {
             Ok(condition) if condition.is_truthy() => args.get(1),
             Ok(_) => args.get(2),
             Err(_) => None,
-        }
-    } else if name.eq_ignore_ascii_case("CHOOSE") && args.len() >= 2 {
-        let index = evaluate(&args[0], ctx).ok().and_then(|v| v.as_number());
-        // CHOOSE counts from 1; a fraction is cut, as Excel does
-        index.and_then(|n| {
-            args[1..]
-                .iter()
-                .zip(1_u32..)
-                .find(|(_, at)| same(f64::from(*at), n.trunc()))
-                .map(|(branch, _)| branch)
-        })
-    } else {
-        return Some(arg);
+        },
+        Choice::Read => {
+            let index = evaluate(&args[0], ctx).ok().and_then(|v| v.as_number());
+            // CHOOSE counts from 1; a fraction is cut, as Excel does
+            index.and_then(|n| {
+                args[1..]
+                    .iter()
+                    .zip(1_u32..)
+                    .find(|(_, at)| same(f64::from(*at), n.trunc()))
+                    .map(|(branch, _)| branch)
+            })
+        },
     };
-    pick.and_then(|branch| chosen(branch, ctx))
+    pick.and_then(|branch| chosen(branch, ctx, choice))
 }
 
 /// Whether `arg` names a scalar or a column whose value a formula gives, or a
 /// cell of such a column: `None` for a name that `LET` or `LAMBDA` bound to a
 /// value, which is no reference. Anything else (a value, an operation,
 /// INDEX) is not known to hold one.
+///
+/// For `LET` and `LAMBDA`, which call it on an argument they have just
+/// evaluated: an `IF` or a `CHOOSE` in it gives the argument it recorded.
 pub(super) fn holds_formula(arg: &Expr, ctx: &EvalContext) -> Option<bool> {
-    match chosen(arg, ctx) {
+    formula_in(arg, ctx, Choice::Recorded)
+}
+
+/// [`holds_formula`], each `IF` and `CHOOSE` read as `choice` says
+fn formula_in(arg: &Expr, ctx: &EvalContext, choice: Choice) -> Option<bool> {
+    match chosen(arg, ctx, choice) {
         Some(Expr::Reference(Reference::TableColumn { table, column })) => {
             Some(ctx.formula_names.contains(&format!("{table}.{column}")))
         },
@@ -70,10 +97,10 @@ pub(super) fn holds_formula(arg: &Expr, ctx: &EvalContext) -> Option<bool> {
                 ),
             )
         },
-        Some(Expr::ArrayIndex { array, .. }) => holds_formula(array, ctx),
+        Some(Expr::ArrayIndex { array, .. }) => formula_in(array, ctx, choice),
         Some(Expr::FunctionCall { name, args }) if name.eq_ignore_ascii_case("INDEX") => Some(
             args.first()
-                .is_some_and(|table| holds_formula(table, ctx) == Some(true)),
+                .is_some_and(|table| formula_in(table, ctx, choice) == Some(true)),
         ),
         _ => Some(false),
     }
@@ -157,7 +184,7 @@ pub fn try_evaluate(
             // out is not. An IS function never fails: a name that names
             // nothing (#NAME?) is FALSE
             Value::Boolean(
-                chosen(&args[0], ctx)
+                chosen(&args[0], ctx, Choice::Read)
                     .is_some_and(|arg| evaluate(arg, ctx).is_ok() && !is_typed(arg, ctx)),
             )
         },
@@ -165,7 +192,7 @@ pub fn try_evaluate(
         "ISFORMULA" => {
             require_args(name, args, 1)?;
             // A name that is no reference is #VALUE!, as Excel's page says
-            Value::Boolean(holds_formula(&args[0], ctx).ok_or_else(|| {
+            Value::Boolean(formula_in(&args[0], ctx, Choice::Read).ok_or_else(|| {
                 EvalError::new("#VALUE!: ISFORMULA needs a reference, and a LET or LAMBDA name bound to a value is none")
             })?)
         },
@@ -195,11 +222,18 @@ pub fn try_evaluate(
         "N" => {
             require_args(name, args, 1)?;
             let val = evaluate(&args[0], ctx)?;
-            // N converts value to number: numbers stay as-is, TRUE=1, FALSE=0, others=0
+            // A number stays, TRUE is 1, a date is its day number (Excel's
+            // N page: a date gives its serial number; ADR-054, decision 1),
+            // and anything else is 0: FALSE, text, an empty cell. Text typed
+            // in the formula is text, a date's shape or not, as in Excel
+            // (N("2024-01-15") is 0). An array is read item by item
+            // (each_item.rs) before it gets here.
+            let typed_text = matches!(&args[0], Expr::Text(_) | Expr::Array { .. });
             let num = match val {
                 Value::Number(n) => n,
                 Value::Boolean(true) => 1.0,
-                _ => 0.0, // FALSE, text, null, arrays all become 0
+                Value::Text(text) if !typed_text => super::excel_date_serial(&text).unwrap_or(0.0),
+                _ => 0.0,
             };
             Value::Number(num)
         },
@@ -660,6 +694,37 @@ mod tests {
             }
         }
 
+        // E-LET-CHOICE-READ-TWICE-IN-ISFORMULA: Excel reads IF's condition
+        // once, so the reference ISFORMULA sees is the one whose value a
+        // holds. inputs.calc is 20 and inputs.price 10, so a = inputs.calc
+        // exactly when a came from inputs.calc, the cell with a formula.
+        // Reading the condition again draws again: two independent draws
+        // disagree half the time, and 200 runs all agree with chance 2^-200.
+        #[test]
+        fn a_let_name_bound_to_a_volatile_choice_is_the_reference_it_holds() {
+            let formula = "LET(a, IF(RAND() < 0.5, inputs.calc, inputs.price), \
+                           IF(ISFORMULA(a) = (a = inputs.calc), 1, 0) + 10 * (a = inputs.calc))";
+            let mut from_calc = 0;
+            for _ in 0..200 {
+                let got = let_answer(formula);
+                assert!(got == Ok(1.0) || got == Ok(11.0), "{formula}: {got:?}");
+                from_calc += usize::from(got == Ok(11.0));
+            }
+            // both branches were taken, so the test held something
+            assert!((1..200).contains(&from_calc), "{from_calc}");
+            // the same through CHOOSE, and a LAMBDA's parameter
+            for formula in [
+                "LET(a, CHOOSE(IF(RAND() < 0.5, 1, 2), inputs.calc, inputs.price), \
+                 IF(ISFORMULA(a) = (a = inputs.calc), 1, 0))",
+                "LAMBDA(a, IF(ISFORMULA(a) = (a = inputs.calc), 1, 0))\
+                 (IF(RAND() < 0.5, inputs.calc, inputs.price))",
+            ] {
+                for _ in 0..200 {
+                    assert_eq!(let_answer(formula), Ok(1.0), "{formula}");
+                }
+            }
+        }
+
         #[test]
         fn a_let_name_spelt_like_a_formula_column_in_a_row_formula() {
             // g.k holds a formula; LET binds k to 5 in the row formula
@@ -781,6 +846,157 @@ mod tests {
             ];
             for (formula, expected) in cases {
                 assert_eq!(answer(formula) > 0.5, expected, "{formula}");
+            }
+        }
+    }
+
+    /// E-INFORMATION-OF-AN-ARRAY: ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N
+    /// read each value of an array, as Excel does. The maintainer's Excel
+    /// for iPhone (2026-12-12, `validation/sweep/excel_asked.py` rows 44 and
+    /// 45) gives ISNUMBER({1,2}) TRUE and N({1,2}) 1 in one cell, the first
+    /// of the array each gives; the sums are Excel's rule worked by hand.
+    mod of_an_array {
+        use crate::core::array_calculator::evaluator::tests as h;
+        use crate::core::array_calculator::evaluator::{EvalContext, Value};
+
+        /// The value of `out.x = formula` in a model, or why it has none
+        fn cell(formula: &str) -> Result<f64, String> {
+            let text = format!(
+                "_forge_version: \"5.4.0\"\nout:\n  x: {{formula: \"={}\"}}\n",
+                formula.replace('"', "\\\"")
+            );
+            let model =
+                crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+                    .unwrap_or_default();
+            let result = crate::core::array_calculator::ArrayCalculator::new(model)
+                .calculate_all()
+                .map_err(|e| e.to_string())?;
+            Ok(result.scalars["out.x"].value.unwrap_or(f64::NAN))
+        }
+
+        /// A one-cell array formula in Excel shows the first answer; a
+        /// scalar of Forge holds one value, so the first is taken with
+        /// INDEX, and a scalar given the whole array is refused, as it is
+        /// for MOD({1,2}, 2), never answered with one value in silence
+        #[test]
+        fn the_first_answer_is_the_maintainers_excel() {
+            // TRUE is 1 in a cell of numbers
+            assert_eq!(cell("IF(INDEX(ISNUMBER({1,2}), 1), 1, 0)"), Ok(1.0));
+            assert_eq!(cell("INDEX(N({1,2}), 1)"), Ok(1.0));
+            assert_eq!(cell("IF(INDEX(ISTEXT({\"a\",1}), 1), 1, 0)"), Ok(1.0));
+            assert_eq!(cell("IF(INDEX(ISLOGICAL({TRUE,1}), 1), 1, 0)"), Ok(1.0));
+            for formula in ["N({1,2})", "IF(ISNUMBER({1,2}), 1, 0)"] {
+                let got = cell(formula);
+                assert!(
+                    matches!(&got, Err(e) if e.contains("returns 2 values")),
+                    "{formula}: {got:?}"
+                );
+            }
+        }
+
+        #[test]
+        fn each_value_is_read() {
+            // 1 and 3 are numbers, "a" is not
+            assert!(h::near(
+                h::number("SUMPRODUCT(--ISNUMBER({1,\"a\",3}))"),
+                2.0
+            ));
+            // 1 + 2
+            assert!(h::near(h::number("SUM(N({1,2}))"), 3.0));
+            // TRUE is 1, "a" and FALSE 0, 5 itself
+            assert!(h::near(h::number("SUM(N({TRUE,\"a\",FALSE,5}))"), 6.0));
+            // "a" and "b" are text
+            assert!(h::near(
+                h::number("SUMPRODUCT(--ISTEXT({\"a\",1,\"b\"}))"),
+                2.0
+            ));
+            // TRUE and FALSE are logical
+            assert!(h::near(
+                h::number("SUMPRODUCT(--ISLOGICAL({TRUE,1,FALSE}))"),
+                2.0
+            ));
+            assert_eq!(
+                h::eval("ISNUMBER({1;\"a\"})", &EvalContext::new()),
+                Ok(Value::Array(
+                    vec![Value::Boolean(true), Value::Boolean(false)].into()
+                ))
+            );
+            // TYPE reads the array whole: 64
+            h::is_exactly("TYPE({1,2})", 64.0);
+        }
+
+        #[test]
+        fn isblank_reads_each_cell_of_a_column() {
+            let ctx = h::table(&[(
+                "c",
+                vec![Value::Number(1.0), Value::Null, Value::Text(String::new())],
+            )]);
+            // the empty cell alone; "" is text, not empty
+            assert!(h::near(
+                h::number_in("SUMPRODUCT(--ISBLANK(t.c))", &ctx),
+                1.0
+            ));
+            assert!(h::near(
+                h::number_in("SUMPRODUCT(--ISNUMBER(t.c))", &ctx),
+                1.0
+            ));
+            assert!(h::near(h::number_in("SUM(N(t.c))", &ctx), 1.0));
+        }
+    }
+
+    /// E-DATE-READ-AS-A-NUMBER, its N part: N of a date is its day number,
+    /// as Excel's N page says (a date gives its serial number), the days
+    /// since 1899-12-30. By hand: 2 days to 1900-01-01, then 124 years to
+    /// 2024-01-01 of 365 days and 30 leap days (1904 to 2020; 1900 is none),
+    /// 45290, so 2024-01-01 is 45292 and 2024-01-15 is 45306.
+    mod n_of_a_date {
+        use crate::core::array_calculator::evaluator::tests as h;
+        use crate::core::array_calculator::evaluator::Value;
+
+        fn calculated(text: &str) -> crate::types::ParsedModel {
+            let model =
+                crate::parser::parse_model_text("m.yaml", text, &std::collections::HashMap::new())
+                    .unwrap_or_default();
+            crate::core::array_calculator::ArrayCalculator::new(model)
+                .calculate_all()
+                .unwrap_or_default()
+        }
+
+        #[test]
+        fn n_of_a_date_is_its_day_number() {
+            h::is_exactly("N(DATE(2024,1,15))", 45306.0);
+            h::is_exactly("N(DATE(2024,1,1))", 45292.0);
+            // a number stays itself
+            h::is_exactly("N(45306)", 45306.0);
+            let ctx = h::table(&[(
+                "d",
+                vec![
+                    Value::Text("2024-01-15".to_string()),
+                    Value::Text("n/a".to_string()),
+                ],
+            )]);
+            h::is_exactly_in("N(INDEX(t.d, 1))", &ctx, 45306.0);
+            // text that is no date stays 0
+            h::is_exactly_in("N(INDEX(t.d, 2))", &ctx, 0.0);
+            h::is_exactly("N(\"2024-01\")", 0.0);
+            // text typed in is text, as Excel's N page says: 0
+            h::is_exactly("N(\"2024-01-15\")", 0.0);
+            assert!(h::near(h::number("SUM(N({\"2024-01-15\",1}))"), 1.0));
+            // a name bound to a date is that date
+            h::is_exactly("LET(x, DATE(2024,1,15), N(x))", 45306.0);
+        }
+
+        #[test]
+        fn n_of_a_date_scalar_and_a_date_column_in_a_model() {
+            let result = calculated(
+                "_forge_version: \"5.4.0\"\ninputs:\n  when: 2024-01-15\nout:\n  a: {formula: \"=N(inputs.when)\"}\n  b: {formula: \"=N(INDEX(g.d, 1))\"}\n  c: {formula: \"=N(DATE(2024,1,15))\"}\ng:\n  d: [2024-01-15, 2024-02-01]\n",
+            );
+            for name in ["out.a", "out.b", "out.c"] {
+                assert_eq!(
+                    result.scalars.get(name).and_then(|v| v.value),
+                    Some(45306.0),
+                    "{name}"
+                );
             }
         }
     }

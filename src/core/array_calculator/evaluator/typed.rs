@@ -129,6 +129,13 @@ pub fn forget_given(args: &[Expr]) {
     GIVEN.with(|map| map.borrow_mut().remove(&(args.as_ptr() as usize)));
 }
 
+/// The place in `args` of the argument the call with `args` gave when it was
+/// last evaluated: `None` when it gave none (`IF` with no else) or that
+/// cannot be told (an array, an error).
+pub(super) fn given_by(args: &[Expr]) -> Option<usize> {
+    GIVEN.with(|map| map.borrow().get(&(args.as_ptr() as usize)).copied())?
+}
+
 /// The argument the call with `args` gave when it was last evaluated: none
 /// when it gave none (`IF` with no else gives FALSE), and `None` when that
 /// cannot be told (an array, an error).
@@ -792,6 +799,12 @@ mod tests {
         assert_eq!(gives("IFS(FALSE, 1, TRUE, 2)", false), Some(1));
         assert_eq!(gives("SWITCH(1, 2, 3, 4)", false), Some(1));
         assert_eq!(gives("SWITCH(2, 2, 3, 4)", false), Some(1));
+        // the place of what it gave, as LET reads it for ISFORMULA
+        let args = [Expr::Boolean(true), Expr::Number(1.0), Expr::Number(2.0)];
+        record_given(&args, Some(2));
+        assert_eq!(given_by(&args), Some(2));
+        record_given(&args, None);
+        assert_eq!(given_by(&args), None);
     }
 
     #[test]

@@ -36,7 +36,16 @@ pub(super) fn of_one_value(name: &str) -> bool {
             // Angles (trig.rs)
             | "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH"
             | "TANH" | "RADIANS" | "DEGREES"
+            // Information (info.rs): what each value is (E-INFORMATION-OF-AN-ARRAY)
+            | "ISNUMBER" | "ISTEXT" | "ISLOGICAL" | "ISBLANK" | "N"
     )
+}
+
+/// Whether `name` (upper case) answers what its value is, and so reads an
+/// error as one more answer: an array of no items is FALSE to it, as the
+/// #CALC! Excel has there is
+fn tells_what_it_is(name: &str) -> bool {
+    name.starts_with("IS")
 }
 
 /// What `expr` gave, a value or an error, when it is an argument already
@@ -92,6 +101,9 @@ pub(super) fn each_item(
         return with_given(args, values, ctx, &call);
     };
     if lengths.contains(&0) {
+        if tells_what_it_is(name) {
+            return Ok(Value::Boolean(false));
+        }
         return Err(EvalError::new(format!(
             "#CALC!: {name} is given an array of no items"
         )));
