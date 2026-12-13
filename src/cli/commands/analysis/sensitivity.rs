@@ -976,11 +976,11 @@ out:
                 false,
             )
             .unwrap();
-            let crate::cli::commands::results::SensitivityData::TwoVar { matrix, .. } = grid.data
-            else {
-                unreachable!("two inputs make a grid")
-            };
-            assert_eq!(matrix, [[Some(2.0), Some(0.0)], [Some(5.0), Some(3.0)]]);
+            let shown = format!("{:?}", grid.data);
+            assert!(
+                shown.contains("matrix: [[Some(2.0), Some(0.0)], [Some(5.0), Some(3.0)]]"),
+                "{shown}"
+            );
         }
 
         #[test]

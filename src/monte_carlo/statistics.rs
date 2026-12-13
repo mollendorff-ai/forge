@@ -80,7 +80,8 @@ impl Statistics {
         // (n - 1), as Excel's STDEV.S and VAR.S and R's sd() and var() give
         // them. One draw has none.
         let population_in_units = spread_in_units.sqrt();
-        let sample_scale = if count > 1 { n / (n - 1.0) } else { f64::NAN };
+        // One sample: 1 / 0 is infinite and the spread 0, so both are NaN
+        let sample_scale = n / (n - 1.0);
         let std_dev = (spread_in_units * sample_scale).sqrt() * unit;
         let variance = Some(spread_in_units * sample_scale * unit * unit).filter(|v| v.is_finite());
 
@@ -484,6 +485,22 @@ mod tests {
         let stats = Statistics::from_samples(&samples);
         assert!((stats.std_dev - 29.011_491_975_882_02).abs() < 1e-12);
         assert!((stats.variance.unwrap_or_default() - 841.666_666_666_666_6).abs() < 1e-9);
+    }
+
+    /// Skewness and excess kurtosis keep their own (population) definitions.
+    /// By hand, for 1, 2 and 6: the mean is 3, the deviations -2, -1 and 3,
+    /// m2 = 14/3, m3 = 6, m4 = 98/3, so the skewness is 6 / (14/3)^1.5 and
+    /// the excess kurtosis (98/3) / (14/3)^2 - 3 = -1.5.
+    #[test]
+    fn skewness_and_kurtosis_of_1_2_6_are_the_population_moments() {
+        let stats = Statistics::from_samples(&[1.0, 2.0, 6.0]);
+        let skewness = 6.0 / (14.0_f64 / 3.0).powf(1.5);
+        assert!(
+            (stats.skewness - skewness).abs() < 1e-12,
+            "{}",
+            stats.skewness
+        );
+        assert!((stats.kurtosis + 1.5).abs() < 1e-12, "{}", stats.kurtosis);
     }
 
     /// One draw has no standard deviation: not 0
