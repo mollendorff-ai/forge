@@ -1,0 +1,51 @@
+# ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N read each value of an array, as
+# Excel does (roadmap E-INFORMATION-OF-AN-ARRAY, from the maintainer's Excel
+# for iPhone: ISNUMBER({1,2}) TRUE and N({1,2}) 1 in one cell). Forge read
+# the array as one value that is no number, so every sum below that is not
+# 0 was 0. Each figure is counted by hand in its comment.
+
+_forge_version: "5.3.0"
+
+d:
+  t: [b, A, a, B]
+  n: [3, 1, 2, 0.5]
+
+assumptions:
+  test_info_isnumber_of_numbers:
+    # four numbers
+    value: 4
+    formula: =SUMPRODUCT(--ISNUMBER(d.n))
+    expected: 4
+  test_info_isnumber_of_texts:
+    # four texts, none a number
+    value: 0
+    formula: =SUMPRODUCT(--ISNUMBER(d.t))
+    expected: 0
+  test_info_istext_of_texts:
+    # four texts
+    value: 4
+    formula: =SUMPRODUCT(--ISTEXT(d.t))
+    expected: 4
+  test_info_n_of_numbers:
+    # 3 + 1 + 2 + 0.5
+    value: 6.5
+    formula: =SUMPRODUCT(N(d.n))
+    expected: 6.5
+  test_info_isnumber_of_a_constant:
+    # 1 and 3 are numbers, "a" is not
+    value: 2
+    formula: =SUMPRODUCT(--ISNUMBER({1,"a",3}))
+    expected: 2
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  test_info_n_of_a_constant:
+    # 1 + 2
+    value: 3
+    formula: =SUMPRODUCT(N({1,2}))
+    expected: 3
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  test_info_islogical_of_a_constant:
+    # TRUE and FALSE are logical, 1 is not
+    value: 2
+    formula: =SUMPRODUCT(--ISLOGICAL({TRUE,1,FALSE}))
+    expected: 2
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"

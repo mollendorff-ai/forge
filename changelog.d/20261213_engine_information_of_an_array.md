@@ -5,7 +5,7 @@
   `SUM(N({1,2}))` 3; each read the array as one value and gave 0 and 1.
   `INDEX(ISNUMBER({1,2}), 1)` is TRUE and `INDEX(N({1,2}), 1)` 1, as a cell
   of the maintainer's Excel shows. TYPE still reads an array whole (64).
-  <!-- test: each_value_is_read -->
+  <!-- test: validation/gnumeric/tests/functions/information_of_an_array.yaml -->
 - **N of a date is its day number.** `N(DATE(2024,1,15))` is 45306, and so
   is N of a date input or of a date column's cell; it was 0. Text typed in
   the formula is still text: `N("2024-01-15")` is 0, as in Excel.
