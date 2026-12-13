@@ -901,7 +901,6 @@ mod tests {
             ("MODE({\"2\",\"2\",1,1})", Ok(1.0)),
             ("MODE(\"2\",\"2\",1)", Ok(2.0)),
             ("MODE(1,1,\"abc\")", Err("#VALUE!")),
-            ("MODE(1,1,#DIV/0!)", Err("#DIV/0!")),
             (
                 "MODE(9.99999999999999E+307,9.99999999999999E+307,1)",
                 Ok(9.999_999_999_999_99e307),
@@ -1002,5 +1001,19 @@ mod tests {
             &EvalContext::new(),
         );
         assert_eq!(got.unwrap(), Value::Number(1.0));
+    }
+
+    /// The blind case `MODE(1,1,#DIV/0!)` (Excel: an error argument is that
+    /// error, #DIV/0!) is written with an error literal. The maintainer ruled
+    /// on 2026-12-13 that error literals are outside Forge's formula
+    /// language, so Forge refuses the formula, and the refusal is asserted.
+    /// The error argument itself is `mode_of_an_error_argument_is_that_error`.
+    #[test]
+    fn the_blind_case_with_an_error_literal_is_refused() {
+        let got = eval("MODE(1,1,#DIV/0!)", &EvalContext::new());
+        assert!(
+            matches!(&got, Err(e) if e.to_string().contains("is not written in a Forge formula")),
+            "{got:?}"
+        );
     }
 }
