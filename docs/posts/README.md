@@ -19,3 +19,4 @@ Each post asks one question about a made-up household or business, runs the comm
 **About the project, not a question** (no commands, so `validation/repo/src/posts.rs` has no case for it):
 
 9. [How Forge is built: one long session, a gap, six lanes](how-forge-is-built.md): the history of the sessions that wrote it, from the repository's own log.
+10. [Orchestrating the lanes: what an orchestrator saved, and what still needs a person](orchestrating-the-lanes.md): the layer over the six lanes, from the log and the maintainer's account.

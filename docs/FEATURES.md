@@ -9,7 +9,7 @@ A spreadsheet calculates cells. Each of these questions needs more than that, an
 | The question | The command |
 | --- | --- |
 | How likely is the year to make money? | `forge simulate`: Monte Carlo with seven distributions (normal, triangular, uniform, PERT, lognormal, exponential, discrete), percentiles, and the input value that reaches a chosen probability |
-| Which input matters most? | `forge tornado`, `forge sensitivity` |
+| Which input matters most? | `forge elasticity` (per 1% of each, no ranges), `forge tornado` (over ranges you give), `forge sensitivity` |
 | What if things go well, or badly? | `forge scenarios`: probability-weighted, with the expected value |
 | Invest now, wait, or walk away? | `forge decision-tree` (backward induction), `forge real-options` (Black-Scholes and binomial: defer, expand, contract, abandon) |
 | How sure is that average? | `forge bootstrap`: percentile, basic and BCa intervals |
@@ -1135,6 +1135,16 @@ The printed swing is the size of the whole range between the output at the input
 - Focus estimating effort on the investment and the operating margin
 - Tax rate and discount rate have the least impact over these ranges
 - A swing depends on the range given: a wider range for an input gives a longer bar
+
+---
+
+## Elasticity
+
+Which input matters most per 1% of it, with no range to choose.
+
+`forge elasticity <file> --output-var <output>` takes each scalar with a value and no formula that the output reads, and calculates the output 1% above and 1% below it, the others at the file's values. The elasticity is the percent the output moves for 1% more of the input, (Y(1.01 x) - Y(0.99 x)) / (0.02 Y): it has no unit, so inputs in dollars, units and rates share one ranking, largest size first. An input at 0, a date, or an output at 0 has none: its row says so and is listed last. A model with `MC.*` inputs needs `--plan`; `--format json` gives the same as JSON. It is also the MCP tool `forge_elasticity` and `POST /api/v1/elasticity`.
+
+It answers a different question from `forge tornado`: the tornado moves each input over a range you write and says how far the output swings, so a wider range gives a longer bar; elasticity says how sensitive the output is to a proportional change, whatever the range. Lesson 4 runs it on the bagel shop: [the elasticity](guide/04-what-if.md#elasticity-which-input-matters-per-1). It needs the release after `10.0.0-rc.50`.
 
 ---
 

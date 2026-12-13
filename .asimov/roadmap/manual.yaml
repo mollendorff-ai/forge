@@ -63,12 +63,6 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
-  - id: M-ELASTICITY-DOCS
-    title: "The guide, FEATURES.md, the skill and EXAMPLES.md say when to run forge elasticity, and how it differs from forge tornado"
-    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): forge elasticity, the MCP tool forge_elasticity and POST /api/v1/elasticity exist, with --help and docs/cli/README.md and docs/MCP.md's tool section written by the features lane. No guide page, no row in FEATURES.md's table of commands and no line in the skill says which question it answers"
-    how: "A section in the guide beside the tornado's (which input matters most per 1% of it, in one unit-free ranking, with no range to choose; tornado answers how far the output swings over a range you give); a row in FEATURES.md; the skill's list of analyses; a run block that validation/repo executes (the bagel's year.profit, or a model of the page's own). A page names only what the newest release has: say it needs the next release until one has it"
-    acceptance: "The pages say it; validation/repo passes with the run block"
-    model: "Sonnet 5.5, low"
   - id: M-CONCATENATE-NOT-CONCAT
     title: "The function catalog stops calling CONCATENATE an alias for CONCAT"
     why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY): CONCATENATE is a function of one value in Excel, so given an array it gives one text per item (CONCATENATE({\"a\";\"c\"}, \"x\") is ax, cx), where CONCAT joins every item into one text; Forge now does both as Excel does. src/functions/definitions.rs still describes CONCATENATE as \"Alias for CONCAT\", and docs/FUNCTIONS.md, generated from it, says the same"
@@ -110,6 +104,20 @@ backlog:
     model: "Sonnet 5.5, low: a paragraph"
 
 done:
+  - id: M-BLOG-ORCHESTRATING-THE-LANES
+    title: "A follow-up post on the orchestrator and the merge queue: what it saved, what still needs a person"
+    why: "Asked 2026-12-13 by the maintainer, by voice through the forge channel's coordinator: the lessons of the experiment of Claude Duet as an orchestrator of the six lane sessions, with the merge queue, go to the manual lane, which owns docs/posts/, as a post published in the repository. A new post linking back to how-forge-is-built.md, not a change to it"
+    how: "docs/posts/orchestrating-the-lanes.md, listed apart in posts/README.md; counts and dates from git log and the pull requests; what git cannot show (approval cards, clearing sessions) said to be the maintainer's account; the run counts of CI the coordinator gave are left out until the release lane checks them"
+    acceptance: "Each count in the post is one git log or a pull request prints; docs_index.rs counts ten posts; nothing is posted outside the repository"
+    model: "Sonnet 5.5, medium: a draft from history and an account"
+    built: "2026-12-13. docs/posts/orchestrating-the-lanes.md, the tenth post. Counts from git log of main since 2026-12-11 (191 commits, 86 merge commits) and the merge times of engine PRs #805, #810, #813, #814, #817 and #822 to #827. CI run counts left out; the if: always() in ci.yml is named as the release lane's to change"
+  - id: M-ELASTICITY-DOCS
+    title: "The guide, FEATURES.md, the skill and EXAMPLES.md say when to run forge elasticity, and how it differs from forge tornado"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): forge elasticity, the MCP tool forge_elasticity and POST /api/v1/elasticity exist, with --help and docs/cli/README.md and docs/MCP.md's tool section written by the features lane. No guide page, no row in FEATURES.md's table of commands and no line in the skill says which question it answers"
+    how: "A section in the guide beside the tornado's (which input matters most per 1% of it, in one unit-free ranking, with no range to choose; tornado answers how far the output swings over a range you give); a row in FEATURES.md; the skill's list of analyses; a run block that validation/repo executes (the bagel's year.profit, or a model of the page's own). A page names only what the newest release has: say it needs the next release until one has it"
+    acceptance: "The pages say it; validation/repo passes with the run block"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-13, on Sonnet 5.5. docs/guide/04-what-if.md has a section Elasticity: which input matters per 1% after the tornado, with the bagel's forge elasticity run block (price 479.16, checked by hand: 16 x 0.01 x 23,548.12 / 786.32), FEATURES.md has a row in its table of questions and an Elasticity section, and the skill's step 2 has the line. Each says it needs the release after rc.50"
   - id: M-VARIANCE-STATUS-REVENUE
     title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""
     why: "Filed 2026-12-10 by the engine lane, on the maintainer's answer to E-VARIANCE-STATUS-TYPE-WORD: VARIANCE_STATUS's third argument is a threshold, \"cost\" or \"revenue\" (in any case), and any other text is #VALUE!, naming the three. docs/FEATURES.md (its VARIANCE_STATUS bullet, 'VARIANCE_STATUS(actual, budget, [threshold or \"cost\"])') still names two, and says nothing of a typed TRUE or \"0.5\" read as the threshold (1 and 0.5) or of the error for other text; its export section (the line 'VARIANCE_STATUS needs its third argument written as a number or \"cost\"') also leaves out \"revenue\", which the export now writes as the default. It is the manual lane's page, so the engine lane did not edit it"

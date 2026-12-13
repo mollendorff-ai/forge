@@ -31,6 +31,7 @@ pub mod no_skipping;
 pub mod own_functions_page;
 pub mod pipeline;
 pub mod posts;
+pub mod posts_site;
 pub mod readme_commands;
 pub mod risks;
 pub mod roles;
