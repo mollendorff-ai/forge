@@ -14,3 +14,13 @@
   is 2, as in Excel. It was 1, the number 1 only; SUMIF and the other
   conditional functions alike.
   <!-- test: a_scalar_that_holds_true_as_a_criterion_meets_the_true_cells -->
+- **Text as a condition is read as Excel reads it.** `IF("x", 1, 2)`,
+  `IF("1", 1, 2)`, `IF("", 1, 2)`, `NOT("x")` and `IFS("x", 1, TRUE, 2)`
+  are #VALUE!, and `AND`, `OR` and `XOR` leave out typed text that is not
+  TRUE or FALSE: `AND(TRUE, "x")` is TRUE and `AND("x")` #VALUE!. Forge
+  read such text as FALSE, or "1" as TRUE, with no message. "TRUE" and
+  "FALSE" written as text are still those values.
+  <!-- test: typed_text_as_a_condition -->
+- **Text with spaces around a number is that number, as in Excel,
+  Gnumeric and LibreOffice:** `" 5" + 1` is 6 and `VALUE(" 5 ")` 5. Both
+  were refused. <!-- test: text_with_spaces_around_a_number_is_that_number -->

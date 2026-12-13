@@ -10,15 +10,19 @@ use crate::core::array_calculator::evaluator::{
 /// The logical values an argument gives: a number is TRUE unless it is 0, and
 /// a logical value is itself. As Excel's AND, OR and XOR pages say, text and
 /// empty cells in a range or an array are left out, so the list may be empty.
-/// A value typed into the call is read as it is (a typed text is FALSE here:
-/// it waits for Excel's answer, `validation/sweep/excel_asked.py`, logical
-/// rows 32 to 38).
+/// A value typed into the call is read as it is, but typed text only when it
+/// is TRUE or FALSE (or a date): any other is left out too, as the
+/// maintainer's Excel gives (`validation/sweep/excel_asked.py`, logical rows
+/// 32 to 37; E-LOGICAL-TYPED-TEXT).
 fn logical_values(arg: &Expr, ctx: &EvalContext) -> Result<Vec<bool>, EvalError> {
     // Evaluated first: which argument a call hands on is known once it ran
     let evaluated = evaluate(arg, ctx)?;
     let typed = is_typed(arg, ctx);
     Ok(match evaluated {
         Value::Array(items) => items.iter().filter_map(reading).collect(),
+        Value::Text(text) if typed => super::conditionals::text_condition(&text)
+            .into_iter()
+            .collect(),
         value if typed => vec![value.is_truthy()],
         value => reading(&value).into_iter().collect(),
     })
@@ -36,7 +40,7 @@ fn reading(value: &Value) -> Option<bool> {
 /// The error of a call whose arguments gave no logical value
 fn no_logical_value(name: &str) -> EvalError {
     EvalError::new(format!(
-        "#VALUE!: {name} found no logical value: its ranges hold only text or empty cells"
+        "#VALUE!: {name} found no logical value: its arguments are text other than TRUE or FALSE, or empty cells"
     ))
 }
 
@@ -89,7 +93,7 @@ pub fn eval_not(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
             ));
         }
     }
-    Ok(Value::Boolean(!val.is_truthy()))
+    Ok(Value::Boolean(!super::conditionals::condition(name, &val)?))
 }
 
 /// Evaluate XOR function - returns TRUE if an odd number of arguments are TRUE
@@ -115,16 +119,22 @@ mod tests {
     use crate::core::array_calculator::evaluator::tests::array_ctx;
 
     // A text handed on by IF is typed in when it is the branch's own text
-    // (FALSE here) and a reference to a cell holding text when it is the
-    // cell: left out (Excel's AND page). The branch is read once, in the call.
+    // and a reference to a cell holding text when it is the cell: left out
+    // either way, as it is no TRUE or FALSE (Excel's AND page, and the
+    // maintainer's Excel for typed text, AND("x") #VALUE!). The branch is
+    // read once, in the call.
     #[test]
     fn a_chosen_text_is_typed_or_a_reference_by_its_branch() {
         use super::super::super::tests::table;
         let ctx = table(&[("s", vec![Value::Text("x".to_string())])]);
+        assert!(eval("AND(IF(1=1, \"x\", INDEX(t.s, 1)))", &ctx)
+            .unwrap_err()
+            .message
+            .starts_with("#VALUE!"));
         for (formula, expected) in [
-            ("AND(IF(1=1, \"x\", INDEX(t.s, 1)))", false),
+            ("AND(TRUE, IF(1=1, \"x\", INDEX(t.s, 1)))", true),
             ("AND(TRUE, IF(1=2, \"x\", INDEX(t.s, 1)))", true),
-            ("OR(IF(CHOOSE(1, TRUE, FALSE), \"x\", 1))", false),
+            ("OR(FALSE, IF(CHOOSE(1, TRUE, FALSE), \"x\", 1))", false),
         ] {
             assert_eq!(
                 eval(formula, &ctx),
@@ -287,11 +297,12 @@ mod tests {
         assert_eq!(eval("AND(1, 0)", &ctx).unwrap(), Value::Boolean(false));
         assert_eq!(eval("OR(0, 0)", &ctx).unwrap(), Value::Boolean(false));
         assert_eq!(eval("XOR(TRUE, 1)", &ctx).unwrap(), Value::Boolean(false));
-        // A typed text is FALSE for now (it waits for Excel's answer), where
-        // a text in a range is left out
+        // A typed text that is not TRUE or FALSE is left out, as a text in a
+        // range is: the maintainer's Excel, AND(TRUE,"x") TRUE and
+        // OR(FALSE,"x") FALSE (excel_asked.py, rows 33 and 34)
         assert_eq!(
             eval("AND(\"a\", TRUE)", &ctx).unwrap(),
-            Value::Boolean(false)
+            Value::Boolean(true)
         );
         assert_eq!(
             eval("OR(\"a\", FALSE)", &ctx).unwrap(),
@@ -497,5 +508,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// E-LOGICAL-TYPED-TEXT: AND, OR and XOR leave out typed text that is
+    /// not TRUE or FALSE, as they leave out a range's text, and give #VALUE!
+    /// when no logical value is left. The maintainer's Excel for iPhone,
+    /// 2026-12-12 (`validation/sweep/excel_asked.py`, rows 32 to 37):
+    /// AND("x") #VALUE!, AND(TRUE,"x") TRUE, OR(FALSE,"x") FALSE,
+    /// AND("TRUE") TRUE, AND("1") #VALUE!, XOR("TRUE",TRUE) FALSE
+    #[test]
+    fn typed_text_is_left_out_unless_it_is_true_or_false() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::fails_with("AND(\"x\")", "#VALUE!");
+        h::fails_with("AND(\"1\")", "#VALUE!");
+        assert!(h::truth("AND(TRUE, \"x\")"));
+        assert!(!h::truth("OR(FALSE, \"x\")"));
+        assert!(h::truth("AND(\"TRUE\")"));
+        assert!(!h::truth("XOR(\"TRUE\", TRUE)"));
     }
 }

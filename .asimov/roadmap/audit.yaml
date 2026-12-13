@@ -92,6 +92,13 @@ backlog:
     how: "A generator in validation/sweep that, for each function forge functions --json lists, builds cases from each argument's kinds: every optional argument given and left out; a TRUE, a numeric text and an empty cell in a range and typed as an argument; dates with a time of day; a row, a column and a 2-D range where an array is taken; zero, negative and out-of-range positions. Each case is calculated by Forge and by LibreOffice (the release in validation.yml, which has XLOOKUP and LET); a difference is a finding unless validation/sweep/known.py names it with its Excel source. Run weekly in validation.yml with a seed; a new difference files a roadmap item, it does not fail CI until judged"
     acceptance: "The sweep runs in validation.yml; its first run's differences are each filed as an item or named in known.py with Excel's answer; the open wrong-answer items it reproduces (E-RANGE-BOOLEANS-AND-TEXT, E-INDEX-COLUMN-ARGUMENT, E-ROW-AND-COLUMN-SHAPE, E-TYPED-LOGICAL-AND-TEXT-ARGS) are found by it, so it is seen to catch what the hand sweep did"
     model: "Opus 5.5, high: it decides what counts as a wrong answer across every function"
+  - id: AU-LOGICAL-TYPED-TEXT-BUILT
+    title: "validation/sweep's rule logical-typed-text and excel_asked.py rows 32 to 43 follow E-LOGICAL-TYPED-TEXT, built"
+    kind: "A sweep that holds cases for an item that is done"
+    why: "Filed 2026-12-13 by the engine lane. E-LOGICAL-TYPED-TEXT is built: text as a condition is TRUE or FALSE only when it is \"TRUE\" or \"FALSE\"; other text is #VALUE! in IF, IFS and NOT and left out by AND, OR and XOR. Its acceptance asks that generate.py's known rule logical-typed-text match only what the engines get wrong (LibreOffice refuses all text) or go, and that excel_asked.py rows 32 to 43 agree with Forge"
+    how: "Run the sweep on main after the merge; narrow or remove the rule; record Forge's answers in excel_asked.py"
+    acceptance: "The sweep's run on main shows no difference the rule held; excel_asked.py rows 32 to 43 give Forge's answer as Excel's"
+    model: "Sonnet 5.5, low"
 done:
   - id: AU-MAP-OTHER-ANALYSES
     title: "forge real-options, bootstrap, tornado and sensitivity at their edges"

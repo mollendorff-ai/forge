@@ -61,6 +61,8 @@ impl Value {
         match self {
             Self::Number(n) => Some(*n),
             Self::Text(s) => {
+                // Spaces around it are not part of it (E-PADDED-NUMERIC-TEXT)
+                let s = s.trim_matches(' ');
                 // First a number, to 15 digits as Excel reads text
                 if let Ok(n) = crate::core::precision::read_typed(s) {
                     return Some(n);
@@ -321,5 +323,30 @@ mod tests {
                 assert_eq!(h::eval(formula, &ctx).unwrap(), expected, "{formula}");
             }
         }
+    }
+
+    /// E-PADDED-NUMERIC-TEXT: text that spells a number with spaces around
+    /// it is that number where text is read as a number. Gnumeric 1.12 and
+    /// `LibreOffice` 24.2 (`ssconvert --recalc` and `soffice`, 2026-12-13) give
+    /// `" 5"+1`, `"5 "+1` and `" 5 "+1` 6, `"  -2 "*3` -6, `" 1E3"+1` 1001,
+    /// `VALUE(" 5 ")` 5 and `" 2026-01-31"+0` 46053; Excel's VALUE page
+    /// allows spaces around the number. Text of spaces alone is no number
+    #[test]
+    fn text_with_spaces_around_a_number_is_that_number() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, expected) in [
+            ("\" 5\" + 1", 6.0),
+            ("\"5 \" + 1", 6.0),
+            ("\" 5 \" + 1", 6.0),
+            ("\"  -2 \" * 3", -6.0),
+            ("\" 1E3\" + 1", 1001.0),
+            ("--\" 5\"", 5.0),
+            ("VALUE(\" 5 \")", 5.0),
+            ("\" 2026-01-31\" + 0", 46053.0),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+        assert_eq!(Value::Text("   ".to_string()).as_number(), None);
+        h::fails("\"   \" + 1");
     }
 }

@@ -68,3 +68,18 @@ assumptions:
     value: null
     formula: '=SUMPRODUCT(codes.region, codes.n)'
     expected: 0
+  # Spaces around a number in text are not part of it (E-PADDED-NUMERIC-TEXT):
+  # Gnumeric 1.12 and LibreOffice 24.2 give " 5"+1 6 and VALUE(" 5 ") 5, and
+  # Excel's VALUE page allows them
+  test_padded_text_plus_one:
+    value: null
+    formula: '=" 5" + 1'
+    expected: 6
+  test_value_of_padded_text:
+    value: null
+    formula: '=VALUE(" 5 ")'
+    expected: 5
+  test_padded_negative_times_three:
+    value: null
+    formula: '="  -2 " * 3'
+    expected: -6
