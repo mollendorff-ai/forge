@@ -318,6 +318,7 @@ mod tests {
             "SUMPRODUCT(--ISERROR(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISNA(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISTEXT(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISNONTEXT(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISLOGICAL(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISBLANK(FIND(\"B\", d.t)))",
             "TYPE(SQRT({4;-1}))",
