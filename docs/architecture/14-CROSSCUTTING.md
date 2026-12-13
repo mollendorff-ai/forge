@@ -59,7 +59,7 @@ flowchart LR
 - `studio/tests/screen.mjs`: every scalar Studio shows for each example is the number `forge calculate` gives natively. `studio/tests/no-engine.mjs` fails when a file of the page loads a YAML library or implements what Forge calculates.
 - `test_tool_count` and `every_tool_is_called_by_its_name` (`src/mcp/server.rs`), and CI's `mcp-smoke` job over a real stdio session.
 
-**Not held.** forge-wasm's tool list (`TOOLS` in `forge-wasm/src/lib.rs`) is the MCP tools' names without `forge_`, plus `probability_seek` and `report`, by hand: the two lists agree today (24 and 26), but no test compares them, so a new MCP tool can be missing from the browser and nothing fails. Filed as E-WASM-TOOLS-HELD.
+**Not held.** forge-wasm's tool list (`TOOLS` in `forge-wasm/src/lib.rs`) is the MCP tools' names without `forge_`, plus `probability_seek` and `report`, by hand: the two lists no longer agree: `forge_elasticity` (the 25th MCP tool) is not in `TOOLS` (26 names, 24 of them MCP tools), and nothing failed, because no test compares them. Filed as E-WASM-TOOLS-HELD, and the missing tool as F-ELASTICITY-IN-THE-BROWSER (features).
 
 ## Holding no state
 
