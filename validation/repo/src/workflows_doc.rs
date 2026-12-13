@@ -129,6 +129,40 @@ mod tests {
         );
     }
 
+    /// The `if:` line of the job `id` of `ci`, as written.
+    fn job_condition(ci: &str, id: &str) -> String {
+        ci.split(&format!("\n  {id}:\n"))
+            .nth(1)
+            .and_then(|rest| rest.split("\n    steps:").next())
+            .and_then(|job| job.lines().find(|line| line.starts_with("    if:")))
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    #[test]
+    fn a_run_a_newer_push_cancels_does_not_end_with_a_red_gate() {
+        // always() runs a job in a run that a newer push has cancelled, and
+        // CI passed, which sees its needs cancelled, then fails: a red check
+        // and a mailed failure on a head nobody waits for. !cancelled() skips
+        // it there; in a live run it still reaches the gate, which fails on
+        // a failed, a cancelled or an unexpectedly skipped job
+        let ci = read(".github/workflows/ci.yml");
+        for id in ["mutants-plan", "mutants", "ci-passed"] {
+            let condition = job_condition(&ci, id);
+            assert!(condition.contains("!cancelled()"), "{id}: {condition}");
+            assert!(!condition.contains("always()"), "{id}: {condition}");
+        }
+        assert!(
+            ci.contains("if result in (\"failure\", \"cancelled\"):"),
+            "the gate still fails on a failed or cancelled job of a live run"
+        );
+        assert_eq!(
+            job_condition("", "ci-passed"),
+            "",
+            "a missing job has no condition"
+        );
+    }
+
     /// The actions `text` of the workflow `path` uses without pinning them to
     /// a commit
     fn unpinned_actions(path: &str, text: &str) -> Vec<String> {
