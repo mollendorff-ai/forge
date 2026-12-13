@@ -6,26 +6,90 @@
 //! array are logical values and text left out (Excel's documentation of
 //! `SUM`, `COUNT` and `STDEV`; roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS).
 
-use super::operators::values_equal;
-use super::{evaluate, EvalContext, Expr, Reference, Value};
-use num_traits::ToPrimitive;
+use super::{EvalContext, Expr, Reference, Value};
 
-/// The names `LET` and `LAMBDA` bound to a typed value, in a context.
-pub type TypedNames = std::collections::HashSet<String, foldhash::fast::FixedState>;
+/// What a name that `LET` or `LAMBDA` bound is to ISFORMULA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Binding {
+    /// A value: no reference, so no cell with or without a formula
+    Value,
+    /// A reference, to a cell that holds a formula or does not
+    Reference { holds_formula: bool },
+}
+
+type Names<V> = std::collections::HashMap<String, V, foldhash::fast::FixedState>;
+
+/// The names `LET` and `LAMBDA` bound, in a context: which hold a typed
+/// value, and for each what it is to ISFORMULA.
+#[derive(Debug, Clone, Default)]
+pub struct TypedNames {
+    typed: std::collections::HashSet<String, foldhash::fast::FixedState>,
+    bound: Names<Binding>,
+}
+
+impl TypedNames {
+    /// Whether `name` is bound to a typed value.
+    pub(super) fn contains(&self, name: &str) -> bool {
+        self.typed.contains(name)
+    }
+
+    /// What `name` is to ISFORMULA when `LET` or `LAMBDA` bound it: `None`
+    /// when it is not bound by either.
+    pub(super) fn formula_of(&self, name: &str) -> Option<Binding> {
+        self.bound.get(name).copied()
+    }
+
+    /// Say that `name`, bound to a reference, names a cell that holds a
+    /// formula (`holds`) or does not.
+    pub(super) fn names_formula(&mut self, name: &str, holds: bool) {
+        self.bound.insert(
+            name.to_string(),
+            Binding::Reference {
+                holds_formula: holds,
+            },
+        );
+    }
+}
 
 impl EvalContext {
     /// Bind `name` to `value`, as `LET` and `LAMBDA` do: typed when what it
     /// was bound to is (see [`is_typed`]), a reference otherwise, whatever
-    /// the name held before.
+    /// the name held before. A reference is not known to hold a formula
+    /// until [`TypedNames::names_formula`] says so.
     pub(super) fn bind(&mut self, name: String, value: Value, typed: bool) {
         // An array's logical values are left out, as typed in: in a row
         // formula the name gives one of them, which is no more typed
         if typed && !matches!(value, Value::Array(_)) {
-            self.typed_names.insert(name.clone());
+            self.typed_names.typed.insert(name.clone());
         } else {
-            self.typed_names.remove(&name);
+            self.typed_names.typed.remove(&name);
         }
+        self.typed_names.bound.insert(
+            name.clone(),
+            if typed {
+                Binding::Value
+            } else {
+                Binding::Reference {
+                    holds_formula: false,
+                }
+            },
+        );
         self.scalars.insert(name, value);
+    }
+}
+
+impl EvalContext {
+    /// Bind `name` to `value`, the result of `arg` evaluated in `outer`, as
+    /// a `LAMBDA` binds a parameter to its argument: as [`bind`](Self::bind)
+    /// does, and a parameter bound to a reference is what that names to
+    /// ISFORMULA.
+    pub(super) fn bind_arg(&mut self, name: &str, value: Value, arg: &Expr, outer: &Self) {
+        let typed = is_typed(arg, outer);
+        let holds = !typed && super::info::holds_formula(arg, outer) == Some(true);
+        self.bind(name.to_string(), value, typed);
+        if !typed {
+            self.typed_names.names_formula(name, holds);
+        }
     }
 }
 
@@ -40,53 +104,37 @@ impl EvalContext {
 /// the one they gave is (roadmap E-CHOSEN-RESULT-TYPED). Anything else (a
 /// literal, an operation) is typed.
 pub fn is_typed(arg: &Expr, ctx: &EvalContext) -> bool {
-    typed_in(arg, &|name| ctx.typed_names.contains(name), Some(ctx))
+    typed_in(arg, &|name| ctx.typed_names.contains(name), true)
 }
 
-/// The argument `name` (`IF`, `CHOOSE`, `IFS` or `SWITCH`) gives, found by
-/// reading its condition, index or match in `ctx` again: none when it gives
-/// none (`IF` with no else gives FALSE), and `None` when that cannot be told
-/// (an array, an error).
-fn chosen<'a>(name: &str, args: &'a [Expr], ctx: &EvalContext) -> Option<Vec<&'a Expr>> {
-    let value = |arg: &Expr| {
-        evaluate(arg, ctx)
-            .ok()
-            .filter(|v| !matches!(v, Value::Array(_)))
-    };
-    let one = |arg: Option<&'a Expr>| Some(arg.into_iter().collect());
-    match name {
-        "IF" => one(if value(args.first()?)?.is_truthy() {
-            Some(args.get(1)?)
-        } else {
-            args.get(2)
-        }),
-        "CHOOSE" => {
-            let at = value(args.first()?)?.as_cell_number()?.to_usize()?;
-            one(Some(
-                args.get(at).filter(|_| (1..args.len()).contains(&at))?,
-            ))
-        },
-        "IFS" => {
-            for pair in args.as_chunks::<2>().0 {
-                if value(&pair[0])?.is_truthy() {
-                    return one(Some(&pair[1]));
-                }
-            }
-            None
-        },
-        "SWITCH" => {
-            let (subject, rest) = args.split_first()?;
-            let subject = value(subject)?;
-            for pair in rest.as_chunks::<2>().0 {
-                if values_equal(&subject, &value(&pair[0])?) {
-                    return one(Some(&pair[1]));
-                }
-            }
-            // the default, when there is one
-            one(Some(rest.last().filter(|_| !rest.len().is_multiple_of(2))?))
-        },
-        _ => None,
-    }
+thread_local! {
+    /// For each call of `IF`, `CHOOSE`, `IFS` or `SWITCH` evaluated on this
+    /// thread (by the address of its arguments), the argument it gave the
+    /// last time: `Some(at)` for the one at `at`, `None` for none (`IF` with
+    /// no else). Absent when it could not be told (an array, an error).
+    static GIVEN: std::cell::RefCell<std::collections::HashMap<usize, Option<usize>, foldhash::fast::FixedState>> =
+        std::cell::RefCell::default();
+}
+
+/// Record that the call with arguments `args` gave the argument at `given`
+/// (`None`: none), while it was evaluated, so its condition, index or match
+/// values are read once and a volatile one cannot type a value by a branch
+/// the call did not take.
+pub fn record_given(args: &[Expr], given: Option<usize>) {
+    GIVEN.with(|map| map.borrow_mut().insert(args.as_ptr() as usize, given));
+}
+
+/// Record that the call with arguments `args` gave no single argument.
+pub fn forget_given(args: &[Expr]) {
+    GIVEN.with(|map| map.borrow_mut().remove(&(args.as_ptr() as usize)));
+}
+
+/// The argument the call with `args` gave when it was last evaluated: none
+/// when it gave none (`IF` with no else gives FALSE), and `None` when that
+/// cannot be told (an array, an error).
+fn chosen(args: &[Expr]) -> Option<Vec<&Expr>> {
+    let given = GIVEN.with(|map| map.borrow().get(&(args.as_ptr() as usize)).copied())?;
+    Some(given.and_then(|at| args.get(at)).into_iter().collect())
 }
 
 /// The arguments of `IF`, `CHOOSE`, `IFS` or `SWITCH` that may be what it
@@ -109,11 +157,11 @@ fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
 /// [`is_typed`], with `typed_name` saying which names are bound to a typed
 /// value.
 ///
-/// `ctx` is the context the argument is evaluated in, and `None` where a
-/// name may be bound by a `LET` or a `LAMBDA` that `ctx` does not hold: the
-/// result a call gives is then not read again, and it is typed only when
-/// every result it may give is.
-fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, ctx: Option<&EvalContext>) -> bool {
+/// `evaluated` is true when `arg` was just evaluated, so each call in it
+/// recorded the argument it gave, and false where a name may be bound by a
+/// `LET` or a `LAMBDA` that was not: the result a call gives is then not
+/// told, and it is typed only when every result it may give is.
+fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, evaluated: bool) -> bool {
     match arg {
         Expr::Reference(Reference::Scalar(name)) => typed_name(name),
         Expr::Reference(_) | Expr::ArrayIndex { .. } | Expr::Range { .. } => false,
@@ -123,10 +171,11 @@ fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, ctx: Option<&EvalCont
                 let name = name.to_uppercase();
                 let may_give = results(&name, args);
                 // Typed whichever it gives: the choice need not be read
-                may_give.iter().all(|arg| typed_in(arg, typed_name, None))
-                    || ctx
-                        .and_then(|ctx| chosen(&name, args, ctx))
-                        .is_some_and(|given| given.iter().all(|arg| typed_in(arg, typed_name, ctx)))
+                may_give.iter().all(|arg| typed_in(arg, typed_name, false))
+                    || evaluated
+                        && chosen(args).is_some_and(|given| {
+                            given.iter().all(|arg| typed_in(arg, typed_name, true))
+                        })
             },
             "LET" => let_typed(args, typed_name),
             _ => true,
@@ -148,13 +197,13 @@ fn called_typed(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) ->
                     .zip(args)
                     .filter_map(|(param, arg)| match param {
                         Expr::Reference(Reference::Scalar(name)) => {
-                            Some((name.as_str(), typed_in(arg, outer, None)))
+                            Some((name.as_str(), typed_in(arg, outer, false)))
                         },
                         // refused when the LAMBDA is evaluated
                         _ => None,
                     })
                     .collect();
-                typed_in(body, &|name| bound_typed(&bound, outer, name), None)
+                typed_in(body, &|name| bound_typed(&bound, outer, name), false)
             })
         },
         _ => true,
@@ -170,13 +219,13 @@ fn let_typed(args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
     };
     let mut bound: Vec<(&str, bool)> = Vec::new();
     for [bound_name, value] in pairs.as_chunks::<2>().0 {
-        let typed = typed_in(value, &|name| bound_typed(&bound, outer, name), None);
+        let typed = typed_in(value, &|name| bound_typed(&bound, outer, name), false);
         // A name that is no identifier is refused when LET is evaluated
         if let Expr::Reference(Reference::Scalar(name)) = bound_name {
             bound.push((name, typed));
         }
     }
-    typed_in(calculation, &|name| bound_typed(&bound, outer, name), None)
+    typed_in(calculation, &|name| bound_typed(&bound, outer, name), false)
 }
 
 /// Whether `name` is typed: as the last of `bound` that binds it, or as
@@ -209,7 +258,7 @@ mod tests {
     //! `NPV(0.1, FALSE, 100)` 82.644628). Gnumeric 1.12 leaves both out.
 
     use super::super::tests::{eval, table};
-    use super::super::EvalContext;
+    use super::super::{evaluate, EvalContext};
     use super::*;
     use crate::core::array_calculator::parser::Reference;
 
@@ -646,39 +695,103 @@ mod tests {
         }
     }
 
+    // E-CHOSEN-RESULT-READ-TWICE: a condition, index or match value that
+    // differs on a second read (RAND) must not decide the type. By Excel's IF,
+    // IFS, CHOOSE and SWITCH pages the choice is made once and the chosen
+    // value handed on, so a TRUE typed in is counted whichever way the draw
+    // fell: x is TRUE (typed, SUM(x, 0) is 1) or the FALSE of a cell (IF(x..)
+    // gives 1). Derived by hand; no engine can run it (RAND differs in each).
     #[test]
-    fn a_choice_that_cannot_be_read_is_none() {
+    fn a_volatile_choice_is_read_once_and_types_the_value_by_it() {
+        let ctx = table(&[("f", vec![Value::Boolean(false)])]);
+        for formula in [
+            "LET(x, IF(RAND() < 0.5, TRUE, INDEX(t.f, 1)), IF(x, SUM(x, 0), 1))",
+            "LET(x, IFS(RAND() < 0.5, TRUE, TRUE, INDEX(t.f, 1)), IF(x, SUM(x, 0), 1))",
+            "LET(x, CHOOSE(1 + INT(RAND() * 2), TRUE, INDEX(t.f, 1)), IF(x, SUM(x, 0), 1))",
+            "LET(x, SWITCH(1, 1 + INT(RAND() * 2), TRUE, 1, INDEX(t.f, 1)), IF(x, SUM(x, 0), 1))",
+            "LAMBDA(v, IF(v, SUM(v, 0), 1))(IF(RAND() < 0.5, TRUE, INDEX(t.f, 1)))",
+        ] {
+            for _ in 0..200 {
+                let got = eval(formula, &ctx);
+                assert!(
+                    matches!(&got, Ok(Value::Number(n)) if n.to_bits() == 1.0_f64.to_bits()),
+                    "{formula}: {got:?}"
+                );
+            }
+        }
+    }
+
+    // Blind cases of a fresh agent (ADR-090): a typed logical value counts in
+    // SUM's list, a reference to one is left out (Excel's SUM page). t.f[1]
+    // is a cell holding TRUE, the agent's A3.
+    #[test]
+    fn a_chosen_logical_is_typed_or_a_reference_by_its_branch() {
+        let ctx = table(&[("f", vec![Value::Boolean(true)])]);
+        let a3 = "INDEX(t.f, 1)";
+        for (formula, expected) in [
+            ("SUM(TRUE, 1)".to_string(), 2.0),
+            (format!("SUM({a3}, 1)"), 1.0),
+            (format!("SUM({a3} * 1, 1)"), 2.0),
+            (format!("SUM(IF(1=1, TRUE, {a3}), 1)"), 2.0),
+            (format!("SUM(IF(1=2, TRUE, {a3}), 1)"), 1.0),
+            (format!("SUM(IF({a3}, {a3}, 0), 1)"), 1.0),
+            (format!("SUM(IF(1=1, {a3} * 1, {a3}), 1)"), 2.0),
+            (format!("LET(x, IF(1=1, TRUE, {a3}), SUM(x, 1))"), 2.0),
+            (format!("LET(x, IF(1=2, TRUE, {a3}), SUM(x, 1))"), 1.0),
+            (format!("SUM(CHOOSE(1, TRUE, {a3}), 1)"), 2.0),
+            (format!("SUM(CHOOSE(2, TRUE, {a3}), 1)"), 1.0),
+            (format!("SUM(IFS(1=1, TRUE, 1=1, {a3}), 1)"), 2.0),
+            (format!("SUM(IFS(1=2, TRUE, 1=1, {a3}), 1)"), 1.0),
+            (format!("SUM(SWITCH(1, 1, TRUE, 2, {a3}), 1)"), 2.0),
+            (format!("SUM(SWITCH(2, 1, TRUE, 2, {a3}), 1)"), 1.0),
+            (format!("SUM(SWITCH(3, 1, TRUE, {a3}), 1)"), 1.0),
+            (format!("LET(x, CHOOSE(2, TRUE, {a3}), SUM(x, 1))"), 1.0),
+        ] {
+            let got = eval(&formula, &ctx);
+            assert!(
+                matches!(&got, Ok(Value::Number(n)) if n.to_bits() == f64::to_bits(expected)),
+                "{formula}: {got:?}, expected {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_choice_that_cannot_be_told_is_none() {
         let ctx = EvalContext::new();
         let parsed = |formula: &str| {
             let tokens = crate::core::array_calculator::tokenizer::tokenize(formula);
             let ast = crate::core::array_calculator::parser::parse(tokens.unwrap_or_default());
             ast.unwrap_or(Expr::Number(0.0))
         };
-        let args = |list: &[&str]| list.iter().map(|arg| parsed(arg)).collect::<Vec<_>>();
-        for (name, list) in [
-            ("IF", &[][..]),
-            ("IF", &["TRUE"]),
-            ("IF", &["{1;2}", "1", "2"]),
-            ("CHOOSE", &[]),
-            ("CHOOSE", &["\"x\"", "1"]),
-            ("CHOOSE", &["{1;2}", "5"]),
-            ("CHOOSE", &["-1", "5"]),
-            ("CHOOSE", &["3", "5"]),
-            ("CHOOSE", &["0", "5"]),
-            ("IFS", &["FALSE", "1"]),
-            ("SWITCH", &[]),
-            ("SWITCH", &["{1;2}", "1", "2"]),
-            ("SWITCH", &["3", "1", "2", "4", "5"]),
-            ("ABS", &["1"]),
-        ] {
-            assert!(chosen(name, &args(list), &ctx).is_none(), "{name} {list:?}");
-        }
+        // Evaluate a call, then ask which argument it gave: the number of
+        // arguments (0 or 1), or None where that cannot be told
+        let gives = |formula: &str, earlier: bool| {
+            let call = parsed(formula);
+            let args = match &call {
+                Expr::FunctionCall { args, .. } => args.as_slice(),
+                _ => &[],
+            };
+            if earlier {
+                // a record of an earlier evaluation of the same call
+                record_given(args, Some(0));
+            }
+            let _ = evaluate(&call, &ctx);
+            chosen(args).map(|given| given.len())
+        };
+        // A call that gave no single argument (an error, an array) leaves
+        // no record, and a record of an earlier evaluation is forgotten:
+        // an array condition and IFS with no true condition clear it
+        assert_eq!(gives("IF({1;2}, 1, 2)", true), None);
+        assert_eq!(gives("IFS(FALSE, 1)", true), None);
+        assert_eq!(gives("1", false), None);
+        assert_eq!(gives("ABS(1)", false), None);
         // what it gives: one argument, or none for IF with no else
-        assert_eq!(chosen("IF", &args(&["FALSE", "1"]), &ctx), Some(vec![]));
-        assert_eq!(
-            chosen("CHOOSE", &args(&["2", "7", "8"]), &ctx).map(|v| v.len()),
-            Some(1)
-        );
+        assert_eq!(gives("IF(FALSE, 1)", false), Some(0));
+        assert_eq!(gives("IF(FALSE, 1, 2)", false), Some(1));
+        assert_eq!(gives("CHOOSE(2, 7, 8)", false), Some(1));
+        assert_eq!(gives("IFS(FALSE, 1, TRUE, 2)", false), Some(1));
+        assert_eq!(gives("SWITCH(1, 2, 3, 4)", false), Some(1));
+        assert_eq!(gives("SWITCH(2, 2, 3, 4)", false), Some(1));
     }
 
     #[test]

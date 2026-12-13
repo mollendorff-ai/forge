@@ -330,7 +330,9 @@ g:
             ("s.let", 8.0),
             ("s.lambda", 401.0),
             ("s.nested", 110.0),
-            ("s.text", 3.0),
+            // "a", "A", "b", "a": "a" and "A" are one value, as in Excel
+            // (iOS, 2026-12-12: ROWS(UNIQUE({"a";"A"})) is 1)
+            ("s.text", 2.0),
             ("s.numbers", 3.0),
             ("s.today", 0.0),
         ] {
