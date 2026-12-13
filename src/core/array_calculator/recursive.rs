@@ -101,7 +101,7 @@ fn names_by_row(ast: &Expr) -> (HashSet<String>, HashSet<String>) {
 /// scalars; a name that holds anything else is left as it is.
 fn add_row(scalars: &mut evaluator::NameMap<Value>, column: &str, value: Value) {
     if let Some(Value::Array(values)) = scalars.get_mut(column) {
-        std::sync::Arc::make_mut(values).push(value);
+        values.push(value);
     }
 }
 
@@ -119,7 +119,7 @@ fn push_row(
 /// The rows of a growing column that is taken back out of the context.
 fn rows_of(value: Option<Value>) -> Vec<Value> {
     match value {
-        Some(Value::Array(values)) => std::sync::Arc::unwrap_or_clone(values),
+        Some(Value::Array(values)) => values.into_vec(),
         _ => Vec::new(),
     }
 }
@@ -779,7 +779,7 @@ mod tests {
 
         #[test]
         fn rows_are_added_to_a_growing_column_and_nothing_else() {
-            let one = || Value::Array(Arc::new(vec![Value::Number(1.0)]));
+            let one = || Value::Array(Arc::new(vec![Value::Number(1.0)]).into());
             let mut scalars = evaluator::NameMap::default();
             scalars.insert("a".to_string(), one());
             scalars.insert("n".to_string(), Value::Number(1.0));
@@ -787,7 +787,7 @@ mod tests {
             // What is not a growing column, or is not there, is left as it is
             add_row(&mut scalars, "n", Value::Number(2.0));
             add_row(&mut scalars, "missing", Value::Number(2.0));
-            let grown = Value::Array(Arc::new(vec![Value::Number(1.0), Value::Number(2.0)]));
+            let grown = Value::Array(Arc::new(vec![Value::Number(1.0), Value::Number(2.0)]).into());
             assert_eq!(scalars["a"], grown);
             assert_eq!(scalars["n"], Value::Number(1.0));
             assert_eq!(scalars.len(), 2);

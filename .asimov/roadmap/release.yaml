@@ -119,6 +119,12 @@ backlog:
     acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
     model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
 
+  - id: R-EXCEL-INPUT-SWEEP-IN-VALIDATION
+    title: "validation.yml runs validation/sweep/excelin.py beside generate.py"
+    why: "Filed 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, whose acceptance asks for it in validation.yml, a path of the release lane). validation/sweep/excelin.py runs every function on the inputs no one thought to write (4,446 cases, about 20 seconds once Forge is built) and fails only on a difference known.py does not name. On main at 12854b81 it passes (python3 -I excelin.py --fail exits 0); on rc.45 and rc.46 it fails on the wrong answers fixed since (E-TYPED-LOGICAL-AND-TEXT-ARGS, E-RANGE-BOOLEANS-AND-TEXT, E-INDEX-COLUMN-ARGUMENT), so it holds them from coming back. It needs what the Generated cases step has: LibreOffice 26.2 from noble-backports, Gnumeric, the release build, and openpyxl (pip install openpyxl, for the cases Forge refuses, written to a workbook of their own)"
+    how: "In validation.yml's job that runs Generated cases, a step after it: working-directory validation/sweep, FORGE the release build, python3 -I excelin.py --fail, on every event that runs Generated cases. A new difference then fails the run with the case and its replay (python3 -I excelin.py --only FN) printed, for the audit lane to file and name in known.py"
+    acceptance: "The step runs on a pull request and on the Monday schedule, and passes on main"
+    model: "Sonnet 5.5, low: one step of a workflow"
 
 done:
   - id: R-POSTS-SITE
