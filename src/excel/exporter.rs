@@ -1,6 +1,7 @@
 //! Excel exporter implementation
 
 mod cells;
+mod includes;
 mod layout;
 mod limits;
 mod scalars;
@@ -72,12 +73,7 @@ impl ExcelExporter {
             .into_iter()
             .map(|namespace| {
                 let resolved = &model.resolved_includes[namespace];
-                // Calculate the included model, so a value it defines by formula
-                // is cached. If it does not calculate, write what the file
-                // holds; the main model's calculation reports that error.
-                let included = crate::core::ArrayCalculator::new(resolved.model.clone())
-                    .calculate_all()
-                    .unwrap_or_else(|_| resolved.model.clone());
+                let included = includes::calculated_at_plan(&resolved.model);
                 let paths = || included.scalars.keys().map(String::as_str);
                 let tables = || {
                     included.tables.iter().map(|(name, table)| {
