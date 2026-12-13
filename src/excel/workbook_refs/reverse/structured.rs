@@ -505,6 +505,8 @@ mod tests {
         ] {
             assert_eq!(expand(formula, None), formula);
         }
+        // Letters that go on from a digit are no column: `2D:D` is not `D:D`
+        assert_eq!(expand("=SUM(2D:D)", Some(("Sales", 2))), "=SUM(2D:D)");
         // A table with no data rows has no column to name
         let mut empty = refs();
         empty.sheets.insert(

@@ -793,4 +793,49 @@ mod tests {
             Some("=SUM(sales.revenue)")
         );
     }
+
+    /// A table of two columns, a label and an amount, looks like a sheet of
+    /// scalars until something reads its second column as a range: the reads
+    /// of `SalesTbl[amount]` (12 + 8 + 5 = 25 by hand) are what make it a
+    /// table, so the importer must read them before it decides.
+    #[test]
+    fn a_structured_reference_makes_a_two_column_sheet_a_table() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("two.xlsx");
+        let mut workbook = Workbook::new();
+        let sales = workbook.add_worksheet().set_name("Sales").unwrap();
+        sales.write_string(0, 0, "item").unwrap();
+        sales.write_string(0, 1, "amount").unwrap();
+        for (i, (item, amount)) in [("rent", 12.0), ("wages", 8.0), ("tax", 5.0)]
+            .iter()
+            .enumerate()
+        {
+            let row = u32::try_from(i).unwrap() + 1;
+            sales.write_string(row, 0, *item).unwrap();
+            sales.write_number(row, 1, *amount).unwrap();
+        }
+        let table = Table::new().set_name("SalesTbl").set_autofilter(false);
+        sales.add_table(0, 0, 3, 1, &table).unwrap();
+        let summary = workbook.add_worksheet().set_name("Summary").unwrap();
+        summary.write_string(0, 0, "Name").unwrap();
+        summary.write_string(0, 1, "Value").unwrap();
+        summary.write_string(1, 0, "total").unwrap();
+        summary
+            .write_formula(1, 1, Formula::new("SUM(SalesTbl[amount])"))
+            .unwrap();
+        // A cell of the same sheet read singly, which alone would make it a
+        // sheet of scalars
+        summary.write_string(2, 0, "first").unwrap();
+        summary
+            .write_formula(2, 1, Formula::new("Sales!B2"))
+            .unwrap();
+        workbook.save(&path).unwrap();
+        let (yaml, _) = imported(&path);
+        assert_eq!(
+            formula_of(&yaml, "total").as_deref(),
+            Some("=SUM(sales.amount)")
+        );
+        let calculated = calculate_core(&yaml, true, None).unwrap();
+        assert!((calculated.scalars["summary.total"].unwrap() - 25.0).abs() < 1e-9);
+    }
 }
