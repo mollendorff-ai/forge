@@ -10,6 +10,11 @@ name: Studio on Pages
 # GITHUB_TOKEN start no other workflow, and neither `release: published` nor
 # `workflow_run` reached this one for rc.14, so it is started explicitly. It
 # can also be started by hand, with a tag or a branch.
+#
+# The repository has one Pages site, and a deployment replaces it whole, so
+# the blog posts of docs/posts/ (scripts/posts-site.sh) are built here too and
+# published under /blog/ beside Studio. posts.yml starts this workflow, with
+# the latest release, when a post changes on main.
 
 on:
   workflow_dispatch:
@@ -30,8 +35,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The posts and their builder come from main, whatever release Studio is of
+  posts:
+    name: Build the blog posts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+
+      - name: Install pandoc
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pandoc
+
+      - name: Build the site of the posts
+        run: scripts/posts-site.sh blog
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: blog
+          path: blog
+
   build:
     name: Build Studio
+    needs: posts
     runs-on: ubuntu-22.04
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -65,6 +93,18 @@ jobs:
           wasm-bindgen --target web --out-dir forge-wasm/pkg-web \
             target/wasm32-unknown-unknown/wasm/forge_wasm.wasm
           node studio/build.mjs forge-wasm/pkg-web studio-site
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: blog
+          path: studio-site/blog
+
+      # A crawler reads robots.txt at the root only, so it points at the blog's sitemap
+      - name: Point crawlers at the blog's sitemap
+        run: |
+          if [ ! -e studio-site/robots.txt ]; then
+            printf 'User-agent: *\nAllow: /\nSitemap: https://forge.mollendorff.ai/blog/sitemap.xml\n' > studio-site/robots.txt
+          fi
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
