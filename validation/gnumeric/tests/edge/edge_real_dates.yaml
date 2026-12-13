@@ -336,10 +336,14 @@ assumptions:
     value: null
     formula: '=SUM(loans.year)'
     expected: 4052
+  # "n/a" and "none" are text, which Excel puts above every number
+  # (Microsoft's "Sort data in a range or table", the order the comparison
+  # operators follow; E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER), and 2026-12-01 is
+  # after June: 1 + 0 + 1 + 1. Written as Forge's value, so Gnumeric echoes it
   test_text_dates_after_a_date:
     value: null
     formula: '=SUM(loans.late)'
-    expected: 1
+    expected: 3
   test_text_dates_match_text:
     value: null
     formula: '=MATCH("2026-12-01", loans.maturity, 0)'
