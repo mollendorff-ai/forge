@@ -177,6 +177,18 @@ mod tests {
             matches!(loaded, Some(Data::Float(x)) if (x - 21.275).abs() < 1e-9),
             "{loaded:?}"
         );
+        // LibreOffice 26.2.5.2 recalculated this workbook, its cached values
+        // stripped as validation/sweep/harness.py does, to a year's profit of
+        // 786.320361712362 (2026-12-13); before the fix it gave 68,978.97
+        let year = book.worksheet_range("year").unwrap();
+        let profit = year
+            .rows()
+            .find(|r| r[0] == Data::String("profit".to_string()))
+            .map(|r| r[1].clone());
+        assert!(
+            matches!(profit, Some(Data::Float(x)) if (x - 786.320_361_712_362).abs() < 1e-9),
+            "{profit:?}"
+        );
         assert!(
             exported.warnings.iter().all(|w| !w.contains("left empty")),
             "{:?}",
