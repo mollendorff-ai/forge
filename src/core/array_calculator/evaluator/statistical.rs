@@ -1,5 +1,7 @@
 //! Statistical functions: VAR, VARP, STDEV, STDEVP, MODE, PERCENTILE, QUARTILE, CORREL, LARGE, SMALL, RANK
 
+use super::serial::date_serial;
+use super::typed;
 use super::{
     collect_numbers_and_dates, collect_numeric_values, collect_value_list, evaluate,
     number_or_date, paired_numbers, require_args, require_args_range,
@@ -82,9 +84,40 @@ fn eval_stdev_p_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
     Ok(Value::Number(variance.sqrt()))
 }
 
+/// The numbers `MODE` counts. Excel's page: text and logical values of an
+/// array or reference are ignored (a date is its day number); typed into the
+/// list, a logical value or numeric text counts and other text is `#VALUE!`.
+fn mode_values(args: &[Expr], ctx: &EvalContext) -> Result<Vec<f64>, EvalError> {
+    let mut values = Vec::new();
+    for arg in args {
+        let value = evaluate(arg, ctx)?;
+        match &value {
+            Value::Array(items) => values.extend(items.iter().filter_map(|item| match item {
+                Value::Number(n) => Some(*n),
+                Value::Text(text) => date_serial(text),
+                _ => None,
+            })),
+            Value::Number(n) => values.push(*n),
+            Value::Text(text) if date_serial(text).is_some() => values.extend(date_serial(text)),
+            Value::Text(text) if typed::is_typed(arg, ctx) => {
+                values.push(typed::typed_number(&value).ok_or_else(|| {
+                    EvalError::new(format!(
+                        "#VALUE!: \"{text}\" typed into the list is not a number"
+                    ))
+                })?);
+            },
+            Value::Boolean(_) if typed::is_typed(arg, ctx) => {
+                values.extend(typed::typed_number(&value));
+            },
+            _ => {},
+        }
+    }
+    Ok(values)
+}
+
 /// Evaluate `MODE` and `MODE.SNGL`.
 fn eval_mode_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_value_list(args, ctx)?.0;
+    let values = mode_values(args, ctx)?;
     // The most frequent value; the first one met when several tie.
     let mut best: Option<(f64, usize)> = None;
     for &v in &values {
@@ -884,5 +917,42 @@ mod tests {
                 _ => panic!("{formula}: {got:?} want {want:?}"),
             }
         }
+    }
+
+    /// A date column is its day numbers, and an array's numeric text is left
+    /// out as Excel's page says: 2023-01-01 is 44927
+    #[test]
+    fn mode_of_a_date_column_and_of_an_array_with_numeric_text() {
+        let mut ctx = EvalContext::new();
+        let mut table = HashMap::new();
+        table.insert(
+            "d".to_string(),
+            ["2023-01-01", "2023-01-02", "2023-01-02"]
+                .iter()
+                .map(|d| Value::Text((*d).to_string()))
+                .collect::<Vec<_>>(),
+        );
+        ctx.tables.insert(
+            "t".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        assert_eq!(eval("MODE(t.d)", &ctx).unwrap(), Value::Number(44928.0));
+        assert_eq!(
+            eval("MODE(\"2023-01-01\", \"2023-01-01\", 1)", &ctx).unwrap(),
+            Value::Number(44927.0)
+        );
+        assert!(eval("MODE({\"2\", \"2\"})", &ctx).is_err());
+    }
+
+    /// An error argument is that error (Excel's MODE page: arguments that are
+    /// error values cause errors); `1/0` is #DIV/0!, as the blind case
+    /// `MODE(1,1,#DIV/0!)` means, which Forge cannot write
+    #[test]
+    fn mode_of_an_error_argument_is_that_error() {
+        let got = eval("MODE(1, 1, 1/0)", &EvalContext::new());
+        assert!(
+            matches!(&got, Err(e) if e.to_string().contains("ivision by zero") || e.to_string().contains("#DIV/0!")),
+            "{got:?}"
+        );
     }
 }

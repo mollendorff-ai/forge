@@ -6,6 +6,9 @@ use crate::core::array_calculator::evaluator::{
     evaluate, require_args, require_args_range, typed, EvalContext, EvalError, Expr, Value,
 };
 
+/// Excel's last date, 9999-12-31, as a day number.
+const LAST_DATE: f64 = 2_958_465.0;
+
 /// The cash flows and dates of XNPV and XIRR. A pair whose cash flow is an
 /// empty cell is left out with its date, as `LibreOffice` does for both and
 /// Gnumeric for XIRR (ADR-059). Each date is a whole day: Excel truncates
@@ -38,22 +41,29 @@ fn dated_cash_flows(
             "#NUM!: {name}: a value or a date is text"
         )));
     }
-    if values.len() == dates.len() {
-        let (kept_values, kept_dates) = values
+    let (kept_values, kept_dates): (Vec<f64>, Vec<f64>) = if values.len() == dates.len() {
+        values
             .iter()
             .zip(&dates)
             .filter(|(v, _)| !matches!(v, Value::Null))
             .filter_map(|(v, d)| Some((v.as_number()?, d.as_number()?.trunc())))
-            .unzip();
-        return Ok((kept_values, kept_dates));
+            .unzip()
+    } else {
+        (
+            values.iter().filter_map(Value::as_number).collect(),
+            dates
+                .iter()
+                .filter_map(|d| Some(d.as_number()?.trunc()))
+                .collect(),
+        )
+    };
+    // Day 0 to 2958465 (9999-12-31) are dates; any other number is not one
+    if kept_dates.iter().any(|d| !(0.0..=LAST_DATE).contains(d)) {
+        return Err(EvalError::new(format!(
+            "#VALUE!: {name}: a date is not valid"
+        )));
     }
-    Ok((
-        values.iter().filter_map(Value::as_number).collect(),
-        dates
-            .iter()
-            .filter_map(|d| Some(d.as_number()?.trunc()))
-            .collect(),
-    ))
+    Ok((kept_values, kept_dates))
 }
 
 /// Evaluate `XIRR`.
@@ -324,5 +334,30 @@ mod tests {
                 _ => panic!("{formula}: {got:?} want {want:?}"),
             }
         }
+    }
+
+    /// Excel's XNPV and XIRR pages: 'If any number in dates is not a valid
+    /// date, XNPV returns the #VALUE! error value' (the XIRR page says the
+    /// same). Day 0 to 2958465 (9999-12-31) are valid; a time of day is
+    /// dropped first. Roadmap E-XNPV-TEXT-IS-NUM-ERROR
+    #[test]
+    fn a_date_that_is_not_valid_is_value_error() {
+        let ctx = EvalContext::new();
+        for f in [
+            "XNPV(0,{1,2},{40000,2958466})",
+            "XNPV(0,{1,2},{40000,-1})",
+            "XIRR({-100,200},{40000,2958466})",
+            "XIRR({-100,200},{-1,40365})",
+        ] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.message.contains("#VALUE!")),
+                "{f}: {got:?}"
+            );
+        }
+        let last = eval_number("XNPV(0,{1,2},{40000,2958465.9})", &ctx);
+        assert!((last - 3.0).abs() < 1e-12, "{last}");
+        let first = eval_number("XNPV(0,{1,2},{0,40000})", &ctx);
+        assert!((first - 3.0).abs() < 1e-12, "{first}");
     }
 }

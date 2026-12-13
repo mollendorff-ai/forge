@@ -490,6 +490,14 @@ backlog:
     acceptance: "An in-process export test of an include with s: '=MC.Normal(1, 0.1)' and m: '=s * n' over n [1, 2], written first and seen to fail: the include's sheet holds s at plan 1, 1 with a note of the formula and a line in the list, and m cached 1, 2 (by hand); the same with an unrelated error in the main model gives m 1, 2, not 0"
     model: "Sonnet 5.5, medium: the export's plan, extended to an included table's columns"
 
+  - id: E-MODE-XNPV-TYPED-LOGICAL
+    title: "MODE(TRUE,1,1) typed, and a boolean inside an XNPV array constant: what Excel gives"
+    kind: "A wrong answer given in silence"
+    why: "Left open 2026-12-13 by the engine lane (E-MODE-TYPED-TEXT, E-XNPV-TEXT-IS-NUM-ERROR). Excel's MODE page says nothing about a typed TRUE (Forge gives 1, as SUM does; LibreOffice 26.2 gives 1), and neither XNPV page nor a measurement says what a boolean in an array constant of values or dates gives (Forge reads it as it reads the number, 1 or 0, in silence)"
+    how: "Ask the maintainer's Excel in validation/sweep/excel_asked.py: =MODE(TRUE,TRUE,2), =XNPV(0.1,{-1000,TRUE},{45000,45182}) and =XNPV(0.1,{-1000,600},{45000,TRUE}); then follow the measurement"
+    acceptance: "A test of each with the measured figure"
+    model: "Sonnet 5.5, low, once Excel has answered"
+
 done:
   - id: E-XNPV-TEXT-IS-NUM-ERROR
     title: "XNPV with text among its values or dates is #NUM!, as Excel gives, not a sum that skips or reads the text"
