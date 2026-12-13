@@ -277,20 +277,15 @@ impl ReverseRefs {
         written: &str,
         at: Option<(&str, u32)>,
     ) -> Option<(String, usize)> {
-        let letters = |text: &str| {
-            let letters = text.trim_start_matches('$');
-            (!letters.is_empty()
-                && letters.len() <= 3
-                && letters.chars().all(|c| c.is_ascii_uppercase()))
-            .then(|| letters.to_string())
-        };
-        let a = letters(first)?;
+        // Only the table's own column letters pass `covered` below, so what
+        // else these could be (`D:d`, `AAAA:AAAA`, `D:5`) is refused there
+        let a = first.trim_start_matches('$').to_string();
         let mut end = colon + 1;
         while end < chars.len() && (chars[end] == '$' || chars[end].is_ascii_alphabetic()) {
             end += 1;
         }
         let second: String = chars[colon + 1..end].iter().collect();
-        let b = letters(&second)?;
+        let b = second.trim_start_matches('$').to_string();
         // A cell (`D:D2`) or a name that goes on is not a whole column
         if chars
             .get(end)
@@ -560,6 +555,11 @@ mod tests {
         assert_eq!(
             enclosing_function("=1 + SUM(\"a(\", "),
             Some("SUM".to_string())
+        );
+        // Text that closes before the column: the function around it is SUM
+        assert_eq!(
+            expand("=SUM(IF(1, \"a\"), SalesTbl[revenue])", None),
+            "=SUM(IF(1, \"a\"), Sales!D2:D4)"
         );
     }
 
