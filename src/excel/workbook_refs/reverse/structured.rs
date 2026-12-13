@@ -543,6 +543,10 @@ mod tests {
         );
         // A column outside the table
         assert_eq!(expand("=SUM(Sales!E:E)", None), "=SUM(Sales!E:E)");
+        // A range with one end outside the table, either end
+        for formula in ["=SUM(Sales!D:E)", "=SUM(Sales!E:D)"] {
+            assert_eq!(expand(formula, None), formula);
+        }
     }
 
     #[test]

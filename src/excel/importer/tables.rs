@@ -402,7 +402,7 @@ mod tests {
         dir: &Path,
         layout: &Layout,
         summary: &[(&str, &str)],
-        more: impl Fn(&mut Workbook),
+        more: &dyn Fn(&mut Workbook),
     ) -> std::path::PathBuf {
         let path = dir.join("variant.xlsx");
         let mut workbook = Workbook::new();
@@ -485,7 +485,7 @@ mod tests {
                 ("total", "SUM(SalesTbl[revenue])"),
                 ("avg", "AVERAGE(SalesTbl[unit price])"),
             ],
-            |_| {},
+            &|_| {},
         );
         let (yaml, warnings) = imported(&xlsx);
         assert_eq!(warnings, Vec::<String>::new());
@@ -558,7 +558,7 @@ mod tests {
                 ("totals", "SalesTbl[[#Totals],[revenue]]"),
                 ("whole", "SUM(Sales!D:D)"),
             ],
-            |_| {},
+            &|_| {},
         );
         let (yaml, warnings) = imported(&xlsx);
         never_wrong(&yaml, &warnings, "total", 105.0);
@@ -585,7 +585,7 @@ mod tests {
             dir.path(),
             &layout,
             &[("total", "SUM(Orders[revenue])")],
-            |_| {},
+            &|_| {},
         );
         let (yaml, _) = imported(&xlsx);
         assert_eq!(
@@ -610,7 +610,7 @@ mod tests {
             dir.path(),
             &layout,
             &[("total", "SUM(Sales!D:D)")],
-            |workbook| {
+            &|workbook| {
                 let sales = workbook.worksheet_from_name("Sales").unwrap();
                 sales.write_number(9, 3, 999.0).unwrap();
             },
@@ -636,7 +636,7 @@ mod tests {
                 ("largest", "MAX(Sales!E2:E4)"),
                 ("smallest", "MIN(Sales!E2:E4)"),
             ],
-            |workbook| {
+            &|workbook| {
                 let sales = workbook.worksheet_from_name("Sales").unwrap();
                 sales.write_string(0, 4, "share").unwrap();
                 for row in 1..=3_u32 {
@@ -674,7 +674,7 @@ mod tests {
                 ("all", "SUM(SalesTbl[[#All],[revenue]])"),
                 ("two", "SUM(SalesTbl[[units]:[price]])"),
             ],
-            |_| {},
+            &|_| {},
         );
         let (yaml, warnings) = imported(&xlsx);
         never_wrong(&yaml, &warnings, "all", 105.0);
@@ -689,7 +689,7 @@ mod tests {
             dir.path(),
             &BASE,
             &[("profit", "SUM(SalesTbl[revenue])-SUM(CostsTbl[cost])")],
-            |workbook| {
+            &|workbook| {
                 let costs = workbook.add_worksheet().set_name("Costs").unwrap();
                 costs.write_string(0, 0, "item").unwrap();
                 costs.write_string(0, 1, "cost").unwrap();
@@ -726,7 +726,7 @@ mod tests {
             dir.path(),
             &layout,
             &[("total", "SUM(SalesTbl[revenue])")],
-            |workbook| {
+            &|workbook| {
                 let sales = workbook.worksheet_from_name("Sales").unwrap();
                 sales.write_string(0, 0, "Sales 2026").unwrap();
             },
