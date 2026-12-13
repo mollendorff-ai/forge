@@ -587,6 +587,8 @@ mod config_tests {
                 .and_then(|config| config.validate())
         };
         assert_eq!(read(""), Ok(()));
+        // A count that is no count is refused when read
+        assert!(read("monte_carlo_iterations: -1\n").is_err());
         for n in [1, 10_000, 100_000_000] {
             let message = read(&format!("monte_carlo_iterations: {n}\n")).unwrap_err();
             assert!(

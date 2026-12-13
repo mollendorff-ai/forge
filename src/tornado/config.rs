@@ -231,6 +231,8 @@ mod tests {
         };
         assert_eq!(read(""), Ok(()));
         assert_eq!(read("steps: 2\n"), Ok(()));
+        // A count that is no count is refused when read
+        assert!(read("steps: -1\n").is_err());
         for steps in [0, 1, 3, 5, 10, 100_000_000] {
             let message = read(&format!("steps: {steps}\n")).unwrap_err();
             assert!(

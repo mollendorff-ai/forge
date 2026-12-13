@@ -174,6 +174,28 @@ impl BlackScholes {
 mod black_scholes_tests {
     use super::*;
 
+    /// With no time left (or no volatility) d1 and d2 are 0 / 0: each option
+    /// is its payoff now, by hand. A call on 100 struck at 90 is 10, at 110
+    /// 0; a put on 100 struck at 110 is 10, at 90 0. With no volatility and a
+    /// year left, the payoff on the forward: a put on 100 struck at 110, r 5%,
+    /// q 8%, is 110 e^(-0.05) - 100 e^(-0.08) = 12.323602 (by hand)
+    #[test]
+    fn with_no_spread_of_outcomes_each_option_is_its_payoff_on_the_forward() {
+        let now = |strike| BlackScholes::new(100.0, strike, 0.05, 0.3, 0.0);
+        assert!((now(90.0).call_price() - 10.0).abs() < 1e-12);
+        assert!(now(110.0).call_price().abs() < 1e-12);
+        assert!((now(110.0).put_price() - 10.0).abs() < 1e-12);
+        assert!(now(90.0).put_price().abs() < 1e-12);
+        let still = BlackScholes::new(100.0, 110.0, 0.05, 0.0, 1.0).with_dividend_yield(0.08);
+        let want = 110.0f64.mul_add((-0.05_f64).exp(), -(100.0 * (-0.08_f64).exp()));
+        assert!(
+            (still.put_price() - want).abs() < 1e-12,
+            "{}",
+            still.put_price()
+        );
+        assert!((want - 12.323_602).abs() < 1e-6, "{want}");
+    }
+
     /// Theta and rho of a call against mpmath at 40 digits, where they equal
     /// the derivatives of the price in time and in the rate: S = K = 100,
     /// r = 5%, volatility 20%, one year, a 2% dividend yield

@@ -708,8 +708,7 @@ mod engine_tests {
         ];
         for (option, field) in cases {
             for method in ["black_scholes", "binomial"] {
-                let refused = analyzed(&atm(method, option)).map(|r| r.options["x"].value);
-                let message = refused.err().unwrap_or_default();
+                let message = analyzed(&atm(method, option)).err().unwrap_or_default();
                 assert!(
                     message.contains("'x'") && message.contains(field),
                     "{method} {option}: {message}"
@@ -726,7 +725,6 @@ mod engine_tests {
             "{type: defer, name: same, max_deferral: 1, exercise_cost: 100}, \
              {type: abandon, name: same, salvage_value: 100}",
         ))
-        .map(|r| r.options.len())
         .err()
         .unwrap_or_default();
         assert!(message.contains("'same'"), "{message}");
@@ -819,10 +817,7 @@ mod engine_tests {
             let yaml = format!(
                 "method: {method}\nbinomial_steps: {steps}\nunderlying: {underlying}\noptions: [{option}]\n"
             );
-            let config: RealOptionsConfig =
-                yaml_serde::from_str(&yaml).map_err(|e| e.to_string())?;
-            let engine = RealOptionsEngine::new(config)?;
-            Ok(engine.analyze().options.values().map(|o| o.value).sum())
+            analyzed(&yaml).map(|result| result.options.values().map(|o| o.value).sum())
         }
 
         const VALUES: &[Case] = &[
@@ -961,16 +956,19 @@ mod engine_tests {
 
         #[test]
         fn each_value_is_the_figure_found_outside_forge() {
-            let mut wrong = Vec::new();
-            for &(name, method, steps, underlying, option, want, tol, relative) in VALUES {
-                let got = run(method, steps, underlying, option).unwrap_or(f64::NAN);
-                let bound = if relative { tol * want.abs() } else { tol };
-                let close = (got - want).abs() <= bound;
-                if !close {
-                    wrong.push(format!("{name}: {got}, want {want}"));
-                }
-            }
-            assert_eq!(wrong, Vec::<String>::new());
+            // Each case's name and whether it is within its tolerance
+            let checked: Vec<(&str, bool)> = VALUES
+                .iter()
+                .map(
+                    |&(name, method, steps, underlying, option, want, tol, relative)| {
+                        let got = run(method, steps, underlying, option).unwrap_or(f64::NAN);
+                        let bound = if relative { tol * want.abs() } else { tol };
+                        (name, (got - want).abs() <= bound)
+                    },
+                )
+                .collect();
+            let all: Vec<(&str, bool)> = VALUES.iter().map(|case| (case.0, true)).collect();
+            assert_eq!(checked, all);
         }
 
         /// Each refusal and the field its message must name, by any method
