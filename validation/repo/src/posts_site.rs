@@ -122,7 +122,12 @@ mod tests {
         let site = dir.path().join("site");
         let names: Vec<String> = std::fs::read_dir(root().join("docs/posts"))
             .expect("the posts folder")
-            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .map(|e| {
+                e.expect("a directory entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
             .collect();
         let posts = pages(&names);
         assert!(posts.len() >= 9, "the posts are {posts:?}");
