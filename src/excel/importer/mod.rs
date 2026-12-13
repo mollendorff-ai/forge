@@ -6,10 +6,11 @@
 //! back as `table.column` and `group.scalar`. A formula that cannot be
 //! expressed in Forge is imported as its value, with a warning.
 
-use super::workbook_refs::{Context, ReverseRefs, SheetKind, WorkbookRefs};
+use super::workbook_refs::{Context, ExcelTable, ReverseRefs, SheetKind, WorkbookRefs};
 use crate::error::{ForgeError, ForgeResult};
 use crate::types::ParsedModel;
 use calamine::{open_workbook, Data, Reader, Xlsx};
+use std::collections::HashMap;
 use std::io::{Cursor, Read, Seek};
 use std::path::Path;
 
@@ -20,6 +21,7 @@ mod runs;
 mod scalars;
 mod sheet;
 mod table;
+mod tables;
 
 use sheet::{cells_of, date_of, Cells, Sheet};
 
@@ -42,6 +44,13 @@ impl Names {
             .unwrap_or(&self.main)
     }
 }
+
+/// What a workbook holds: its sheets, its names and its Excel tables
+type Opened = (
+    Vec<Sheet>,
+    Vec<(String, String)>,
+    HashMap<String, ExcelTable>,
+);
 
 /// Excel importer for converting .xlsx files to Forge models
 pub struct ExcelImporter {
@@ -87,7 +96,7 @@ impl ExcelImporter {
     pub fn import_with_warnings(&self) -> ForgeResult<(ParsedModel, Vec<String>)> {
         let fail =
             |e: calamine::XlsxError| ForgeError::IO(format!("Failed to open Excel file: {e}"));
-        let (mut sheets, defined) = match &self.source {
+        let (mut sheets, defined, tables) = match &self.source {
             Source::Path(path) => Self::sheets(open_workbook(path).map_err(fail)?),
             Source::Bytes(bytes) => {
                 Self::sheets(Xlsx::new(Cursor::new(bytes.as_slice())).map_err(fail)?)
@@ -102,11 +111,13 @@ impl ExcelImporter {
             .collect();
         let reader = ReverseRefs {
             names: workbook_names.clone(),
+            tables: tables.clone(),
             ..ReverseRefs::default()
         };
         cells_read::mark(&mut sheets, &reader);
         let mut refs = Self::layout(&sheets);
         refs.names = workbook_names;
+        refs.tables = tables;
         let names = Self::names(&sheets, &refs);
         let read = (&refs, &names);
         let namespaces = Self::namespaces(&sheets);
@@ -138,7 +149,8 @@ impl ExcelImporter {
     }
 
     /// Every worksheet with something in it, and the workbook's names.
-    fn sheets<R: Read + Seek>(mut workbook: Xlsx<R>) -> (Vec<Sheet>, Vec<(String, String)>) {
+    fn sheets<R: Read + Seek>(mut workbook: Xlsx<R>) -> Opened {
+        let tables = tables::read(&mut workbook);
         let mut sheets = Vec::new();
         for name in workbook.sheet_names() {
             // A sheet that cannot be read is skipped, as an empty one is
@@ -154,7 +166,7 @@ impl ExcelImporter {
             let sheet = Sheet::new(name, values, formulas, styles);
             sheets.push(layout::tidy(sheet, &merged));
         }
-        (sheets, workbook.defined_names().to_vec())
+        (sheets, workbook.defined_names().to_vec(), tables)
     }
 
     /// The cells of a table's column, below the header.

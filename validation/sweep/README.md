@@ -52,6 +52,9 @@ FORGE=../../target/release/forge python3 -I native.py  # 124 cases of Forge's ow
 FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I simulate.py # 383 checks of forge simulate's figures (statistics, percentiles, thresholds, expected shortfall, drivers, the decision, --seek), exactly against R on the run's own draws (needs r-cran-jsonlite and r-cran-mgcv)
 FORGE=../../target/release/forge python3 -I trees.py   # 267 checks of forge decision-tree (trees solved by hand, --vary's switches by algebra) and forge bayesian (networks enumerated exactly in fractions)
+FORGE=../../target/release/forge python3 -I realopt.py   # 952 checks of forge real-options: each kind by black_scholes against Merton's formula and QuantLib, by binomial and monte_carlo against a textbook tree of the same steps, at the edges (needs QuantLib: pip install QuantLib)
+FORGE=../../target/release/forge python3 -I boot.py      # 937 checks of forge bootstrap on samples small enough to enumerate every resample: each figure exactly on the run's own resamples, the intervals as boot.ci defines them, the resamples against the exact distribution
+FORGE=../../target/release/forge python3 -I oneway.py    # 2,204 checks of forge tornado and forge sensitivity against hand figures (linear, an interaction, a table column, --plan, ranges as R's seq())
 FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
 FORGE=../../target/release/forge python3 -I excel_asked.py  # 55 cases only Excel could judge, against the maintainer's Excel (answered 2026-12-09 and 2026-12-12)
 python3 -I summarize.py work/dates_result.json         # counts by function

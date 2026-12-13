@@ -18,6 +18,7 @@ pub fn eval_choose(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
     let Some(at) = index.to_usize().filter(|&at| (1..args.len()).contains(&at)) else {
         return Err(EvalError::new(format!("CHOOSE index {index} out of range")));
     };
+    crate::core::array_calculator::evaluator::typed::record_given(args, Some(at));
     evaluate(&args[at], ctx)
 }
 

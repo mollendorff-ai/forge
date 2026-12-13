@@ -14,8 +14,10 @@ use crate::core::array_calculator::evaluator::{
 /// it waits for Excel's answer, `validation/sweep/excel_asked.py`, logical
 /// rows 32 to 38).
 fn logical_values(arg: &Expr, ctx: &EvalContext) -> Result<Vec<bool>, EvalError> {
+    // Evaluated first: which argument a call hands on is known once it ran
+    let evaluated = evaluate(arg, ctx)?;
     let typed = is_typed(arg, ctx);
-    Ok(match evaluate(arg, ctx)? {
+    Ok(match evaluated {
         Value::Array(items) => items.iter().filter_map(reading).collect(),
         value if typed => vec![value.is_truthy()],
         value => reading(&value).into_iter().collect(),
@@ -111,6 +113,26 @@ mod tests {
     use super::super::super::tests::eval;
     use super::*;
     use crate::core::array_calculator::evaluator::tests::array_ctx;
+
+    // A text handed on by IF is typed in when it is the branch's own text
+    // (FALSE here) and a reference to a cell holding text when it is the
+    // cell: left out (Excel's AND page). The branch is read once, in the call.
+    #[test]
+    fn a_chosen_text_is_typed_or_a_reference_by_its_branch() {
+        use super::super::super::tests::table;
+        let ctx = table(&[("s", vec![Value::Text("x".to_string())])]);
+        for (formula, expected) in [
+            ("AND(IF(1=1, \"x\", INDEX(t.s, 1)))", false),
+            ("AND(TRUE, IF(1=2, \"x\", INDEX(t.s, 1)))", true),
+            ("OR(IF(CHOOSE(1, TRUE, FALSE), \"x\", 1))", false),
+        ] {
+            assert_eq!(
+                eval(formula, &ctx),
+                Ok(Value::Boolean(expected)),
+                "{formula}"
+            );
+        }
+    }
 
     #[test]
     fn test_logical() {

@@ -63,7 +63,14 @@ pub fn try_evaluate(
 
                 let value = evaluate(value_expr, &new_ctx)?;
                 let typed = super::typed::is_typed(value_expr, &new_ctx);
-                new_ctx.bind(name, value, typed);
+                // A name bound to a reference names what that does, for
+                // ISFORMULA, read before the name is bound
+                let holds =
+                    !typed && super::info::holds_formula(value_expr, &new_ctx) == Some(true);
+                new_ctx.bind(name.clone(), value, typed);
+                if !typed {
+                    new_ctx.typed_names.names_formula(&name, holds);
+                }
             }
 
             evaluate(&args[args.len() - 1], &new_ctx)?
@@ -83,12 +90,14 @@ pub fn try_evaluate(
             while i + 1 < remaining.len() {
                 let check_val = evaluate(&remaining[i], ctx)?;
                 if values_equal(&expr_val, &check_val) {
+                    super::typed::record_given(args, Some(i + 2));
                     return Ok(Some(evaluate(&remaining[i + 1], ctx)?));
                 }
                 i += 2;
             }
 
             if remaining.len() % 2 == 1 {
+                super::typed::record_given(args, Some(args.len() - 1));
                 evaluate(&remaining[remaining.len() - 1], ctx)?
             } else {
                 return Err(EvalError::new("#N/A: SWITCH: no match found"));
