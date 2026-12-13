@@ -90,6 +90,13 @@ backlog:
     how: "Name it in the paragraph on _forge_version and in the empty cell's section: null among text is an empty cell from 5.7.0 (ISBLANK TRUE, COUNTA does not count it, & reads it as \"\"); a column of dates or of logical values still refuses null"
     acceptance: "The two places say it; validation/repo passes"
 done:
+  - id: M-BUILD-METRICS
+    title: "Forge keeps numbers about how it is built: a script that measures them from the repository, and a page that prints them"
+    why: "Asked 2026-12-13 by the maintainer, through the forge channel's coordinator: for a case study with lessons learned, some numbers are in the posts, the others are the metrics of the git history, the changelogs and the roadmaps"
+    how: "scripts/metrics.py (stdlib only, no network, no clock: the same commit gives the same text), tested in validation/repo/src/metrics.rs on a made-up repository counted by hand; docs/METRICS.md prints the figures with their commit and says how each is counted"
+    acceptance: "Only measured figures; what the repository cannot show is listed as not measured yet; the limits are stated; CI run counts stay out until the release lane has checked them"
+    model: "Sonnet 5.5, medium: a script, its tests and a page"
+    built: "2026-12-13. scripts/metrics.py and docs/METRICS.md: merged pull requests per week and lane, roadmap items per lane, wrong answers filed and fixed, oracle files, releases. Not measured yet: weekly cost and token use, CI run counts. Left: a later session re-measures the page at a newer commit; the figures of cases (not files) per oracle are a next step."
   - id: M-CONCATENATE-NOT-CONCAT
     title: "The function catalog stops calling CONCATENATE an alias for CONCAT"
     why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY): CONCATENATE is a function of one value in Excel, so given an array it gives one text per item (CONCATENATE({\"a\";\"c\"}, \"x\") is ax, cx), where CONCAT joins every item into one text; Forge now does both as Excel does. src/functions/definitions.rs still describes CONCATENATE as \"Alias for CONCAT\", and docs/FUNCTIONS.md, generated from it, says the same"
