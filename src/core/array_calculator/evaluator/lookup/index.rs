@@ -12,7 +12,8 @@ use num_traits::ToPrimitive;
 /// two-dimensional values (ADR-064): a row constant (`{1,2,3}`) is one row,
 /// indexed by `col_num` when it is given and by the one number when it is
 /// not, as Microsoft's INDEX page says for an array of one row; anything
-/// else is one column. A row or column past the array is #REF!, as in Excel
+/// else is one column. A row or column of 0 is the whole row or column, and a
+/// row or column past the array is #REF!, as in Excel
 pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("INDEX", args, 2, 3)?;
 
@@ -284,7 +285,9 @@ mod tests {
         let calculator = ArrayCalculator::new(model);
         // A row of 0 is the whole column, which a scalar cannot hold
         let result = calculator.calculate_all();
-        assert!(result.is_err());
+        assert!(result
+            .err()
+            .is_some_and(|e| e.to_string().contains("has 2 values")));
     }
 
     #[test]
@@ -524,8 +527,7 @@ mod tests {
                 ("2", Some("#VALUE!: INDEX: col_num must be a number")),
             ],
         );
-        // -0.5 is cut to 0, not negative
-        // -0.5 is cut to 0: the whole column
+        // -0.5 is cut to 0, not negative: the whole column
         h::is_exactly_in("SUM(INDEX(t.v, -0.5))", &ctx, 60.0);
         // A row that is not a constant written in the call is read as a
         // column (E-ROW-AND-COLUMN-SHAPE), and the message says so
