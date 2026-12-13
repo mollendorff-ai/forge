@@ -71,3 +71,62 @@ assumptions:
     value: 181272
     formula: =SUMPRODUCT(N(d.w))
     expected: 181272
+  # ISNUMBER, ISTEXT and TYPE of a date (E-DATE-TYPE-AND-ISNUMBER): a date
+  # is a number, as the maintainer's Excel for iPhone gives it (2026-12-13):
+  # ISNUMBER(DATE(2024,1,15)) TRUE, ISTEXT FALSE, TYPE 1. forge export
+  # writes each over the date cell
+  test_info_isnumber_of_a_date_column:
+    # four dates, each a number
+    value: 4
+    formula: =SUMPRODUCT(--ISNUMBER(d.w))
+    expected: 4
+  test_info_istext_of_a_date_column:
+    # four dates, none text
+    value: 0
+    formula: =SUMPRODUCT(--ISTEXT(d.w))
+    expected: 0
+  test_info_isnumber_of_a_date_cell:
+    # 2024-01-15, a number
+    value: 1
+    formula: =IF(ISNUMBER(INDEX(d.w, 1)), 1, 0)
+    expected: 1
+  test_info_type_of_a_date_cell:
+    # 1, a number
+    value: 1
+    formula: =TYPE(INDEX(d.w, 2))
+    expected: 1
+    libreoffice: "Gnumeric 1.12 gives 16 for TYPE of any INDEX"
+  test_info_n_of_typed_date_text:
+    # text typed in the formula is text, a date's shape or not: Excel's N
+    # page gives 0 for text, and forge export keeps it text
+    value: 0
+    formula: =N("2024-01-15")
+    expected: 0
+    libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
+  # ISNONTEXT: TRUE for anything that is not text (Excel's ISNONTEXT page),
+  # a date and an empty cell included, each value of a column read
+  test_info_isnontext_of_texts:
+    # four texts
+    value: 0
+    formula: =SUMPRODUCT(--ISNONTEXT(d.t))
+    expected: 0
+  test_info_isnontext_of_numbers:
+    # four numbers
+    value: 4
+    formula: =SUMPRODUCT(--ISNONTEXT(d.n))
+    expected: 4
+  test_info_isnontext_of_a_column_with_an_empty_cell:
+    # 1, an empty cell, 3 and 4: none text
+    value: 4
+    formula: =SUMPRODUCT(--ISNONTEXT(d.e))
+    expected: 4
+  test_info_isnontext_of_dates:
+    # four dates, each a number
+    value: 4
+    formula: =SUMPRODUCT(--ISNONTEXT(d.w))
+    expected: 4
+  test_info_isnontext_of_a_text_cell:
+    # b is text
+    value: 0
+    formula: =IF(ISNONTEXT(INDEX(d.t, 1)), 1, 0)
+    expected: 0

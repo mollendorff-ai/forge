@@ -31,6 +31,7 @@ fn takes_an_error(name: &str) -> bool {
             | "ISNA"
             | "ISNUMBER"
             | "ISTEXT"
+            | "ISNONTEXT"
             | "ISLOGICAL"
             | "ISREF"
             | "ISFORMULA"

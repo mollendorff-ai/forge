@@ -266,16 +266,22 @@ assumptions:
   # ISFORMULA - Is formula
   # ═══════════════════════════════════════════════════════════════════════════
   test_isformula_number:
+    # Excel refuses ISFORMULA of a value written in the formula (the
+    # maintainer's Excel for iPhone, 2026-12-13: "There's a problem with this
+    # formula"); Forge refuses it with #VALUE!, and Gnumeric 1.12 gives
+    # #VALUE!. It was 0, Forge's own answer
     value: null
-    formula: "=IF(ISFORMULA(42), 1, 0)"
-    expected: 0
-    libreoffice: "ISFORMULA needs a cell reference; Gnumeric returns #VALUE! for a literal"
+    formula: "=IFERROR(IF(ISFORMULA(42), 1, 0), -1)"
+    expected: -1
 
   test_isformula_text:
+    # Excel refuses ISFORMULA of a value written in the formula (the
+    # maintainer's Excel for iPhone, 2026-12-13: "There's a problem with this
+    # formula"); Forge refuses it with #VALUE!, and Gnumeric 1.12 gives
+    # #VALUE!. It was 0, Forge's own answer
     value: null
-    formula: "=IF(ISFORMULA(\"test\"), 1, 0)"
-    expected: 0
-    libreoffice: "ISFORMULA needs a cell reference; Gnumeric returns #VALUE! for a literal"
+    formula: "=IFERROR(IF(ISFORMULA(\"test\"), 1, 0), -1)"
+    expected: -1
 
   test_isformula_calculation:
     value: null

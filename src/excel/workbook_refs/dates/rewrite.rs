@@ -7,7 +7,7 @@ use super::excel_date;
 use super::forms::{as_number, as_text, binary, call, is_before_march_1900};
 use super::kinds::{
     join, passed_on, switch_results, Kind, Read, ANY_VALUES, CONDITIONS_OF, CRITERIA, GIVE_A_DATE,
-    GIVE_TEXT, READ_CONDITIONS, READ_NUMBERS,
+    GIVE_TEXT, READ_CONDITIONS, READ_DATES, READ_NUMBERS,
 };
 use crate::core::array_calculator::parser::{Expr, Reference};
 use crate::core::array_calculator::whole_column::is_whole_column;
@@ -544,9 +544,9 @@ impl Dates<'_> {
             _ if CRITERIA.iter().any(|(n, _)| *n == upper) => {
                 written = self.write_criteria(upper, args, whole)?;
             },
-            _ if READ_CONDITIONS.contains(&upper) => {
+            _ if READ_CONDITIONS.contains(&upper) || READ_DATES.contains(&upper) => {
                 for (i, arg) in args.iter().enumerate() {
-                    let read = self.condition_read(arg);
+                    let read = self.read_of(upper, arg);
                     written.push(self.write(arg, read, whole_arg(i))?);
                 }
             },
@@ -611,6 +611,17 @@ impl Dates<'_> {
     /// How a condition is written: a value that may be a date, or text that
     /// may hold one, as its day number, as Forge reads it; anything else as
     /// before, so text the formula makes is not taken for a number
+    /// How `upper`, one of `READ_CONDITIONS` or `READ_DATES`, reads `arg`: a
+    /// date as its day number, and a date typed in the formula as text to
+    /// N and the IS functions, as in Excel (`N("2024-01-15")` is 0)
+    fn read_of(&self, upper: &str, arg: &Expr) -> Read {
+        if READ_DATES.contains(&upper) && self.kind(arg) == Kind::Written {
+            Read::Text
+        } else {
+            self.condition_read(arg)
+        }
+    }
+
     fn condition_read(&self, arg: &Expr) -> Read {
         if self.kind(arg).may_be_read_as_a_date() || self.may_be_a_date(arg) {
             Read::Number
@@ -1181,6 +1192,32 @@ mod tests {
                 .map(|t| t.formula),
             Ok("=IF(AND('t'!$A$2:$A$5), 1, 0)".to_string())
         );
+    }
+
+    /// N, ISNUMBER, ISTEXT, ISNONTEXT and TYPE read a date as the number it
+    /// is in Excel and a date typed in the formula as text, in Forge as in
+    /// the workbook (the maintainer's Excel, 2026-12-13: ISNUMBER of a date
+    /// TRUE, TYPE 1; Excel's N page: N("2024-01-15") 0). Gnumeric 1.12
+    /// recalculates the same (`information_of_an_array.yaml`)
+    #[test]
+    fn a_date_is_a_number_to_n_and_the_is_functions_and_typed_text_is_text() {
+        for (formula, excel) in [
+            ("=N(d)", "=N(A2)"),
+            ("=IF(ISTEXT(d), 1, 0)", "=IF(ISTEXT(A2), 1, 0)"),
+            ("=TYPE(d)", "=TYPE(A2)"),
+            ("=N(\"2024-01-15\")", "=N(\"2024-01-15\")"),
+            ("=TYPE(\"2024-01-15\")", "=TYPE(\"2024-01-15\")"),
+            ("=N(v)", "=N(C2)"),
+            ("=IF(ISNONTEXT(name), 1, 0)", "=IF(ISNONTEXT(D2), 1, 0)"),
+        ] {
+            assert_eq!(
+                export(formula, Holds::Numbers),
+                Ok(excel.to_string()),
+                "{formula}"
+            );
+        }
+        // a column of dates and other text is read as Forge reads it: refused
+        assert!(export("=N(m)", Holds::Numbers).is_err());
     }
 
     /// DATE of a day before 1900-03-01 is a number in Forge, as in Excel

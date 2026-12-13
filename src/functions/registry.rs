@@ -128,7 +128,7 @@ mod tests {
 
             #[test]
             fn test_function_count() {
-                assert_eq!(count_all(), 205, "Registry should have 205 functions");
+                assert_eq!(count_all(), 206, "Registry should have 206 functions");
             }
 
             #[test]
@@ -147,7 +147,7 @@ mod tests {
                 let array_only = count_array_only();
                 assert_eq!(
                     scalar + array_only,
-                    205,
+                    206,
                     "Scalar + array-only should equal total"
                 );
                 // 24 array-only functions:

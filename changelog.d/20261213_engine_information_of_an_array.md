@@ -17,6 +17,19 @@
   the condition a second time, so half the time it answered for the
   other cell.
   <!-- test: a_let_name_bound_to_a_volatile_choice_is_the_reference_it_holds -->
+- **A date is a number to ISNUMBER, ISTEXT and TYPE, as in Excel.**
+  `ISNUMBER(DATE(2024,1,15))` is TRUE, `ISTEXT` FALSE and `TYPE` 1, as the
+  maintainer's Excel gives them, and the same for a date input and a date
+  column's cell; they were FALSE, TRUE and 2. `forge export` writes each
+  over the date cell. Text typed in the formula, or made by `&` or a text
+  function, is still text (`ISTEXT(DATE(2024,1,15) & "")` is TRUE).
+  <!-- test: isnumber_istext_and_type_of_a_date_are_the_maintainers_excel -->
+- **ISFORMULA of a value written in the formula is refused.** Excel refuses
+  `=ISFORMULA(5)` as a formula (the maintainer's Excel for iPhone): it needs
+  a reference. Forge gave FALSE; it now stops with `#VALUE!: ISFORMULA
+  needs a reference`. A name, a cell or a LET name bound to one work as
+  before.
+  <!-- test: test_isformula -->
 
 ### Added
 
@@ -26,3 +39,6 @@
   calculate` and `forge validate` now warn that `nothing_here` names
   nothing, so a misspelt name under `IFERROR(..., 0)` is no longer a silent
   0. calculate's JSON gives the warnings in `warnings`.
+- **ISNONTEXT**, TRUE for anything that is not text: a number, a date, a
+  logical value, an empty cell or an error, as Excel's ISNONTEXT page says.
+  It reads each value of an array, as ISTEXT does. Forge has 206 functions.

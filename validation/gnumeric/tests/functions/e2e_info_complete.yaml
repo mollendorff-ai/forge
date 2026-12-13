@@ -135,15 +135,21 @@ assumptions:
   # ISFORMULA - Formula check (context-dependent)
   # ═══════════════════════════════════════════════════════════════════════════
   isformula_value:
+    # Excel refuses ISFORMULA of a value written in the formula (the
+    # maintainer's Excel for iPhone, 2026-12-13: "There's a problem with this
+    # formula"); Forge refuses it with #VALUE!, and Gnumeric 1.12 gives
+    # #VALUE!. It was 0, Forge's own answer
     value: null
-    formula: "=IF(ISFORMULA(42), 1, 0)"    # Expected: 0 (literal value)
-    expected: 0
-    libreoffice: "ISFORMULA needs a cell reference; Gnumeric returns #VALUE! for a literal"
+    formula: "=IFERROR(IF(ISFORMULA(42), 1, 0), -1)"
+    expected: -1
   isformula_text:
+    # Excel refuses ISFORMULA of a value written in the formula (the
+    # maintainer's Excel for iPhone, 2026-12-13: "There's a problem with this
+    # formula"); Forge refuses it with #VALUE!, and Gnumeric 1.12 gives
+    # #VALUE!. It was 0, Forge's own answer
     value: null
-    formula: "=IF(ISFORMULA(\"test\"), 1, 0)"  # Expected: 0 (text value)
-    expected: 0
-    libreoffice: "ISFORMULA needs a cell reference; Gnumeric returns #VALUE! for a literal"
+    formula: "=IFERROR(IF(ISFORMULA(\"test\"), 1, 0), -1)"
+    expected: -1
   # Note: Testing ISFORMULA(A1) requires checking if cell A1 contains a formula, which is context-dependent
 
   # ═══════════════════════════════════════════════════════════════════════════

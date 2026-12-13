@@ -61,7 +61,7 @@ pub(super) const GIVE_TEXT: [&str; 13] = [
 /// Functions that read every argument as a number, a date as its day number,
 /// in Forge as in Excel. Each is checked on a date column in both engines of
 /// forge-e2e-gnumeric (`edge_real_dates.yaml`).
-pub(super) const READ_NUMBERS: [&str; 55] = [
+pub(super) const READ_NUMBERS: [&str; 54] = [
     "ACCRINT",
     "PRICEDISC",
     "YIELDDISC",
@@ -116,8 +116,13 @@ pub(super) const READ_NUMBERS: [&str; 55] = [
     "COUNT",
     "MEDIAN",
     "ABS",
-    "N",
 ];
+
+/// Functions that read a date as the number it is in Excel, and text typed
+/// in the formula as text, in Forge as in Excel: `N(d)` is the day number,
+/// `N("2024-01-15")` 0, `ISNUMBER(d)` TRUE (the maintainer's Excel,
+/// 2026-12-13; E-DATE-TYPE-AND-ISNUMBER).
+pub(super) const READ_DATES: [&str; 5] = ["N", "ISNUMBER", "ISTEXT", "ISNONTEXT", "TYPE"];
 
 /// Functions that read every argument as a condition, a date as its day
 /// number, which is TRUE, in Forge as in Excel (ADR-054's addendum of

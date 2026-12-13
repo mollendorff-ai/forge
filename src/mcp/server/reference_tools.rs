@@ -28,7 +28,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_functions",
-        description = "List the 205 Excel-compatible functions, by category, with syntax."
+        description = "List the 206 Excel-compatible functions, by category, with syntax."
     )]
     pub(super) fn functions(Parameters(_req): Parameters<FunctionsRequest>) -> String {
         to_json(&functions_core())
@@ -152,7 +152,7 @@ mod tests {
             parsed.get("edition").is_none(),
             "there is no enterprise edition"
         );
-        assert_eq!(parsed["total"].as_u64().unwrap(), 205);
+        assert_eq!(parsed["total"].as_u64().unwrap(), 206);
     }
 
     #[test]
@@ -278,7 +278,7 @@ mod tests {
             .flat_map(|c| c["functions"].as_array().unwrap())
             .map(|f| f["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names.len(), 205);
+        assert_eq!(names.len(), 206);
         let plan = example("bagel", "bagel.yaml");
         for function in ["SUM", "MIN", "NPV"] {
             assert!(names.contains(&function), "{function}");

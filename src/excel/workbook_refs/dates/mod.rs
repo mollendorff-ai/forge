@@ -344,10 +344,8 @@ mod tests {
         assert_eq!(row("=LEFT(d, 4)"), format!("=LEFT({A2_TEXT}, 4)"));
         assert_eq!(row("=LEN(d)"), format!("=LEN({A2_TEXT})"));
         assert_eq!(row("=name & \"-\" & d"), format!("=D2 & \"-\" & {A2_TEXT}"));
-        assert_eq!(
-            row("=IF(ISNUMBER(d), 1, 0)"),
-            format!("=IF(ISNUMBER({A2_TEXT}), 1, 0)")
-        );
+        // A date is a number to ISNUMBER (the maintainer's Excel, 2026-12-13)
+        assert_eq!(row("=IF(ISNUMBER(d), 1, 0)"), "=IF(ISNUMBER(A2), 1, 0)");
         // A date function gives a day number in Excel: its text is written too
         assert_eq!(
             row("=LEFT(EDATE(d, 1), 4)"),

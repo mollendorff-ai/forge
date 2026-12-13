@@ -230,10 +230,13 @@ assumptions:
     value: null
     formula: '=IF(INDEX(due.shown, 1) = "Jan 31, 2026", 1, 0)'
     expected: 1
-  test_a_date_is_text_to_istext:
+  test_a_date_is_no_text_to_istext:
+    # A date is a number: ISTEXT of a date is FALSE in the maintainer's
+    # Excel for iPhone, 2026-12-13 (E-DATE-TYPE-AND-ISNUMBER), and in
+    # Gnumeric 1.12; it was 4, Forge's own answer
     value: null
     formula: '=SUM(due.is_text)'
-    expected: 4
+    expected: 0
   test_period_month_end_last:
     value: null
     formula: '=INDEX(plan.month_end, 4) + 0'

@@ -37,7 +37,7 @@ pub(super) fn of_one_value(name: &str) -> bool {
             | "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH"
             | "TANH" | "RADIANS" | "DEGREES"
             // Information (info.rs): what each value is (E-INFORMATION-OF-AN-ARRAY)
-            | "ISNUMBER" | "ISTEXT" | "ISLOGICAL" | "ISBLANK" | "N"
+            | "ISNUMBER" | "ISTEXT" | "ISNONTEXT" | "ISLOGICAL" | "ISBLANK" | "N"
     )
 }
 

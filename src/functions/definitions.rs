@@ -1,13 +1,13 @@
 //! Function definitions - THE SINGLE SOURCE OF TRUTH
 //!
-//! This file contains all 205 function definitions.
+//! This file contains all 206 function definitions.
 //! Separated from registry.rs to keep files under 1500 lines.
 
 use super::{Category, FunctionDef};
 
 /// All supported functions - THE SINGLE SOURCE OF TRUTH
 ///
-/// Total: 205 functions (includes aliases)
+/// Total: 206 functions (includes aliases)
 pub static FUNCTIONS: &[FunctionDef] = &[
     // ══════════════════════════════════════════════════════════════════════════
     // MATH (21 total)
@@ -1213,6 +1213,13 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         category: Category::Information,
         description: "Is text",
         syntax: "=ISTEXT(value)",
+        scalar: true,
+    },
+    FunctionDef {
+        name: "ISNONTEXT",
+        category: Category::Information,
+        description: "Is not text: a number, a date, a logical value, an empty cell or an error",
+        syntax: "=ISNONTEXT(value)",
         scalar: true,
     },
     FunctionDef {
