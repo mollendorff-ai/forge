@@ -1149,9 +1149,13 @@ YAML CONFIGURATION:
 An MC.* input can also be in an included file (read as @costs.flour).
 
 OUTPUT:
-  - Statistics: mean, median, std dev, min, max
-  - Percentiles: P5, P10, P25, P50, P75, P90, P95 and those asked for
-  - Probabilities: P(NPV > 0), P(NPV > 250000)
+  - Statistics: mean, median, std dev, min, max. The std dev is the sample's
+    (n - 1: Excel's STDEV.S, R's sd()); one draw has none
+  - Percentiles: P5, P10, P25, P50, P75, P90, P95 and those asked for, whole
+    numbers. They interpolate between the sorted draws (Excel's PERCENTILE.INC,
+    R's quantile type 7); P0 is the minimum and P100 the maximum
+  - Probabilities: P(NPV > 0), P(NPV > 250000): the share of draws that meet
+    the threshold, strict or not as written
   - Drivers: the sampled inputs ranked by rank correlation with each output; an
     input in a correlations: entry names the other (correlated 0.5 with x), as
     its rank correlation can come through it

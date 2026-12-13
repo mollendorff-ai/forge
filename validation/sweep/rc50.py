@@ -301,10 +301,6 @@ CASES = [
 
 # A difference from Excel's figure that an item already holds
 HELD = {
-    "mode_text": "E-MODE-TYPED-TEXT",
-    "mode_numtext": "E-MODE-TYPED-TEXT",
-    "mode_sngl_text": "E-MODE-TYPED-TEXT",
-    "mode_logical": "E-MODE-TYPED-TEXT",
     "isformula_number": "E-ISREF-ISFORMULA-ALWAYS-FALSE decided FALSE (its built: line)",
     "columns_row": "E-ROW-AND-COLUMN-SHAPE",
     "columns_unique_by_col": "F-UNIQUE-SORT-BY-COLUMN",
