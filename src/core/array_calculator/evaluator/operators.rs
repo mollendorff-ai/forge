@@ -542,6 +542,9 @@ mod tests {
             assert_eq!(truth("blank < TRUE"), yes);
             assert_eq!(truth("blank <= blank"), yes);
             assert_eq!(truth("blank < blank"), no);
+            // <> is still the opposite of =: an empty cell equals "" and 0
+            assert_eq!(truth("blank <> \"\""), no);
+            assert_eq!(truth("blank <> 1"), yes);
         }
 
         /// Text only loosely shaped like a date, such as a part code, is
