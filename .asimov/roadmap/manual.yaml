@@ -70,12 +70,6 @@ backlog:
     acceptance: "forge functions --json describes CONCATENATE without the word alias; docs/FUNCTIONS.md follows after the next push to main"
     model: "Haiku 5.5, low: one description"
 
-  - id: M-SIMULATE-STATISTICS-DEFINED
-    title: "docs/FEATURES.md and forge simulate --help say what each printed statistic is"
-    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). Every figure forge simulate prints agrees exactly with R on the run's own draws (383 checks), but the page does not say which definitions they are, so a reader cannot check one in Excel: the percentiles are Excel's PERCENTILE.INC (R's quantile type 7, interpolating between the sorted draws); a threshold's probability is the share of draws that meet it, strict or not as written; the drivers are Spearman's rank correlation with tied ranks averaged; the standard deviation divides by n today (E-SIMULATE-STD-DEV-SAMPLE asks for n - 1: write it once that is done); P0 and P100 are the minimum and the maximum; a percentile and an expected shortfall are whole numbers (until E-SIMULATE-FRACTIONAL-PERCENT)."
-    how: "One line under Results in docs/FEATURES.md, and one under OUTPUT in --help"
-    acceptance: "The page names each definition; a reader's PERCENTILE.INC of the workbook's Output_Samples (1,000 runs or fewer) gives the printed percentiles"
-    model: "Sonnet 5.5, low: a paragraph"
   - id: M-BOOTSTRAP-REAL-OPTIONS-PAGES
     title: "docs/FEATURES.md's bootstrap and real options sections say what the command takes and writes"
     why: "Found 2026-12-13 by the audit lane (AU-MAP-OTHER-ANALYSES, the released 10.0.0-rc.50). The Bootstrap section of docs/FEATURES.md says it 'Requires minimum 30 observations' (Forge takes 2, and its --help's example has 6); shows forge bootstrap historical.yaml --statistic median --compare, two flags the command does not have ('unexpected argument'); shows assumptions: avg_growth: =BOOTSTRAP.Mean(), no function of Forge ('Cannot evaluate on empty table'); and gives an Output Format (bootstrap_results:, point_estimate, bootstrap_distribution: {mean, std}, ci_90: {lower, upper}, percentiles: p1 to p99) that is not what -o writes (original_estimate, bootstrap_mean, bootstrap_std_error, bias, method, confidence_intervals: a list of {level, lower, upper}, and distribution:, every resample's statistic). The Real Options section and forge real-options --help name the contract option but none of its inputs: it takes contraction_factor (the share kept, 0.5 when left out) and the saving as exercise_cost, and an expand's expansion_factor is 1.5 when left out."
@@ -98,6 +92,13 @@ backlog:
     model: "Sonnet 5.5, low: a paragraph"
 
 done:
+  - id: M-SIMULATE-STATISTICS-DEFINED
+    title: "docs/FEATURES.md and forge simulate --help say what each printed statistic is"
+    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). Every figure forge simulate prints agrees exactly with R on the run's own draws (383 checks), but the page does not say which definitions they are, so a reader cannot check one in Excel: the percentiles are Excel's PERCENTILE.INC (R's quantile type 7, interpolating between the sorted draws); a threshold's probability is the share of draws that meet it, strict or not as written; the drivers are Spearman's rank correlation with tied ranks averaged; the standard deviation divides by n today (E-SIMULATE-STD-DEV-SAMPLE asks for n - 1: write it once that is done); P0 and P100 are the minimum and the maximum; a percentile and an expected shortfall are whole numbers (until E-SIMULATE-FRACTIONAL-PERCENT)."
+    how: "One line under Results in docs/FEATURES.md, and one under OUTPUT in --help"
+    acceptance: "The page names each definition; a reader's PERCENTILE.INC of the workbook's Output_Samples (1,000 runs or fewer) gives the printed percentiles"
+    model: "Sonnet 5.5, low: a paragraph"
+    built: "2026-12-13. Checked first: the engine divides by n - 1 (src/monte_carlo/statistics.rs, E-SIMULATE-STD-DEV-SAMPLE, built), so the pages say the sample standard deviation (STDEV.S, sd()). docs/FEATURES.md Results and forge simulate --help OUTPUT name each definition: PERCENTILE.INC with P0 and P100 the minimum and maximum, whole-number percentiles and shortfalls (E-SIMULATE-FRACTIONAL-PERCENT is not built), a threshold as the share of draws that meet it, Spearman with tied ranks averaged, Output_Samples for a check in Excel. docs/cli/README.md rebuilt."
   - id: M-IMPORT-STRUCTURED-REFERENCES-DOCS
     title: "The Excel guide page says forge import reads an Excel table's structured references and a whole column, and what stays a value"
     why: "Filed 2026-12-12 by features' F-IMPORT-STRUCTURED-REFERENCES: forge import now reads =SUM(SalesTbl[revenue]) and =SUM(Sales!D:D) as =SUM(sales.revenue); docs/guide/excel.md and the import's page in docs/FEATURES.md do not say what is read (Table[col], Table[[#Data],[col]], and in a row of the table Table[[#This Row],[col]] and Table[@col]; a whole column inside SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, MEDIAN) nor what stays a value with its warning ([#All], [#Headers], [#Totals], COUNTA, ROWS, MATCH, INDEX and COUNTIF over a whole column, a bare column in a scalar, a table with a totals row)"
