@@ -1204,19 +1204,24 @@ mod tests {
             "ISFORMULA(5)",
         ];
 
+        /// What a case that does not hold says: Forge's answer, the case's
+        /// figure and source, and whether it was held; `None` when it holds
+        fn mismatch(&(formula, expected, source): &(&str, &str, &str)) -> Option<String> {
+            let got = answer(formula);
+            let held = HELD.contains(&formula);
+            (agrees(&got, expected) == held)
+                .then(|| format!("{formula}: {got}, blind {expected} ({source}), held {held}"))
+        }
+
         #[test]
         fn the_blind_cases_hold() {
-            let mut failed = Vec::new();
-            for (formula, expected, source) in CASES {
-                let got = answer(formula);
-                let held = HELD.contains(formula);
-                if agrees(&got, expected) == held {
-                    failed.push(format!(
-                        "{formula}: {got}, blind {expected} ({source}), held {held}"
-                    ));
-                }
-            }
+            let failed: Vec<String> = CASES.iter().filter_map(mismatch).collect();
             assert_eq!(failed, Vec::<String>::new());
+            // a case that does not hold is named, with its figure and source
+            assert_eq!(
+                mismatch(&("1 + 1", "3", "a made-up case")),
+                Some("1 + 1: 2, blind 3 (a made-up case), held false".to_string())
+            );
         }
     }
 }
