@@ -180,6 +180,14 @@ backlog:
     how: "List result.warnings beside unit_warnings, once forge-wasm's calculation gives them"
     model: "Sonnet 5.5, low"
 
+  - id: F-ELASTICITY-IN-THE-BROWSER
+    title: "forge_elasticity is missing from forge-wasm's TOOLS"
+    kind: "A gap"
+    why: "Found 2026-12-13 by the architecture lane (A-ELASTICITY-PAGES). forge_elasticity is the 25th MCP tool (src/mcp/server.rs matches 25 names), but forge-wasm/src/lib.rs's TOOLS (26 names) has only the other 24 and probability_seek and report, so Studio and any browser caller get 'unknown tool'. E-WASM-TOOLS-HELD (engine) is the test that would have failed"
+    how: "Add elasticity to TOOLS and its arm in forge-wasm; the count in docs/architecture/14-CROSSCUTTING.md (26 names, 24 of them MCP) becomes 27 and 25"
+    acceptance: "forge-wasm runs elasticity, tested in-process; page 14's count is current"
+    model: "Sonnet 5.5, low: one name and its arm"
+
 done:
   - id: F-IMPORT-STRUCTURED-REFERENCES
     title: "forge import turns an Excel table's structured reference and a whole-column reference into Forge's"
