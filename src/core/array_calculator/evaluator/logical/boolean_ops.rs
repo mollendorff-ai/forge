@@ -87,7 +87,7 @@ pub fn eval_not(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
             return Ok(Value::Array(
                 items
                     .iter()
-                    .map(|item| Value::Boolean(!item.is_truthy()))
+                    .map(|item| Value::Boolean(!super::conditionals::element_holds(item)))
                     .collect::<Vec<_>>()
                     .into(),
             ));
@@ -525,5 +525,29 @@ mod tests {
         assert!(!h::truth("OR(FALSE, \"x\")"));
         assert!(h::truth("AND(\"TRUE\")"));
         assert!(!h::truth("XOR(\"TRUE\", TRUE)"));
+    }
+
+    /// Text in a reference is left out, even "FALSE" or "TRUE": Excel's AND
+    /// and OR pages, "if an array or reference argument contains text or
+    /// empty cells, those values are ignored". Only text typed into the call
+    /// is read as TRUE or FALSE
+    #[test]
+    fn text_in_a_reference_is_left_out_even_true_or_false() {
+        use super::super::super::tests::table;
+        let ctx = table(&[(
+            "s",
+            vec![
+                Value::Text("FALSE".to_string()),
+                Value::Text("TRUE".to_string()),
+            ],
+        )]);
+        assert_eq!(
+            eval("AND(TRUE, INDEX(t.s, 1))", &ctx),
+            Ok(Value::Boolean(true))
+        );
+        assert_eq!(
+            eval("OR(FALSE, INDEX(t.s, 2))", &ctx),
+            Ok(Value::Boolean(false))
+        );
     }
 }

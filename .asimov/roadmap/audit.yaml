@@ -98,6 +98,7 @@ backlog:
     why: "Filed 2026-12-13 by the engine lane. Both items are built (excel_kind_order in src/core/array_calculator/evaluator/operators.rs): <, >, <= and >= order every number, then every text, then FALSE, then TRUE, texts by their letters without case. operators.py's known rules (lines 484 and 488 on main at ffa3723) still name both items, and excel_asked.py rows 1 and 2 still give Forge's answer as FALSE"
     how: "Run the sweep on main after the merge; remove the two rules, or narrow them to what an engine (LibreOffice, which has no logical type) gets wrong; record Forge's new answers in excel_asked.py"
     acceptance: "operators.py names neither item, and its run on main shows no difference that either held"
+    model: "Sonnet 5.5, low"
   - id: AU-LOGICAL-TYPED-TEXT-BUILT
     title: "validation/sweep's rule logical-typed-text and excel_asked.py rows 32 to 43 follow E-LOGICAL-TYPED-TEXT, built"
     kind: "A sweep that holds cases for an item that is done"

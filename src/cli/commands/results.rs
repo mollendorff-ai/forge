@@ -236,8 +236,12 @@ impl From<CalculationWire> for CalculationResult {
                             dates.insert(name.clone());
                             serial
                         } else {
-                            // Text that spells a number is held as that number
-                            let number = crate::core::precision::read_typed(text).ok();
+                            // Text that reads as a number is held as that
+                            // number, as the calculation holds it (Held::of)
+                            let number =
+                                crate::core::array_calculator::evaluator::Value::Text(text.clone())
+                                    .as_number()
+                                    .filter(|n| n.is_finite());
                             if number.is_some() {
                                 kinds.insert(
                                     name.clone(),
@@ -525,7 +529,8 @@ mod tests {
     const WIRE: &str = r#"{
   "tables": {},
   "scalars": {"s.due": "2026-01-31", "s.n": 4.5, "s.empty": null, "s.text": "words",
-    "s.hit": true, "s.miss": false, "s.code": "05"},
+    "s.hit": true, "s.miss": false, "s.code": "05", "s.loose": "2026-1-31",
+    "s.padded": " 5", "s.huge": "1e999"},
   "unit_warnings": [],
   "file_updated": false,
   "dry_run": true
@@ -556,6 +561,13 @@ mod tests {
         assert_eq!(result.shown("s.hit").as_deref(), Some("TRUE"));
         assert_eq!(result.shown("s.miss").as_deref(), Some("FALSE"));
         assert_eq!(result.shown("s.code").as_deref(), Some("05"));
+        // As the calculation holds them: a loosely written date is text read
+        // as its day number, spaces around a number are no part of it, and
+        // text past the largest number is none
+        assert_eq!(result.scalars["s.loose"], Some(46053.0));
+        assert_eq!(result.shown("s.loose").as_deref(), Some("2026-1-31"));
+        assert_eq!(result.scalars["s.padded"], Some(5.0));
+        assert_eq!(result.scalars["s.huge"], None);
     }
 
     /// And back to JSON: a date as its text, a number as a number, a gap as null.
@@ -573,6 +585,9 @@ mod tests {
                 "s.hit": true,
                 "s.miss": false,
                 "s.code": "05",
+                "s.loose": "2026-1-31",
+                "s.padded": " 5",
+                "s.huge": null,
             })
         );
     }

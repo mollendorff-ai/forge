@@ -234,6 +234,7 @@ impl ArrayCalculator {
             if var.formula.is_some() {
                 var.value = None;
                 var.is_date = false;
+                var.kind = crate::types::ScalarKind::Number;
             }
         }
 
