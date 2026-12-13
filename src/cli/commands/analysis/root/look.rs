@@ -626,6 +626,38 @@ mod tests {
         }
     }
 
+    /// IF(x > 50, 1, -1) IF(|x - 50| < 1, 15, 0.02) is only ever 0.02,
+    /// -0.02, 15 or -15 (hand), so never 100. Its sign changes at 50 by a
+    /// jump further from 0 than the ends 0 and 100 (-0.02 and 0.02), with no
+    /// value where it does not calculate: the search for poles finds that
+    /// one, neither side of it reaches 100, and the refusal names it
+    #[test]
+    fn a_pole_found_last_with_the_target_on_neither_side_is_named() {
+        let formula = "=IF(x > 50, 1, -1) * IF(ABS(x - 50) < 1, 15, 0.02)";
+        let said = found("20", formula, 100.0, (Some(0.0), Some(100.0))).unwrap_err();
+        assert!(
+            said.starts_with("Validation error: No solution found."),
+            "{said}"
+        );
+        assert!(said.contains("jumps through infinity near 50"), "{said}");
+    }
+
+    /// x - 5 is 100 only at x = 105 (hand), outside --min 0 --max 10; it
+    /// changes sign at 5, through 0 and not through a pole, so the search
+    /// for poles finds none and the refusal names no division
+    #[test]
+    fn a_sign_change_through_zero_is_no_pole() {
+        let said = found("3", "=x - 5", 100.0, (Some(0.0), Some(10.0))).unwrap_err();
+        assert!(
+            said.starts_with("Validation error: No solution found."),
+            "{said}"
+        );
+        assert!(
+            said.contains("It is below 100 at every point tried"),
+            "{said}"
+        );
+    }
+
     /// 1 / (x - 5) is 0.1 only at x = 15 (hand), outside --min 0 --max 10:
     /// the pole near 5 is found, neither side of it reaches 0.1, and the
     /// refusal names the pole

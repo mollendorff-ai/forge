@@ -37,9 +37,6 @@ pub fn seek(
     let current_value = crate::cli::commands::scalar(base_model, vary)
         .and_then(|s| s.value)
         .unwrap_or(1.0);
-    base_model
-        .refuse_date_input(vary, "this command")
-        .map_err(ForgeError::Validation)?;
     let mut search = Search {
         model: base_model,
         vary,
@@ -669,24 +666,29 @@ mod tests {
     #[test]
     fn between_takes_only_a_point_strictly_inside_the_ends() {
         let middle = 3.0f64.next_up();
-        let fails_in_the_middle = |x: f64| {
-            if x.to_bits() == middle.to_bits() {
-                Err(crate::error::ForgeError::Eval("middle".into()))
-            } else {
-                Ok(x)
-            }
-        };
-        let narrow = super::between(&fails_in_the_middle, 3.0, middle.next_up());
+        let narrow = super::between(&fails_at(middle), 3.0, middle.next_up());
         assert_eq!(narrow.map_err(|(x, _)| x.to_bits()), Err(middle.to_bits()));
-        let fails_at_3 = |x: f64| {
-            if x.to_bits() == 3.0f64.to_bits() {
-                Err(crate::error::ForgeError::Eval("3".into()))
+        let wide = super::between(&fails_at(3.0), 1.0, 5.0);
+        assert_eq!(wide.ok().map(|p| p.0.to_bits()), Some(2.0f64.to_bits()));
+    }
+
+    /// x, not calculated at `bad` alone
+    fn fails_at(bad: f64) -> impl Fn(f64) -> crate::error::ForgeResult<f64> {
+        move |x: f64| {
+            if x.to_bits() == bad.to_bits() {
+                Err(crate::error::ForgeError::Eval("bad".into()))
             } else {
                 Ok(x)
             }
-        };
-        let wide = super::between(&fails_at_3, 1.0, 5.0);
-        assert_eq!(wide.ok().map(|p| p.0.to_bits()), Some(2.0f64.to_bits()));
+        }
+    }
+
+    /// The ends of a bisection that ended at a pole, as bits
+    fn pole_of(ended: &super::Ended) -> Option<(u64, u64)> {
+        match ended {
+            super::Ended::Pole(a, b) => Some((a.0.to_bits(), b.0.to_bits())),
+            _ => None,
+        }
     }
 
     /// 1 / (x - 3), not calculated at 3 itself, in exact floats: bisected
@@ -703,14 +705,13 @@ mod tests {
             }
         };
         let ended = super::bisect(&reciprocal, ((1.0, -0.5), (5.0, 0.5)), 0.0, 0.0);
-        let pole = match ended {
-            super::Ended::Pole(a, b) => Some((a.0, b.0)),
-            _ => None,
-        };
         assert_eq!(
-            pole.map(|(a, b)| (a.to_bits(), b.to_bits())),
+            pole_of(&ended),
             Some((3.0f64.next_down().to_bits(), 3.0f64.next_up().to_bits()))
         );
+        // x - 3 crosses 0 at 3 (hand): a root, not a pole
+        let line = super::bisect(&|x| Ok(x - 3.0), ((1.0, -2.0), (5.0, 2.0)), 0.0, 0.0);
+        assert_eq!(pole_of(&line), None);
     }
 
     /// A date input is refused before any value is tried (ADR-060)
