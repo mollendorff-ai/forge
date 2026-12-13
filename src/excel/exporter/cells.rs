@@ -115,6 +115,7 @@ impl ExcelExporter {
             ColumnValue::Number(v) => v.get(index).map(ToString::to_string),
             ColumnValue::Blanks(v) => v.get(index).copied().flatten().map(|n| n.to_string()),
             ColumnValue::Text(v) | ColumnValue::Date(v) => v.get(index).cloned(),
+            ColumnValue::TextBlanks(v) => v.get(index).cloned().flatten(),
             ColumnValue::Boolean(v) => v.get(index).map(|b| logical_text(*b)),
             ColumnValue::Mixed(v) => v.get(index).map(|cell| match cell {
                 CellValue::Number(n) => n.to_string(),
@@ -242,6 +243,12 @@ impl ExcelExporter {
                     } else {
                         write_text(worksheet, (row, col), value)?;
                     }
+                }
+            },
+            // An empty cell is left empty, as in a column of numbers
+            ColumnValue::TextBlanks(texts) => {
+                if let Some(Some(value)) = texts.get(index) {
+                    write_text(worksheet, (row, col), value)?;
                 }
             },
             ColumnValue::Boolean(bools) => {
@@ -733,6 +740,59 @@ r:
         assert_eq!(cached(&mixed, 1, false).as_deref(), Some("2.5"));
         assert_eq!(cached(&mixed, 2, false).as_deref(), Some("FALSE"));
         assert_eq!(cached(&mixed, 3, false), None);
+        // Text with an empty cell: the text, and none for the empty cell
+        let blank_text = ColumnValue::TextBlanks(vec![Some("a".to_string()), None]);
+        assert_eq!(cached(&blank_text, 0, false).as_deref(), Some("a"));
+        assert_eq!(cached(&blank_text, 1, false), None);
+    }
+
+    /// E-IMPORTED-BLANK-TEXT-CELL: an empty cell among text is left empty,
+    /// and the column counts as text with a digit only for a text that has one
+    #[test]
+    fn an_empty_cell_among_text_is_left_empty() {
+        let column =
+            ColumnValue::TextBlanks(vec![Some("a".to_string()), None, Some("b".to_string())]);
+        let range = read_back(|sheet| {
+            for row in 0..3 {
+                ExcelExporter::write_cell_value(
+                    sheet,
+                    (row, 0),
+                    &column,
+                    row as usize,
+                    (false, None),
+                )
+                .unwrap();
+            }
+        });
+        assert_eq!(
+            (0..3)
+                .map(|row| range.get_value((row, 0)).cloned())
+                .collect::<Vec<_>>(),
+            [
+                Some(calamine::Data::String("a".to_string())),
+                Some(calamine::Data::Empty),
+                Some(calamine::Data::String("b".to_string()))
+            ]
+        );
+        let mut table = crate::types::Table::new("t".to_string());
+        table.add_column(Column::new("words".to_string(), column));
+        let codes = ColumnValue::TextBlanks(vec![None, Some("a1".to_string())]);
+        table.add_column(Column::new("codes".to_string(), codes));
+        assert_eq!(
+            ExcelExporter::mixed_columns(&table).collect::<Vec<_>>(),
+            ["codes"]
+        );
+        // Plain text around an empty cell is ordered as Excel orders it
+        let dashed = ColumnValue::TextBlanks(vec![Some("a-b".to_string()), None]);
+        table.add_column(Column::new("dashed".to_string(), dashed));
+        assert_eq!(
+            ExcelExporter::plain_text_columns(&table).collect::<Vec<_>>(),
+            ["words", "codes"]
+        );
+        assert_eq!(
+            ExcelExporter::column_types(&table).collect::<Vec<_>>(),
+            [("words", true), ("codes", true), ("dashed", true)]
+        );
     }
 
     /// The cells of a sheet that `fill` wrote, read back from the saved workbook
@@ -796,6 +856,13 @@ r:
         let mut workbook = rust_xlsxwriter::Workbook::new();
         let sheet = workbook.add_worksheet();
         let error = ExcelExporter::write_cell_value(sheet, (0, 0), &mixed, 0, (false, None))
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert!(error.contains("Failed to write text"), "{error}");
+        // and among text with an empty cell
+        let blank_text = ColumnValue::TextBlanks(vec![Some("x".repeat(33_000)), None]);
+        let error = ExcelExporter::write_cell_value(sheet, (0, 0), &blank_text, 0, (false, None))
             .err()
             .map(|e| e.to_string())
             .unwrap_or_default();

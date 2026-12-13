@@ -20,6 +20,7 @@ impl ExcelExporter {
                 // text in the workbook; a column of dates is marked after. A
                 // column of text and numbers is counted as text is.
                 crate::types::ColumnValue::Text(_)
+                | crate::types::ColumnValue::TextBlanks(_)
                 | crate::types::ColumnValue::Date(_)
                 | crate::types::ColumnValue::Mixed(_) => Some((name.as_str(), true)),
                 crate::types::ColumnValue::Boolean(_) => None,
@@ -64,6 +65,10 @@ impl ExcelExporter {
                         && v.iter()
                             .any(|text| text.bytes().any(|b| b.is_ascii_digit()))
                 },
+                ColumnValue::TextBlanks(v) => v
+                    .iter()
+                    .flatten()
+                    .any(|text| text.bytes().any(|b| b.is_ascii_digit())),
                 ColumnValue::Mixed(cells) => cells.iter().any(|cell| {
                     matches!(cell, CellValue::Text(text) if text.bytes().any(|b| b.is_ascii_digit()))
                 }),
@@ -82,6 +87,7 @@ impl ExcelExporter {
             .iter()
             .filter(move |(_, column)| match &column.values {
                 ColumnValue::Text(v) | ColumnValue::Date(v) => v.iter().all(plain),
+                ColumnValue::TextBlanks(v) => v.iter().flatten().all(plain),
                 ColumnValue::Mixed(cells) => cells
                     .iter()
                     .all(|cell| !matches!(cell, CellValue::Text(text) if !plain(text))),
