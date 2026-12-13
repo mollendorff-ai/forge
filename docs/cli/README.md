@@ -1375,11 +1375,27 @@ Value managerial flexibility using real options analysis.
 Real options quantify the value of flexibility to defer, expand, contract,
 or abandon projects. Uses Black-Scholes or Binomial Tree pricing.
 
-OPTION TYPES:
-  defer    - Wait before investing (value of learning)
-  expand   - Scale up if successful
-  contract - Scale down if weak
-  abandon  - Exit and recover salvage value
+OPTION TYPES, and the inputs each needs:
+  defer    - Wait before investing (value of learning): exercise_cost, the
+             cost to invest, and max_deferral, the years it can wait (0 to
+             invest now)
+  expand   - Scale up if successful: exercise_cost, the cost to expand, and
+             expansion_factor, 1 or more (1.5 when left out)
+  contract - Scale down if weak: exercise_cost, what contracting saves, and
+             contraction_factor, the share kept, 0 to 1 (0.5 when left out)
+  abandon  - Exit and recover salvage value: salvage_value
+
+An input an option needs that is left out, an amount or a wait below 0, a
+factor outside its bounds and two options of one name are refused, naming
+the option and the field.
+
+METHODS:
+  binomial (the default) - an American option on a Cox-Ross-Rubinstein tree
+             of binomial_steps steps (100 when left out), centred on the
+             forward where that tree's probability would leave 0 to 1
+  black_scholes - the European option, by Merton's formula
+  monte_carlo - not a simulation yet: the binomial tree with 200 steps;
+             monte_carlo_iterations is refused, as it changes nothing
 
 switch and compound are refused: they need inputs a real option does not
 take yet (what is switched to; each stage's cost and date). Write such a
