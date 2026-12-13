@@ -1,0 +1,36 @@
+name: Posts on Pages
+
+# The blog posts of docs/posts/ are published under /blog/ of Forge Studio's
+# Pages site (pages.yml, scripts/posts-site.sh). The site is one deployment
+# that a new one replaces whole, so a change to a post publishes the site again
+# with the latest release's Studio, and not another site beside it. Events made
+# with GITHUB_TOKEN start no workflow but a dispatch, which this is.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/posts/**'
+      - 'scripts/posts-site.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish the posts with the latest release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Start Studio on Pages with the latest release
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name')
+          [ -n "$tag" ] || { echo "No release to publish Studio of"; exit 1; }
+          echo "Publishing the posts with Studio of $tag"
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main -f ref="$tag"

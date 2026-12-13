@@ -235,6 +235,13 @@ jobs:
           name: forge-binary
           path: target/release
 
+      # The blog posts' site is built with pandoc (scripts/posts-site.sh), and
+      # validation/repo builds it from the real posts
+      - name: Install pandoc
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pandoc
+
       # The checks are code too, so their own coverage is measured as they
       # run (roadmap E-REPO-COVERAGE)
       - name: Check the repository against the binary
