@@ -111,7 +111,24 @@ backlog:
     acceptance: "SESSIONS.md states the order (sound math, then Excel), with row 55 as its example; make validate-docs passes"
     model: "Sonnet 5.5, low: a paragraph of a page"
 
+  - id: R-VALIDATION-IN-CI-PASSED
+    title: "validation.yml is called by ci.yml, so Gnumeric, R and the games gate main through CI passed"
+    kind: "A gap in a decision"
+    why: "Filed 2026-12-13 by the architecture lane (ADR-092's addendum of that date). CI passed needs only ci.yml's jobs, so a failing validation.yml case does not stop a queue entry. The ADR chose a reusable workflow over requiring each job by name (pending forever when skipped) and over moving the jobs into ci.yml (one file over 1,500 lines)"
+    how: "validation.yml: add workflow_call, drop its pull_request, push and merge_group triggers and its path filters, its changes job reads the diff for every event, drop its concurrency group (the caller's applies); keep schedule and workflow_dispatch. ci.yml: a job validation: uses ./.github/workflows/validation.yml, listed in ci-passed's needs and wanted success. Before that, git grep the old check names (badges, docs/SESSIONS.md, ADR-057): they become Validation / <job>"
+    acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
+    model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
+
 done:
+  - id: R-CANCELLED-RUNS-NOT-RED
+    title: "A run a newer push cancels no longer ends with a red CI passed (the maintainer's overnight failure mails of 2026-12-12)"
+    kind: "A fix to ci.yml"
+    why: "Asked 2026-12-13 by the maintainer, after over 50 failure mails overnight. Of 409 pull request runs since 21:00 UTC on 2026-12-12, 46 were cancelled by a newer push, and each of the 24 CI runs read among them had a red CI passed: mutants-plan, the mutants aggregate and ci-passed ran under always(), so in a cancelled run they started, saw their needs cancelled and failed. 23 runs truly failed (11 of them the shard bug #816 fixed); all 60 merge_group runs succeeded"
+    how: "Those three jobs run under ${{ !cancelled() }}: a failed, cancelled or skipped job of a live run still reaches and fails the gate. a_run_a_newer_push_cancels_does_not_end_with_a_red_gate reads the three if: lines and the gate's list of bad results"
+    acceptance: "A run cancelled by a newer push ends with CI passed not red; a real failure still fails the gate; the queue still requires CI passed"
+    built: "2026-12-13: ci.yml's three jobs run under !cancelled(); the test fails on main's ci.yml and passes on the new one. Shown on this pull request's own first run, which a following push cancelled: see the pull request"
+    model: "Sonnet 5.5, low: three conditions and a test"
+
   - id: R-MUTANT-SHARDS-ALWAYS-SKIPPED
     title: "ci.yml's Mutants, shard job is skipped on every pull request, so Mutants on the diff fails every pull request that has a mutant"
     why: "Filed 2026-12-12 by the engine lane's coordinator, found by the engine's reference-functions session on #810. mutants-shard has needs: mutants-plan and no if:. mutants-plan needs queue-mutants, which is skipped on a pull_request, and GitHub skips a job downstream of a skipped one unless its if: holds always(); mutants-plan has always() and runs, but mutants-shard inherits the skip. Mutants on the diff then fails with '241 mutants; plan: success; shards: skipped' (#810's run 49034639972; the same on claude/features-next-1797109109, run 49033003175); a pull request with 0 mutants passes. It began with bd8b74d (R-MERGE-QUEUE-ADR-092). Every code pull request of the engine swarm is blocked by it"

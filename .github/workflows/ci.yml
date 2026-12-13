@@ -949,7 +949,7 @@ jobs:
   mutants-plan:
     name: Mutants to try
     needs: [changes, queue-mutants]
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.kind != 'pages' && (github.event_name == 'pull_request' || (github.event_name == 'merge_group' && needs.queue-mutants.outputs.run == 'true'))
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.kind != 'pages' && (github.event_name == 'pull_request' || (github.event_name == 'merge_group' && needs.queue-mutants.outputs.run == 'true')) }}
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     outputs:
@@ -1034,7 +1034,7 @@ jobs:
   mutants:
     name: Mutants on the diff
     needs: [changes, queue-mutants, mutants-plan, mutants-shard]
-    if: always() && needs.changes.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.kind != 'pages'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.kind != 'pages' }}
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:
@@ -1083,7 +1083,10 @@ jobs:
       - coverage
       - queue-mutants
       - mutants
-    if: always()
+    # !cancelled(), not always(): a run that a newer push cancels must not end
+    # with a red CI passed (and a mailed failure) on a head nobody waits for.
+    # A job that fails or is skipped inside a live run still reaches the gate
+    if: ${{ !cancelled() }}
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:
