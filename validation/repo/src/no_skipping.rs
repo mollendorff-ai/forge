@@ -38,11 +38,9 @@ pub const BUDGET: [(&str, usize); 10] = [
     // hashbrown 0.14 and 0.17, since 2026-11-22 (ADR-075): raised by the
     // maintainer's decision to keep yaml-edit, whose rowan brings 0.14
     ("crates clippy.toml allows in two versions", 4),
-    // Two, since 2026-12-08 (roadmap R-MUTANTS-ON-DIFF): the equivalent
-    // mutants the audit lane found in the lookup functions
-    // (AU-MUTANTS-FIRST-MODULE), a comparison an earlier branch has already
-    // settled. Each falls when its line is rewritten so it has no mutant
-    ("mutants left out of cargo-mutants", 2),
+    // Zero since 2026-12-12 (E-LOOKUP-EQUIVALENT-MUTANTS): the lookup
+    // functions' equivalent mutants were rewritten away
+    ("mutants left out of cargo-mutants", 0),
 ];
 
 /// The crates: their manifest, and the folders of their Rust code
