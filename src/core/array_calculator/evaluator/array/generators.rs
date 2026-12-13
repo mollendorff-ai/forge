@@ -4,7 +4,7 @@
 
 use crate::core::array_calculator::evaluator::number_or;
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
 };
 use crate::core::precision;
 use num_traits::ToPrimitive;
@@ -14,21 +14,21 @@ use rand::RngExt;
 /// sheet.
 const MOST_VALUES: usize = 1_048_576;
 
-/// How many values an array of `rows` by `cols` holds, each cut to a whole
-/// number as Excel cuts them. None is #CALC! in Excel (an empty array); a
+/// How many values an array of `rows` by `cols` holds, and in how many
+/// columns, each cut to a whole number as Excel cuts them. None is #CALC! in Excel (an empty array); a
 /// negative count is #VALUE!, as is one past [`MOST_VALUES`], which no sheet
 /// could show.
-fn array_size(name: &str, rows: f64, cols: f64) -> Result<usize, EvalError> {
+fn array_size(name: &str, rows: f64, cols: f64) -> Result<(usize, usize), EvalError> {
     let size = rows
         .to_usize()
         .zip(cols.to_usize())
-        .and_then(|(r, c)| r.checked_mul(c))
-        .filter(|&n| n <= MOST_VALUES);
+        .and_then(|(r, c)| Some((r.checked_mul(c)?, c)))
+        .filter(|&(n, _)| n <= MOST_VALUES);
     match size {
-        Some(0) => Err(EvalError::new(format!(
+        Some((0, _)) => Err(EvalError::new(format!(
             "#CALC!: {name}: {rows} rows by {cols} columns is an empty array"
         ))),
-        Some(n) => Ok(n),
+        Some(size) => Ok(size),
         None => Err(EvalError::new(format!(
             "#VALUE!: {name}: {rows} rows by {cols} columns must be from 1 to 1,048,576 values"
         ))),
@@ -59,11 +59,12 @@ pub fn eval_sequence(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErro
     };
 
     // Generate sequence
-    let total = array_size("SEQUENCE", rows, cols)?;
+    // Its first row is filled first, then the next (Excel's SEQUENCE page)
+    let (total, columns) = array_size("SEQUENCE", rows, cols)?;
     let values: Vec<Value> = (0..total)
         .map(|i| Value::Number(precision::count(i).mul_add(step, start)))
         .collect();
-    Ok(Value::Array(values.into()))
+    Ok(Value::Array(Grid::new(values, columns)))
 }
 
 /// Evaluate RANDARRAY function - generates an array of random numbers
@@ -96,7 +97,7 @@ pub fn eval_randarray(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
         false
     };
 
-    let total = array_size("RANDARRAY", rows, cols)?;
+    let (total, columns) = array_size("RANDARRAY", rows, cols)?;
     // Excel: #VALUE! for a minimum above the maximum (or one that is no number)
     if min.is_nan() || max.is_nan() || min > max {
         return Err(EvalError::new(format!(
@@ -122,7 +123,7 @@ pub fn eval_randarray(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
         // No room between them: the one number
         vec![Value::Number(min); total]
     };
-    Ok(Value::Array(values.into()))
+    Ok(Value::Array(Grid::new(values, columns)))
 }
 
 #[cfg(test)]
@@ -139,6 +140,25 @@ mod tests {
                 .collect::<Vec<_>>()
                 .into(),
         )
+    }
+
+    // E-ARRAY-FUNCTIONS-ON-A-ROW and E-ROW-AND-COLUMN-SHAPE: SEQUENCE(2, 3)
+    // is two rows of three, filled a row at a time (Excel's SEQUENCE page:
+    // SEQUENCE(4, 5) is 1 to 5 in its first row), so by hand it is 1 2 3 /
+    // 4 5 6: INDEX(.., 2, 1) 4, INDEX(.., 1, 3) 3, ROWS 2; LibreOffice 26
+    // gives the same (audit lane, arrayf.py cases q_grid_row_major*).
+    // RANDARRAY(3, 2) is three rows of two (Excel's RANDARRAY page).
+    #[test]
+    fn sequence_fills_its_first_row_first() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("INDEX(SEQUENCE(2, 3), 2, 1)", 4.0);
+        is_exactly("INDEX(SEQUENCE(2, 3), 1, 3)", 3.0);
+        is_exactly("ROWS(SEQUENCE(2, 3))", 2.0);
+        is_exactly("COLUMNS(SEQUENCE(2, 3))", 3.0);
+        is_exactly("COLUMNS(SEQUENCE(1, 4))", 4.0);
+        is_exactly("ROWS(SEQUENCE(1, 4))", 1.0);
+        is_exactly("ROWS(RANDARRAY(3, 2))", 3.0);
+        is_exactly("COLUMNS(RANDARRAY(3, 2))", 2.0);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! UNIQUE and COUNTUNIQUE array functions
 
 use crate::core::array_calculator::evaluator::{
-    collect_values_as_vec, require_args, EvalContext, EvalError, Expr, Value,
+    collect_values_as_vec, evaluate, require_args, EvalContext, EvalError, Expr, Grid, Value,
 };
 use crate::core::precision;
 
@@ -13,17 +13,22 @@ fn same_value_key(v: &Value) -> (String, bool) {
     (v.as_text().to_lowercase(), matches!(v, Value::Text(_)))
 }
 
-/// Evaluate UNIQUE function - returns unique values from an array
+/// Evaluate UNIQUE function - returns the unique rows of an array, the first
+/// of each, as Excel's UNIQUE compares rows: a row whose every item is the
+/// same as another's is a repeat (E-ARRAY-FUNCTIONS-ON-A-ROW), so the one
+/// row of a row constant comes back whole
 pub fn eval_unique(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("UNIQUE", args, 1)?;
-    let values = collect_values_as_vec(&args[0], ctx)?;
+    let grid = evaluate(&args[0], ctx)?.into_grid();
+    let columns = grid.columns();
     let mut seen = std::collections::HashSet::new();
-    let unique: Vec<Value> = values
-        .iter()
-        .filter(|v| seen.insert(same_value_key(v)))
+    let unique: Vec<Value> = grid
+        .chunks(columns)
+        .filter(|row| seen.insert(row.iter().map(same_value_key).collect::<Vec<_>>()))
+        .flatten()
         .cloned()
         .collect();
-    Ok(Value::Array(unique.into()))
+    Ok(Value::Array(Grid::new(unique, columns)))
 }
 
 /// Evaluate COUNTUNIQUE function - returns count of unique values
@@ -39,6 +44,19 @@ mod tests {
     use super::super::super::tests::eval;
     use crate::core::array_calculator::evaluator::{EvalContext, Value};
     use std::collections::HashMap;
+
+    // E-ARRAY-FUNCTIONS-ON-A-ROW: UNIQUE compares rows (Excel's UNIQUE page:
+    // by_col FALSE compares rows), and a row constant is one row, so it comes
+    // back whole: SUM 4 and COLUMNS 3, as LibreOffice 26 gives them (audit
+    // lane, validation/sweep/arrayf.py cases u_row_whole*); by hand, the one
+    // row {1,2,1} has no other row to repeat it.
+    #[test]
+    fn unique_of_a_row_is_the_row_whole() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("SUM(UNIQUE({1,2,1}))", 4.0);
+        is_exactly("COLUMNS(UNIQUE({1,2,1}))", 3.0);
+        is_exactly("ROWS(UNIQUE({1,2,1}))", 1.0);
+    }
 
     #[test]
     fn test_unique() {

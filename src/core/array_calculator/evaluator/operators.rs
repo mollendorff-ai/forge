@@ -2,14 +2,13 @@
 //! element over arrays, and unary minus. `+` adds as Excel does, a text that
 //! reads as a number or a date included; `&` joins.
 
-use super::{date_serial, excel_date_serial, EvalError, Value};
+use super::{date_serial, excel_date_serial, EvalError, Grid, Value};
 use crate::core::precision::{excel_equal, excel_order, final_sum};
 use std::cmp::Ordering;
 
 /// Evaluate a binary operation, element by element when an operand is an array.
 ///
-/// Arrays of equal length pair up by position. A scalar or one-element array
-/// applies to every element. Any other length mismatch is an error.
+/// Arrays pair up by row and column, as [`element_by_element`] says.
 pub(super) fn evaluate_binary_op(
     op: &str,
     left: &Value,
@@ -32,39 +31,94 @@ pub(super) fn evaluate_final_op(op: &str, left: &Value, right: &Value) -> Result
 }
 
 /// A scalar operation `scalar`, applied element by element when an operand is
-/// an array: equal lengths pair up, and a scalar or one-element array applies
-/// to every element.
+/// an array, as Excel applies it: two arrays of the same rows and columns
+/// pair up, and an array of one row or one column is repeated along the
+/// other's (`SEQUENCE(2, 3) * {1,10,100}` scales each row; `{1,2} + {10;20;30}`
+/// is three rows of two). A scalar applies to every element. Two arrays of as
+/// many items in other shapes, a row and a column of three, pair up item by
+/// item, as Forge has paired them, in the shape of the one that is not one
+/// column; Excel makes a table of a row and a column (roadmap
+/// E-ROW-BY-COLUMN-TABLE). Rows or columns that differ otherwise, neither
+/// being one, are an error.
 fn element_by_element(
     op: &str,
     left: &Value,
     right: &Value,
     scalar: impl Fn(&str, &Value, &Value) -> Result<Value, EvalError> + Copy,
 ) -> Result<Value, EvalError> {
-    let each = |pairs: &mut dyn Iterator<Item = (&Value, &Value)>| {
+    let each = |pairs: &mut dyn Iterator<Item = (&Value, &Value)>, columns: usize| {
         pairs
             .map(|(a, b)| element_by_element(op, a, b, scalar))
             .collect::<Result<Vec<_>, _>>()
-            .map(|items| Value::Array(items.into()))
+            .map(|items| Value::Array(Grid::new(items, columns)))
     };
     match (left, right) {
-        (Value::Array(l), Value::Array(r)) if l.len() == r.len() => {
-            each(&mut l.iter().zip(r.iter()))
+        (Value::Array(l), Value::Array(r)) if l.len() == r.len() && !same_shape(l, r) => each(
+            &mut l.iter().zip(r.iter()),
+            if l.columns() == 1 {
+                r.columns()
+            } else {
+                l.columns()
+            },
+        ),
+        (Value::Array(l), Value::Array(r)) => {
+            let (Some(rows), Some(columns)) = (
+                repeated(l.rows(), r.rows()),
+                repeated(l.columns(), r.columns()),
+            ) else {
+                return Err(EvalError::new(format!(
+                    "#N/A: '{op}' of arrays of {} and {}: arrays pair up when \
+                     their rows and columns are the same, or one of them is one \
+                     (Excel gives #N/A past the smaller)",
+                    shape(l),
+                    shape(r)
+                )));
+            };
+            each(
+                &mut (0..rows * columns).map(|i| {
+                    let (row, column) = (i / columns, i % columns);
+                    (repeated_at(l, row, column), repeated_at(r, row, column))
+                }),
+                columns,
+            )
         },
-        (Value::Array(l), Value::Array(r)) if r.len() == 1 => {
-            each(&mut l.iter().map(|item| (item, &r[0])))
+        (Value::Array(l), scalar_right) => {
+            each(&mut l.iter().map(|item| (item, scalar_right)), l.columns())
         },
-        (Value::Array(l), Value::Array(r)) if l.len() == 1 => {
-            each(&mut r.iter().map(|item| (&l[0], item)))
+        (scalar_left, Value::Array(r)) => {
+            each(&mut r.iter().map(|item| (scalar_left, item)), r.columns())
         },
-        (Value::Array(l), Value::Array(r)) => Err(EvalError::new(format!(
-            "Array length mismatch for '{op}': {} and {}",
-            l.len(),
-            r.len()
-        ))),
-        (Value::Array(l), scalar_right) => each(&mut l.iter().map(|item| (item, scalar_right))),
-        (scalar_left, Value::Array(r)) => each(&mut r.iter().map(|item| (scalar_left, item))),
         _ => scalar(op, left, right),
     }
+}
+
+/// Whether two arrays have the same rows and columns
+fn same_shape(left: &Grid, right: &Grid) -> bool {
+    (left.rows(), left.columns()) == (right.rows(), right.columns())
+}
+
+/// The rows (or columns) of two arrays paired up: the same, or the other's
+/// where one has one
+const fn repeated(left: usize, right: usize) -> Option<usize> {
+    if left == right || right == 1 {
+        Some(left)
+    } else if left == 1 {
+        Some(right)
+    } else {
+        None
+    }
+}
+
+/// The item of an array at a row and column, the one row or column of an
+/// array of one repeated along it
+fn repeated_at(grid: &Grid, row: usize, column: usize) -> &Value {
+    let column = column.min(grid.columns() - 1);
+    &grid[row.min(grid.rows() - 1) * grid.columns() + column]
+}
+
+/// An array's rows and columns, in words
+fn shape(grid: &Grid) -> String {
+    format!("{} rows by {} columns", grid.rows(), grid.columns())
 }
 
 /// `base ^ exponent` as Excel computes it, for `^`, `POWER` and `POW`: 0^0
@@ -272,6 +326,21 @@ fn excel_kind_order(left: &Value, right: &Value) -> Result<Option<Ordering>, Eva
     })
 }
 
+/// How SORT orders two values: as `<` orders them, numbers, then text, then
+/// FALSE and TRUE (Microsoft's "Sort data in a range or table"), and empty
+/// cells last, as a sort puts blanks
+pub(super) fn sort_order(left: &Value, right: &Value) -> Ordering {
+    match (left, right) {
+        (Value::Null, Value::Null) => Ordering::Equal,
+        (Value::Null, _) => Ordering::Greater,
+        (_, Value::Null) => Ordering::Less,
+        _ => excel_kind_order(left, right)
+            .ok()
+            .flatten()
+            .unwrap_or(Ordering::Equal),
+    }
+}
+
 /// Check if two values are equal
 pub fn values_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
@@ -303,12 +372,12 @@ pub fn values_equal(left: &Value, right: &Value) -> bool {
 
 /// Evaluate a unary operation
 pub(super) fn evaluate_unary_op(op: &str, operand: &Value) -> Result<Value, EvalError> {
-    if let Value::Array(items) = operand {
-        return items
+    if let Value::Array(grid) = operand {
+        return grid
             .iter()
             .map(|item| evaluate_unary_op(op, item))
             .collect::<Result<Vec<_>, _>>()
-            .map(|items| Value::Array(items.into()));
+            .map(|items| Value::Array(Grid::new(items, grid.columns())));
     }
     match op {
         // -(an empty cell) is 0 (ADR-059), and so is its percent
@@ -1014,7 +1083,13 @@ mod tests {
     #[test]
     fn test_array_arithmetic_length_mismatch_is_error() {
         let err = eval("SUM(p.a * p.short)", &array_ctx()).unwrap_err();
-        assert!(err.message.contains("length mismatch"), "{}", err.message);
+        // p.a is 3 rows and p.short 2: Excel gives #N/A past the shorter
+        assert!(
+            err.message
+                .starts_with("#N/A: '*' of arrays of 3 rows by 1 columns and 2 rows by 1 columns"),
+            "{}",
+            err.message
+        );
     }
 
     #[test]
@@ -1068,14 +1143,11 @@ mod tests {
     #[test]
     fn one_value_on_the_left_applies_to_each_on_the_right() {
         let numbers = |values: &[f64]| {
-            Value::Array(
-                values
-                    .iter()
-                    .map(|v| Value::Number(*v))
-                    .collect::<Vec<_>>()
-                    .into(),
-            )
+            Value::Array(crate::core::array_calculator::evaluator::Grid::row(
+                values.iter().map(|v| Value::Number(*v)).collect::<Vec<_>>(),
+            ))
         };
+        // {1, 2} is a row, and so is the sum: 6, 7 by hand
         assert_eq!(
             eval("{5} + {1, 2}", &EvalContext::new()),
             Ok(numbers(&[6.0, 7.0]))

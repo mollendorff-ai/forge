@@ -232,7 +232,7 @@ pub fn eval_rows(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     Ok(Value::Number(precision::count(
         match shape_of(&args[0], ctx)? {
             Referred::Place(place) => place.height(),
-            Referred::Value(Value::Array(arr)) => arr.len(),
+            Referred::Value(Value::Array(arr)) => arr.rows(),
             Referred::Value(_) => 1,
         },
     )))
@@ -252,10 +252,12 @@ pub fn eval_columns(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         }
     }
     // Work the argument out: its error, refusal or unknown function is the
-    // answer. Any other value is one column (a table column is a list).
+    // answer. An array has its columns (E-ROW-AND-COLUMN-SHAPE), and any
+    // other value is one.
     Ok(Value::Number(precision::count(
         match shape_of(&args[0], ctx)? {
             Referred::Place(place) => place.width(),
+            Referred::Value(Value::Array(arr)) => arr.columns(),
             Referred::Value(_) => 1,
         },
     )))
@@ -285,6 +287,18 @@ pub fn col_to_letter(col: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    // E-ROW-AND-COLUMN-SHAPE: a row constant is one row of three: ROWS 1
+    // and COLUMNS 3 in Excel, LibreOffice and Gnumeric (the item; by hand,
+    // `,` separates the columns of a row). A column is three rows of one.
+    #[test]
+    fn rows_and_columns_tell_a_row_from_a_column() {
+        use crate::core::array_calculator::evaluator::tests::is_exactly;
+        is_exactly("ROWS({1,2,3})", 1.0);
+        is_exactly("COLUMNS({1,2,3})", 3.0);
+        is_exactly("ROWS({1;2;3})", 3.0);
+        is_exactly("COLUMNS({1;2;3})", 1.0);
+    }
+
     use super::*;
     use crate::core::array_calculator::evaluator::tests::eval;
     use crate::core::array_calculator::ArrayCalculator;

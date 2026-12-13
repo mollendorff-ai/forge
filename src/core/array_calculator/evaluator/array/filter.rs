@@ -1,26 +1,49 @@
 //! FILTER array function
 
 use crate::core::array_calculator::evaluator::{
-    collect_values_as_vec, require_args, EvalContext, EvalError, Expr, Value,
+    evaluate, require_args, EvalContext, EvalError, Expr, Grid, Value,
 };
 
-/// Evaluate FILTER function - filters array based on criteria array
+/// Evaluate FILTER function - the rows of an array that `include` keeps, as
+/// Excel's FILTER does: `include` is a column of the array's rows, or a row
+/// of its columns, which keeps columns (E-ROW-AND-COLUMN-SHAPE). Any other
+/// `include` is #VALUE!, as in Excel.
 pub fn eval_filter(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("FILTER", args, 2)?;
-    let data = collect_values_as_vec(&args[0], ctx)?;
-    let criteria = collect_values_as_vec(&args[1], ctx)?;
-    if criteria.iter().any(|c| matches!(c, Value::Text(_))) {
+    let data = evaluate(&args[0], ctx)?.into_grid();
+    let include = evaluate(&args[1], ctx)?.into_grid();
+    if include.iter().any(|c| matches!(c, Value::Text(_))) {
         return Err(EvalError::new(
             "#VALUE!: FILTER: include must be logical values or numbers, not text".to_string(),
         ));
     }
-    let filtered: Vec<Value> = data
-        .iter()
-        .zip(criteria.iter())
-        .filter(|(_, c)| c.is_truthy())
-        .map(|(v, _)| v.clone())
-        .collect();
-    Ok(Value::Array(filtered.into()))
+    let columns = data.columns();
+    if include.columns() == 1 && include.rows() == data.rows() {
+        let kept: Vec<Value> = data
+            .chunks(columns)
+            .zip(include.iter())
+            .filter(|(_, keep)| keep.is_truthy())
+            .flat_map(|(row, _)| row.iter().cloned())
+            .collect();
+        return Ok(Value::Array(Grid::new(kept, columns)));
+    }
+    if include.rows() == 1 && include.columns() == columns {
+        let kept: Vec<Value> = data
+            .iter()
+            .zip(include.iter().cycle())
+            .filter(|(_, keep)| keep.is_truthy())
+            .map(|(item, _)| item.clone())
+            .collect();
+        let width = include.iter().filter(|keep| keep.is_truthy()).count();
+        return Ok(Value::Array(Grid::new(kept, width)));
+    }
+    Err(EvalError::new(format!(
+        "#VALUE!: FILTER: include has {} rows by {} columns, and must be a column of \
+         the array's {} rows or a row of its {columns} columns",
+        include.rows(),
+        include.columns(),
+        data.rows()
+    )))
 }
 
 #[cfg(test)]
@@ -28,6 +51,18 @@ mod tests {
     use super::super::super::tests::eval;
     use crate::core::array_calculator::evaluator::{EvalContext, Value};
     use std::collections::HashMap;
+
+    // E-ROW-AND-COLUMN-SHAPE: an include as wide as the array picks its
+    // columns (Excel's FILTER page: include's height or width is the
+    // array's), so FILTER({1,2,3,4}, {1,0,1,0}) is the row 1, 3: by hand,
+    // COLUMNS 2, ROWS 1 and SUM 4 (Forge gave COLUMNS 1).
+    #[test]
+    fn filter_of_a_row_by_a_row_keeps_columns() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("COLUMNS(FILTER({1,2,3,4}, {1,0,1,0}))", 2.0);
+        is_exactly("ROWS(FILTER({1,2,3,4}, {1,0,1,0}))", 1.0);
+        is_exactly("SUM(FILTER({1,2,3,4}, {1,0,1,0}))", 4.0);
+    }
 
     // FILTER's include is logical values or numbers: text there is #VALUE!
     // (E-FILTER-SORT-BAD-ARGUMENTS; Excel and LibreOffice 26, by the audit
