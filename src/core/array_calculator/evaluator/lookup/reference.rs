@@ -4,7 +4,7 @@
 
 use super::offset::{is_place_call, place_of_column, refer, Referred};
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
 };
 use crate::core::array_calculator::evaluator::{evaluate_without_row, number_or};
 use crate::core::array_calculator::parser::Reference;
@@ -146,7 +146,7 @@ pub fn eval_row(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         let Referred::Place(place) = refer(reference, ctx)? else {
             return Err(not_a_column("ROW"));
         };
-        return Ok(numbers(place.rows()));
+        return Ok(numbers(place.rows(), true));
     }
     if !matches!(reference, Expr::Reference(_)) {
         return Err(not_a_column("ROW"));
@@ -194,25 +194,28 @@ pub fn eval_column(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
             let Referred::Place(place) = refer(reference, ctx)? else {
                 return Err(not_a_column("COLUMN"));
             };
+            // The columns across, a row (Excel's COLUMN page)
             return Ok(numbers(
                 place.columns().ok_or_else(|| not_a_column("COLUMN"))?,
+                false,
             ));
         },
     };
     Ok(Value::Number(precision::count(number)))
 }
 
-/// Numbers as ROW and COLUMN give them: one, or a list of them
-fn numbers(numbers: Vec<usize>) -> Value {
+/// Numbers as ROW and COLUMN give them: one, or a list of them, a column of
+/// rows or a row of columns
+fn numbers(numbers: Vec<usize>, column: bool) -> Value {
     match numbers.as_slice() {
         [one] => Value::Number(precision::count(*one)),
-        _ => Value::Array(
+        _ => Value::Array(Grid::constant(
             numbers
                 .into_iter()
                 .map(|number| Value::Number(precision::count(number)))
-                .collect::<Vec<_>>()
-                .into(),
-        ),
+                .collect(),
+            column,
+        )),
     }
 }
 
@@ -232,7 +235,7 @@ pub fn eval_rows(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     Ok(Value::Number(precision::count(
         match shape_of(&args[0], ctx)? {
             Referred::Place(place) => place.height(),
-            Referred::Value(Value::Array(arr)) => arr.len(),
+            Referred::Value(Value::Array(arr)) => arr.rows(),
             Referred::Value(_) => 1,
         },
     )))
@@ -252,10 +255,12 @@ pub fn eval_columns(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         }
     }
     // Work the argument out: its error, refusal or unknown function is the
-    // answer. Any other value is one column (a table column is a list).
+    // answer. An array has its columns (E-ROW-AND-COLUMN-SHAPE), and any
+    // other value is one.
     Ok(Value::Number(precision::count(
         match shape_of(&args[0], ctx)? {
             Referred::Place(place) => place.width(),
+            Referred::Value(Value::Array(arr)) => arr.columns(),
             Referred::Value(_) => 1,
         },
     )))
@@ -285,6 +290,18 @@ pub fn col_to_letter(col: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    // E-ROW-AND-COLUMN-SHAPE: a row constant is one row of three: ROWS 1
+    // and COLUMNS 3 in Excel, LibreOffice and Gnumeric (the item; by hand,
+    // `,` separates the columns of a row). A column is three rows of one.
+    #[test]
+    fn rows_and_columns_tell_a_row_from_a_column() {
+        use crate::core::array_calculator::evaluator::tests::is_exactly;
+        is_exactly("ROWS({1,2,3})", 1.0);
+        is_exactly("COLUMNS({1,2,3})", 3.0);
+        is_exactly("ROWS({1;2;3})", 3.0);
+        is_exactly("COLUMNS({1;2;3})", 1.0);
+    }
+
     use super::*;
     use crate::core::array_calculator::evaluator::tests::eval;
     use crate::core::array_calculator::ArrayCalculator;

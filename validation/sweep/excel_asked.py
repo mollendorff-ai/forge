@@ -144,7 +144,8 @@ ROUND_CLOSEST = [
 # an empty cell is 0 to HOUR and FALSE to NORM.DIST (69, 70, on F4, empty),
 # DDB and VDB take only positive arguments (71, 72), XIRR has no root with a
 # date of 0 (73), COUNTIF takes a range (74), a row is not a column (75).
-# Rows 76 to 78 are cases where the engines split and no page settles it.
+# Rows 76 to 78 are cases where the engines split and no page settles it;
+# row 79 confirms E-XLOOKUP-ROW-AGAINST-COLUMN.
 ROUND_INPUTS = [
     (62, '=NPV(0.1,"5",25)', None, "25.2066", "typed numeric text: counted (Forge) or left out (NPV's page, Gnumeric)?"),
     (63, '=ROUND(2.345,"x")', None, "2", "E-TEXT-ARGUMENT-READ-AS-ZERO"),
@@ -163,6 +164,7 @@ ROUND_INPUTS = [
     (76, "=XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})", None, "-59.7", "a logical value among XNPV's values: read as 1 (Forge, LibreOffice), or #NUM! as text is (row 50)?"),
     (77, "=DAYS(45651.75,45366)", None, "285", "a time of day in DAYS: cut (Forge, Gnumeric) or kept (LibreOffice, 285.75)?"),
     (78, "=SMALL({4,1,9,2,7},2.7)", None, "2", "a fractional k: cut (Forge, LibreOffice, 2) or rounded up (Gnumeric, 4)?"),
+    (79, "=XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7})", None, "9", "E-XLOOKUP-ROW-AGAINST-COLUMN"),
 ]
 # What F3:F6 hold for the rows that read them
 CELLS_F3_F6 = [1, None, 3, None]
