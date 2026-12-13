@@ -2,7 +2,9 @@
 //!
 //! Functions: SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, COUNTA, MEDIAN
 
-use super::{collect_value_list, evaluate, number_or_date, EvalContext, EvalError, Expr, Value};
+use super::{
+    collect_value_list, evaluate, number_or_date, EvalContext, EvalError, Expr, Grid, Value,
+};
 use crate::core::precision;
 
 /// `SUM`: left to right, as Excel adds. Its last addition is 0 when it
@@ -158,27 +160,27 @@ fn sumproduct(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if args.is_empty() || args.len() > 255 {
         return Err(EvalError::new("SUMPRODUCT takes 1 to 255 arrays (#VALUE!)"));
     }
-    let mut arrays: Vec<Vec<f64>> = Vec::with_capacity(args.len());
+    let mut arrays: Vec<Grid> = Vec::with_capacity(args.len());
     for arg in args {
-        arrays.push(match evaluate(arg, ctx)? {
-            Value::Array(items) => items
-                .iter()
-                .map(|v| if let Value::Number(n) = v { *n } else { 0.0 })
-                .collect(),
-            Value::Number(n) => vec![n],
-            _ => vec![0.0],
-        });
+        arrays.push(evaluate(arg, ctx)?.into_grid());
     }
-    let len = arrays[0].len();
-    if let Some(other) = arrays.iter().find(|a| a.len() != len) {
+    // The arrays have the same rows and columns, as Excel's SUMPRODUCT page
+    // says: a row and a column of the same length do not (E-ROW-AND-COLUMN-SHAPE)
+    let shape = |grid: &Grid| (grid.rows(), grid.columns());
+    if let Some(other) = arrays.iter().find(|a| shape(a) != shape(&arrays[0])) {
         return Err(EvalError::new(format!(
-            "SUMPRODUCT arrays have different lengths ({len} and {}) (#VALUE!)",
-            other.len()
+            "SUMPRODUCT arrays have different rows and columns ({} by {} and {} by {}) (#VALUE!)",
+            arrays[0].rows(),
+            arrays[0].columns(),
+            other.rows(),
+            other.columns()
         )));
     }
+    // What is not a number counts as 0, as in Excel
+    let number = |v: &Value| if let Value::Number(n) = v { *n } else { 0.0 };
     Ok(Value::Number(
-        (0..len)
-            .map(|i| arrays.iter().map(|a| a[i]).product::<f64>())
+        (0..arrays[0].len())
+            .map(|i| arrays.iter().map(|a| number(&a[i])).product::<f64>())
             .sum(),
     ))
 }
@@ -209,6 +211,18 @@ mod sumproduct_tests {
             t.into_iter().map(|(k, v)| (k, v.into())).collect(),
         );
         c
+    }
+
+    // E-ROW-AND-COLUMN-SHAPE: SUMPRODUCT's arrays must have the same rows
+    // and columns (Excel's SUMPRODUCT page: otherwise #VALUE!); a row of
+    // three and a column of three do not (Excel, LibreOffice and Gnumeric
+    // #VALUE!, as the item reports; Forge gave 14).
+    #[test]
+    fn sumproduct_refuses_a_row_by_a_column() {
+        use super::super::tests::{fails_with, is_exactly};
+        fails_with("SUMPRODUCT({1,2,3}, {1;2;3})", "#VALUE!");
+        is_exactly("SUMPRODUCT({1,2,3}, {1,2,3})", 14.0);
+        is_exactly("SUMPRODUCT({1;2;3}, {1;2;3})", 14.0);
     }
 
     #[test]
