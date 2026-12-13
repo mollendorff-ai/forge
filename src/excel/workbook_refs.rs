@@ -22,7 +22,7 @@ mod local_names;
 mod previous_row;
 mod reverse;
 use local_names::Locals;
-pub use reverse::{Read, ReverseRefs, SheetKind};
+pub use reverse::{ExcelTable, Read, ReverseRefs, SheetKind};
 use std::fmt::Write as _;
 
 /// Sheet that holds scalars without a group.
@@ -108,8 +108,7 @@ pub struct WorkbookRefs {
     pub sheets: HashMap<String, String>,
     /// `table.column` (`@ns.table.column` for an include) -> whether the
     /// column holds text (`true`) or numbers (`false`); other columns are not
-    /// listed. `COUNTUNIQUE` needs it: Forge compares text exactly, Excel's
-    /// `UNIQUE` ignores case.
+    /// listed. `COUNTUNIQUE` checks the column is one of them.
     pub text_columns: HashMap<String, bool>,
     /// table -> (column letter -> number of values), for a column shorter
     /// than its table: its range ends at its own last value, not the table's

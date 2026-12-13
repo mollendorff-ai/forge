@@ -1,0 +1,622 @@
+//! A function of one value given an array: the array of its results, each
+//! item worked alone, as Excel does (roadmap E-TEXT-FUNCTIONS-OF-AN-ARRAY and
+//! E-NUMBER-FUNCTIONS-OF-AN-ARRAY).
+//!
+//! Excel applies a function whose arguments are each one value (`LEN`,
+//! `UPPER`, `MOD`, `ROUND`, `SIN`) to each item of an array it is given:
+//! `LEN({"ab";"c"})` is `{2;1}`, `MOD({1;2;3}, 2)` is `{1;0;1}`, and two
+//! arrays pair up item by item, as `+` pairs them. Forge read such an array
+//! as one text, its printed form (`LEN` of eight letters was 24), or refused
+//! it (`MOD requires numbers`).
+//!
+//! Each argument is evaluated once. The function is then called on each item,
+//! its arguments given as the values already found ([`given`]), so an
+//! argument is never evaluated again (a `ROUND` of a `ROUND` would double
+//! its work at each level) and an empty cell stays an empty cell. Forge has
+//! no error value inside an array: an item whose result is an error fails
+//! the whole formula, naming the item, as `1/{1;0}` does, and what reads an
+//! error as an answer (`ISNUMBER`, `IFERROR`) refuses it ([`refused`]) until
+//! an item can hold one (roadmap E-ERROR-IN-AN-ITEM).
+
+use super::{evaluate, EvalContext, EvalError, Expr, Value};
+
+/// Whether `name` (upper case) is a function each of whose arguments is one
+/// value: a text or a number, never a range it reads whole.
+pub(super) fn of_one_value(name: &str) -> bool {
+    matches!(
+        name,
+        // Text (text/)
+        "LEN" | "LEFT" | "RIGHT" | "MID" | "UPPER" | "LOWER" | "TRIM" | "REPT"
+            | "CONCATENATE" | "TEXT" | "VALUE" | "FIND" | "SEARCH" | "REPLACE"
+            | "SUBSTITUTE"
+            // Numbers (math/)
+            | "ABS" | "SQRT" | "POWER" | "POW" | "MOD" | "SIGN" | "ROUND" | "ROUNDUP"
+            | "ROUNDDOWN" | "FLOOR" | "CEILING" | "MROUND" | "TRUNC" | "INT" | "EXP"
+            | "LN" | "LOG10" | "LOG"
+            // Angles (trig.rs)
+            | "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH"
+            | "TANH" | "RADIANS" | "DEGREES"
+    )
+}
+
+/// What `expr` gave, a value or an error, when it is an argument already
+/// evaluated by [`each_item`], which the function called is now reading.
+pub(super) fn given(expr: &Expr, ctx: &EvalContext) -> Option<Result<Value, EvalError>> {
+    let given = ctx.given.borrow();
+    if given.is_empty() {
+        return None;
+    }
+    let address = std::ptr::from_ref(expr) as usize;
+    given
+        .iter()
+        .rev()
+        .find(|(at, _)| *at == address)
+        .map(|(_, value)| value.clone())
+}
+
+/// The number of items of `value` when it is an array: by then an array of
+/// one item has been made that item, so it is none or more than one
+fn items(value: &Result<Value, EvalError>) -> Option<usize> {
+    match value {
+        Ok(Value::Array(items)) => Some(items.len()),
+        _ => None,
+    }
+}
+
+/// Call `name`, a function of one value ([`of_one_value`]), by `call`: on
+/// its arguments' values, or on each item when one of them is an array of
+/// more than one item. Arrays of more than one item must be of one length
+/// (Excel gives #N/A past the shorter, an error item Forge cannot hold); an
+/// array of one item is that item, an array of none is #CALC! (Excel has
+/// none: what would give one is #CALC! there), and a single value is given
+/// to every call. An argument in error is given as it is, to each call, so
+/// the function reports it as it did.
+pub(super) fn each_item(
+    name: &str,
+    args: &[Expr],
+    ctx: &EvalContext,
+    call: impl Fn() -> Result<Value, EvalError>,
+) -> Result<Value, EvalError> {
+    let values: Vec<Result<Value, EvalError>> = args
+        .iter()
+        .map(|arg| {
+            evaluate(arg, ctx).map(|value| match value {
+                // An array of one item is that item: LEN({"hello"}) is 5
+                Value::Array(items) if items.len() == 1 => items[0].clone(),
+                value => value,
+            })
+        })
+        .collect();
+    let lengths: Vec<usize> = values.iter().filter_map(items).collect();
+    let Some(&length) = lengths.first() else {
+        return with_given(args, values, ctx, &call);
+    };
+    if lengths.contains(&0) {
+        return Err(EvalError::new(format!(
+            "#CALC!: {name} is given an array of no items"
+        )));
+    }
+    if let Some(other) = lengths.iter().find(|&&other| other != length) {
+        return Err(EvalError::new(format!(
+            "{name}: arrays of {length} and {other} items do not pair up (Excel gives #N/A past the shorter)"
+        )));
+    }
+    let results = (0..length)
+        .map(|at| {
+            let item = values.iter().map(|value| match value {
+                Ok(Value::Array(items)) => Ok(items[at].clone()),
+                other => other.clone(),
+            });
+            with_given(args, item.collect(), ctx, &call)
+                .and_then(|result| finite(name, result))
+                .map_err(|e| in_item(e, at + 1, length))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Value::Array(results.into()))
+}
+
+/// What the error of an item says past the item: Forge cannot keep it in its
+/// item, as Excel does, so what reads an error as an answer (ISNUMBER,
+/// ISERROR, IFERROR) refuses it ([`refused`]) rather than read the whole
+/// array as one error and answer wrongly in silence
+const NOT_HELD: &str = "an error inside an array is not held in its item yet, E-ERROR-IN-AN-ITEM";
+
+/// The error `e` of item `at` of `length`, said once however deep it is
+fn in_item(e: EvalError, at: usize, length: usize) -> EvalError {
+    if e.message.contains(NOT_HELD) {
+        return e;
+    }
+    EvalError::new(format!("{} (item {at} of {length}; {NOT_HELD})", e.message))
+}
+
+/// `result` for a function that reads an error as an answer (ISNUMBER,
+/// ISERROR, IFERROR and the like), unless it is the error of an item, which
+/// is refused: `ISNUMBER(FIND("B", {"b";"B"}))` is `{FALSE;TRUE}` in Excel,
+/// and FALSE for the whole array would be wrong.
+///
+/// # Errors
+///
+/// The error of an item, as [`each_item`] gives it.
+pub(super) fn refused(
+    result: Result<Value, EvalError>,
+) -> Result<Result<Value, EvalError>, EvalError> {
+    match result {
+        Err(e) if e.message.contains(NOT_HELD) => Err(e),
+        other => Ok(other),
+    }
+}
+
+/// `call` with each argument of `args` given as what it gave in `values`
+fn with_given(
+    args: &[Expr],
+    values: Vec<Result<Value, EvalError>>,
+    ctx: &EvalContext,
+    call: &impl Fn() -> Result<Value, EvalError>,
+) -> Result<Value, EvalError> {
+    let before = ctx.given.borrow().len();
+    ctx.given.borrow_mut().extend(
+        args.iter()
+            .map(|arg| std::ptr::from_ref(arg) as usize)
+            .zip(values),
+    );
+    let result = call();
+    ctx.given.borrow_mut().truncate(before);
+    result
+}
+
+/// `value`, the result of function `name`, unless it is a number too large
+/// or none at all: Excel never gives one, it gives #NUM!
+pub(super) fn finite(name: &str, value: Value) -> Result<Value, EvalError> {
+    match value {
+        Value::Number(n) if n.is_infinite() => {
+            Err(EvalError::new(format!("#NUM!: {name} result is too large")))
+        },
+        Value::Number(n) if n.is_nan() => Err(EvalError::new(format!(
+            "#NUM!: {name} has no result for these arguments"
+        ))),
+        value => Ok(value),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests as h;
+    use super::super::{EvalContext, Value};
+    use super::NOT_HELD;
+
+    /// The audit's table `d` (AU-MAP-ARRAY): `t`, eight one-letter texts,
+    /// and `n`, eight numbers
+    fn audit() -> EvalContext {
+        let mut ctx = EvalContext::new();
+        let column = |values: Vec<Value>| std::sync::Arc::new(values);
+        let mut d = super::super::NameMap::default();
+        d.insert(
+            "t".to_string(),
+            column(h::texts(&["b", "A", "a", "B", "c", "b", "C", "a"])),
+        );
+        d.insert(
+            "n".to_string(),
+            column(h::numbers(&[3.0, 1.0, 2.0, 3.0, 4.0, -1.0, 2.0, 0.5])),
+        );
+        ctx.tables.insert("d".to_string(), d);
+        ctx
+    }
+
+    fn number(formula: &str) -> f64 {
+        h::number_in(formula, &audit())
+    }
+
+    /// E-TEXT-FUNCTIONS-OF-AN-ARRAY's cases, each figure counted by hand:
+    /// Forge gave 24, 7, 27, 1, 0 and 1, the lengths of the arrays' printed
+    /// forms (`[b, A, a, B, c, b, C, a]` is 24 characters)
+    #[test]
+    fn a_function_of_one_text_works_on_each_item() {
+        // eight texts of one letter each
+        assert!(h::near(number("SUM(LEN(d.t))"), 8.0));
+        // "ab" and "c": 2 + 1
+        assert!(h::near(number("SUM(LEN({\"ab\";\"c\"}))"), 3.0));
+        // 3, 1, 2, 3, 4, -1, 2, 0.5: 1+1+1+1+1+2+1+3
+        assert!(h::near(number("SUM(LEN(d.n))"), 11.0));
+        // one length for each of the eight
+        assert!(h::near(number("ROWS(LEN(d.t))"), 8.0));
+        // ab and c: 2 + 1 (the audit's SUM(LEN(UNIQUE(d.t))), 3 in Excel,
+        // also waits on UNIQUE comparing text without case, E-UNIQUE-SORT-TEXT)
+        assert!(h::near(
+            number("SUM(LEN(UNIQUE({\"ab\";\"c\";\"ab\"})))"),
+            3.0
+        ));
+        // b, B and b
+        assert!(h::near(number("SUMPRODUCT(--(UPPER(d.t) = \"B\"))"), 3.0));
+    }
+
+    /// E-NUMBER-FUNCTIONS-OF-AN-ARRAY's cases, each figure by hand: Forge
+    /// refused each (`MOD requires numbers`, `ABS requires a number`)
+    #[test]
+    fn a_function_of_one_number_works_on_each_item() {
+        // 1, 0, 1
+        assert!(h::near(number("SUM(MOD({1;2;3}, 2))"), 2.0));
+        // 1+1+0+1+0+1+0+0.5, MOD(-1, 2) being 1
+        assert!(h::near(number("SUM(MOD(d.n, 2))"), 4.5));
+        // -1, 0, 1
+        assert!(h::near(number("SUM(ABS(SEQUENCE(3, 1, -1)))"), 2.0));
+        // 3+1+2+3+4-1+2+1, 0.5 rounding away from zero
+        assert!(h::near(number("SUM(ROUND(d.n, 0))"), 15.0));
+        // 3+1+2+3+4-1+2+0
+        assert!(h::near(number("SUM(INT(d.n))"), 14.0));
+        // 1 + sqrt 2 + sqrt 3 + 2
+        assert!(h::near(
+            number("SUM(SQRT(SEQUENCE(4)))"),
+            1.0 + 2f64.sqrt() + 3f64.sqrt() + 2.0
+        ));
+        // 2 + 4 + 6 + 8 + 10
+        assert!(h::near(
+            number("SUM(FILTER(SEQUENCE(10), MOD(SEQUENCE(10), 2) = 0))"),
+            30.0
+        ));
+    }
+
+    /// Two arrays pair up item by item, and one value or an array of one
+    /// item goes with each: by hand
+    #[test]
+    fn arrays_pair_up_and_one_value_goes_with_each() {
+        // MOD(7, 2), MOD(8, 3), MOD(9, 4): 1 + 2 + 1
+        assert!(h::near(number("SUM(MOD({7;8;9}, {2;3;4}))"), 4.0));
+        // ROUND(1.25, 0), ROUND(1.25, 1), ROUND(1.25, 2): 1 + 1.3 + 1.25
+        assert!(h::near(number("SUM(ROUND(1.25, {0;1;2}))"), 3.55));
+        // "ab" and "cd", each with the one item "x"
+        assert_eq!(
+            h::eval("CONCATENATE({\"a\";\"c\"}, {\"x\"})", &EvalContext::new()),
+            Ok(Value::Array(
+                vec![Value::Text("ax".into()), Value::Text("cx".into())].into()
+            ))
+        );
+        // ROUND(1.5, 1), ROUND(1.5, 2), ROUND(1.5, 3); TEXT(1, "0") and so on
+        let ctx = h::array_ctx();
+        assert!(h::near(h::number_in("SUM(ROUND(1.5, p.a))", &ctx), 4.5));
+        assert_eq!(h::text_in("INDEX(TEXT(p.a, \"0\"), 3)", &ctx), "3");
+        // MID("abcdef", {1;3}, 2): "ab" and "cd"
+        assert_eq!(h::text("INDEX(MID(\"abcdef\", {1;3}, 2), 2)"), "cd");
+    }
+
+    /// One value, or an array of one item, is not lifted: the function gives
+    /// one value, as it did
+    #[test]
+    fn one_value_gives_one_value() {
+        h::is_exactly("LEN(\"abc\")", 3.0);
+        h::is_exactly("ABS({-4})", 4.0);
+        // an array of one item is its item, not its printed form "[hello]"
+        h::is_exactly("LEN({\"hello\"})", 5.0);
+        // an empty cell stays empty: LEN of it is 0, ABS of it 0
+        let ctx = h::empty_cells();
+        // 10, empty, 30, empty, 0: 2 + 0 + 2 + 0 + 1
+        h::is_exactly_in("SUM(LEN(t.x))", &ctx, 5.0);
+        h::is_exactly_in("SUM(LEN(t.b))", &ctx, 0.0);
+        h::is_exactly_in("SUM(ABS(t.b))", &ctx, 0.0);
+    }
+
+    /// An error in one item cannot be kept in its item, so what reads an
+    /// error as an answer refuses it rather than answer for the whole array:
+    /// Excel gives 3 for the first (FIND finds B in b, B and b), 2 for the
+    /// second (IFERROR makes the -1's #NUM! a 0), 64 for TYPE of an array
+    #[test]
+    fn an_item_in_error_is_refused_where_an_error_would_be_an_answer() {
+        let ctx = audit();
+        for formula in [
+            "SUMPRODUCT(--ISNUMBER(FIND(\"B\", UPPER(d.t))))",
+            "SUMPRODUCT(--ISERROR(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISNA(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISTEXT(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISLOGICAL(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISBLANK(FIND(\"B\", d.t)))",
+            "TYPE(SQRT({4;-1}))",
+            "SUM(IFERROR(SQRT({4;-1}), 0))",
+            "SUM(IFNA(SQRT({4;-1}), 0))",
+        ] {
+            assert!(h::error_in(formula, &ctx).contains(NOT_HELD), "{formula}");
+        }
+        // an error of the whole argument is still read as an answer
+        assert!(h::truth("ISERROR(SQRT(-1))"));
+        h::is_exactly("IFERROR(SQRT(-1), 7)", 7.0);
+        // said once, however deep: SQRT's item, then MOD's
+        let error = h::error_in("MOD({1;2}, SQRT({4;-1}))", &ctx);
+        assert_eq!(error.matches(NOT_HELD).count(), 1, "{error}");
+    }
+
+    /// What a call was given is its own: one formula, read again in the next
+    /// row, reads that row's value and not the last one's ("abc" 3, "de" 2)
+    #[test]
+    fn a_formula_read_row_after_row_reads_each_row() {
+        use crate::core::array_calculator::{parser::parse, tokenizer::tokenize};
+        let mut ctx = h::table(&[("w", h::texts(&["abc", "de"]))]);
+        let formula = parse(tokenize("LEN(t.w)").unwrap_or_default()).ok();
+        let lengths: Vec<Option<Value>> = (0..2)
+            .map(|row| {
+                ctx.current_row = Some(row);
+                formula
+                    .as_ref()
+                    .and_then(|f| super::super::evaluate(f, &ctx).ok())
+            })
+            .collect();
+        assert_eq!(
+            lengths,
+            [Some(Value::Number(3.0)), Some(Value::Number(2.0))]
+        );
+        assert!(ctx.given.borrow().is_empty());
+    }
+
+    /// Arrays of two lengths, both above one, do not pair up; an item's error
+    /// fails the formula, naming the item, as `1/{1;0}` does
+    #[test]
+    fn a_mismatch_or_an_item_in_error_is_refused() {
+        let ctx = EvalContext::new();
+        assert_eq!(
+            h::error_in("MOD({1;2;3}, {1;2})", &ctx),
+            "Eval error: MOD: arrays of 3 and 2 items do not pair up (Excel gives #N/A past the shorter)"
+        );
+        assert_eq!(
+            h::error_in("SQRT({4;-1})", &ctx),
+            format!("Eval error: SQRT of negative number (item 2 of 2; {NOT_HELD})")
+        );
+        // EXP(1000) is too large: #NUM! in Excel, as is -8 to the power 0.5
+        assert_eq!(
+            h::error_in("EXP({1;1000})", &ctx),
+            format!("Eval error: #NUM!: EXP result is too large (item 2 of 2; {NOT_HELD})")
+        );
+        assert_eq!(
+            h::error_in("POWER({-8;4}, 0.5)", &ctx),
+            format!("Eval error: #NUM!: negative base with a fractional exponent (item 1 of 2; {NOT_HELD})")
+        );
+        // an array of no items, alone or beside a longer one (FILTER keeping
+        // nothing; #CALC! in Excel)
+        let ctx = h::table(&[
+            ("v", h::numbers(&[10.0, 20.0])),
+            ("f", h::numbers(&[0.0, 0.0])),
+        ]);
+        for formula in [
+            "MOD(FILTER(t.v, t.f), 2)",
+            "MOD({1;2}, FILTER(t.v, t.f))",
+            "LEN(FILTER(t.v, t.f))",
+        ] {
+            assert!(h::error_in(formula, &ctx).contains("#CALC!"), "{formula}");
+        }
+        // an argument in error fails before any item is worked
+        assert_eq!(h::error_in("LEN(1/0)", &ctx), h::error_in("1/0", &ctx));
+        // beside an array, in each item: the first item's call reports it
+        assert_eq!(
+            h::error_in("MOD({1;2}, 1/0)", &ctx),
+            format!("{} (item 1 of 2; {NOT_HELD})", h::error_in("1/0", &ctx))
+        );
+    }
+
+    /// Blind cases (ADR-090): written by a fresh agent on another model from
+    /// the two roadmap items and Excel's documented rules alone, never this
+    /// code, each figure from a derivation in its comment, as it wrote them.
+    /// Each case is calculated in a model of its own, so one refusal does not
+    /// hide the others. The lint has its long figures written with
+    /// separators, and pi / 2 and ln 10 as Rust's constants: the same figures.
+    mod blind {
+        use crate::core::array_calculator::ArrayCalculator;
+
+        const MODEL: &str = "_forge_version: \"5.3.0\"\nd:\n  n: [2.5, -3, 0, 7, 10]\n  w: [\"apple\", \"Banana\", \"  kiwi \", \"\", \"cherry pie\"]\n  k: [1, 2, 3, 4, 5]\n";
+
+        /// The figure of `formula` as the scalar `s.x` of the model, or
+        /// `None` when the model does not calculate
+        fn figure(formula: &str) -> Option<f64> {
+            let text = format!("{MODEL}s:\n  x: {{formula: '{formula}'}}\n");
+            crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+                .ok()
+                .and_then(|model| ArrayCalculator::new(model).calculate_all().ok())
+                .and_then(|model| model.scalars.get("s.x").and_then(|s| s.value))
+        }
+
+        #[test]
+        fn each_case_gives_its_figure() {
+            let cases = [
+                // apple 5, Banana 6, kiwi with spaces 7, empty 0, cherry pie 10: 5+6+7+0+10 = 28
+                ("X1", "=SUM(LEN(d.w))", 28.0),
+                // audit example: "ab" 2 + "c" 1 = 3
+                ("X2", "=SUM(LEN({\"ab\";\"c\"}))", 3.0),
+                // array of one item: LEN("hello") = 5
+                ("X3", "=SUM(LEN({\"hello\"}))", 5.0),
+                // empty text item has length 0, "a" 1: 0 + 1 = 1
+                ("X4", "=SUM(LEN({\"\";\"a\"}))", 1.0),
+                // numbers in an array are worked as text: "12345" 5, "-1.5" 4, "0" 1: 10
+                ("X5", "=SUM(LEN({12345;-1.5;0}))", 10.0),
+                // booleans as text: "TRUE" 4 + "FALSE" 5 = 9
+                ("X6", "=SUM(LEN({TRUE;FALSE}))", 9.0),
+                // UPPER of numbers keeps them as text: "1" 1 + "22" 2 = 3
+                ("X7", "=SUM(LEN(UPPER({1;22})))", 3.0),
+                // TRIM strips outer spaces: apple 5, Banana 6, kiwi 4, empty 0, cherry pie 10: 25
+                ("X8", "=SUM(LEN(TRIM(d.w)))", 25.0),
+                // UPPER keeps lengths: 5+6+7+0+10 = 28
+                ("X9", "=SUM(LEN(UPPER(d.w)))", 28.0),
+                // UPPER(d.w)="APPLE" is true for one item only (comparison is case-insensitive in Excel, but only "apple" is apple): 1
+                ("X10", "=SUMPRODUCT(--(UPPER(d.w)=\"APPLE\"))", 1.0),
+                // LOWER(d.w)="banana": only Banana matches: 1
+                ("X11", "=SUMPRODUCT(--(LOWER(d.w)=\"banana\"))", 1.0),
+                // LEFT(.,3) lengths: app 3, Ban 3, "  k" 3, empty 0, che 3 = 12
+                ("X12", "=SUM(LEN(LEFT(d.w,3)))", 12.0),
+                // LEFT with default 1 char: 1+1+1+0+1 = 4
+                ("X13", "=SUM(LEN(LEFT(d.w)))", 4.0),
+                // two arrays paired: LEFT(w,k) lengths min(len,k): 1, 2, 3, 0, 5 = 11
+                ("X14", "=SUM(LEN(LEFT(d.w,d.k)))", 11.0),
+                // RIGHT(.,2): "le" 2, "na" 2, "i " 2, empty 0, "ie" 2 = 8
+                ("X15", "=SUM(LEN(RIGHT(d.w,2)))", 8.0),
+                // MID(.,2,3): "ppl" 3, "ana" 3, " ki" 3, empty 0, "her" 3 = 12
+                ("X16", "=SUM(LEN(MID(d.w,2,3)))", 12.0),
+                // single text with array start: MID("abcdef",{5;6;7},2): "ef" 2, "f" 1, "" 0 = 3
+                ("X17", "=SUM(LEN(MID(\"abcdef\",{5;6;7},2)))", 3.0),
+                // single text with array count: LEFT("abcdef",{1;2;3}) lengths 1+2+3 = 6
+                ("X18", "=SUM(LEN(LEFT(\"abcdef\",{1;2;3})))", 6.0),
+                // REPT("ab",k) lengths 2k: 2*(1+2+3+4+5) = 30
+                ("X19", "=SUM(LEN(REPT(\"ab\",d.k)))", 30.0),
+                // REPT with zero count: 0 + 2 + 4 = 6
+                ("X20", "=SUM(LEN(REPT(\"ab\",{0;1;2})))", 6.0),
+                // CONCATENATE(w,"-",k) lengths: len(w)+1+1 each: 28 + 10 = 38
+                ("X21", "=SUM(LEN(CONCATENATE(d.w,\"-\",d.k)))", 38.0),
+                // TEXT(n,"0.0"): "2.5" 3, "-3.0" 4, "0.0" 3, "7.0" 3, "10.0" 4 = 17
+                ("X22", "=SUM(LEN(TEXT(d.n,\"0.0\")))", 17.0),
+                // TEXT(k*1000,"#,##0"): "1,000".."5,000" each 5 chars = 25
+                ("X23", "=SUM(LEN(TEXT(d.k*1000,\"#,##0\")))", 25.0),
+                // VALUE of trimmed texts: 10 + 2.5 = 12.5
+                ("X24", "=SUM(VALUE(TRIM({\" 10 \";\"2.5 \"})))", 12.5),
+                // VALUE: 1 + 2.5 - 3 + 100 = 100.5
+                ("X25", "=SUM(VALUE({\"1\";\"2.5\";\"-3\";\"1e2\"}))", 100.5),
+                // FIND("a", w&"a") (case sensitive; sentinel a appended): apple 1, Banana 2, "  kiwi a" 8, "a" 1, "cherry piea" 11 = 23
+                ("X26", "=SUM(FIND(\"a\",d.w&\"a\"))", 23.0),
+                // FIND with start 2 on w&"aa": apple 6, Banana 2, kiwi 8, "aa" 2, cherry 11 = 29
+                ("X27", "=SUM(FIND(\"a\",d.w&\"aa\",2))", 29.0),
+                // SEARCH is case-insensitive: "N" in LOWER(w)&"n" form: apple 6, Banana 3, kiwi 8, "" 1, cherry pie 11 = 29 (SEARCH("N", w&"n"))
+                ("X28", "=SUM(SEARCH(\"N\",d.w&\"n\"))", 29.0),
+                // FIND("N", w&"n") is case-sensitive, never matches the N-less texts except the sentinel? "n" lowercase differs from "N", so use FIND("N", w&"N"): apple 6, Banana 7, kiwi 8, "N" 1, cherry 11 = 33
+                ("X29", "=SUM(FIND(\"N\",d.w&\"N\"))", 33.0),
+                // REPLACE(w,1,2,"XYZ"): "XYZple" 6, "XYZnana" 7, "XYZkiwi " 8, "XYZ" 3, "XYZerry pie" 11 = 35
+                ("X30", "=SUM(LEN(REPLACE(d.w,1,2,\"XYZ\")))", 35.0),
+                // SUBSTITUTE(w,"a",""): apple 4, Banana (3 lowercase a) 3, kiwi 7, empty 0, cherry pie 10 = 24
+                ("X31", "=SUM(LEN(SUBSTITUTE(d.w,\"a\",\"\")))", 24.0),
+                // ABS(n): 2.5+3+0+7+10 = 22.5
+                ("X32", "=SUM(ABS(d.n))", 22.5),
+                // array of one item: ABS(-4) = 4
+                ("X33", "=SUM(ABS({-4}))", 4.0),
+                // array of one item: SQRT(16) = 4
+                ("X34", "=SUM(SQRT({16}))", 4.0),
+                // roadmap example: 1 + sqrt2 + sqrt3 + 2 = 6.146264369941973
+                ("X35", "=SUM(SQRT(SEQUENCE(4)))", 6.146_264_369_941_973),
+                // roadmap example: MOD 1,0,1 = 2
+                ("X36", "=SUM(MOD({1;2;3},2))", 2.0),
+                // MOD with negative divisor takes the divisor's sign: 7 mod -3 = -2, -7 mod -3 = -1, 8 mod -3 = -1: -4
+                ("X37", "=SUM(MOD({7;-7;8},-3))", -4.0),
+                // two arrays paired: MOD(7,-3) = -2, MOD(-7,3) = 2: 0
+                ("X38", "=SUM(MOD({7;-7},{-3;3}))", 0.0),
+                // MOD(n,3): 2.5 + 0 + 0 + 1 + 1 = 4.5
+                ("X39", "=SUM(MOD(d.n,3))", 4.5),
+                // SIGN(n): 1 -1 0 1 1 = 2
+                ("X40", "=SUM(SIGN(d.n))", 2.0),
+                // ROUND(n,0): 2.5->3, -3, 0, 7, 10 = 17
+                ("X41", "=SUM(ROUND(d.n,0))", 17.0),
+                // ROUND negative digits, half away from zero: 1234.5678->1200, -1250->-1300, 151->200: 100
+                ("X42", "=SUM(ROUND({1234.5678;-1250;151},-2))", 100.0),
+                // single value with array of digits: 3 + 3.1 + 3.14 + 3.142 = 12.382
+                ("X43", "=SUM(ROUND(3.14159,{0;1;2;3}))", 12.382),
+                // ROUNDUP away from zero: 2.1->3, -2.1->-3, 0.01->1: 1
+                ("X44", "=SUM(ROUNDUP({2.1;-2.1;0.01},0))", 1.0),
+                // ROUNDDOWN toward zero to 1 digit: 2.9 + -2.9 + 1.9 = 1.9
+                ("X45", "=SUM(ROUNDDOWN({2.9;-2.9;1.99},1))", 1.9),
+                // INT floors: n -> 2, -3, 0, 7, 10 = 16
+                ("X46", "=SUM(INT(d.n))", 16.0),
+                // INT of negatives floors: -3 + 2 + -1 = -2
+                ("X47", "=SUM(INT({-2.5;2.5;-0.1}))", -2.0),
+                // TRUNC toward zero: -2 + 2 + 0 = 0
+                ("X48", "=SUM(TRUNC({-2.5;2.5;-0.1}))", 0.0),
+                // FLOOR significance 2 (Excel 2010+): 2 + -4 + 6 = 4
+                ("X49", "=SUM(FLOOR({2.5;-2.5;7},2))", 4.0),
+                // CEILING significance 2: 4 + -2 + 8 = 10
+                ("X50", "=SUM(CEILING({2.5;-2.5;7},2))", 10.0),
+                // MROUND paired: MROUND(10,3)=9, MROUND(7,2)=8 (3.5 rounds up), MROUND(-9,-3)=-9: 8
+                ("X51", "=SUM(MROUND({10;7;-9},{3;2;-3}))", 8.0),
+                // POWER(k,2): 1+4+9+16+25 = 55
+                ("X52", "=SUM(POWER(d.k,2))", 55.0),
+                // POWER(2,{0..3}) = 1+2+4+8 = 15
+                ("X53", "=SUM(POWER(2,{0;1;2;3}))", 15.0),
+                // EXP(0)+EXP(1) = 1 + e = 3.718281828459045
+                ("X54", "=SUM(EXP({0;1}))", 3.718_281_828_459_045),
+                // LN(1)+LN(10) = 2.302585092994046
+                ("X55", "=SUM(LN({1;10}))", std::f64::consts::LN_10),
+                // LOG10: 0 + 1 + 3 = 4
+                ("X56", "=SUM(LOG10({1;10;1000}))", 4.0),
+                // LOG paired bases: log2(8) + log3(9) = 3 + 2 = 5
+                ("X57", "=SUM(LOG({8;9},{2;3}))", 5.0),
+                // ASIN(0)+ASIN(1) = pi/2 = 1.5707963267948966
+                ("X61", "=SUM(ASIN({0;1}))", std::f64::consts::FRAC_PI_2),
+                // ACOS(1)+ACOS(0) = 0 + pi/2 = 1.5707963267948966
+                ("X62", "=SUM(ACOS({1;0}))", std::f64::consts::FRAC_PI_2),
+                // ATAN(1)+ATAN(1) = pi/2 = 1.5707963267948966
+                ("X63", "=SUM(ATAN({1;1}))", std::f64::consts::FRAC_PI_2),
+                // SINH(0)+SINH(1) = 1.1752011936438014
+                ("X64", "=SUM(SINH({0;1}))", 1.175_201_193_643_801_4),
+                // COSH(0)+COSH(1) = 1 + 1.5430806348152437 = 2.5430806348152437
+                ("X65", "=SUM(COSH({0;1}))", 2.543_080_634_815_243_7),
+                // TANH(0)+TANH(1) = 0.7615941559557649
+                ("X66", "=SUM(TANH({0;1}))", 0.761_594_155_955_764_9),
+                // RADIANS(180)+RADIANS(90) = pi + pi/2 = 4.71238898038469
+                ("X67", "=SUM(RADIANS({180;90}))", 4.712_388_980_384_69),
+                // nested ROUND(SQRT(k),2): 1 + 1.41 + 1.73 + 2 + 2.24 = 8.38
+                ("X69", "=SUM(ROUND(SQRT(d.k),2))", 8.38),
+                // SUMPRODUCT of ABS(n) and k: 2.5*1 + 3*2 + 0 + 7*4 + 10*5 = 86.5
+                ("X70", "=SUMPRODUCT(ABS(d.n),d.k)", 86.5),
+                // SUMPRODUCT of LEN(w) and k: 5*1 + 6*2 + 7*3 + 0*4 + 10*5 = 88
+                ("X71", "=SUMPRODUCT(LEN(d.w),d.k)", 88.0),
+                // count of texts longer than 5: Banana, kiwi, cherry pie = 3
+                ("X72", "=SUMPRODUCT(--(LEN(d.w)>5))", 3.0),
+                // FILTER k where LEN(w)>5: rows 2,3,5 -> 2+3+5 = 10
+                ("X73", "=SUM(FILTER(d.k,LEN(d.w)>5))", 10.0),
+                // rows whose trimmed text is empty: only the empty item -> 1 row
+                ("X74", "=ROWS(FILTER(d.k,LEN(TRIM(d.w))=0))", 1.0),
+                // INDEX into an array result: LEN of the 3rd text "  kiwi " = 7
+                ("X75", "=INDEX(LEN(d.w),3)", 7.0),
+                // INDEX of an array result: LEN of the 5th text = 10
+                ("X76", "=INDEX(LEN(d.w),5)", 10.0),
+                // MAX of lengths = 10
+                ("X77", "=MAX(LEN(d.w))", 10.0),
+                // MIN of lengths (empty text) = 0
+                ("X78", "=MIN(LEN(d.w))", 0.0),
+                // AVERAGE of lengths = 28 / 5 = 5.6
+                ("X79", "=AVERAGE(LEN(d.w))", 5.6),
+                // ROWS of an array function result: 5 items
+                ("X80", "=ROWS(UPPER(d.w))", 5.0),
+            ];
+            assert_eq!(wrong(&cases), Vec::<String>::new());
+        }
+
+        /// The four cases the agent wrote with `PI()` inside an array
+        /// constant, which Excel refuses as a formula and Forge refuses with
+        /// Excel's rule: rewritten with the constant's value written out (pi,
+        /// pi / 2, pi / 4), by the maintainer's decision of 2026-12-12; each
+        /// tests and expects what it did
+        #[test]
+        fn each_case_with_pi_written_out_gives_its_figure() {
+            let cases = [
+                // SIN(0)+SIN(pi/2) = 0+1 = 1; COS(0)+COS(pi) = 1-1 = 0 (combined below separately)
+                ("X58", "=SUM(SIN({0;1.5707963267948966}))", 1.0),
+                // COS(0)+COS(pi) = 1 + -1 = 0
+                ("X59", "=SUM(COS({0;3.141592653589793}))", 0.0),
+                // TAN(0)+TAN(pi/4) = 0 + 1 = 1 (floating 0.9999999999999999)
+                ("X60", "=SUM(TAN({0;0.7853981633974483}))", 1.0),
+                // DEGREES(pi)+DEGREES(pi/2) = 180 + 90 = 270
+                (
+                    "X68",
+                    "=SUM(DEGREES({3.141592653589793;1.5707963267948966}))",
+                    270.0,
+                ),
+            ];
+            assert_eq!(wrong(&cases), Vec::<String>::new());
+        }
+
+        /// The cases whose figure is not the one expected (to 1E-9)
+        fn wrong(cases: &[(&str, &str, f64)]) -> Vec<String> {
+            cases
+                .iter()
+                .filter_map(|(name, formula, expected)| {
+                    let got = figure(formula);
+                    (!got.is_some_and(|n| (n - expected).abs() < 1e-9))
+                        .then(|| format!("{name}: {formula} gave {got:?}, expected {expected}"))
+                })
+                .collect()
+        }
+
+        #[test]
+        fn a_case_that_does_not_calculate_or_differs_is_reported() {
+            assert_eq!(
+                wrong(&[
+                    ("one", "=SUM(d.k)", 15.0),
+                    ("two", "=SUM(d.k)", 16.0),
+                    ("bad", "=1 +", 0.0)
+                ]),
+                [
+                    "two: =SUM(d.k) gave Some(15.0), expected 16".to_string(),
+                    "bad: =1 + gave None, expected 0".to_string(),
+                ]
+            );
+        }
+    }
+}
