@@ -78,34 +78,48 @@ pub fn try_evaluate(
         "ISBLANK" => {
             require_args(name, args, 1)?;
             // An IS function never fails: an error is FALSE here, as in Excel
-            Value::Boolean(matches!(evaluate(&args[0], ctx), Ok(Value::Null)))
+            Value::Boolean(matches!(
+                super::each_item::refused(evaluate(&args[0], ctx))?,
+                Ok(Value::Null)
+            ))
         },
 
         "ISERROR" => {
             require_args(name, args, 1)?;
             // Every error, #N/A among them; an empty cell is not one (ADR-059)
-            Value::Boolean(evaluate(&args[0], ctx).is_err())
+            Value::Boolean(super::each_item::refused(evaluate(&args[0], ctx))?.is_err())
         },
 
         "ISNA" => {
             require_args(name, args, 1)?;
             // #N/A only: NA() and a lookup that finds nothing
-            Value::Boolean(matches!(evaluate(&args[0], ctx), Err(e) if is_na_error(&e)))
+            Value::Boolean(
+                matches!(super::each_item::refused(evaluate(&args[0], ctx))?, Err(e) if is_na_error(&e)),
+            )
         },
 
         "ISNUMBER" => {
             require_args(name, args, 1)?;
-            Value::Boolean(matches!(evaluate(&args[0], ctx), Ok(Value::Number(_))))
+            Value::Boolean(matches!(
+                super::each_item::refused(evaluate(&args[0], ctx))?,
+                Ok(Value::Number(_))
+            ))
         },
 
         "ISTEXT" => {
             require_args(name, args, 1)?;
-            Value::Boolean(matches!(evaluate(&args[0], ctx), Ok(Value::Text(_))))
+            Value::Boolean(matches!(
+                super::each_item::refused(evaluate(&args[0], ctx))?,
+                Ok(Value::Text(_))
+            ))
         },
 
         "ISLOGICAL" => {
             require_args(name, args, 1)?;
-            Value::Boolean(matches!(evaluate(&args[0], ctx), Ok(Value::Boolean(_))))
+            Value::Boolean(matches!(
+                super::each_item::refused(evaluate(&args[0], ctx))?,
+                Ok(Value::Boolean(_))
+            ))
         },
 
         "ISEVEN" => {
@@ -154,7 +168,7 @@ pub fn try_evaluate(
             require_args(name, args, 1)?;
             // Excel TYPE function returns:
             // 1 = number (an empty cell too), 2 = text, 4 = logical, 16 = error, 64 = array
-            let type_num = match evaluate(&args[0], ctx) {
+            let type_num = match super::each_item::refused(evaluate(&args[0], ctx))? {
                 Ok(Value::Number(_) | Value::Null) => 1.0,
                 Ok(Value::Text(_)) => 2.0,
                 Ok(Value::Boolean(_)) => 4.0,

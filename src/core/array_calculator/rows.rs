@@ -284,9 +284,10 @@ mod tests {
     /// wrote them. Each case is calculated in a model of its own, so one
     /// refusal does not hide the others. Six failed on items already filed,
     /// and are written word for word in their acceptance (the maintainer's
-    /// decision, 2026-12-09): A23 (`SUMPRODUCT(LEN(d.q))` 10, Forge 18) is
-    /// E-TEXT-FUNCTIONS-OF-AN-ARRAY's; F1, F2, G1, G2 and G4 (numeric text in
-    /// a range read as a number) are E-RANGE-NUMERIC-TEXT's.
+    /// decision, 2026-12-09): A23 (`SUMPRODUCT(LEN(d.q))` 10, Forge 18),
+    /// E-TEXT-FUNCTIONS-OF-AN-ARRAY's, is back in its place since that item
+    /// was built; F1, F2, G1, G2 and G4 (numeric text in a range read as a
+    /// number) are E-RANGE-NUMERIC-TEXT's.
     mod blind {
         use crate::core::array_calculator::ArrayCalculator;
 
@@ -372,6 +373,8 @@ mod tests {
                 ("A21", "=SUMIF(d.m,\"big\",d.n)", 4.0),
                 // p is -1 (the text gives #VALUE!), 0, 2, 4
                 ("A22", "=SUM(d.p)", 5.0),
+                // bigx, 0x, 1x, 2x: 4 + 2 + 2 + 2
+                ("A23", "=SUMPRODUCT(LEN(d.q))", 10.0),
                 // r is 0, 1, 2, 3
                 ("A24", "=SUM(d.r)", 6.0),
                 // INDEX gives the number 1

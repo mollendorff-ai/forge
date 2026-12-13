@@ -10,12 +10,12 @@ current: {}
 previous: {}
 
 backlog:
-  - id: A-ADR-091-PAGES
-    title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
-    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
-    how: "Add [091] to The analyses' row; page 09 names MC.Exponential(mean) and its quantile beside the others, and its plan-figure diagram (mean for normal, lognormal) adds exponential"
-    acceptance: "Both name it; validation/repo passes"
-    model: "Sonnet 5.5, low"
+  - id: A-QUEUE-PAGES
+    title: "The pages that say how work lands, once the merge queue is on (ADR-092)"
+    why: "Filed 2026-12-11 with ADR-092. When R-MERGE-QUEUE (release) is built, 07-TESTING-ARCHITECTURE.md's diagram of which workflow runs what (a merge_group event, the CI passed gate, the post-merge jobs and the bypass) and ADR-092's status line (built) are out of date"
+    how: "Add merge_group and the gate job to the diagram of page 07 and render it (validation/mermaid, check.mjs, look at the PNG); ADR-092's Status line says what is built; docs/SESSIONS.md and docs/MAINTAINING.md are the release lane's"
+    acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Sonnet 5.5, low: a diagram and a status line"
 
   - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
     title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
@@ -30,8 +30,46 @@ backlog:
     how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
     acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Haiku 5.5, low: a table row and counts"
+  - id: A-ADR-FUNCTIONS-OF-ONE-VALUE
+    title: "An ADR for the rule that a function of one value given an array works on each item"
+    why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY and E-NUMBER-FUNCTIONS-OF-AN-ARRAY): one rule chosen for every function of one value, written in src/core/array_calculator/evaluator/each_item.rs's module doc and the engine items' built: lines. Given an array, LEN, UPPER, MOD, ROUND, SIN and the others of that file's list give the array of their results, each item worked alone, as Excel does; arrays of more than one item pair up item by item (two lengths are #VALUE!), an array of one item is its item, one value goes with each item; each argument is evaluated once. The limit: Forge has no error value inside an array, so an item in error fails the whole formula, naming the item (engine E-ERROR-IN-AN-ITEM)"
+    how: "Write the ADR from each_item.rs and the two items' built: lines, index it in docs/architecture/README.md, and name it in the evaluator's page"
+    acceptance: "The ADR is indexed; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Sonnet 5.5, low: the rule is decided and written in the code"
+
+  - id: A-TESTING-ARCHITECTURE-MUTANT-LIST
+    title: "docs/architecture/07-TESTING-ARCHITECTURE.md describes a list of equivalent mutants that is now empty"
+    why: "Filed 2026-12-12 by the engine lane (Lookup workstream): E-LOOKUP-EQUIVALENT-MUTANTS rewrote the three comparisons of match_fn.rs whose mutants were equivalent, so .cargo/mutants.toml's exclude_re is empty and the no_skipping.rs budget is 0. The page's account of that list (two entries, the third not listed) is out of date"
+    acceptance: "07-TESTING-ARCHITECTURE.md says the list is empty and why, and the no-skipping counts it names are current; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a paragraph"
+  - id: A-ADR-092-VALIDATION-GATE
+    title: "ADR-092's addendum: how the checks of validation.yml (Gnumeric, R, the games) gate main, as CI passed waits only on ci.yml"
+    kind: "A gap in a decision"
+    why: "Filed 2026-12-12 on the release lane's report, through the coordinator. The ruleset requires one check, CI passed, a job of ci.yml that needs only ci.yml's jobs; validation.yml has a merge_group trigger and runs in the queue, but a job of another workflow cannot be a need, so its failure would not stop a merge. ADR-092 says every check still gates main and, in decision 1 item c, that CI passed needs every other job: true of ci.yml alone. The outside oracles are where ADR-090 finds wrong answers. Confirmed on main (ci.yml's ci-passed needs list) on 2026-12-12; whether validation.yml's runs gate the queue by some other setting is not visible from here"
+    how: "Weigh: ci.yml calls validation.yml as a reusable workflow (workflow_call) so CI passed can need it, which keeps one required check and the skips decided by changes; or the ruleset requires each validation job by name as well, which the pages-only skip makes pending forever unless each reports; or validation.yml's jobs move into ci.yml. An addendum to ADR-092 with the choice, then an item in the release lane's backlog"
+    acceptance: "The addendum is merged and says which; a failing Gnumeric, R or games case in the queue stops the merge, shown on the queue's run"
+    model: "Sonnet 5.5, medium: an option weighed against two workflows and the ruleset"
 
 done:
+  - id: A-ADR-091-PAGES
+    title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
+    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
+    how: "Add [091] to The analyses' row; page 09 names MC.Exponential(mean) and its quantile beside the others, and its plan-figure diagram (mean for normal, lognormal) adds exponential"
+    acceptance: "Both name it; validation/repo passes"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-12: docs/architecture/README.md's The analyses row names [091]; page 09 has a bullet, The distributions, naming the seven MC.* inputs and each one's quantile (inverse_cdf in src/monte_carlo/distributions.rs; MC.Exponential(mean) is -mean * ln(1 - p), R's qexp(p, 1 / mean), its argument the mean and not a rate), and the plan_of node of the plan flowchart adds exponential to the mean's inputs, rendered with validation/mermaid and looked at"
+  - id: A-ADR-092-PUSHES
+    title: "ADR-092's addendum: how the two jobs that push to main get their change in, under the ruleset"
+    why: "Asked 2026-12-12 by the forge channel's coordinator, for the maintainer: main has an active ruleset (main-merge-queue, no bypass actor, the queue and CI passed), and the Actions app, which item e of ADR-092 named for the bypass, cannot be added to its list"
+    acceptance: "The addendum is merged, in the index; the release lane's items name it; architecture_docs passes"
+    model: "Sonnet 5.5, medium: an option weighed against the ruleset and the workflows"
+    built: "2026-12-12: an addendum to ADR-092 (the original item e kept). Update Generated Docs stops pushing (the page is checked on every pull request and in the queue; the job committed once in two weeks); the formula goes through the queue as a pull request of a dedicated GitHub App that is not on the bypass list, with the maintainer's bypass limited to pull requests as the fallback. Filed in release's backlog: R-FUNCTIONS-PAGE-NO-PUSH and R-FORMULA-BY-PULL-REQUEST"
+  - id: A-ADR-MERGE-QUEUE
+    title: "ADR-092: how work gets onto main (a merge queue, a file for each roadmap item, the heavy checks left where they are)"
+    why: "Asked 2026-12-11 through the maintainer by a session of the forge channel: lanes merged main in 270 times in 8 days (108 conflicts, 101 in a roadmap file), every push reruns every check, and ci.yml has no merge_group"
+    acceptance: "The ADR is in the index, with the status the maintainer gave; architecture_docs passes"
+    model: "Sonnet 5.5, medium: an ADR checked against ci.yml and the history"
+    built: "2026-12-11: ADR-092 (#794), figures replayed from git history and ci.yml. Accepted the same day by the maintainer as proposed, with the bypass for the Actions app on the two jobs that push to main; step 2 waits for a change to asimov, which reads one roadmap file for each lane (checked at its commit of 2026-11-25). Filed in release's backlog: R-MERGE-QUEUE-ADR-092 and R-ROADMAP-FILE-PER-ITEM; here: A-QUEUE-PAGES"
   - id: AR-MIXED-COLUMN
     title: "The data model page shows ColumnValue::Mixed, a formula column of more than one kind"
     why: "Filed 2026-12-09 by the engine lane (E-MIXED-FORMULA-COLUMN). A row formula whose rows give text and numbers (=IF(n > 3, \"big\", n)) is now ColumnValue::Mixed(Vec<CellValue>) (src/types.rs), each row kept as its kind, as in Excel; a column of one kind is Number, Text or Boolean as before. 02-DATA-MODEL.md's class diagram lists ColumnValue's variants without it, and ADR-059 decision 3 says every calculated column stays Number, which was already untrue of text and is less true now"

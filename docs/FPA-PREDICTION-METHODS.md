@@ -60,6 +60,7 @@ scalars:
 | MC.PERT | Smoother expert estimates | Duration estimates |
 | MC.Uniform | Complete ignorance within bounds | Exchange rates |
 | MC.Lognormal | Non-negative, right-skewed; takes the value's own mean and stdev, not its logarithm's | Revenue, asset prices |
+| MC.Exponential | Non-negative waits and gaps; takes the mean, not R's rate (`rexp(n, 0.1)` is `MC.Exponential(10)`) | Times to failure, gaps between events |
 | MC.Discrete | Specific scenarios with probabilities | Market states |
 
 ---

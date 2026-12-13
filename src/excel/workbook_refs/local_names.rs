@@ -571,6 +571,7 @@ mod tests {
                 },
             )]),
             names: HashMap::new(),
+            tables: HashMap::new(),
         };
         assert_eq!(
             back.to_forge("=_xlfn.LET(_xlpm.a, 10, _xlpm.a * $B$2)", "g", 0)
