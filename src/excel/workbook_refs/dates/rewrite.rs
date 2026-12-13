@@ -1156,6 +1156,8 @@ mod tests {
                 "=IF(LEFT(TEXT(YEAR(A2) * 10000 + MONTH(A2) * 100 + DAY(A2), \"0000-00-00\"), 4), 1, 2)",
             ),
             ("=IF(IF(v > 1, d, e), 1, 2)", "=IF(IF(C2 > 1, A2, B2), 1, 2)"),
+            // CHOOSE's index is no condition: read as before
+            ("=YEAR(CHOOSE(v, d, e))", "=YEAR(CHOOSE(C2, A2, B2))"),
             ("=IF(AND(v, \"x\"), 1, 0)", "=IF(AND(C2, \"x\"), 1, 0)"),
         ] {
             assert_eq!(

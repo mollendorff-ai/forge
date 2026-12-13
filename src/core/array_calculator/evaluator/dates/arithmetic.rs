@@ -98,7 +98,12 @@ fn eval_date(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
     }
     if serial > LAST_SERIAL {
         let base = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
-        let date = add_days(base, serial).ok_or_else(past)?;
+        // A serial past 9999-12-31 is positive; one past what chrono holds
+        // has no date to name
+        let date = u64::try_from(serial)
+            .ok()
+            .and_then(|days| base.checked_add_days(Days::new(days)))
+            .ok_or_else(past)?;
         return Err(EvalError::new(format!(
             "#NUM!: DATE gives {date}, after 9999-12-31, the last date Excel holds"
         )));
@@ -227,17 +232,6 @@ fn add_months(date: NaiveDate, months: i64) -> Option<NaiveDate> {
         date.checked_sub_months(count)
     } else {
         date.checked_add_months(count)
-    }
-}
-
-/// `date` moved on by `days`, back for a negative count; `None` past the
-/// calendar chrono holds.
-const fn add_days(date: NaiveDate, days: i64) -> Option<NaiveDate> {
-    let count = Days::new(days.unsigned_abs());
-    if days < 0 {
-        date.checked_sub_days(count)
-    } else {
-        date.checked_add_days(count)
     }
 }
 
@@ -474,6 +468,8 @@ mod tests {
             "DATE(2020, -1E+10, 1)",
             "DATE(2020, 1, 1E+10)",
             "DATE(2020, 1, -1E+10)",
+            // A day an i32 holds, but past every calendar
+            "DATE(2020, 1, 2E+9)",
             "EDATE(\"2020-01-31\", 1E+10)",
             "EDATE(\"2020-01-31\", -1E+10)",
             "EOMONTH(\"2020-01-31\", 1E+10)",

@@ -549,6 +549,17 @@ mod tests {
         assert_eq!(got, expected);
     }
 
+    /// The scalar `s.x`, the formula given, calculated in `model`; `None`
+    /// when the model does not calculate
+    fn scalar_of(model: &str, formula: &str) -> Option<f64> {
+        use crate::core::array_calculator::ArrayCalculator;
+        let text = format!("{model}s:\n  x: {{formula: {formula:?}}}\n");
+        crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+            .ok()
+            .and_then(|model| ArrayCalculator::new(model).calculate_all().ok())
+            .and_then(|model| model.scalars.get("s.x").and_then(|s| s.value))
+    }
+
     /// Blind cases (ADR-090) of E-DATE-READ-AS-A-NUMBER, written by a fresh
     /// agent on Sonnet 5.5 from the roadmap item and Excel's pages alone
     /// (2026-12-13), on the model it was given; each figure and source as it
@@ -556,7 +567,6 @@ mod tests {
     /// `validation/gnumeric/tests/functions/dates_as_conditions.yaml` too
     #[test]
     fn dates_as_conditions_blind() {
-        use crate::core::array_calculator::ArrayCalculator;
         const MODEL: &str = "_forge_version: \"5.4.0\"\ni:\n  when: 2024-01-15\n  zero: 0\ng:\n  d: [2024-01-15, 2024-02-01, 2023-12-31]\n  n: [0, 1, 2]\n  t: [\"x\", \"\", \"y\"]\n";
         let cases: [(&str, &str, f64, &str); 77] = [
             ("if_scalar_date", "=IF(i.when, 1, 0)", 1.0, "IF rule: a number is TRUE unless 0; 2024-01-15 is serial 45306, non-zero, so TRUE -> 1"),
@@ -637,22 +647,15 @@ mod tests {
             ("switch_zero_vs_date_difference", "=SWITCH(i.when - DATE(2024,1,15), 0, 1, 2)", 1.0, "45306 - 45306 = 0 matches case 0 -> 1"),
             ("switch_max_date", "=SWITCH(DATE(9999,12,31), 2958465, 1, 0)", 1.0, "(9999-12-31 minus 1899-12-30) = 2958465 days -> 1"),
         ];
-        let wrong: Vec<String> = cases
+        // Each case's name and figure, as Forge gives it and as written
+        let got: Vec<(&str, Option<f64>)> = cases
             .iter()
-            .filter_map(|(name, formula, expected, _source)| {
-                let text = format!("{MODEL}s:\n  x: {{formula: {formula:?}}}\n");
-                let got = crate::parser::parse_model_text(
-                    "m.yaml",
-                    &text,
-                    &std::collections::HashMap::new(),
-                )
-                .ok()
-                .and_then(|model| ArrayCalculator::new(model).calculate_all().ok())
-                .and_then(|model| model.scalars.get("s.x").and_then(|s| s.value));
-                (got.map(f64::to_bits) != Some(expected.to_bits()))
-                    .then(|| format!("{name}: {formula} gave {got:?}"))
-            })
+            .map(|(name, formula, _, _source)| (*name, scalar_of(MODEL, formula)))
             .collect();
-        assert_eq!(wrong, Vec::<String>::new());
+        let expected: Vec<(&str, Option<f64>)> = cases
+            .iter()
+            .map(|(name, _, expected, _)| (*name, Some(*expected)))
+            .collect();
+        assert_eq!(got, expected);
     }
 }
