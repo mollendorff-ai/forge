@@ -62,6 +62,11 @@ mod tests {
         is_exactly("COLUMNS(FILTER({1,2,3,4}, {1,0,1,0}))", 2.0);
         is_exactly("ROWS(FILTER({1,2,3,4}, {1,0,1,0}))", 1.0);
         is_exactly("SUM(FILTER({1,2,3,4}, {1,0,1,0}))", 4.0);
+        // A column include of other rows than the array's is #VALUE! (Excel's
+        // FILTER page: include's height is the array's); Forge kept the
+        // rows the two had in common
+        super::super::super::tests::fails_with("SUM(FILTER({1;2;3}, {1;0}))", "#VALUE!");
+        super::super::super::tests::fails_with("SUM(FILTER({1,2,3}, {1,0}))", "#VALUE!");
     }
 
     // FILTER's include is logical values or numbers: text there is #VALUE!

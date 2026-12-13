@@ -540,6 +540,12 @@ mod tests {
             "INDEX(5, 2)",
             "#REF!: INDEX row 2 is past the array's last row, 1",
         );
+        // One number of a table of more rows and columns is its whole row
+        // (Excel's INDEX page): SEQUENCE(3, 2) is 1 2 / 3 4 / 5 6, so row 2
+        // sums to 7 and row 3 to 11, by hand
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 2))", 7.0);
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 3))", 11.0);
+        h::is_exactly("COLUMNS(INDEX(SEQUENCE(3, 2), 3))", 2.0);
         // One number past a table's rows: #REF! (Excel's INDEX page)
         h::fails_with(
             "INDEX(SEQUENCE(2, 3), 3)",
