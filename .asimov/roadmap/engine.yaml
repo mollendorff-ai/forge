@@ -547,7 +547,13 @@ backlog:
     how: "Accept 0 and 100; refuse statistic: percentile without percentile_value (or say the 50 it takes, in --help and the output), and refuse or warn on percentile_value with another statistic"
     acceptance: "Tests written first and seen to fail: percentile_value 0 and 100 give 1 and 9 on [1, 2, 4, 9]; validation/sweep/boot.py's rows held by this item agree"
     model: "Sonnet 5.5, low: a bound and two messages"
-
+  - id: E-EXPORT-INCLUDED-UNCERTAIN-COLUMN
+    title: "forge export writes an uncertain column of an included table with its note, and calculates the include at plan when the main model does not calculate"
+    kind: "A message (a column written as plain numbers with no word that it is uncertain), and a wrong answer given in silence in a model that does not calculate"
+    why: "Found 2026-12-13 by the code review of E-EXPORT-INCLUDE-AT-PLAN. src/cli/commands/excel_io/export.rs (load_for_export) sets each uncertain input at plan with set_input, which turns an MC.* column of an included table into a column of numbers, and puts the row formulas back only for the main model's tables: an included table's uncertain column (t: {n: [1, 2], s: '=MC.Normal(1, 0.1)'}) is written as its plan values with no note and no line in the export's list, so a reader takes it for fixed inputs. And when the main model does not calculate, the include keeps its MC.* column (row inputs are set only on at_plan), so src/excel/exporter/includes.rs (calculated_at_plan) cannot calculate it and writes the file uncalculated: a formula that reads the column is cached as 0 and a value read from a nested include is left empty, the result E-EXPORT-INCLUDE-AT-PLAN fixed for scalars"
+    how: "Carry the row formulas and metadata of an included table's distribution columns back as load_for_export does for the main model's (at any depth), and have calculated_at_plan set an included uncertain column at its plan values (crate::monte_carlo::engine::plan_of) where its row formula is still there"
+    acceptance: "An in-process export test of an include with s: '=MC.Normal(1, 0.1)' and m: '=s * n' over n [1, 2], written first and seen to fail: the include's sheet holds s at plan 1, 1 with a note of the formula and a line in the list, and m cached 1, 2 (by hand); the same with an unrelated error in the main model gives m 1, 2, not 0"
+    model: "Sonnet 5.5, medium: the export's plan, extended to an included table's columns"
 
 done:
   - id: E-UNIQUE-TEXT-CASE

@@ -125,6 +125,26 @@ mod tests {
     }
 
     #[test]
+    fn a_formula_with_a_stale_value_is_calculated_not_taken_as_a_plan() {
+        // A value beside a formula that is not a distribution is the last
+        // result written, not a plan: b is a * 2 = 1 * 2 = 2 by hand, not 5
+        let (mut book, _) = export(&[
+            (
+                "inc.yaml",
+                &format!(
+                    "{V}g:\n  u: {{value: 3, formula: \"=MC.Normal(3, 1)\"}}\n  a: 1\n  b: {{value: 5, formula: \"=a * 2\"}}\n"
+                ),
+            ),
+            (
+                "main.yaml",
+                &format!("{V}_includes:\n  - file: inc.yaml\n    as: i\nr:\n  x: 1\n"),
+            ),
+        ]);
+        let sheet = book.worksheet_range("i.Scalars").unwrap();
+        assert_eq!(sheet.get_value((3, 1)), Some(&Data::Float(2.0)));
+    }
+
+    #[test]
     fn the_bagel_shops_simulation_is_exported_with_the_prices_of_costs_yaml() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/bagel");
         let exported = export_bytes_core(&root.join("bagel_simulate.yaml")).unwrap();
