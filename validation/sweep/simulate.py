@@ -34,7 +34,6 @@ from harness import FORGE
 
 # What a difference is held by, until its item is done
 HELD = {
-    "std_dev": "E-SIMULATE-STD-DEV-SAMPLE",
     "tie share": "F-DECISION-TIE-SHARE",
     "fractional percent": "E-SIMULATE-FRACTIONAL-PERCENT",
     "seek -o": "E-SEEK-OUTPUT-WRITES-NOTHING",
@@ -261,7 +260,7 @@ def statistics(run, name, text, report):
     r = json.loads(run.r(R_STATS, j, c))
     for o, s in out["outputs"].items():
         for k in ("mean", "median", "min", "max", "std_dev"):
-            report(f"{name} {o} {k}", s[k], r[f"{o} {k}"], "std_dev" if k == "std_dev" else None)
+            report(f"{name} {o} {k}", s[k], r[f"{o} {k}"])
         for p, v in s["percentiles"].items():
             report(f"{name} {o} {p}", v, r[f"{o} {p}"])
         for th, v in s.get("thresholds", {}).items():
