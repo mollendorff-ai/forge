@@ -119,7 +119,24 @@ backlog:
     acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
     model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
 
+  - id: R-POSTS-SITE
+    title: "The blog posts of docs/posts/ are published under /blog/ of Forge Studio's Pages site, from this repository"
+    why: "Asked 2026-12-13 by the maintainer (by voice): publish the posts from the Forge repository, like other projects do, with the least CI trouble, so that search crawlers can find them; the other way, the organization's own site repository, was set aside. The repository's one Pages site is already Forge Studio at forge.mollendorff.ai (pages.yml, source GitHub Actions), and a Pages deployment replaces the whole site, so a second deploying workflow would have taken Studio down: the posts go into the same deployment instead"
+    how: "scripts/posts-site.sh and posts-site.lua build an index, a page for each post and a sitemap with pandoc, the links between posts rewritten to pages and the links to the repository's files to GitHub; pages.yml builds them in a job of its own (ubuntu-24.04) and adds them to Studio's artifact under blog/, with a robots.txt at the root when Studio has none; posts.yml starts pages.yml with the latest release's tag when a post changes on main; validation/repo/src/posts_site.rs builds the real posts in every Repository checks run and reads every link and the sitemap as a crawler does. Nothing in CI passed waits on it, and no setting changes: Pages is on already"
+    acceptance: "https://forge.mollendorff.ai/blog/ lists the nine posts, each page loads, a link between posts works and the sitemap names each page; Studio at the root still shows the latest release's version"
+    model: "Sonnet 5.5, medium: a script, two workflows and a check"
+    blocked: "Shown only by a run of pages.yml on main after the merge (it deploys a site, which no pull request does): the maintainer or the next session reads https://forge.mollendorff.ai/blog/ and the sitemap. docs/posts/how-forge-is-built.md is on the site with the others: the maintainer's say if the history of the sessions should not be public there. The architecture lane's pages (07, 11) and MAINTAINING.md do not name posts.yml yet: filed in its backlog"
+
 done:
+  - id: R-CANCELLED-RUNS-NOT-RED
+    title: "A run a newer push cancels no longer ends with a red CI passed (the maintainer's overnight failure mails of 2026-12-12)"
+    kind: "A fix to ci.yml"
+    why: "Asked 2026-12-13 by the maintainer, after over 50 failure mails overnight. Of 409 pull request runs since 21:00 UTC on 2026-12-12, 46 were cancelled by a newer push, and each of the 24 CI runs read among them had a red CI passed: mutants-plan, the mutants aggregate and ci-passed ran under always(), so in a cancelled run they started, saw their needs cancelled and failed. 23 runs truly failed (11 of them the shard bug #816 fixed); all 60 merge_group runs succeeded"
+    how: "Those three jobs run under ${{ !cancelled() }}: a failed, cancelled or skipped job of a live run still reaches and fails the gate. a_run_a_newer_push_cancels_does_not_end_with_a_red_gate reads the three if: lines and the gate's list of bad results"
+    acceptance: "A run cancelled by a newer push ends with CI passed not red; a real failure still fails the gate; the queue still requires CI passed"
+    built: "2026-12-13: ci.yml's three jobs run under !cancelled(); the test fails on main's ci.yml and passes on the new one. Shown on this pull request's own first run, which a following push cancelled: see the pull request"
+    model: "Sonnet 5.5, low: three conditions and a test"
+
   - id: R-MUTANT-SHARDS-ALWAYS-SKIPPED
     title: "ci.yml's Mutants, shard job is skipped on every pull request, so Mutants on the diff fails every pull request that has a mutant"
     why: "Filed 2026-12-12 by the engine lane's coordinator, found by the engine's reference-functions session on #810. mutants-shard has needs: mutants-plan and no if:. mutants-plan needs queue-mutants, which is skipped on a pull_request, and GitHub skips a job downstream of a skipped one unless its if: holds always(); mutants-plan has always() and runs, but mutants-shard inherits the skip. Mutants on the diff then fails with '241 mutants; plan: success; shards: skipped' (#810's run 49034639972; the same on claude/features-next-1797109109, run 49033003175); a pull request with 0 mutants passes. It began with bd8b74d (R-MERGE-QUEUE-ADR-092). Every code pull request of the engine swarm is blocked by it"
