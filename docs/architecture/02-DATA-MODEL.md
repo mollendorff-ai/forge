@@ -188,6 +188,13 @@ classDiagram
         Date(Vec~String~)
         Boolean(Vec~bool~)
         Blanks(Vec~Option~f64~~)
+        Mixed(Vec~CellValue~)
+    }
+    class CellValue {
+        <<enumeration>>
+        Number(f64)
+        Text(String)
+        Boolean(bool)
     }
     class Variable {
         path: String
@@ -224,6 +231,7 @@ classDiagram
     ResolvedInclude --> ParsedModel : an included file is a whole model
     Table "1" *-- "*" Column
     Column --> ColumnValue
+    ColumnValue --> CellValue : a Mixed column's rows
     Column --> Metadata
     Variable --> Metadata
 ```
@@ -233,6 +241,7 @@ Points that are easy to miss:
 - **A value is an `f64`.** A date is its day number with `is_date` set (ADR-054, ADR-060); a text or a boolean exists only in a table column or inside a formula. A scalar holds one number.
 - **A formula scalar's stored `value` is never read.** The calculator clears it before calculating (`calculate_cells` in `src/core/array_calculator/mod.rs`): a stored result is a cache for people and `git diff`, not an input.
 - **`Blanks` is data only.** A `null` in a column of numbers (5.3.0, ADR-059); a formula never produces an empty cell. Arithmetic and comparison read one as 0; aggregates skip it, so the average of 10, an empty cell and 30 is 20, `COUNTA` leaves it out and `COUNTBLANK` counts it.
+- **`Mixed` is a formula's only.** A row formula whose rows give values of more than one kind (`=IF(n > 3, "big", n)`: text in some rows, numbers in others) is `ColumnValue::Mixed`, each row a `CellValue` kept as it was given, as a cell is in Excel; a formula column of one kind is `Number`, `Text` or `Boolean`, and a column of data holds one kind (`ColumnValue::from_cells` in `src/types.rs`, roadmap E-MIXED-FORMULA-COLUMN).
 - **An included file is a whole `ParsedModel`**, kept in `resolved_includes` by its `as` name and calculated first. A formula reads it as `@costs.ingredients.flour_per_kg`; a scenario can override it under the same name.
 - **`ParsedModel` derives `Serialize`.** forge-wasm's `model` tool and several MCP answers return parts of it as JSON.
 

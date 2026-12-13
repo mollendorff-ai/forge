@@ -1,0 +1,112 @@
+# A row formula that gives text in some rows and numbers or logical values in
+# others (roadmap E-MIXED-FORMULA-COLUMN). Each cell keeps the kind of value
+# its formula gave, as in Excel; a reference to an empty cell gives 0
+# (ADR-059), so on n = 4, empty, 1, 2 the column m is big, 0, 1, 2. Only the
+# numbers of a range are counted (Excel's COUNT and SUM pages). Measured in
+# Gnumeric 1.12 and LibreOffice 26.2 on 2026-12-09; LibreOffice agrees except
+# that it counts TRUE as 1 and calls the 0 of an empty cell no number.
+# Booleans are written as IF(..., 1, 0).
+
+_forge_version: "5.3.0"
+
+d:
+  n: [4, null, 1, 2]
+  m: '=IF(n > 3, "big", n)'
+  k: '=IF(n > 3, "", n)'
+  j: '=IF(n < 3, "small", n)'
+  b: '=IF(n > 3, TRUE, n)'
+
+assumptions:
+  test_mixed_number_row_is_a_number:
+    value: 1
+    formula: =IF(ISNUMBER(INDEX(d.m, 3)), 1, 0)
+    expected: 1
+  test_mixed_empty_cell_row_is_the_number_0:
+    value: 1
+    formula: =IF(ISNUMBER(INDEX(d.m, 2)), 1, 0)
+    expected: 1
+  test_mixed_text_row_is_text:
+    value: 1
+    formula: =IF(ISTEXT(INDEX(d.m, 1)), 1, 0)
+    expected: 1
+  test_mixed_match_finds_a_number:
+    # big, 0, 1, 2: 1 is third
+    value: 3
+    formula: =MATCH(1, d.m, 0)
+    expected: 3
+  test_mixed_count:
+    value: 3
+    formula: =COUNT(d.m)
+    expected: 3
+  test_mixed_counta:
+    value: 4
+    formula: =COUNTA(d.m)
+    expected: 4
+  test_mixed_countblank:
+    value: 0
+    formula: =COUNTBLANK(d.m)
+    expected: 0
+  test_mixed_sumproduct:
+    value: 3
+    formula: =SUMPRODUCT(d.m)
+    expected: 3
+  test_mixed_sum:
+    value: 3
+    formula: =SUM(d.m)
+    expected: 3
+  test_mixed_average:
+    # (0 + 1 + 2) / 3
+    value: 1
+    formula: =AVERAGE(d.m)
+    expected: 1
+  test_mixed_min:
+    value: 0
+    formula: =MIN(d.m)
+    expected: 0
+  test_mixed_empty_text_countblank:
+    # "", 0, 1, 2: only the "" is blank
+    value: 1
+    formula: =COUNTBLANK(d.k)
+    expected: 1
+  test_mixed_empty_text_countif_empty:
+    value: 1
+    formula: =COUNTIF(d.k, "")
+    expected: 1
+  test_mixed_empty_text_count:
+    value: 3
+    formula: =COUNT(d.k)
+    expected: 3
+  test_mixed_number_first_sum:
+    # 4, small, small, small
+    value: 4
+    formula: =SUM(d.j)
+    expected: 4
+  test_mixed_number_first_count:
+    value: 1
+    formula: =COUNT(d.j)
+    expected: 1
+  test_mixed_number_first_counta:
+    value: 4
+    formula: =COUNTA(d.j)
+    expected: 4
+  test_mixed_number_first_max:
+    value: 4
+    formula: =MAX(d.j)
+    expected: 4
+  test_mixed_logical_first_sum:
+    # TRUE, 0, 1, 2: the logical value is not counted
+    value: 3
+    formula: =SUM(d.b)
+    expected: 3
+  test_mixed_logical_first_count:
+    value: 3
+    formula: =COUNT(d.b)
+    expected: 3
+  test_mixed_logical_first_countif_true:
+    value: 1
+    formula: =COUNTIF(d.b, TRUE)
+    expected: 1
+  test_mixed_logical_row_is_logical:
+    value: 1
+    formula: =IF(ISLOGICAL(INDEX(d.b, 1)), 1, 0)
+    expected: 1

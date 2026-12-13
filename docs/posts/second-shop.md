@@ -12,7 +12,7 @@ Bagel Lune is thinking about a second shop in Verdun. The made-up numbers are in
 
 The same file with the `popup_first` branch deleted, so that only "open now" and "stay" are left:
 
-```
+```text
 forge decision-tree second_shop_without_popup.yaml
    Expected Value: $58,500.00
       Best case:  $240,000.00
@@ -24,7 +24,7 @@ Opening now is worth 58,500 on average, but it loses 90,000 more often than not 
 
 ## Testing first
 
-```
+```text
 forge decision-tree examples/bagel/second_shop.yaml
 
    Optimal Path:
@@ -45,9 +45,9 @@ forge decision-tree examples/bagel/second_shop.yaml
          stay_one_shop $0.00
 
       Outcomes under the optimal policy:
-         $198,000.00 with probability 40.0%
-         -$12,000.00 with probability 50.0%
-         -$117,000.00 with probability 10.0%
+         $198,000.00 with probability 40.0%: root.popup_first → popup_result.busy → open_after_busy.open → demand_after_busy.strong
+         -$12,000.00 with probability 50.0%: root.popup_first → popup_result.quiet → open_after_quiet.walk_away
+         -$117,000.00 with probability 10.0%: root.popup_first → popup_result.busy → open_after_busy.open → demand_after_busy.weak
 ```
 
 The pop-up is worth 61,500, which is 3,000 more than opening now. The policy is: run the stall; open the shop only if the stall was busy; walk away if it was quiet.

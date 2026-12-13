@@ -7,7 +7,7 @@ use clap::Args;
 use std::path::PathBuf;
 
 /// `--plan` on a what-if command (ADR-076, addendum of 2026-11-26)
-pub const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one";
+pub const WHAT_IF_PLAN: &str = "Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one";
 
 #[derive(Args)]
 pub struct CalculateArgs {
@@ -28,8 +28,10 @@ pub struct CalculateArgs {
     pub scenario: Option<String>,
 
     /// Calculate an uncertain model at plan: each MC.* input at its plan
-    /// figure (its value:, or else its distribution's likeliest value), as
-    /// `forge simulate` does for its value at plan. Never writes the file
+    /// figure (its value:, or else its distribution's mode for Triangular and
+    /// PERT, mean for Normal, Lognormal and Exponential, midpoint for
+    /// Uniform, likeliest value for Discrete), as `forge simulate` does for its value at plan.
+    /// Never writes the file
     #[arg(long)]
     pub plan: bool,
 
@@ -197,7 +199,7 @@ pub struct SensitivityArgs {
     pub vary: String,
 
     /// Range for first variable: start,end,step
-    #[arg(short, long)]
+    #[arg(short, long, allow_hyphen_values = true)]
     pub range: String,
 
     /// Second variable to vary (for 2D analysis)
@@ -205,7 +207,7 @@ pub struct SensitivityArgs {
     pub vary2: Option<String>,
 
     /// Range for second variable: start,end,step
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub range2: Option<String>,
 
     /// Output variable to observe (--output is accepted too)
@@ -226,6 +228,24 @@ pub struct SensitivityArgs {
 }
 
 #[derive(Args)]
+pub struct ElasticityArgs {
+    /// Path to YAML file
+    pub file: PathBuf,
+
+    /// Output variable to rank the inputs of (--output is accepted too)
+    #[arg(long = "output-var", visible_alias = "output")]
+    pub output_var: String,
+
+    /// Output format: table (default) or json
+    #[arg(long, default_value = "table", value_parser = ["table", "json"])]
+    pub format: String,
+
+    /// Run an uncertain model at plan
+    #[arg(long, help = WHAT_IF_PLAN)]
+    pub plan: bool,
+}
+
+#[derive(Args)]
 pub struct GoalSeekArgs {
     /// Path to YAML file
     pub file: PathBuf,
@@ -235,7 +255,7 @@ pub struct GoalSeekArgs {
     pub target: String,
 
     /// Desired value for target
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub value: f64,
 
     /// Variable to adjust
@@ -243,11 +263,11 @@ pub struct GoalSeekArgs {
     pub vary: String,
 
     /// Minimum bound for search (optional)
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub min: Option<f64>,
 
     /// Maximum bound for search (optional)
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub max: Option<f64>,
 
     /// How close the output must get to the target (default: 0.0001)
@@ -277,11 +297,11 @@ pub struct BreakEvenArgs {
     pub vary: String,
 
     /// Minimum bound for search (optional)
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub min: Option<f64>,
 
     /// Maximum bound for search (optional)
-    #[arg(long)]
+    #[arg(long, allow_negative_numbers = true)]
     pub max: Option<f64>,
 
     /// Show verbose output
@@ -517,9 +537,10 @@ pub struct SchemaArgs {
     #[arg(short, long)]
     pub list: bool,
 
-    /// Print each section of the format, its keys and one line on it (about 2 KB, not the whole schema)
-    #[arg(long, conflicts_with = "list")]
-    pub summary: bool,
+    /// Print each section of the format, its keys and one line on it (about 2 KB, not the whole
+    /// schema); with a section (--summary games), that section's keys and theirs, each described
+    #[arg(long, conflicts_with = "list", value_name = "SECTION")]
+    pub summary: Option<Option<String>>,
 }
 
 #[derive(Args)]
@@ -592,7 +613,8 @@ pub struct ServeArgs {
     pub token: Option<String>,
 
     /// Browser origin allowed to call the API, e.g. <http://localhost:3000>
-    /// (repeatable; none by default)
+    /// (repeatable; none by default). A page of any other origin than the
+    /// server's own, a file opened in the browser included, gets 403
     #[arg(long = "cors-origin", value_name = "ORIGIN")]
     pub cors_origins: Vec<String>,
     /// Folder every file path must stay inside (none by default)

@@ -1,0 +1,78 @@
+# A function of one value given an array gives the array of its results,
+# each item worked alone, as Excel does (roadmap E-TEXT-FUNCTIONS-OF-AN-ARRAY
+# and E-NUMBER-FUNCTIONS-OF-AN-ARRAY, found by the audit, AU-MAP-ARRAY).
+# Forge read the array as one text, its printed form (LEN of eight letters
+# was 24), or refused it (MOD requires numbers). Each figure is counted by
+# hand in its comment. SEQUENCE and FILTER, which forge export writes as values
+# (F-EXPORT-ARRAY-FUNCTIONS), are judged in validation/sweep/arrayf.py.
+
+_forge_version: "5.3.0"
+
+d:
+  t: [b, A, a, B, c, b, C, a]
+  n: [3, 1, 2, 3, 4, -1, 2, 0.5]
+
+assumptions:
+  test_array_len_of_a_column:
+    # eight texts of one letter each
+    value: 8
+    formula: =SUMPRODUCT(LEN(d.t))
+    expected: 8
+  test_array_len_of_a_constant:
+    # ab and c: 2 + 1
+    value: 3
+    formula: =SUMPRODUCT(LEN({"ab";"c"}))
+    expected: 3
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  test_array_len_of_numbers:
+    # 3, 1, 2, 3, 4, -1, 2, 0.5: 1+1+1+1+1+2+1+3
+    value: 11
+    formula: =SUMPRODUCT(LEN(d.n))
+    expected: 11
+  test_array_rows_of_len:
+    # one length for each of the eight
+    value: 8
+    formula: =ROWS(LEN(d.t))
+    expected: 8
+  test_array_upper_equals:
+    # b, B and b
+    value: 3
+    formula: =SUMPRODUCT(--(UPPER(d.t) = "B"))
+    expected: 3
+  test_array_mod_of_a_constant:
+    # 1, 0, 1
+    value: 2
+    formula: =SUMPRODUCT(MOD({1;2;3}, 2))
+    expected: 2
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  test_array_mod_of_a_column:
+    # 1+1+0+1+0+1+0+0.5, MOD(-1, 2) being 1
+    value: 4.5
+    formula: =SUMPRODUCT(MOD(d.n, 2))
+    expected: 4.5
+  test_array_round_of_a_column:
+    # 3+1+2+3+4-1+2+1, 0.5 rounding away from zero
+    value: 15
+    formula: =SUMPRODUCT(ROUND(d.n, 0))
+    expected: 15
+  test_array_int_of_a_column:
+    # 3+1+2+3+4-1+2+0
+    value: 14
+    formula: =SUMPRODUCT(INT(d.n))
+    expected: 14
+  test_array_abs_of_a_column:
+    # 3+1+2+3+4+1+2+0.5
+    value: 16.5
+    formula: =SUMPRODUCT(ABS(d.n))
+    expected: 16.5
+  test_array_mod_pairs_two_arrays:
+    # MOD(7, 2), MOD(8, 3), MOD(9, 4): 1 + 2 + 1
+    value: 4
+    formula: =SUMPRODUCT(MOD({7;8;9}, {2;3;4}))
+    expected: 4
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  test_array_left_of_a_column:
+    # LEFT(n, 1): 3, 1, 2, 3, 4, -, 2, 0: the six digits that are not 0 or -
+    value: 6
+    formula: =SUMPRODUCT(--(LEFT(d.n, 1) <> "0"), --(LEFT(d.n, 1) <> "-"))
+    expected: 6

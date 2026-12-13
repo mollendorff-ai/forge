@@ -8,7 +8,8 @@ use crate::core::array_calculator::evaluator::{
 
 /// The cash flows and dates of XNPV and XIRR. A pair whose cash flow is an
 /// empty cell is left out with its date, as `LibreOffice` does for both and
-/// Gnumeric for XIRR (ADR-059).
+/// Gnumeric for XIRR (ADR-059). Each date is a whole day: Excel truncates
+/// the time of day, as `LibreOffice` does.
 fn dated_cash_flows(
     name: &str,
     values: &Expr,
@@ -29,13 +30,16 @@ fn dated_cash_flows(
             .iter()
             .zip(&dates)
             .filter(|(v, _)| !matches!(v, Value::Null))
-            .filter_map(|(v, d)| Some((v.as_number()?, d.as_number()?)))
+            .filter_map(|(v, d)| Some((v.as_number()?, d.as_number()?.trunc())))
             .unzip();
         return Ok((kept_values, kept_dates));
     }
     Ok((
         values.iter().filter_map(Value::as_number).collect(),
-        dates.iter().filter_map(Value::as_number).collect(),
+        dates
+            .iter()
+            .filter_map(|d| Some(d.as_number()?.trunc()))
+            .collect(),
     ))
 }
 
@@ -176,6 +180,7 @@ mod tests {
         is_exactly("XIRR({-100, \"a\", 200}, {44197, 44300, 44562})", 1.0);
         is_exactly("XIRR({-100, 50, 200}, {44197, \"x\", 44562})", 1.0);
         is_exactly("XIRR({-100, \"a\", 200}, {44197, 44562})", 1.0);
+        is_exactly("XIRR({-100, 200}, {44197, \"x\", 44562})", 1.0);
         fails_with(
             "XIRR({-100, 200}, {44197, 44300, 44562})",
             "XIRR: values and dates must have same length",
@@ -188,5 +193,31 @@ mod tests {
             "XIRR({-100, 50, -100}, {44197, 44300, 44562})",
             "XIRR did not converge",
         );
+    }
+
+    /// A date's time of day is dropped, as Excel and `LibreOffice` do: the
+    /// fractional dates give what their whole days give (`LibreOffice` 24.2,
+    /// 2026-12-07: 123.673485967771 and 0.188443), on both ways the flows
+    /// and dates are paired
+    #[test]
+    fn a_date_is_a_whole_day() {
+        let ctx = EvalContext::new();
+        let dates = "{45292.7, 45658.2, 46023.9}";
+        let whole = "{45292, 45658, 46023}";
+        for (flows, days) in [
+            ("{-1000, 600, 700}", dates),
+            ("{-1000, 600, 700, \"a\"}", dates),
+        ] {
+            let npv = eval_number(&format!("XNPV(0.1, {flows}, {days})"), &ctx);
+            assert!((npv - 123.673_485_967_771).abs() < 1e-9, "{npv}");
+            let rate = eval_number(&format!("XIRR({flows}, {days})"), &ctx);
+            assert!((rate - 0.188_443).abs() < 1e-6, "{rate}");
+            let same = eval_number(&format!("XIRR({flows}, {whole})"), &ctx);
+            assert_eq!(rate.to_bits(), same.to_bits());
+        }
+        // A second flow later on the first day is on the first day, not
+        // before it
+        let same_day = eval_number("XNPV(0.1, {-1, 2}, {45292.7, 45292.2})", &ctx);
+        assert!((same_day - 1.0).abs() < 1e-12, "{same_day}");
     }
 }

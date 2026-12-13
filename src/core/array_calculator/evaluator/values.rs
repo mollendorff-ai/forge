@@ -1,6 +1,7 @@
 //! Values read the way Excel reads them: a number as text, an error that is
 //! #N/A, and the pairs of numbers of two ranges
 
+use super::range::range_number;
 use super::{collect_values_as_vec, EvalContext, EvalError, Expr};
 
 /// A number as Excel turns it into text (`CONCAT`, `LEN`, `&`).
@@ -110,7 +111,7 @@ pub fn paired_numbers(
     }
     Ok(a.iter()
         .zip(b.iter())
-        .filter_map(|(x, y)| Some((x.as_number()?, y.as_number()?)))
+        .filter_map(|(x, y)| Some((range_number(x)?, range_number(y)?)))
         .unzip())
 }
 

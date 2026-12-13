@@ -27,7 +27,7 @@ flowchart TB
     build --> release --> ghr
     release --> publish --> crates
     publish --> registryjob --> registry
-    release --> homebrew -- "commits to" --> main
+    release --> homebrew -- "pull request, queued" --> main
     release --> studiojob -- "build of the tag" --> pages
     main -- "served as it is" --> raw
     classDef container fill:#438dd5,stroke:#2e6295,color:#fff

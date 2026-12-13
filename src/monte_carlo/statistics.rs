@@ -170,9 +170,10 @@ fn power_of_two_below(samples: &[f64]) -> f64 {
     f64::from_bits(largest.to_bits() & EXPONENT)
 }
 
-/// Calculate percentile from sorted array (linear interpolation). Both
-/// callers return early for no samples, so `sorted` has at least one.
-fn percentile_sorted(sorted: &[f64], p: f64) -> f64 {
+/// Calculate percentile from sorted array (linear interpolation between the
+/// two nearest ranks, R's type 7 and Excel's `PERCENTILE`). Every caller
+/// returns early for no samples, so `sorted` has at least one.
+pub(crate) fn percentile_sorted(sorted: &[f64], p: f64) -> f64 {
     if sorted.len() == 1 {
         return sorted[0];
     }

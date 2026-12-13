@@ -154,7 +154,7 @@ flowchart TB
     subgraph pageb["Studio page [Container: HTML, JavaScript modules]"]
         app["<b>Page</b><br/>[Component: studio/app.js, index.html]<br/>the six views' routing and layout,<br/>the YAML editor, storage, events"]:::component
         state["<b>State</b><br/>[Component: studio/state.js]<br/>the page's state and what every view<br/>reads of it; the function list, the templates"]:::component
-        views["<b>Views</b><br/>[Component: answer.js, cards.js, edit.js, chance.js,<br/>grid.js, analyze.js]<br/>the answer card, the Model view's cards,<br/>a formula edited, an element added or deleted,<br/>a chance asked of a result, the grid, the Analyze view"]:::component
+        views["<b>Views</b><br/>[Component: answer.js, cards.js, edit.js, chance.js,<br/>newmodel.js, grid.js, analyze.js]<br/>the answer card, the Model view's cards,<br/>a formula edited, an element added or deleted,<br/>a chance asked of a result, a new model's first line,<br/>the grid, the Analyze view"]:::component
         cards["<b>Cards</b><br/>[Component: uncertain.js, games.js, gameedit.js, analyses.js,<br/>bayesscenario.js, insights.js, decision.js, drivers.js, templates.js]<br/>draw a tool's answer; call Forge through<br/>the call the page passes them"]:::component
         tools["<b>Tools view</b><br/>[Component: studio/tools.js]<br/>the MCP tools on the open files"]:::component
         link["<b>Links</b><br/>[Component: studio/link.js]<br/>a model after the # (ADR-080)"]:::component
@@ -242,7 +242,7 @@ A change to a command touches each door that exposes it. The table says what eac
 
 | Concern | Command line | MCP | REST | forge-wasm | Studio |
 | --- | --- | --- | --- | --- | --- |
-| Arguments | `src/cli/args.rs` | `src/mcp/types.rs` | `src/api/handlers.rs` for the five own endpoints; the other 19 take the tool's arguments, made in `src/api/tools.rs` (ADR-081) | `run_on_files` in `forge-wasm/src/lib.rs` | `studio/tools.js` (Tools view) |
+| Arguments | `src/cli/args.rs` | `src/mcp/types.rs` | `src/api/handlers.rs` for the five own endpoints; the other 20 take the tool's arguments, made in `src/api/tools.rs` (ADR-081) | `run_on_files` in `forge-wasm/src/lib.rs` | `studio/tools.js` (Tools view) |
 | Model from text | no | `content`, `includes` | `content`, `includes` | `files` | the open set |
 | Writes the file | `calculate`: yes, unless `--dry-run`, `--scenario` or `--plan`; `edit`: unless `--dry-run` | as the command line for a `file_path`; never for `content`; `export` only with `excel_path`; `import` always | as MCP | never | never (edits text) |
 | Listed in | `forge --help` | the tool count test, [MCP.md](../MCP.md) | [08](08-API-SERVER-ARCHITECTURE.md) | `TOOLS` | [studio/README.md](../../studio/README.md) |

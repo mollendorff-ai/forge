@@ -1,0 +1,59 @@
+# A text cell that holds "" (roadmap E-EMPTY-TEXT-EXPORTED-AS-NO-CELL). Forge
+# reads it as text of length 0, as Excel's ISBLANK page says of a cell that
+# holds text; forge export wrote it as no cell, which the workbook read as
+# empty, and writes it as the formula ="" since 2026-12-10. COUNTBLANK counts
+# it, as Excel's COUNTBLANK page says of a cell that holds "". Booleans are
+# written as IF(..., 1, 0). Measured in Gnumeric 1.12 and LibreOffice 24.2 on
+# 2026-12-10.
+
+_forge_version: "5.3.0"
+
+g:
+  n: [4, 1, 2]
+  t: ["", "x", "y"]
+  k: '=IF(n > 3, "", n)'
+
+assumptions:
+  test_empty_text_is_not_blank:
+    value: 0
+    formula: =IF(ISBLANK(INDEX(g.t, 1)), 1, 0)
+    expected: 0
+  test_empty_text_is_text:
+    value: 1
+    formula: =IF(ISTEXT(INDEX(g.t, 1)), 1, 0)
+    expected: 1
+  test_empty_text_type_is_text:
+    value: 2
+    formula: =TYPE(INDEX(g.t, 1))
+    expected: 2
+    gnumeric_skip: "Gnumeric 1.12 gives 16 for TYPE of any INDEX, and LibreOffice 24.2 8 for a cell that holds a formula; Excel's TYPE page gives 2 for text (2026-12-10)"
+  test_empty_text_has_no_length:
+    value: 0
+    formula: =LEN(INDEX(g.t, 1))
+    expected: 0
+  test_empty_text_counta:
+    value: 3
+    formula: =COUNTA(g.t)
+    expected: 3
+  test_empty_text_countblank:
+    value: 1
+    formula: =COUNTBLANK(g.t)
+    expected: 1
+  test_empty_text_formula_row_is_text:
+    value: 1
+    formula: =IF(ISTEXT(INDEX(g.k, 1)), 1, 0)
+    expected: 1
+  test_empty_text_formula_row_is_not_blank:
+    value: 0
+    formula: =IF(ISBLANK(INDEX(g.k, 1)), 1, 0)
+    expected: 0
+  test_empty_text_is_not_an_empty_cell_to_equals:
+    # Excel for iPhone, measured by the maintainer 2026-12-10: "=" matches
+    # only a truly empty cell, not one that holds ""
+    value: 0
+    formula: =COUNTIF(g.t, "=")
+    expected: 0
+  test_empty_text_meets_an_empty_criterion:
+    value: 1
+    formula: =COUNTIF(g.t, "")
+    expected: 1

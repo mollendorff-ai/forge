@@ -6,17 +6,8 @@ use super::super::{evaluate, require_args, EvalContext, EvalError, Expr, Value};
 /// (`number_format` says which codes are read).
 pub fn eval_text(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("TEXT", args, 2)?;
+    // An array is given item by item (each_item.rs)
     let value = match evaluate(&args[0], ctx)? {
-        Value::Array(items) => match <[Value; 1]>::try_from(std::sync::Arc::unwrap_or_clone(items))
-        {
-            Ok([only]) => only,
-            Err(items) => {
-                return Err(EvalError::new(format!(
-                    "Expected a single value, got an array of {}",
-                    items.len()
-                )))
-            },
-        },
         // An empty value is formatted as 0, as an empty cell is in Excel
         Value::Null => Value::Number(0.0),
         other => other,
@@ -48,7 +39,7 @@ pub fn eval_value(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 }
 
 /// The number written in `text`, as VALUE reads it
-fn read_number(text: &str) -> Option<f64> {
+pub fn read_number(text: &str) -> Option<f64> {
     let t = text.trim();
     if t.is_empty() {
         return None;

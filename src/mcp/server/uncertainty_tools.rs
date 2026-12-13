@@ -105,7 +105,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_decision_tree",
-        description = "Backward induction on a decision tree: optimal path, expected value, policy, risk profile. vary (node.branch): the chance at which each choice changes."
+        description = "Backward induction: optimal path, expected value, policy, risk profile. vary: the chance at which each choice changes; the node's other branches share the rest."
     )]
     pub(super) fn decision_tree(
         &self,
@@ -124,7 +124,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_real_options",
-        description = "Value managerial flexibility (defer/expand/abandon) using real options pricing. Returns option values, exercise probabilities, and project value with options."
+        description = "Real options pricing of defer/expand/abandon flexibility: option values, exercise probabilities, project value with options."
     )]
     pub(super) fn real_options(
         &self,
@@ -143,7 +143,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_bootstrap",
-        description = "Non-parametric bootstrap resampling for confidence intervals. Returns original estimate, bootstrap mean, std error, bias, confidence intervals and nine percentiles of the bootstrap distribution (not every resample)."
+        description = "Bootstrap confidence intervals: estimate, mean, std error, bias, intervals, and nine percentiles of the distribution (not every resample)."
     )]
     pub(super) fn bootstrap(
         &self,
@@ -307,6 +307,36 @@ scalars:
         );
     }
 
+    /// F-LOGNORMAL-LOG-PARAMETERS-WARNING: the answer carries the warning.
+    #[test]
+    fn simulate_warns_of_a_lognormal_that_looks_like_a_logarithms() {
+        let content = "_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 200\n  seed: 1\n  outputs:\n    - variable: m.out\nm:\n  x:\n    value: 100\n    formula: \"=MC.Lognormal(4.6, 0.47)\"\n  out:\n    formula: \"=x * 2\"\n";
+        let text = ok_text(ForgeMcpServer::new().simulate(Parameters(SimulateRequest {
+            file_path: None,
+            content: Some(content.to_string()),
+            includes: None,
+            iterations: None,
+            seed: None,
+            sampling: None,
+            scenario: None,
+            seek: None,
+            vary: None,
+            min: None,
+            max: None,
+            outputs: None,
+            decision: None,
+        })));
+        let answer: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let warnings = answer["monte_carlo_results"]["warnings"]
+            .as_array()
+            .unwrap();
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0]
+            .as_str()
+            .unwrap()
+            .ends_with("write MC.Lognormal(111.1, 55.24)"));
+    }
+
     /// ADR-083, step 4: the answer has the decision of a model that has one,
     /// unless the request says `decision: false`.
     #[test]
@@ -384,6 +414,10 @@ scalars:
         assert!((root["at"].as_f64().unwrap() - 85.0 / 130.0).abs() <= 1e-12);
         assert_eq!(root["below"], "accept");
         assert_eq!(root["above"], "refuse");
+        assert_eq!(
+            parsed["vary"]["others"],
+            serde_json::json!(["verdict.lose"])
+        );
         let refused = err_text(server.decision_tree(Parameters(DecisionTreeRequest {
             file_path: Some("examples/questions/settlement.yaml".into()),
             content: None,
@@ -391,6 +425,24 @@ scalars:
             vary: Some("verdict".into()),
         })));
         assert!(refused.contains("--vary takes node.branch"), "{refused}");
+    }
+
+    /// An agent that varies one branch is told the others give way, so it
+    /// does not take the answer for one whose chances no longer sum to 1
+    #[test]
+    fn the_tree_tools_description_says_the_other_branches_share_the_rest() {
+        let server = ForgeMcpServer::new();
+        let tree = server
+            .tool_router
+            .list_all()
+            .into_iter()
+            .find(|t| t.name == "forge_decision_tree")
+            .and_then(|t| t.description)
+            .unwrap_or_default();
+        assert!(
+            tree.ends_with("the node's other branches share the rest."),
+            "{tree}"
+        );
     }
 
     #[test]
@@ -963,5 +1015,38 @@ scalars:
             error,
             "--seek 'nonsense': write it as \"P(year.profit > 0) = 0.8\" (or = 80%)"
         );
+    }
+
+    /// `forge_simulate` refuses a model with no output, as the command does
+    /// (E-SIMULATE-NOTHING-TO-REPORT): it answered `outputs: {}` with no error
+    #[test]
+    fn simulate_says_when_there_is_nothing_to_report() {
+        use crate::mcp::types::SimulateRequest;
+        use rmcp::handler::server::wrapper::Parameters;
+        let said = err_text(ForgeMcpServer::new().simulate(
+            Parameters(SimulateRequest {
+                file_path: None,
+                content: Some(
+                    "_forge_version: \"5.1.0\"\nprice: {formula: \"=MC.Normal(4, 1)\"}\nprofit: {formula: \"=price * 100\"}\n"
+                        .to_string(),
+                ),
+                includes: None,
+                iterations: Some(10),
+                seed: None,
+                sampling: None,
+                scenario: None,
+                seek: None,
+                vary: None,
+                min: None,
+                max: None,
+                outputs: None,
+                decision: None,
+            }),
+        ));
+        assert!(
+            said.contains("Nothing to report: monte_carlo: names no output. Name one under it"),
+            "{said}"
+        );
+        assert!(said.contains("- variable: profit"), "{said}");
     }
 }

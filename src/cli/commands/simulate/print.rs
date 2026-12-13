@@ -21,6 +21,12 @@ pub(super) fn print_simulation_results(
     c: &mut Console<'_>,
     result: &crate::monte_carlo::SimulationResult,
 ) {
+    for warning in &result.warnings {
+        outln!(c, "{}", format!("⚠️  {warning}").yellow());
+    }
+    if !result.warnings.is_empty() {
+        outln!(c);
+    }
     outln!(c, "{}", "📊 Simulation Results:".bold().green());
     outln!(c, "   Iterations:     {}", result.iterations_completed);
     outln!(c, "   Execution time: {} ms", result.execution_time_ms);
@@ -531,6 +537,31 @@ monte_carlo:
         );
         assert!(
             printed.out.contains("Input Distributions:"),
+            "{}",
+            printed.out
+        );
+    }
+
+    /// Warnings come first, each on its line and then one blank line; with
+    /// none, the report starts at its heading, with no blank line above it
+    /// (the layout worked by hand from #732's lines)
+    #[test]
+    fn warnings_come_first_and_a_report_without_them_starts_at_its_heading() {
+        let mut result = simulated(ROWS);
+        result.warnings.clear();
+        let ((), printed) = crate::cli::console::capture(|c| print_simulation_results(c, &result));
+        let first = printed.out.lines().next().unwrap_or_default();
+        assert!(first.contains("📊 Simulation Results:"), "{}", printed.out);
+
+        result.warnings = vec!["first".to_string(), "second".to_string()];
+        let ((), printed) = crate::cli::console::capture(|c| print_simulation_results(c, &result));
+        let head: Vec<&str> = printed.out.lines().take(4).collect();
+        assert_eq!(head.len(), 4, "{}", printed.out);
+        assert!(head[0].contains("⚠️  first"), "{}", printed.out);
+        assert!(head[1].contains("⚠️  second"), "{}", printed.out);
+        assert_eq!(head[2], "", "{}", printed.out);
+        assert!(
+            head[3].contains("📊 Simulation Results:"),
             "{}",
             printed.out
         );

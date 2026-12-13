@@ -60,6 +60,7 @@ scalars:
 | MC.PERT | Smoother expert estimates | Duration estimates |
 | MC.Uniform | Complete ignorance within bounds | Exchange rates |
 | MC.Lognormal | Non-negative, right-skewed; takes the value's own mean and stdev, not its logarithm's | Revenue, asset prices |
+| MC.Exponential | Non-negative waits and gaps; takes the mean, not R's rate (`rexp(n, 0.1)` is `MC.Exponential(10)`) | Times to failure, gaps between events |
 | MC.Discrete | Specific scenarios with probabilities | Market states |
 
 ---
@@ -198,7 +199,7 @@ Decision: Invest (EV = $0.2M > $0)
 
 ### 5. Real Options Analysis
 
-**What it does**: Values the flexibility to make future decisions (wait, expand, contract, abandon, switch). Based on financial options theory.
+**What it does**: Values the flexibility to make future decisions (wait, expand, contract, abandon). Based on financial options theory.
 
 **Use when**:
 
@@ -221,7 +222,6 @@ Decision: Invest (EV = $0.2M > $0)
 | **Expand** | Build Phase 2 if Phase 1 succeeds | Upside capture |
 | **Contract** | Scale down if demand weak | Downside protection |
 | **Abandon** | Sell assets if project fails | Loss limitation |
-| **Switch** | Change inputs or outputs | Flexibility |
 
 **Key insight**: NPV assumes you're locked in. Real Options recognizes you can adapt.
 

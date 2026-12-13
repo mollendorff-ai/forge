@@ -1,6 +1,6 @@
 # Forge MCP Integration Guide
 
-Forge implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) over stdin/stdout using JSON-RPC 2.0. This gives AI agents structured access to all 24 Forge tools.
+Forge implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) over stdin/stdout using JSON-RPC 2.0. This gives AI agents structured access to all 25 Forge tools.
 
 Forge uses [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the Model Context Protocol project's official Rust SDK) for protocol handling. Tool definitions use typed request structs with automatic JSON schema generation. Additional transports (SSE, WebSocket) are planned for a future release.
 
@@ -46,7 +46,7 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | forge mcp
 ```
 
-The first line it prints is the answer to `initialize`, with the protocol version it speaks and its `instructions`; the second lists the 24 tools.
+The first line it prints is the answer to `initialize`, with the protocol version it speaks and its `instructions`; the second lists the 25 tools.
 
 A system that does not speak MCP can reach every tool over HTTP: `forge serve` serves each one at `POST /api/v1/<name>` (`forge_goal_seek` at `/api/v1/goal-seek`), with the same arguments and answers, and describes them in an OpenAPI document ([FEATURES.md](FEATURES.md#http-rest-api-server)).
 
@@ -110,12 +110,12 @@ When calling `forge_calculate` with `content` and `dry_run: false`, the server c
 
 The response will contain both the calculation results and a `calculated_content` field with the updated YAML.
 
-## Available Tools (24)
+## Available Tools (25)
 
 | Category | Count | Tools |
 |----------|-------|-------|
 | **Core** | 6 | validate, calculate, edit, audit, export, import |
-| **Analysis** | 5 | sensitivity, goal_seek, break_even, variance, compare |
+| **Analysis** | 6 | sensitivity, goal_seek, break_even, variance, compare, elasticity |
 | **Engines** | 9 | simulate, scenarios, decision_tree, real_options, tornado, bootstrap, bayesian, game, insights |
 | **Discovery** | 4 | schema, functions, templates, examples |
 
@@ -344,11 +344,29 @@ Compare calculation results across multiple scenarios side-by-side.
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_compare","arguments":{"file_path":"/path/to/model.yaml","scenarios":["base","optimistic"]}}}
 ```
 
+#### `forge_elasticity`
+
+Rank the inputs an output reads by elasticity: the percent the output moves for 1% more of each input, at the file's values (ADR-091). It needs no ranges.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `file_path` | string | no* | Model path |
+| `content` | string | no* | Raw YAML model content (alternative to `file_path`) |
+| `includes` | object | no | Inline include content as namespace-to-YAML map |
+| `output_var` | string | yes | The output to rank the inputs of |
+| `plan` | boolean | no | Calculate MC.* inputs at plan, as `forge_calculate` does |
+
+*One of `file_path` or `content` is required.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_elasticity","arguments":{"file_path":"/path/to/model.yaml","output_var":"profit"}}}
+```
+
 ### Engine Tools
 
 #### `forge_simulate`
 
-Run Monte Carlo simulation with probabilistic distributions (Normal, Triangular, Uniform, PERT, Lognormal, Discrete). `MC.Lognormal(mean, sd)` takes the value's own mean and standard deviation, not its logarithm's as R's `rlnorm` and Excel's `LOGNORM.INV` do. Returns statistics, percentiles, threshold probabilities, and drivers (each `MC.*` input's rank correlation with each output), each output's `at_plan` (the model calculated once with every uncertain input at its plan value), and under `inputs` each input's sampled `mean` beside its `plan` and `plan_from` (the `value:` written beside its formula, or else its distribution's mode, mean, midpoint or likeliest value). An `MC.*` input may be in an included file. `outputs` is keyed by name, and a JSON object has no order; `output_order` lists the outputs in the order of `monte_carlo.outputs`, a column's rows in order.
+Run Monte Carlo simulation with probabilistic distributions (Normal, Triangular, Uniform, PERT, Lognormal, Exponential, Discrete). `MC.Lognormal(mean, sd)` takes the value's own mean and standard deviation, not its logarithm's as R's `rlnorm` and Excel's `LOGNORM.INV` do; `MC.Exponential(mean)` takes the mean, not R's rate (`rexp(n, 0.1)` is `MC.Exponential(10)`). Returns statistics, percentiles, threshold probabilities, and drivers (each `MC.*` input's rank correlation with each output), each output's `at_plan` (the model calculated once with every uncertain input at its plan value), and under `inputs` each input's sampled `mean` beside its `plan` and `plan_from` (the `value:` written beside its formula, or else its distribution's mode, mean, midpoint or likeliest value). An `MC.*` input may be in an included file. `outputs` is keyed by name, and a JSON object has no order; `output_order` lists the outputs in the order of `monte_carlo.outputs`, a column's rows in order.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -395,7 +413,7 @@ Analyze decision trees using backward induction. Returns optimal path, expected 
 | `file_path` | string | no* | Path to YAML model with `decision_tree` section |
 | `content` | string | no* | Raw YAML model content (alternative to `file_path`) |
 | `includes` | object | no | Inline include content as namespace-to-YAML map |
-| `vary` | string | no | `node.branch` of a chance node: the chance at which each choice changes, as `forge decision-tree --vary` |
+| `vary` | string | no | `node.branch` of a chance node: the chance at which each choice changes, as `forge decision-tree --vary`; the node's other branches share the rest, and the result's `vary.others` lists them (as `node.branch`) |
 
 *One of `file_path` or `content` is required.
 
@@ -518,6 +536,7 @@ Get JSON Schema for Forge YAML model formats.
 |-----------|------|----------|-------------|
 | `version` | string | no | `v1` (scalar-only) or `v5` (full). Omit to list available versions. |
 | `summary` | boolean | no | `true` gives a format's sections and keys, with `*` on a required one, and the two ways a formula is written: about 2 KB, where the full schema is 43 KB. Read it before a first model. |
+| `section` | string | no | One section's keys and theirs, `summary` or not: `games` gives a game played once, a tournament and `dynamics`, which the 2 KB view does not show. An unknown name lists the sections. |
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_schema","arguments":{"summary":true}}}
@@ -525,7 +544,7 @@ Get JSON Schema for Forge YAML model formats.
 
 #### `forge_functions`
 
-List all 204 supported Excel-compatible functions with descriptions and syntax. Organized by category.
+List all 205 supported Excel-compatible functions with descriptions and syntax. Organized by category.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_functions","arguments":{}}}

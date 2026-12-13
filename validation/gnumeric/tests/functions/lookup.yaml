@@ -364,3 +364,9 @@ assumptions:
     value: null
     formula: "=INDEX(products.price, INDEX(products.id, 2))"
     expected: 200
+
+  # COLUMNS works out its argument (E-COLUMNS-IGNORES-ITS-ARGUMENT): its error is the answer
+  test_columns_error_argument:
+    value: null
+    formula: "=IFERROR(COLUMNS(1/0), -1)"
+    expected: -1

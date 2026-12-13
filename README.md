@@ -122,13 +122,13 @@ where I can open the bagel example myself in a browser.
 
 [Seven more prompts](docs/PROMPTS.md), each run by a fresh agent, and why this one is written as it is; [Forge with an AI](docs/guide/ai.md) for the skill, rules for an agent, and why YAML and not a workbook.
 
-**The MCP server**: `forge mcp` gives an AI client 24 tools (calculate, edit, simulate, decision trees, games and the rest), each taking a file or the YAML inline:
+**The MCP server**: `forge mcp` gives an AI client 25 tools (calculate, edit, simulate, decision trees, games and the rest), each taking a file or the YAML inline:
 
 ```json
 { "mcpServers": { "forge": { "command": "forge", "args": ["mcp"] } } }
 ```
 
-Before its first model, an agent reads `forge schema --summary` (`forge_schema` with `summary: true`): a model's sections and keys in about 2 KB, where the full schema is 43 KB. With the server alone it reads `forge_examples` with `name: "reference"` too: a short model of each kind of question, with the command that answers it. A bug in Forge ends the one call or request it was in, with an error that says where to report it, and `forge mcp` or `forge serve` goes on. [MCP.md](docs/MCP.md) has each tool, and the folder the server may read and write. In Claude Code the skill and the server are two plugins of one marketplace: `/plugin marketplace add mollendorff-ai/forge`, then `/plugin install mollendorff-forge@forge` (the skill) and `/plugin install mollendorff-forge-mcp@forge` (the server), once the binary is installed ([how](docs/guide/ai.md#the-skill-and-the-server-as-plugins-in-claude-code)). Forge is in the official [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge) as `io.github.mollendorff-ai/forge`.
+Before its first model, an agent reads `forge schema --summary` (`forge_schema` with `summary: true`): a model's sections and keys in about 2 KB, where the full schema is 43 KB; before a game, `forge schema --summary games` gives that section's keys and a tournament's. With the server alone it reads `forge_examples` with `name: "reference"` too: a short model of each kind of question, with the command that answers it. A bug in Forge ends the one call or request it was in, with an error that says where to report it, and `forge mcp` or `forge serve` goes on. [MCP.md](docs/MCP.md) has each tool, and the folder the server may read and write. In Claude Code the skill and the server are two plugins of one marketplace: `/plugin marketplace add mollendorff-ai/forge`, then `/plugin install mollendorff-forge@forge` (the skill) and `/plugin install mollendorff-forge-mcp@forge` (the server), once the binary is installed ([how](docs/guide/ai.md#the-skill-and-the-server-as-plugins-in-claude-code)). Forge is in the official [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.mollendorff-ai/forge) as `io.github.mollendorff-ai/forge`.
 
 MCP Registry name: mcp-name: io.github.mollendorff-ai/forge
 
@@ -147,18 +147,18 @@ Every page is listed in [the documentation's index](docs/README.md).
 ## What else it does
 
 - **Beyond the spreadsheet**: scenarios, goal seek, a tornado, decision trees, real options, a bootstrap, Bayesian networks and games, each a command on the same file: [which command answers which question](docs/FEATURES.md#which-command-answers-which-question).
-- **204 functions**, most of them Excel's under Excel's names, and a few it lacks (`VARIANCE`, `PREV` for the row above): [FUNCTIONS.md](docs/FUNCTIONS.md). `forge export` writes a workbook with live formulas; `forge import` reads one back.
+- **205 functions**, most of them Excel's under Excel's names, and a few it lacks (`VARIANCE`, `PREV` for the row above): [FUNCTIONS.md](docs/FUNCTIONS.md). `forge export` writes a workbook with live formulas; `forge import` reads one back.
 - **[Forge Studio](studio/README.md)**: the same engine in your browser tab. No server, no account, no cookies, no analytics; it works offline, and your model stays on your device.
 - **[Four ways to use it](docs/WORKFLOWS.md)**, from one person with a text file to an agent in a pipeline whose change a person reviews as a pull request; `forge serve` is a REST API, and [an editor](docs/FEATURES.md#editors) completes a model's keys as you type.
 
 ## How we know the numbers are right
 
-Forge's results are checked against engines it does not control: 2,213 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit. None of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
+Forge's results are checked against engines it does not control: 2,331 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit. None of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
 
 | Check | What it covers | Checked on every pull request by |
 | --- | --- | --- |
 | Unit tests (this repo) | The examples' figures against calculations outside Forge, option prices against QuantLib's, and the rest | CI's Test job |
-| [forge-e2e-gnumeric](validation/gnumeric) | 2,213 formula cases, each through `forge calculate`, Gnumeric's (or LibreOffice's) recalculation of the exported workbook, and an import back; 2,700 generated cases toward the edges | The Validation workflow, when the engine changes, and weekly |
+| [forge-e2e-gnumeric](validation/gnumeric) | 2,331 formula cases, each through `forge calculate`, Gnumeric's (or LibreOffice's) recalculation of the exported workbook, and an import back; 2,700 generated cases toward the edges | The Validation workflow, when the engine changes, and weekly |
 | [forge-e2e-r](validation/r) | Functions and the analytics (Monte Carlo, bootstrap, tornado, decision trees, real options, Bayesian networks) against R | The Validation workflow, the same |
 | [validation/games](validation/games) | Equilibria against Gambit, tournaments against the axelrod library, games of many players against egttools and R | The Validation workflow, the same |
 | [validation/repo](validation/repo) | Every `$ forge` command on this page and in the guide prints what the page shows; the counts in the docs are the code's | CI's Repository checks job |
@@ -169,7 +169,7 @@ One maintainer directs AI coding agents (Claude), which write most of the code a
 
 ## Status and known limitations
 
-Forge is a release candidate (v10.0.0-rc.43) and an R&D prototype, built with AI assistance under the author's direction: read its claims as hypotheses to check, and check its results yourself before a real financial decision. It began in 2025 inside a trading-engine idea and was opened under MIT OR Apache-2.0 in February 2026 ([ADR-063](docs/architecture/ADR-063-ORIGIN-OF-FORGE.md)). What does not work yet is [listed](docs/FEATURES.md#known-limitations), not hidden; the one most likely to meet you is that `forge export` writes an uncertain input or a formula Excel cannot express as its value, and no `scenarios`, so the YAML file stays the source of truth.
+Forge is a release candidate (v10.0.0-rc.50) and an R&D prototype, built with AI assistance under the author's direction: read its claims as hypotheses to check, and check its results yourself before a real financial decision. It began in 2025 inside a trading-engine idea and was opened under MIT OR Apache-2.0 in February 2026 ([ADR-063](docs/architecture/ADR-063-ORIGIN-OF-FORGE.md)). What does not work yet is [listed](docs/FEATURES.md#known-limitations), not hidden; the one most likely to meet you is that `forge export` writes an uncertain input or a formula Excel cannot express as its value, and no `scenarios`, so the YAML file stays the source of truth.
 
 ## Documentation
 
