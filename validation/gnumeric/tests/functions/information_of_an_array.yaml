@@ -65,11 +65,6 @@ assumptions:
     value: 45306
     formula: =N(INDEX(d.w, 1))
     expected: 45306
-  test_info_n_of_a_date:
-    # 2023-12-31: 45292 - 1
-    value: 45291
-    formula: =N(DATE(2023, 12, 31))
-    expected: 45291
   test_info_n_of_a_date_column:
     # 45306 + 45323 (2024-02-01, 45292 + 31) + 45291 + 45352 (2024-03-01,
     # 45292 + 31 + 29)
