@@ -909,6 +909,20 @@ mod tests {
                 "{formula}: {refused:?}"
             );
         }
+        // A side that is no text is written as it would be anywhere: text
+        // made in the formula and read as a number is refused there too
+        for formula in [
+            "=IF(LEFT(name, 2) * 1 > \"a\", 1, 0)",
+            "=IF(\"a\" < LEFT(name, 2) * 1, 1, 0)",
+        ] {
+            let refused = refs.to_excel_as(formula, ROW, Holds::Numbers);
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|why| why.contains("read here as a number")),
+                "{formula}: {refused:?}"
+            );
+        }
     }
 
     /// Text made in the formula can hold anything; read as a number, Excel
