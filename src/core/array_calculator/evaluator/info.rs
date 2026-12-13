@@ -541,6 +541,17 @@ mod tests {
             assert!(answer("ISFORMULA(IF(FALSE, inputs.calc))").abs() < 0.5);
             assert!(answer("ISFORMULA(CHOOSE(2, 5, inputs.calc))").abs() > 0.5);
             assert!(answer("ISREF(CHOOSE(2.9, 5, inputs.price))").abs() > 0.5);
+            // IF hands on the reference it chooses, with or without an else
+            // branch, whichever branch it is (Excel's IF returns its value
+            // argument, a reference when it is one)
+            assert!(answer("ISFORMULA(IF(TRUE, inputs.calc))").abs() > 0.5);
+            assert!(answer("ISFORMULA(IF(FALSE, inputs.price, inputs.calc))").abs() > 0.5);
+            assert!(answer("IF(LET(a, IF(TRUE, inputs.calc), ISFORMULA(a)), 1, 0)").abs() > 0.5);
+            assert!(
+                answer("IF(LET(a, IF(FALSE, inputs.price, inputs.calc), ISFORMULA(a)), 1, 0)")
+                    .abs()
+                    > 0.5
+            );
         }
 
         #[test]
@@ -728,7 +739,12 @@ mod tests {
         // The code review of PR 834 asked whether a recursive LAMBDA, which
         // runs the same IF again inside its chosen branch, overwrites the
         // outer call's choice. It does not: each call evaluates its own copy
-        // of the LAMBDA's body, so the inner IF is another node. At n = 1 the
+        // of the LAMBDA's body (Value::Lambda holds the body as a Box<Expr>,
+        // cloned each time the name is read), so the inner IF is another node
+        // at another address and the outer record survives. A change that
+        // shares one body between calls (an Rc, an Arc) breaks that, and
+        // fails this test: record_given would then have to come after the
+        // branch is evaluated, in IF, IFS, CHOOSE and SWITCH. At n = 1 the
         // outer IF takes CHOOSE(1, self)(self, 0), whose inner IF takes
         // inputs.calc. The outer a holds what the inner call returned,
         // ISFORMULA's TRUE: a value, no reference, so ISFORMULA(a) is
