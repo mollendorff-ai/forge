@@ -38,6 +38,14 @@ The queue and the checks that changed with it were noisy for a night. The mainta
 
 The audit lane finds wrong answers faster than the engine lane fixes them. That is why the engine's roadmap puts wrong answers first, and why rule zero is that the math is sound before it matches Excel. The figures that check an answer come from outside Forge (ADR-090), so a swarm that merges eleven pull requests in a night is held by tests whose expected values it did not write.
 
+## What comes next, an open question
+
+The next experiment is about settings. No connector lets the orchestrator or a lane change the repository's GitHub settings, so the maintainer does those steps by hand: this morning, checking that Pages deploys from GitHub Actions. Giving an agent admin rights would remove them (Pages, branch protection, the merge queue, secrets), and the same rights could loosen what keeps Forge sound.
+
+The risk is what a lane reads. Text from outside could carry instructions meant for the agent: issues, pull requests and comments on a public repository, the text of a Dependabot pull request, a dependency's README or build script, a web page, an imported spreadsheet. Today the damage is bounded, because a lane can only open a pull request and the checks decide. With admin rights that bound goes. One middle way discussed is a narrowly scoped GitHub App that can manage Pages and workflows but not protection rules or secrets.
+
+None of this is decided. GitHub's settings stay the maintainer's, and this section records a question, not a plan.
+
 ## What it does not tell you
 
 It does not say the orchestrator is worth it: the history shows that work kept landing with no one reading it, and that the approvals stayed. The experiment is a week old, and this page will be out of date when the cards go away or the sessions are cleared by something other than a person.
