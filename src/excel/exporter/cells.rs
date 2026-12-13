@@ -626,6 +626,32 @@ r:
   words: {formula: "=SUMPRODUCT(t.region, t.n)"}
 "#;
 
+        /// A formula column of numbers and text is written live when compared
+        /// with text where its every text is plain (ASCII letters, digits and
+        /// spaces), and as values where one is not: by Excel's order of kinds
+        /// `code > "a"` is 0, 1, 0 for 1, "ab", 3 in Forge and in the workbook,
+        /// while "a-b" is ordered by Excel's collation, which ignores the hyphen
+        #[test]
+        fn a_mixed_column_is_compared_live_only_where_its_text_is_plain() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(
+                &model,
+                "_forge_version: \"5.1.0\"\nt:\n  n: [1, 2, 3]\n  code: '=IF(n = 2, \"ab\", n)'\n  odd: '=IF(n = 2, \"a-b\", n)'\n  c1: '=IF(code > \"a\", 1, 0)'\n  c2: '=IF(odd > \"a\", 1, 0)'\n",
+            )
+            .unwrap();
+            let xlsx = dir.path().join("m.xlsx");
+            let warnings = export_core(&model, &xlsx).unwrap().warnings;
+            let names: Vec<&str> = warnings
+                .iter()
+                .filter_map(|w| w.split_once(':').map(|(name, _)| name.trim()))
+                .collect();
+            assert_eq!(names, ["t.c2"], "{warnings:?}");
+            let mut workbook: Xlsx<_> = open_workbook(&xlsx).unwrap();
+            let t = workbook.worksheet_formula("t").unwrap();
+            assert_eq!(t.get_value((1, 3)).unwrap(), "IF(B2 > \"a\", 1, 0)");
+        }
+
         #[test]
         fn text_with_digits_read_as_a_number_is_written_as_values() {
             let dir = tempfile::tempdir().unwrap();
