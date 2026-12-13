@@ -530,6 +530,7 @@ backlog:
     how: "Write the abandon's rule below the salvage (or print the tree's own boundary at time 0), and drop 'exercise probabilities' from the tool's description or give them"
     acceptance: "The abandon's rule names a value at or below the salvage, held by a test; validation/sweep/realopt.py's row held by this item agrees; the tool's description names only what it gives"
     model: "Sonnet 5.5, low: a message and a description"
+    progress: "2026-12-13, in #824 (workstream A, at the coordinator's word): the rule half is done. The abandon's rule of thumb is value < salvage, not 1.2 times it (src/real_options/engine.rs, determine_trigger; test the_rules_of_thumb_of_a_defer_an_expand_and_an_abandon, its figure from Hull ch. 13: an American put is exercised only below its strike); docs/posts/waiting.md and validation/repo/src/posts.rs follow ($132,000 became $110,000). Left: the forge_real_options MCP tool's description promises exercise probabilities (src/mcp/server/uncertainty_tools.rs)"
 
   - id: E-BOOTSTRAP-PERCENTILE-ENDS
     title: "forge bootstrap takes percentile_value 0 and 100, and says when percentile_value is missing or not used"

@@ -213,9 +213,9 @@ mod tests {
                 "Adds over the traditional NPV: $4,604.68",
                 "Adds over the traditional NPV: $279.72",
                 "exercise when value > $198,000",
-                "exercise when value < $132,000",
+                "exercise when value < $110,000",
             ],
-            &["64,604.68", "279.72", "4,604.68", "198,000", "132,000"],
+            &["64,604.68", "279.72", "4,604.68", "198,000", "110,000"],
         );
     }
 

@@ -102,6 +102,13 @@ backlog:
     acceptance: "FEATURES.md names each kind's inputs and the refused keys; no page shows monte_carlo_iterations as accepted or a tornado's steps other than 2"
     model: "Sonnet 5.5, low: one section of one page"
 
+  - id: M-WAITING-POST-ABANDON-RULE
+    title: "docs/posts/waiting.md's abandon rule of thumb is the salvage, 110,000, not 132,000"
+    why: "Filed 2026-12-13 by the engine lane (#824, E-REAL-OPTIONS-ABANDON-TRIGGER's rule half). forge real-options printed an abandon's rule of thumb as 1.2 times the salvage, which would give up a project worth more than its salvage; it is now the salvage itself, as an American put is exercised only below its strike (Hull ch. 13). The post's three mentions of 132,000 (the printed line and two sentences of prose) were changed to 110,000 in that pull request so validation/repo's posts check passes; the prose still reads as written around the old figure"
+    how: "Read the post's paragraph on the oven again: 'sell the oven if its value falls below 110,000' is now the salvage itself, which a reader may want explained (selling is worth it only below what the sale brings, and the exact boundary is lower)"
+    acceptance: "The post's words about the abandon rule say what the figure is"
+    model: "Sonnet 5.5, low: a paragraph"
+
 done:
   - id: M-VARIANCE-STATUS-REVENUE
     title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""

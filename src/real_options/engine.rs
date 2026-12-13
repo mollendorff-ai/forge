@@ -316,10 +316,9 @@ impl RealOptionsEngine {
                 let trigger_value = option.cost() * 2.0; // Good ROI on expansion
                 format!("value > {}", money_whole(trigger_value))
             },
-            OptionType::Abandon => {
-                let trigger_value = option.salvage() * 1.2;
-                format!("value < {}", money_whole(trigger_value))
-            },
+            // An American put is exercised only below its strike (Hull,
+            // ch. 13): never abandon a project worth more than its salvage
+            OptionType::Abandon => format!("value < {}", money_whole(option.salvage())),
             OptionType::Contract => {
                 let trigger_value = u.current_value * option.contraction_factor;
                 format!("value < {}", money_whole(trigger_value))
@@ -786,13 +785,17 @@ mod engine_tests {
         assert!(analyzed("underlying: 7").is_err());
     }
 
-    /// The rules of thumb of a defer and an expand, as the code states them
-    /// and by hand: invest when the project is worth 10% more than the cost
-    /// (1.1 x 8,000,000 = 8,800,000), expand when it is worth twice the cost
-    /// of expanding (2 x 4,000,000 = 8,000,000). The abandon's rule is
-    /// E-REAL-OPTIONS-ABANDON-TRIGGER's, and not held here
+    /// The rules of thumb, as the code states them and by hand: invest when
+    /// the project is worth 10% more than the cost (1.1 x 8,000,000 =
+    /// 8,800,000), expand when it is worth twice the cost of expanding (2 x
+    /// 4,000,000 = 8,000,000). Abandon only below the salvage, 3,000,000: an
+    /// American put is exercised only below its strike (Hull, Options,
+    /// Futures and Other Derivatives, ch. 13), so a project worth more than
+    /// its salvage is never given up for it; the rule was 1.2 times the
+    /// salvage, 3,600,000 (E-REAL-OPTIONS-ABANDON-TRIGGER;
+    /// validation/sweep/realopt.py asks for the salvage or lower)
     #[test]
-    fn the_rules_of_thumb_of_a_defer_and_an_expand() {
+    fn the_rules_of_thumb_of_a_defer_an_expand_and_an_abandon() {
         let result = RealOptionsEngine::new(create_test_config()).map(|e| e.analyze());
         let trigger = |name: &str| {
             result
@@ -802,6 +805,7 @@ mod engine_tests {
         };
         assert_eq!(trigger("Wait 2 years"), "value > $8,800,000");
         assert_eq!(trigger("Build Phase 2"), "value > $8,000,000");
+        assert_eq!(trigger("Sell assets"), "value < $3,000,000");
     }
 
     mod blind_cases {

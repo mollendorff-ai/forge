@@ -19,6 +19,11 @@
   `max_deferral`, an expand or a contract with no `exercise_cost`, an abandon
   with no `salvage_value`, and two options of one name (one was dropped).
   <!-- test: an_impossible_or_missing_input_is_refused_naming_its_field -->
+- **An abandon option's rule of thumb no longer abandons a project worth more
+  than its salvage.** It said to exercise below 1.2 times the salvage (`value <
+  $120` for a salvage of 100); an American put is exercised only below its
+  strike, so the rule is now below the salvage.
+  <!-- test: the_rules_of_thumb_of_a_defer_an_expand_and_an_abandon -->
 - **Real options' `monte_carlo_iterations`, which did nothing, is refused,
   saying why:** `method: monte_carlo` is a tree of 200 steps.
   <!-- test: monte_carlo_iterations_is_refused_as_it_does_nothing -->
