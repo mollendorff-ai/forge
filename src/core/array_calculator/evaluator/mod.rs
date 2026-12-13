@@ -1268,7 +1268,9 @@ mod tests {
         is_exactly_in("t.col[-0.5]", &ctx, 10.0);
         assert!(error_in("t.col[-1]", &ctx).contains("out of bounds"));
         assert!(error_in("t.col[1E+20]", &ctx).contains("out of bounds"));
-        is_exactly("YEAR(0.5)", 1899.0);
+        // Serial 0.5 is cut to 0, Excel's 1900-01-00 (its DATE page: day 1
+        // is 1900-01-01), so its year is 1900
+        is_exactly("YEAR(0.5)", 1900.0);
         is_exactly("YEAR(45000.9)", 2023.0);
         fails_with("YEAR(-1)", "Invalid Excel date serial");
         fails_with("YEAR(1E+20)", "Invalid Excel date serial");

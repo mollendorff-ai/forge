@@ -10,6 +10,7 @@ d:
   t: [b, A, a, B]
   n: [3, 1, 2, 0.5]
   e: [1, null, 3, 4]
+  w: [2024-01-15, 2024-02-01, 2023-12-31, 2024-03-01]
 
 assumptions:
   test_info_isnumber_of_numbers:
@@ -55,3 +56,23 @@ assumptions:
     formula: =SUMPRODUCT(--ISLOGICAL({TRUE,1,FALSE}))
     expected: 2
     libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  # N of a date is its day number (E-DATE-READ-AS-A-NUMBER, Excel's N page:
+  # a date gives its serial number). 2024-01-01 is 45292 (2 days to
+  # 1900-01-01, then 124 years of 365 days and 30 leap days, as Excel counts
+  # from 1900-03-01 on). forge export writes N(d) over the date cell
+  test_info_n_of_a_date_cell:
+    # 2024-01-15: 45292 + 14
+    value: 45306
+    formula: =N(INDEX(d.w, 1))
+    expected: 45306
+  test_info_n_of_a_date:
+    # 2023-12-31: 45292 - 1
+    value: 45291
+    formula: =N(DATE(2023, 12, 31))
+    expected: 45291
+  test_info_n_of_a_date_column:
+    # 45306 + 45323 (2024-02-01, 45292 + 31) + 45291 + 45352 (2024-03-01,
+    # 45292 + 31 + 29)
+    value: 181272
+    formula: =SUMPRODUCT(N(d.w))
+    expected: 181272

@@ -224,15 +224,16 @@ pub fn try_evaluate(
             let val = evaluate(&args[0], ctx)?;
             // A number stays, TRUE is 1, a date is its day number (Excel's
             // N page: a date gives its serial number; ADR-054, decision 1),
-            // and anything else is 0: FALSE, text, an empty cell. Text typed
-            // in the formula is text, a date's shape or not, as in Excel
-            // (N("2024-01-15") is 0). An array is read item by item
-            // (each_item.rs) before it gets here.
-            let typed_text = matches!(&args[0], Expr::Text(_) | Expr::Array { .. });
+            // and anything else is 0: FALSE, text, an empty cell. A date is
+            // its text in Forge, so text typed as one is a date too: forge
+            // import writes Excel's DATE(2023,12,31) as "2023-12-31"
+            // (ADR-054, decision 8), whose N is 45291 as in Excel; Excel's
+            // own N("2023-12-31") is 0 (E-N-OF-TEXT-SHAPED-AS-A-DATE). An
+            // array is read item by item (each_item.rs) before it gets here.
             let num = match val {
                 Value::Number(n) => n,
                 Value::Boolean(true) => 1.0,
-                Value::Text(text) if !typed_text => super::excel_date_serial(&text).unwrap_or(0.0),
+                Value::Text(text) => super::excel_date_serial(&text).unwrap_or(0.0),
                 _ => 0.0,
             };
             Value::Number(num)
@@ -1021,9 +1022,8 @@ mod tests {
             // text that is no date stays 0
             h::is_exactly_in("N(INDEX(t.d, 2))", &ctx, 0.0);
             h::is_exactly("N(\"2024-01\")", 0.0);
-            // text typed in is text, as Excel's N page says: 0
-            h::is_exactly("N(\"2024-01-15\")", 0.0);
-            assert!(h::near(h::number("SUM(N({\"2024-01-15\",1}))"), 1.0));
+            // a date's text, as forge import writes Excel's DATE(...)
+            h::is_exactly("N(\"2023-12-31\")", 45291.0);
             // a name bound to a date is that date
             h::is_exactly("LET(x, DATE(2024,1,15), N(x))", 45306.0);
         }
@@ -1193,9 +1193,10 @@ mod tests {
             // column, so its second column is refused (#REF!, with a message)
             "INDEX(ISNUMBER({1,\"a\"}),1,2)",
             "INDEX(N({1,2}),1,2)",
-            // ADR-054: Excel's day numbers start at 1900-03-01 (61); Forge
-            // has no 1900-02-29, so 1900-01-01 is its day 2
-            "N(DATE(1900,1,1))",
+            // E-N-OF-TEXT-SHAPED-AS-A-DATE: a date is its text in Forge
+            // (ADR-054), and forge import writes Excel's DATE(...) as that
+            // text, so N reads it as the day number, 45306
+            "N(\"2024-01-15\")",
             // E-DATE-TYPE-AND-ISNUMBER: the maintainer's Excel decides
             "ISNUMBER(inputs.when)",
             "ISTEXT(inputs.when)",

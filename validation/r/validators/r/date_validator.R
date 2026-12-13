@@ -362,15 +362,20 @@ if (isTRUE(forge_result == r_result)) {
   failed <- failed + 1
 }
 
-# Test 24: 1900 is not leap year (divisible by 100 but not 400)
+# Test 24: a century not divisible by 400 is no leap year. R is judged on
+# 2100, where Excel follows the real calendar: DATE(2100, 2, 29) is 1 March.
+# 1900 is no test for R: Excel counts a 29 February 1900 that never was
+# (serial 60), so MONTH(DATE(1900, 2, 29)) is 2 in Excel and in Forge, held
+# by the Rust test dates_before_march_1900_are_excels_serials
+# (src/core/array_calculator/evaluator/dates/arithmetic.rs).
 total <- total + 1
-forge_result <- forge_eval("MONTH(DATE(1900, 2, 29))") == 2  # Feb 29 exists only in a leap year
-r_result <- !is.na(as.Date("1900-02-29", format = "%Y-%m-%d"))
+forge_result <- forge_eval("MONTH(DATE(2100, 2, 29))") == 2  # Feb 29 exists only in a leap year
+r_result <- !is.na(as.Date("2100-02-29", format = "%Y-%m-%d"))
 if (isTRUE(forge_result == r_result)) {
-  cat(sprintf("%s[PASS]%s 1900 is not leap year (divisible by 100)\n", GREEN, RESET))
+  cat(sprintf("%s[PASS]%s 2100 is not leap year (divisible by 100)\n", GREEN, RESET))
   passed <- passed + 1
 } else {
-  cat(sprintf("%s[FAIL]%s 1900 is not leap year (divisible by 100)\n", RED, RESET))
+  cat(sprintf("%s[FAIL]%s 2100 is not leap year (divisible by 100)\n", RED, RESET))
   failed <- failed + 1
 }
 

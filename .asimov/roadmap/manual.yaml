@@ -109,6 +109,13 @@ backlog:
     model: "Sonnet 5.5, low: a paragraph"
 
 done:
+  - id: M-BLOG-ORCHESTRATING-THE-LANES
+    title: "A follow-up post on the orchestrator and the merge queue: what it saved, what still needs a person"
+    why: "Asked 2026-12-13 by the maintainer, by voice through the forge channel's coordinator: the lessons of the experiment of Claude Duet as an orchestrator of the six lane sessions, with the merge queue, go to the manual lane, which owns docs/posts/, as a post published in the repository. A new post linking back to how-forge-is-built.md, not a change to it"
+    how: "docs/posts/orchestrating-the-lanes.md, listed apart in posts/README.md; counts and dates from git log and the pull requests; what git cannot show (approval cards, clearing sessions) said to be the maintainer's account; the run counts of CI the coordinator gave are left out until the release lane checks them"
+    acceptance: "Each count in the post is one git log or a pull request prints; docs_index.rs counts ten posts; nothing is posted outside the repository"
+    model: "Sonnet 5.5, medium: a draft from history and an account"
+    built: "2026-12-13. docs/posts/orchestrating-the-lanes.md, the tenth post. Counts from git log of main since 2026-12-11 (191 commits, 86 merge commits) and the merge times of engine PRs #805, #810, #813, #814, #817 and #822 to #827. CI run counts left out; the if: always() in ci.yml is named as the release lane's to change"
   - id: M-ELASTICITY-DOCS
     title: "The guide, FEATURES.md, the skill and EXAMPLES.md say when to run forge elasticity, and how it differs from forge tornado"
     why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): forge elasticity, the MCP tool forge_elasticity and POST /api/v1/elasticity exist, with --help and docs/cli/README.md and docs/MCP.md's tool section written by the features lane. No guide page, no row in FEATURES.md's table of commands and no line in the skill says which question it answers"

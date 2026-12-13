@@ -21,6 +21,7 @@
 //! A place this module has no rule for is an error, and the caller writes the
 //! formula's values: a date read the wrong way would be a wrong answer.
 
+mod forms;
 mod kinds;
 mod print;
 mod rewrite;
@@ -30,9 +31,10 @@ use kinds::{Kind, Read};
 use super::{Context, WorkbookRefs};
 use crate::core::array_calculator::parser::{parse, Expr};
 use crate::core::array_calculator::tokenizer::{tokenize, Token};
+use forms::{date_of_numbers, date_of_text, map, upper_names};
 pub use print::formula_of;
 use print::{formula_text, push};
-use rewrite::{date_of_numbers, date_of_text, map, upper_names, Dates};
+use rewrite::Dates;
 
 /// What the column of a row formula holds in Forge, once calculated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

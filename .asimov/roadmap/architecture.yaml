@@ -50,6 +50,12 @@ backlog:
     how: "Add warnings to that list, once a release has it"
     model: "Sonnet 5.5, low: one line"
 
+  - id: AR-POSTS-SITE-PAGES
+    title: "Page 07's diagram, page 11 and MAINTAINING.md say the blog posts are published with Studio"
+    why: "Filed 2026-12-13 by the release lane (R-POSTS-SITE): docs/posts/ is built by scripts/posts-site.sh into /blog/ of Forge Studio's Pages site. pages.yml builds it beside Studio (one deployment, which a second would replace) and posts.yml starts pages.yml with the latest release when a post changes on main. Neither workflow is on page 07's diagram (its table has a row for posts_site.rs) or in page 11's distribution table, and MAINTAINING.md says nothing of re-publishing the site between releases"
+    acceptance: "07 and 11 name posts.yml, the blog and the check that builds it (validation/repo/src/posts_site.rs); MAINTAINING.md says how to publish the posts by hand (gh workflow run posts.yml); architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: the workflows say what to write"
+
 done:
   - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
     title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
