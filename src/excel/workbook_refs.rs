@@ -128,6 +128,9 @@ pub struct WorkbookRefs {
     /// The path of every scalar whose value is a date (`@ns.path` for an
     /// include's): a date cell, read as a cell of a date column is (ADR-060)
     pub date_scalars: std::collections::HashSet<String>,
+    /// Whether this is an included file's own layout, whose `@alias` names
+    /// are the files it includes, which the workbook has no sheet for
+    pub of_include: bool,
 }
 
 /// Excel column letter for a 0-based index (0 -> A, 26 -> AA).
@@ -322,7 +325,10 @@ impl WorkbookRefs {
         tables: impl IntoIterator<Item = (String, Vec<String>, usize)>,
     ) -> Self {
         let sheet = include_sheet(namespace);
-        let mut refs = Self::default();
+        let mut refs = Self {
+            of_include: true,
+            ..Self::default()
+        };
         for (table, columns, row_count) in tables {
             refs.add_table(&table, columns, row_count);
             refs.sheets
@@ -467,7 +473,22 @@ impl WorkbookRefs {
                 }
             },
         }
-        Err(format!("unknown name '{word}'"))
+        Err(self.unknown(word))
+    }
+
+    /// Why `word` has no cell: in an included file's own layout, a name of
+    /// a file it includes (`@base.x` in the file included as `costs`), which
+    /// the workbook has no sheet for; otherwise a name it does not know.
+    fn unknown(&self, word: &str) -> String {
+        let nested = word.starts_with('@') && self.of_include;
+        if nested {
+            format!(
+                "'{word}' is in a file that the included file includes, and the workbook \
+                 has sheets for the model's own includes only"
+            )
+        } else {
+            format!("unknown name '{word}'")
+        }
     }
 
     /// `VLOOKUP` or `HLOOKUP` called at `tokens[at]` means in Excel what it
