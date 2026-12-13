@@ -36,10 +36,9 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | --- | --- | --- | --- |
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-11 |
 | A range's numeric text is counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `x, "3", y` is 3 in Forge and 0 in Excel | engine, E-RANGE-NUMERIC-TEXT | 2026-12-11 |
-| `INDEX(range, 0)` and a column of 0 are refused | `SUM(INDEX(d.v, 0))` is refused where Excel sums the whole column, and `INDEX(t.v, 3, 0)` where Excel gives the third value | features, F-TEXT-ORDER-AND-INDEX-ZERO, F-INDEX-COLUMN-ZERO | 2026-12-11 |
 | `UNIQUE` tells case apart, `SORT` returns nothing for text and, since 10.0.0-rc.47, for logical values, and drops empty cells | `ROWS(SORT(d.g))` of four names is 0, so a lookup over it fails; `ROWS(SORT(d.b))` of TRUE, FALSE, TRUE is 0 where Excel gives 3 (3 in rc.46, FALSE first), so `INDEX(SORT(d.b), 1)` is refused | engine, E-UNIQUE-SORT-TEXT | 2026-12-11 |
 | `ROWS`, `COLUMNS` and `SUMPRODUCT` do not tell a row from a column | `ROWS({1,2,3})` is 3 (Excel 1); `SUMPRODUCT` of a row and a column is 14 (`#VALUE!`) | engine, E-ROW-AND-COLUMN-SHAPE | 2026-12-11 |
-| `FILTER`, `SORT`, `SUM` and comparisons give a number where Excel gives an error or another order | A `FILTER` that matches nothing sums to 0 (`#CALC!`); `SUM(1, "x")` is 1 (`#VALUE!`); text is not compared with `<`, and `FILTER`'s `if_empty` and `SORT`'s order are refused | engine, E-EXCEL-ERRORS-FILTER-SORT-TYPES; features, F-TEXT-ORDER-AND-INDEX-ZERO, F-FILTER-SORT-UNIQUE-ARGUMENTS | 2026-12-11 |
+| `FILTER`, `SORT`, `SUM` and comparisons give a number where Excel gives an error or another order | A `FILTER` that matches nothing sums to 0 (`#CALC!`); `SUM(1, "x")` is 1 (`#VALUE!`); `FILTER`'s `if_empty` and `SORT`'s order are refused | engine, E-EXCEL-ERRORS-FILTER-SORT-TYPES; features, F-FILTER-SORT-UNIQUE-ARGUMENTS | 2026-12-11 |
 | Twenty-five Excel functions are unknown to Forge, among them `AVERAGEA`, `RANK.AVG`, `LOOKUP`, `SUMSQ` and `CEILING.MATH` | A model cannot use one, and a workbook that does is not imported with that formula | features, F-MORE-EXCEL-FUNCTIONS | 2026-12-11 |
 
 ## Checks that rest on review
@@ -92,6 +91,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| `INDEX(range, 0)` and a column of 0 were refused: `SUM(INDEX(d.v, 0))` where Excel sums the whole column, and `INDEX(t.v, 3, 0)` where Excel gives the third value | 2026-12-13, F-TEXT-ORDER-AND-INDEX-ZERO and F-INDEX-COLUMN-ZERO: a row or column of 0 is the whole column or row, as Microsoft's INDEX page says; `<` on text was #823's |
 | A decision tree took probabilities outside 0 to 1, and dropped the subtree of a branch with both `value:` and `next:` | 2026-12-13, E-DECISION-TREE-INPUT-CHECKS: both are refused, naming `node.branch` |
 | A tornado's `steps` and real options' `monte_carlo_iterations` are checked and not used | 2026-12-13, E-UNUSED-ANALYSIS-KEYS: both refused, saying why: `monte_carlo_iterations` whatever its value (`method: monte_carlo` is a tree of 200 steps), and a tornado's `steps` other than 2 (a tornado calculates each input at its low and its high) |
 | `TRUE` or `FALSE` compared with a number with `<` or `>` was taken as a number: `TRUE>100` was 0 where Excel and the exported workbook give 1 | 2026-12-13, E-LOGICAL-ABOVE-NUMBERS: `<`, `>`, `<=` and `>=` order every number, then every text, then FALSE, then TRUE, as Excel does; text that spells a number stays text (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER) |
