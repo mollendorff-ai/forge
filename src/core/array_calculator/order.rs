@@ -975,4 +975,27 @@ mod tests {
             [k, Cell::Scalar("s.y".into())]
         );
     }
+
+    /// Two ways back to a scalar with a reach (a diamond: s.top reads s.m1
+    /// and s.m2, each reading s.x) leave every cell on them out of its
+    /// order, and the model calculates: s.x is 7 x 3 = 21, s.top (21 + 1) +
+    /// (21 + 2) = 45, by hand
+    #[test]
+    fn two_ways_back_to_a_reach_leave_both_out() {
+        use super::Cell;
+        let mut model = ParsedModel::new();
+        scalar(&mut model, "s.v", Some(7.0), None);
+        scalar(&mut model, "s.w", None, Some("=s.v * 3"));
+        scalar(&mut model, "s.x", None, Some("=INDIRECT(\"s.\" & \"w\")"));
+        scalar(&mut model, "s.m1", None, Some("=s.x + 1"));
+        scalar(&mut model, "s.m2", None, Some("=s.x + 2"));
+        scalar(&mut model, "s.top", None, Some("=s.m1 + s.m2"));
+        let calculator = ArrayCalculator::new(model.clone());
+        assert_eq!(
+            calculator.order_dependencies(&Cell::Scalar("s.x".into())),
+            [Cell::Scalar("s.w".into())]
+        );
+        let result = ArrayCalculator::new(model).calculate_all().unwrap();
+        assert!((value(&result, "s.top") - 45.0).abs() < f64::EPSILON);
+    }
 }

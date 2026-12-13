@@ -1142,10 +1142,21 @@ mod tests {
             std::iter::once(("c".to_string(), h::numbers(&[1.0, 2.0]).into())).collect(),
         );
         h::fails_in("COLUMN(u.c)", &unnumbered, "COLUMN needs a table column");
-        // A scalar `t.a` is read before the column, and has no number
-        let mut shadowed = ctx;
+        // A scalar `t.a` is read before the column, and has no number, a
+        // list among them
+        let mut shadowed = ctx.clone();
         shadowed.scalars.insert("t.a".into(), Value::Number(5.0));
         h::fails_in("COLUMN(t.a)", &shadowed, "COLUMN needs a table column");
+        shadowed
+            .scalars
+            .insert("t.a".into(), Value::Array(h::numbers(&[10.0, 20.0]).into()));
+        h::fails_in("COLUMN(t.a)", &shadowed, "COLUMN needs a table column");
+        // A list LET binds in a row formula is no column of its table
+        h::fails_in(
+            "LET(z, {1;2}, COLUMN(z))",
+            &ctx,
+            "COLUMN needs a table column",
+        );
         // Outside a row formula: no column of its own, and a bare name is no
         // table's column, but a column named in full has its number
         let mut scalar = columns_of_t(None);
