@@ -31,8 +31,9 @@ pub fn parse_array_value(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnVal
             let mut texts = Vec::new();
             for (i, val) in seq.iter().enumerate() {
                 match val {
-                    Value::String(s) => texts.push(s.clone()),
-                    Value::Null => return Err(empty_outside_numbers(col_name, i, "text")),
+                    Value::String(s) => texts.push(Some(s.clone())),
+                    // An empty cell; the schema check allows it only from 5.7.0
+                    Value::Null => texts.push(None),
                     _ => {
                         return Err(ForgeError::Parse(format!(
                             "Column '{}' row {}: Expected Text, found {}",
@@ -43,7 +44,11 @@ pub fn parse_array_value(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnVal
                     },
                 }
             }
-            Ok(ColumnValue::Text(texts))
+            Ok(texts
+                .iter()
+                .cloned()
+                .collect::<Option<Vec<String>>>()
+                .map_or(ColumnValue::TextBlanks(texts), ColumnValue::Text))
         },
         "Date" => {
             let mut dates = Vec::new();
@@ -119,11 +124,11 @@ fn parse_numbers(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnValue> {
     }
 }
 
-/// An empty cell is allowed only in a column of numbers (ADR-059)
+/// An empty cell is allowed only in a column of numbers or of text (ADR-059)
 fn empty_outside_numbers(col_name: &str, row: usize, kind: &str) -> ForgeError {
     ForgeError::Parse(format!(
         "Column '{col_name}' row {row}: an empty cell (null) is allowed only in a column of \
-         numbers, and this is a column of {kind}"
+         numbers or of text, and this is a column of {kind}"
     ))
 }
 
@@ -221,10 +226,28 @@ mod tests {
         );
     }
 
+    /// E-IMPORTED-BLANK-TEXT-CELL: a column of text may hold an empty cell,
+    /// the first value that is not one giving the column its type
     #[test]
-    fn an_empty_cell_is_refused_outside_a_column_of_numbers() {
+    fn a_column_of_text_with_empty_cells_is_text_and_blanks() {
+        let some = |t: &str| Some(t.to_string());
+        assert_eq!(
+            column("[a, null, b]").unwrap(),
+            ColumnValue::TextBlanks(vec![some("a"), None, some("b")])
+        );
+        assert_eq!(
+            column("[null, a]").unwrap(),
+            ColumnValue::TextBlanks(vec![None, some("a")])
+        );
+        assert_eq!(
+            column("[a, '']").unwrap(),
+            ColumnValue::Text(vec!["a".to_string(), String::new()])
+        );
+    }
+
+    #[test]
+    fn an_empty_cell_is_refused_outside_a_column_of_numbers_or_text() {
         for (text, kind) in [
-            ("[a, null]", "text"),
             ("[\"2026-01-31\", null]", "dates"),
             ("[true, null]", "booleans"),
         ] {
@@ -232,7 +255,7 @@ mod tests {
                 refused(text),
                 format!(
                     "Parse error: Column 'c' row 1: an empty cell (null) is allowed only in a \
-                     column of numbers, and this is a column of {kind}"
+                     column of numbers or of text, and this is a column of {kind}"
                 )
             );
         }
@@ -548,16 +571,22 @@ totals:
         }
 
         #[test]
-        fn only_a_column_of_numbers_has_empty_cells() {
+        fn an_empty_cell_among_text_is_in_5_7_0() {
             let dir = tempfile::tempdir().unwrap();
             let text = "_forge_version: \"5.3.0\"\nt:\n  name: [\"a\", null]\n";
             let err = calculate_core(&write(dir.path(), "m.yaml", text), true, None)
                 .unwrap_err()
                 .to_string();
-            // The schema says so before the parser does
+            // The schema check says so before the parser does
             assert!(
-                err.contains("'t.name' mixes text and empty entries"),
+                err.contains("'t.name' row 2 is empty (null), and an empty cell among text is in model format 5.7.0"),
                 "{err}"
+            );
+            let text = text.replace("5.3.0", "5.7.0");
+            let result = calculate_core(&write(dir.path(), "m.yaml", &text), true, None).unwrap();
+            assert_eq!(
+                result.tables["t"].values["name"],
+                [serde_json::json!("a"), serde_json::Value::Null]
             );
         }
 
@@ -587,6 +616,155 @@ totals:
                 serde_json::to_value(&actual[3]).unwrap(),
                 serde_json::Value::Null
             );
+        }
+    }
+
+    mod blind_empty_text_cells {
+        //! Blind cases of E-IMPORTED-BLANK-TEXT-CELL, written by a fresh agent
+        //! (Sonnet 5.5, 2026-12-13) from the roadmap item and Excel's pages
+        //! alone, as it wrote them: a column of text with an empty cell (null,
+        //! 5.7.0), each formula's figure from Excel's documentation, by hand.
+        //! Its placeholder c35 is left out, as it said.
+
+        use crate::cli::calculate_core;
+
+        fn calculated(model: &str) -> crate::cli::commands::results::CalculationResult {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("m.yaml");
+            std::fs::write(&path, model).unwrap();
+            calculate_core(&path, true, None).unwrap()
+        }
+
+        fn column(model: &str, name: &str) -> Vec<f64> {
+            calculated(model).tables["t"].values[name]
+                .iter()
+                .map(|v| v.as_f64().unwrap_or(f64::NAN))
+                .collect()
+        }
+
+        #[test]
+        fn each_scalar_case_gives_excels_figure() {
+            let cases: [(&str, &str, f64); 48] = [
+            // Excel COUNTA: counts non-empty cells, an empty cell is skipped
+            ("c01", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTA(t.name)\"", 2.0),
+            // Excel COUNTBLANK counts empty cells
+            ("c02", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTBLANK(t.name)\"", 1.0),
+            // ROWS counts rows of the range, empty or not
+            ("c03", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=ROWS(t.name)\"", 3.0),
+            // Excel ISBLANK of a reference to an empty cell is TRUE
+            ("c04", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(ISBLANK(INDEX(t.name, 2)), 1, 0)\"", 1.0),
+            // ISBLANK of a cell holding text is FALSE
+            ("c05", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(ISBLANK(INDEX(t.name, 1)), 1, 0)\"", 0.0),
+            // Excel COUNTIF criterion "<>" counts non-empty cells
+            ("c06", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"<>\\\")\"", 2.0),
+            // Excel COUNTIF criterion "" counts empty cells
+            ("c07", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"\\\")\"", 1.0),
+            // Excel COUNTIF criterion "=" counts empty cells only
+            ("c08", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"=\\\")\"", 1.0),
+            // Excel wildcard * matches any text, an empty cell is not text so not matched
+            ("c09", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"*\\\")\"", 2.0),
+            // ? matches exactly one character: a and b; empty cell has none
+            ("c10", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"?\\\")\"", 2.0),
+            // a and ab start with a; the empty cell does not match
+            ("c11", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, ab, b]\n  n: [1, 2, 3, 4]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"a*\\\")\"", 2.0),
+            // Empty first cell is skipped by COUNTA
+            ("c12", "_forge_version: \"5.7.0\"\nt:\n  name: [null, a, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTA(t.name)\"", 2.0),
+            // ISBLANK on the empty first cell is TRUE
+            ("c13", "_forge_version: \"5.7.0\"\nt:\n  name: [null, a, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(ISBLANK(INDEX(t.name, 1)), 1, 0)\"", 1.0),
+            // ISBLANK on the empty last cell is TRUE
+            ("c14", "_forge_version: \"5.7.0\"\nt:\n  name: [a, b, null]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(ISBLANK(INDEX(t.name, 3)), 1, 0)\"", 1.0),
+            // Only one non-empty cell
+            ("c15", "_forge_version: \"5.7.0\"\nt:\n  name: [null, null, a, null]\n  n: [1, 2, 3, 4]\ns:\n  x:\n    formula: \"=COUNTA(t.name)\"", 1.0),
+            // Three empty cells of four
+            ("c16", "_forge_version: \"5.7.0\"\nt:\n  name: [null, null, a, null]\n  n: [1, 2, 3, 4]\ns:\n  x:\n    formula: \"=COUNTBLANK(t.name)\"", 3.0),
+            // A cell holding the text "" is not blank for ISBLANK (only a truly empty cell is)
+            ("c17", "_forge_version: \"5.7.0\"\nt:\n  name: [\"\", null, x]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(ISBLANK(INDEX(t.name, 1)), 1, 0)\"", 0.0),
+            // Excel COUNTBLANK counts both empty cells and cells with "" (documentation: cells with formulas returning "" are counted)
+            ("c18", "_forge_version: \"5.7.0\"\nt:\n  name: [\"\", null, x]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTBLANK(t.name)\"", 2.0),
+            // COUNTA counts the "" text cell and x, skips the empty cell (unsure on "" handling, see note)
+            ("c19", "_forge_version: \"5.7.0\"\nt:\n  name: [\"\", null, x]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTA(t.name)\"", 2.0),
+            // COUNTIF "" matches both the empty cell and the zero-length text
+            ("c20", "_forge_version: \"5.7.0\"\nt:\n  name: [\"\", null, x]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"\\\")\"", 2.0),
+            // A space is text, not blank; only the empty cell counts
+            ("c21", "_forge_version: \"5.7.0\"\nt:\n  name: [\" \", null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTBLANK(t.name)\"", 1.0),
+            // " " is not matched by the empty criterion
+            ("c22", "_forge_version: \"5.7.0\"\nt:\n  name: [\" \", null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIF(t.name, \\\"\\\")\"", 1.0),
+            // LEN of an empty cell is 0
+            ("c23", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=LEN(INDEX(t.name, 2))\"", 0.0),
+            // Empty cell in & is "" so the result is "xy"
+            ("c24", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=LEN(INDEX(t.name, 2) & \\\"xy\\\")\"", 2.0),
+            // ISTEXT of an empty cell is FALSE
+            ("c25", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(ISTEXT(INDEX(t.name, 2)), 1, 0)\"", 0.0),
+            // ISNUMBER of an empty cell is FALSE
+            ("c26", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(ISNUMBER(INDEX(t.name, 2)), 1, 0)\"", 0.0),
+            // Excel: an empty cell = "" is TRUE
+            ("c27", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(INDEX(t.name, 2) = \\\"\\\", 1, 0)\"", 1.0),
+            // Excel: an empty cell = 0 is TRUE
+            ("c28", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(INDEX(t.name, 2) = 0, 1, 0)\"", 1.0),
+            // Text "a" = 0 is FALSE in Excel (different types)
+            ("c29", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IF(INDEX(t.name, 1) = 0, 1, 0)\"", 0.0),
+            // MATCH exact; the empty cell still occupies position 2
+            ("c30", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=MATCH(\\\"b\\\", t.name, 0)\"", 3.0),
+            // Excel MATCH("", range, 0) does not find truly empty cells (#N/A) (unsure, see note)
+            ("c31", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=IFERROR(MATCH(\\\"\\\", t.name, 0), -1)\"", -1.0),
+            // XLOOKUP exact match of text past the empty cell returns same-position n
+            ("c32", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [10, 20, 30]\ns:\n  x:\n    formula: \"=IFERROR(XLOOKUP(\\\"b\\\", t.name, t.n), -1)\"", 30.0),
+            // XLOOKUP of "" does not match a truly empty cell (unsure, see note)
+            ("c33", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [10, 20, 30]\ns:\n  x:\n    formula: \"=IFERROR(XLOOKUP(\\\"\\\", t.name, t.n), -1)\"", -1.0),
+            // CONCAT skips empty cells, result "ab"
+            ("c37", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=LEN(CONCAT(t.name))\"", 2.0),
+            // ignore_empty TRUE: "a,b"
+            ("c38", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=LEN(TEXTJOIN(\\\",\\\", TRUE, t.name))\"", 3.0),
+            // ignore_empty FALSE: "a,,b"
+            ("c39", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=LEN(TEXTJOIN(\\\",\\\", FALSE, t.name))\"", 4.0),
+            // 1+3
+            ("c40", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, a]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=SUMIF(t.name, \\\"a\\\", t.n)\"", 4.0),
+            // Blank criterion matches the empty cell, sums n of row 2
+            ("c41", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=SUMIF(t.name, \\\"\\\", t.n)\"", 2.0),
+            // Non-empty rows 1 and 3: 1+3
+            ("c42", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=SUMIF(t.name, \\\"<>\\\", t.n)\"", 4.0),
+            // (1+3)/2
+            ("c43", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=AVERAGEIF(t.name, \\\"<>\\\", t.n)\"", 2.0),
+            // Only row 2 matches, n=2
+            ("c44", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=AVERAGEIF(t.name, \\\"\\\", t.n)\"", 2.0),
+            // Rows 2 and 3 are blank and n>1
+            ("c45", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, null]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIFS(t.name, \\\"\\\", t.n, \\\">1\\\")\"", 2.0),
+            // Rows 1 and 3
+            ("c46", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=COUNTIFS(t.name, \\\"<>\\\", t.n, \\\">=1\\\")\"", 2.0),
+            // Text and empty cells in a range are ignored; no numbers so SUM and MAX are 0
+            ("c47", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=SUM(t.name) + MAX(t.name)\"", 0.0),
+            // Empty cell = "" TRUE only at row 2, n=2
+            ("c48", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=SUMPRODUCT(--(t.name = \\\"\\\"), t.n)\"", 2.0),
+            // Rows 1 and 3
+            ("c49", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=SUMPRODUCT(--(t.name <> \\\"\\\"))\"", 2.0),
+            // 2+0+1
+            ("c50", "_forge_version: \"5.7.0\"\nt:\n  name: [ab, null, c]\n  n: [1, 2, 3]\ns:\n  x:\n    formula: \"=SUMPRODUCT(LEN(t.name))\"", 3.0),
+            // UNIQUE keeps a, the empty cell (returned as 0 in the array), b; COUNTA of 3 elements (unsure, see note)
+            ("c51", "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, a, b]\n  n: [1, 2, 3, 4]\ns:\n  x:\n    formula: \"=COUNTA(UNIQUE(t.name))\"", 3.0),
+            ];
+            let wrong: Vec<String> = cases
+                .iter()
+                .filter_map(|(id, model, expected)| {
+                    let got = calculated(model).scalars["s.x"];
+                    (got != Some(*expected)).then(|| format!("{id}: {got:?}, Excel {expected}"))
+                })
+                .collect();
+            assert_eq!(wrong, Vec::<String>::new());
+        }
+
+        /// c34 and c36: row formulas that read the empty cell
+        #[test]
+        fn row_formulas_read_the_empty_cell_as_excel_does() {
+            // LEN of empty cell is 0
+            let c34 = "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\n  f: \"=name & \\\"x\\\"\"\n  g: \"=LEN(name)\"\n  h: \"=IF(name = \\\"\\\", 1, 0)\"\n  i: \"=IF(ISBLANK(name), 1, 0)\"\n  j: \"=IF(name = 0, 1, 0)\"";
+            assert_eq!(column(c34, "g"), [1.0, 0.0, 1.0]);
+            // Empty cell & "x" is "x" (len 1); empty = "" TRUE; ISBLANK TRUE;
+            // empty = 0 TRUE, text "a" = 0 FALSE
+            let c36 = "_forge_version: \"5.7.0\"\nt:\n  name: [a, null, b]\n  n: [1, 2, 3]\n  f: \"=LEN(name & \\\"x\\\")\"\n  h: \"=IF(name = \\\"\\\", 1, 0)\"\n  i: \"=IF(ISBLANK(name), 1, 0)\"\n  j: \"=IF(name = 0, 1, 0)\"";
+            assert_eq!(column(c36, "f"), [2.0, 1.0, 2.0]);
+            assert_eq!(column(c36, "h"), [0.0, 1.0, 0.0]);
+            assert_eq!(column(c36, "i"), [0.0, 1.0, 0.0]);
+            assert_eq!(column(c36, "j"), [0.0, 1.0, 0.0]);
         }
     }
 }

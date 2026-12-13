@@ -27,6 +27,10 @@ pub enum ColumnValue {
     /// model format 5.3.0 (ADR-059). Only data: a formula never gives an
     /// empty cell, and a column without one is `Number`.
     Blanks(Vec<Option<f64>>),
+    /// A column of text with an empty cell (`None`), written `null` in model
+    /// format 5.7.0, as `Blanks` is for numbers (ADR-059's addendum of
+    /// 2026-12-13). Only data; a column of text without one is `Text`.
+    TextBlanks(Vec<Option<String>>),
     /// A formula column whose rows give values of more than one kind (text in
     /// some rows, numbers in others: `=IF(n > 3, "big", n)`), each row kept
     /// as it was given, as a cell is in Excel (E-MIXED-FORMULA-COLUMN). Only
@@ -111,6 +115,7 @@ impl ColumnValue {
             Self::Text(v) | Self::Date(v) => v.len(),
             Self::Boolean(v) => v.len(),
             Self::Blanks(v) => v.len(),
+            Self::TextBlanks(v) => v.len(),
             Self::Mixed(v) => v.len(),
         }
     }
@@ -126,7 +131,7 @@ impl ColumnValue {
     pub const fn type_name(&self) -> &'static str {
         match self {
             Self::Number(_) | Self::Blanks(_) => "Number",
-            Self::Text(_) => "Text",
+            Self::Text(_) | Self::TextBlanks(_) => "Text",
             Self::Date(_) => "Date",
             Self::Boolean(_) => "Boolean",
             Self::Mixed(_) => "Mixed",

@@ -1,6 +1,6 @@
 # ADR-059: An Empty Cell in a Number Column
 
-**Status:** Accepted (2026-11-12, by merging #178); built (2026-11-13); an addendum of 2026-12-10: a formula column holds the kinds its rows give (`Mixed`), still never an empty cell
+**Status:** Accepted (2026-11-12, by merging #178); built (2026-11-13); an addendum of 2026-12-10: a formula column holds the kinds its rows give (`Mixed`), still never an empty cell; an addendum of 2026-12-13: a column of text may hold an empty cell, in format 5.7.0 (`TextBlanks`)
 **Date:** 2026-11-12
 **Decided by:** the maintainer (an ADR before a number column may hold an empty cell, agreed after the FP&A audit of 2026-11-12); the design is Claude's, in a session configured for Opus 5.5
 **Extends:** ADR-053 and ADR-054 (the model format's versions and what a column holds)
@@ -113,3 +113,14 @@ The number column is `ColumnValue::Number(Vec<f64>)`, matched in 328 places in 4
 Filed by the engine lane (E-MIXED-FORMULA-COLUMN; roadmap AR-MIXED-COLUMN). Decision 3 says that every calculated column stays `Number`. That was never quite so, since a formula column of text is `Text`, and since E-MIXED-FORMULA-COLUMN it is less so: a row formula whose rows give values of more than one kind (`=IF(n > 3, "big", n)`) is `ColumnValue::Mixed(Vec<CellValue>)`, each row kept as its kind (a number, a text or a logical value), as a cell is in Excel. A formula column of one kind is `Number`, `Text` or `Boolean` as before (`ColumnValue::from_cells` in `src/types.rs`), and a column of data still holds one kind.
 
 What decision 3 is for still holds: a formula never gives an empty cell, so `Blanks` stays data only, and a formula whose value is an empty cell gives 0. What reads a calculated column of numbers (the analytics commands, Monte Carlo, the sensitivity tables) reads a `Number` column, as before; a `Mixed` column is a formula's answer of more than one kind, and [02, the data model](02-DATA-MODEL.md) shows it.
+
+## Addendum (2026-12-13): an empty cell among text
+
+Written by Claude, in a session configured for Opus 5.5 (engine lane, E-IMPORTED-BLANK-TEXT-CELL), under the delegation the engine lane's coordinator holds from the maintainer. "Not decided here" left an empty cell in a column of text out, and `forge import` paid for it: a sheet column a, (empty), b came in as a, `""`, b, so `ISBLANK(INDEX(t.name, 2))` was FALSE and `COUNTIF(t.name, "<>")` and `COUNTIF(t.name, "*")` were 3, where Excel gives TRUE, 2 and 2 (Excel's ISBLANK and COUNTIF pages, by hand), and `forge export` wrote the cell back as text.
+
+1. **`null` in a column of text is an empty cell, from model format 5.7.0.** The column's type still comes from its first value that is not null, so `[null, a]` is text and `[null, null]` numbers. No new format: 5.7.0 is the newest, and a file of an earlier format with null among text is refused with a message that names 5.7.0 (and one that says 5.3.0 for null among numbers, as before). The 5.7.0 schema's `TextArray` takes null; a column of dates or of logical values still refuses it.
+2. **`ColumnValue::TextBlanks(Vec<Option<String>>)`**, beside `Blanks`, for the reasons of decision 4: a column of text without null stays `Text`, byte for byte, and the compiler stops at each exhaustive `match`. Only data, as `Blanks` is.
+3. **The evaluator reads it as `Null`, as an empty cell among numbers** (decision 2): ISBLANK TRUE, `""` in text, 0 in arithmetic, left out by COUNTA and by the criteria `"<>"` and `"*"`, counted by COUNTBLANK and by `""`. No function changed: they already read `Null` so. `validation/gnumeric/tests/functions/empty_text_cell.yaml` holds ten cases, judged by Gnumeric 1.12 through export and import.
+4. **Shown, exported and imported as decision 5 says for numbers**: `null` in the file and in JSON, nothing under a `format:`, an empty cell in the workbook. `forge import` reads an empty cell inside a column whose first value is text as null and writes 5.7.0 for it; it warns of a sheet named Decision that would hold one, since 5.7.0 reads a top-level `decision:` as a choice (ADR-083). `forge edit` refuses the column, as it refuses numbers with an empty cell.
+
+Still not decided: an empty cell among dates or logical values. The importer makes a column of logical values with an empty cell FALSE there, and one of dates a column of numbers (roadmap E-IMPORTED-BLANK-BOOLEAN-CELL).

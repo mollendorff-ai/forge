@@ -93,6 +93,10 @@ fn table_to_value(table: &crate::types::Table) -> yaml_serde::Value {
                 .collect(),
             // An empty cell is null (ADR-059)
             ColumnValue::Blanks(v) => v.iter().map(|n| n.map_or(Value::Null, number)).collect(),
+            ColumnValue::TextBlanks(v) => v
+                .iter()
+                .map(|t| t.clone().map_or(Value::Null, Value::String))
+                .collect(),
         };
         let column = with_format(Value::Sequence(items), "value", name);
         map.insert(Value::String(name.clone()), column);
@@ -360,13 +364,17 @@ fn import_format(model: &crate::types::ParsedModel) -> &'static str {
                 .into_iter()
                 .any(|name| t.format_of(name).is_some())
         });
-    let blanks = model.tables.values().any(|table| {
-        table
-            .columns
+    let holds = |kind: fn(&crate::types::ColumnValue) -> bool| {
+        model
+            .tables
             .values()
-            .any(|c| matches!(c.values, crate::types::ColumnValue::Blanks(_)))
-    });
-    if dates {
+            .any(|table| table.columns.values().any(|c| kind(&c.values)))
+    };
+    let blanks = holds(|v| matches!(v, crate::types::ColumnValue::Blanks(_)));
+    // An empty cell among text is 5.7.0 (E-IMPORTED-BLANK-TEXT-CELL)
+    if holds(|v| matches!(v, crate::types::ColumnValue::TextBlanks(_))) {
+        "5.7.0"
+    } else if dates {
         "5.4.0"
     } else if blanks {
         "5.3.0"

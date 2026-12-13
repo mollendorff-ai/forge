@@ -109,6 +109,11 @@ backlog:
     acceptance: "The post's words about the abandon rule say what the figure is"
     model: "Sonnet 5.5, low: a paragraph"
 
+  - id: M-FORMAT-5-7-EMPTY-TEXT-CELL
+    title: "docs/FEATURES.md says 5.7.0 lets a column of text hold an empty cell"
+    why: "Filed 2026-12-13 by the engine lane (E-IMPORTED-BLANK-TEXT-CELL): model format 5.7.0 now also takes null in a column of text, an empty cell, as 5.3.0 does in a column of numbers (ADR-059's addendum of 2026-12-13), and forge import writes 5.7.0 for a sheet column of text with an empty cell. docs/FEATURES.md's paragraph on _forge_version names 5.7.0 for decision: alone, and its section on the empty cell speaks of numbers only"
+    how: "Name it in the paragraph on _forge_version and in the empty cell's section: null among text is an empty cell from 5.7.0 (ISBLANK TRUE, COUNTA does not count it, & reads it as \"\"); a column of dates or of logical values still refuses null"
+    acceptance: "The two places say it; validation/repo passes"
 done:
   - id: M-VARIANCE-STATUS-REVENUE
     title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""

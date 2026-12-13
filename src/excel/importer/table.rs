@@ -106,18 +106,7 @@ impl ExcelImporter {
             ) {
                 Self::warn_not_numbers(sheet, col, (&table_name, &col_name), &data, warnings);
             }
-            // Forge reads a column that starts with a date as a column of
-            // dates, and rejects any other text in it
-            if let ColumnValue::Text(texts) = &column_value {
-                let dated = |t: &String| crate::parser::is_valid_date_format(t);
-                if texts.first().is_some_and(dated) && !texts.iter().all(dated) {
-                    warnings.push(format!(
-                        "{table_name}.{col_name}: starts with a date and holds other text; Forge \
-                         reads a column that starts with a date as dates, so `forge calculate` \
-                         rejects this file until the column is edited"
-                    ));
-                }
-            }
+            Self::warn_text(&column_value, (&table_name, &col_name), warnings);
             // The number format its cells share (ADR-061)
             let is_date = matches!(column_value, ColumnValue::Date(_));
             let cells = (0..data.len())
@@ -239,6 +228,44 @@ impl ExcelImporter {
             })
     }
 
+    /// The warnings of a column of text: one that starts with a date, which
+    /// Forge reads as a column of dates, and an empty cell among text in a
+    /// sheet named Decision.
+    fn warn_text(
+        column_value: &ColumnValue,
+        (table_name, col_name): (&str, &str),
+        warnings: &mut Vec<String>,
+    ) {
+        // Forge reads a column that starts with a date as a column of
+        // dates, and rejects any other text in it, or an empty cell
+        let texts: Option<Vec<Option<&String>>> = match &column_value {
+            ColumnValue::Text(texts) => Some(texts.iter().map(Some).collect()),
+            ColumnValue::TextBlanks(texts) => Some(texts.iter().map(Option::as_ref).collect()),
+            _ => None,
+        };
+        // An empty cell among text is model format 5.7.0, where a
+        // top-level `decision:` is a choice, not a table (ADR-083)
+        if table_name == "decision" && matches!(column_value, ColumnValue::TextBlanks(_)) {
+            warnings.push(format!(
+                "decision.{col_name}: an empty cell among text makes the model format \
+                 5.7.0, which reads a top-level `decision:` as a choice between options, \
+                 so `forge calculate` rejects this file until the sheet is renamed"
+            ));
+        }
+        if let Some(texts) = texts {
+            let dated = |t: &String| crate::parser::is_valid_date_format(t);
+            let starts = texts.iter().flatten().next().is_some_and(|t| dated(t));
+            if starts && !texts.iter().all(|t| t.is_some_and(dated)) {
+                warnings.push(format!(
+                    "{table_name}.{col_name}: starts with a date and holds other text or an \
+                     empty cell; Forge \
+                     reads a column that starts with a date as dates, so `forge calculate` \
+                     rejects this file until the column is edited"
+                ));
+            }
+        }
+    }
+
     /// What the cells of column `col` hold, as a formula over them reads
     /// them: dates only in a column of dates in Forge (`Self::names`).
     pub(super) fn holds(sheet: &Sheet, col: usize, holds_dates: bool) -> Holds {
@@ -310,7 +337,13 @@ impl ExcelImporter {
             ),
             // Nothing at all: a column of empty cells (ADR-059)
             None => ColumnValue::Blanks(vec![None; data.len()]),
-            // Text, or anything else (an error), as text
+            // Text, or anything else (an error), as text; an empty cell among
+            // it stays empty, not the text "" (E-IMPORTED-BLANK-TEXT-CELL)
+            Some(_) if data.iter().any(|c| matches!(c, Data::Empty)) => ColumnValue::TextBlanks(
+                data.iter()
+                    .map(|cell| (!matches!(cell, Data::Empty)).then(|| cell.to_string()))
+                    .collect(),
+            ),
             Some(_) => ColumnValue::Text(data.iter().map(ToString::to_string).collect()),
         }
     }
@@ -445,7 +478,7 @@ mod tests {
         );
         assert_eq!(
             convert(&[Data::String("Apple".into()), Data::Empty]),
-            ColumnValue::Text(vec!["Apple".to_string(), String::new()])
+            ColumnValue::TextBlanks(vec![Some("Apple".to_string()), None])
         );
         assert_eq!(
             convert(&[Data::Bool(true), Data::Bool(false), Data::Empty]),
@@ -521,9 +554,66 @@ mod tests {
         t.write_string(0, 0, "when").unwrap();
         t.write_string(1, 0, "2026-01-01").unwrap();
         t.write_string(2, 0, "later").unwrap();
+        // and dates as text with an empty cell among them, which Forge
+        // reads as a column of dates, where an empty cell is refused
+        t.write_string(0, 1, "since").unwrap();
+        t.write_string(2, 1, "2026-01-01").unwrap();
+        t.write_string(4, 1, "2026-02-01").unwrap();
         let (_, warnings) = import(book);
-        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
         assert!(warnings[0].contains("t.when: starts with a date and holds other text"));
+        assert!(warnings[1]
+            .contains("t.since: starts with a date and holds other text or an empty cell"));
+    }
+
+    /// A sheet named Decision with an empty cell among text is a table the
+    /// format that has the empty cell (5.7.0) reads as a choice: warned about
+    #[test]
+    fn a_decision_sheet_with_an_empty_cell_among_text_is_warned_about() {
+        let mut book = Workbook::new();
+        let t = sheet(&mut book, "Decision");
+        t.write_string(0, 0, "name").unwrap();
+        t.write_string(1, 0, "a").unwrap();
+        t.write_string(3, 0, "b").unwrap();
+        t.write_string(0, 1, "full").unwrap();
+        t.write_string(1, 1, "a").unwrap();
+        let (_, warnings) = import(book);
+        assert_eq!(
+            warnings,
+            ["decision.name: an empty cell among text makes the model format 5.7.0, which reads \
+              a top-level `decision:` as a choice between options, so `forge calculate` rejects \
+              this file until the sheet is renamed"]
+        );
+    }
+
+    /// E-IMPORTED-BLANK-TEXT-CELL: an empty cell among text, first or
+    /// inside, is an empty cell; a column of text without one is `Text`
+    #[test]
+    fn an_empty_cell_among_text_is_an_empty_cell() {
+        let mut book = Workbook::new();
+        let t = sheet(&mut book, "t");
+        t.write_string(0, 0, "name").unwrap();
+        t.write_string(1, 0, "a").unwrap();
+        t.write_string(3, 0, "b").unwrap();
+        t.write_string(0, 1, "late").unwrap();
+        t.write_string(2, 1, "x").unwrap();
+        t.write_string(0, 2, "full").unwrap();
+        t.write_string(1, 2, "y").unwrap();
+        let (model, warnings) = import(book);
+        assert_eq!(warnings, Vec::<String>::new());
+        let some = |t: &str| Some(t.to_string());
+        assert_eq!(
+            values(&model, "t", "name"),
+            ColumnValue::TextBlanks(vec![some("a"), None, some("b")])
+        );
+        assert_eq!(
+            values(&model, "t", "late"),
+            ColumnValue::TextBlanks(vec![None, some("x")])
+        );
+        assert_eq!(
+            values(&model, "t", "full"),
+            ColumnValue::Text(vec!["y".to_string()])
+        );
     }
 
     #[test]
