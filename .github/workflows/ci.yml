@@ -986,6 +986,11 @@ jobs:
   mutants-shard:
     name: Mutants, shard ${{ matrix.shard }}
     needs: mutants-plan
+    # Without an if, the implicit success() reads every job up the chain, and
+    # queue-mutants (skipped on a pull request) skips the shards. The plan's own
+    # result is the question: skipped in the queue when the pull request's run stands.
+    # No mutant, no shard: the aggregate below passes a count of 0
+    if: ${{ !cancelled() && needs.mutants-plan.result == 'success' && needs.mutants-plan.outputs.count != '0' }}
     timeout-minutes: 240
     # cargo-mutants' released binary needs glibc 2.39, which 22.04 lacks
     runs-on: ubuntu-24.04
