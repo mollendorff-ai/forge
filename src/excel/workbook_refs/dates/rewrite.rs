@@ -285,8 +285,23 @@ impl Dates<'_> {
                         .iter()
                         .any(|side| matches!(self.kind(side), Kind::Text | Kind::Mixed))
                 {
-                    return Err(format!(
-                        "{op} compares text; Excel puts any text above every number and orders text by its letters, and Forge does neither"
+                    // Text is ordered as text in Forge as in Excel
+                    // (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER) where it is plain
+                    // and no date; beside it a number or a date is a number
+                    let read = |side: &Expr| {
+                        match self.kind(side) {
+                        Kind::Number | Kind::Date | Kind::Written => Ok(Read::Number),
+                        _ if self.is_plain_text(side) => Ok(Read::Text),
+                        _ => Err(format!(
+                            "{op} compares text Forge may order otherwise than Excel: a date as text, text the formula makes or chooses, or letters beyond plain ASCII"
+                        )),
+                    }
+                    };
+                    let (l, r) = (read(left)?, read(right)?);
+                    return Ok(binary(
+                        op,
+                        self.write(left, l, whole)?,
+                        self.write(right, r, whole)?,
                     ));
                 }
                 let read = match op.as_str() {
@@ -308,6 +323,23 @@ impl Dates<'_> {
                     Ok(expr.clone())
                 }
             },
+        }
+    }
+
+    /// Whether `expr` is plain text, ASCII letters, digits and spaces,
+    /// which Forge orders as Excel does: such text written in the formula, or
+    /// a column of it (not a `LET` name, which may stand for anything)
+    fn is_plain_text(&self, expr: &Expr) -> bool {
+        match expr {
+            Expr::Text(text) => text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' '),
+            Expr::Reference(reference) => {
+                let word = Self::word(reference);
+                !self.locals.iter().any(|(name, _)| *name == word)
+                    && self
+                        .column_of(&word)
+                        .is_some_and(|column| self.refs.plain_text_columns.contains(&column))
+            },
+            _ => false,
         }
     }
 

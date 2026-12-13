@@ -1,0 +1,148 @@
+# Blind cases of E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER's export (forge export
+# writes <, >, <= and >= on text live), as a fresh agent wrote them (Sonnet
+# 5.5, 2026-12-13) from the item and Excel's order of kinds alone, without
+# the code: numbers, then text (by its characters, ignoring case), then
+# FALSE, then TRUE. Each case's comment is the agent's source; Gnumeric
+# recalculates the exported workbook.
+
+_forge_version: "5.0.0"
+codes:
+  zip: ["02139", "10001", "9"]
+  word: ["apple", "Banana", "cherry"]
+  v: [1, 2, 4]
+assumptions:
+  # Empty text sorts before any non-empty text, so "" < "a".
+  test_blind_text_order_01:
+    value: null
+    formula: '=IF("" < "a", 1, 0)'
+    expected: 1
+  # Same rule, reversed.
+  test_blind_text_order_02:
+    value: null
+    formula: '=IF("" > "a", 1, 0)'
+    expected: 0
+  # Every text ranks above every number, so "" is not less than 0.
+  test_blind_text_order_03:
+    value: null
+    formula: '=IF("" < 0, 1, 0)'
+    expected: 0
+  # Text ranks above numbers, so "" > 0.
+  test_blind_text_order_04:
+    value: null
+    formula: '=IF("" > 0, 1, 0)'
+    expected: 1
+  # Texts compare ignoring case, so a < b.
+  test_blind_text_order_05:
+    value: null
+    formula: '=IF("a" < "B", 1, 0)'
+    expected: 1
+  # Equal when case is ignored, so <= holds.
+  test_blind_text_order_06:
+    value: null
+    formula: '=IF("a" <= "A", 1, 0)'
+    expected: 1
+  # Equal when case is ignored, so >= holds.
+  test_blind_text_order_07:
+    value: null
+    formula: '=IF("a" >= "A", 1, 0)'
+    expected: 1
+  # Equal when case is ignored, so > fails.
+  test_blind_text_order_08:
+    value: null
+    formula: '=IF("a" > "A", 1, 0)'
+    expected: 0
+  # "2" is text, not a number, and text ranks above every number.
+  test_blind_text_order_09:
+    value: null
+    formula: '=IF("2" > 1E300, 1, 0)'
+    expected: 1
+  # Text is above every number, even -1E300.
+  test_blind_text_order_10:
+    value: null
+    formula: '=IF("2" < -1E300, 1, 0)'
+    expected: 0
+  # Numeric text is text, which ranks above numbers.
+  test_blind_text_order_11:
+    value: null
+    formula: '=IF("2" > 0, 1, 0)'
+    expected: 1
+  # Character-wise comparison: "1" < "9".
+  test_blind_text_order_12:
+    value: null
+    formula: '=IF("10" < "9", 1, 0)'
+    expected: 1
+  # "0" < "1" at the first character.
+  test_blind_text_order_13:
+    value: null
+    formula: '=IF("02139" < "10001", 1, 0)'
+    expected: 1
+  # "2" vs "0" at the first character: "2" is greater.
+  test_blind_text_order_14:
+    value: null
+    formula: '=IF("2" >= "02", 1, 0)'
+    expected: 1
+  # Text ranks below logical values.
+  test_blind_text_order_15:
+    value: null
+    formula: '=IF("a" < TRUE, 1, 0)'
+    expected: 1
+  # Text ranks below FALSE.
+  test_blind_text_order_16:
+    value: null
+    formula: '=IF("a" > FALSE, 1, 0)'
+    expected: 0
+  # A logical value ranks above any text.
+  test_blind_text_order_17:
+    value: null
+    formula: '=IF(TRUE > "zzz", 1, 0)'
+    expected: 1
+  # FALSE ranks above all text.
+  test_blind_text_order_18:
+    value: null
+    formula: '=IF(FALSE >= "zzz", 1, 0)'
+    expected: 1
+  # "02139" > "1" is false ("0" < "1"). "10001" > "1" is true (longer, same prefix), v=2. "9" > "1" is true, v=4. Sum 2+4 = 6.
+  test_blind_text_order_19:
+    value: null
+    formula: '=SUMPRODUCT((codes.zip > "1") * codes.v)'
+    expected: 6
+  # "02139" is true (v=1), "10001" is true (v=2), "9" is false. Sum 3.
+  test_blind_text_order_20:
+    value: null
+    formula: '=SUMPRODUCT((codes.zip < "5") * codes.v)'
+    expected: 3
+  # "02139" is true, "10001" is true, "9" is equal so true. Sum 1+2+4 = 7.
+  test_blind_text_order_21:
+    value: null
+    formula: '=SUMPRODUCT((codes.zip <= "9") * codes.v)'
+    expected: 7
+  # apple is false. Banana is equal ignoring case, so true (v=2). cherry is true (v=4). Sum 6.
+  test_blind_text_order_22:
+    value: null
+    formula: '=SUMPRODUCT((codes.word >= "BANANA") * codes.v)'
+    expected: 6
+  # apple is true (v=1), Banana is equal so true (v=2), cherry is false. Sum 3.
+  test_blind_text_order_23:
+    value: null
+    formula: '=SUMPRODUCT((codes.word <= "banana") * codes.v)'
+    expected: 3
+  # Digits sort before letters, so no row is greater.
+  test_blind_text_order_24:
+    value: null
+    formula: '=SUMPRODUCT((codes.zip > codes.word) * codes.v)'
+    expected: 0
+  # Letters sort after digits on every row. Sum 1+2+4 = 7.
+  test_blind_text_order_25:
+    value: null
+    formula: '=SUMPRODUCT((codes.word > codes.zip) * codes.v)'
+    expected: 7
+  # Text ranks above numbers on every row. Sum 7.
+  test_blind_text_order_26:
+    value: null
+    formula: '=SUMPRODUCT((codes.zip > codes.v) * codes.v)'
+    expected: 7
+  # Text ranks below TRUE on every row. Sum 7.
+  test_blind_text_order_27:
+    value: null
+    formula: '=SUMPRODUCT((codes.word < TRUE) * codes.v)'
+    expected: 7

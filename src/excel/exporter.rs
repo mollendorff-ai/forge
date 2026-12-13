@@ -62,6 +62,7 @@ impl ExcelExporter {
             refs.add_column_types(name, Self::column_types(table));
             refs.add_date_columns(name, Self::date_columns(table));
             refs.add_mixed_columns(name, Self::mixed_columns(table));
+            refs.add_plain_text_columns(name, Self::plain_text_columns(table));
             refs.add_column_lengths(name, Self::column_lengths(table));
         }
 
@@ -98,10 +99,12 @@ impl ExcelExporter {
                     refs.add_column_types(&key, Self::column_types(table));
                     refs.add_date_columns(&key, Self::date_columns(table));
                     refs.add_mixed_columns(&key, Self::mixed_columns(table));
+                    refs.add_plain_text_columns(&key, Self::plain_text_columns(table));
                     refs.add_column_lengths(&key, Self::column_lengths(table));
                     own.add_column_types(name, Self::column_types(table));
                     own.add_date_columns(name, Self::date_columns(table));
                     own.add_mixed_columns(name, Self::mixed_columns(table));
+                    own.add_plain_text_columns(name, Self::plain_text_columns(table));
                     own.add_column_lengths(name, Self::column_lengths(table));
                 }
                 (namespace.clone(), included, own)

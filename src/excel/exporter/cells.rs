@@ -600,8 +600,10 @@ g:
         //! Measured on `s: ["5", "apple", "2", "x"]` with the formulas written live,
         //! as Forge 10.0.0-rc.12 writes them: `SUM(t.s)` is 7 in Forge and 0 in
         //! Gnumeric and `LibreOffice`, `COUNTIF(t.s, ">3")` 1 and 0, and
-        //! `IFERROR(IF(s > 3, 1, 0), -1)` is 1, -1, 0, -1 in Forge and 1 in every row
-        //! in both (any text is greater than any number there).
+        //! `IFERROR(IF(s > 3, 1, 0), -1)` was 1, -1, 0, -1 in Forge and 1 in every
+        //! row in both (any text is greater than any number there); Forge orders
+        //! text so too now (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER), and the formula
+        //! is written live.
 
         use crate::cli::export_core;
         use calamine::{open_workbook, Data, Reader, Xlsx};
@@ -624,6 +626,32 @@ r:
   words: {formula: "=SUMPRODUCT(t.region, t.n)"}
 "#;
 
+        /// A formula column of numbers and text is written live when compared
+        /// with text where its every text is plain (ASCII letters, digits and
+        /// spaces), and as values where one is not: by Excel's order of kinds
+        /// `code > "a"` is 0, 1, 0 for 1, "ab", 3 in Forge and in the workbook,
+        /// while "a-b" is ordered by Excel's collation, which ignores the hyphen
+        #[test]
+        fn a_mixed_column_is_compared_live_only_where_its_text_is_plain() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(
+                &model,
+                "_forge_version: \"5.1.0\"\nt:\n  n: [1, 2, 3]\n  code: '=IF(n = 2, \"ab\", n)'\n  odd: '=IF(n = 2, \"a-b\", n)'\n  c1: '=IF(code > \"a\", 1, 0)'\n  c2: '=IF(odd > \"a\", 1, 0)'\n",
+            )
+            .unwrap();
+            let xlsx = dir.path().join("m.xlsx");
+            let warnings = export_core(&model, &xlsx).unwrap().warnings;
+            let names: Vec<&str> = warnings
+                .iter()
+                .filter_map(|w| w.split_once(':').map(|(name, _)| name.trim()))
+                .collect();
+            assert_eq!(names, ["t.c2"], "{warnings:?}");
+            let mut workbook: Xlsx<_> = open_workbook(&xlsx).unwrap();
+            let t = workbook.worksheet_formula("t").unwrap();
+            assert_eq!(t.get_value((1, 3)).unwrap(), "IF(B2 > \"a\", 1, 0)");
+        }
+
         #[test]
         fn text_with_digits_read_as_a_number_is_written_as_values() {
             let dir = tempfile::tempdir().unwrap();
@@ -637,7 +665,7 @@ r:
                 .collect();
             assert_eq!(
                 names,
-                ["t.twice", "t.above", "r.total", "r.over_three"],
+                ["t.twice", "r.total", "r.over_three"],
                 "{warnings:?}"
             );
 
@@ -647,6 +675,10 @@ r:
             let values = workbook.worksheet_range("r").unwrap();
             // Read as text: the same in both, so live (columns F is_five, G size,
             // H label; r rows 4 to 6)
+            assert_eq!(
+                t.get_value((1, 4)).unwrap(),
+                "IFERROR(IF(A2 > 3, 1, 0), -1)"
+            );
             assert_eq!(t.get_value((1, 5)).unwrap(), "IF(A2 = \"5\", 1, 0)");
             assert_eq!(t.get_value((1, 6)).unwrap(), "LEN(A2)");
             assert_eq!(t.get_value((1, 7)).unwrap(), "B2 & \"-\" & A2");

@@ -125,6 +125,12 @@ pub struct WorkbookRefs {
     /// Forge reads its day number where a number is read; Excel reads text
     /// (ADR-054)
     pub mixed_columns: std::collections::HashSet<String>,
+    /// The text columns whose every text is plain, ASCII letters, digits and
+    /// spaces (`"02139"`, `"north"`): Forge orders them as Excel does, so `<`
+    /// and `>` on one are written live. A date is never plain. Only the
+    /// export knows a column's values; any other text column is taken to
+    /// order otherwise
+    pub plain_text_columns: std::collections::HashSet<String>,
     /// The path of every scalar whose value is a date (`@ns.path` for an
     /// include's): a date cell, read as a cell of a date column is (ADR-060)
     pub date_scalars: std::collections::HashSet<String>,
@@ -286,6 +292,18 @@ impl WorkbookRefs {
     ) {
         for column in columns {
             self.mixed_columns.insert(format!("{table}.{column}"));
+        }
+    }
+
+    /// Record the text columns of a table whose every text is plain (`table`
+    /// is `@ns.t` for a table of an include)
+    pub fn add_plain_text_columns<'a>(
+        &mut self,
+        table: &str,
+        columns: impl IntoIterator<Item = &'a str>,
+    ) {
+        for column in columns {
+            self.plain_text_columns.insert(format!("{table}.{column}"));
         }
     }
 

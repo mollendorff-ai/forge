@@ -72,6 +72,24 @@ impl ExcelExporter {
             .map(|(name, _)| name.as_str())
     }
 
+    /// The text columns of a table whose every text is plain: ASCII letters,
+    /// digits and spaces, which Forge orders as Excel does. A date has a
+    /// hyphen, so a column of them is none
+    pub(super) fn plain_text_columns(table: &Table) -> impl Iterator<Item = &str> {
+        let plain = |text: &String| text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' ');
+        table
+            .columns
+            .iter()
+            .filter(move |(_, column)| match &column.values {
+                ColumnValue::Text(v) | ColumnValue::Date(v) => v.iter().all(plain),
+                ColumnValue::Mixed(cells) => cells
+                    .iter()
+                    .all(|cell| !matches!(cell, CellValue::Text(text) if !plain(text))),
+                _ => false,
+            })
+            .map(|(name, _)| name.as_str())
+    }
+
     /// What a column holds, for a formula that gives it.
     pub(super) fn holds(
         table: &Table,
