@@ -92,6 +92,13 @@ backlog:
     how: "A generator in validation/sweep that, for each function forge functions --json lists, builds cases from each argument's kinds: every optional argument given and left out; a TRUE, a numeric text and an empty cell in a range and typed as an argument; dates with a time of day; a row, a column and a 2-D range where an array is taken; zero, negative and out-of-range positions. Each case is calculated by Forge and by LibreOffice (the release in validation.yml, which has XLOOKUP and LET); a difference is a finding unless validation/sweep/known.py names it with its Excel source. Run weekly in validation.yml with a seed; a new difference files a roadmap item, it does not fail CI until judged"
     acceptance: "The sweep runs in validation.yml; its first run's differences are each filed as an item or named in known.py with Excel's answer; the open wrong-answer items it reproduces (E-RANGE-BOOLEANS-AND-TEXT, E-INDEX-COLUMN-ARGUMENT, E-ROW-AND-COLUMN-SHAPE, E-TYPED-LOGICAL-AND-TEXT-ARGS) are found by it, so it is seen to catch what the hand sweep did"
     model: "Opus 5.5, high: it decides what counts as a wrong answer across every function"
+  - id: AU-OPERATORS-ORDER-BUILT
+    title: "validation/sweep/operators.py holds no case under E-LOGICAL-ABOVE-NUMBERS or E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER, both built"
+    kind: "A sweep that holds cases for items that are done"
+    why: "Filed 2026-12-13 by the engine lane. Both items are built (excel_kind_order in src/core/array_calculator/evaluator/operators.rs): <, >, <= and >= order every number, then every text, then FALSE, then TRUE, texts by their letters without case. operators.py's known rules (lines 484 and 488 on main at ffa3723) still name both items, and excel_asked.py rows 1 and 2 still give Forge's answer as FALSE"
+    how: "Run the sweep on main after the merge; remove the two rules, or narrow them to what an engine (LibreOffice, which has no logical type) gets wrong; record Forge's new answers in excel_asked.py"
+    acceptance: "operators.py names neither item, and its run on main shows no difference that either held"
+    model: "Sonnet 5.5, low"
 done:
   - id: AU-MAP-OTHER-ANALYSES
     title: "forge real-options, bootstrap, tornado and sensitivity at their edges"
