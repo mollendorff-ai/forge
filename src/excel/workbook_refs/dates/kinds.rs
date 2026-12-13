@@ -118,6 +118,15 @@ pub(super) const READ_NUMBERS: [&str; 54] = [
     "ABS",
 ];
 
+/// Functions that read every argument as a condition, a date as its day
+/// number, which is TRUE, in Forge as in Excel (ADR-054's addendum of
+/// 2026-12-13). A date column given whole is its range of date cells.
+pub(super) const READ_CONDITIONS: [&str; 4] = ["AND", "OR", "XOR", "NOT"];
+
+/// `IF`-like functions whose other arguments are conditions, read as
+/// [`READ_CONDITIONS`] reads its arguments (`CHOOSE`'s index is not).
+pub(super) const CONDITIONS_OF: [&str; 2] = ["IF", "IFS"];
+
 /// Functions that count or measure a column whatever it holds.
 pub(super) const ANY_VALUES: [&str; 5] = ["COUNTA", "COUNTBLANK", "ROWS", "COLUMNS", "COUNTUNIQUE"];
 

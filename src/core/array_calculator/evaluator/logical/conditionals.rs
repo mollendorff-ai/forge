@@ -510,4 +510,152 @@ mod tests {
         h::is_exactly("IF(\"2026-01-31\", 1, 2)", 1.0);
         assert!(!h::truth("NOT(DATE(2026, 1, 31))"));
     }
+
+    /// A date given as a scalar of the model (`when: 2024-01-15`) or as a
+    /// date column's cell or whole column is its day number wherever a
+    /// condition reads it (ADR-054, decision 1). Excel holds the date as the
+    /// number 45306 (2024-01-15 less 1899-12-30, by hand), which is TRUE as a
+    /// condition (IF's page: a number other than 0 is TRUE). The figures:
+    /// IF(when, 1, 2) 1, AND(when, TRUE) 1 (TRUE), NOT(when) 0 (FALSE),
+    /// IFS(when, 1, TRUE, 2) 1, AND(g.d) 1, OR(g.d) 1, XOR(g.d) 0 (two TRUE),
+    /// IF(INDEX(g.d, 1), 1, 2) 1, SWITCH(when, 45306, 1, 2) 1
+    #[test]
+    fn a_date_of_the_model_as_a_condition_is_true() {
+        use crate::core::array_calculator::ArrayCalculator;
+        let cases = [
+            ("=IF(i.when, 1, 2)", 1.0),
+            ("=IF(AND(i.when, TRUE), 1, 0)", 1.0),
+            ("=IF(NOT(i.when), 1, 0)", 0.0),
+            ("=IFS(i.when, 1, TRUE, 2)", 1.0),
+            ("=IF(AND(g.d), 1, 0)", 1.0),
+            ("=IF(OR(g.d), 1, 0)", 1.0),
+            ("=IF(XOR(g.d), 1, 0)", 0.0),
+            ("=IF(INDEX(g.d, 1), 1, 2)", 1.0),
+            ("=SWITCH(i.when, 45306, 1, 2)", 1.0),
+        ];
+        let got: Vec<Option<f64>> = cases
+            .iter()
+            .map(|(formula, _)| {
+                let text = format!(
+                    "_forge_version: \"5.4.0\"\ni:\n  when: 2024-01-15\ng:\n  d: [2024-01-15, 2024-02-01]\ns:\n  x: {{formula: '{formula}'}}\n"
+                );
+                crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+                    .ok()
+                    .and_then(|model| ArrayCalculator::new(model).calculate_all().ok())
+                    .and_then(|model| model.scalars.get("s.x").and_then(|s| s.value))
+            })
+            .collect();
+        let expected: Vec<Option<f64>> = cases.iter().map(|(_, v)| Some(*v)).collect();
+        assert_eq!(got, expected);
+    }
+
+    /// The scalar `s.x`, the formula given, calculated in `model`; `None`
+    /// when the model does not calculate
+    fn scalar_of(model: &str, formula: &str) -> Option<f64> {
+        use crate::core::array_calculator::ArrayCalculator;
+        let text = format!("{model}s:\n  x: {{formula: {formula:?}}}\n");
+        crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+            .ok()
+            .and_then(|model| ArrayCalculator::new(model).calculate_all().ok())
+            .and_then(|model| model.scalars.get("s.x").and_then(|s| s.value))
+    }
+
+    /// Blind cases (ADR-090) of E-DATE-READ-AS-A-NUMBER, written by a fresh
+    /// agent on Sonnet 5.5 from the roadmap item and Excel's pages alone
+    /// (2026-12-13), on the model it was given; each figure and source as it
+    /// wrote them. The ones it could express in Gnumeric's suite are in
+    /// `validation/gnumeric/tests/functions/dates_as_conditions.yaml` too
+    #[test]
+    fn dates_as_conditions_blind() {
+        const MODEL: &str = "_forge_version: \"5.4.0\"\ni:\n  when: 2024-01-15\n  zero: 0\ng:\n  d: [2024-01-15, 2024-02-01, 2023-12-31]\n  n: [0, 1, 2]\n  t: [\"x\", \"\", \"y\"]\n";
+        let cases: [(&str, &str, f64, &str); 77] = [
+            ("if_scalar_date", "=IF(i.when, 1, 0)", 1.0, "IF rule: a number is TRUE unless 0; 2024-01-15 is serial 45306, non-zero, so TRUE -> 1"),
+            ("if_date_fn", "=IF(DATE(2024,1,15), 1, 0)", 1.0, "DATE gives serial 45306; non-zero -> TRUE -> 1"),
+            ("if_index_date", "=IF(INDEX(g.d, 2), 1, 0)", 1.0, "INDEX picks 2024-02-01 = 45323; non-zero -> TRUE -> 1"),
+            ("if_index_date_first", "=IF(INDEX(g.d, 1), 1, 0)", 1.0, "INDEX picks 2024-01-15 = 45306; non-zero -> TRUE -> 1"),
+            ("if_date_text_literal", "=IF(\"2024-01-15\", 1, 0)", 1.0, "UNSURE: real Excel gives #VALUE! because text that is not TRUE/FALSE is not a condition. Forge's item says a date written as text is a date, so 45306 -> TRUE -> 1. The Excel recalculation may disagree; the maintainer should decide."),
+            ("if_date_minus_same_is_zero", "=IF(i.when - DATE(2024,1,15), 1, 0)", 0.0, "45306 - 45306 = 0 -> FALSE -> 0"),
+            ("if_date_minus_other_nonzero", "=IF(i.when - DATE(2024,1,14), 1, 0)", 1.0, "45306 - 45305 = 1 -> TRUE -> 1"),
+            ("if_date_minus_literal_serial", "=IF(i.when - 45306, 1, 0)", 0.0, "45306 - 45306 = 0 -> FALSE -> 0"),
+            ("if_index_minus_same_is_zero", "=IF(INDEX(g.d, 3) - DATE(2023,12,31), 1, 0)", 0.0, "2023-12-31 = 45291; 45291 - 45291 = 0 -> FALSE -> 0"),
+            ("if_date_returned_arith", "=IF(i.when, i.when - 45000, 0)", 306.0, "TRUE branch: 45306 - 45000 = 306"),
+            ("if_max_date", "=IF(DATE(9999,12,31), 1, 0)", 1.0, "serial 2958465, non-zero -> TRUE -> 1"),
+            ("if_date_1900_01_01", "=IF(DATE(1900,1,1), 1, 0)", 1.0, "DATE(1900,1,1) = 1 in Excel (brief: Forge also gives 1); non-zero -> 1"),
+            ("if_date_1900_02_28", "=IF(DATE(1900,2,28), 1, 0)", 1.0, "serial 59; non-zero -> 1"),
+            ("if_date_1900_03_01", "=IF(DATE(1900,3,1), 1, 0)", 1.0, "serial 61 (Excel counts a fictitious 1900-02-29 as 60); non-zero -> 1"),
+            ("if_date_year_zero", "=IF(DATE(0,1,1), 1, 0)", 1.0, "DATE rule: years 0 to 1899 are added to 1900, so DATE(0,1,1) = DATE(1900,1,1) = 1; non-zero -> 1"),
+            ("if_date_1900_day_zero", "=IF(DATE(1900,1,0), 1, 0)", 0.0, "UNSURE: Excel gives serial 0 (shown as 1/0/1900), so FALSE -> 0. I am not certain Forge or Gnumeric accept day 0 here."),
+            ("not_scalar_date", "=IF(NOT(i.when), 1, 0)", 0.0, "NOT(45306) = NOT(TRUE) = FALSE -> 0"),
+            ("not_zero", "=IF(NOT(i.zero), 1, 0)", 1.0, "NOT(0) = TRUE -> 1 (control case)"),
+            ("not_not_date", "=IF(NOT(NOT(i.when)), 1, 0)", 1.0, "NOT(NOT(TRUE)) = TRUE -> 1"),
+            ("not_date_fn", "=IF(NOT(DATE(2024,1,15)), 1, 0)", 0.0, "NOT(45306) = FALSE -> 0"),
+            ("not_index_date", "=IF(NOT(INDEX(g.d, 2)), 1, 0)", 0.0, "NOT(45323) = FALSE -> 0"),
+            ("not_date_1900_01_01", "=IF(NOT(DATE(1900,1,1)), 1, 0)", 0.0, "NOT(1) = FALSE -> 0"),
+            ("not_date_difference", "=IF(NOT(i.when - DATE(2024,1,15)), 1, 0)", 1.0, "45306 - 45306 = 0; NOT(0) = TRUE -> 1"),
+            ("and_date_alone", "=IF(AND(i.when), 1, 0)", 1.0, "AND of a non-zero number = TRUE -> 1"),
+            ("and_date_and_zero", "=IF(AND(i.when, i.zero), 1, 0)", 0.0, "AND(TRUE, 0) = FALSE -> 0"),
+            ("and_date_and_true", "=IF(AND(i.when, TRUE), 1, 0)", 1.0, "AND(45306, TRUE) = TRUE -> 1"),
+            ("and_three_dates", "=IF(AND(i.when, INDEX(g.d, 3), DATE(1900,1,1)), 1, 0)", 1.0, "45306, 45291 and 1 are all non-zero -> TRUE -> 1"),
+            ("and_date_column", "=IF(AND(g.d), 1, 0)", 1.0, "range of 45306, 45323, 45291: all non-zero numbers are TRUE -> 1"),
+            ("and_date_column_false", "=IF(AND(g.d, FALSE), 1, 0)", 0.0, "AND(..., FALSE) = FALSE -> 0"),
+            ("and_date_column_true", "=IF(AND(g.d, TRUE), 1, 0)", 1.0, "all TRUE -> 1"),
+            ("and_date_column_and_numbers", "=IF(AND(g.d, g.n), 1, 0)", 0.0, "g.n holds 0, which is FALSE -> AND is FALSE -> 0"),
+            ("and_numbers_only", "=IF(AND(g.n), 1, 0)", 0.0, "g.n = [0,1,2] holds a 0 -> FALSE -> 0 (control case)"),
+            ("and_text_range_error", "=IF(ISERROR(AND(g.t)), 1, 0)", 1.0, "AND rule: text and empty cells in a range are ignored; a range with no logical values gives #VALUE! -> ISERROR is TRUE -> 1"),
+            ("or_date_alone", "=IF(OR(i.when), 1, 0)", 1.0, "OR(TRUE) = TRUE -> 1"),
+            ("or_zero_and_date", "=IF(OR(i.zero, i.when), 1, 0)", 1.0, "OR(0, 45306) = TRUE -> 1"),
+            ("or_zero_alone", "=IF(OR(i.zero), 1, 0)", 0.0, "OR(0) = FALSE -> 0 (control case)"),
+            ("or_date_column_with_false", "=IF(OR(g.d, FALSE), 1, 0)", 1.0, "range of TRUE values, OR with FALSE = TRUE -> 1"),
+            ("or_date_column_with_zero", "=IF(OR(g.d, i.zero), 1, 0)", 1.0, "TRUE values in the range -> TRUE -> 1"),
+            ("or_date_column_and_numbers", "=IF(OR(g.d, g.n), 1, 0)", 1.0, "dates are TRUE -> 1"),
+            ("or_date_column_and_text", "=IF(OR(g.d, g.t), 1, 0)", 1.0, "OR rule: text in a range is ignored; the dates are TRUE -> 1"),
+            ("or_date_1900_day_zero_and_zero", "=IF(OR(i.zero, DATE(1900,3,1)), 1, 0)", 1.0, "OR(0, 61) = TRUE -> 1"),
+            ("or_zero_difference", "=IF(OR(i.when - DATE(2024,1,15), i.zero), 1, 0)", 0.0, "45306 - 45306 = 0 and 0 -> OR is FALSE -> 0"),
+            ("xor_date_alone", "=IF(XOR(i.when), 1, 0)", 1.0, "one TRUE input (odd) -> TRUE -> 1"),
+            ("xor_two_dates", "=IF(XOR(i.when, i.when), 1, 0)", 0.0, "two TRUE inputs (even) -> FALSE -> 0"),
+            ("xor_three_dates", "=IF(XOR(i.when, i.when, i.when), 1, 0)", 1.0, "three TRUE inputs (odd) -> TRUE -> 1"),
+            ("xor_index_dates_pair", "=IF(XOR(INDEX(g.d, 1), INDEX(g.d, 2)), 1, 0)", 0.0, "45306 and 45323 are both TRUE: 2 TRUEs (even) -> FALSE -> 0"),
+            ("xor_date_column", "=IF(XOR(g.d), 1, 0)", 1.0, "3 TRUE cells (odd) -> TRUE -> 1"),
+            ("xor_date_column_and_true", "=IF(XOR(g.d, TRUE), 1, 0)", 0.0, "3 + 1 = 4 TRUEs (even) -> FALSE -> 0"),
+            ("xor_date_column_and_zero", "=IF(XOR(g.d, i.zero), 1, 0)", 1.0, "3 TRUEs plus a FALSE (0) = 3 (odd) -> TRUE -> 1"),
+            ("xor_date_column_and_numbers", "=IF(XOR(g.d, g.n), 1, 0)", 1.0, "g.d gives 3 TRUEs; g.n = [0,1,2] gives 2 (the 1 and the 2); total 5 (odd) -> TRUE -> 1"),
+            ("xor_numbers_only", "=IF(XOR(g.n), 1, 0)", 0.0, "g.n = [0,1,2] has 2 TRUEs (even) -> FALSE -> 0 (control case)"),
+            ("xor_date_and_zero_date_difference", "=IF(XOR(i.when, i.when - DATE(2024,1,15)), 1, 0)", 1.0, "TRUE and 0 (FALSE): 1 TRUE (odd) -> TRUE -> 1"),
+            ("ifs_date_first", "=IFS(i.when, 1, TRUE, 2)", 1.0, "the first test, 45306, is TRUE -> returns 1"),
+            ("ifs_zero_then_date", "=IFS(i.zero, 1, i.when, 2)", 2.0, "first test 0 is FALSE; second test 45306 is TRUE -> 2"),
+            ("ifs_all_false_fallthrough", "=IFS(i.zero, 1, i.zero, 2, TRUE, 3)", 3.0, "the first two tests are FALSE; TRUE -> 3"),
+            ("ifs_no_true_is_na", "=IF(ISNA(IFS(i.zero, 1, i.when - DATE(2024,1,15), 2)), 1, 0)", 1.0, "IFS rule: no TRUE test gives #N/A; both tests are 0 -> ISNA is TRUE -> 1"),
+            ("ifs_date_column_cell", "=IFS(INDEX(g.d, 3) - DATE(2023,12,31), 1, INDEX(g.d, 3), 2)", 2.0, "first test 45291 - 45291 = 0 is FALSE; second test 45291 is TRUE -> 2"),
+            ("nested_if_and_not", "=IF(AND(i.when, NOT(i.zero)), 1, 0)", 1.0, "AND(TRUE, NOT(0) = TRUE) -> 1"),
+            ("nested_if_or_not", "=IF(OR(NOT(i.when), i.zero), 1, 0)", 0.0, "OR(NOT(45306) = FALSE, 0) -> FALSE -> 0"),
+            ("nested_if_if_date", "=IF(IF(i.when, i.zero, 1), 1, 2)", 2.0, "the inner IF(TRUE, 0, 1) = 0, so the outer condition is FALSE -> 2"),
+            ("switch_date_vs_serial", "=SWITCH(i.when, 45306, 1, 0)", 1.0, "SWITCH compares as =; 2024-01-15 = 45306 -> matches -> 1"),
+            ("switch_date_vs_date_fn", "=SWITCH(i.when, DATE(2024,1,15), 1, 0)", 1.0, "45306 = 45306 -> 1"),
+            ("switch_date_vs_other_serial_default", "=SWITCH(i.when, 45323, 1, 0)", 0.0, "2024-02-01 is 45323, not 45306 -> no match -> default 0"),
+            ("switch_date_second_case", "=SWITCH(i.when, 45323, 1, 45306, 2, 0)", 2.0, "the first case does not match; the second, 45306, does -> 2"),
+            ("switch_date_no_default_is_na", "=IF(ISNA(SWITCH(i.when, 45323, 1)), 1, 0)", 1.0, "SWITCH rule: no match and no default gives #N/A -> ISNA is TRUE -> 1"),
+            ("switch_date_vs_text", "=SWITCH(i.when, \"x\", 1, 0)", 0.0, "SWITCH rule: a number never equals text -> default 0"),
+            ("switch_date_vs_date_text_literal", "=SWITCH(i.when, \"2024-01-15\", 1, 0)", 1.0, "UNSURE: real Excel gives 0, since the text \"2024-01-15\" is not equal to the number 45306. Forge treats the formula text as a date, so 45306 = 45306 -> 1. The Excel recalculation may disagree; the maintainer should decide."),
+            ("switch_date_plus_one", "=SWITCH(i.when + 1, 45307, 1, 0)", 1.0, "45306 + 1 = 45307 -> 1"),
+            ("switch_index_date", "=SWITCH(INDEX(g.d, 2), 45323, 1, 0)", 1.0, "INDEX gives 2024-02-01 = 45323 -> 1"),
+            ("switch_date_fn_vs_other_date_serial", "=SWITCH(DATE(2023,12,31), 45291, 1, 0)", 1.0, "2023-12-31 = 45291 -> 1"),
+            ("switch_date_column_cell_vs_scalar", "=SWITCH(INDEX(g.d, 1), 45306, 1, 0)", 1.0, "g.d[1] = 2024-01-15 = 45306 -> 1"),
+            ("switch_date_1900_01_01", "=SWITCH(DATE(1900,1,1), 1, 10, 20)", 10.0, "DATE(1900,1,1) = 1 -> matches case 1 -> 10"),
+            ("switch_date_1900_02_28", "=SWITCH(DATE(1900,2,28), 59, 1, 0)", 1.0, "DATE(1900,2,28) = 59 -> 1"),
+            ("switch_date_1900_03_01", "=SWITCH(DATE(1900,3,1), 61, 1, 0)", 1.0, "DATE(1900,3,1) = 61 -> 1"),
+            ("switch_date_year_zero", "=SWITCH(DATE(0,1,1), 1, 1, 0)", 1.0, "DATE(0,1,1) = DATE(1900,1,1) = 1 -> 1"),
+            ("switch_zero_vs_date_difference", "=SWITCH(i.when - DATE(2024,1,15), 0, 1, 2)", 1.0, "45306 - 45306 = 0 matches case 0 -> 1"),
+            ("switch_max_date", "=SWITCH(DATE(9999,12,31), 2958465, 1, 0)", 1.0, "(9999-12-31 minus 1899-12-30) = 2958465 days -> 1"),
+        ];
+        // Each case's name and figure, as Forge gives it and as written
+        let got: Vec<(&str, Option<f64>)> = cases
+            .iter()
+            .map(|(name, formula, _, _source)| (*name, scalar_of(MODEL, formula)))
+            .collect();
+        let expected: Vec<(&str, Option<f64>)> = cases
+            .iter()
+            .map(|(name, _, expected, _)| (*name, Some(*expected)))
+            .collect();
+        assert_eq!(got, expected);
+    }
 }
