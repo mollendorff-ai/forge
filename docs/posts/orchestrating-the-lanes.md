@@ -26,6 +26,10 @@ This is the part that is easy to leave out of a post about automation, and the m
 
 He calls it a trade-off, and thinks it is worth it.
 
+## Which model answers
+
+The maintainer's observation, from a voice call: the side that answers by voice runs on a different model from the channel, and falls back to Opus 5.5, while the channel itself runs on the model and effort he chose in the app's settings. The coordinating session checked the second half, that the channel's session runs on the model and effort he set. The repository cannot show which model the voice side uses, and neither can this post, so that half is his word alone. He also says that on a call he can give several requests in a row, and each is taken and worked in the background while he keeps talking.
+
 ## The noise from CI
 
 The queue and the checks that changed with it were noisy for a night. The maintainer's account is more than 50 failure emails in one night. What the repository shows: a fix on 2026-12-12 made the mutant shards run on a pull request again (R-MUTANT-SHARDS-ALWAYS-SKIPPED, #812), and `ci.yml` still has `if: always()` on some jobs, which makes a cancelled run end red, where `!cancelled()` would not; the release lane is changing it. The counts of runs, passed, failed and cancelled that the coordinator gave are not printed here until the release lane has checked them.
