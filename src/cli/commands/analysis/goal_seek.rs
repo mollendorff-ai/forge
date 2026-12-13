@@ -26,6 +26,13 @@ pub fn goal_seek_core(
     tolerance: f64,
     plan: bool,
 ) -> ForgeResult<crate::cli::commands::results::GoalSeekResult> {
+    // A tolerance below 0 is met by no output, and NaN by none either
+    // (E-SEEK-NEGATIVE-TOLERANCE); 0 asks for the last float
+    if tolerance.is_nan() || tolerance < 0.0 {
+        return Err(ForgeError::Validation(format!(
+            "The tolerance must be 0 or more, not {tolerance}"
+        )));
+    }
     let mut base_model = parser::parse_model(file)?;
     crate::cli::commands::plan::at_plan_or_refused(
         &mut base_model,
@@ -344,7 +351,7 @@ mod tests {
             assert_eq!(
                 seek_within("150", "=x", 0.0, (Some(5.0), Some(5.0))),
                 Err(
-                    "Validation error: The lowest value to try (5) must be below the highest (5)"
+                    "Validation error: No solution found. --min and --max are both 5, where 'y' is 5, not the target value 0."
                         .to_string()
                 )
             );
@@ -453,13 +460,14 @@ mod tests {
             );
         }
 
-        /// A reciprocal passes through infinity at x = 5 and is 5 at x = 7,
-        /// which no pair of ends brackets: below zero at the low end, just
-        /// above at the high end. The error says the output changes sign, and
-        /// what that means; a plain miss does not say it.
+        /// A reciprocal passes through infinity at x = 5 and is never 0
+        /// (hand), and no pair of ends brackets 0: below zero at the low end,
+        /// just above at the high end. The error says the output changes
+        /// sign, where, and what that means; a plain miss does not say it.
+        /// (10 / (x - 5) = 5 at 7, past the pole, is found: root.rs)
         #[test]
         fn a_jump_through_a_pole_is_named() {
-            let said = seek("1", "=10 / (x - 5)", 5.0).unwrap_err();
+            let said = seek("1", "=10 / (x - 5)", 0.0).unwrap_err();
             assert!(
                 said.starts_with(
                     "Validation error: No solution found. Varying 'x' from -1000 to 100000, \
@@ -469,9 +477,9 @@ mod tests {
             );
             assert!(
                 said.ends_with(
-                    "does not cross the target value 5. The output changes sign between the \
-                     ends without crossing 5, as a division by a result that passes zero does \
-                     (it jumps through infinity): seek a target on that result instead."
+                    "does not cross the target value 0. The output changes sign between the \
+                     ends without crossing 0, as a division by a result that passes zero does \
+                     (it jumps through infinity near 5): seek a target on that result instead."
                 ),
                 "{said}"
             );
@@ -480,26 +488,66 @@ mod tests {
                 .contains("changes sign"));
         }
 
-        /// The output cannot be calculated at an end of the first range (x =
-        /// 0.01 or 100), at a widened end (x = 10,000, or -10,000 for a negative x),
-        /// or at the first midpoint (50.005): the search stops with that error.
+        /// E-SEEK-POLE-AND-ERROR-POINTS: the output cannot be calculated at an
+        /// end of the first range (x = 0.01 or 100), at a widened end (x =
+        /// 10,000, or -10,000 for a negative x), or at the first midpoint
+        /// (50.005). The search goes on where it does, and finds each root,
+        /// by hand: SQRT(x - 1) = 5 at 26, SQRT(50 - x) = 5 at 25, x - 75 =
+        /// 0 at 75. SQRT(5000 - x) = 100 at -5000 and SQRT(x + 5000) = 100
+        /// at 5000 lie past the range tried, and the refusal names the first
+        /// value where the model does not calculate.
         #[test]
-        fn an_output_that_cannot_be_calculated_stops_the_search() {
-            for (x, formula, value) in [
-                ("1", "=SQRT(x - 1)", 5.0),
-                ("1", "=SQRT(50 - x)", 5.0),
-                ("1", "=SQRT(5000 - x)", 100.0),
-                ("-1", "=SQRT(x + 5000)", 100.0),
-                ("1", "=IF(AND(x > 49, x < 51), SQRT(-1), x - 75)", 0.0),
+        fn an_output_that_cannot_be_calculated_does_not_stop_the_search() {
+            for (formula, value, root) in [
+                ("=SQRT(x - 1)", 5.0, 26.0),
+                ("=SQRT(50 - x)", 5.0, 25.0),
+                ("=IF(AND(x > 49, x < 51), SQRT(-1), x - 75)", 0.0, 75.0),
             ] {
-                assert_eq!(
-                    seek(x, formula, value),
-                    Err(format!(
-                        "Formula evaluation error: y: SQRT of negative number (formula: {formula})"
-                    )),
-                    "{formula}"
+                let (solution, _, converged) = seek("1", formula, value).unwrap();
+                assert!(
+                    converged && (solution - root).abs() < 1e-6,
+                    "{formula}: {solution}"
                 );
             }
+            for (x, formula, beyond) in [
+                ("1", "=SQRT(5000 - x)", "At 'x' = 10000,"),
+                ("-1", "=SQRT(x + 5000)", "At 'x' = -10000,"),
+            ] {
+                let said = seek(x, formula, 100.0).unwrap_err();
+                assert!(
+                    said.starts_with("Validation error: No solution found. Varying 'x' from"),
+                    "{said}"
+                );
+                assert!(
+                    said.ends_with(&format!(
+                        "{beyond} 'y' cannot be calculated: Formula evaluation error: y: SQRT \
+                         of negative number (formula: {formula})"
+                    )),
+                    "{said}"
+                );
+            }
+        }
+
+        /// E-SEEK-POLE-AND-ERROR-POINTS: x - 50 crosses 0 at 50, inside the
+        /// region 49 to 51 where the model does not calculate: the refusal
+        /// names the crossing and a value it could not calculate at
+        #[test]
+        fn a_crossing_where_the_model_does_not_calculate_is_named() {
+            let said = seek("1", "=IF(AND(x > 49, x < 51), SQRT(-1), x - 50)", 0.0).unwrap_err();
+            assert!(
+                said.starts_with(
+                    "Validation error: No solution found: 'y' crosses the target value 0 \
+                     between 'x' = 4"
+                ),
+                "{said}"
+            );
+            assert!(said.contains("and cannot be calculated at "), "{said}");
+            assert!(
+                said.ends_with(
+                    "SQRT of negative number (formula: =IF(AND(x > 49, x < 51), SQRT(-1), x - 50))"
+                ),
+                "{said}"
+            );
         }
 
         /// A step from -1 to 1 never comes within the tolerance of 0: the
@@ -556,6 +604,58 @@ mod tests {
                     line = "─".repeat(50)
                 )
             );
+        }
+
+        /// E-SEEK-NEGATIVE-TOLERANCE: --tolerance=-1 was taken, and printed
+        /// "Error: 3.5e-14 (tolerance: -1)" for an exact answer. Below 0, and
+        /// NaN, are refused, by the command and by `forge_goal_seek`; 0 stays
+        /// valid, and y = x - 5 from the input 1 ends at 5 (hand), the
+        /// bisection running to the last float
+        #[test]
+        fn a_negative_tolerance_is_refused_and_zero_is_not() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = model(dir.path(), "1", "=x - 5");
+            let said = "The tolerance must be 0 or more, not -1";
+            let refused = goal_seek_core(&path, "y", 0.0, "x", (None, None), -1.0, false);
+            assert_eq!(
+                refused.err().map(|e| e.to_string()),
+                Some(format!("Validation error: {said}"))
+            );
+            let nan = goal_seek_core(&path, "y", 0.0, "x", (None, None), f64::NAN, false);
+            assert!(nan.is_err_and(|e| e.to_string().contains("must be 0 or more, not NaN")));
+            let file = path.to_str().unwrap();
+            let ran = crate::cli::forge(&[
+                "goal-seek",
+                file,
+                "--target",
+                "y",
+                "--value",
+                "0",
+                "--vary",
+                "x",
+                "--tolerance=-1",
+            ]);
+            assert!(
+                !ran.success() && ran.both().contains(said),
+                "{}",
+                ran.both()
+            );
+            let server = crate::mcp::ForgeMcpServer::new();
+            let args = |tolerance: f64| serde_json::json!({"file_path": file, "target": "y", "value": 0.0, "vary": "x", "tolerance": tolerance});
+            let tool = server.call("forge_goal_seek", args(-1.0));
+            assert!(tool.as_ref().is_err_and(|e| e.contains(said)), "{tool:?}");
+            let zero: serde_json::Value = server
+                .call("forge_goal_seek", args(0.0))
+                .ok()
+                .and_then(|j| serde_json::from_str(&j).ok())
+                .unwrap_or_default();
+            let solution = zero["solution"].as_f64().unwrap_or_default();
+            assert!(
+                zero["converged"] == true && (solution - 5.0).abs() <= 1e-12,
+                "{zero}"
+            );
+            let exact = goal_seek_core(&path, "y", 0.0, "x", (None, None), 0.0, false).unwrap();
+            assert!((exact.solution - 5.0).abs() <= 1e-12, "{}", exact.solution);
         }
 
         #[test]
