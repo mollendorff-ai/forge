@@ -35,16 +35,6 @@ impl Variable {
             ScalarKind::Text(text) => Value::Text(text.clone()),
         })
     }
-
-    /// The value as the model shows it where it is not a number: a date's
-    /// text, TRUE or FALSE, or the text; `None` for a number.
-    #[must_use]
-    pub fn shown_text(&self) -> Option<String> {
-        match self.as_value()? {
-            Value::Number(_) => None,
-            other => Some(other.as_text()),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -59,7 +49,7 @@ mod tests {
     }
 
     #[test]
-    fn each_kind_is_read_and_shown_as_it_is() {
+    fn each_kind_is_read_as_it_is() {
         let yes = held(Some(1.0), ScalarKind::Logical);
         let no = held(Some(0.0), ScalarKind::Logical);
         let five = held(Some(5.0), ScalarKind::Text("5".to_string()));
@@ -69,13 +59,9 @@ mod tests {
         assert_eq!(five.as_value(), Some(Value::Text("5".to_string())));
         assert_eq!(number.as_value(), Some(Value::Number(5.0)));
         assert_eq!(held(None, ScalarKind::Logical).as_value(), None);
-        assert_eq!(yes.shown_text().as_deref(), Some("TRUE"));
-        assert_eq!(no.shown_text().as_deref(), Some("FALSE"));
-        assert_eq!(five.shown_text().as_deref(), Some("5"));
-        assert_eq!(number.shown_text(), None);
         let mut date = held(Some(46053.0), ScalarKind::Number);
         date.is_date = true;
-        assert_eq!(date.shown_text().as_deref(), Some("2026-01-31"));
+        assert_eq!(date.as_value(), Some(Value::Text("2026-01-31".to_string())));
     }
 
     /// A logical value is `true` or `false` in JSON, text a string
