@@ -7,8 +7,8 @@ use crate::core::array_calculator::evaluator::{
     evaluate, require_args, EvalContext, EvalError, Expr, Value,
 };
 
-/// The logical values an argument gives: a number is TRUE unless it is 0, and
-/// a logical value is itself. As Excel's AND, OR and XOR pages say, text and
+/// The logical values an argument gives: a number is TRUE unless it is 0, a
+/// logical value is itself and a date is TRUE. As Excel's AND, OR and XOR pages say, text and
 /// empty cells in a range or an array are left out, so the list may be empty.
 /// A value typed into the call is read as it is, but typed text only when it
 /// is TRUE or FALSE (or a date): any other is left out too, as the
@@ -28,11 +28,16 @@ fn logical_values(arg: &Expr, ctx: &EvalContext) -> Result<Vec<bool>, EvalError>
     })
 }
 
-/// A number or a logical value as TRUE or FALSE; text and empty cells give
-/// none
+/// A number or a logical value as TRUE or FALSE, and a date as its day
+/// number, which is TRUE (ADR-054: a date cell is a number in Excel); other
+/// text and empty cells give none
 fn reading(value: &Value) -> Option<bool> {
     match value {
         Value::Number(_) | Value::Boolean(_) => Some(value.is_truthy()),
+        // A date's day number is 61 or more, never 0
+        Value::Text(text) => {
+            crate::core::array_calculator::evaluator::excel_date_serial(text).map(|_| true)
+        },
         _ => None,
     }
 }
@@ -525,6 +530,42 @@ mod tests {
         assert!(!h::truth("OR(FALSE, \"x\")"));
         assert!(h::truth("AND(\"TRUE\")"));
         assert!(!h::truth("XOR(\"TRUE\", TRUE)"));
+    }
+
+    /// A date in a range is a number in Excel, its day number, so AND, OR and
+    /// XOR read it as TRUE (Excel's AND page: a number other than 0 is TRUE;
+    /// ADR-054, decision 1: wherever a number is read, a date is its day
+    /// number). 2024-01-15 is day 45306 and 2024-02-01 day 45323, by hand:
+    /// the days from 1899-12-30, never 0. The figures, by that derivation:
+    /// AND(t.d) TRUE where Forge gave #VALUE! (the dates read as text, left
+    /// out), OR(t.d) TRUE, XOR(t.d) FALSE (two TRUE), XOR(t.d, TRUE) TRUE,
+    /// AND(t.d, FALSE) FALSE. A text beside the dates is left out as before
+    /// (AND(t.m) TRUE over 2024-01-15 and n/a), and so is text shaped like a
+    /// date before 1900-03-01, which Excel cannot hold as a date and Forge
+    /// keeps as text (OR(t.e) #VALUE! over 1899-12-31)
+    #[test]
+    fn a_date_in_a_range_is_its_day_number() {
+        use super::super::super::tests::{table, texts};
+        let mut ctx = table(&[("d", texts(&["2024-01-15", "2024-02-01"]))]);
+        let t = ctx.tables.get_mut("t").unwrap();
+        t.insert("m".to_string(), texts(&["2024-01-15", "n/a"]).into());
+        t.insert("e".to_string(), texts(&["1899-12-31"]).into());
+        for (formula, expected) in [
+            ("AND(t.d)", true),
+            ("OR(t.d)", true),
+            ("XOR(t.d)", false),
+            ("XOR(t.d, TRUE)", true),
+            ("AND(t.d, FALSE)", false),
+            ("AND(t.m)", true),
+            ("XOR(t.m)", true),
+        ] {
+            assert_eq!(
+                eval(formula, &ctx),
+                Ok(Value::Boolean(expected)),
+                "{formula}"
+            );
+        }
+        assert!(eval("OR(t.e)", &ctx).is_err_and(|e| e.message.starts_with("#VALUE!")));
     }
 
     /// Text in a reference is left out, even "FALSE" or "TRUE": Excel's AND

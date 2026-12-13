@@ -1,0 +1,441 @@
+# A date read as a condition (roadmap E-DATE-READ-AS-A-NUMBER, ADR-054 and
+# its addendum of 2026-12-13). Excel holds a date as its serial number, the
+# days since 1899-12-30 from 1900-03-01 on, and reads it as a number wherever
+# a condition is read: IF's, IFS's and NOT's argument, AND, OR and XOR (a date
+# cell in a range too), and SWITCH's value, compared as = compares. forge
+# export writes each such date as the date cell or DATE(...), so Gnumeric
+# recalculates the same figures. Serials by hand (Python's datetime, days from
+# 1899-12-30): 2024-01-15 is 45306, 2024-02-01 45323, 2023-12-31 45291,
+# 9999-12-31 2958465; before 1900-03-01 Excel's day 1 is 1900-01-01.
+#
+# The cases under "blind" were written by a fresh agent (Sonnet 5.5,
+# 2026-12-13) from the roadmap item and Excel's pages alone (ADR-090), each
+# with its source as it wrote it; they are as written. The suite cannot hold
+# a scalar group with a date and a number (i.zero), so the cases that read
+# i.zero are only in the unit test that holds all 77
+# (dates_as_conditions_blind in logical/conditionals.rs).
+
+_forge_version: "5.4.0"
+
+i:
+  when: 2024-01-15
+
+g:
+  d: [2024-01-15, 2024-02-01, 2023-12-31]
+  n: [0, 1, 2]
+  t: ["x", "", "y"]
+  # A row's condition: the date cell, TRUE, and n, 0 in the first row
+  both: "=IF(AND(d, n), 1, 0)"
+
+assumptions:
+  # The item's own cases (E-DATE-READ-AS-A-NUMBER, acceptance)
+  test_if_of_a_date_is_true:
+    value: 1
+    formula: "=IF(DATE(2024,1,1), 1, 2)"
+    expected: 1
+  test_and_of_a_date_and_true:
+    value: 1
+    formula: "=IF(AND(DATE(2024,1,1), TRUE), 1, 0)"
+    expected: 1
+  test_not_of_a_date_is_false:
+    value: 0
+    formula: "=IF(NOT(DATE(2024,1,1)), 1, 0)"
+    expected: 0
+  test_ifs_of_a_date:
+    value: 1
+    formula: "=IFS(DATE(2024,1,1), 1, TRUE, 2)"
+    expected: 1
+  test_a_row_reads_its_date_cell_as_a_condition:
+    value: 2
+    formula: "=SUM(g.both)"
+    expected: 2
+  # A date before 1900-03-01 is a number in Forge as in Excel, and so in the
+  # workbook: ISNUMBER(DATE(1900, 1, 1)) is TRUE (Excel's DATE page)
+  test_a_date_before_march_1900_is_a_number:
+    value: 1
+    formula: "=IF(ISNUMBER(DATE(1900, 1, 1)), 1, 0)"
+    expected: 1
+  # DATE before 1900-03-01 is Excel's serial, whose day 1 is 1900-01-01
+  # (Excel's DATE page) and whose 1900 has a 29 February that never was
+  # (serial 60); 59 is 1900-02-28 by hand (31 + 28), 0 is 1900-01-00, and a
+  # serial below 0 is #NUM!. YEAR, MONTH and DAY read a serial back the same
+  # way.
+  test_date_of_1900_01_01_is_serial_1:
+    value: 1
+    formula: "=DATE(1900,1,1)"
+    expected: 1
+  test_date_of_1900_02_28_is_serial_59:
+    value: 59
+    formula: "=DATE(1900,2,28)"
+    expected: 59
+  test_date_of_1900_01_00_is_serial_0:
+    value: 0
+    formula: "=DATE(1900,1,0)"
+    expected: 0
+  test_date_of_1900_02_29_is_serial_60:
+    value: 60
+    formula: "=DATE(1900,2,29)"
+    expected: 60
+    gnumeric_skip: "Gnumeric 1.12 has no 29 February 1900 and gives 61; Excel counts it, serial 60 (Microsoft: Excel incorrectly assumes that the year 1900 is a leap year)"
+  test_date_of_1900_03_00_is_serial_60:
+    value: 60
+    formula: "=DATE(1900,3,0)"
+    expected: 60
+  test_date_before_day_0_is_an_error:
+    value: 1
+    formula: "=IF(ISERROR(DATE(1900,1,-1)), 1, 0)"
+    expected: 1
+    gnumeric_skip: "Gnumeric 1.12 gives 0 for DATE(1900,1,-1); Excel's serial cannot be below 0, so it is #NUM!"
+  test_year_of_serial_0:
+    value: 1900
+    formula: "=YEAR(0)"
+    expected: 1900
+    gnumeric_skip: "Gnumeric 1.12 reads serial 0 as 1899-12-31 (1899); Excel reads it as 1900-01-00 (1900)"
+  test_month_of_serial_0:
+    value: 1
+    formula: "=MONTH(0)"
+    expected: 1
+    gnumeric_skip: "Gnumeric 1.12 reads serial 0 as 1899-12-31 (12); Excel reads it as 1900-01-00 (1)"
+  test_day_of_serial_0:
+    value: 0
+    formula: "=DAY(0)"
+    expected: 0
+    gnumeric_skip: "Gnumeric 1.12 reads serial 0 as 1899-12-31 (31); Excel reads it as 1900-01-00 (0)"
+  test_day_of_serial_1:
+    value: 1
+    formula: "=DAY(1)"
+    expected: 1
+  test_day_of_serial_59:
+    value: 28
+    formula: "=DAY(59)"
+    expected: 28
+  test_month_of_serial_60:
+    value: 2
+    formula: "=MONTH(60)"
+    expected: 2
+    gnumeric_skip: "Gnumeric 1.12 gives #NUM! for serial 60; Excel reads it as the 29 February 1900 it counts (2)"
+  test_day_of_serial_60:
+    value: 29
+    formula: "=DAY(60)"
+    expected: 29
+    gnumeric_skip: "Gnumeric 1.12 gives #NUM! for serial 60; Excel reads it as the 29 February 1900 it counts (29)"
+  test_day_of_serial_61:
+    value: 1
+    formula: "=DAY(61)"
+    expected: 1
+  # blind
+  # IF rule: a number is TRUE unless 0; 2024-01-15 is serial 45306, non-zero, so TRUE -> 1
+  test_blind_if_scalar_date:
+    value: 1
+    formula: "=IF(i.when, 1, 0)"
+    expected: 1
+  # DATE gives serial 45306; non-zero -> TRUE -> 1
+  test_blind_if_date_fn:
+    value: 1
+    formula: "=IF(DATE(2024,1,15), 1, 0)"
+    expected: 1
+  # INDEX picks 2024-02-01 = 45323; non-zero -> TRUE -> 1
+  test_blind_if_index_date:
+    value: 1
+    formula: "=IF(INDEX(g.d, 2), 1, 0)"
+    expected: 1
+  # INDEX picks 2024-01-15 = 45306; non-zero -> TRUE -> 1
+  test_blind_if_index_date_first:
+    value: 1
+    formula: "=IF(INDEX(g.d, 1), 1, 0)"
+    expected: 1
+  # UNSURE: real Excel gives #VALUE! because text that is not TRUE/FALSE is not a condition. Forge's item says a date written as text is a date, so 45306 -> TRUE -> 1. The Excel recalculation may disagree; the maintainer should decide.
+  test_blind_if_date_text_literal:
+    value: 1
+    formula: "=IF(\"2024-01-15\", 1, 0)"
+    expected: 1
+  # 45306 - 45306 = 0 -> FALSE -> 0
+  test_blind_if_date_minus_same_is_zero:
+    value: 0
+    formula: "=IF(i.when - DATE(2024,1,15), 1, 0)"
+    expected: 0
+  # 45306 - 45305 = 1 -> TRUE -> 1
+  test_blind_if_date_minus_other_nonzero:
+    value: 1
+    formula: "=IF(i.when - DATE(2024,1,14), 1, 0)"
+    expected: 1
+  # 45306 - 45306 = 0 -> FALSE -> 0
+  test_blind_if_date_minus_literal_serial:
+    value: 0
+    formula: "=IF(i.when - 45306, 1, 0)"
+    expected: 0
+  # 2023-12-31 = 45291; 45291 - 45291 = 0 -> FALSE -> 0
+  test_blind_if_index_minus_same_is_zero:
+    value: 0
+    formula: "=IF(INDEX(g.d, 3) - DATE(2023,12,31), 1, 0)"
+    expected: 0
+  # TRUE branch: 45306 - 45000 = 306
+  test_blind_if_date_returned_arith:
+    value: 306
+    formula: "=IF(i.when, i.when - 45000, 0)"
+    expected: 306
+  # serial 2958465, non-zero -> TRUE -> 1
+  test_blind_if_max_date:
+    value: 1
+    formula: "=IF(DATE(9999,12,31), 1, 0)"
+    expected: 1
+  # DATE(1900,1,1) = 1 in Excel (brief: Forge also gives 1); non-zero -> 1
+  test_blind_if_date_1900_01_01:
+    value: 1
+    formula: "=IF(DATE(1900,1,1), 1, 0)"
+    expected: 1
+  # serial 59; non-zero -> 1
+  test_blind_if_date_1900_02_28:
+    value: 1
+    formula: "=IF(DATE(1900,2,28), 1, 0)"
+    expected: 1
+  # serial 61 (Excel counts a fictitious 1900-02-29 as 60); non-zero -> 1
+  test_blind_if_date_1900_03_01:
+    value: 1
+    formula: "=IF(DATE(1900,3,1), 1, 0)"
+    expected: 1
+  # DATE rule: years 0 to 1899 are added to 1900, so DATE(0,1,1) = DATE(1900,1,1) = 1; non-zero -> 1
+  test_blind_if_date_year_zero:
+    value: 1
+    formula: "=IF(DATE(0,1,1), 1, 0)"
+    expected: 1
+  # UNSURE: Excel gives serial 0 (shown as 1/0/1900), so FALSE -> 0. I am not certain Forge or Gnumeric accept day 0 here.
+  test_blind_if_date_1900_day_zero:
+    value: 0
+    formula: "=IF(DATE(1900,1,0), 1, 0)"
+    expected: 0
+  # NOT(45306) = NOT(TRUE) = FALSE -> 0
+  test_blind_not_scalar_date:
+    value: 0
+    formula: "=IF(NOT(i.when), 1, 0)"
+    expected: 0
+  # NOT(NOT(TRUE)) = TRUE -> 1
+  test_blind_not_not_date:
+    value: 1
+    formula: "=IF(NOT(NOT(i.when)), 1, 0)"
+    expected: 1
+  # NOT(45306) = FALSE -> 0
+  test_blind_not_date_fn:
+    value: 0
+    formula: "=IF(NOT(DATE(2024,1,15)), 1, 0)"
+    expected: 0
+  # NOT(45323) = FALSE -> 0
+  test_blind_not_index_date:
+    value: 0
+    formula: "=IF(NOT(INDEX(g.d, 2)), 1, 0)"
+    expected: 0
+  # NOT(1) = FALSE -> 0
+  test_blind_not_date_1900_01_01:
+    value: 0
+    formula: "=IF(NOT(DATE(1900,1,1)), 1, 0)"
+    expected: 0
+  # 45306 - 45306 = 0; NOT(0) = TRUE -> 1
+  test_blind_not_date_difference:
+    value: 1
+    formula: "=IF(NOT(i.when - DATE(2024,1,15)), 1, 0)"
+    expected: 1
+  # AND of a non-zero number = TRUE -> 1
+  test_blind_and_date_alone:
+    value: 1
+    formula: "=IF(AND(i.when), 1, 0)"
+    expected: 1
+  # AND(45306, TRUE) = TRUE -> 1
+  test_blind_and_date_and_true:
+    value: 1
+    formula: "=IF(AND(i.when, TRUE), 1, 0)"
+    expected: 1
+  # 45306, 45291 and 1 are all non-zero -> TRUE -> 1
+  test_blind_and_three_dates:
+    value: 1
+    formula: "=IF(AND(i.when, INDEX(g.d, 3), DATE(1900,1,1)), 1, 0)"
+    expected: 1
+  # range of 45306, 45323, 45291: all non-zero numbers are TRUE -> 1
+  test_blind_and_date_column:
+    value: 1
+    formula: "=IF(AND(g.d), 1, 0)"
+    expected: 1
+  # AND(..., FALSE) = FALSE -> 0
+  test_blind_and_date_column_false:
+    value: 0
+    formula: "=IF(AND(g.d, FALSE), 1, 0)"
+    expected: 0
+  # all TRUE -> 1
+  test_blind_and_date_column_true:
+    value: 1
+    formula: "=IF(AND(g.d, TRUE), 1, 0)"
+    expected: 1
+  # g.n holds 0, which is FALSE -> AND is FALSE -> 0
+  test_blind_and_date_column_and_numbers:
+    value: 0
+    formula: "=IF(AND(g.d, g.n), 1, 0)"
+    expected: 0
+  # g.n = [0,1,2] holds a 0 -> FALSE -> 0 (control case)
+  test_blind_and_numbers_only:
+    value: 0
+    formula: "=IF(AND(g.n), 1, 0)"
+    expected: 0
+  # AND rule: text and empty cells in a range are ignored; a range with no logical values gives #VALUE! -> ISERROR is TRUE -> 1
+  test_blind_and_text_range_error:
+    value: 1
+    formula: "=IF(ISERROR(AND(g.t)), 1, 0)"
+    expected: 1
+  # OR(TRUE) = TRUE -> 1
+  test_blind_or_date_alone:
+    value: 1
+    formula: "=IF(OR(i.when), 1, 0)"
+    expected: 1
+  # range of TRUE values, OR with FALSE = TRUE -> 1
+  test_blind_or_date_column_with_false:
+    value: 1
+    formula: "=IF(OR(g.d, FALSE), 1, 0)"
+    expected: 1
+  # dates are TRUE -> 1
+  test_blind_or_date_column_and_numbers:
+    value: 1
+    formula: "=IF(OR(g.d, g.n), 1, 0)"
+    expected: 1
+  # OR rule: text in a range is ignored; the dates are TRUE -> 1
+  test_blind_or_date_column_and_text:
+    value: 1
+    formula: "=IF(OR(g.d, g.t), 1, 0)"
+    expected: 1
+  # one TRUE input (odd) -> TRUE -> 1
+  test_blind_xor_date_alone:
+    value: 1
+    formula: "=IF(XOR(i.when), 1, 0)"
+    expected: 1
+  # two TRUE inputs (even) -> FALSE -> 0
+  test_blind_xor_two_dates:
+    value: 0
+    formula: "=IF(XOR(i.when, i.when), 1, 0)"
+    expected: 0
+  # three TRUE inputs (odd) -> TRUE -> 1
+  test_blind_xor_three_dates:
+    value: 1
+    formula: "=IF(XOR(i.when, i.when, i.when), 1, 0)"
+    expected: 1
+  # 45306 and 45323 are both TRUE: 2 TRUEs (even) -> FALSE -> 0
+  test_blind_xor_index_dates_pair:
+    value: 0
+    formula: "=IF(XOR(INDEX(g.d, 1), INDEX(g.d, 2)), 1, 0)"
+    expected: 0
+  # 3 TRUE cells (odd) -> TRUE -> 1
+  test_blind_xor_date_column:
+    value: 1
+    formula: "=IF(XOR(g.d), 1, 0)"
+    expected: 1
+  # 3 + 1 = 4 TRUEs (even) -> FALSE -> 0
+  test_blind_xor_date_column_and_true:
+    value: 0
+    formula: "=IF(XOR(g.d, TRUE), 1, 0)"
+    expected: 0
+  # g.d gives 3 TRUEs; g.n = [0,1,2] gives 2 (the 1 and the 2); total 5 (odd) -> TRUE -> 1
+  test_blind_xor_date_column_and_numbers:
+    value: 1
+    formula: "=IF(XOR(g.d, g.n), 1, 0)"
+    expected: 1
+  # g.n = [0,1,2] has 2 TRUEs (even) -> FALSE -> 0 (control case)
+  test_blind_xor_numbers_only:
+    value: 0
+    formula: "=IF(XOR(g.n), 1, 0)"
+    expected: 0
+  # TRUE and 0 (FALSE): 1 TRUE (odd) -> TRUE -> 1
+  test_blind_xor_date_and_zero_date_difference:
+    value: 1
+    formula: "=IF(XOR(i.when, i.when - DATE(2024,1,15)), 1, 0)"
+    expected: 1
+  # the first test, 45306, is TRUE -> returns 1
+  test_blind_ifs_date_first:
+    value: 1
+    formula: "=IFS(i.when, 1, TRUE, 2)"
+    expected: 1
+  # first test 45291 - 45291 = 0 is FALSE; second test 45291 is TRUE -> 2
+  test_blind_ifs_date_column_cell:
+    value: 2
+    formula: "=IFS(INDEX(g.d, 3) - DATE(2023,12,31), 1, INDEX(g.d, 3), 2)"
+    expected: 2
+  # SWITCH compares as =; 2024-01-15 = 45306 -> matches -> 1
+  test_blind_switch_date_vs_serial:
+    value: 1
+    formula: "=SWITCH(i.when, 45306, 1, 0)"
+    expected: 1
+  # 45306 = 45306 -> 1
+  test_blind_switch_date_vs_date_fn:
+    value: 1
+    formula: "=SWITCH(i.when, DATE(2024,1,15), 1, 0)"
+    expected: 1
+  # 2024-02-01 is 45323, not 45306 -> no match -> default 0
+  test_blind_switch_date_vs_other_serial_default:
+    value: 0
+    formula: "=SWITCH(i.when, 45323, 1, 0)"
+    expected: 0
+  # the first case does not match; the second, 45306, does -> 2
+  test_blind_switch_date_second_case:
+    value: 2
+    formula: "=SWITCH(i.when, 45323, 1, 45306, 2, 0)"
+    expected: 2
+  # SWITCH rule: no match and no default gives #N/A -> ISNA is TRUE -> 1
+  test_blind_switch_date_no_default_is_na:
+    value: 1
+    formula: "=IF(ISNA(SWITCH(i.when, 45323, 1)), 1, 0)"
+    expected: 1
+  # SWITCH rule: a number never equals text -> default 0
+  test_blind_switch_date_vs_text:
+    value: 0
+    formula: "=SWITCH(i.when, \"x\", 1, 0)"
+    expected: 0
+  # UNSURE: real Excel gives 0, since the text "2024-01-15" is not equal to the number 45306. Forge treats the formula text as a date, so 45306 = 45306 -> 1. The Excel recalculation may disagree; the maintainer should decide.
+  test_blind_switch_date_vs_date_text_literal:
+    value: 1
+    formula: "=SWITCH(i.when, \"2024-01-15\", 1, 0)"
+    expected: 1
+  # 45306 + 1 = 45307 -> 1
+  test_blind_switch_date_plus_one:
+    value: 1
+    formula: "=SWITCH(i.when + 1, 45307, 1, 0)"
+    expected: 1
+  # INDEX gives 2024-02-01 = 45323 -> 1
+  test_blind_switch_index_date:
+    value: 1
+    formula: "=SWITCH(INDEX(g.d, 2), 45323, 1, 0)"
+    expected: 1
+  # 2023-12-31 = 45291 -> 1
+  test_blind_switch_date_fn_vs_other_date_serial:
+    value: 1
+    formula: "=SWITCH(DATE(2023,12,31), 45291, 1, 0)"
+    expected: 1
+  # g.d[1] = 2024-01-15 = 45306 -> 1
+  test_blind_switch_date_column_cell_vs_scalar:
+    value: 1
+    formula: "=SWITCH(INDEX(g.d, 1), 45306, 1, 0)"
+    expected: 1
+  # DATE(1900,1,1) = 1 -> matches case 1 -> 10
+  test_blind_switch_date_1900_01_01:
+    value: 10
+    formula: "=SWITCH(DATE(1900,1,1), 1, 10, 20)"
+    expected: 10
+  # DATE(1900,2,28) = 59 -> 1
+  test_blind_switch_date_1900_02_28:
+    value: 1
+    formula: "=SWITCH(DATE(1900,2,28), 59, 1, 0)"
+    expected: 1
+  # DATE(1900,3,1) = 61 -> 1
+  test_blind_switch_date_1900_03_01:
+    value: 1
+    formula: "=SWITCH(DATE(1900,3,1), 61, 1, 0)"
+    expected: 1
+  # DATE(0,1,1) = DATE(1900,1,1) = 1 -> 1
+  test_blind_switch_date_year_zero:
+    value: 1
+    formula: "=SWITCH(DATE(0,1,1), 1, 1, 0)"
+    expected: 1
+  # 45306 - 45306 = 0 matches case 0 -> 1
+  test_blind_switch_zero_vs_date_difference:
+    value: 1
+    formula: "=SWITCH(i.when - DATE(2024,1,15), 0, 1, 2)"
+    expected: 1
+  # (9999-12-31 minus 1899-12-30) = 2958465 days -> 1
+  test_blind_switch_max_date:
+    value: 1
+    formula: "=SWITCH(DATE(9999,12,31), 2958465, 1, 0)"
+    expected: 1
