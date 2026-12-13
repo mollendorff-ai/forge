@@ -112,6 +112,14 @@ backlog:
     model: "Sonnet 5.5, low: a paragraph of a page"
 
 done:
+  - id: R-MUTANT-SHARDS-ALWAYS-SKIPPED
+    title: "ci.yml's Mutants, shard job is skipped on every pull request, so Mutants on the diff fails every pull request that has a mutant"
+    why: "Filed 2026-12-12 by the engine lane's coordinator, found by the engine's reference-functions session on #810. mutants-shard has needs: mutants-plan and no if:. mutants-plan needs queue-mutants, which is skipped on a pull_request, and GitHub skips a job downstream of a skipped one unless its if: holds always(); mutants-plan has always() and runs, but mutants-shard inherits the skip. Mutants on the diff then fails with '241 mutants; plan: success; shards: skipped' (#810's run 49034639972; the same on claude/features-next-1797109109, run 49033003175); a pull request with 0 mutants passes. It began with bd8b74d (R-MERGE-QUEUE-ADR-092). Every code pull request of the engine swarm is blocked by it"
+    how: "On mutants-shard: if: always() && needs.mutants-plan.result == 'success' && needs.mutants-plan.outputs.count != '0'; then check that Mutants on the diff reads the shards' results as before, on a pull request and in the queue"
+    acceptance: "A pull request with mutants runs its shards, and Mutants on the diff passes when they pass and fails when one has a survivor"
+    model: "Sonnet 5.5, low: one condition, shown on a real pull request"
+    built: "2026-12-12: mutants-shard has if: !cancelled() && needs.mutants-plan.result == 'success' && needs.mutants-plan.outputs.count != '0' (a skipped job anywhere up the chain, here queue-mutants, skips a job whose if: has no status function, as the item says; !cancelled() is the status function that does not run the shards of a cancelled run). Shown on the first pull request with a mutant that merges main in after this: see the pull request's record"
+
   - id: R-FUNCTIONS-PAGE-NO-PUSH
     title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
     why: "Filed 2026-12-12 by the architecture lane. main's ruleset has no bypass actor, so the job's git push is refused. docs/FUNCTIONS.md is already compared with forge functions --json on every pull request and in the queue (functions_md_is_what_ci_writes), and the job committed once in two weeks (54089269, 2026-12-07)"

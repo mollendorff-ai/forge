@@ -528,6 +528,30 @@ backlog:
     acceptance: "Tests in dated.rs written first and seen to fail, with the three figures above (#NUM!, the maintainer's Excel); XNPV(0.1,{100,100},{45000,45365}) 190.909090909091 and XIRR({-1000,\"1100\"},{45000,45365}) 0.1 unchanged. validation/sweep/finedge.py then holds none of its three xnpv_ text cases"
     model: "Sonnet 5.5, low: one check in one function, figures given"
 
+  - id: E-SIMULATE-STD-DEV-SAMPLE
+    title: "forge simulate's Std Dev is the sample standard deviation of the draws (n - 1), as Excel's STDEV.S and R's sd() give it"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). The Std Dev that forge simulate prints, writes to -o (JSON, YAML, the workbook's Summary sheet) and gives to the MCP tool divides the squared deviations by n (src/monte_carlo/statistics.rs, spread / n), the population's figure. The draws are a sample of the output's distribution, and the estimate of its standard deviation is the sample one, n - 1: Excel's STDEV.S (and STDEV) on the workbook's Output_Samples column, and R's sd() on --draws, give it. Forge itself is not consistent: STDEV in a formula divides by n - 1, and the decision's standard errors in the same report (EVPI, runner-up) take the spread with n - 1 (they agree with R's sd(x)/sqrt(n) to 15 digits). On 2 draws, 2162.3353543389 and 5131.1820183991 (-n 2 on simulate.py's model), Forge gives 1484.42 (|a - b|/2); STDEV.S gives 2099.29 (|a - b|/sqrt 2). On simulate.py's model at 1,001 draws (seed 7), out.profit: Forge 3840.05929282002, R sd() 3841.97884269887; at 1,000 Latin hypercube draws, 3328.44609045483 against 3330.1115627084. The maintainer's rule of 2026-12-12 puts sound arithmetic first: the figure printed as the standard deviation of a simulation is the unbiased estimate."
+    how: "Divide by n - 1 in Statistics (n of 1 gives no standard deviation: say so, or print it as not defined, rather than 0); the skewness and kurtosis beside it follow their own definitions. Say in docs/FEATURES.md's Results which it is (a manual lane item, M-SIMULATE-STATISTICS-DEFINED)."
+    acceptance: "A test in statistics.rs written first and seen to fail: the two draws above give 2099.29160846002 (hand: |a - b|/sqrt 2); validation/sweep/simulate.py shows no held std_dev; the workbook's Std Dev equals STDEV.S of its Output_Samples when every draw is there (1,000 runs or fewer)"
+    model: "Sonnet 5.5, medium: one divisor, the n of 1 edge, and every test that holds today's figure"
+
+  - id: E-SIMULATE-FRACTIONAL-PERCENT
+    title: "monte_carlo.outputs takes a percentile and an expected shortfall of 2.5 (a 95% interval's tails, the Basel ES at 97.5%)"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). percentiles: [2.5] and expected_shortfall: [2.5] are refused with \"monte_carlo config error: invalid type: floating point `2.5`, expected u8\" (config.rs: percentiles: Vec<u8>). docs/FEATURES.md says each percentile is 0 to 100 and an expected shortfall a percent of runs, and P2.5 and P97.5 are the bounds of the usual 95% interval; the expected shortfall at 2.5% is the Basel (FRTB) measure. The right answer is the figure: R's quantile(draws, 0.025, type = 7) (Excel's PERCENTILE.INC, which the other percentiles already are), and the mean of the worst ceil(n x 2.5 / 100) runs. The message names a Rust type (u8), which a user of the file does not know."
+    how: "Take each as a number from 0 to 100 (an expected shortfall above 0 and below 100), named in the JSON as it was written (p2.5); a value that is not a number gets a message in the file's words"
+    acceptance: "Tests written first and seen to fail: on a run of 1,001 draws, percentile 2.5 equals R's quantile(type = 7) of the draws, and expected shortfall 2.5 the mean of the 26 lowest; validation/sweep/simulate.py's two held cases agree"
+    model: "Sonnet 5.5, medium: a config type, its JSON names and the MCP/REST schema"
+
+  - id: E-SEEK-OUTPUT-WRITES-NOTHING
+    title: "forge simulate --seek with -o writes the answer, or is refused as --draws is"
+    kind: "A message"
+    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). forge simulate s.yaml --seek \"P(b.profit > 0) = 0.8\" --vary a.price --min 0 --max 10 -o seek.json prints the answer, exits 0, and writes no seek.json, with no word that -o was left out. --seek with --draws is refused (\"the argument '--seek <SEEK>' cannot be used with '--draws <FILE>'\"). The answer itself is right: 7.90622711181641 (the MCP tool's figure), just above the 800th lowest of the 1,000 draws, 7.906222444552028, within a millionth of the range."
+    how: "Write the seek's JSON (as forge_simulate gives it: input, value, probability, goal, probability_at_min, probability_at_max, simulations, iterations) to -o, or refuse the pair as clap refuses --draws"
+    acceptance: "An in-process test of the command: --seek with -o either writes the file with the MCP tool's figures or exits non-zero naming -o; validation/sweep/simulate.py's held case agrees"
+    model: "Sonnet 5.5, low: one flag on one path"
+
 done:
   - id: E-XLOOKUP-TEXT-APPROXIMATE
     title: "XLOOKUP and XMATCH with match_mode -1 or 1 find the next smaller or larger text"
