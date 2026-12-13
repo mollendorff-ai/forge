@@ -88,6 +88,12 @@ backlog:
     how: "A short section in the Excel lesson, with a run block that validation/repo executes if one fits (the guide's import example), and the same in FEATURES.md. A page names only what the newest release has: say it needs the next release until one has it"
     acceptance: "The pages say it; validation/repo passes"
     model: "Sonnet 5.5, low"
+  - id: M-BOOTSTRAP-REAL-OPTIONS-PAGES
+    title: "docs/FEATURES.md's bootstrap and real options sections say what the command takes and writes"
+    why: "Found 2026-12-13 by the audit lane (AU-MAP-OTHER-ANALYSES, the released 10.0.0-rc.50). The Bootstrap section of docs/FEATURES.md says it 'Requires minimum 30 observations' (Forge takes 2, and its --help's example has 6); shows forge bootstrap historical.yaml --statistic median --compare, two flags the command does not have ('unexpected argument'); shows assumptions: avg_growth: =BOOTSTRAP.Mean(), no function of Forge ('Cannot evaluate on empty table'); and gives an Output Format (bootstrap_results:, point_estimate, bootstrap_distribution: {mean, std}, ci_90: {lower, upper}, percentiles: p1 to p99) that is not what -o writes (original_estimate, bootstrap_mean, bootstrap_std_error, bias, method, confidence_intervals: a list of {level, lower, upper}, and distribution:, every resample's statistic). The Real Options section and forge real-options --help name the contract option but none of its inputs: it takes contraction_factor (the share kept, 0.5 when left out) and the saving as exercise_cost, and an expand's expansion_factor is 1.5 when left out."
+    how: "Write the section from forge bootstrap --help and an -o run, as validation/repo runs the guide's blocks; name contract's two inputs, with an example, in the section and in --help (with E-REAL-OPTIONS-NONSENSE-VALUED, which may change the defaults)"
+    acceptance: "Every flag, field and function the two sections name exists; the output shown is an -o run's"
+    model: "Sonnet 5.5, low: two sections of a page"
 
 done:
   - id: M-VARIANCE-STATUS-REVENUE
