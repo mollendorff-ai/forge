@@ -3,28 +3,41 @@
 
 use super::{require_sign_change, solve_rate};
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, require_args, require_args_range, typed, EvalContext, EvalError, Expr, Value,
 };
 
 /// The cash flows and dates of XNPV and XIRR. A pair whose cash flow is an
 /// empty cell is left out with its date, as `LibreOffice` does for both and
 /// Gnumeric for XIRR (ADR-059). Each date is a whole day: Excel truncates
-/// the time of day, as `LibreOffice` does.
+/// the time of day, as `LibreOffice` does. With `strict` (XNPV), text typed
+/// into either list is #NUM!, as Excel gives, numeric or not; a reference's
+/// text is read as it always was (roadmap E-XNPV-TEXT-IS-NUM-ERROR).
 fn dated_cash_flows(
     name: &str,
-    values: &Expr,
-    dates: &Expr,
+    strict: bool,
+    values_arg: &Expr,
+    dates_arg: &Expr,
     ctx: &EvalContext,
 ) -> Result<(Vec<f64>, Vec<f64>), EvalError> {
-    let dates = match evaluate(dates, ctx)? {
+    let dates = match evaluate(dates_arg, ctx)? {
         Value::Array(arr) => std::sync::Arc::unwrap_or_clone(arr),
         Value::Number(n) => vec![Value::Number(n)],
         _ => return Err(EvalError::new(format!("{name} requires dates"))),
     };
-    let values = match evaluate(values, ctx)? {
+    let values = match evaluate(values_arg, ctx)? {
         Value::Array(arr) => std::sync::Arc::unwrap_or_clone(arr),
         single => vec![single],
     };
+    let is_text = |v: &Value| matches!(v, Value::Text(_));
+    if strict
+        && [(&values, values_arg), (&dates, dates_arg)]
+            .iter()
+            .any(|(list, arg)| list.iter().any(is_text) && typed::is_typed(arg, ctx))
+    {
+        return Err(EvalError::new(format!(
+            "#NUM!: {name}: a value or a date is text"
+        )));
+    }
     if values.len() == dates.len() {
         let (kept_values, kept_dates) = values
             .iter()
@@ -46,7 +59,7 @@ fn dated_cash_flows(
 /// Evaluate `XIRR`.
 pub(super) fn eval_xirr(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 3)?;
-    let (values, dates) = dated_cash_flows("XIRR", &args[0], &args[1], ctx)?;
+    let (values, dates) = dated_cash_flows("XIRR", false, &args[0], &args[1], ctx)?;
     if values.len() != dates.len() || values.is_empty() {
         return Err(EvalError::new(
             "XIRR: values and dates must have same length",
@@ -79,7 +92,7 @@ pub(super) fn eval_xnpv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
     let rate = evaluate(&args[0], ctx)?
         .as_cell_number()
         .ok_or_else(|| EvalError::new("XNPV requires rate"))?;
-    let (values, dates) = dated_cash_flows("XNPV", &args[1], &args[2], ctx)?;
+    let (values, dates) = dated_cash_flows("XNPV", true, &args[1], &args[2], ctx)?;
     if values.len() != dates.len() || values.is_empty() {
         return Err(EvalError::new(
             "XNPV: values and dates must have same length",
@@ -208,8 +221,10 @@ mod tests {
             ("{-1000, 600, 700}", dates),
             ("{-1000, 600, 700, \"a\"}", dates),
         ] {
-            let npv = eval_number(&format!("XNPV(0.1, {flows}, {days})"), &ctx);
-            assert!((npv - 123.673_485_967_771).abs() < 1e-9, "{npv}");
+            if !flows.contains('a') {
+                let npv = eval_number(&format!("XNPV(0.1, {flows}, {days})"), &ctx);
+                assert!((npv - 123.673_485_967_771).abs() < 1e-9, "{npv}");
+            }
             let rate = eval_number(&format!("XIRR({flows}, {days})"), &ctx);
             assert!((rate - 0.188_443).abs() < 1e-6, "{rate}");
             let same = eval_number(&format!("XIRR({flows}, {whole})"), &ctx);
@@ -219,5 +234,56 @@ mod tests {
         // before it
         let same_day = eval_number("XNPV(0.1, {-1, 2}, {45292.7, 45292.2})", &ctx);
         assert!((same_day - 1.0).abs() < 1e-12, "{same_day}");
+    }
+
+    /// Excel for iPhone (the maintainer's, 2026-12-12, `excel_asked.py` rows 50
+    /// to 52) gives #NUM! for text among the values or dates of XNPV, numeric
+    /// or not; XIRR reads numeric text, and flows of one sign calculate
+    /// (rows 48, 49, 53). Roadmap E-XNPV-TEXT-IS-NUM-ERROR
+    #[test]
+    fn xnpv_with_text_among_its_values_or_dates_is_num_error() {
+        let ctx = EvalContext::new();
+        for f in [
+            "XNPV(0.1,{-1000,\"600\"},{45000,45182})",
+            "XNPV(0.1,{-1000,600},{45000,\"2023-09-13\"})",
+            "XNPV(0.1,{-1000,\"a\",600},{45000,45100,45182})",
+            "XNPV(0.1,\"600\",45000)",
+        ] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.message.contains("#NUM!")),
+                "{f}: {got:?}"
+            );
+        }
+        let flows = eval_number("XNPV(0.1,{100,100},{45000,45365})", &ctx);
+        assert!((flows - 190.909_090_909_091).abs() < 1e-9, "{flows}");
+        let one = eval_number("XNPV(0.1,100,45000)", &ctx);
+        assert!((one - 100.0).abs() < 1e-12, "{one}");
+        // A reference's text is read as before: the date column of a model
+        let mut ctx = EvalContext::new();
+        let mut table = std::collections::HashMap::new();
+        table.insert(
+            "v".to_string(),
+            vec![Value::Number(-1000.0), Value::Number(600.0)],
+        );
+        table.insert(
+            "d".to_string(),
+            vec![
+                Value::Text("2023-01-01".into()),
+                Value::Text("2023-07-02".into()),
+            ],
+        );
+        ctx.tables.insert(
+            "t".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        let npv = eval_number("XNPV(0.1, t.v, t.d)", &ctx);
+        assert!(
+            (npv - (-1000.0 + 600.0 / 1.1_f64.powf(182.0 / 365.0))).abs() < 1e-9,
+            "{npv}"
+        );
+        let ctx = EvalContext::new();
+        let xirr = eval_number("XIRR({-1000,\"1100\"},{45000,45365})", &ctx);
+        assert!((xirr - 0.1).abs() < 1e-9, "{xirr}");
     }
 }

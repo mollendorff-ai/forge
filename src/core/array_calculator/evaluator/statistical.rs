@@ -84,7 +84,7 @@ fn eval_stdev_p_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 
 /// Evaluate `MODE` and `MODE.SNGL`.
 fn eval_mode_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    let values = collect_numeric_values(args, ctx)?;
+    let values = collect_value_list(args, ctx)?.0;
     // The most frequent value; the first one met when several tie.
     let mut best: Option<(f64, usize)> = None;
     for &v in &values {
@@ -484,6 +484,46 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("#N/A"));
+    }
+
+    // Excel's MODE page: text that cannot be translated into a number is an
+    // error; a logical value or numeric text typed in counts; a reference's
+    // text and logical values are ignored (roadmap E-MODE-TYPED-TEXT)
+    #[test]
+    fn mode_reads_a_typed_value_as_the_other_aggregates_do() {
+        let ctx = EvalContext::new();
+        for f in ["MODE(\"a\", 1, 1)", "MODE.SNGL(\"a\", 1, 1)"] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.to_string().contains("#VALUE!")),
+                "{f}: {got:?}"
+            );
+        }
+        assert_eq!(eval("MODE(\"2\", 1, 2)", &ctx).unwrap(), Value::Number(2.0));
+        assert_eq!(eval("MODE(TRUE, 1, 2)", &ctx).unwrap(), Value::Number(1.0));
+        assert_eq!(
+            eval("MODE.SNGL(TRUE, 1, 2)", &ctx).unwrap(),
+            Value::Number(1.0)
+        );
+    }
+
+    #[test]
+    fn mode_of_a_column_with_text_still_leaves_the_text_out() {
+        let mut ctx = EvalContext::new();
+        let mut table = HashMap::new();
+        table.insert(
+            "data".to_string(),
+            vec![
+                Value::Text("a".to_string()),
+                Value::Number(1.0),
+                Value::Number(1.0),
+            ],
+        );
+        ctx.tables.insert(
+            "t".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        assert_eq!(eval("MODE(t.data)", &ctx).unwrap(), Value::Number(1.0));
     }
 
     #[test]

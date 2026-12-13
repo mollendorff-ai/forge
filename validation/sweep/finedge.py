@@ -498,8 +498,6 @@ HELD = {
     **{c: "features: F-ACCRINT-CALC-METHOD" for c in
        ("accrint_page_true", "accrint_page_false", "accrint_false_after_first", "accrint_true_after_first")},
     "accrint_par_omitted": "engine: E-EMPTY-ARGUMENTS",
-    **{c: "engine: E-XNPV-TEXT-IS-NUM-ERROR" for c in
-       ("xnpv_numeric_text_value", "xnpv_numeric_text_date", "xnpv_text_value")},
 }
 # Engines that are no judge of a case: {id: {engine: reason}}
 NOT_A_JUDGE = {}
