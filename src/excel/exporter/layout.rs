@@ -72,6 +72,27 @@ impl ExcelExporter {
             .map(|(name, _)| name.as_str())
     }
 
+    /// The mixed columns of a table that hold no date as text: only codes
+    /// and numbers written as text, which Forge orders as text as Excel does
+    pub(super) fn dateless_columns(table: &Table) -> impl Iterator<Item = &str> {
+        Self::mixed_columns(table)
+            .filter(|name| !Self::holds_a_date_as_text(&table.columns[*name].values))
+    }
+
+    /// Whether some text of a column is a date Excel can hold, which Forge
+    /// reads as its day number where Excel reads text
+    pub(super) fn holds_a_date_as_text(values: &ColumnValue) -> bool {
+        match values {
+            ColumnValue::Date(v) | ColumnValue::Text(v) => {
+                v.iter().any(|text| excel_serial(text).is_some())
+            },
+            ColumnValue::Mixed(cells) => cells
+                .iter()
+                .any(|cell| matches!(cell, CellValue::Text(text) if excel_serial(text).is_some())),
+            _ => false,
+        }
+    }
+
     /// What a column holds, for a formula that gives it.
     pub(super) fn holds(
         table: &Table,

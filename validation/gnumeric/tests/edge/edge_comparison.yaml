@@ -1,4 +1,9 @@
-_forge_version: 1.0.0
+_forge_version: "5.0.0"
+# Codes kept as text (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER): forge export writes
+# a comparison of them live, as Forge and Excel both order them as text
+codes:
+  zip: ["02139", "10001", "9"]
+  v: [1, 2, 4]
 assumptions:
   test_true_gt_false:
     value: 1.0
@@ -80,3 +85,27 @@ assumptions:
     value: 1.0
     formula: =IF(1E300 <= FALSE, 1, 0)
     expected: 1
+  # Text is ordered as text, above every number, and two texts by their
+  # characters without case (Excel's order of kinds; LibreOffice 26.2 gives
+  # "2">2 and "10"<"9" TRUE): E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER
+  test_numeric_text_above_its_number:
+    value: 1.0
+    formula: =IF("2" > 2, 1, 0)
+    expected: 1
+  test_numeric_texts_by_their_characters:
+    value: 1.0
+    formula: =IF("10" < "9", 1, 0)
+    expected: 1
+  test_texts_without_case:
+    value: 1.0
+    formula: =IF("a" < "B", 1, 0)
+    expected: 1
+  test_text_below_true:
+    value: 1.0
+    formula: =IF("2" < TRUE, 1, 0)
+    expected: 1
+  # "02139" is before "1", "10001" and "9" after: v 2 + 4
+  test_codes_kept_as_text:
+    value: null
+    formula: '=SUMPRODUCT((codes.zip > "1") * codes.v)'
+    expected: 6

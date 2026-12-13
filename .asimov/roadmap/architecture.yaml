@@ -56,6 +56,7 @@ backlog:
     how: "An addendum to ADR-054 (or a change of decision 5's line) saying what Forge does now, and whether export writes ordered text live"
     acceptance: "ADR-054 says what operators.rs does (excel_kind_order); architecture_docs.rs passes"
     model: "Sonnet 5.5, low: one paragraph of a page"
+    progress: "2026-12-13, by the engine lane: forge export now writes ordered text live, except a mixed column that holds a date as text and text made in the formula (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER, built), so decision 5's line 'Ordering text is not written live' is now true only of those two"
 
   - id: A-REAL-OPTIONS-REFUSED-KEYS
     title: "Page 13 and ADR-020 follow E-UNUSED-ANALYSIS-KEYS and E-REAL-OPTIONS-NONSENSE-VALUED"

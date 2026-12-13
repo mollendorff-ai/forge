@@ -600,8 +600,10 @@ g:
         //! Measured on `s: ["5", "apple", "2", "x"]` with the formulas written live,
         //! as Forge 10.0.0-rc.12 writes them: `SUM(t.s)` is 7 in Forge and 0 in
         //! Gnumeric and `LibreOffice`, `COUNTIF(t.s, ">3")` 1 and 0, and
-        //! `IFERROR(IF(s > 3, 1, 0), -1)` is 1, -1, 0, -1 in Forge and 1 in every row
-        //! in both (any text is greater than any number there).
+        //! `IFERROR(IF(s > 3, 1, 0), -1)` was 1, -1, 0, -1 in Forge and 1 in every
+        //! row in both (any text is greater than any number there); Forge orders
+        //! text so too now (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER), and the formula
+        //! is written live.
 
         use crate::cli::export_core;
         use calamine::{open_workbook, Data, Reader, Xlsx};
@@ -637,7 +639,7 @@ r:
                 .collect();
             assert_eq!(
                 names,
-                ["t.twice", "t.above", "r.total", "r.over_three"],
+                ["t.twice", "r.total", "r.over_three"],
                 "{warnings:?}"
             );
 
@@ -647,6 +649,10 @@ r:
             let values = workbook.worksheet_range("r").unwrap();
             // Read as text: the same in both, so live (columns F is_five, G size,
             // H label; r rows 4 to 6)
+            assert_eq!(
+                t.get_value((1, 4)).unwrap(),
+                "IFERROR(IF(A2 > 3, 1, 0), -1)"
+            );
             assert_eq!(t.get_value((1, 5)).unwrap(), "IF(A2 = \"5\", 1, 0)");
             assert_eq!(t.get_value((1, 6)).unwrap(), "LEN(A2)");
             assert_eq!(t.get_value((1, 7)).unwrap(), "B2 & \"-\" & A2");
