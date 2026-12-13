@@ -56,3 +56,27 @@ assumptions:
     formula: =IF(0.1 + 0.2 = 0.3, 1, 0)
     expected: 1
     libreoffice: "Excel rounds to 15 digits and returns TRUE; Gnumeric returns FALSE"
+  # A logical value is above every number in Excel's order of kinds (numbers,
+  # text, FALSE, TRUE: Microsoft's "Sort data in a range or table"). The
+  # maintainer's Excel (iOS, 2026-12-09) gives TRUE>100 and FALSE>1E300 TRUE
+  # (validation/sweep/excel_asked.py, rows 1 and 2); E-LOGICAL-ABOVE-NUMBERS
+  test_true_above_a_number:
+    value: 1.0
+    formula: =IF(TRUE > 100, 1, 0)
+    expected: 1
+  test_false_above_the_largest_number:
+    value: 1.0
+    formula: =IF(FALSE > 1E300, 1, 0)
+    expected: 1
+  test_false_below_true:
+    value: 1.0
+    formula: =IF(FALSE < TRUE, 1, 0)
+    expected: 1
+  test_true_not_below_zero:
+    value: 0.0
+    formula: =IF(TRUE < 0, 1, 0)
+    expected: 0
+  test_a_number_at_most_false:
+    value: 1.0
+    formula: =IF(1E300 <= FALSE, 1, 0)
+    expected: 1
