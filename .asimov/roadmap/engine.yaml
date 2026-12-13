@@ -532,7 +532,13 @@ backlog:
     how: "Accept 0 and 100; refuse statistic: percentile without percentile_value (or say the 50 it takes, in --help and the output), and refuse or warn on percentile_value with another statistic"
     acceptance: "Tests written first and seen to fail: percentile_value 0 and 100 give 1 and 9 on [1, 2, 4, 9]; validation/sweep/boot.py's rows held by this item agree"
     model: "Sonnet 5.5, low: a bound and two messages"
-
+  - id: E-SIMULATE-YAML-NAN-STD-DEV
+    title: "forge simulate -o writes a one-draw Std Dev as the text NaN in YAML"
+    kind: "A message"
+    why: "Found 2026-12-13 by the blind cases and the code review of E-SIMULATE-STD-DEV-SAMPLE: one draw has no standard deviation (NaN). The JSON writer gives null; the YAML writer (src/monte_carlo/engine.rs, std_dev: {:.4}) prints the bare word NaN, which a YAML reader takes as text, not a number (YAML's is .nan). Not fixed in that change: engine.rs is held for E-MONTE-CARLO-SPEED. Also seen: forge decision-tree -o writes node_count 2 for a tree of three nodes"
+    how: "Write .nan (or null, as JSON does) when std_dev is not finite, and test that the YAML parses to the same figure as the JSON; count the root in node_count or name it nodes beside the root"
+    acceptance: "In-process tests of both outputs"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: E-SIMULATE-STD-DEV-SAMPLE

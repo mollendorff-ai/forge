@@ -1010,7 +1010,10 @@ out:
                 "out.lin",
                 (false, false),
             );
-            assert!(ran.is_err());
+            assert_eq!(
+                ran.unwrap_err().to_string(),
+                "Validation error: --vary2 'y' needs --range2: give its values, or drop --vary2"
+            );
         }
     }
 
