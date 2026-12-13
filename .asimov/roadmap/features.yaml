@@ -167,6 +167,12 @@ backlog:
     acceptance: "On the choice above, safe's share is the same written first or second (0 if a tie is shared out as best or tied only where strictly best, 0.25 if split) and the report says how a tie is counted; validation/sweep/simulate.py's held case agrees"
     model: "Opus 5.5, medium: a rule of an ADR, and its five surfaces"
 
+  - id: F-SCHEMA-TORNADO-STEPS
+    title: "The JSON schemas accept only steps: 2 in a tornado, as Forge does"
+    why: "Filed 2026-12-13 by the engine lane (E-UNUSED-ANALYSIS-KEYS): forge tornado now refuses steps other than 2, since a tornado calculates each input at its low and its high and steps was never read. schema/forge-v5.*.schema.json's Tornado.steps (integer, minimum 2, default 2), and its copies in editors/vscode/schemas/, still accept 3 or 100000000, so an editor finds no fault in a file that forge refuses"
+    how: "Tornado.steps becomes const 2 (or enum [2]) with a description saying why, in each schema and its editors copy; or the key leaves the format through an ADR, with upgrade dropping it"
+    acceptance: "A tornado with steps: 3 fails the schema; the extension's schema copies match"
+    model: "Sonnet 5.5, low: one property in each schema"
 
 done:
   - id: F-IMPORT-STRUCTURED-REFERENCES

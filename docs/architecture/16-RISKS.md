@@ -16,7 +16,6 @@ Read on 2026-12-08, on `main` at c67a2f43, for release 10.0.0-rc.45, and again a
 | `forge serve` has no TLS | Its token crosses the network in clear | accepted: a TLS proxy in front ([08](08-API-SERVER-ARCHITECTURE.md)) | 2026-12-11 |
 | A Bayesian network's inference takes nearly the cube of its nodes | 43 s for a chain of 2,000 | engine, E-BAYESIAN-COST | 2026-12-11 |
 | `forge import` takes the square of a workbook's rows | 30 s for 100,000 rows; no limit on a workbook's size | engine, E-IMPORT-QUADRATIC | 2026-12-11 |
-| A tornado's `steps` and real options' `monte_carlo_iterations` are checked and not used | A model asks for something Forge does not do, and is not told | engine, E-UNUSED-ANALYSIS-KEYS | 2026-12-11 |
 | `forge import` reads a workbook in the 1904 date system as if it were 1900 | Every date is 1,462 days early, with no warning; differences of dates come out right, so the model looks fine | engine, E-IMPORT-1904-DATES | 2026-12-11 |
 | `forge import` drops a column's empty cells at the bottom | The table it writes has columns of different lengths, and `forge validate` refuses it | engine, E-IMPORT-TRAILING-EMPTY-CELLS | 2026-12-11 |
 | `forge import` keeps a formula whose result is text as a formula | It says the formula was kept, and the model it writes does not calculate | engine, E-IMPORT-TEXT-FORMULAS | 2026-12-11 |

@@ -52,6 +52,12 @@ impl TryFrom<String> for OptionType {
     }
 }
 
+/// Why `monte_carlo_iterations` is refused
+pub const MONTE_CARLO_ITERATIONS_REFUSED: &str = "monte_carlo_iterations is not used: \
+method: monte_carlo is not a simulation yet but a binomial tree of 200 steps, which no number \
+of iterations changes. Remove the key; for a tree of another size, write method: binomial and \
+binomial_steps";
+
 /// Valuation method
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -66,6 +72,12 @@ pub enum ValuationMethod {
 }
 
 /// Definition of a single option
+///
+/// The inputs an option's kind needs are refused when missing (`validate`):
+/// `exercise_cost` and `max_deferral` for a defer, `exercise_cost` for an
+/// expand, `salvage_value` for an abandon, and the saving, written as
+/// `exercise_cost`, for a contract. `expansion_factor` is 1.5 and
+/// `contraction_factor` 0.5 when not written.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OptionDefinition {
@@ -74,15 +86,15 @@ pub struct OptionDefinition {
     pub option_type: OptionType,
     /// Human-readable name
     pub name: String,
-    /// Cost to exercise the option
-    #[serde(default)]
-    pub exercise_cost: f64,
+    /// Cost to exercise the option (for a contract, what contracting saves)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exercise_cost: Option<f64>,
     /// Salvage value (for abandon options)
-    #[serde(default)]
-    pub salvage_value: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub salvage_value: Option<f64>,
     /// Maximum deferral period in years (for defer options)
-    #[serde(default)]
-    pub max_deferral: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_deferral: Option<f64>,
     /// Expansion factor (for expand options)
     #[serde(default = "default_expansion_factor")]
     pub expansion_factor: f64,
@@ -106,11 +118,11 @@ impl OptionDefinition {
         Self {
             option_type: OptionType::Defer,
             name: name.to_string(),
-            exercise_cost,
-            salvage_value: 0.0,
-            max_deferral,
-            expansion_factor: 1.0,
-            contraction_factor: 1.0,
+            exercise_cost: Some(exercise_cost),
+            salvage_value: None,
+            max_deferral: Some(max_deferral),
+            expansion_factor: default_expansion_factor(),
+            contraction_factor: default_contraction_factor(),
         }
     }
 
@@ -119,12 +131,10 @@ impl OptionDefinition {
     pub fn expand(name: &str, expansion_factor: f64, exercise_cost: f64) -> Self {
         Self {
             option_type: OptionType::Expand,
-            name: name.to_string(),
-            exercise_cost,
-            salvage_value: 0.0,
-            max_deferral: 0.0,
+            exercise_cost: Some(exercise_cost),
+            max_deferral: None,
             expansion_factor,
-            contraction_factor: 1.0,
+            ..Self::abandon(name, 0.0)
         }
     }
 
@@ -133,27 +143,126 @@ impl OptionDefinition {
     pub fn abandon(name: &str, salvage_value: f64) -> Self {
         Self {
             option_type: OptionType::Abandon,
-            name: name.to_string(),
-            exercise_cost: 0.0,
-            salvage_value,
-            max_deferral: 0.0,
-            expansion_factor: 1.0,
-            contraction_factor: 1.0,
+            exercise_cost: None,
+            salvage_value: Some(salvage_value),
+            max_deferral: None,
+            ..Self::defer(name, 0.0, 0.0)
         }
     }
 
-    /// Create a contract option
+    /// Create a contract option, to `contraction_factor` of the project,
+    /// saving `cost_savings`
     #[must_use]
     pub fn contract(name: &str, contraction_factor: f64, cost_savings: f64) -> Self {
         Self {
             option_type: OptionType::Contract,
-            name: name.to_string(),
-            exercise_cost: -cost_savings, // Negative cost = savings
-            salvage_value: 0.0,
-            max_deferral: 0.0,
-            expansion_factor: 1.0,
+            exercise_cost: Some(cost_savings),
+            salvage_value: None,
             contraction_factor,
+            ..Self::abandon(name, 0.0)
         }
+    }
+
+    /// The exercise cost (for a contract, the saving); 0 when not written,
+    /// which `validate` refuses for each kind that needs one
+    #[must_use]
+    pub fn cost(&self) -> f64 {
+        self.exercise_cost.unwrap_or_default()
+    }
+
+    /// The salvage value; 0 when not written
+    #[must_use]
+    pub fn salvage(&self) -> f64 {
+        self.salvage_value.unwrap_or_default()
+    }
+
+    /// The longest wait, in years; 0 when not written
+    #[must_use]
+    pub fn deferral(&self) -> f64 {
+        self.max_deferral.unwrap_or_default()
+    }
+
+    /// Check that the option has the inputs its kind needs, each one a value
+    /// it can take (E-REAL-OPTIONS-NONSENSE-VALUED)
+    ///
+    /// # Errors
+    ///
+    /// Names the option and the field: an input its kind needs and was not
+    /// written, an amount or a wait below 0 or not a number, an
+    /// `expansion_factor` below 1, a `contraction_factor` outside 0 to 1.
+    pub fn validate(&self) -> Result<(), String> {
+        let name = &self.name;
+        let needed: &[(&str, Option<f64>, &str)] = match self.option_type {
+            OptionType::Defer => &[
+                (
+                    "exercise_cost",
+                    self.exercise_cost,
+                    "the cost to invest, now or later",
+                ),
+                (
+                    "max_deferral",
+                    self.max_deferral,
+                    "how many years it can wait; 0 to invest now",
+                ),
+            ],
+            OptionType::Expand => &[("exercise_cost", self.exercise_cost, "the cost to expand")],
+            OptionType::Abandon => &[(
+                "salvage_value",
+                self.salvage_value,
+                "what leaving the project recovers",
+            )],
+            OptionType::Contract => &[(
+                "exercise_cost",
+                self.exercise_cost,
+                "what contracting saves",
+            )],
+        };
+        for (field, value, what) in needed {
+            if value.is_none() {
+                return Err(format!(
+                    "Option '{name}': a {} needs {field} ({what})",
+                    kind_name(self.option_type)
+                ));
+            }
+        }
+        for (field, value) in [
+            ("exercise_cost", self.exercise_cost),
+            ("salvage_value", self.salvage_value),
+            ("max_deferral", self.max_deferral),
+        ] {
+            if let Some(v) = value.filter(|v| !v.is_finite() || *v < 0.0) {
+                return Err(format!(
+                    "Option '{name}': {field} is {v}, and it is a number of 0 or more"
+                ));
+            }
+        }
+        if self.option_type == OptionType::Expand
+            && !(1.0..f64::INFINITY).contains(&self.expansion_factor)
+        {
+            return Err(format!(
+                "Option '{name}': expansion_factor is {}, and an expand scales the project up, so it is 1 or more (2 doubles it)",
+                self.expansion_factor
+            ));
+        }
+        if self.option_type == OptionType::Contract
+            && !(0.0..=1.0).contains(&self.contraction_factor)
+        {
+            return Err(format!(
+                "Option '{name}': contraction_factor is {}, and a contract keeps a share of the project, from 0 to 1 (0.8 keeps 80%)",
+                self.contraction_factor
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// The word a file writes for `kind`
+const fn kind_name(kind: OptionType) -> &'static str {
+    match kind {
+        OptionType::Defer => "defer",
+        OptionType::Expand => "expand",
+        OptionType::Contract => "contract",
+        OptionType::Abandon => "abandon",
     }
 }
 
@@ -241,9 +350,11 @@ pub struct RealOptionsConfig {
     /// the square of the steps)
     #[serde(default = "default_binomial_steps")]
     pub binomial_steps: u16,
-    /// Number of Monte Carlo iterations
-    #[serde(default = "default_mc_iterations")]
-    pub monte_carlo_iterations: usize,
+    /// Refused when written: `method: monte_carlo` is not a simulation yet,
+    /// but a binomial tree of 200 steps, so no number of iterations changes
+    /// it (E-UNUSED-ANALYSIS-KEYS)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monte_carlo_iterations: Option<usize>,
     /// Random seed for reproducibility
     pub seed: Option<u64>,
     /// NPV of investing now without any flexibility. Needed to value options that
@@ -256,10 +367,6 @@ const fn default_binomial_steps() -> u16 {
     100
 }
 
-const fn default_mc_iterations() -> usize {
-    10000
-}
-
 impl RealOptionsConfig {
     /// Create a new configuration
     #[must_use]
@@ -270,7 +377,7 @@ impl RealOptionsConfig {
             underlying,
             options: Vec::new(),
             binomial_steps: 100,
-            monte_carlo_iterations: 10000,
+            monte_carlo_iterations: None,
             seed: None,
             traditional_npv: None,
         }
@@ -321,8 +428,19 @@ impl RealOptionsConfig {
             return Err("Binomial steps must be positive".to_string());
         }
 
-        if self.monte_carlo_iterations == 0 {
-            return Err("Monte Carlo iterations must be positive".to_string());
+        if self.monte_carlo_iterations.is_some() {
+            return Err(MONTE_CARLO_ITERATIONS_REFUSED.to_string());
+        }
+
+        let mut names = std::collections::HashSet::new();
+        for option in &self.options {
+            option.validate()?;
+            if !names.insert(option.name.as_str()) {
+                return Err(format!(
+                    "Two options are named '{}': each option needs a name of its own",
+                    option.name
+                ));
+            }
         }
 
         Ok(())
@@ -399,7 +517,7 @@ mod config_tests {
 
         let abandon = OptionDefinition::abandon("Exit", 200_000.0);
         assert_eq!(abandon.option_type, OptionType::Abandon);
-        assert_exact!(abandon.salvage_value, 200_000.0);
+        assert_exact!(abandon.salvage(), 200_000.0);
     }
 
     #[test]
@@ -434,11 +552,11 @@ mod config_tests {
                 .unwrap_err(),
             "Binomial steps must be positive"
         );
-        let mut no_iterations = config;
-        no_iterations.monte_carlo_iterations = 0;
+        let mut iterations = config;
+        iterations.monte_carlo_iterations = Some(0);
         assert_eq!(
-            no_iterations.validate().unwrap_err(),
-            "Monte Carlo iterations must be positive"
+            iterations.validate().unwrap_err(),
+            MONTE_CARLO_ITERATIONS_REFUSED
         );
     }
 
@@ -448,5 +566,33 @@ mod config_tests {
         assert!((underlying.dividend_yield - 0.02).abs() < f64::EPSILON);
         let config = RealOptionsConfig::new("n", underlying).with_seed(7);
         assert_eq!(config.seed, Some(7));
+    }
+
+    /// E-UNUSED-ANALYSIS-KEYS: `monte_carlo_iterations` was checked and then
+    /// not used (`method: monte_carlo` is a tree of 200 steps), so a file that
+    /// wrote it got nothing for it and no word. It is refused, saying why
+    #[test]
+    fn monte_carlo_iterations_is_refused_as_it_does_nothing() {
+        let yaml = |extra: &str| {
+            format!(
+                "method: monte_carlo\nunderlying: {{current_value: 100, volatility: 0.3, \
+                 risk_free_rate: 0.05, time_horizon: 1}}\noptions: [{{type: abandon, name: a, \
+                 salvage_value: 90}}]\n{extra}"
+            )
+        };
+        let read = |extra: &str| {
+            yaml_serde::from_str::<RealOptionsConfig>(&yaml(extra))
+                .map_err(|e| e.to_string())
+                .and_then(|config| config.validate())
+        };
+        assert_eq!(read(""), Ok(()));
+        for n in [1, 10_000, 100_000_000] {
+            let message = read(&format!("monte_carlo_iterations: {n}\n")).unwrap_err();
+            assert!(
+                message.starts_with("monte_carlo_iterations is not used")
+                    && message.contains("200 steps"),
+                "{message}"
+            );
+        }
     }
 }

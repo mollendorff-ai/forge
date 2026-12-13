@@ -65,9 +65,28 @@ impl BlackScholes {
         crate::core::array_calculator::evaluator::standard_cdf(x)
     }
 
+    /// The forward value of the spot less the strike, both in today's money:
+    /// what a call pays when nothing is uncertain (no time left, or no
+    /// volatility), and less what a put pays
+    fn forward_less_strike(&self) -> f64 {
+        let discount_factor = (-self.rate * self.maturity).exp();
+        let dividend_factor = (-self.dividend_yield * self.maturity).exp();
+        self.spot
+            .mul_add(dividend_factor, -(self.strike * discount_factor))
+    }
+
+    /// No spread of outcomes (a life of 0, or no volatility), where d1 and d2
+    /// are 0 / 0: the option is worth its payoff on the forward
+    fn certain(&self) -> bool {
+        self.volatility * self.maturity.sqrt() <= 0.0
+    }
+
     /// Calculate European call option price
     #[must_use]
     pub fn call_price(&self) -> f64 {
+        if self.certain() {
+            return self.forward_less_strike().max(0.0);
+        }
         let d1 = self.d1();
         let d2 = self.d2();
 
@@ -83,6 +102,9 @@ impl BlackScholes {
     /// Calculate European put option price
     #[must_use]
     pub fn put_price(&self) -> f64 {
+        if self.certain() {
+            return (-self.forward_less_strike()).max(0.0);
+        }
         let d1 = self.d1();
         let d2 = self.d2();
 
