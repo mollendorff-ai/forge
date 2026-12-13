@@ -370,4 +370,45 @@ mod tests {
         assert!(validated.is_ok(), "{}", captured.out);
         assert!(captured.out.contains(said), "{}", captured.out);
     }
+
+    /// The blind cases of item 4 (ADR-090; their figures are held in
+    /// info.rs, mod blind), each with whether the agent expected a warning
+    /// naming `nothing_here`: one under the first argument of IFERROR,
+    /// IFNA, TYPE or an IS function, none for a name LET binds, none for N
+    /// (no IS function), none where no name is unknown
+    #[test]
+    fn the_blind_cases_warn_where_the_agent_expected() {
+        for (formula, warned) in [
+            ("IFERROR(nothing_here, 7)", true),
+            ("IFERROR(nothing_here+1, 7)", true),
+            ("IFNA(nothing_here, 7)", true),
+            ("IFNA(NA(), 7)", false),
+            ("IFNA(1/0, 7)", false),
+            ("IFERROR(1/0, 7)", false),
+            ("IFERROR(inputs.price, 7)", false),
+            ("ISNUMBER(nothing_here)", true),
+            ("ISTEXT(nothing_here)", true),
+            ("ISLOGICAL(nothing_here)", true),
+            ("ISBLANK(nothing_here)", true),
+            ("ISERROR(nothing_here)", true),
+            ("ISNA(nothing_here)", true),
+            ("TYPE(nothing_here)", true),
+            ("N(nothing_here)", false),
+            ("LET(nothing_here, 3, IFERROR(nothing_here, 7))", false),
+            ("LET(nothing_here, 3, ISNUMBER(nothing_here))", false),
+        ] {
+            let text = format!(
+                "_forge_version: \"5.4.0\"\ninputs:\n  price: 10\nout:\n  x: {{formula: '={formula}'}}\n"
+            );
+            let model =
+                crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+                    .unwrap_or_default();
+            let found = warnings(&model);
+            assert_eq!(found.len(), usize::from(warned), "{formula}: {found:?}");
+            assert!(
+                found.iter().all(|w| w.contains("'nothing_here'")),
+                "{formula}"
+            );
+        }
+    }
 }

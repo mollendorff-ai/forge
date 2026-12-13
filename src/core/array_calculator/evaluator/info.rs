@@ -1000,4 +1000,181 @@ mod tests {
             }
         }
     }
+
+    /// Blind cases (ADR-090), written by a fresh agent of another model from
+    /// the four items and Excel's pages alone, each with its source as it
+    /// wrote it, on its model ([`MODEL`](blind::MODEL)): inputs.price 10,
+    /// inputs.calc a formula giving 20, inputs.when a date, and a table g of
+    /// numbers, texts, a column with an empty cell, dates and a formula
+    /// column. `#NAME?` is Forge's refusal of a name that names nothing
+    /// (Unknown variable), `#DIV/0!` its "Division by zero".
+    mod blind {
+        use crate::types::ScalarKind;
+
+        const MODEL: &str = "_forge_version: \"5.4.0\"\ninputs:\n  price: 10\n  calc: {formula: \"=inputs.price * 2\"}\n  when: 2024-01-15\ng:\n  b: [1, 2, 0]\n  t: [a, \"\", \"5\"]\n  e: [1, null, 3]\n  d: [2024-01-15, 2024-02-01, 2023-12-31]\n  k: \"=b * 1\"\n";
+
+        /// What `formula` gives as out.x on the model: a number, TRUE or
+        /// FALSE, or the error's message
+        pub(super) fn answer(formula: &str) -> String {
+            let text = format!("{MODEL}out:\n  x: {{formula: '={formula}'}}\n");
+            let model =
+                crate::parser::parse_model_text("m.yaml", &text, &std::collections::HashMap::new())
+                    .unwrap_or_default();
+            match crate::core::array_calculator::ArrayCalculator::new(model).calculate_all() {
+                Err(e) => e.to_string(),
+                Ok(result) => {
+                    let x = &result.scalars["out.x"];
+                    let value = x.value.unwrap_or(f64::NAN);
+                    match x.kind {
+                        ScalarKind::Logical if value == 0.0 => "FALSE".to_string(),
+                        ScalarKind::Logical => "TRUE".to_string(),
+                        _ => value.to_string(),
+                    }
+                },
+            }
+        }
+
+        /// Whether Forge's answer is the case's figure: an error when the
+        /// message holds its code (Unknown variable for #NAME?)
+        pub(super) fn agrees(got: &str, expected: &str) -> bool {
+            match expected {
+                "#NAME?" => got.contains("Unknown variable"),
+                "#DIV/0!" => got.contains("Division by zero"),
+                code if code.starts_with('#') => got.contains(code),
+                _ => got == expected,
+            }
+        }
+
+        pub(super) const CASES: &[(&str, &str, &str)] = &[
+            // ---- Item 1: IS functions and N over arrays ----
+            ("SUMPRODUCT(--ISNUMBER({1,\"a\",3}))", "2", "1+0+1"),
+            ("SUMPRODUCT(--ISNUMBER({1,2}))", "2", "1+1"),
+            ("INDEX(ISNUMBER({1,\"a\"}),1,1)", "TRUE", "element 1 is a number"),
+            ("INDEX(ISNUMBER({1,\"a\"}),1,2)", "FALSE", "element 2 is text"),
+            ("SUMPRODUCT(--ISNUMBER({5}))", "1", "array of one item"),
+            ("SUMPRODUCT(--ISNUMBER({TRUE,FALSE}))", "0", "Excel ISNUMBER: logicals are not numbers"),
+            ("SUMPRODUCT(--ISTEXT({1,\"a\",\"b\"}))", "2", "0+1+1"),
+            ("SUMPRODUCT(--ISTEXT({\"\"}))", "1", "empty text is text"),
+            ("INDEX(ISTEXT({\"a\";1}),1)", "TRUE", "first element is text"),
+            ("INDEX(ISTEXT({\"a\";1}),2)", "FALSE", "second element is a number"),
+            ("SUMPRODUCT(--ISLOGICAL({TRUE,1,FALSE,\"x\"}))", "2", "1+0+1+0"),
+            ("SUMPRODUCT(--ISBLANK({1,2}))", "0", "array-constant items are never blank"),
+            ("SUMPRODUCT(--ISNUMBER(g.b))", "3", "1,2,0 are all numbers"),
+            ("SUMPRODUCT(--ISNUMBER(g.t))", "0", "texts are not numbers, even \"5\""),
+            ("SUMPRODUCT(--ISTEXT(g.t))", "3", "\"a\", \"\" and \"5\" are text"),
+            ("SUMPRODUCT(--ISBLANK(g.e))", "1", "one empty cell"),
+            ("SUMPRODUCT(--ISNUMBER(g.e))", "2", "empty cell is not a number: 1,3"),
+            ("SUMPRODUCT(--ISBLANK(g.t))", "0", "empty text is not blank"),
+            ("INDEX(ISNUMBER(g.t),3)", "FALSE", "\"5\" is text"),
+            ("SUM(N({1,2}))", "3", "Excel N page: 1+2"),
+            ("SUM(N({-1,-2}))", "-3", "negatives pass through"),
+            ("SUM(N({0}))", "0", "zero"),
+            ("INDEX(N({1,2}),1,2)", "2", "element 2"),
+            ("ROWS(N({1;2;3}))", "3", "shape kept: 3 rows"),
+            ("SUM(N({1,TRUE,\"a\"}))", "2", "N: TRUE is 1, text is 0: 1+1+0"),
+            ("SUM(N(g.b))", "3", "1+2+0"),
+            ("SUM(N(g.t))", "0", "Excel N page: text gives 0, even \"5\""),
+            ("SUM(N(g.e))", "4", "1+0+3, empty cell is 0"),
+            ("TYPE({1,2})", "64", "Excel TYPE page: array is 64"),
+            ("TYPE(g.b)", "64", "a range is read whole: 64"),
+            ("TYPE({1})", "64", "array of one item is still an array"),
+            ("TYPE(5)", "1", "Excel TYPE page: number 1"),
+            ("TYPE(\"a\")", "2", "Excel TYPE page: text 2"),
+            ("TYPE(TRUE)", "4", "Excel TYPE page: logical 4"),
+            ("TYPE(1/0)", "16", "Excel TYPE page: error 16"),
+            ("ISNUMBER(\"5\")", "FALSE", "numeric text is text"),
+            ("ISNUMBER(inputs.price)", "TRUE", "constant 10"),
+            ("ISNUMBER(TRUE)", "FALSE", "logical is not a number"),
+            ("ISLOGICAL(TRUE)", "TRUE", "Excel ISLOGICAL"),
+            ("ISLOGICAL(1)", "FALSE", "Excel ISLOGICAL"),
+            ("ISTEXT(\"\")", "TRUE", "empty text is text"),
+            ("ISBLANK(\"\")", "FALSE", "empty text is not blank"),
+            ("ISBLANK(inputs.price)", "FALSE", "holds 10"),
+            ("N(TRUE)", "1", "Excel N page: TRUE is 1"),
+            ("N(FALSE)", "0", "Excel N page: FALSE is 0"),
+            ("N(\"a\")", "0", "Excel N page: text is 0"),
+            ("N(-3)", "-3", "number passes through"),
+            ("N(inputs.calc)", "20", "10*2"),
+            ("N(inputs.price)", "10", "constant"),
+            // ---- Item 2: N of a date ----
+            ("N(DATE(2024,1,15))", "45306", "serial: 2024-01-01 is 45292, plus 14"),
+            ("N(inputs.when)", "45306", "same date, held as a date"),
+            ("N(DATE(2023,12,31))", "45291", "45292 minus 1"),
+            ("N(DATE(1900,1,1))", "1", "Excel serial 1"),
+            ("N(DATE(1900,3,1))", "61", "Excel serial of 1900-03-01 (after Excel's fictitious Feb 29)"),
+            ("SUM(N(g.d))", "135920", "45306+45323+45291"),
+            ("INDEX(N(g.d),2)", "45323", "2024-02-01 = 45292+31"),
+            ("N(inputs.when)-N(DATE(2024,1,1))", "14", "45306-45292"),
+            ("N(\"2024-01-15\")", "0", "Excel N page: text gives 0"),
+            ("ISNUMBER(inputs.when)", "TRUE", "a date is a number in Excel (see doubts)"),
+            ("ISTEXT(inputs.when)", "FALSE", "a date is a number in Excel (see doubts)"),
+            // ---- Item 3: ISFORMULA through LET ----
+            ("LET(x, IF(RAND()<2, inputs.calc, inputs.price), ISFORMULA(x))", "TRUE", "condition always true, so x is inputs.calc, a formula cell"),
+            ("LET(x, IF(RAND()>2, inputs.calc, inputs.price), ISFORMULA(x))", "FALSE", "condition always false, so x is inputs.price, a constant cell"),
+            ("LET(x, CHOOSE(2-(RAND()<2), inputs.calc, inputs.price), ISFORMULA(x))", "TRUE", "index is always 1, so x is inputs.calc"),
+            ("LET(x, CHOOSE(1+(RAND()>2), inputs.calc, inputs.price), ISFORMULA(x))", "TRUE", "index is always 1, so x is inputs.calc"),
+            ("LET(x, CHOOSE(1+(RAND()<2), inputs.calc, inputs.price), ISFORMULA(x))", "FALSE", "index is always 2, so x is inputs.price"),
+            ("LET(x, inputs.calc, ISFORMULA(x))", "TRUE", "a name bound to a reference to a formula cell"),
+            ("LET(x, inputs.price, ISFORMULA(x))", "FALSE", "a name bound to a reference to a constant cell"),
+            ("LET(x, 5, ISFORMULA(x))", "#VALUE!", "Excel ISFORMULA page: not a reference is #VALUE!"),
+            ("LET(x, 1+1, ISFORMULA(x))", "#VALUE!", "a computed value is not a reference"),
+            ("ISFORMULA(inputs.calc)", "TRUE", "formula cell"),
+            ("ISFORMULA(inputs.price)", "FALSE", "constant cell"),
+            ("ISFORMULA(INDEX(g.k,1))", "TRUE", "INDEX returns a reference to a formula cell"),
+            ("ISFORMULA(INDEX(g.b,1))", "FALSE", "INDEX returns a reference to a constant cell"),
+            ("ISFORMULA(5)", "#VALUE!", "Excel ISFORMULA page"),
+            // ---- Item 4: a name that names nothing (#NAME?) ----
+            ("IFERROR(nothing_here, 7)", "7", "IFERROR catches #NAME?; warning expected"),
+            ("IFERROR(nothing_here+1, 7)", "7", "#NAME? propagates, then IFERROR; warning expected"),
+            ("IFNA(nothing_here, 7)", "#NAME?", "IFNA catches only #N/A; warning expected"),
+            ("IFNA(NA(), 7)", "7", "Excel IFNA page; no warning"),
+            ("IFNA(1/0, 7)", "#DIV/0!", "Excel IFNA page: only #N/A; no warning"),
+            ("IFERROR(1/0, 7)", "7", "Excel IFERROR page; no warning"),
+            ("IFERROR(inputs.price, 7)", "10", "no error; no warning"),
+            ("ISNUMBER(nothing_here)", "FALSE", "IS functions return FALSE on errors; warning expected"),
+            ("ISTEXT(nothing_here)", "FALSE", "IS functions return FALSE on errors; warning expected"),
+            ("ISLOGICAL(nothing_here)", "FALSE", "IS functions return FALSE on errors; warning expected"),
+            ("ISBLANK(nothing_here)", "FALSE", "IS functions return FALSE on errors; warning expected"),
+            ("ISERROR(nothing_here)", "TRUE", "#NAME? is an error; warning expected"),
+            ("ISNA(nothing_here)", "FALSE", "#NAME? is not #N/A; warning expected"),
+            ("TYPE(nothing_here)", "16", "Excel TYPE page: error is 16; warning expected"),
+            ("N(nothing_here)", "#NAME?", "N does not catch errors; warning expected only if N counts as an IS function (see doubts)"),
+            ("LET(nothing_here, 3, IFERROR(nothing_here, 7))", "3", "LET binds the name; no warning"),
+            ("LET(nothing_here, 3, ISNUMBER(nothing_here))", "TRUE", "LET binds the name; no warning"),
+        ];
+
+        /// The cases Forge does not answer as written, each a question for
+        /// the coordinator: kept as written, and checked to differ still, so
+        /// the change that answers them must move them to the cases that hold
+        const HELD: &[&str] = &[
+            // E-ROW-AND-COLUMN-SHAPE: a row that is worked out is read as one
+            // column, so its second column is refused (#REF!, with a message)
+            "INDEX(ISNUMBER({1,\"a\"}),1,2)",
+            "INDEX(N({1,2}),1,2)",
+            // ADR-054: Excel's day numbers start at 1900-03-01 (61); Forge
+            // has no 1900-02-29, so 1900-01-01 is its day 2
+            "N(DATE(1900,1,1))",
+            // E-DATE-TYPE-AND-ISNUMBER: the maintainer's Excel decides
+            "ISNUMBER(inputs.when)",
+            "ISTEXT(inputs.when)",
+            // A question: Forge answers FALSE for a value that is no
+            // reference, the agent read Excel's page as #VALUE!
+            "ISFORMULA(5)",
+        ];
+
+        #[test]
+        fn the_blind_cases_hold() {
+            let mut failed = Vec::new();
+            for (formula, expected, source) in CASES {
+                let got = answer(formula);
+                let held = HELD.contains(formula);
+                if agrees(&got, expected) == held {
+                    failed.push(format!(
+                        "{formula}: {got}, blind {expected} ({source}), held {held}"
+                    ));
+                }
+            }
+            assert_eq!(failed, Vec::<String>::new());
+        }
+    }
 }
