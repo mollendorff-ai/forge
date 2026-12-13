@@ -129,22 +129,53 @@ ROUND_CLOSEST = [
     (60, "=XMATCH(1,FILTER({1,2},{FALSE,FALSE}),-1)", "#CALC!", "#N/A", "blind_cases_awaiting_excel, case 42"),
     (61, "=XMATCH(2,{3,3},1,-1)", None, "2", "xmatch_logical_3 of statistics_finance_batch.yaml (LibreOffice gives 1)"),
 ]
+# Round of AU-EXCEL-INPUT-SWEEP (2026-12-13), asked about 10.0.0-rc.50: (row,
+# formula, Excel's answer, None until the maintainer answers, Forge's, what asks
+# it). Rows 62 and 64 to 67 are where LibreOffice and Gnumeric disagree with
+# each other or cannot judge; the others confirm the figure a finding rests
+# on, from Excel's pages: text where a number is taken is #VALUE! (63, 68),
+# an empty cell is 0 to HOUR and FALSE to NORM.DIST (69, 70, on F4, empty),
+# DDB and VDB take only positive arguments (71, 72), XIRR has no root with a
+# date of 0 (73), COUNTIF takes a range (74), a row is not a column (75).
+# Rows 76 to 78 are cases where the engines split and no page settles it.
+ROUND_INPUTS = [
+    (62, '=NPV(0.1,"5",25)', None, "25.2066", "typed numeric text: counted (Forge) or left out (NPV's page, Gnumeric)?"),
+    (63, '=ROUND(2.345,"x")', None, "2", "E-TEXT-ARGUMENT-READ-AS-ZERO"),
+    (64, '=TEXT(1234.5,"x")', None, "refused", "known.py text-format-asked"),
+    (65, '=TEXT(1234.5,"3")', None, "refused", "known.py text-format-asked"),
+    (66, "=TEXT(1234.5,TRUE)", None, "refused", "known.py text-format-asked"),
+    (67, "=FORECAST.LINEAR(4,{4,1,9,2,7},{3;5;2;8;6})", None, "5.21053", "known.py forecast-row-against-column"),
+    (68, '=PMT(0.05,12,1000,100,"TRUE")', None, "-119.108", "E-TEXT-ARGUMENT-READ-AS-ZERO"),
+    (69, "=HOUR($F$4)", None, "refused", "E-EMPTY-CELL-TIME-AND-FLAG"),
+    (70, "=NORM.DIST(1.5,1,2,$F$4)", None, "refused", "E-EMPTY-CELL-TIME-AND-FLAG"),
+    (71, "=DDB(10000,1000,5,2,0)", None, "0", "E-DDB-VDB-NOT-POSITIVE"),
+    (72, "=VDB(10000,1000,5,1,3,0,FALSE)", None, "3600", "E-DDB-VDB-NOT-POSITIVE"),
+    (73, "=XIRR({-100,30,40,50,20},{45306,0,45473,45536,45672})", None, "2.58E+16", "E-XIRR-DATE-OF-ZERO"),
+    (74, '=COUNTIF({4,1,9,2,7},">3")', None, "refused", "known.py criteria-range-not-a-reference"),
+    (75, "=SUMPRODUCT({4,1,9,2,7},{3;5;2;8;6})", None, "93", "E-ROW-AND-COLUMN-SHAPE"),
+    (76, "=XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})", None, "-59.7", "a logical value among XNPV's values: read as 1 (Forge, LibreOffice), or #NUM! as text is (row 50)?"),
+    (77, "=DAYS(45651.75,45366)", None, "285", "a time of day in DAYS: cut (Forge, Gnumeric) or kept (LibreOffice, 285.75)?"),
+    (78, "=SMALL({4,1,9,2,7},2.7)", None, "2", "a fractional k: cut (Forge, LibreOffice, 2) or rounded up (Gnumeric, 4)?"),
+]
 # What F3:F6 hold for the rows that read them
 CELLS_F3_F6 = [1, None, 3, None]
 ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROUND_LOGICAL,
-          "financial": ROUND_FINANCIAL, "closest": ROUND_CLOSEST}
+          "financial": ROUND_FINANCIAL, "closest": ROUND_CLOSEST, "inputs": ROUND_INPUTS}
 
 PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws.",
-          "XOR": "_xlfn.", "IFS": "_xlfn.", "SWITCH": "_xlfn.", "LET": "_xlfn.", "ISFORMULA": "_xlfn."}
-# Rows Forge cannot read as written (the sheet's own cells): refs.py judges
-# the same question on Forge's names.
-ELSEWHERE = {28: "refs.py o_height_negative", 29: "refs.py o_width_negative"}
+          "XOR": "_xlfn.", "IFS": "_xlfn.", "SWITCH": "_xlfn.", "LET": "_xlfn.", "ISFORMULA": "_xlfn.",
+          "FORECAST\\.LINEAR": "_xlfn."}
+# Rows Forge cannot read as written (the sheet's own cells): refs.py and
+# excelin.py judge the same question on Forge's names.
+ELSEWHERE = {28: "refs.py o_height_negative", 29: "refs.py o_width_negative", 69: "excelin.py hour_*",
+             70: "excelin.py norm_dist_*"}
 
 
 def excel_formula(formula):
     """The formula as a workbook stores it: the newer functions with their prefixes."""
     names = "|".join(PREFIX)
-    return re.sub(r"(?<![\w.])(" + names + r")\(", lambda m: PREFIX[m.group(1)] + m.group(1) + "(", formula)
+    key = {k.replace("\\", ""): v for k, v in PREFIX.items()}
+    return re.sub(r"(?<![\w.])(" + names + r")\(", lambda m: key[m.group(1)] + m.group(1) + "(", formula)
 
 
 def write(path, cases):
@@ -226,7 +257,7 @@ def main():
             if not agrees(got, excel, formula):
                 differ += 1
                 print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}")
-    print(f"== {asked} answered cases; {differ} where Forge is not Excel; rows {', '.join(map(str, ELSEWHERE))} judged in refs.py")
+    print(f"== {asked} answered cases; {differ} where Forge is not Excel; rows {', '.join(map(str, ELSEWHERE))} judged in refs.py and excelin.py")
     for name, cases in ROUNDS.items():
         waiting = [row for row, _, excel, _, _ in cases if excel is None]
         if waiting:
