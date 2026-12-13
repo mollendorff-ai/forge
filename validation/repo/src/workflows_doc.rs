@@ -98,6 +98,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_mutant_shards_run_on_a_pull_request_whenever_the_plan_found_a_mutant() {
+        // With no if:, the implicit success() reads every job up the chain,
+        // and queue-mutants (skipped on a pull request) skipped the shards:
+        // Mutants on the diff then failed every pull request with a mutant
+        let ci = read(".github/workflows/ci.yml");
+        let shard = ci
+            .split("\n  mutants-shard:\n")
+            .nth(1)
+            .and_then(|rest| rest.split("\n    steps:").next())
+            .unwrap_or_default();
+        let condition = shard
+            .lines()
+            .find(|line| line.starts_with("    if:"))
+            .unwrap_or_default();
+        for part in [
+            "!cancelled()",
+            "needs.mutants-plan.result == 'success'",
+            "needs.mutants-plan.outputs.count != '0'",
+        ] {
+            assert!(
+                condition.contains(part),
+                "the shard job's if: has {part}: {condition}"
+            );
+        }
+        assert!(
+            !condition.contains("queue-mutants"),
+            "the shards do not wait on the queue's decision, the plan does"
+        );
+    }
+
     /// The actions `text` of the workflow `path` uses without pinning them to
     /// a commit
     fn unpinned_actions(path: &str, text: &str) -> Vec<String> {
