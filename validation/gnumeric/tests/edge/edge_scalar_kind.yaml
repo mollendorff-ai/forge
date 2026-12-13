@@ -1,0 +1,64 @@
+# A scalar whose formula gives TRUE, FALSE or text that spells a number keeps
+# it (Forge ADR-060's addendum of 2026-12-13; E-SCALAR-KEEPS-ITS-LOGICAL-VALUE
+# and E-SCALAR-LOGICAL-CRITERION), as a cell of Excel does.
+#
+# forge export writes outputs.hit as =inputs.sales>100 and outputs.code as
+# ="5", and Gnumeric recalculates each formula that reads them. Excel's rules
+# give each figure: a comparison gives a logical value and TRUE = TRUE is
+# TRUE; ="5" is the text "5"; ISLOGICAL and ISTEXT of such cells are TRUE;
+# the SUM and COUNT pages: in a reference, logical values and text are
+# ignored, so SUM(hit, 10) is 10 and COUNT(hit) is 0; arithmetic reads TRUE as
+# 1 and "5" as 5, so hit + code is 6. COUNTIF's page: a criterion meets the
+# cells equal to it, and TRUE equals only TRUE: of b2 [TRUE, 1, FALSE, 0,
+# TRUE] two cells, whose v are 1 and 16.
+
+_forge_version: "5.4.0"
+
+# The scalars are in an included file, which the runner carries into each
+# case's model and forge export writes on a sheet of its own
+_includes:
+  - file: includes/flags.yaml
+    as: flags
+
+t:
+  n: [1, 2, 3, 4, 5]
+  v: [1, 2, 4, 8, 16]
+  b2: "=CHOOSE(n, TRUE, 1, FALSE, 0, TRUE)"
+
+assumptions:
+  test_scalar_logical_equals_true:
+    value: null
+    formula: "=IF(@flags.outputs.hit = TRUE, 1, 0)"
+    expected: 1
+  test_scalar_text_equals_its_text:
+    value: null
+    formula: '=IF(@flags.outputs.code = "5", 1, 0)'
+    expected: 1
+  test_scalar_logical_left_out_of_sum:
+    value: null
+    formula: "=SUM(@flags.outputs.hit, 10)"
+    expected: 10
+  test_scalar_logical_not_counted:
+    value: null
+    formula: "=COUNT(@flags.outputs.hit)"
+    expected: 0
+  test_scalar_logical_is_logical:
+    value: null
+    formula: "=IF(ISLOGICAL(@flags.outputs.hit), 1, 0)"
+    expected: 1
+  test_scalar_text_is_text:
+    value: null
+    formula: "=IF(ISTEXT(@flags.outputs.code), 1, 0)"
+    expected: 1
+  test_scalar_logical_and_text_in_arithmetic:
+    value: null
+    formula: "=@flags.outputs.hit + @flags.outputs.code"
+    expected: 6
+  test_scalar_true_as_a_criterion:
+    value: null
+    formula: "=COUNTIF(t.b2, @flags.outputs.want)"
+    expected: 2
+  test_scalar_true_as_a_sumif_criterion:
+    value: null
+    formula: "=SUMIF(t.b2, @flags.outputs.want, t.v)"
+    expected: 17

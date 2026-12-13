@@ -99,6 +99,13 @@ backlog:
     how: "Run the sweep on main after the merge; remove the two rules, or narrow them to what an engine (LibreOffice, which has no logical type) gets wrong; record Forge's new answers in excel_asked.py"
     acceptance: "operators.py names neither item, and its run on main shows no difference that either held"
     model: "Sonnet 5.5, low"
+  - id: AU-LOGICAL-TYPED-TEXT-BUILT
+    title: "validation/sweep's rule logical-typed-text and excel_asked.py rows 32 to 43 follow E-LOGICAL-TYPED-TEXT, built"
+    kind: "A sweep that holds cases for an item that is done"
+    why: "Filed 2026-12-13 by the engine lane. E-LOGICAL-TYPED-TEXT is built: text as a condition is TRUE or FALSE only when it is \"TRUE\" or \"FALSE\"; other text is #VALUE! in IF, IFS and NOT and left out by AND, OR and XOR. Its acceptance asks that generate.py's known rule logical-typed-text match only what the engines get wrong (LibreOffice refuses all text) or go, and that excel_asked.py rows 32 to 43 agree with Forge"
+    how: "Run the sweep on main after the merge; narrow or remove the rule; record Forge's answers in excel_asked.py"
+    acceptance: "The sweep's run on main shows no difference the rule held; excel_asked.py rows 32 to 43 give Forge's answer as Excel's"
+    model: "Sonnet 5.5, low"
 done:
   - id: AU-MAP-OTHER-ANALYSES
     title: "forge real-options, bootstrap, tornado and sensitivity at their edges"

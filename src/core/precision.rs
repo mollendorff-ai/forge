@@ -161,8 +161,11 @@ pub fn to_15_digits(value: f64) -> f64 {
 /// Returns `f64`'s parse error when `text` is no number. A word is none:
 /// Rust reads `NaN`, `inf` and `infinity` as numbers, and Excel reads no
 /// word as one (its VALUE page: #VALUE! for text that is not a number,
-/// E-RANGE-NAN-TEXT). The `E` of an exponent is not a word.
+/// E-RANGE-NAN-TEXT). The `E` of an exponent is not a word. Spaces around
+/// the number are not part of it, as in Excel's VALUE page, Gnumeric and
+/// `LibreOffice` (`" 5"` is 5, E-PADDED-NUMERIC-TEXT).
 pub fn read_typed(text: &str) -> Result<f64, std::num::ParseFloatError> {
+    let text = text.trim_matches(' ');
     if text
         .bytes()
         .any(|b| b.is_ascii_alphabetic() && !matches!(b, b'e' | b'E'))

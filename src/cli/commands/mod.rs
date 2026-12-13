@@ -265,9 +265,13 @@ pub(super) fn calculated(
     // Build scalar map, in the model's order
     let mut scalars = indexmap::IndexMap::new();
     let mut dates = std::collections::BTreeSet::new();
+    let mut kinds = std::collections::BTreeMap::new();
     let mut formatted = std::collections::BTreeMap::new();
     for (name, var) in &result.scalars {
         scalars.insert(name.clone(), var.value.map(to_15_digits));
+        if var.kind != crate::types::ScalarKind::Number {
+            kinds.insert(name.clone(), var.kind.clone());
+        }
         if let Some(text) = var.formatted() {
             formatted.insert(name.clone(), text);
         }
@@ -287,6 +291,7 @@ pub(super) fn calculated(
         tables,
         scalars,
         dates,
+        kinds,
         formatted,
         unit_warnings,
         file_updated: values_updated > 0,
@@ -722,6 +727,29 @@ mod calculate_tests {
             std::fs::write(file.path(), fixed).unwrap();
             assert!(calculate_core(file.path(), true, None).is_ok(), "{shown}");
         }
+    }
+
+    /// A scalar whose formula gives TRUE or text keeps it (ADR-060's
+    /// addendum): `forge calculate` prints TRUE and its JSON is `true`, as
+    /// Excel shows the cell, and the file keeps 1 (the schema has no logical
+    /// value). The text `"5"` prints as 5 and is the string "5" in JSON
+    #[test]
+    fn a_logical_or_text_scalar_prints_and_goes_out_as_it_is() {
+        let mut file = tempfile::NamedTempFile::with_suffix(".yaml").unwrap();
+        write!(
+            file,
+            "_forge_version: \"5.4.0\"\ns:\n  hit: {{formula: \"=2 > 1\"}}\n  code: {{formula: '=\"5\"'}}\n"
+        )
+        .unwrap();
+        let result = calculate_core(file.path(), false, None).unwrap();
+        let ((), printed) = capture(|c| print_scalar_results(c, &result));
+        assert!(printed.out.contains("s.hit = TRUE"), "{printed:?}");
+        assert!(printed.out.contains("s.code = 5"), "{printed:?}");
+        let json = serde_json::to_value(&result).unwrap();
+        assert_eq!(json["scalars"]["s.hit"], serde_json::json!(true));
+        assert_eq!(json["scalars"]["s.code"], serde_json::json!("5"));
+        let written = std::fs::read_to_string(file.path()).unwrap();
+        assert!(written.contains("value: 1"), "{written}");
     }
 
     #[test]

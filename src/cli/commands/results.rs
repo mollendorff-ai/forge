@@ -113,6 +113,10 @@ pub struct CalculationResult {
     pub scalars: IndexMap<String, Option<f64>>,
     /// The scalars whose value is a date
     pub dates: std::collections::BTreeSet<String>,
+    /// The scalars whose value is TRUE or FALSE, or text that spells a
+    /// number, held in `scalars` as 1 or 0 or as that number (ADR-060's
+    /// addendum of 2026-12-13)
+    pub kinds: BTreeMap<String, crate::types::ScalarKind>,
     /// Each scalar with a `format:`, as that format shows it (ADR-061)
     pub formatted: BTreeMap<String, String>,
     pub unit_warnings: Vec<String>,
@@ -145,19 +149,24 @@ pub struct ModelRead {
 
 impl CalculationResult {
     /// A scalar's value as the model shows it: the date's text for a date,
-    /// else the number.
+    /// TRUE or FALSE for a logical value, the text for text, else the number.
     #[must_use]
     pub fn shown(&self, name: &str) -> Option<String> {
+        use crate::types::ScalarKind;
         let value = self.scalars.get(name).copied().flatten()?;
-        Some(if self.dates.contains(name) {
-            crate::core::array_calculator::evaluator::serial_date_text(value)
-        } else {
-            value.to_string()
+        Some(match self.kinds.get(name) {
+            Some(ScalarKind::Logical) => if value == 0.0 { "FALSE" } else { "TRUE" }.to_string(),
+            Some(ScalarKind::Text(text)) => text.clone(),
+            _ if self.dates.contains(name) => {
+                crate::core::array_calculator::evaluator::serial_date_text(value)
+            },
+            _ => value.to_string(),
         })
     }
 }
 
-/// [`CalculationResult`] as JSON: each scalar a number, a date's text or null.
+/// [`CalculationResult`] as JSON: each scalar a number, a date's text, `true`
+/// or `false`, a text or null.
 #[derive(Serialize, Deserialize)]
 struct CalculationWire {
     tables: BTreeMap<String, TableSummary>,
@@ -181,12 +190,18 @@ impl From<CalculationResult> for CalculationWire {
             .scalars
             .iter()
             .map(|(name, value)| {
-                let json = match value {
-                    Some(n) if r.dates.contains(name) => serde_json::Value::String(
+                let json = match (value, r.kinds.get(name)) {
+                    (Some(n), Some(crate::types::ScalarKind::Logical)) => {
+                        serde_json::Value::Bool(*n != 0.0)
+                    },
+                    (Some(_), Some(crate::types::ScalarKind::Text(text))) => {
+                        serde_json::Value::String(text.clone())
+                    },
+                    (Some(n), _) if r.dates.contains(name) => serde_json::Value::String(
                         crate::core::array_calculator::evaluator::serial_date_text(*n),
                     ),
-                    Some(n) => serde_json::json!(n),
-                    None => serde_json::Value::Null,
+                    (Some(n), _) => serde_json::json!(n),
+                    (None, _) => serde_json::Value::Null,
                 };
                 (name.clone(), json)
             })
@@ -208,6 +223,7 @@ impl From<CalculationResult> for CalculationWire {
 impl From<CalculationWire> for CalculationResult {
     fn from(w: CalculationWire) -> Self {
         let mut dates = std::collections::BTreeSet::new();
+        let mut kinds = BTreeMap::new();
         let scalars = w
             .scalars
             .into_iter()
@@ -218,8 +234,26 @@ impl From<CalculationWire> for CalculationResult {
                             crate::core::array_calculator::evaluator::excel_date_serial(text);
                         if serial.is_some() {
                             dates.insert(name.clone());
+                            serial
+                        } else {
+                            // Text that reads as a number is held as that
+                            // number, as the calculation holds it (Held::of)
+                            let number =
+                                crate::core::array_calculator::evaluator::Value::Text(text.clone())
+                                    .as_number()
+                                    .filter(|n| n.is_finite());
+                            if number.is_some() {
+                                kinds.insert(
+                                    name.clone(),
+                                    crate::types::ScalarKind::Text(text.clone()),
+                                );
+                            }
+                            number
                         }
-                        serial
+                    },
+                    serde_json::Value::Bool(b) => {
+                        kinds.insert(name.clone(), crate::types::ScalarKind::Logical);
+                        Some(f64::from(u8::from(*b)))
                     },
                     other => other.as_f64(),
                 };
@@ -230,6 +264,7 @@ impl From<CalculationWire> for CalculationResult {
             tables: w.tables.into_iter().collect(),
             scalars,
             dates,
+            kinds,
             formatted: w.formatted,
             unit_warnings: w.unit_warnings,
             file_updated: w.file_updated,
@@ -505,7 +540,9 @@ mod tests {
 
     const WIRE: &str = r#"{
   "tables": {},
-  "scalars": {"s.due": "2026-01-31", "s.n": 4.5, "s.empty": null, "s.text": "words"},
+  "scalars": {"s.due": "2026-01-31", "s.n": 4.5, "s.empty": null, "s.text": "words",
+    "s.hit": true, "s.miss": false, "s.code": "05", "s.loose": "2026-1-31",
+    "s.padded": " 5", "s.huge": "1e999"},
   "unit_warnings": [],
   "file_updated": false,
   "dry_run": true
@@ -528,6 +565,21 @@ mod tests {
         assert_eq!(result.shown("s.n"), Some("4.5".to_string()));
         assert_eq!(result.shown("s.empty"), None);
         assert_eq!(result.shown("s.missing"), None);
+        // A logical value is 1 or 0 and shows as TRUE or FALSE, and text
+        // that spells a number is that number and shows as its text
+        assert_eq!(result.scalars["s.hit"], Some(1.0));
+        assert_eq!(result.scalars["s.miss"], Some(0.0));
+        assert_eq!(result.scalars["s.code"], Some(5.0));
+        assert_eq!(result.shown("s.hit").as_deref(), Some("TRUE"));
+        assert_eq!(result.shown("s.miss").as_deref(), Some("FALSE"));
+        assert_eq!(result.shown("s.code").as_deref(), Some("05"));
+        // As the calculation holds them: a loosely written date is text read
+        // as its day number, spaces around a number are no part of it, and
+        // text past the largest number is none
+        assert_eq!(result.scalars["s.loose"], Some(46053.0));
+        assert_eq!(result.shown("s.loose").as_deref(), Some("2026-1-31"));
+        assert_eq!(result.scalars["s.padded"], Some(5.0));
+        assert_eq!(result.scalars["s.huge"], None);
     }
 
     /// And back to JSON: a date as its text, a number as a number, a gap as null.
@@ -542,6 +594,12 @@ mod tests {
                 "s.n": 4.5,
                 "s.empty": null,
                 "s.text": null,
+                "s.hit": true,
+                "s.miss": false,
+                "s.code": "05",
+                "s.loose": "2026-1-31",
+                "s.padded": " 5",
+                "s.huge": null,
             })
         );
     }

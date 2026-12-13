@@ -7,6 +7,44 @@ use crate::core::array_calculator::evaluator::{
     evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
 };
 
+/// Text as Excel reads it as a condition: TRUE or FALSE (in any case) is
+/// that value, and a date its day number, which is TRUE (ADR-054); any other
+/// text is no logical value (E-LOGICAL-TYPED-TEXT)
+pub(super) fn text_condition(text: &str) -> Option<bool> {
+    match text.to_uppercase().as_str() {
+        "TRUE" => Some(true),
+        "FALSE" => Some(false),
+        // A date's day number is 61 or more, never 0: TRUE
+        _ => crate::core::array_calculator::evaluator::excel_date_serial(text).map(|_| true),
+    }
+}
+
+/// A value read as one condition of IF, IFS or NOT: a number is TRUE unless
+/// it is 0, an empty cell is FALSE, and text is read by [`text_condition`];
+/// other text is #VALUE!, as in Excel (`IF("x", 1, 2)`, `IF("1", 1, 2)`)
+pub(super) fn condition(name: &str, value: &Value) -> Result<bool, EvalError> {
+    match value {
+        Value::Text(text) => text_condition(text).ok_or_else(|| {
+            EvalError::new(format!(
+                "#VALUE!: {name}'s condition is the text \"{text}\", which is neither TRUE nor FALSE"
+            ))
+        }),
+        // The callers hand on an array of one value only
+        Value::Array(items) => items.first().map_or(Ok(false), |only| condition(name, only)),
+        other => Ok(other.is_truthy()),
+    }
+}
+
+/// One element of an array condition, read as [`condition`] reads a value;
+/// text that is no logical value is FALSE here, where Excel gives that
+/// element #VALUE!, as Forge holds no error inside an array
+pub(super) fn element_holds(value: &Value) -> bool {
+    match value {
+        Value::Text(text) => text_condition(text).unwrap_or(false),
+        other => other.is_truthy(),
+    }
+}
+
 /// Evaluate IF function - conditional evaluation
 pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 3)?;
@@ -20,9 +58,10 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
     // The call says which argument it gave, so the type is not read from a
     // second reading of a condition that may be volatile
     // (an IF with no else gives FALSE: the argument at 2 is none)
-    let at = if condition.is_truthy() { 1 } else { 2 };
+    let holds = self::condition(name, &condition)?;
+    let at = if holds { 1 } else { 2 };
     typed::record_given(args, Some(at));
-    if condition.is_truthy() {
+    if holds {
         evaluate(&args[1], ctx)
     } else if args.len() > 2 {
         evaluate(&args[2], ctx)
@@ -56,7 +95,7 @@ fn eval_if_array(
         .enumerate()
         .map(|(row, condition)| {
             let mut chosen = |arg, whole| chosen_element(arg, whole, row, rows, ctx, &mut by_row);
-            if condition.is_truthy() {
+            if element_holds(condition) {
                 chosen(&args[1], &when_true)
             } else if let Some((arg, whole)) = &when_false {
                 chosen(arg, whole)
@@ -143,7 +182,7 @@ pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         if matches!(&condition, Value::Array(items) if items.len() != 1) {
             return Err(EvalError::new("IFS: a condition must be a single value"));
         }
-        if condition.is_truthy() {
+        if self::condition("IFS", &condition)? {
             typed::record_given(args, Some(at + 1));
             return evaluate(&pair[1], ctx);
         }
@@ -409,5 +448,66 @@ mod tests {
         // An array condition in a row formula, outside a whole column: its
         // branches are already at the formula's row, so their error stays
         h::fails_in("IF({1, 0}, 1 / t.a, 2)", &row, "Division by zero");
+    }
+
+    /// E-LOGICAL-TYPED-TEXT: text as a condition is a logical value only when
+    /// it is TRUE or FALSE; any other text, numeric text and a padded
+    /// " TRUE" included, is #VALUE! in IF, IFS and NOT. The maintainer's
+    /// Excel for iPhone, 2026-12-12 (`validation/sweep/excel_asked.py`, rows
+    /// 38 to 43): NOT("x"), IF("x",1,2), IF("",1,2), IF("1",1,2),
+    /// IF(" TRUE",1,2) and IFS("x",1,TRUE,2) are #VALUE!
+    #[test]
+    fn typed_text_as_a_condition() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for formula in [
+            "NOT(\"x\")",
+            "IF(\"x\", 1, 2)",
+            "IF(\"\", 1, 2)",
+            "IF(\"1\", 1, 2)",
+            "IF(\" TRUE\", 1, 2)",
+            "IFS(\"x\", 1, TRUE, 2)",
+        ] {
+            h::fails_with(formula, "#VALUE!");
+        }
+        // TRUE and FALSE written as text are those values
+        h::is_exactly("IF(\"TRUE\", 1, 2)", 1.0);
+        h::is_exactly("IF(\"FALSE\", 1, 2)", 2.0);
+        assert!(!h::truth("NOT(\"TRUE\")"));
+        h::is_exactly("IFS(\"FALSE\", 1, \"TRUE\", 2)", 2.0);
+    }
+
+    /// An array of one text is that text: `IF({"x"}, 1, 2)` is #VALUE! as
+    /// `IF("x", 1, 2)` is (the maintainer's Excel, row 39), and
+    /// `IF({"TRUE"}, 1, 2)` 1. Each element of a longer array is read by the
+    /// same rule: "TRUE" and "FALSE" are those values and a date is TRUE
+    /// (its day number, ADR-054), so over `{"TRUE", "FALSE", "2026-01-31"}`
+    /// IF gives 1, 0, 1 and NOT FALSE, TRUE, FALSE. Text that is no logical
+    /// value is FALSE in an array, where Excel gives that element #VALUE!:
+    /// Forge holds no error inside an array (`element_holds`)
+    #[test]
+    fn an_array_condition_reads_text_by_the_same_rule() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::fails_with("IF({\"x\"}, 1, 2)", "#VALUE!");
+        h::is_exactly("IF({\"TRUE\"}, 1, 2)", 1.0);
+        h::is_exactly(
+            "SUMPRODUCT(IF({\"TRUE\", \"FALSE\", \"2026-01-31\"}, 1, 0), {1, 10, 100})",
+            101.0,
+        );
+        h::is_exactly(
+            "SUMPRODUCT(--NOT({\"TRUE\", \"FALSE\", \"2026-01-31\"}), {1, 10, 100})",
+            10.0,
+        );
+        h::is_exactly("SUM(IF({\"x\", TRUE}, 1, 0))", 1.0);
+    }
+
+    /// A date written in a formula is a date in Forge (ADR-060, as
+    /// `DATE(2026, 1, 31)` gives the same text), so as a condition it is its
+    /// day number, which is TRUE (ADR-054, decision 1)
+    #[test]
+    fn a_date_as_a_condition_is_true() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("IF(DATE(2026, 1, 31), 1, 2)", 1.0);
+        h::is_exactly("IF(\"2026-01-31\", 1, 2)", 1.0);
+        assert!(!h::truth("NOT(DATE(2026, 1, 31))"));
     }
 }
