@@ -72,25 +72,22 @@ impl ExcelExporter {
             .map(|(name, _)| name.as_str())
     }
 
-    /// The mixed columns of a table that hold no date as text: only codes
-    /// and numbers written as text, which Forge orders as text as Excel does
-    pub(super) fn dateless_columns(table: &Table) -> impl Iterator<Item = &str> {
-        Self::mixed_columns(table)
-            .filter(|name| !Self::holds_a_date_as_text(&table.columns[*name].values))
-    }
-
-    /// Whether some text of a column is a date Excel can hold, which Forge
-    /// reads as its day number where Excel reads text
-    pub(super) fn holds_a_date_as_text(values: &ColumnValue) -> bool {
-        match values {
-            ColumnValue::Date(v) | ColumnValue::Text(v) => {
-                v.iter().any(|text| excel_serial(text).is_some())
-            },
-            ColumnValue::Mixed(cells) => cells
-                .iter()
-                .any(|cell| matches!(cell, CellValue::Text(text) if excel_serial(text).is_some())),
-            _ => false,
-        }
+    /// The text columns of a table whose every text is plain: ASCII letters,
+    /// digits and spaces, which Forge orders as Excel does. A date has a
+    /// hyphen, so a column of them is none
+    pub(super) fn plain_text_columns(table: &Table) -> impl Iterator<Item = &str> {
+        let plain = |text: &String| text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' ');
+        table
+            .columns
+            .iter()
+            .filter(move |(_, column)| match &column.values {
+                ColumnValue::Text(v) | ColumnValue::Date(v) => v.iter().all(plain),
+                ColumnValue::Mixed(cells) => cells
+                    .iter()
+                    .all(|cell| !matches!(cell, CellValue::Text(text) if !plain(text))),
+                _ => false,
+            })
+            .map(|(name, _)| name.as_str())
     }
 
     /// What a column holds, for a formula that gives it.

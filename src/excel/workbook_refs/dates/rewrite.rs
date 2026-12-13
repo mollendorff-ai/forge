@@ -280,22 +280,22 @@ impl Dates<'_> {
                 operand: Box::new(self.write(operand, Read::Number, whole)?),
             }),
             Expr::BinaryOp { op, left, right } => {
-                if ["<", ">", "<=", ">="].contains(&op.as_str()) {
-                    // Text is ordered as text in Forge as in Excel, above
-                    // every number (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER); only
-                    // text that may be a date is not, which Forge orders as
-                    // its day number
-                    let read = |side: &Expr| -> Result<Read, String> {
+                if ["<", ">", "<=", ">="].contains(&op.as_str())
+                    && [left, right]
+                        .iter()
+                        .any(|side| matches!(self.kind(side), Kind::Text | Kind::Mixed))
+                {
+                    // Text is ordered as text in Forge as in Excel
+                    // (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER) where it is plain
+                    // and no date; beside it a number or a date is a number
+                    let read = |side: &Expr| {
                         match self.kind(side) {
-                            Kind::Mixed if !self.is_dateless(side) => Err(format!(
-                                "{op} compares text that may be a date, which Forge orders as its day number and Excel as text"
-                            )),
-                            Kind::Text if self.is_text_value(side) => Err(format!(
-                                "{op} compares text made in the formula, which Forge orders as a date where it spells one and Excel as text"
-                            )),
-                            Kind::Text | Kind::Mixed => Ok(Read::Text),
-                            _ => Ok(Read::Number),
-                        }
+                        Kind::Number | Kind::Date | Kind::Written => Ok(Read::Number),
+                        _ if self.is_plain_text(side) => Ok(Read::Text),
+                        _ => Err(format!(
+                            "{op} compares text Forge may order otherwise than Excel: a date as text, text the formula makes or chooses, or letters beyond plain ASCII"
+                        )),
+                    }
                     };
                     let (l, r) = (read(left)?, read(right)?);
                     return Ok(binary(
@@ -326,11 +326,21 @@ impl Dates<'_> {
         }
     }
 
-    /// Whether `expr` is a column of text with digits and no date
-    fn is_dateless(&self, expr: &Expr) -> bool {
-        matches!(expr, Expr::Reference(reference)
-            if self.column_of(&Self::word(reference))
-                .is_some_and(|column| self.refs.dateless_columns.contains(&column)))
+    /// Whether `expr` is plain text, ASCII letters, digits and spaces,
+    /// which Forge orders as Excel does: such text written in the formula, or
+    /// a column of it (not a `LET` name, which may stand for anything)
+    fn is_plain_text(&self, expr: &Expr) -> bool {
+        match expr {
+            Expr::Text(text) => text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' '),
+            Expr::Reference(reference) => {
+                let word = Self::word(reference);
+                !self.locals.iter().any(|(name, _)| *name == word)
+                    && self
+                        .column_of(&word)
+                        .is_some_and(|column| self.refs.plain_text_columns.contains(&column))
+            },
+            _ => false,
+        }
     }
 
     /// Whether `expr` is text made in the formula that a reader would turn

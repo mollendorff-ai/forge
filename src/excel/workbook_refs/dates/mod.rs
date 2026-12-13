@@ -817,12 +817,14 @@ mod tests {
 
     /// A column of words has no text a spreadsheet would turn into a number:
     /// read as a number it fails, or counts as nothing, in both. Ordered, it
-    /// is text above every number and below TRUE, in Forge as in Excel (the
-    /// order of kinds, E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER), so the formula
-    /// is written live.
+    /// is text above every number and below TRUE, and two texts compare by
+    /// their letters without case, in Forge as in Excel, where each text is
+    /// plain (ASCII letters, digits and spaces, E-NUMERIC-TEXT-ORDERED-AS-A-
+    /// NUMBER): such a formula is written live.
     #[test]
-    fn words_are_read_and_ordered_the_same() {
-        let refs = refs();
+    fn plain_words_are_read_and_ordered_the_same() {
+        let mut refs = refs();
+        refs.add_plain_text_columns("t", ["name"]);
         let scalar = |formula: &str| refs.to_excel_as(formula, SCALAR, Holds::Other);
         assert_eq!(
             scalar("=SUMPRODUCT(t.name, t.v)").unwrap().formula,
@@ -842,54 +844,68 @@ mod tests {
                 "=IFERROR(IF(D2 > \"m\", 1, 0), -1)",
             ),
             ("=IF(3 <= name, 1, 0)", "=IF(3 <= D2, 1, 0)"),
+            ("=IF(TRUE > name, 1, 0)", "=IF(TRUE > D2, 1, 0)"),
             // A date beside text is its day number in both
             ("=IF(d < name, 1, 0)", "=IF(A2 < D2, 1, 0)"),
             (
                 "=IF(\"2026-01-31\" < name, 1, 0)",
                 "=IF(DATE(2026, 1, 31) < D2, 1, 0)",
             ),
+            // A comparison with no text side is as it was
+            (
+                "=IF(INDEX(t.v, 1) > 3, 1, 0)",
+                "=IF(INDEX($C$2:$C$5, 1) > 3, 1, 0)",
+            ),
         ] {
             let got = refs.to_excel_as(formula, ROW, Holds::Numbers);
             assert_eq!(got.map(|t| t.formula), Ok(written.to_string()), "{formula}");
         }
-        // Text made in the formula may spell a date, which Forge orders as
-        // its day number and Excel as text
-        let made = refs.to_excel_as("=IF(LEFT(name, 3) > \"m\", 1, 0)", ROW, Holds::Numbers);
-        assert!(
-            made.as_ref()
-                .is_err_and(|why| why.contains("made in the formula")),
-            "{made:?}"
-        );
     }
 
-    /// A column of text with digits (codes such as `"02139"`) is ordered as
-    /// text in Forge and in Excel, so it is written live; one that also holds
-    /// a date (`n/a` among dates) is not, as Forge orders the date as its day
-    /// number and Excel as text
+    /// Text Forge may order otherwise than Excel is written as values: text
+    /// made in the formula or chosen by it (it may spell a date, which Forge
+    /// orders as its day number), the result of a function Forge cannot type,
+    /// a `LET` name, and text beyond plain ASCII, which Excel orders by its
+    /// collation (`é` with `e`, a hyphen ignored) and Forge by its letters
     #[test]
-    fn codes_are_ordered_live_and_text_among_dates_is_not() {
-        let columns = ["d", "e", "v", "name", "zip", "due"]
+    fn text_forge_may_order_otherwise_is_written_as_values() {
+        let columns = ["d", "e", "v", "name", "zip", "due", "word"]
             .map(String::from)
             .to_vec();
         let mut refs = WorkbookRefs::new([("t", columns, 4)], ["r.x"]);
-        refs.add_column_types(
-            "t",
-            [("v", false), ("name", true), ("zip", true), ("due", true)],
-        );
+        let text = [
+            ("v", false),
+            ("name", true),
+            ("zip", true),
+            ("due", true),
+            ("word", true),
+        ];
+        refs.add_column_types("t", text);
         refs.add_date_columns("t", ["d", "e"]);
         refs.add_mixed_columns("t", ["zip", "due"]);
-        refs.add_dateless_columns("t", ["zip"]);
+        refs.add_plain_text_columns("t", ["name", "zip"]);
         let zip = refs.to_excel_as("=IF(zip > \"1\", 1, 0)", ROW, Holds::Numbers);
         assert_eq!(
             zip.map(|t| t.formula),
             Ok("=IF(E2 > \"1\", 1, 0)".to_string())
         );
-        for formula in ["=IF(due > \"1\", 1, 0)", "=IF(INDEX(t.zip, 1) > 5, 1, 0)"] {
+        for formula in [
+            "=IF(due > \"1\", 1, 0)",
+            "=IF(word > \"m\", 1, 0)",
+            "=IF(name > \"a-c\", 1, 0)",
+            "=IF(name > \"\u{e9}clair\", 1, 0)",
+            "=IF(LEFT(name, 3) > \"m\", 1, 0)",
+            "=IF(IF(v > 1, d, \"none\") > \"1\", 1, 0)",
+            "=IF(IF(v > 1, \"2026-01-31\", \"x\") > \"1\", 1, 0)",
+            "=LET(x, LEFT(due, 10), IF(x > \"1\", 1, 0))",
+            "=LET(zip, due, IF(zip > \"1\", 1, 0))",
+            "=IF(INDEX(t.due, 1) > \"1\", 1, 0)",
+        ] {
             let refused = refs.to_excel_as(formula, ROW, Holds::Numbers);
             assert!(
                 refused
                     .as_ref()
-                    .is_err_and(|why| why.contains("may be a date")),
+                    .is_err_and(|why| why.contains("may order otherwise")),
                 "{formula}: {refused:?}"
             );
         }
