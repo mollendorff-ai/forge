@@ -221,7 +221,7 @@ impl OptionDefinition {
         for (field, value, what) in needed {
             if value.is_none() {
                 return Err(format!(
-                    "Option '{name}': a {} needs {field} ({what})",
+                    "Option '{name}': {} needs {field} ({what})",
                     kind_name(self.option_type)
                 ));
             }
@@ -257,13 +257,13 @@ impl OptionDefinition {
     }
 }
 
-/// The word a file writes for `kind`
+/// The word a file writes for `kind`, with its article
 const fn kind_name(kind: OptionType) -> &'static str {
     match kind {
-        OptionType::Defer => "defer",
-        OptionType::Expand => "expand",
-        OptionType::Contract => "contract",
-        OptionType::Abandon => "abandon",
+        OptionType::Defer => "a defer",
+        OptionType::Expand => "an expand",
+        OptionType::Contract => "a contract",
+        OptionType::Abandon => "an abandon",
     }
 }
 
@@ -595,6 +595,43 @@ mod config_tests {
                 message.starts_with("monte_carlo_iterations is not used")
                     && message.contains("200 steps"),
                 "{message}"
+            );
+        }
+    }
+
+    /// A missing input is refused in words that name the kind of option, the
+    /// field and what it is: one of each kind, whole
+    #[test]
+    fn a_missing_input_names_the_kind_the_field_and_what_it_is() {
+        let missing = |kind: OptionType| OptionDefinition {
+            option_type: kind,
+            exercise_cost: None,
+            salvage_value: None,
+            max_deferral: None,
+            ..OptionDefinition::defer("x", 1.0, 1.0)
+        };
+        let cases = [
+            (
+                OptionType::Defer,
+                "a defer needs exercise_cost (the cost to invest, now or later)",
+            ),
+            (
+                OptionType::Expand,
+                "an expand needs exercise_cost (the cost to expand)",
+            ),
+            (
+                OptionType::Contract,
+                "a contract needs exercise_cost (what contracting saves)",
+            ),
+            (
+                OptionType::Abandon,
+                "an abandon needs salvage_value (what leaving the project recovers)",
+            ),
+        ];
+        for (kind, words) in cases {
+            assert_eq!(
+                missing(kind).validate(),
+                Err(format!("Option 'x': {words}"))
             );
         }
     }
