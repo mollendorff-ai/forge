@@ -503,6 +503,23 @@ mod tests {
         assert!((stats.kurtosis + 1.5).abs() < 1e-12, "{}", stats.kurtosis);
     }
 
+    /// Skewness and kurtosis do not change with the scale or the position of
+    /// the values: 1, 2 and 6 times 1e307 (squares past the largest `f64`,
+    /// mean 3e307) give the figures of 1, 2 and 6, by hand as above. The
+    /// sample standard deviation is sqrt(7) times 1e307.
+    #[test]
+    fn skewness_and_kurtosis_of_huge_values_with_a_mean_are_those_of_1_2_6() {
+        let stats = Statistics::from_samples(&[1e307, 2e307, 6e307]);
+        let skewness = 6.0 / (14.0_f64 / 3.0).powf(1.5);
+        assert!(
+            (stats.skewness - skewness).abs() < 1e-9,
+            "{}",
+            stats.skewness
+        );
+        assert!((stats.kurtosis + 1.5).abs() < 1e-9, "{}", stats.kurtosis);
+        assert!((stats.std_dev / (7.0_f64.sqrt() * 1e307) - 1.0).abs() < 1e-12);
+    }
+
     /// One draw has no standard deviation: not 0
     #[test]
     fn one_draw_has_no_std_dev() {
