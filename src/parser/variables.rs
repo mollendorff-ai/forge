@@ -133,6 +133,7 @@ pub fn parse_scalar_variable(value: &Value, path: &str) -> ForgeResult<Variable>
             formula,
             metadata,
             is_date: date.is_some(),
+            kind: crate::types::ScalarKind::Number,
         })
     } else {
         Err(ForgeError::Parse(format!(

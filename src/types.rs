@@ -4,7 +4,9 @@ use std::collections::HashMap;
 
 mod decision;
 mod overrides;
+mod scalar_kind;
 pub use decision::{Decision, DecisionOption};
+pub use scalar_kind::ScalarKind;
 
 //==============================================================================
 // Forge v1.0.0 Array Model Types
@@ -352,6 +354,10 @@ pub struct Variable {
     /// as a date, or a formula whose value is one
     #[serde(default)]
     pub is_date: bool,
+    /// What a formula's value is beside its number: a logical value, or
+    /// text that spells a number (ADR-060's addendum of 2026-12-13)
+    #[serde(default)]
+    pub kind: ScalarKind,
 }
 
 impl Variable {
@@ -367,22 +373,21 @@ impl Variable {
     /// The value as its `format:` shows it (ADR-061), if it has one.
     #[must_use]
     pub fn formatted(&self) -> Option<String> {
-        use crate::core::array_calculator::evaluator::{text::number_format::format_value, Value};
+        use crate::core::array_calculator::evaluator::text::number_format::format_value;
         let format = self.metadata.format.as_ref()?;
-        let value = match self.date_text() {
-            Some(date) => Value::Text(date),
-            None => Value::Number(self.value?),
-        };
-        format_value(&value, format).ok()
+        format_value(&self.as_value()?, format).ok()
     }
 
-    /// The value as JSON: the date's text for a date, else the number.
+    /// The value as JSON: the date's text for a date, `true` or `false` for a
+    /// logical value, the text for text, else the number.
     #[must_use]
     pub fn json_value(&self) -> serde_json::Value {
-        match (self.date_text(), self.value) {
-            (Some(date), _) => serde_json::Value::String(date),
-            (None, Some(n)) => serde_json::json!(crate::core::precision::to_15_digits(n)),
-            (None, None) => serde_json::Value::Null,
+        use crate::core::array_calculator::evaluator::Value;
+        match self.as_value() {
+            Some(Value::Number(n)) => serde_json::json!(crate::core::precision::to_15_digits(n)),
+            Some(Value::Boolean(b)) => serde_json::Value::Bool(b),
+            Some(other) => serde_json::Value::String(other.as_text()),
+            None => serde_json::Value::Null,
         }
     }
 
@@ -395,6 +400,7 @@ impl Variable {
             formula,
             metadata: Metadata::default(),
             is_date: false,
+            kind: ScalarKind::Number,
         }
     }
 
@@ -412,6 +418,7 @@ impl Variable {
             formula,
             metadata,
             is_date: false,
+            kind: ScalarKind::Number,
         }
     }
 }

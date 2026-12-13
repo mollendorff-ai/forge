@@ -14,6 +14,7 @@ mod plan;
 mod recursive;
 pub mod references;
 mod rows;
+mod scalar_kind;
 pub mod tokenizer;
 pub mod whole_column;
 
@@ -308,12 +309,13 @@ impl ArrayCalculator {
         self.check_game_results(&formula)
             .and_then(|()| self.check_network_results(&formula))
             .map_err(|e| locate_error(e, scalar_name, &formula))?;
-        let (value, is_date) = self
+        let held = self
             .evaluate_scalar_formula_ast(scalar_name, &formula)
             .map_err(|e| locate_error(e, scalar_name, &formula))?;
         let var = self.model.scalars.get_mut(scalar_name).expect(KEPT);
-        var.value = Some(value);
-        var.is_date = is_date;
+        var.value = Some(held.number);
+        var.is_date = held.is_date;
+        var.kind = held.kind;
         // The scalar has a value now, which the context holds too
         let held = scalar_value(var).expect(KEPT);
         self.ctx
@@ -508,12 +510,12 @@ impl ArrayCalculator {
     }
 
     /// Evaluate the formula of scalar `scalar_name` using the AST evaluator:
-    /// its value, and whether that is a date (ADR-060)
+    /// its number, whether that is a date (ADR-060), and its kind
     fn evaluate_scalar_formula_ast(
         &mut self,
         scalar_name: &str,
         formula: &str,
-    ) -> ForgeResult<(f64, bool)> {
+    ) -> ForgeResult<scalar_kind::Held> {
         let ast = self.parsed(formula)?;
 
         let empty_table = Table::new("_scalar_context".to_string());
@@ -533,21 +535,7 @@ impl ArrayCalculator {
                 )));
             }
         }
-        // A date, as a column of dates holds one (ADR-060)
-        let single = match &result {
-            evaluator::Value::Array(items) => items.first().unwrap_or(&result),
-            other => other,
-        };
-        if let evaluator::Value::Text(text) = single {
-            if let Some(serial) = evaluator::excel_date_serial(text) {
-                return Ok((serial, true));
-            }
-        }
-        // A formula never gives an empty cell: it gives 0 (ADR-059)
-        result
-            .as_cell_number()
-            .map(|n| (n, false))
-            .ok_or_else(|| ForgeError::Eval("result is not a number".to_string()))
+        scalar_kind::Held::of(&result)
     }
 }
 
@@ -560,13 +548,9 @@ fn failure_text(error: ForgeError) -> String {
     }
 }
 
-/// A scalar's value as a formula reads it: a date as its text, as a cell of
-/// a date column is (ADR-060), a number as itself.
+/// A scalar's value as a formula reads it ([`crate::types::Variable::as_value`])
 fn scalar_value(scalar: &crate::types::Variable) -> Option<evaluator::Value> {
-    scalar.date_text().map_or_else(
-        || scalar.value.map(evaluator::Value::Number),
-        |date| Some(evaluator::Value::Text(date)),
-    )
+    scalar.as_value()
 }
 
 fn column_values(values: &ColumnValue) -> Vec<evaluator::Value> {

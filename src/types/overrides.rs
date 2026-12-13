@@ -105,6 +105,9 @@ impl ParsedModel {
         }
         scalar.value = value;
         scalar.formula = formula;
+        // A number given in place of a formula is a number; a formula is
+        // calculated again, and its kind with it
+        scalar.kind = super::ScalarKind::Number;
         Ok(())
     }
 

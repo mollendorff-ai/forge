@@ -1,0 +1,16 @@
+# Included by edge_scalar_kind.yaml. Holds no tests of its own.
+_forge_version: "5.0.0"
+inputs:
+  sales:
+    value: 120
+    formula: null
+outputs:
+  hit:
+    value: null
+    formula: "=inputs.sales > 100"
+  code:
+    value: null
+    formula: '="5"'
+  want:
+    value: null
+    formula: "=TRUE"
