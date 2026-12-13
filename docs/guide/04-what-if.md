@@ -117,6 +117,41 @@ How many people come in moves the year most: 114,499.75 between 45 and 65 dozen 
 
 A tornado moves one input at a time. Inputs that move together, and the chance of each value, are [lesson 5](05-how-likely.md)'s.
 
+## Elasticity: which input matters per 1%
+
+The tornado needs a range for each input, and its ranking changes with them. `forge elasticity` needs none: it moves each input 1% either side of its plan figure and says how many percent the profit moves for 1% more of it. It has no unit, so dollars, dozens and rates share one ranking (it needs the release after `10.0.0-rc.50`):
+
+```text
+$ forge elasticity examples/bagel/bagel.yaml --output year.profit
+📐 Forge - Elasticity
+   File: examples/bagel/bagel.yaml
+
+   Output: year.profit = 786.32
+   1% more of an input moves the output by this many percent:
+
+   assumptions.price_per_dozen                479.1558  (input 16.00)
+   assumptions.opening_dozens_per_day         400.4402  (input 55.00)
+   @costs.labour.wage_per_hour               -311.6898  (input 18.50)
+   assumptions.staff_hours_per_day           -311.6898  (input 32.00)
+   assumptions.open_days_per_month             88.7505  (input 30.00)
+   assumptions.rent_per_month                 -73.2526  (input 4,800.00)
+   assumptions.monthly_growth                  71.0606  (input 0.03)
+   assumptions.bagels_per_kg_flour             47.1496  (input 9.00)
+   @costs.ingredients.flour_per_kg            -47.1449  (input 1.15)
+   @costs.labour.payroll_load                 -40.6552  (input 0.15)
+   assumptions.sesame_grams_per_bagel         -20.8093  (input 6.00)
+   @costs.ingredients.sesame_per_kg           -20.8093  (input 9.40)
+   @costs.fixed.maple_wood_per_month          -14.4979  (input 950.00)
+   assumptions.card_fee_rate                  -12.7906  (input 0.026)
+   @costs.ingredients.honey_water_per_dozen   -10.7613  (input 0.35)
+
+✅ Elasticity complete
+```
+
+The price of a dozen comes first, at 479.16: 1% more, 16.16 instead of 16, moves the year's profit by about 479%, from 786.32 to about 4,550. The year barely clears zero, so a small change in any input is a large change in the profit, which is why every figure is big. The staff's hours and the wage tie at -311.69, as they should: the labour cost is their product, so 1% more of either is 1% more labour. The card fee is -12.79, far below the price, where the tornado's range for it made it the smallest bar of five: here no range is chosen, so none can flatter or hide an input.
+
+By hand, the price's: each dollar adds 23,548.12 a year (below), so 1% of 16 is 0.16, which adds 3,767.70, and 3,767.70 / 786.32 = 4.79, which is 479%.
+
 ## Check it yourself
 
 The tornado's price bar is a line you can draw by hand. Each dollar on the price of a dozen adds a dollar for each of the 24,176.72 dozen the year sells (lesson 1), less the card company's 2.6%: 24,176.72 × 0.974 = 23,548.12 of profit a dollar. The tornado moves the price from 14 to 18, four dollars: 4 × 23,548.12 = 94,192.48, the swing it printed.

@@ -17,19 +17,6 @@ backlog:
     acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Sonnet 5.5, low: a diagram and a status line"
 
-  - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
-    title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
-    kind: "A message"
-    why: "Filed 2026-12-10 by the engine lane (E-BREAK-EVEN-ROOT-AT-A-BOUND and its three, #778). docs/architecture/09-ANALYSIS-ENGINES.md line 163, the row of forge goal-seek and break-even, names src/cli/commands/analysis/goal_seek.rs for expand_search_range_quiet and no_crossing; #778 moves the root finder (seek, expand_search_range_quiet, no_crossing and their helpers) to src/cli/commands/analysis/root.rs, as goal_seek.rs passed 1,500 lines. The row also says the search widens only an end not given: it now also brackets from the input's own value and tries the other side of 0 (minus the input's size, up to 1,000 times) before refusing"
-    how: "Name root.rs beside goal_seek.rs in that row, and add the input's value and the other side of 0 to its description of the search"
-    acceptance: "The row names both files and the two steps; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
-    model: "Haiku 5.5, low: one table row"
-  - id: A-ELASTICITY-PAGES
-    title: "Page 09 names forge elasticity beside the tornado and sensitivity, and the pages that count the tools say 25"
-    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): src/cli/commands/analysis/elasticity.rs (the core and the table) and src/mcp/server/elasticity_tool.rs (the tool, with its own router) are new; the REST route comes from the tool list. The features lane changed the count of tools in docs/architecture/15-USER-PATHS.md (24 to 25) and the ADR-091 status in the index; the rest of docs/architecture is the architecture lane's"
-    how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
-    acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
-    model: "Haiku 5.5, low: a table row and counts"
   - id: A-ADR-FUNCTIONS-OF-ONE-VALUE
     title: "An ADR for the rule that a function of one value given an array works on each item"
     why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY and E-NUMBER-FUNCTIONS-OF-AN-ARRAY): one rule chosen for every function of one value, written in src/core/array_calculator/evaluator/each_item.rs's module doc and the engine items' built: lines. Given an array, LEN, UPPER, MOD, ROUND, SIN and the others of that file's list give the array of their results, each item worked alone, as Excel does; arrays of more than one item pair up item by item (two lengths are #VALUE!), an array of one item is its item, one value goes with each item; each argument is evaluated once. The limit: Forge has no error value inside an array, so an item in error fails the whole formula, naming the item (engine E-ERROR-IN-AN-ITEM)"
@@ -42,13 +29,6 @@ backlog:
     why: "Filed 2026-12-12 by the engine lane (Lookup workstream): E-LOOKUP-EQUIVALENT-MUTANTS rewrote the three comparisons of match_fn.rs whose mutants were equivalent, so .cargo/mutants.toml's exclude_re is empty and the no_skipping.rs budget is 0. The page's account of that list (two entries, the third not listed) is out of date"
     acceptance: "07-TESTING-ARCHITECTURE.md says the list is empty and why, and the no-skipping counts it names are current; architecture_docs.rs passes"
     model: "Haiku 5.5, low: a paragraph"
-  - id: A-ADR-092-VALIDATION-GATE
-    title: "ADR-092's addendum: how the checks of validation.yml (Gnumeric, R, the games) gate main, as CI passed waits only on ci.yml"
-    kind: "A gap in a decision"
-    why: "Filed 2026-12-12 on the release lane's report, through the coordinator. The ruleset requires one check, CI passed, a job of ci.yml that needs only ci.yml's jobs; validation.yml has a merge_group trigger and runs in the queue, but a job of another workflow cannot be a need, so its failure would not stop a merge. ADR-092 says every check still gates main and, in decision 1 item c, that CI passed needs every other job: true of ci.yml alone. The outside oracles are where ADR-090 finds wrong answers. Confirmed on main (ci.yml's ci-passed needs list) on 2026-12-12; whether validation.yml's runs gate the queue by some other setting is not visible from here"
-    how: "Weigh: ci.yml calls validation.yml as a reusable workflow (workflow_call) so CI passed can need it, which keeps one required check and the skips decided by changes; or the ruleset requires each validation job by name as well, which the pages-only skip makes pending forever unless each reports; or validation.yml's jobs move into ci.yml. An addendum to ADR-092 with the choice, then an item in the release lane's backlog"
-    acceptance: "The addendum is merged and says which; a failing Gnumeric, R or games case in the queue stops the merge, shown on the queue's run"
-    model: "Sonnet 5.5, medium: an option weighed against two workflows and the ruleset"
   - id: A-ADR-054-TEXT-ORDER
     title: "ADR-054's line on ordering text follows the engine: Forge orders text as Excel does"
     kind: "A page that no longer says what Forge does"
@@ -66,6 +46,29 @@ backlog:
     model: "Sonnet 5.5, low: three pages"
 
 done:
+  - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
+    title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
+    kind: "A message"
+    why: "Filed 2026-12-10 by the engine lane (E-BREAK-EVEN-ROOT-AT-A-BOUND and its three, #778). docs/architecture/09-ANALYSIS-ENGINES.md line 163, the row of forge goal-seek and break-even, names src/cli/commands/analysis/goal_seek.rs for expand_search_range_quiet and no_crossing; #778 moves the root finder (seek, expand_search_range_quiet, no_crossing and their helpers) to src/cli/commands/analysis/root.rs, as goal_seek.rs passed 1,500 lines. The row also says the search widens only an end not given: it now also brackets from the input's own value and tries the other side of 0 (minus the input's size, up to 1,000 times) before refusing"
+    how: "Name root.rs beside goal_seek.rs in that row, and add the input's value and the other side of 0 to its description of the search"
+    acceptance: "The row names both files and the two steps; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: one table row"
+    built: "2026-12-13: page 09's goal-seek row names root.rs and root/look.rs, and the search as built (widen 10, 100, 1,000 times; the input's own value; the other side of 0), not the old expand_search_range_quiet"
+  - id: A-ELASTICITY-PAGES
+    title: "Page 09 names forge elasticity beside the tornado and sensitivity, and the pages that count the tools say 25"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): src/cli/commands/analysis/elasticity.rs (the core and the table) and src/mcp/server/elasticity_tool.rs (the tool, with its own router) are new; the REST route comes from the tool list. The features lane changed the count of tools in docs/architecture/15-USER-PATHS.md (24 to 25) and the ADR-091 status in the index; the rest of docs/architecture is the architecture lane's"
+    how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
+    acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: a table row and counts"
+    built: "2026-12-13: page 09 has the forge elasticity row (ADR-091); page 06 says 25 names; pages 08 and 15 already said 25. Page 14's 'two lists agree' was no longer true (forge_elasticity is not in forge-wasm's TOOLS): said so there and filed F-ELASTICITY-IN-THE-BROWSER (features)"
+  - id: A-ADR-092-VALIDATION-GATE
+    title: "ADR-092's addendum: how the checks of validation.yml (Gnumeric, R, the games) gate main, as CI passed waits only on ci.yml"
+    kind: "A gap in a decision"
+    why: "Filed 2026-12-12 on the release lane's report, through the coordinator. The ruleset requires one check, CI passed, a job of ci.yml that needs only ci.yml's jobs; validation.yml has a merge_group trigger and runs in the queue, but a job of another workflow cannot be a need, so its failure would not stop a merge. ADR-092 says every check still gates main and, in decision 1 item c, that CI passed needs every other job: true of ci.yml alone. The outside oracles are where ADR-090 finds wrong answers. Confirmed on main (ci.yml's ci-passed needs list) on 2026-12-12; whether validation.yml's runs gate the queue by some other setting is not visible from here"
+    how: "Weigh: ci.yml calls validation.yml as a reusable workflow (workflow_call) so CI passed can need it, which keeps one required check and the skips decided by changes; or the ruleset requires each validation job by name as well, which the pages-only skip makes pending forever unless each reports; or validation.yml's jobs move into ci.yml. An addendum to ADR-092 with the choice, then an item in the release lane's backlog"
+    acceptance: "The addendum is merged and says which; a failing Gnumeric, R or games case in the queue stops the merge, shown on the queue's run"
+    model: "Sonnet 5.5, medium: an option weighed against two workflows and the ruleset"
+    built: "2026-12-13: an addendum to ADR-092 (status line and index row too): ci-passed needs thirteen jobs, all of ci.yml, so validation.yml gated nothing; option 1 chosen, ci.yml calls validation.yml as a reusable workflow (the others: each job required by name, pending forever when skipped; the jobs moved into ci.yml, 1,560 lines). Filed in release: R-VALIDATION-IN-CI-PASSED"
   - id: A-ADR-091-PAGES
     title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
     why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
