@@ -1116,10 +1116,6 @@ mod tests {
         /// the coordinator: kept as written, and checked to differ still, so
         /// the change that answers them must move them to the cases that hold
         const HELD: &[&str] = &[
-            // E-ROW-AND-COLUMN-SHAPE: a row that is worked out is read as one
-            // column, so its second column is refused (#REF!, with a message)
-            "INDEX(ISNUMBER({1,\"a\"}),1,2)",
-            "INDEX(N({1,2}),1,2)",
             // The maintainer's ruling: a quoted date-shaped text in the model
             // (label: "2024-01-15") is a date to Forge (ADR-054: no date type
             // in YAML), where Excel's text cell is text

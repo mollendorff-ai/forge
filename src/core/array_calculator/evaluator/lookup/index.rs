@@ -1,55 +1,60 @@
 //! INDEX function implementation
 
-use crate::core::array_calculator::evaluator::number_or;
 use crate::core::array_calculator::evaluator::{
-    collect_values_as_vec, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, number_or, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
 };
 use num_traits::ToPrimitive;
 
 /// Evaluate INDEX function
 /// INDEX(array, `row_num`, [`col_num`])
-/// Returns the value at a given position in an array. Forge has no
-/// two-dimensional values (ADR-064): a row constant (`{1,2,3}`) is one row,
-/// indexed by `col_num` when it is given and by the one number when it is
-/// not, as Microsoft's INDEX page says for an array of one row; anything
-/// else is one column. A row or column past the array is #REF!, as in Excel
+/// Returns the value at a given row and column of an array, which keeps its
+/// rows and columns however it arrives (E-ROW-AND-COLUMN-SHAPE). Given one
+/// number, an array of one row is indexed by its column, as Microsoft's
+/// INDEX page says, one of one column by its row, and one of more rows and
+/// columns gives the whole row. A row or column past the array is #REF!, as
+/// in Excel
 pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("INDEX", args, 2, 3)?;
 
     // The whole array; one value is an array of one, as in Excel (`INDEX(5, 1)` is 5)
-    let array = collect_values_as_vec(&args[0], ctx)?;
+    let grid = evaluate(&args[0], ctx)?.into_grid();
     let row_num = from_one("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
     let col_num = match args.get(2) {
         Some(arg) => Some(from_one("col_num", number_or(arg, ctx, f64::NAN)?)?),
         None => None,
     };
-    let a_row = matches!(&args[0], Expr::Array { column: false, .. });
-
-    let (what, position) = match col_num {
-        Some(col) if a_row => {
-            if row_num.trunc() > 1.0 {
-                return Err(EvalError::new(format!(
-                    "#REF!: INDEX row {row_num} is past the array, which is one row"
-                )));
-            }
-            ("column", col)
-        },
-        Some(col) if col.trunc() > 1.0 => {
-            return Err(EvalError::new(format!(
-                "#REF!: INDEX column {col} is past the array, which Forge reads as one \
-                 column: Forge has no two-dimensional values, and only a row constant \
-                 written in the call, such as {{1,2,3}}, is read as a row. To return a \
-                 value from another column, use INDEX(t.other, row)"
-            )));
-        },
-        _ => ("row", row_num),
+    let (row, column) = match col_num {
+        Some(col) => (row_num, col),
+        None if grid.columns() == 1 => (row_num, 1.0),
+        None if grid.rows() == 1 => (1.0, row_num),
+        None => return whole_row(&grid, row_num),
     };
+    let row = within("row", row, grid.rows())?;
+    let column = within("column", column, grid.columns())?;
+    Ok(grid[row * grid.columns() + column].clone())
+}
 
-    position
+/// A row or column number, from 1, as a place from 0 among `count`: one
+/// past them is #REF!, as in Excel
+fn within(what: &str, number: f64, count: usize) -> Result<usize, EvalError> {
+    number
         .to_usize()
-        .and_then(|at| array.get(at - 1))
-        .cloned()
-        .ok_or_else(|| EvalError::new(format!("#REF!: INDEX {what} {position} out of bounds")))
+        .filter(|at| *at <= count)
+        .map(|at| at - 1)
+        .ok_or_else(|| {
+            EvalError::new(format!(
+                "#REF!: INDEX {what} {number} is past the array's last {what}, {count}"
+            ))
+        })
+}
+
+/// The whole row `row_num` of an array of more rows and columns, as
+/// Microsoft's INDEX page gives it when only the row is given
+fn whole_row(grid: &Grid, row_num: f64) -> Result<Value, EvalError> {
+    let (row, columns) = (within("row", row_num, grid.rows())?, grid.columns());
+    Ok(Value::Array(Grid::row(
+        grid[row * columns..(row + 1) * columns].to_vec(),
+    )))
 }
 
 /// A row or column number: 1-based, cut to a whole number as Excel cuts it.
@@ -86,6 +91,18 @@ mod tests {
     use crate::core::array_calculator::ArrayCalculator;
     use crate::types::{Column, ColumnValue, ParsedModel, Table, Variable};
     use std::collections::HashMap;
+
+    // E-ROW-AND-COLUMN-SHAPE: a row that arrives from an operation or a
+    // name is still a row, so INDEX reads its column. By hand: {1,2,3} * 2 is
+    // the row 2, 4, 6, -{1,2,3} the row -1, -2, -3, and LET's x the row 1,
+    // 2, 3 (Excel 6, -2 and 3, as the item reports; Forge refused them).
+    #[test]
+    fn index_reads_the_column_of_a_row_however_it_arrives() {
+        use crate::core::array_calculator::evaluator::tests::is_exactly;
+        is_exactly("INDEX({1,2,3} * 2, 1, 3)", 6.0);
+        is_exactly("INDEX(-{1,2,3}, 1, 2)", -2.0);
+        is_exactly("LET(x, {1,2,3}, INDEX(x, 1, 3))", 3.0);
+    }
 
     #[test]
     fn test_index_function() {
@@ -406,8 +423,8 @@ mod tests {
         h::is_exactly_in("INDEX(t.v, 1.9)", &ctx, 10.0);
         h::is_exactly_in("INDEX(t.v, 3)", &ctx, 30.0);
         assert!(h::error_in("INDEX(t.v, 0.5)", &ctx).contains("row_num 0.5 must be >= 1"));
-        assert!(h::error_in("INDEX(t.v, 4)", &ctx).contains("out of bounds"));
-        assert!(h::error_in("INDEX(t.v, 1E+20)", &ctx).contains("out of bounds"));
+        assert!(h::error_in("INDEX(t.v, 4)", &ctx).contains("past the array's last row, 3"));
+        assert!(h::error_in("INDEX(t.v, 1E+20)", &ctx).contains("past the array's last row, 3"));
     }
 
     /// Text where a number goes, or an argument that is an error, is an error
@@ -472,13 +489,6 @@ mod tests {
         );
         // -0.5 is cut to 0, not negative
         assert!(h::error_in("INDEX(t.v, -0.5)", &ctx).contains("row_num -0.5 must be >= 1"));
-        // A row that is not a constant written in the call is read as a
-        // column (E-ROW-AND-COLUMN-SHAPE), and the message says so
-        h::fails_in(
-            "INDEX({1,2,3} * 2, 1, 3)",
-            &ctx,
-            "only a row constant written in the call, such as {1,2,3}, is read as a row",
-        );
     }
 
     /// Blind cases (ADR-090): written by a fresh agent from the roadmap
@@ -526,7 +536,21 @@ mod tests {
         use crate::core::array_calculator::evaluator::tests as h;
         h::is_exactly("INDEX(5, 1)", 5.0);
         assert_eq!(h::text("INDEX(\"a\", 1)"), "a");
-        h::fails_with("INDEX(5, 2)", "INDEX row 2 out of bounds");
+        h::fails_with(
+            "INDEX(5, 2)",
+            "#REF!: INDEX row 2 is past the array's last row, 1",
+        );
+        // One number of a table of more rows and columns is its whole row
+        // (Excel's INDEX page): SEQUENCE(3, 2) is 1 2 / 3 4 / 5 6, so row 2
+        // sums to 7 and row 3 to 11, by hand
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 2))", 7.0);
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 3))", 11.0);
+        h::is_exactly("COLUMNS(INDEX(SEQUENCE(3, 2), 3))", 2.0);
+        // One number past a table's rows: #REF! (Excel's INDEX page)
+        h::fails_with(
+            "INDEX(SEQUENCE(2, 3), 3)",
+            "#REF!: INDEX row 3 is past the array's last row, 2",
+        );
         h::each_argument("INDEX", &[("{1, 2}", None), ("2", None)]);
     }
 }
