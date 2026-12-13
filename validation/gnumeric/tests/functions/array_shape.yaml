@@ -52,3 +52,12 @@ assumptions:
     value: null
     formula: "=SUMPRODUCT({1;2;3}, {1;2;3})"
     expected: 14
+  test_a_row_plus_a_column_is_a_table:
+    value: null
+    formula: "=SUM({1,2,3} + {10;20;30})"
+    expected: 198
+    libreoffice: "Gnumeric 1.12 reads the sum of a row and a column in a cell formula by its first item, 11"
+  test_a_table_times_a_row:
+    value: null
+    formula: "=SUMPRODUCT(({1;2} + {0,0,0}) * {1,0,1})"
+    expected: 6

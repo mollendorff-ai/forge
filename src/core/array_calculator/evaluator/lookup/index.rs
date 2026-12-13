@@ -540,6 +540,11 @@ mod tests {
             "INDEX(5, 2)",
             "#REF!: INDEX row 2 is past the array's last row, 1",
         );
+        // One number past a table's rows: #REF! (Excel's INDEX page)
+        h::fails_with(
+            "INDEX(SEQUENCE(2, 3), 3)",
+            "#REF!: INDEX row 3 is past the array's last row, 2",
+        );
         h::each_argument("INDEX", &[("{1, 2}", None), ("2", None)]);
     }
 }

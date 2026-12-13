@@ -45,3 +45,7 @@
   An array of one row (or column) is repeated along a table of as many
   columns (or rows), as in Excel: `SUM(SEQUENCE(2, 3) * {1,0,1})` is 14.
   <!-- test: a_table_against_another_of_other_rows_is_an_error -->
+- **A row and a column make a table under an operator, as in Excel:
+  `SUM({1,2,3} + {10;20;30})` is 198 (11 12 13 / 21 22 23 / 31 32 33).** It
+  was 66: Forge paired them item by item.
+  <!-- test: a_row_and_a_column_make_a_table -->

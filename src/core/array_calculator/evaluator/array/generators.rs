@@ -22,7 +22,7 @@ fn array_size(name: &str, rows: f64, cols: f64) -> Result<(usize, usize), EvalEr
     let size = rows
         .to_usize()
         .zip(cols.to_usize())
-        .and_then(|(r, c)| Some((r.checked_mul(c)?, c)))
+        .and_then(|(r, c)| r.checked_mul(c).map(|n| (n, c)))
         .filter(|&(n, _)| n <= MOST_VALUES);
     match size {
         Some((0, _)) => Err(EvalError::new(format!(

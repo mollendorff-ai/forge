@@ -34,12 +34,10 @@ pub(super) fn evaluate_final_op(op: &str, left: &Value, right: &Value) -> Result
 /// an array, as Excel applies it: two arrays of the same rows and columns
 /// pair up, and an array of one row or one column is repeated along the
 /// other's (`SEQUENCE(2, 3) * {1,10,100}` scales each row; `{1,2} + {10;20;30}`
-/// is three rows of two). A scalar applies to every element. Two arrays of as
-/// many items in other shapes, a row and a column of three, pair up item by
-/// item, as Forge has paired them, in the shape of the row; Excel makes a
-/// table of a row and a column (roadmap
-/// E-ROW-BY-COLUMN-TABLE). Rows or columns that differ otherwise, neither
-/// being one, are an error.
+/// is three rows of two), so a row and a column make a table, each item of
+/// one with each of the other (E-ROW-BY-COLUMN-TABLE). A scalar applies to
+/// every element. Rows or columns that differ, neither being one, are an
+/// error, where Excel gives #N/A past the smaller.
 fn element_by_element(
     op: &str,
     left: &Value,
@@ -56,9 +54,6 @@ fn element_by_element(
         // The same rows and columns pair up item by item
         (Value::Array(l), Value::Array(r)) if same_shape(l, r) => {
             each(&mut l.iter().zip(r.iter()), l.columns())
-        },
-        (Value::Array(l), Value::Array(r)) if l.len() == r.len() && row_and_column(l, r) => {
-            each(&mut l.iter().zip(r.iter()), l.columns().max(r.columns()))
         },
         (Value::Array(l), Value::Array(r)) => {
             let (Some(rows), Some(columns)) = (
@@ -94,11 +89,6 @@ fn element_by_element(
 /// Whether two arrays have the same rows and columns
 fn same_shape(left: &Grid, right: &Grid) -> bool {
     (left.rows(), left.columns()) == (right.rows(), right.columns())
-}
-
-/// Whether one array is a row and the other a column
-fn row_and_column(left: &Grid, right: &Grid) -> bool {
-    (left.rows() == 1 && right.columns() == 1) || (left.columns() == 1 && right.rows() == 1)
 }
 
 /// The rows (or columns) of two arrays paired up: the same, or the other's
@@ -652,7 +642,9 @@ mod tests {
                 ("v", h::numbers(&[1.0, 2.0, 4.0])),
             ]);
             h::is_exactly_in("SUMPRODUCT((t.zip > \"1\") * t.v)", &ctx, 6.0);
-            h::is_exactly_in("SUM(IF(t.zip > \"1\", 1, 0) * {100, 10, 1})", &ctx, 11.0);
+            // The weights are a column, as the codes are: a row would make a
+            // table of the two, as in Excel (E-ROW-BY-COLUMN-TABLE)
+            h::is_exactly_in("SUM(IF(t.zip > \"1\", 1, 0) * {100; 10; 1})", &ctx, 11.0);
         }
     }
 
@@ -1094,6 +1086,22 @@ mod tests {
         // Two tables of the same shape pair up, and a row repeats down one
         is_exactly("SUM(SEQUENCE(2, 3) * SEQUENCE(2, 3))", 91.0);
         is_exactly("SUM(SEQUENCE(2, 3) * {1,0,1})", 14.0);
+    }
+
+    /// E-ROW-BY-COLUMN-TABLE: a row and a column make a table, each item of
+    /// the column with each of the row, as Excel makes it. By hand,
+    /// {1,2,3} + {10;20;30} is 11 12 13 / 21 22 23 / 31 32 33: SUM 198, three
+    /// rows and three columns, row 2 column 3 is 23 (Forge paired them item
+    /// by item: 11, 22, 33, SUM 66)
+    #[test]
+    fn a_row_and_a_column_make_a_table() {
+        use crate::core::array_calculator::evaluator::tests::is_exactly;
+        is_exactly("SUM({1,2,3} + {10;20;30})", 198.0);
+        is_exactly("ROWS({1,2,3} + {10;20;30})", 3.0);
+        is_exactly("COLUMNS({1,2,3} + {10;20;30})", 3.0);
+        is_exactly("INDEX({1,2,3} + {10;20;30}, 2, 3)", 23.0);
+        // The column first gives the same table
+        is_exactly("INDEX({10;20;30} + {1,2,3}, 3, 1)", 31.0);
     }
 
     #[test]

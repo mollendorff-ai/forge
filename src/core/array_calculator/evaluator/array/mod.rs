@@ -515,20 +515,32 @@ mod blind_tests {
 
     #[test]
     fn array_shape_blind_cases() {
-        let cases = CASES;
-        let failed: Vec<String> = cases
+        let judged: Vec<(&str, &str, bool)> = CASES
             .iter()
-            .filter_map(|(formula, expected, source)| {
+            .map(|(formula, expected, source)| {
                 let got = eval(formula, &EvalContext::new());
-                let right = match (expected, &got) {
-                    (Num(n), Ok(Value::Number(v))) => (v - n).abs() <= 1e-12,
-                    (Txt(t), Ok(Value::Text(v))) => v == t,
-                    (Err(code), Result::Err(e)) => e.to_string().contains(code),
-                    _ => false,
-                };
-                (!right).then(|| format!("{formula}: {got:?} ({source})"))
+                (*formula, *source, gives(expected, &got))
             })
             .collect();
-        assert_eq!(failed, Vec::<String>::new());
+        let wrong: Vec<&(&str, &str, bool)> = judged.iter().filter(|case| !case.2).collect();
+        assert_eq!(wrong, Vec::<&(&str, &str, bool)>::new());
+    }
+
+    /// Whether `got` is the answer a case expects
+    fn gives(expected: &Expected, got: &Result<Value, super::EvalError>) -> bool {
+        match (expected, got) {
+            (Num(n), Ok(Value::Number(v))) => (v - n).abs() <= 1e-12,
+            (Txt(t), Ok(Value::Text(v))) => v == t,
+            (Err(code), Result::Err(e)) => e.to_string().contains(code),
+            _ => false,
+        }
+    }
+
+    /// An answer of another kind is not the one expected
+    #[test]
+    fn another_kind_of_answer_is_wrong() {
+        assert!(!gives(&Num(1.0), &Ok(Value::Text("1".into()))));
+        assert!(!gives(&Txt("a"), &Ok(Value::Text("b".into()))));
+        assert!(!gives(&Err("#N/A"), &Ok(Value::Number(1.0))));
     }
 }
