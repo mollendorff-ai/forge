@@ -1264,7 +1264,9 @@ checks:
             // 2026-12-01 is day 46357; the two years are 2026 + 2026
             let result = calculate_core(&model, true, None).unwrap();
             assert_eq!(numbers(&result, "loans.year"), [0.0, 2026.0, 2026.0, 0.0]);
-            assert_eq!(numbers(&result, "loans.late"), [0.0, 0.0, 1.0, 0.0]);
+            // "n/a" and "none" are text, above every number in Excel's order
+            // (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER); each date is its day number
+            assert_eq!(numbers(&result, "loans.late"), [1.0, 0.0, 1.0, 1.0]);
             assert_eq!(numbers(&result, "loans.is_jan31"), [0.0, 1.0, 0.0, 0.0]);
             for (name, expected) in [
                 ("checks.last", 46357.0),

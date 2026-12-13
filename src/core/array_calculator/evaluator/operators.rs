@@ -112,8 +112,9 @@ fn numbers(left: &Value, right: &Value) -> Result<(f64, f64), EvalError> {
 }
 
 fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Value, EvalError> {
-    // An empty cell is 0 in arithmetic and comparison, and equal to both 0 and
-    // "" (and to FALSE), as in Excel (ADR-059); `&` reads it as ""
+    // An empty cell is 0 in arithmetic, and equal to both 0 and "" (and to
+    // FALSE), as in Excel (ADR-059); `&` reads it as "", and `<` and its like
+    // as the kind of the other side
     if matches!(left, Value::Null) || matches!(right, Value::Null) {
         let empty_equal = |other: &Value| match other {
             Value::Null => true,
@@ -129,7 +130,8 @@ fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Va
         match op {
             "=" => return Ok(Value::Boolean(empty_equal(other))),
             "<>" => return Ok(Value::Boolean(!empty_equal(other))),
-            "&" => {},
+            // `&` reads it as "", and an order takes the other side's kind
+            "&" | "<" | ">" | "<=" | ">=" => {},
             _ => {
                 let zero = Value::Number(0.0);
                 let l = if matches!(left, Value::Null) {
@@ -189,10 +191,8 @@ fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Va
         // Comparison operators
         "=" => Ok(Value::Boolean(values_equal(left, right))),
         "<>" => Ok(Value::Boolean(!values_equal(left, right))),
-        // To 15 significant digits, as `=` (ADR-065)
         "<" | ">" | "<=" | ">=" => {
-            let (l, r) = numbers(left, right)?;
-            let order = excel_order(l, r);
+            let order = excel_kind_order(left, right)?;
             Ok(Value::Boolean(match op {
                 "<" => order == Some(Ordering::Less),
                 ">" => order == Some(Ordering::Greater),
@@ -203,6 +203,72 @@ fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Va
 
         _ => Err(EvalError::new(format!("Unknown operator: {op}"))),
     }
+}
+
+/// A value as `<`, `>`, `<=` and `>=` order it: Excel puts every number
+/// below every text, every text below FALSE, and FALSE below TRUE
+/// (Microsoft's "Sort data in a range or table"; E-LOGICAL-ABOVE-NUMBERS and
+/// E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER). A date written as text is its day
+/// number (ADR-054); other text is text, "2" included.
+#[derive(Clone, Copy)]
+enum Ordered<'v> {
+    Number(f64),
+    Text(&'v str),
+    Logical(bool),
+}
+
+impl<'v> Ordered<'v> {
+    /// The value as it is ordered; `None` for an empty cell, which takes the
+    /// kind of the other side
+    fn of(value: &'v Value) -> Result<Option<Self>, EvalError> {
+        match value {
+            Value::Number(n) => Ok(Some(Self::Number(*n))),
+            Value::Text(text) => Ok(Some(
+                date_serial(text).map_or(Self::Text(text), Self::Number),
+            )),
+            Value::Boolean(b) => Ok(Some(Self::Logical(*b))),
+            Value::Null => Ok(None),
+            _ => Err(EvalError::new("#VALUE!: a LAMBDA cannot be compared")),
+        }
+    }
+
+    /// Where the kind stands in Excel's order: numbers, text, logicals
+    const fn rank(self) -> u8 {
+        match self {
+            Self::Number(_) => 0,
+            Self::Text(_) => 1,
+            Self::Logical(_) => 2,
+        }
+    }
+
+    /// An empty cell as this side reads it, as for = (ADR-059): 0 against a
+    /// number, "" against text, FALSE against a logical
+    const fn empty_beside(self) -> Self {
+        match self {
+            Self::Number(_) => Self::Number(0.0),
+            Self::Text(_) => Self::Text(""),
+            Self::Logical(_) => Self::Logical(false),
+        }
+    }
+}
+
+/// How `left` compares with `right` in Excel's order of kinds: two numbers to
+/// 15 significant digits, as `=` (ADR-065), two texts by their characters
+/// without case, and FALSE below TRUE; two empty cells are equal. `None`
+/// where a number is not a number.
+fn excel_kind_order(left: &Value, right: &Value) -> Result<Option<Ordering>, EvalError> {
+    let (l, r) = match (Ordered::of(left)?, Ordered::of(right)?) {
+        (Some(l), Some(r)) => (l, r),
+        (Some(l), None) => (l, l.empty_beside()),
+        (None, Some(r)) => (r.empty_beside(), r),
+        (None, None) => return Ok(Some(Ordering::Equal)),
+    };
+    Ok(match (l, r) {
+        (Ordered::Number(a), Ordered::Number(b)) => excel_order(a, b),
+        (Ordered::Text(a), Ordered::Text(b)) => Some(a.to_lowercase().cmp(&b.to_lowercase())),
+        (Ordered::Logical(a), Ordered::Logical(b)) => Some(a.cmp(&b)),
+        (a, b) => Some(a.rank().cmp(&b.rank())),
+    })
 }
 
 /// Check if two values are equal
@@ -365,9 +431,337 @@ mod tests {
             h::is_exactly("SWITCH(-1E-12, 0, 1, 2)", 2.0);
         }
     }
+    /// `<`, `>`, `<=` and `>=` order values of different kinds as Excel does:
+    /// every number, then every text, then FALSE, then TRUE (Microsoft's
+    /// "Sort data in a range or table", which the comparison operators
+    /// follow). Measured in the maintainer's Excel (iOS, 2026-12-09):
+    /// `TRUE>100` and `FALSE>1E300` are both TRUE
+    /// (`validation/sweep/excel_asked.py`, rows 1 and 2); Gnumeric 1.12
+    /// gives 1 and 1 for `=IF(TRUE>100, 1, 0)` and `=IF(FALSE>1E300, 1, 0)`
+    /// (E-LOGICAL-ABOVE-NUMBERS). `LibreOffice` reads a logical as a number
+    /// and is no judge here.
+    mod logical_above_numbers {
+        use crate::core::array_calculator::evaluator::tests as h;
+
+        #[test]
+        fn a_logical_value_is_above_every_number() {
+            assert!(h::truth("TRUE > 100"));
+            assert!(h::truth("FALSE > 1E300"));
+            assert!(h::truth("FALSE < TRUE"));
+            assert!(!h::truth("TRUE < 0"));
+            assert!(h::truth("-1E300 < FALSE"));
+            assert!(h::truth("100 <= TRUE"));
+            assert!(!h::truth("1 >= TRUE"));
+            assert!(!h::truth("TRUE <= FALSE"));
+            assert!(h::truth("TRUE >= TRUE"));
+        }
+
+        /// A logical is above every text too, and a date (a number) below it
+        #[test]
+        fn a_logical_value_is_above_every_text_and_date() {
+            assert!(h::truth("FALSE > \"zzz\""));
+            assert!(h::truth("\"2\" < TRUE"));
+            assert!(h::truth("DATE(2026, 1, 31) < FALSE"));
+            assert!(h::truth("\"2026-01-31\" < FALSE"));
+        }
+
+        /// A LAMBDA, on either side, has no place in the order
+        #[test]
+        fn a_lambda_is_not_compared() {
+            use crate::core::array_calculator::evaluator::Value;
+            use crate::core::array_calculator::parser::Expr;
+            let lambda = Value::Lambda {
+                params: vec!["x".into()],
+                body: Box::new(Expr::Number(1.0)),
+            };
+            let one = Value::Number(1.0);
+            for (l, r) in [(&lambda, &one), (&one, &lambda)] {
+                assert_eq!(
+                    super::super::evaluate_binary_op("<", l, r)
+                        .unwrap_err()
+                        .message,
+                    "#VALUE!: a LAMBDA cannot be compared"
+                );
+            }
+        }
+
+        /// = and <> are untouched: a logical never equals a number
+        #[test]
+        fn equality_is_unchanged() {
+            assert!(!h::truth("TRUE = 1"));
+            assert!(h::truth("TRUE <> 1"));
+        }
+    }
+
+    /// `<`, `>`, `<=` and `>=` keep text that spells a number as text
+    /// (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER): text is above every number, and
+    /// two texts compare by their characters, without case. Excel's order of
+    /// kinds (numbers, then text, then FALSE, then TRUE: Microsoft's "Sort
+    /// data in a range or table"); `LibreOffice` 26.2 gives `"2">2` and
+    /// `"10"<"9"` TRUE. A date written as text is its day number (ADR-054).
+    mod numeric_text_is_text {
+        use crate::core::array_calculator::evaluator::tests as h;
+        use crate::core::array_calculator::evaluator::Value;
+
+        #[test]
+        fn text_is_above_every_number() {
+            assert!(h::truth("\"2\" > 2"));
+            assert!(h::truth("2 < \"2\""));
+            assert!(!h::truth("\"2\" <= 2"));
+            assert!(h::truth("\"2\" >= 1E300"));
+            assert!(h::truth("\"x\" > 1"));
+            assert!(h::truth("1 < \"x\""));
+        }
+
+        #[test]
+        fn two_texts_compare_by_their_characters_without_case() {
+            assert!(h::truth("\"10\" < \"9\""));
+            assert!(h::truth("\"a\" < \"B\""));
+            assert!(h::truth("\"ABC\" <= \"abc\""));
+            assert!(h::truth("\"ABC\" >= \"abc\""));
+            assert!(!h::truth("\"b\" < \"A\""));
+            assert!(h::truth("\"\" < \"0\""));
+        }
+
+        /// An empty cell is 0 against a number, "" against a text and FALSE
+        /// against a logical, as it is for = (ADR-059)
+        #[test]
+        fn an_empty_cell_takes_the_kind_of_the_other_side() {
+            let ctx = h::empty_cells();
+            let truth = |formula: &str| h::eval(formula, &ctx);
+            let yes = Ok(Value::Boolean(true));
+            let no = Ok(Value::Boolean(false));
+            assert_eq!(truth("blank < \"0\""), yes);
+            assert_eq!(truth("\"0\" > blank"), yes);
+            assert_eq!(truth("blank < \"\""), no);
+            assert_eq!(truth("blank < 1"), yes);
+            assert_eq!(truth("blank > -1"), yes);
+            assert_eq!(truth("blank < FALSE"), no);
+            assert_eq!(truth("blank >= FALSE"), yes);
+            assert_eq!(truth("blank < TRUE"), yes);
+            assert_eq!(truth("blank <= blank"), yes);
+            assert_eq!(truth("blank < blank"), no);
+        }
+
+        /// A date written as text is ordered as its day number (ADR-054)
+        #[test]
+        fn a_date_is_its_day_number() {
+            assert!(h::truth("\"2026-01-31\" > 46052"));
+            assert!(h::truth("\"2026-01-31\" < DATE(2026, 2, 1)"));
+            assert!(h::truth("\"2026-01-31\" < \"2026-02-01\""));
+            assert!(h::truth("\"2026-01-31\" >= 46053"));
+        }
+
+        /// The case a modeller meets: codes kept as text. `d.zip` is
+        /// `["02139", "10001", "9"]` and `d.v` `[1, 2, 4]`: `zip > "1"` is
+        /// `[0, 1, 1]` ("0" is before "1"), and
+        /// `SUMPRODUCT((d.zip > "1") * d.v)` is 6, as `LibreOffice` 26.2 gives
+        /// (Forge gave `[1, 1, 1]` and 7)
+        #[test]
+        fn a_column_of_codes_kept_as_text() {
+            let ctx = h::table(&[
+                ("zip", h::texts(&["02139", "10001", "9"])),
+                ("v", h::numbers(&[1.0, 2.0, 4.0])),
+            ]);
+            h::is_exactly_in("SUMPRODUCT((t.zip > \"1\") * t.v)", &ctx, 6.0);
+            h::is_exactly_in("SUM(IF(t.zip > \"1\", 1, 0) * {100, 10, 1})", &ctx, 11.0);
+        }
+    }
+
     use super::*;
     use crate::core::array_calculator::evaluator::tests::{array_ctx, eval};
     use crate::core::array_calculator::evaluator::EvalContext;
+
+    /// The blind cases below: formula, Excel's figure, and its source
+    const BLIND: [(&str, f64, &str); 46] = [
+        (
+            r"IF(TRUE>100, 1, 0)",
+            1.0,
+            r"Item 1 (measured in Excel; logical above every number)",
+        ),
+        (r"IF(FALSE>1E300, 1, 0)", 1.0, r"Item 1 (measured in Excel)"),
+        (
+            r"IF(TRUE>-1E300, 1, 0)",
+            1.0,
+            r"Type order numbers < text < FALSE < TRUE",
+        ),
+        (
+            r"IF(FALSE>0, 1, 0)",
+            1.0,
+            r"FALSE is above every number, zero included",
+        ),
+        (r"IF(FALSE<0, 1, 0)", 0.0, r"Same rule, reversed"),
+        (
+            r"IF(FALSE<-1E300, 1, 0)",
+            0.0,
+            r"FALSE is above even the smallest number",
+        ),
+        (r"IF(TRUE<=1E300, 1, 0)", 0.0, r"TRUE is above every number"),
+        (r"IF(TRUE>=FALSE, 1, 0)", 1.0, r"FALSE < TRUE"),
+        (r"IF(FALSE>TRUE, 1, 0)", 0.0, r"FALSE < TRUE"),
+        (r"IF(FALSE>=FALSE, 1, 0)", 1.0, r"Equal logicals"),
+        (
+            r"IF(TRUE=1, 1, 0)",
+            0.0,
+            r"Item 1: = is unchanged, a logical never equals a number",
+        ),
+        (
+            r#"IF("2"=2, 1, 0)"#,
+            0.0,
+            r"Item 2: = already keeps text apart",
+        ),
+        (
+            r#"IF("2">2, 1, 0)"#,
+            1.0,
+            r"Item 2: text is above every number",
+        ),
+        (r#"IF("2"<=2, 1, 0)"#, 0.0, r"Text above number, so not <="),
+        (r#"IF("2">=2, 1, 0)"#, 1.0, r"Text above number"),
+        (
+            r#"IF("10"<"9", 1, 0)"#,
+            1.0,
+            r#"Item 2: text compared by characters, "1" < "9""#,
+        ),
+        (r#"IF("2"<TRUE, 1, 0)"#, 1.0, r"Item 2: text below TRUE"),
+        (r#"IF("a"<FALSE, 1, 0)"#, 1.0, r"Text below FALSE"),
+        (
+            r#"IF("a">1E300, 1, 0)"#,
+            1.0,
+            r"Text above the largest number",
+        ),
+        (
+            r#"IF("a"<-1E300, 1, 0)"#,
+            0.0,
+            r"Text is not below the smallest number",
+        ),
+        (
+            r#"IF(""<0, 1, 0)"#,
+            0.0,
+            r"Empty text is still text, above numbers",
+        ),
+        (
+            r#"IF(""<"a", 1, 0)"#,
+            1.0,
+            r"Empty string sorts before any non-empty text",
+        ),
+        (r#"IF(""<"", 1, 0)"#, 0.0, r"Equal strings, not less"),
+        (r#"IF(""<=FALSE, 1, 0)"#, 1.0, r"Text below FALSE"),
+        (
+            r#"IF("ABC"<="abc", 1, 0)"#,
+            1.0,
+            r"Text compared without case, so equal",
+        ),
+        (r#"IF("ABC">="abc", 1, 0)"#, 1.0, r"Same"),
+        (r#"IF("ABC"<"abc", 1, 0)"#, 0.0, r"Equal without case"),
+        (r#"IF("a"<"B", 1, 0)"#, 1.0, r"Case-insensitive: a < b"),
+        (
+            r#"IF("Z">"a", 1, 0)"#,
+            1.0,
+            r"Case-insensitive: z > a (a plain code-point comparison would give 0)",
+        ),
+        (
+            r#"IF("007"<"07", 1, 0)"#,
+            1.0,
+            r#"Character by character: second char "0" < "7""#,
+        ),
+        (
+            r#"IF(" a"<"a", 1, 0)"#,
+            1.0,
+            r"A space sorts before letters",
+        ),
+        (
+            r#"IF("ab"<"abc", 1, 0)"#,
+            1.0,
+            r"A proper prefix sorts first",
+        ),
+        (
+            r#"SUMPRODUCT(({1,"a",TRUE}>0)*1)"#,
+            3.0,
+            r#"1>0, "a">0 (text above number), TRUE>0"#,
+        ),
+        (
+            r#"SUMPRODUCT(({1,"a",TRUE}>"a")*1)"#,
+            1.0,
+            r#"1>"a" no, "a">"a" no, TRUE>"a" yes"#,
+        ),
+        (
+            r#"SUMPRODUCT(({1,"a",TRUE}<1E300)*1)"#,
+            1.0,
+            r"Only the number is below 1E300",
+        ),
+        (
+            r#"SUMPRODUCT(({"02139","10001","9"}>"1")*{1,2,4})"#,
+            6.0,
+            r#"Item 2 zip example: "02139" no, "10001" yes (prefix then longer), "9" yes, so 2+4"#,
+        ),
+        (
+            r#"IF(TEXT(5,"0")>4, 1, 0)"#,
+            1.0,
+            r#"TEXT gives text "5", text above number"#,
+        ),
+        (
+            r#"IF(UPPER("a")<"b", 1, 0)"#,
+            1.0,
+            r#""A" vs "b" without case: a < b"#,
+        ),
+        (r#"IF(LOWER("B")>="b", 1, 0)"#, 1.0, r"Equal without case"),
+        (
+            r#"IF(LEN("abc")>"2", 1, 0)"#,
+            0.0,
+            r"A number is below any text",
+        ),
+        (
+            r#"IF(VALUE("2")<"1", 1, 0)"#,
+            1.0,
+            r#"VALUE gives the number 2, below text "1""#,
+        ),
+        (r"IF(NOT(TRUE>100), 1, 0)", 0.0, r"TRUE>100 is TRUE"),
+        (
+            r#"IF("2026-01-31">=46053, 1, 0)"#,
+            1.0,
+            r"Engine's date rule: 2026-01-31 is day 46053 (Jan 1 2026 = 46023, plus 30), so equal",
+        ),
+        (
+            r#"IF("2026-01-31">46053, 1, 0)"#,
+            0.0,
+            r"Date rule, equal not greater",
+        ),
+        (
+            r#"IF("2026-01-31"<46054, 1, 0)"#,
+            1.0,
+            r"Date rule: 46053 < 46054",
+        ),
+        (
+            r#"IF("2026-13-45">46054, 1, 0)"#,
+            1.0,
+            r"Not a valid date shape, so text, above numbers (unsure)",
+        ),
+    ];
+
+    /// Blind cases of E-LOGICAL-ABOVE-NUMBERS and
+    /// E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER, as a fresh agent wrote them
+    /// (Sonnet 5.5, 2026-12-13) from the two roadmap items and Excel's
+    /// order of kinds alone, without the code: formula, Excel's figure, and
+    /// where the figure comes from
+    #[test]
+    fn blind_cases_of_the_order_of_kinds() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let got: Vec<(&str, Option<Value>, &str)> = BLIND
+            .iter()
+            .map(|(formula, _, source)| {
+                (
+                    *formula,
+                    h::eval(formula, &EvalContext::new()).ok(),
+                    *source,
+                )
+            })
+            .collect();
+        let expected: Vec<(&str, Option<Value>, &str)> = BLIND
+            .iter()
+            .map(|(formula, figure, source)| (*formula, Some(Value::Number(*figure)), *source))
+            .collect();
+        assert_eq!(got, expected);
+    }
 
     /// `POWER` and `POW` gave 1 for 0^0, where Excel and Forge's own `^` give
     /// #NUM!; all three now follow Excel.
@@ -517,7 +911,7 @@ mod tests {
     #[test]
     fn test_eval_boolean_comparison() {
         let ctx = EvalContext::new();
-        // TRUE > FALSE = true (TRUE is 1, FALSE is 0)
+        // TRUE > FALSE = true: FALSE is below TRUE in Excel's order
         assert_eq!(eval("TRUE > FALSE", &ctx).unwrap(), Value::Boolean(true));
     }
 
@@ -625,7 +1019,7 @@ mod tests {
     #[test]
     fn operands_that_are_not_numbers() {
         let refused = |formula: &str| eval(formula, &EvalContext::new()).unwrap_err().message;
-        for op in ["-", "*", "/", "^", "<"] {
+        for op in ["-", "*", "/", "^"] {
             assert_eq!(
                 refused(&format!("\"x\" {op} 1")),
                 "Left operand must be a number",

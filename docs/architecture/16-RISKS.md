@@ -37,7 +37,6 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 
 | Risk | Effect | Owner | Last read |
 | --- | --- | --- | --- |
-| `TRUE` or `FALSE` compared with a number with `<` or `>` is taken as a number | `TRUE>100` is 0 in Forge and 1 in Gnumeric, by Excel's order of types, and the workbook `forge export` writes says 1 | engine, E-LOGICAL-ABOVE-NUMBERS | 2026-12-11 |
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-11 |
 | A range's numeric text is counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `x, "3", y` is 3 in Forge and 0 in Excel | engine, E-RANGE-NUMERIC-TEXT | 2026-12-11 |
 | `INDEX(range, 0)` and a column of 0 are refused | `SUM(INDEX(d.v, 0))` is refused where Excel sums the whole column, and `INDEX(t.v, 3, 0)` where Excel gives the third value | features, F-TEXT-ORDER-AND-INDEX-ZERO, F-INDEX-COLUMN-ZERO | 2026-12-11 |
@@ -96,6 +95,7 @@ A risk leaves the tables above when its item is done, with the day and what clos
 
 | Risk | Closed |
 | --- | --- |
+| `TRUE` or `FALSE` compared with a number with `<` or `>` was taken as a number: `TRUE>100` was 0 where Excel and the exported workbook give 1 | 2026-12-13, E-LOGICAL-ABOVE-NUMBERS: `<`, `>`, `<=` and `>=` order every number, then every text, then FALSE, then TRUE, as Excel does; text that spells a number stays text (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER) |
 | `forge import` wrote an Excel table's structured reference, or a whole column, as a value: `=SUM(SalesTbl[revenue])` became 165, and the model stopped following its inputs | 2026-12-12, F-IMPORT-STRUCTURED-REFERENCES: `Table[col]`, `Table[[#Data],[col]]`, the row forms and a whole column of a table's sheet inside `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT` and `MEDIAN` are read as the table's column; `[#All]`, `[#Headers]`, `[#Totals]`, a bare column and `COUNTA` over a whole column stay values with a warning. An Excel table's totals row is a row of the sheet's table to the importer, so `Table[col]` over such a table stays a value |
 | `XMATCH` and `XLOOKUP`'s next smaller or larger read `TRUE` as 1: `XMATCH(1.5, {TRUE, 0.5}, -1)` was 1 where Excel's is 2 | 2026-12-12, E-XMATCH-LOGICAL-AS-NUMBER: the closest match takes only values of the lookup value's kind, a logical is none for a number |
 | `XLOOKUP` and `XMATCH` found no next smaller or larger text: all 30 approximate text cases of the sweep gave the not-found value | 2026-12-12, E-XLOOKUP-TEXT-APPROXIMATE: the next smaller or larger text is found, compared without case as `MATCH` does |

@@ -49,6 +49,13 @@ backlog:
     how: "Weigh: ci.yml calls validation.yml as a reusable workflow (workflow_call) so CI passed can need it, which keeps one required check and the skips decided by changes; or the ruleset requires each validation job by name as well, which the pages-only skip makes pending forever unless each reports; or validation.yml's jobs move into ci.yml. An addendum to ADR-092 with the choice, then an item in the release lane's backlog"
     acceptance: "The addendum is merged and says which; a failing Gnumeric, R or games case in the queue stops the merge, shown on the queue's run"
     model: "Sonnet 5.5, medium: an option weighed against two workflows and the ruleset"
+  - id: A-ADR-054-TEXT-ORDER
+    title: "ADR-054's line on ordering text follows the engine: Forge orders text as Excel does"
+    kind: "A page that no longer says what Forge does"
+    why: "Filed 2026-12-13 by the engine lane (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER and E-LOGICAL-ABOVE-NUMBERS, built). ADR-054, decision 5, 'Ordering text is not written live', says that Excel puts any text above every number and orders text by its letters, and that 'Forge stops with an error'. Forge now orders as Excel does: every number, then every text (by its letters, without case), then FALSE, then TRUE; a date written as text is still its day number. forge export still writes such a formula as a value (src/excel/workbook_refs/dates/rewrite.rs) until the engine lane removes that warning"
+    how: "An addendum to ADR-054 (or a change of decision 5's line) saying what Forge does now, and whether export writes ordered text live"
+    acceptance: "ADR-054 says what operators.rs does (excel_kind_order); architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: one paragraph of a page"
 
 done:
   - id: A-ADR-091-PAGES
