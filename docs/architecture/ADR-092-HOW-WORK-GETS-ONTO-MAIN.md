@@ -1,6 +1,6 @@
 # ADR-092: How Work Gets onto Main: a Merge Queue, a File for Each Roadmap Item, and the Heavy Checks Left Where They Are
 
-**Status:** Accepted (2026-12-11) by the maintainer, as proposed, with the bypass of decision 1, item e granted; nothing built. Step 1 is roadmap R-MERGE-QUEUE (release lane), widened by R-MERGE-QUEUE-ADR-092; step 2 is R-ROADMAP-FILE-PER-ITEM, which waits for a change to asimov, outside Forge. An addendum of 2026-12-12 replaces item e: the page is no longer pushed, and the formula goes through the queue as a pull request of a GitHub App that is not on the bypass list
+**Status:** Accepted (2026-12-11) by the maintainer, as proposed, with the bypass of decision 1, item e granted; nothing built. Step 1 is roadmap R-MERGE-QUEUE (release lane), widened by R-MERGE-QUEUE-ADR-092; step 2 is R-ROADMAP-FILE-PER-ITEM, which waits for a change to asimov, outside Forge. An addendum of 2026-12-12 replaces item e: the page is no longer pushed, and the formula goes through the queue as a pull request of a GitHub App that is not on the bypass list. An addendum of 2026-12-13 has `validation.yml` called by `ci.yml`, so its checks gate through `CI passed`
 **Date:** 2026-12-11
 **Decided by:** the maintainer, who accepted the recommendation (2026-12-11) and said yes to a bypass for the GitHub Actions app limited to the two jobs of item e; the analysis and the recommendation are Claude's, in a session configured for Sonnet 5.5, from a request to weigh three steps that another session proposed
 **For:** roadmap A-ADR-MERGE-QUEUE (architecture) and R-MERGE-QUEUE (release). It changes none of ADR-004's 100% coverage, ADR-057's validation in this repository or ADR-090's outside figures, blind cases and mutants; it says where they run. It has the queue apply the rule of ADR-090's addendum (decision 1, item d)
@@ -81,3 +81,25 @@ Why the App and a pull request, and not the others:
 What remains: one standing secret, the App's private key. It can open a pull request but cannot merge it past a check; the formula is the one file where a bad merge points users at a binary, so the queue's run on it is the check. The formula's checksums come from the release's `checksums.txt` (`scripts/homebrew-formula.sh`), which a later step may compare in the queue.
 
 Costs: the formula lands after a queue run, not at once, and `install.yml`, which copies `Formula/forge.rb` from the checkout, must run on the pull request's branch or wait for the merge. Until the App exists, a session opens the formula's pull request by hand (`scripts/homebrew-formula.sh <version> checksums.txt`) and queues it. If the queue will not take the App's pull request, the maintainer's bypass, limited to pull requests (the ruleset's "bypass mode: pull requests only"), is the fallback.
+
+## Addendum (2026-12-13): the checks of `validation.yml` gate `main` through `CI passed`
+
+For roadmap A-ADR-092-VALIDATION-GATE. Decision 1, item c says `CI passed` `needs` every other job, and the intro to decision 1 says every check still runs and gates. Read on `main` (2026-12-13): `ci-passed` in `ci.yml` needs thirteen jobs, all of `ci.yml`. A job cannot need a job of another workflow, and `validation.yml` is its own workflow (it has `merge_group`, so it runs in the queue). The ruleset requires `CI passed` alone, so a failing Gnumeric, R or games case does not stop a merge. Those suites are the outside oracles of ADR-090, where wrong answers are found, so the promise is false for the checks that matter most. This addendum corrects the promise and decides how to keep it.
+
+Options weighed:
+
+1. **`ci.yml` calls `validation.yml` as a reusable workflow** (`on: workflow_call`, a job `validation: uses: ./.github/workflows/validation.yml`), and `CI passed` needs that job. A called workflow's result is `success` only when its jobs passed or were skipped, `failure` when one failed, so one required check still covers everything. `validation.yml` keeps its own `changes` job, which already reads the diff for a queue entry; called, `github.event_name` is the caller's, so the same job serves the pull request, the queue and `main`. The ruleset is not edited.
+2. **The ruleset requires each validation job by name as well.** A job skipped because the change is pages alone never reports, so its required check stays pending and the pull request can never merge, unless each job reports a success when skipped; and every job added later is a setting for the maintainer. It gives up item c's gain, a job added is required without editing the ruleset.
+3. **Its jobs move into `ci.yml`.** It works, and makes one file of about 1,560 lines out of 1,273 and 285, over AGENTS.md's 1,500-line limit; it also loses the weekly run and the manual run with a seed that `validation.yml` has on its own.
+
+**Decision: option 1.** It is the only one that keeps one required check, keeps the skip decided by the diff and needs no setting. It leaves `validation.yml`'s `schedule` and `workflow_dispatch` as they are, since a reusable workflow may have them too.
+
+What the release lane builds (R-VALIDATION-IN-CI-PASSED):
+
+- `validation.yml` gains `workflow_call`, and loses its own `pull_request`, `push` and `merge_group` triggers, so a change does not run it twice (once alone, once called); the path filters go with them, and `changes` reads the diff for every event.
+- `ci.yml` gets the `validation` job, with `needs: changes` only so it starts at once, and `ci-passed` lists it: its result must be `success` (a called workflow whose `changes` said no is `success`, with its suites skipped inside), and `failure` or `cancelled` fails the gate.
+- Show it on the queue's run: a pull request with a deliberately wrong Gnumeric expected value is ejected, and the same one with only a page changed passes with the suites skipped. Both on real pull requests, as the acceptance of R-MERGE-QUEUE asks of the others.
+- The nesting renames the checks to `Validation / <job>`: anything that names them (README badges, `docs/SESSIONS.md`, ADR-057) is read first with `git grep`.
+
+Limits: a called workflow has the caller's `permissions` as a ceiling (`validation.yml` asks `contents: read`, which `ci.yml` has), and a limit of four levels of nesting (this is one). The `concurrency` group of `validation.yml` is replaced by the caller's, so it is dropped from the called file. Until this is built, `CI passed` does not cover the oracles, and a session reads the Validation workflow's run before it queues a pull request that changes `src/` or `validation/`.
+

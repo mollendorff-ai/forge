@@ -111,6 +111,14 @@ backlog:
     acceptance: "SESSIONS.md states the order (sound math, then Excel), with row 55 as its example; make validate-docs passes"
     model: "Sonnet 5.5, low: a paragraph of a page"
 
+  - id: R-VALIDATION-IN-CI-PASSED
+    title: "validation.yml is called by ci.yml, so Gnumeric, R and the games gate main through CI passed"
+    kind: "A gap in a decision"
+    why: "Filed 2026-12-13 by the architecture lane (ADR-092's addendum of that date). CI passed needs only ci.yml's jobs, so a failing validation.yml case does not stop a queue entry. The ADR chose a reusable workflow over requiring each job by name (pending forever when skipped) and over moving the jobs into ci.yml (one file over 1,500 lines)"
+    how: "validation.yml: add workflow_call, drop its pull_request, push and merge_group triggers and its path filters, its changes job reads the diff for every event, drop its concurrency group (the caller's applies); keep schedule and workflow_dispatch. ci.yml: a job validation: uses ./.github/workflows/validation.yml, listed in ci-passed's needs and wanted success. Before that, git grep the old check names (badges, docs/SESSIONS.md, ADR-057): they become Validation / <job>"
+    acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
+    model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
+
 done:
   - id: R-MUTANT-SHARDS-ALWAYS-SKIPPED
     title: "ci.yml's Mutants, shard job is skipped on every pull request, so Mutants on the diff fails every pull request that has a mutant"
