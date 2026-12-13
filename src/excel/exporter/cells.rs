@@ -860,6 +860,13 @@ r:
             .map(|e| e.to_string())
             .unwrap_or_default();
         assert!(error.contains("Failed to write text"), "{error}");
+        // and among text with an empty cell
+        let blank_text = ColumnValue::TextBlanks(vec![Some("x".repeat(33_000)), None]);
+        let error = ExcelExporter::write_cell_value(sheet, (0, 0), &blank_text, 0, (false, None))
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert!(error.contains("Failed to write text"), "{error}");
     }
 
     #[test]

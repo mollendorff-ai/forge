@@ -745,11 +745,24 @@ totals:
             let wrong: Vec<String> = cases
                 .iter()
                 .filter_map(|(id, model, expected)| {
-                    let got = calculated(model).scalars["s.x"];
-                    (got != Some(*expected)).then(|| format!("{id}: {got:?}, Excel {expected}"))
+                    mismatch(id, calculated(model).scalars["s.x"], *expected)
                 })
                 .collect();
             assert_eq!(wrong, Vec::<String>::new());
+        }
+
+        /// A case whose figure is not Excel's, said with its id
+        fn mismatch(id: &str, got: Option<f64>, expected: f64) -> Option<String> {
+            (got != Some(expected)).then(|| format!("{id}: {got:?}, Excel {expected}"))
+        }
+
+        #[test]
+        fn a_case_that_differs_is_named() {
+            assert_eq!(mismatch("c0", Some(1.0), 1.0), None);
+            assert_eq!(
+                mismatch("c0", Some(2.0), 3.0).as_deref(),
+                Some("c0: Some(2.0), Excel 3")
+            );
         }
 
         /// c34 and c36: row formulas that read the empty cell
