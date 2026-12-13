@@ -495,6 +495,12 @@ backlog:
     why: "Found 2026-12-13 by the code review of PR 834. ISFORMULA(nothing_here) is FALSE in Forge; Excel's ISFORMULA takes a reference and does not catch an error, so Excel likely gives #NAME?. The blind cases of PR 834 also read Excel's page as #VALUE! for ISFORMULA(5), where Forge gives FALSE (held in info.rs, mod blind). forge calculate now warns of the unknown name either way"
     how: "Ask the maintainer's Excel ISFORMULA(nothing_here) and ISFORMULA(5) (excel_asked.py's next round), then follow it"
     model: "Sonnet 5.5, low, after Excel's answer"
+  - id: E-ONE-CELL-ARRAY-FIRST-ITEM
+    title: "Should a cell that holds one value take the first item of an array, as Excel does, instead of being refused?"
+    kind: "A question for the maintainer"
+    why: "Filed 2026-12-13 by the engine lane (PR 834, E-INFORMATION-OF-AN-ARRAY). A scalar formula whose result is an array of more than one item is refused: 'returns 2 values. Aggregate it with a function such as SUM or INDEX'. Excel's one-cell formula shows the first item (the maintainer's Excel for iPhone: ISNUMBER({1,2}) TRUE and N({1,2}) 1, excel_asked.py rows 44 and 45); Excel 365 spills the array. It touches every function of one value given an array (each_item.rs): MOD({1,2}, 2), LEN({\"ab\";\"c\"}), ROUND, the text and number functions, and the information functions ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N. validation/sweep/generate.py writes the information functions of an array as INDEX(f(...), 1) for now"
+    how: "The maintainer decides: keep the refusal (a model never holds an answer it did not ask for), or take the first item in a cell of one value (src/core/array_calculator/mod.rs), with an ADR either way"
+    model: "Opus 5.5, high, after the decision: every scalar formula's result"
 
 done:
   - id: E-LET-CHOICE-READ-TWICE-IN-ISFORMULA

@@ -255,6 +255,12 @@ def cases_for(seed, per_function, only=None):
             fn = ALIAS.get(name, name)
             cid = f"{name.replace('.', '_').lower()}_{seed}_{n}"
             formula = f"{fn}({','.join(args)})"
+            if spec == "any" and any(a.startswith("{") for a in args):
+                # An information function gives an array for an array: the
+                # one-cell value Excel shows is its first (E-INFORMATION-OF-AN-
+                # ARRAY), and a cell of Forge that holds two values is refused.
+                # Only these: INDEX around HLOOKUP's one value moves its figure
+                formula = f"INDEX({formula},1)"
             case = {"id": cid, "fn": fn, "name": name, "args": args, "kind": kind, "formula": "=" + formula}
             if kind == TXT and any(a.startswith(("g.", "h.")) for a in args):
                 # A text case runs in a one-row table, which cannot read
