@@ -352,6 +352,8 @@ mod tests {
         );
         // Another count of items, or no array, is as it is
         assert_eq!(column.clone().shaped_like(&Grid::row(n(&[1.0]))), column);
+        let table = Grid::new(n(&[1.0, 2.0, 3.0, 4.0]), 2);
+        assert_eq!(column.clone().shaped_like(&table), column);
         assert_eq!(Value::Null.shaped_like(&row), Value::Null);
         let given = [
             Err(super::super::EvalError::new("no")),

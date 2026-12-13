@@ -51,10 +51,6 @@ fn element_by_element(
             .map(|items| Value::Array(Grid::new(items, columns)))
     };
     match (left, right) {
-        // The same rows and columns pair up item by item
-        (Value::Array(l), Value::Array(r)) if same_shape(l, r) => {
-            each(&mut l.iter().zip(r.iter()), l.columns())
-        },
         (Value::Array(l), Value::Array(r)) => {
             let (Some(rows), Some(columns)) = (
                 repeated(l.rows(), r.rows()),
@@ -84,11 +80,6 @@ fn element_by_element(
         },
         _ => scalar(op, left, right),
     }
-}
-
-/// Whether two arrays have the same rows and columns
-fn same_shape(left: &Grid, right: &Grid) -> bool {
-    (left.rows(), left.columns()) == (right.rows(), right.columns())
 }
 
 /// The rows (or columns) of two arrays paired up: the same, or the other's
@@ -324,15 +315,13 @@ fn excel_kind_order(left: &Value, right: &Value) -> Result<Option<Ordering>, Eva
 /// FALSE and TRUE (Microsoft's "Sort data in a range or table"), and empty
 /// cells last, as a sort puts blanks
 pub(super) fn sort_order(left: &Value, right: &Value) -> Ordering {
-    match (left, right) {
-        (Value::Null, Value::Null) => Ordering::Equal,
-        (Value::Null, _) => Ordering::Greater,
-        (_, Value::Null) => Ordering::Less,
-        _ => excel_kind_order(left, right)
+    let empty = |value: &Value| matches!(value, Value::Null);
+    empty(left).cmp(&empty(right)).then_with(|| {
+        excel_kind_order(left, right)
             .ok()
             .flatten()
-            .unwrap_or(Ordering::Equal),
-    }
+            .unwrap_or(Ordering::Equal)
+    })
 }
 
 /// Check if two values are equal
