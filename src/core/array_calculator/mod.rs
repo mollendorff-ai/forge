@@ -566,6 +566,13 @@ fn column_values(values: &ColumnValue) -> Vec<evaluator::Value> {
             .iter()
             .map(|s| evaluator::Value::Text(s.clone()))
             .collect(),
+        ColumnValue::TextBlanks(texts) => texts
+            .iter()
+            .map(|s| {
+                s.clone()
+                    .map_or(evaluator::Value::Null, evaluator::Value::Text)
+            })
+            .collect(),
         ColumnValue::Boolean(bools) => bools
             .iter()
             .map(|b| evaluator::Value::Boolean(*b))

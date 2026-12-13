@@ -254,7 +254,7 @@
 | Function | Description | Syntax |
 |----------|-------------|--------|
 | `CONCAT` | Join strings | `=CONCAT(text1, text2, ...)` |
-| `CONCATENATE` | Alias for CONCAT | `=CONCATENATE(text1, text2, ...)` |
+| `CONCATENATE` | Join texts, each item of an array alone (CONCAT joins a range into one text) | `=CONCATENATE(text1, text2, ...)` |
 | `LEFT` | Left characters | `=LEFT(text, num_chars)` |
 | `RIGHT` | Right characters | `=RIGHT(text, num_chars)` |
 | `MID` | Middle characters | `=MID(text, start, num_chars)` |

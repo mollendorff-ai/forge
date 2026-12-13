@@ -28,7 +28,7 @@ pub fn validate_against_schema(yaml: &Value) -> ForgeResult<()> {
 
     let Some(schema) = super::schema_reader::for_format(version) else {
         return Err(ForgeError::Validation(format!(
-            "Unsupported _forge_version: '{version}'. Supported model formats: 1.0.0 (scalar-only), 5.0.0 (arrays/tables), 5.1.0 (5.0.0 plus the short form `price: 16`), 5.2.0 (5.1.0 plus period columns), 5.3.0 (5.2.0 plus empty cells), 5.4.0 (5.3.0 plus dates as scalars), 5.5.0 (5.4.0 plus games), 5.6.0 (5.5.0 plus `expect:`), 5.7.0 (5.6.0 plus `decision:`). This is the model format version, not the Forge version: write `_forge_version: \"5.1.0\"` for a new model (`\"5.2.0\"` if a table has a period column), or start from `forge examples starter`"
+            "Unsupported _forge_version: '{version}'. Supported model formats: 1.0.0 (scalar-only), 5.0.0 (arrays/tables), 5.1.0 (5.0.0 plus the short form `price: 16`), 5.2.0 (5.1.0 plus period columns), 5.3.0 (5.2.0 plus empty cells), 5.4.0 (5.3.0 plus dates as scalars), 5.5.0 (5.4.0 plus games), 5.6.0 (5.5.0 plus `expect:`), 5.7.0 (5.6.0 plus `decision:` and empty cells among text). This is the model format version, not the Forge version: write `_forge_version: \"5.1.0\"` for a new model (`\"5.2.0\"` if a table has a period column), or start from `forge examples starter`"
         )));
     };
 
@@ -345,9 +345,10 @@ fn check_date_scalars(yaml: &Value, version: &str) -> ForgeResult<()> {
 }
 
 /// An empty cell (null in a column of data) in a model of an earlier format:
-/// say which format has it (ADR-059).
+/// say which format has it, 5.3.0 among numbers (ADR-059) and 5.7.0 among
+/// text (E-IMPORTED-BLANK-TEXT-CELL).
 fn check_empty_cells(yaml: &Value, version: &str) -> ForgeResult<()> {
-    let (Some(root), false) = (yaml.as_mapping(), format_at_least(version, "5.3.0")) else {
+    let (Some(root), false) = (yaml.as_mapping(), format_at_least(version, "5.7.0")) else {
         return Ok(());
     };
     for (key, value) in root {
@@ -366,13 +367,29 @@ fn check_empty_cells(yaml: &Value, version: &str) -> ForgeResult<()> {
                 },
                 _ => continue,
             };
-            if let Some(row) = values.iter().position(Value::is_null) {
+            let Some(row) = values.iter().position(Value::is_null) else {
+                continue;
+            };
+            let name = name.as_str().unwrap_or("?");
+            let text = values.iter().find(|v| !v.is_null()).is_some_and(|v| {
+                v.as_str()
+                    .is_some_and(|t| !super::arrays::is_valid_date_format(t))
+            });
+            if text {
                 return Err(ForgeError::Validation(format!(
-                    "'{table}.{}' row {} is empty (null), which model format 5.3.0 adds: an \
+                    "'{table}.{name}' row {} is empty (null), and an empty cell among text is \
+                     in model format 5.7.0: TRUE to ISBLANK and not counted by COUNTA, as \
+                     in Excel (ADR-059). Set `_forge_version: \"5.7.0\"` (this file says \
+                     {version}), or write \"\" if the cell holds the text of length 0",
+                    row + 1
+                )));
+            }
+            if !format_at_least(version, "5.3.0") {
+                return Err(ForgeError::Validation(format!(
+                    "'{table}.{name}' row {} is empty (null), which model format 5.3.0 adds: an \
                      empty cell, skipped by aggregates and read as 0 by formulas, as in Excel \
                      (ADR-059). Set `_forge_version: \"5.3.0\"` (this file says {version}), or \
                      write 0 if the value is 0",
-                    name.as_str().unwrap_or("?"),
                     row + 1
                 )));
             }
@@ -783,6 +800,42 @@ price:
                 )
             );
         }
+    }
+
+    /// E-IMPORTED-BLANK-TEXT-CELL: null among text is in 5.7.0, among
+    /// numbers in 5.3.0 (ADR-059); each earlier format is told which
+    #[test]
+    fn an_empty_cell_in_an_earlier_format_says_which_format_has_it() {
+        let text = |version: &str, column: &str| {
+            format!("_forge_version: \"{version}\"\nt:\n  name: {column}\n")
+        };
+        let among_text = |version: &str| {
+            format!(
+                "Validation error: 't.name' row 2 is empty (null), and an empty cell among text \
+                 is in model format 5.7.0: TRUE to ISBLANK and not counted by COUNTA, as in \
+                 Excel (ADR-059). Set `_forge_version: \"5.7.0\"` (this file says {version}), \
+                 or write \"\" if the cell holds the text of length 0"
+            )
+        };
+        assert_eq!(refused(&text("5.6.0", "[a, null, b]")), among_text("5.6.0"));
+        assert_eq!(
+            refused(&text("5.2.0", "{value: [a, null]}")),
+            among_text("5.2.0")
+        );
+        assert_eq!(
+            refused(&text("5.2.0", "[1, null]")),
+            "Validation error: 't.name' row 2 is empty (null), which model format 5.3.0 adds: \
+             an empty cell, skipped by aggregates and read as 0 by formulas, as in Excel \
+             (ADR-059). Set `_forge_version: \"5.3.0\"` (this file says 5.2.0), or write 0 if \
+             the value is 0"
+        );
+        for model in [text("5.7.0", "[a, null, b]"), text("5.6.0", "[1, null]")] {
+            let yaml: Value = yaml_serde::from_str(&model).unwrap();
+            validate_against_schema(&yaml).unwrap();
+        }
+        // A column of dates with an empty cell is the parser's to refuse
+        let dates: Value = yaml_serde::from_str(&text("5.6.0", "[\"2026-01-31\", null]")).unwrap();
+        assert!(check_empty_cells(&dates, "5.6.0").is_ok());
     }
 
     #[test]

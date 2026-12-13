@@ -44,6 +44,7 @@ Lessons, read in order, on one model: Bagel Lune, a made-up bagel shop.
 - [forge report](REPORT.md): models side by side
 - [FP&A prediction methods](FPA-PREDICTION-METHODS.md): which technique answers which question
 - [Stability](STABILITY.md): what a stable release promises, and what it does not
+- [Metrics](METRICS.md): figures about how Forge is built, measured from the repository
 
 ## Build with Forge
 

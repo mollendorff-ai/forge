@@ -145,6 +145,7 @@ impl ExcelImporter {
             }
         }
         reserved::rename_network_results(&mut model, &mut warnings);
+        Self::warn_decision(&model, &mut warnings);
         Ok((model, warnings))
     }
 
@@ -875,6 +876,51 @@ mod tests {
             assert_eq!(result.scalars["s.empty"], Some(2.0));
             // A column with a name and no value is a column of empty cells
             assert_eq!(result.scalars["s.none"], Some(5.0));
+        }
+
+        /// E-IMPORTED-BLANK-TEXT-CELL: an empty cell inside a column of text is
+        /// imported as an empty cell (null, model format 5.7.0), not as the text
+        /// "". On a, (empty), b, by hand from Excel's pages: ISBLANK of the
+        /// second cell is TRUE (ISBLANK: "Value refers to an empty cell"), and
+        /// COUNTIF(.., "<>") and COUNTIF(.., "*") are 2, the two cells that hold
+        /// text. Forge gave FALSE, 3 and 3. Exported again, the cell is empty.
+        #[test]
+        fn an_empty_cell_among_text_stays_empty() {
+            let dir = tempfile::tempdir().unwrap();
+            let xlsx = dir.path().join("t.xlsx");
+            let mut workbook = Workbook::new();
+            let sheet = workbook.add_worksheet().set_name("t").unwrap();
+            sheet.write_string(0, 0, "name").unwrap();
+            sheet.write_string(1, 0, "a").unwrap();
+            sheet.write_string(3, 0, "b").unwrap();
+            workbook.save(&xlsx).unwrap();
+
+            let out = dir.path().join("t.yaml");
+            let imported = import_core(&xlsx, &out, false, false).unwrap();
+            assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+            let yaml = std::fs::read_to_string(&out).unwrap();
+            assert!(yaml.starts_with("_forge_version: \"5.7.0\""), "{yaml}");
+            let model = format!(
+                "{yaml}\ns:\n  blank:\n    formula: \"=IF(ISBLANK(INDEX(t.name, 2)), 1, 0)\"\n  \
+                 filled:\n    formula: \"=COUNTIF(t.name, \\\"<>\\\")\"\n  \
+                 star:\n    formula: \"=COUNTIF(t.name, \\\"*\\\")\"\n"
+            );
+            std::fs::write(&out, model).unwrap();
+            let result = calculate_core(&out, true, None).unwrap();
+            assert_eq!(result.scalars["s.blank"], Some(1.0));
+            assert_eq!(result.scalars["s.filled"], Some(2.0));
+            assert_eq!(result.scalars["s.star"], Some(2.0));
+
+            // forge export leaves the cell empty
+            let back = dir.path().join("back.xlsx");
+            crate::cli::export_core(&out, &back).unwrap();
+            let mut book: calamine::Xlsx<_> = calamine::open_workbook(&back).unwrap();
+            let range = calamine::Reader::worksheet_range(&mut book, "t").unwrap();
+            assert_eq!(range.get_value((2, 0)), Some(&calamine::Data::Empty));
+            assert_eq!(
+                range.get_value((3, 0)),
+                Some(&calamine::Data::String("b".to_string()))
+            );
         }
     }
 

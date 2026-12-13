@@ -72,8 +72,8 @@ pub enum TableColumn {
     Numbers(Vec<Option<f64>>),
     /// Column of logical values (`[true, false]`).
     Booleans(Vec<bool>),
-    /// Column of string values.
-    Strings(Vec<String>),
+    /// Column of string values; `None` is an empty cell (model format 5.7.0).
+    Strings(Vec<Option<String>>),
     /// Column defined by a formula.
     Formula(String),
     /// A period column of model format 5.2.0: the dates `count` periods of
@@ -226,8 +226,13 @@ pub fn extract_table_data_yaml(spec: &TestSpec) -> String {
                         let _ = writeln!(yaml, "  {col_name}: [{}]", truths.join(", "));
                     },
                     TableColumn::Strings(strs) => {
-                        let strs_escaped: Vec<String> =
-                            strs.iter().map(|s| format!("\"{s}\"")).collect();
+                        let strs_escaped: Vec<String> = strs
+                            .iter()
+                            .map(|s| {
+                                s.as_ref()
+                                    .map_or_else(|| "null".to_string(), |s| format!("\"{s}\""))
+                            })
+                            .collect();
                         let _ = writeln!(yaml, "  {col_name}: [{}]", strs_escaped.join(", "));
                     },
                     TableColumn::Formula(f) => {
@@ -356,7 +361,8 @@ assumptions:
     }
 
     /// A table's columns come out in the order of the file: `COLUMN` numbers
-    /// them, and a name sorted or hashed would give another number.
+    /// them, and a name sorted or hashed would give another number. An empty
+    /// cell stays null, among numbers and among text.
     #[test]
     fn a_tables_columns_keep_the_order_of_the_file() {
         let spec = spec(
@@ -365,14 +371,14 @@ _forge_version: "1.0.0"
 t:
   zeta: [1, null]
   alpha: "=zeta * \"a\\b\""
-  mid: ["b", "a"]
+  mid: ["b", null, "a"]
   omega: [3, 4]
   flag: [true, false]
 "#,
         );
         assert_eq!(
             extract_table_data_yaml(&spec),
-            "t:\n  zeta: [1, null]\n  alpha: \"=zeta * \\\"a\\\\b\\\"\"\n  mid: [\"b\", \"a\"]\n  omega: [3, 4]\n  flag: [true, false]\n"
+            "t:\n  zeta: [1, null]\n  alpha: \"=zeta * \\\"a\\\\b\\\"\"\n  mid: [\"b\", null, \"a\"]\n  omega: [3, 4]\n  flag: [true, false]\n"
         );
     }
 
