@@ -17,19 +17,6 @@ backlog:
     acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Sonnet 5.5, low: a diagram and a status line"
 
-  - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
-    title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
-    kind: "A message"
-    why: "Filed 2026-12-10 by the engine lane (E-BREAK-EVEN-ROOT-AT-A-BOUND and its three, #778). docs/architecture/09-ANALYSIS-ENGINES.md line 163, the row of forge goal-seek and break-even, names src/cli/commands/analysis/goal_seek.rs for expand_search_range_quiet and no_crossing; #778 moves the root finder (seek, expand_search_range_quiet, no_crossing and their helpers) to src/cli/commands/analysis/root.rs, as goal_seek.rs passed 1,500 lines. The row also says the search widens only an end not given: it now also brackets from the input's own value and tries the other side of 0 (minus the input's size, up to 1,000 times) before refusing"
-    how: "Name root.rs beside goal_seek.rs in that row, and add the input's value and the other side of 0 to its description of the search"
-    acceptance: "The row names both files and the two steps; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
-    model: "Haiku 5.5, low: one table row"
-  - id: A-ELASTICITY-PAGES
-    title: "Page 09 names forge elasticity beside the tornado and sensitivity, and the pages that count the tools say 25"
-    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): src/cli/commands/analysis/elasticity.rs (the core and the table) and src/mcp/server/elasticity_tool.rs (the tool, with its own router) are new; the REST route comes from the tool list. The features lane changed the count of tools in docs/architecture/15-USER-PATHS.md (24 to 25) and the ADR-091 status in the index; the rest of docs/architecture is the architecture lane's"
-    how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
-    acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
-    model: "Haiku 5.5, low: a table row and counts"
   - id: A-ADR-FUNCTIONS-OF-ONE-VALUE
     title: "An ADR for the rule that a function of one value given an array works on each item"
     why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY and E-NUMBER-FUNCTIONS-OF-AN-ARRAY): one rule chosen for every function of one value, written in src/core/array_calculator/evaluator/each_item.rs's module doc and the engine items' built: lines. Given an array, LEN, UPPER, MOD, ROUND, SIN and the others of that file's list give the array of their results, each item worked alone, as Excel does; arrays of more than one item pair up item by item (two lengths are #VALUE!), an array of one item is its item, one value goes with each item; each argument is evaluated once. The limit: Forge has no error value inside an array, so an item in error fails the whole formula, naming the item (engine E-ERROR-IN-AN-ITEM)"
@@ -59,6 +46,21 @@ backlog:
     model: "Sonnet 5.5, low: three pages"
 
 done:
+  - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
+    title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
+    kind: "A message"
+    why: "Filed 2026-12-10 by the engine lane (E-BREAK-EVEN-ROOT-AT-A-BOUND and its three, #778). docs/architecture/09-ANALYSIS-ENGINES.md line 163, the row of forge goal-seek and break-even, names src/cli/commands/analysis/goal_seek.rs for expand_search_range_quiet and no_crossing; #778 moves the root finder (seek, expand_search_range_quiet, no_crossing and their helpers) to src/cli/commands/analysis/root.rs, as goal_seek.rs passed 1,500 lines. The row also says the search widens only an end not given: it now also brackets from the input's own value and tries the other side of 0 (minus the input's size, up to 1,000 times) before refusing"
+    how: "Name root.rs beside goal_seek.rs in that row, and add the input's value and the other side of 0 to its description of the search"
+    acceptance: "The row names both files and the two steps; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: one table row"
+    built: "2026-12-13: page 09's goal-seek row names root.rs and root/look.rs, and the search as built (widen 10, 100, 1,000 times; the input's own value; the other side of 0), not the old expand_search_range_quiet"
+  - id: A-ELASTICITY-PAGES
+    title: "Page 09 names forge elasticity beside the tornado and sensitivity, and the pages that count the tools say 25"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): src/cli/commands/analysis/elasticity.rs (the core and the table) and src/mcp/server/elasticity_tool.rs (the tool, with its own router) are new; the REST route comes from the tool list. The features lane changed the count of tools in docs/architecture/15-USER-PATHS.md (24 to 25) and the ADR-091 status in the index; the rest of docs/architecture is the architecture lane's"
+    how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
+    acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: a table row and counts"
+    built: "2026-12-13: page 09 has the forge elasticity row (ADR-091); page 06 says 25 names; pages 08 and 15 already said 25. Page 14's 'two lists agree' was no longer true (forge_elasticity is not in forge-wasm's TOOLS): said so there and filed F-ELASTICITY-IN-THE-BROWSER (features)"
   - id: A-ADR-092-VALIDATION-GATE
     title: "ADR-092's addendum: how the checks of validation.yml (Gnumeric, R, the games) gate main, as CI passed waits only on ci.yml"
     kind: "A gap in a decision"

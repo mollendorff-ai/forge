@@ -88,7 +88,7 @@ The parts that make the command line testable without starting a process:
 
 ## The MCP server
 
-`forge mcp` serves the Model Context Protocol over stdin and stdout with the rmcp SDK (ADR-048). Each tool is a method with `#[tool(name = "forge_...", description = "...")]`; rmcp builds the tool list, the JSON schema of each request type (`src/mcp/types.rs`, `schemars`) and the routing. `ForgeMcpServer::call` (`src/mcp/server.rs`) is a second routing table, a `match` over the 24 names, through which REST runs every tool it serves ([08](08-API-SERVER-ARCHITECTURE.md)); a served tool missing from it fails REST's parity test.
+`forge mcp` serves the Model Context Protocol over stdin and stdout with the rmcp SDK (ADR-048). Each tool is a method with `#[tool(name = "forge_...", description = "...")]`; rmcp builds the tool list, the JSON schema of each request type (`src/mcp/types.rs`, `schemars`) and the routing. `ForgeMcpServer::call` (`src/mcp/server.rs`) is a second routing table, a `match` over the 25 names, through which REST runs every tool it serves ([08](08-API-SERVER-ARCHITECTURE.md)); a served tool missing from it fails REST's parity test.
 
 Every path stays in one folder: `--root DIR`, or, without it, the folder the server starts in (`McpArgs::root`, `src/cli/run.rs`); `--any-path` lifts the limit. `tools/list` adds cache hints (`ttlMs`, `cacheScope`) for a client that asks with protocol 2026-07-28 or later.
 
