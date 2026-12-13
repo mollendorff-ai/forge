@@ -527,6 +527,14 @@ backlog:
     acceptance: "A test written first and seen to fail: the case above is #NUM!, its figure from the derivation in this item; excelin.py's case held by xirr-date-of-zero agrees, and the rule is removed"
     model: "Opus 5.5, medium: a root finder's stop, a wrong answer"
 
+  - id: E-XMATCH-CLOSEST-ORDER-OF-TYPES
+    title: "XMATCH and XLOOKUP's next smaller and next larger follow Excel's whole order of types"
+    kind: "A wrong answer given in silence"
+    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (one-cell array formulas, from a screenshot; validation/sweep/excel_asked.py rows 56 to 61), the question E-XMATCH-LOGICAL-AS-NUMBER's blind agent left open. XMATCH(10,{1,\"z\",TRUE},1) is 2 in Excel and #N/A in Forge (10.0.0-rc.50 and main); XMATCH(FALSE,{1,\"a\",TRUE},-1) is 2 in Excel and #N/A in Forge. A closest match takes every item in Excel's order of types (numbers, then text, then FALSE, then TRUE): the next larger than 10 is \"z\", and the next smaller than FALSE is \"a\". Forge considers only the items of the lookup value's kind. Agreeing: an empty cell is skipped (XMATCH(0.5, a range of 1, blank, 3, blank, -1) #N/A, row 58), and XMATCH(2,{3,3},1,-1) is 2 (row 61). The test blind_cases_awaiting_excel in src/core/array_calculator/evaluator/lookup/match_fn.rs asserts #N/A for the first two, as its agent wrote them before the answer"
+    how: "In the closest match of XMATCH and XLOOKUP (match_mode -1 and 1), compare across kinds by Excel's order of types (the order its comparison operators use: =\"a\">1 and TRUE>\"z\" are TRUE; E-LOGICAL-ABOVE-NUMBERS); an exact match still matches its own kind only; change the two cases of blind_cases_awaiting_excel to 2, with the answer's source"
+    acceptance: "The two cases give 2 (Excel, excel_asked.py rows 56 and 57), seen to fail first; XLOOKUP over the same arrays returns the same items; excel_asked.py rows 56 and 57 agree"
+    model: "Sonnet 5.5, medium: one comparison in the closest match, and its tests"
+
 done:
   - id: E-SIMULATE-STD-DEV-SAMPLE
     title: "forge simulate's Std Dev is the sample standard deviation of the draws (n - 1), as Excel's STDEV.S and R's sd() give it"

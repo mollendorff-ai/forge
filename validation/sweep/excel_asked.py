@@ -120,14 +120,21 @@ ROUND_FINANCIAL = [
 # cell, 3 and an empty cell: #N/A if an empty cell is skipped, 2 if it counts
 # as 0; row 59 checks that the cells are empty and not "". Row 60, answered
 # 2026-12-12 in Excel for iOS as a one-cell array formula: an empty array
-# from FILTER is #CALC!.
+# from FILTER is #CALC!. Rows 56 to 58 and 61 answered 2026-12-13 (the
+# maintainer's Excel for iPhone, one-cell array formulas, from a screenshot):
+# a closest match follows Excel's whole order of types, numbers then text then
+# FALSE then TRUE (56 and 57 give 2, where Forge gives #N/A:
+# E-XMATCH-CLOSEST-ORDER-OF-TYPES); an empty cell is skipped (58, #N/A, as
+# Forge); 61 gives 2, as Forge. Asked the same day on another sheet:
+# ISNUMBER(DATE(2024,1,15)) TRUE and ISTEXT of it FALSE, with TYPE 1 (row
+# 47), held by E-DATE-TYPE-AND-ISNUMBER.
 ROUND_CLOSEST = [
-    (56, '=XMATCH(10,{1,"z",TRUE},1)', None, "#N/A", "blind_cases_awaiting_excel, case 19"),
-    (57, '=XMATCH(FALSE,{1,"a",TRUE},-1)', None, "#N/A", "blind_cases_awaiting_excel, case 23"),
-    (58, "=XMATCH(0.5,$F$3:$F$6,-1)", None, "#N/A", "blind_cases_awaiting_excel, case 33"),
+    (56, '=XMATCH(10,{1,"z",TRUE},1)', "2", "#N/A", "E-XMATCH-CLOSEST-ORDER-OF-TYPES"),
+    (57, '=XMATCH(FALSE,{1,"a",TRUE},-1)', "2", "#N/A", "E-XMATCH-CLOSEST-ORDER-OF-TYPES"),
+    (58, "=XMATCH(0.5,$F$3:$F$6,-1)", "#N/A", "#N/A", "Forge agrees (an empty cell is skipped)"),
     (59, "=ISBLANK($F$4)", "TRUE", "TRUE", "the check of row 58"),
     (60, "=XMATCH(1,FILTER({1,2},{FALSE,FALSE}),-1)", "#CALC!", "#N/A", "blind_cases_awaiting_excel, case 42"),
-    (61, "=XMATCH(2,{3,3},1,-1)", None, "2", "xmatch_logical_3 of statistics_finance_batch.yaml (LibreOffice gives 1)"),
+    (61, "=XMATCH(2,{3,3},1,-1)", "2", "2", "Forge agrees (LibreOffice gives 1)"),
 ]
 # Round of AU-EXCEL-INPUT-SWEEP (2026-12-13), asked about 10.0.0-rc.50: (row,
 # formula, Excel's answer, None until the maintainer answers, Forge's, what asks
@@ -165,10 +172,11 @@ ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROU
 PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws.",
           "XOR": "_xlfn.", "IFS": "_xlfn.", "SWITCH": "_xlfn.", "LET": "_xlfn.", "ISFORMULA": "_xlfn.",
           "FORECAST\\.LINEAR": "_xlfn."}
-# Rows Forge cannot read as written (the sheet's own cells): refs.py and
-# excelin.py judge the same question on Forge's names.
+# Rows Forge cannot read as written (the sheet's own cells): refs.py,
+# excelin.py and match_fn.rs's tests judge the same question on Forge's names.
 ELSEWHERE = {28: "refs.py o_height_negative", 29: "refs.py o_width_negative", 69: "excelin.py hour_*",
-             70: "excelin.py norm_dist_*"}
+             70: "excelin.py norm_dist_*", 58: "match_fn.rs blind_cases_awaiting_excel (a table with blanks)",
+             59: "the check of row 58"}
 
 
 def excel_formula(formula):
@@ -257,7 +265,7 @@ def main():
             if not agrees(got, excel, formula):
                 differ += 1
                 print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}")
-    print(f"== {asked} answered cases; {differ} where Forge is not Excel; rows {', '.join(map(str, ELSEWHERE))} judged in refs.py and excelin.py")
+    print(f"== {asked} answered cases; {differ} where Forge is not Excel; rows {', '.join(map(str, ELSEWHERE))} judged on Forge's names elsewhere")
     for name, cases in ROUNDS.items():
         waiting = [row for row, _, excel, _, _ in cases if excel is None]
         if waiting:
