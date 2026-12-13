@@ -5,8 +5,8 @@
 use super::super::{Context, WorkbookRefs};
 use super::excel_date;
 use super::kinds::{
-    join, passed_on, switch_results, Kind, Read, ANY_VALUES, CRITERIA, GIVE_A_DATE, GIVE_TEXT,
-    READ_NUMBERS,
+    join, passed_on, switch_results, Kind, Read, ANY_VALUES, CONDITIONS_OF, CRITERIA, GIVE_A_DATE,
+    GIVE_TEXT, READ_CONDITIONS, READ_NUMBERS,
 };
 use crate::core::array_calculator::parser::{Expr, Reference};
 use crate::core::array_calculator::whole_column::is_whole_column;
@@ -121,6 +121,9 @@ impl Dates<'_> {
     }
 
     pub(super) fn kind_of_call(&self, name: &str, args: &[Expr]) -> Kind {
+        if name == "DATE" && is_before_march_1900(args) {
+            return Kind::Number;
+        }
         if GIVE_A_DATE.contains(&name) {
             return Kind::Date;
         }
@@ -504,6 +507,8 @@ impl Dates<'_> {
                 .map(|(i, arg)| {
                     let read = if values.contains(&i) {
                         inner
+                    } else if CONDITIONS_OF.contains(&upper) {
+                        Read::Number
                     } else {
                         Read::Text
                     };
@@ -538,7 +543,7 @@ impl Dates<'_> {
             _ if CRITERIA.iter().any(|(n, _)| *n == upper) => {
                 written = self.write_criteria(upper, args, whole)?;
             },
-            _ if READ_NUMBERS.contains(&upper) => {
+            _ if READ_NUMBERS.contains(&upper) || READ_CONDITIONS.contains(&upper) => {
                 for (i, arg) in args.iter().enumerate() {
                     written.push(self.write(arg, Read::Number, whole_arg(i))?);
                 }
@@ -587,11 +592,13 @@ impl Dates<'_> {
         let result = call(name, written);
         // EDATE and its like give a day number in Excel: where the reader
         // wants Forge's text, it is written as text
-        Ok(if GIVE_A_DATE.contains(&upper) && read == Read::Text {
-            as_text(&result)
-        } else {
-            result
-        })
+        Ok(
+            if kind.is_date() && GIVE_A_DATE.contains(&upper) && read == Read::Text {
+                as_text(&result)
+            } else {
+                result
+            },
+        )
     }
 
     /// The arguments of `SWITCH`: the value and the cases read alike, the
@@ -620,7 +627,15 @@ impl Dates<'_> {
                 return Err("SWITCH compares text that may be a date with a number".to_string());
             }
         } else if compared.iter().any(|k| k.is_date()) {
-            if compared.iter().all(|k| k.is_date() || *k == Kind::Number) {
+            // A date is its day number beside a number, and equal to no
+            // plain text, which holds no date, in Forge as in Excel
+            if (0..args.len())
+                .filter(|i| !results.contains(i))
+                .all(|i| match self.kind(&args[i]) {
+                    Kind::Text => self.is_plain_text(&args[i]),
+                    k => k.is_date() || k == Kind::Number,
+                })
+            {
                 Read::Number
             } else {
                 return Err("SWITCH compares a date with values that are not dates".to_string());
@@ -807,6 +822,29 @@ impl Dates<'_> {
             },
         )
     }
+}
+
+/// Whether `DATE(args)`, its arguments numbers written in the formula, is a
+/// day before 1900-03-01: a number in Forge, as in Excel (`DATE(1900, 1, 1)`
+/// is 1), not a date Forge holds as text. A `DATE` that reads anything else
+/// is taken to be a date, as its value is known only once calculated.
+fn is_before_march_1900(args: &[Expr]) -> bool {
+    fn is_constant(expr: &Expr) -> bool {
+        match expr {
+            Expr::Number(_) => true,
+            Expr::UnaryOp { operand, .. } => is_constant(operand),
+            Expr::BinaryOp { op, left, right } => {
+                op != "&" && is_constant(left) && is_constant(right)
+            },
+            _ => false,
+        }
+    }
+    use crate::core::array_calculator::evaluator::{evaluate, EvalContext, Value};
+    args.iter().all(is_constant)
+        && matches!(
+            evaluate(&call("DATE", args.to_vec()), &EvalContext::new()),
+            Ok(Value::Number(_))
+        )
 }
 
 pub(super) fn call(name: &str, args: Vec<Expr>) -> Expr {
@@ -1298,5 +1336,143 @@ mod tests {
         assert_eq!(error, "unknown name '@ns.t.q'");
         let error = refs.to_excel_as("=@zz + d", row, Holds::Other).unwrap_err();
         assert_eq!(error, "unknown name '@zz'");
+    }
+
+    /// A condition reads a date as its day number, in Forge as in Excel
+    /// (ADR-054, decision 1, and its addendum of 2026-12-13): IF's and IFS's
+    /// conditions and the arguments of AND, OR, XOR and NOT are the date
+    /// cell, not its text, which Excel's IF reads as #VALUE!. Forge gives
+    /// IF(d, 1, 2) 1 for a date, and Excel IF(A2, 1, 2) 1 for the day number
+    /// a date cell holds (IF's page: a number other than 0 is TRUE). A date
+    /// written in the formula is DATE(...), and a whole column of dates is
+    /// its range. Text that may be a date (m) is text in the workbook, where
+    /// IF gives #VALUE! and AND leaves it out, so it is written as values
+    #[test]
+    fn a_condition_reads_a_date_as_its_day_number() {
+        for (formula, excel) in [
+            ("=IF(d, 1, 2)", "=IF(A2, 1, 2)"),
+            ("=IFS(d, 1, TRUE, 2)", "=IFS(A2, 1, TRUE, 2)"),
+            ("=IF(AND(d, TRUE), 1, 0)", "=IF(AND(A2, TRUE), 1, 0)"),
+            ("=IF(OR(d, e), 1, 0)", "=IF(OR(A2, B2), 1, 0)"),
+            ("=IF(XOR(d, e), 1, 0)", "=IF(XOR(A2, B2), 1, 0)"),
+            ("=IF(NOT(d), 1, 0)", "=IF(NOT(A2), 1, 0)"),
+            ("=IF(\"2026-01-31\", 1, 2)", "=IF(DATE(2026, 1, 31), 1, 2)"),
+            (
+                "=IF(AND(\"2026-01-31\"), 1, 0)",
+                "=IF(AND(DATE(2026, 1, 31)), 1, 0)",
+            ),
+            // A condition that is no date is written as before
+            ("=IF(name = \"x\", 1, 2)", "=IF(D2 = \"x\", 1, 2)"),
+            ("=IF(AND(v, \"x\"), 1, 0)", "=IF(AND(C2, \"x\"), 1, 0)"),
+        ] {
+            assert_eq!(
+                export(formula, Holds::Numbers).as_deref(),
+                Ok(excel),
+                "{formula}"
+            );
+        }
+        for formula in [
+            "=IF(m, 1, 2)",
+            "=IF(AND(m, TRUE), 1, 0)",
+            "=IFS(m, 1, TRUE, 2)",
+        ] {
+            assert!(export(formula, Holds::Numbers).is_err(), "{formula}");
+        }
+        let mut refs = WorkbookRefs::new([("t", vec!["d".to_string()], 4)], ["r.x"]);
+        refs.add_date_columns("t", ["d"]);
+        let scalar = Context::Scalar { group: Some("r") };
+        assert_eq!(
+            refs.to_excel_as("=IF(AND(t.d), 1, 0)", scalar, Holds::Numbers)
+                .map(|t| t.formula),
+            Ok("=IF(AND('t'!$A$2:$A$5), 1, 0)".to_string())
+        );
+    }
+
+    /// DATE of a day before 1900-03-01 is a number in Forge, as in Excel
+    /// (DATE(1900, 1, 1) is 1: Excel's DATE page, years from 1900 on, and day
+    /// 1 is 1900-01-01), not a date Forge holds as text. Where text is read
+    /// it is that number, so it is written as the call: ISNUMBER(DATE(1900,
+    /// 1, 1)) is TRUE in Forge and in the workbook, where the text of the
+    /// date gave FALSE. A DATE from 1900-03-01 on is a date, read as its text
+    #[test]
+    fn a_date_before_march_1900_is_the_number_it_is() {
+        for (formula, excel) in [
+            (
+                "=IF(ISNUMBER(DATE(1900, 1, 1)), 1, 0)",
+                "=IF(ISNUMBER(DATE(1900, 1, 1)), 1, 0)",
+            ),
+            ("=LEN(DATE(1900, 2, 28))", "=LEN(DATE(1900, 2, 28))"),
+            ("=LEN(DATE(0, 1, -1 + 2))", "=LEN(DATE(0, 1, -1 + 2))"),
+        ] {
+            assert_eq!(
+                export(formula, Holds::Numbers).as_deref(),
+                Ok(excel),
+                "{formula}"
+            );
+        }
+        for formula in [
+            "=LEN(DATE(1900, 3, 1))",
+            "=LEN(DATE(1900, 1, v))",
+            "=LEN(DATE(1900, 1, 1 / 0))",
+        ] {
+            let written = export(formula, Holds::Numbers).unwrap_or_default();
+            assert!(
+                written.starts_with("=LEN(TEXT(YEAR(DATE("),
+                "{formula}: {written}"
+            );
+        }
+    }
+
+    /// `forge import` reads a condition over a date cell as Forge writes it:
+    /// `IF(A2, 1, 2)` is `IF(d, 1, 2)`, the same answer in both, and so is
+    /// `NOT`, `AND` and a `DATE` before 1900-03-01 read as text, which is the
+    /// number in both (ADR-054, decision 8)
+    #[test]
+    fn import_reads_a_date_as_a_condition() {
+        let mut refs = WorkbookRefs::new([("t", vec!["d".to_string()], 4)], ["r.x"]);
+        refs.add_date_columns("t", ["d"]);
+        let row = Context::Row { table: "t", row: 2 };
+        for (excel, forge) in [
+            ("=IF(d, 1, 2)", "=IF(d, 1, 2)"),
+            ("=IF(AND(d, NOT(d)), 1, 2)", "=IF(AND(d, NOT(d)), 1, 2)"),
+            ("=IFS(d, 1, TRUE, 2)", "=IFS(d, 1, TRUE, 2)"),
+            (
+                "=IF(ISNUMBER(DATE(1900, 1, 1)), 1, 0)",
+                "=IF(ISNUMBER(DATE(1900, 1, 1)), 1, 0)",
+            ),
+        ] {
+            assert_eq!(
+                refs.read_dates(excel, row, Holds::Numbers).as_deref(),
+                Ok(forge),
+                "{excel}"
+            );
+        }
+    }
+
+    /// SWITCH compares a date with plain text live: Forge finds the date's
+    /// text unequal to text that holds no date, and Excel finds its day
+    /// number unequal to any text (SWITCH's page compares as `=` does), so
+    /// SWITCH(d, "x", 1, 2) is 2 in both. Text the formula makes may be a
+    /// date, which Forge would find equal and Excel not: still refused
+    #[test]
+    fn switch_compares_a_date_with_plain_text() {
+        assert_eq!(
+            export("=SWITCH(d, \"x\", 1, 2)", Holds::Numbers).as_deref(),
+            Ok("=SWITCH(A2, \"x\", 1, 2)")
+        );
+        assert_eq!(
+            export("=SWITCH(d, 45306, 1, \"x\", 2, 3)", Holds::Numbers).as_deref(),
+            Ok("=SWITCH(A2, 45306, 1, \"x\", 2, 3)")
+        );
+        for formula in [
+            "=SWITCH(d, \"x-é\", 1, 2)",
+            "=SWITCH(d, LEFT(name, 10), 1, 2)",
+        ] {
+            assert_eq!(
+                export(formula, Holds::Numbers).unwrap_err(),
+                "SWITCH compares a date with values that are not dates",
+                "{formula}"
+            );
+        }
     }
 }
