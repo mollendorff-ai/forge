@@ -76,6 +76,14 @@ backlog:
     acceptance: "forge functions --json describes CONCATENATE without the word alias; docs/FUNCTIONS.md follows after the next push to main"
     model: "Haiku 5.5, low: one description"
 
+  - id: M-SIMULATE-STATISTICS-DEFINED
+    title: "docs/FEATURES.md and forge simulate --help say what each printed statistic is"
+    why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). Every figure forge simulate prints agrees exactly with R on the run's own draws (383 checks), but the page does not say which definitions they are, so a reader cannot check one in Excel: the percentiles are Excel's PERCENTILE.INC (R's quantile type 7, interpolating between the sorted draws); a threshold's probability is the share of draws that meet it, strict or not as written; the drivers are Spearman's rank correlation with tied ranks averaged; the standard deviation divides by n today (E-SIMULATE-STD-DEV-SAMPLE asks for n - 1: write it once that is done); P0 and P100 are the minimum and the maximum; a percentile and an expected shortfall are whole numbers (until E-SIMULATE-FRACTIONAL-PERCENT)."
+    how: "One line under Results in docs/FEATURES.md, and one under OUTPUT in --help"
+    acceptance: "The page names each definition; a reader's PERCENTILE.INC of the workbook's Output_Samples (1,000 runs or fewer) gives the printed percentiles"
+    model: "Sonnet 5.5, low: a paragraph"
+
+
 done:
   - id: M-VARIANCE-STATUS-REVENUE
     title: "docs/FEATURES.md names \"revenue\" as the default's name of VARIANCE_STATUS, beside a threshold and \"cost\""
