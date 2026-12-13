@@ -725,6 +725,32 @@ mod tests {
             }
         }
 
+        // The code review of PR 834 asked whether a recursive LAMBDA, which
+        // runs the same IF again inside its chosen branch, overwrites the
+        // outer call's choice. It does not: each call evaluates its own copy
+        // of the LAMBDA's body, so the inner IF is another node. At n = 1 the
+        // outer IF takes CHOOSE(1, self)(self, 0), whose inner IF takes
+        // inputs.calc. The outer a holds what the inner call returned,
+        // ISFORMULA's TRUE: a value, no reference, so ISFORMULA(a) is
+        // #VALUE! (Excel's ISFORMULA page, as for LET(calc, 5,
+        // ISFORMULA(calc)) above), not the inner choice's TRUE
+        #[test]
+        fn a_recursive_lambda_does_not_take_the_inner_calls_choice() {
+            let got = let_answer(
+                "LET(f, LAMBDA(self, n, LET(a, IF(n > 0, CHOOSE(1, self)(self, n - 1), inputs.calc), \
+                 ISFORMULA(a))), IF(CHOOSE(1, f)(f, 1), 1, 0))",
+            );
+            assert!(matches!(&got, Err(e) if e.contains("#VALUE!")), "{got:?}");
+            // at n = 0 the IF takes inputs.calc itself
+            assert_eq!(
+                let_answer(
+                    "LET(f, LAMBDA(self, n, LET(a, IF(n > 0, CHOOSE(1, self)(self, n - 1), inputs.calc), \
+                     ISFORMULA(a))), IF(CHOOSE(1, f)(f, 0), 1, 0))"
+                ),
+                Ok(1.0)
+            );
+        }
+
         #[test]
         fn a_let_name_spelt_like_a_formula_column_in_a_row_formula() {
             // g.k holds a formula; LET binds k to 5 in the row formula

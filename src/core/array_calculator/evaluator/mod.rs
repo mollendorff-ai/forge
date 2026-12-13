@@ -204,6 +204,7 @@ impl std::error::Error for EvalError {}
 ///
 /// Returns `EvalError` as [`evaluate`] does.
 pub fn evaluate_cell(expr: &Expr, body: &str, ctx: &EvalContext) -> Result<Value, EvalError> {
+    typed::forget_every_choice();
     match expr {
         Expr::BinaryOp { op, left, right }
             if (op == "+" || op == "-") && !wrapped_in_parentheses(body) =>

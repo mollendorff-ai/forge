@@ -133,7 +133,19 @@ pub fn forget_given(args: &[Expr]) {
 /// last evaluated: `None` when it gave none (`IF` with no else) or that
 /// cannot be told (an array, an error).
 pub(super) fn given_by(args: &[Expr]) -> Option<usize> {
-    GIVEN.with(|map| map.borrow().get(&(args.as_ptr() as usize)).copied())?
+    GIVEN.with(|map| {
+        map.borrow()
+            .get(&(args.as_ptr() as usize))
+            .copied()
+            .flatten()
+    })
+}
+
+/// Forget every call's choice, as a formula's evaluation starts: a record
+/// is read only after its call is evaluated again, and one left by a tree
+/// that is gone (whose address a new tree may take) would otherwise stay.
+pub fn forget_every_choice() {
+    GIVEN.with(|map| map.borrow_mut().clear());
 }
 
 /// The argument the call with `args` gave when it was last evaluated: none
@@ -805,6 +817,15 @@ mod tests {
         assert_eq!(given_by(&args), Some(2));
         record_given(&args, None);
         assert_eq!(given_by(&args), None);
+        // E-LET-CHOICE-READ-TWICE-IN-ISFORMULA: a record outlived its tree;
+        // every one is forgotten as a formula's evaluation starts
+        record_given(&args, Some(1));
+        forget_every_choice();
+        assert!(chosen(&args).is_none());
+        assert_eq!(given_by(&args), None);
+        record_given(&args, Some(1));
+        let _ = super::super::evaluate_cell(&Expr::Number(1.0), "=1", &EvalContext::new());
+        assert!(chosen(&args).is_none());
     }
 
     #[test]

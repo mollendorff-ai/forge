@@ -73,13 +73,6 @@ backlog:
     how: "The maintainer's Excel for iPhone decides both; if Excel gives 8 and 4350, INT (and TRUNC, FLOOR) round to 15 significant digits first, as the comparison operators do (ADR-065)"
     acceptance: "A unit test of both cases with Excel's measured figure, and the same in the Gnumeric suite"
     model: "Sonnet 5.5, low, once Excel has answered"
-  - id: E-LET-CHOICE-READ-TWICE-IN-ISFORMULA
-    title: "ISFORMULA of a LET name bound to an IF or CHOOSE with a volatile condition reads the condition twice; the record of a call's choice is never cleared"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-12 by the code review of E-ISFORMULA-OF-A-LET-NAME. LET and LAMBDA work out what a name bound to a reference names with holds_formula (info.rs), whose chosen() reads the IF condition or CHOOSE index again. Input: inputs: {price: 10, calc: '=inputs.price * 2'}, =LET(a, IF(RAND() < 0.5, inputs.calc, inputs.price), ISFORMULA(a)): the value is bound from one draw and the answer from a second, so ISFORMULA(a) is TRUE where a is inputs.price's value, half the time wrongly (derivation: the two draws are independent). Excel evaluates the condition once. Also: typed.rs keeps the choice of each call in a thread-local map keyed by the address of its arguments, never emptied: an entry outlives its tree, and an error path (SWITCH with no match, CHOOSE out of range) leaves the previous entry. Every reader evaluates the call first, so none reads a stale one today, but a reader that does not (as logical_values did before this change) would"
-    how: "Have holds_formula follow the argument the call recorded when the value was evaluated (typed::record_given), as is_typed does; empty the map at the start of each top-level evaluation or key it by something that dies with its tree"
-    acceptance: "A unit test in info.rs run 200 times: LET(a, IF(RAND() < 0.5, inputs.calc, inputs.price), IF(ISFORMULA(a) = ISFORMULA(a), 1, 1)) is not enough; hold the choice by comparing ISFORMULA(a) with the cell the value came from (a = inputs.calc evaluates TRUE exactly when ISFORMULA(a) is TRUE, 200 runs)"
-    model: "Sonnet 5.5, medium"
   - id: E-ERROR-IN-AN-ITEM
     title: "An error in one item of an array stays in its item, as in Excel, and does not fail the whole formula"
     kind: "A refusal of a valid input"
@@ -504,6 +497,14 @@ backlog:
     model: "Sonnet 5.5, low, after Excel's answer"
 
 done:
+  - id: E-LET-CHOICE-READ-TWICE-IN-ISFORMULA
+    title: "ISFORMULA of a LET name bound to an IF or CHOOSE with a volatile condition reads the condition twice; the record of a call's choice is never cleared"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-12 by the code review of E-ISFORMULA-OF-A-LET-NAME. LET and LAMBDA work out what a name bound to a reference names with holds_formula (info.rs), whose chosen() reads the IF condition or CHOOSE index again. Input: inputs: {price: 10, calc: '=inputs.price * 2'}, =LET(a, IF(RAND() < 0.5, inputs.calc, inputs.price), ISFORMULA(a)): the value is bound from one draw and the answer from a second, so ISFORMULA(a) is TRUE where a is inputs.price's value, half the time wrongly (derivation: the two draws are independent). Excel evaluates the condition once. Also: typed.rs keeps the choice of each call in a thread-local map keyed by the address of its arguments, never emptied: an entry outlives its tree, and an error path (SWITCH with no match, CHOOSE out of range) leaves the previous entry. Every reader evaluates the call first, so none reads a stale one today, but a reader that does not (as logical_values did before this change) would"
+    how: "Have holds_formula follow the argument the call recorded when the value was evaluated (typed::record_given), as is_typed does; empty the map at the start of each top-level evaluation or key it by something that dies with its tree"
+    acceptance: "A unit test in info.rs run 200 times: LET(a, IF(RAND() < 0.5, inputs.calc, inputs.price), IF(ISFORMULA(a) = ISFORMULA(a), 1, 1)) is not enough; hold the choice by comparing ISFORMULA(a) with the cell the value came from (a = inputs.calc evaluates TRUE exactly when ISFORMULA(a) is TRUE, 200 runs)"
+    model: "Sonnet 5.5, medium"
+    built: "2026-12-13 (swarm 4, workstream 2): holds_formula, called by LET and LAMBDA after the value is evaluated, follows the argument IF and CHOOSE recorded (typed::given_by), and ISFORMULA and ISREF read the condition once themselves (info.rs, Choice); typed::forget_every_choice empties the records as each cell's evaluation starts (evaluate_cell). Tests a_let_name_bound_to_a_volatile_choice_is_the_reference_it_holds (200 draws each through IF, CHOOSE and a LAMBDA's parameter, both branches seen), a_recursive_lambda_does_not_take_the_inner_calls_choice (each call evaluates its own copy of the body), a_choice_that_cannot_be_told_is_none in typed.rs"
   - id: E-INFORMATION-OF-AN-ARRAY
     title: "ISNUMBER, ISTEXT, ISLOGICAL and N of an array read its values, as Excel does: ISNUMBER({1,2}) is TRUE, N({1,2}) is 1"
     kind: "A wrong answer given in silence"
