@@ -65,6 +65,13 @@ backlog:
     acceptance: "No page says either key is accepted and unused; ADR-020's addendum names the checks and the tree"
     model: "Sonnet 5.5, low: three pages"
 
+  - id: A-ADR-064-ARRAYS-HAVE-A-SHAPE
+    title: "ADR-064 follows E-ROW-AND-COLUMN-SHAPE: an array value has rows and columns"
+    why: "Filed 2026-12-13 by the engine lane (E-ARRAY-FUNCTIONS-ON-A-ROW, E-ROW-AND-COLUMN-SHAPE, #837). ADR-064 says 'Forge has no two-dimensional values ... the evaluator's Value::Array is one list', which is no longer true of values: Value::Array now holds a Grid (src/core/array_calculator/evaluator/value.rs), its items row by row and its number of columns, so a row constant {1,2,3} is one row, SEQUENCE(2, 3) and RANDARRAY(3, 2) are rows by columns, operators, IF, NOT and the functions of one value keep the shape, UNIQUE, SORT and FILTER work by rows (FILTER by columns with a row include), and ROWS, COLUMNS, INDEX(array, row, column) and SUMPRODUCT read it. Still true: an array constant is one-dimensional (a constant with both , and ; is refused, as the ADR decides), and a table's column is one column. A row and a column of the same length still pair up item by item under an operator (E-ROW-BY-COLUMN-TABLE)"
+    how: "An addendum to ADR-064, signed by the model, saying what a Grid holds and what of the ADR still holds (one-dimensional constants, a table's column a column); and its lines 31 and 73 marked as superseded by the addendum"
+    acceptance: "No page of docs/architecture/ says that an array value has no rows and columns; ADR-064's addendum names the Grid and the functions that read its shape; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: one addendum"
+
 done:
   - id: A-ADR-091-PAGES
     title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
