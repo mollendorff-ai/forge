@@ -55,9 +55,9 @@ mod schema_summary;
 mod shown;
 mod simulate;
 mod templates;
+mod unknown_names;
 // Self-update downloads releases (feature `cli`)
 #[cfg(feature = "cli")]
-mod unknown_names;
 mod update;
 mod upgrade;
 mod validate;

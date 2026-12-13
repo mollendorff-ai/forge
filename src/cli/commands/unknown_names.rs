@@ -86,7 +86,7 @@ pub fn warnings(model: &ParsedModel) -> Vec<String> {
 /// What the warning for `read` in the formula of `cell` says
 fn warning(cell: &str, read: &Read) -> String {
     format!(
-        "{cell}: '{}' names nothing in the model. {} reads it as Excel's #NAME? error, so the formula calculates without it, as Excel's does; check its spelling",
+        "{cell}: '{}' names nothing in the model. {} reads it as an error (Excel's #NAME?), so the formula calculates without it; check its spelling",
         read.name, read.by
     )
 }
@@ -323,7 +323,7 @@ mod tests {
         );
         assert_eq!(
             warning("out.x", &Read { name: "nothing_here".to_string(), by: "IFERROR".to_string() }),
-            "out.x: 'nothing_here' names nothing in the model. IFERROR reads it as Excel's #NAME? error, so the formula calculates without it, as Excel's does; check its spelling"
+            "out.x: 'nothing_here' names nothing in the model. IFERROR reads it as an error (Excel's #NAME?), so the formula calculates without it; check its spelling"
         );
         // a model with no such function is not read again
         assert_eq!(
@@ -345,7 +345,7 @@ mod tests {
             "_forge_version: \"5.4.0\"\nout:\n  x: {formula: \"=IFERROR(nothing_here, 7)\"}\n",
         );
         assert!(written.is_ok());
-        let said = "out.x: 'nothing_here' names nothing in the model. IFERROR reads it";
+        let said = "out.x: 'nothing_here' names nothing in the model. IFERROR reads it as an error";
         let (result, captured) = crate::cli::console::capture(|c| {
             super::super::calculate(c, &path, false, false, None, false)
         });

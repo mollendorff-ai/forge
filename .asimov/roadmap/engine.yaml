@@ -489,6 +489,19 @@ backlog:
     how: "Carry the row formulas and metadata of an included table's distribution columns back as load_for_export does for the main model's (at any depth), and have calculated_at_plan set an included uncertain column at its plan values (crate::monte_carlo::engine::plan_of) where its row formula is still there"
     acceptance: "An in-process export test of an include with s: '=MC.Normal(1, 0.1)' and m: '=s * n' over n [1, 2], written first and seen to fail: the include's sheet holds s at plan 1, 1 with a note of the formula and a line in the list, and m cached 1, 2 (by hand); the same with an unrelated error in the main model gives m 1, 2, not 0"
     model: "Sonnet 5.5, medium: the export's plan, extended to an included table's columns"
+  - id: E-N-OF-TEXT-SHAPED-AS-A-DATE
+    title: "N of text that is shaped as a date but is not one: N(\"2024-01-\" & \"15\") is 0 in Excel, 45306 in Forge"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-13 by the code review of PR 834 (E-DATE-READ-AS-A-NUMBER, its N part). A date is the text 2024-01-15 in Forge (ADR-054), so N reads any text of that shape as the day number, except text typed in the formula itself (N(\"2024-01-15\") is 0). N(\"2024-01-\" & \"15\"), LET(x, \"2024-01-15\", N(x)), N(TEXT(DATE(2024,1,15), \"yyyy-mm-dd\")) and N(INDEX({\"2024-01-15\",\"x\"}, 1)) give 45306 where Excel's N page gives 0 for text. IF's condition reads such text the same way (text_condition in logical/conditionals.rs)"
+    how: "Decide with ADR-054 whether text made by a text function or the & operator, or held in a column typed as text, is a date where N reads it; if not, follow the expression to what made the value (as typed.rs follows a reference)"
+    acceptance: "Unit tests in info.rs of the four cases above at 0 (Excel's N page), N(DATE(2024,1,15)) still 45306"
+    model: "Opus 5.5, high: what a date is, ADR-054"
+  - id: E-ISFORMULA-OF-AN-UNKNOWN-NAME
+    title: "ISFORMULA of a name that names nothing: FALSE in Forge, likely #NAME? in Excel"
+    kind: "A question for the maintainer"
+    why: "Found 2026-12-13 by the code review of PR 834. ISFORMULA(nothing_here) is FALSE in Forge; Excel's ISFORMULA takes a reference and does not catch an error, so Excel likely gives #NAME?. The blind cases of PR 834 also read Excel's page as #VALUE! for ISFORMULA(5), where Forge gives FALSE (held in info.rs, mod blind). forge calculate now warns of the unknown name either way"
+    how: "Ask the maintainer's Excel ISFORMULA(nothing_here) and ISFORMULA(5) (excel_asked.py's next round), then follow it"
+    model: "Sonnet 5.5, low, after Excel's answer"
 
 done:
   - id: E-INFORMATION-OF-AN-ARRAY

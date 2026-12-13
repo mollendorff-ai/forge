@@ -174,6 +174,11 @@ backlog:
     how: "Tornado.steps becomes const 2 (or enum [2]) with a description saying why, in each schema and its editors copy; or the key leaves the format through an ADR, with upgrade dropping it"
     acceptance: "A tornado with steps: 3 fails the schema; the extension's schema copies match"
     model: "Sonnet 5.5, low: one property in each schema"
+  - id: F-STUDIO-CALCULATE-WARNINGS
+    title: "Forge Studio shows calculate's warnings, as it shows its unit warnings"
+    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). forge calculate's result has a warnings list: each name under IFERROR, IFNA, TYPE or an IS function that names nothing in the model (=IFERROR(nothing_here, 0) is 0, as in Excel, and the warning names nothing_here). studio/app.js (line 194) lists unit_warnings only, so a Studio user's typo under IFERROR is still a silent fallback"
+    how: "List result.warnings beside unit_warnings, once forge-wasm's calculation gives them"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: F-IMPORT-STRUCTURED-REFERENCES

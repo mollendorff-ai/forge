@@ -391,6 +391,17 @@ mod tests {
         ] {
             assert!(h::error_in(formula, &ctx).contains("#CALC!"), "{formula}");
         }
+        // an IS function reads that #CALC! as an answer, FALSE, as Excel's
+        // IS functions read any error (E-INFORMATION-OF-AN-ARRAY); N passes
+        // it on, as Excel's N does an error
+        for formula in ["ISNUMBER(FILTER(t.v, t.f))", "ISBLANK(FILTER(t.v, t.f))"] {
+            assert_eq!(
+                h::eval(formula, &ctx),
+                Ok(Value::Boolean(false)),
+                "{formula}"
+            );
+        }
+        assert!(h::error_in("N(FILTER(t.v, t.f))", &ctx).contains("#CALC!"));
         // an argument in error fails before any item is worked
         assert_eq!(h::error_in("LEN(1/0)", &ctx), h::error_in("1/0", &ctx));
         // beside an array, in each item: the first item's call reports it

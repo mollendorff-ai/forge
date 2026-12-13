@@ -9,6 +9,7 @@ _forge_version: "5.3.0"
 d:
   t: [b, A, a, B]
   n: [3, 1, 2, 0.5]
+  e: [1, null, 3, 4]
 
 assumptions:
   test_info_isnumber_of_numbers:
@@ -26,6 +27,11 @@ assumptions:
     value: 4
     formula: =SUMPRODUCT(--ISTEXT(d.t))
     expected: 4
+  test_info_isblank_of_a_column:
+    # one empty cell of four
+    value: 1
+    formula: =SUMPRODUCT(--ISBLANK(d.e))
+    expected: 1
   test_info_n_of_numbers:
     # 3 + 1 + 2 + 0.5
     value: 6.5
