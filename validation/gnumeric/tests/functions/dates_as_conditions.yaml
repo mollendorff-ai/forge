@@ -55,6 +55,74 @@ assumptions:
     value: 1
     formula: "=IF(ISNUMBER(DATE(1900, 1, 1)), 1, 0)"
     expected: 1
+  # DATE before 1900-03-01 is Excel's serial, whose day 1 is 1900-01-01
+  # (Excel's DATE page) and whose 1900 has a 29 February that never was
+  # (serial 60); 59 is 1900-02-28 by hand (31 + 28), 0 is 1900-01-00, and a
+  # serial below 0 is #NUM!. YEAR, MONTH and DAY read a serial back the same
+  # way.
+  test_date_of_1900_01_01_is_serial_1:
+    value: 1
+    formula: "=DATE(1900,1,1)"
+    expected: 1
+  test_date_of_1900_02_28_is_serial_59:
+    value: 59
+    formula: "=DATE(1900,2,28)"
+    expected: 59
+  test_date_of_1900_01_00_is_serial_0:
+    value: 0
+    formula: "=DATE(1900,1,0)"
+    expected: 0
+  test_date_of_1900_02_29_is_serial_60:
+    value: 60
+    formula: "=DATE(1900,2,29)"
+    expected: 60
+    gnumeric_skip: "Gnumeric 1.12 has no 29 February 1900 and gives 61; Excel counts it, serial 60 (Microsoft: Excel incorrectly assumes that the year 1900 is a leap year)"
+  test_date_of_1900_03_00_is_serial_60:
+    value: 60
+    formula: "=DATE(1900,3,0)"
+    expected: 60
+  test_date_before_day_0_is_an_error:
+    value: 1
+    formula: "=IF(ISERROR(DATE(1900,1,-1)), 1, 0)"
+    expected: 1
+    gnumeric_skip: "Gnumeric 1.12 gives 0 for DATE(1900,1,-1); Excel's serial cannot be below 0, so it is #NUM!"
+  test_year_of_serial_0:
+    value: 1900
+    formula: "=YEAR(0)"
+    expected: 1900
+    gnumeric_skip: "Gnumeric 1.12 reads serial 0 as 1899-12-31 (1899); Excel reads it as 1900-01-00 (1900)"
+  test_month_of_serial_0:
+    value: 1
+    formula: "=MONTH(0)"
+    expected: 1
+    gnumeric_skip: "Gnumeric 1.12 reads serial 0 as 1899-12-31 (12); Excel reads it as 1900-01-00 (1)"
+  test_day_of_serial_0:
+    value: 0
+    formula: "=DAY(0)"
+    expected: 0
+    gnumeric_skip: "Gnumeric 1.12 reads serial 0 as 1899-12-31 (31); Excel reads it as 1900-01-00 (0)"
+  test_day_of_serial_1:
+    value: 1
+    formula: "=DAY(1)"
+    expected: 1
+  test_day_of_serial_59:
+    value: 28
+    formula: "=DAY(59)"
+    expected: 28
+  test_month_of_serial_60:
+    value: 2
+    formula: "=MONTH(60)"
+    expected: 2
+    gnumeric_skip: "Gnumeric 1.12 gives #NUM! for serial 60; Excel reads it as the 29 February 1900 it counts (2)"
+  test_day_of_serial_60:
+    value: 29
+    formula: "=DAY(60)"
+    expected: 29
+    gnumeric_skip: "Gnumeric 1.12 gives #NUM! for serial 60; Excel reads it as the 29 February 1900 it counts (29)"
+  test_day_of_serial_61:
+    value: 1
+    formula: "=DAY(61)"
+    expected: 1
   # blind
   # IF rule: a number is TRUE unless 0; 2024-01-15 is serial 45306, non-zero, so TRUE -> 1
   test_blind_if_scalar_date:

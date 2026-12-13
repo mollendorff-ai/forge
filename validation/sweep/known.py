@@ -163,7 +163,7 @@ RULES = [
          "Text typed as a condition (\"x\", \"\", \"1\", \"TRUE\"): LibreOffice refuses every text and Gnumeric skips it or reads it. Excel (excel_asked.py rows 32 to 43) reads \"TRUE\", gives #VALUE! for any other text in IF and NOT and for AND or OR with no logical value left, and skips it beside one (AND(TRUE,\"x\") TRUE); Forge skips text it cannot read and reads \"1\". XOR(\"TRUE\",TRUE) is FALSE and IFS(\"x\",1,TRUE,2) #VALUE! (rows 37 and 43)",
          "E-LOGICAL-TYPED-TEXT (engine)"),
     Rule("date-read-as-text", ["N", "TYPE", "ISNUMBER", "ISTEXT"],
-         lambda c: any(("DATE(" in a and "DATE(1900," not in a) or re.search(r"\b[gh]\.d\b", a) for a in c["args"]),
+         lambda c: any(re.search(r"\b[gh]\.d\b", a) or any(not is_before_march_1900(*d) for d in date_calls(a)) for a in c["args"]),
          "A date read by N, TYPE, ISNUMBER or ISTEXT: Excel reads its serial number (N(DATE(2024,1,15)) 45306, TYPE 1, ISNUMBER TRUE); Forge reads its text by ADR-054's table, and forge export writes the formula over TEXT(...) so the workbook agrees with Forge. A condition (IF, IFS, AND, OR, XOR, NOT) and SWITCH read the day number since E-DATE-READ-AS-A-NUMBER, and a DATE before 1900-03-01 is the number it is in both",
          "E-DATE-TYPE-AND-ISNUMBER and N of a date (engine)"),
     Rule("information-of-an-array", ["ISNUMBER", "ISTEXT", "ISLOGICAL", "N", "TYPE"],
@@ -176,6 +176,27 @@ RULES = [
          "TYPE of a text cell that holds \"\": forge export writes it as the formula =\"\" (E-EMPTY-TEXT-EXPORTED-AS-NO-CELL, the one way LibreOffice 24.2 reads it as text), and LibreOffice's TYPE of a cell that holds a formula is 8, where Excel's TYPE page gives 2 for text, as Forge does",
          "LibreOffice's TYPE (8 for a formula), not Forge"),
 ]
+
+
+def date_calls(text):
+    """The (year, month, day) of each DATE(...) of numbers in `text`, with a
+    year that is not one taken as a date (0, 0, 0 is never before March 1900)."""
+    calls = []
+    for args in re.findall(r"DATE\(([^()]*)\)", text):
+        parts = [p.strip() for p in args.split(",")]
+        try:
+            calls.append(tuple(int(float(p)) for p in parts) if len(parts) == 3 else (9999, 1, 1))
+        except ValueError:
+            calls.append((9999, 1, 1))
+    return calls
+
+
+def is_before_march_1900(year, month, day):
+    """Whether DATE(year, month, day) is a day before 1900-03-01, Excel's
+    serial 60 or less: a number in Forge as in Excel, read alike by both."""
+    year = year + 1900 if 0 <= year < 1900 else year
+    months = year * 12 + month - 1
+    return (months, day) < (1900 * 12 + 2, 1) if day >= 1 else months <= 1900 * 12 + 2
 
 
 def explain(case):

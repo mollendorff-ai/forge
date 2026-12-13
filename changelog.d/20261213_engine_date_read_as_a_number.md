@@ -19,3 +19,9 @@
   `SWITCH(d, "x", 1, 2)` was written as its values; it is 2 in Forge and
   in the workbook.
   <!-- test: switch_compares_a_date_with_plain_text -->
+- **`DATE` before 1900-03-01 gives Excel's serial, and YEAR, MONTH and DAY
+  read a serial below 61 as Excel does.** `DATE(1900, 1, 1)` was 2 and is
+  1 (Excel's day 1 is 1900-01-01), `DATE(1900, 2, 28)` 59, `DATE(1900, 2,
+  29)` 60 (the 29 February 1900 Excel counts) and `DATE(1900, 1, -1)`
+  `#NUM!`; `DAY(1)` was 31 and is 1, `DAY(60)` 29, `YEAR(0)` 1900.
+  <!-- test: dates_before_march_1900_are_excels_serials -->

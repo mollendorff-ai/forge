@@ -32,24 +32,21 @@ pub fn try_evaluate(
 fn eval_year(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 1)?;
     let val = evaluate(&args[0], ctx)?;
-    let date = parse_date_value(&val)?;
-    Ok(Value::Number(f64::from(date.year())))
+    Ok(Value::Number(f64::from(date_parts(&val)?.0)))
 }
 
 /// Evaluate `MONTH`.
 fn eval_month(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 1)?;
     let val = evaluate(&args[0], ctx)?;
-    let date = parse_date_value(&val)?;
-    Ok(Value::Number(f64::from(date.month())))
+    Ok(Value::Number(f64::from(date_parts(&val)?.1)))
 }
 
 /// Evaluate `DAY`.
 fn eval_day(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 1)?;
     let val = evaluate(&args[0], ctx)?;
-    let date = parse_date_value(&val)?;
-    Ok(Value::Number(f64::from(date.day())))
+    Ok(Value::Number(f64::from(date_parts(&val)?.2)))
 }
 
 /// Evaluate `DATE`.
@@ -78,36 +75,81 @@ fn eval_date(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
     } else {
         whole_year
     };
-    // The month and the day count on from January 1, either way:
-    // month 0 is the December before, day 0 the month before's last
-    // day, and 13 or 32 run into the next. One past an i32 is past
-    // every calendar.
+    // The month counts on from January 1, either way: month 0 is the
+    // December before and 13 runs into the next year. One past an i32 is
+    // past every calendar.
     let january = NaiveDate::from_ymd_opt(whole_year, 1, 1).unwrap();
-    let date = month
+    let past = || {
+        EvalError::new(format!(
+            "#NUM!: DATE({year}, {month}, {day}) is past every date"
+        ))
+    };
+    let first = month
         .to_i32()
         .and_then(|m| add_months(january, i64::from(m) - 1))
-        .zip(day.to_i32())
-        .and_then(|(first, d)| add_days(first, i64::from(d) - 1))
-        .ok_or_else(|| {
-            EvalError::new(format!(
-                "#NUM!: DATE({year}, {month}, {day}) is past every date"
-            ))
-        })?;
-    // A date, as EDATE and EOMONTH give (ADR-060): its day number
-    // (days since 1899-12-30) wherever a number is read. Before
-    // 1900-03-01, which Excel cannot hold as a date, the day number.
-    let excel_base = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
-    let first = NaiveDate::from_ymd_opt(1900, 3, 1).unwrap();
-    if date > NaiveDate::from_ymd_opt(9999, 12, 31).unwrap() {
+        .ok_or_else(past)?;
+    // The day counts on from the month's first, in Excel's serials: day 0 is
+    // the month before's last day, and February 1900 has 29 days in them
+    let serial = excel_serial(first) + i64::from(day.to_i32().ok_or_else(past)?) - 1;
+    if serial < 0 {
+        return Err(EvalError::new(format!(
+            "#NUM!: DATE({year}, {month}, {day}) is before 1900-01-00, Excel's day 0"
+        )));
+    }
+    if serial > LAST_SERIAL {
+        let base = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
+        let date = add_days(base, serial).ok_or_else(past)?;
         return Err(EvalError::new(format!(
             "#NUM!: DATE gives {date}, after 9999-12-31, the last date Excel holds"
         )));
     }
-    Ok(if date >= first {
-        Value::Text(date.format("%Y-%m-%d").to_string())
+    // A date, as EDATE and EOMONTH give (ADR-060): its day number wherever a
+    // number is read. Before 1900-03-01, which Forge holds as no date,
+    // Excel's serial itself.
+    Ok(if serial >= 61 {
+        Value::Text(crate::core::array_calculator::evaluator::serial_date_text(
+            precision::whole(serial),
+        ))
     } else {
-        Value::Number(precision::whole((date - excel_base).num_days()))
+        Value::Number(precision::whole(serial))
     })
+}
+
+/// Excel's serial of 9999-12-31, the last date it holds
+const LAST_SERIAL: i64 = 2_958_465;
+
+/// Excel's serial of `date`: the days since 1899-12-30 from 1900-03-01 on,
+/// and a day less before, as Excel counts a 29 February 1900 that never was
+/// (its day 1 is 1900-01-01)
+fn excel_serial(date: NaiveDate) -> i64 {
+    let base = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
+    let first = NaiveDate::from_ymd_opt(1900, 3, 1).unwrap();
+    (date - base).num_days() - i64::from(date < first)
+}
+
+/// The year, month and day of a date or of Excel's serial, as Excel's YEAR,
+/// MONTH and DAY give them: a serial below 61 is in Excel's 1900, whose
+/// serial 0 is 1900-01-00 and 60 the 29 February 1900 that never was
+fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
+    match value {
+        Value::Number(n) if (0.0..61.0).contains(n) => {
+            // Cut to whole days, as Excel cuts a serial
+            let whole = n.to_u32().unwrap_or_default();
+            Ok(match whole {
+                0 => (1900, 1, 0),
+                60 => (1900, 2, 29),
+                _ => {
+                    let date = NaiveDate::from_ymd_opt(1899, 12, 31).unwrap()
+                        + chrono::TimeDelta::days(i64::from(whole));
+                    (date.year(), date.month(), date.day())
+                },
+            })
+        },
+        other => {
+            let date = parse_date_value(other)?;
+            Ok((date.year(), date.month(), date.day()))
+        },
+    }
 }
 
 /// Evaluate `EDATE`.
@@ -231,12 +273,11 @@ mod tests {
         let date = eval("DATE(2024, 6, 15)", &ctx).unwrap();
         assert_eq!(date, Value::Text("2024-06-15".to_string()));
         assert_eq!(date.as_number(), Some(45458.0));
-        // Before 1900-03-01 Excel holds no date: the day number, the days
-        // since 1899-12-30 (Excel's own serial is a day less, without the 29
-        // February 1900 it counts)
+        // Before 1900-03-01 Forge holds no date: Excel's serial, whose day 1
+        // is 1900-01-01 (Excel's DATE page), so 1900-01-15 is 15
         assert_eq!(
             eval("DATE(1900, 1, 15)", &ctx).unwrap(),
-            Value::Number(16.0)
+            Value::Number(15.0)
         );
     }
 
@@ -451,8 +492,9 @@ mod tests {
         assert_eq!(h::text("DATE(2020, 13, 0)"), "2020-12-31");
         assert_eq!(h::text("DATE(2020, 0, 1)"), "2019-12-01");
         assert_eq!(h::text("DATE(2020, 1, -0.5)"), "2019-12-31");
-        // Year 0 is 1900, whose 1 January is before 1900-03-01: a day number
-        h::is_exactly("DATE(-0.5, 1, 1)", 2.0);
+        // Year 0 is 1900, whose 1 January is before 1900-03-01: Excel's
+        // serial 1 (Excel's DATE page: January 1, 1900 is serial number 1)
+        h::is_exactly("DATE(-0.5, 1, 1)", 1.0);
         h::fails_with("DATE(1E+10, 1, 1)", "got 10000000000");
         h::fails_with("DATE(10000, 1, 1)", "#NUM!");
         assert_eq!(h::text("EDATE(\"2020-01-31\", 1.9)"), "2020-02-29");
@@ -519,5 +561,58 @@ mod tests {
             &format!("EOMONTH({last}, 0)"),
             "EOMONTH: Invalid date result",
         );
+    }
+
+    /// Before 1900-03-01 a date is Excel's serial, a number, whose day 1 is
+    /// 1900-01-01 (Excel's DATE page: "January 1, 1900 is serial number 1"),
+    /// and whose calendar has a 29 February 1900 that never was (Microsoft's
+    /// note "Excel incorrectly assumes that the year 1900 is a leap year"):
+    /// serial 60 is 1900-02-29 and 61 is 1900-03-01. Counted by hand: 59 is
+    /// 1900-02-28 (31 days of January and 28 of February), and serial 0 is
+    /// the day before day 1, which Excel shows as 1900-01-00; a serial below
+    /// 0 is #NUM!. Forge counted from 1899-12-30, a day more: `DATE(1900,
+    /// 1, 1)` was 2, and YEAR, MONTH and DAY of a serial below 61 a day
+    /// early (`DAY(1)` was 31). Gnumeric 1.12 gives these figures but for
+    /// serial 0 and 60, which it does not have
+    /// (`validation/gnumeric/tests/functions/dates_as_conditions.yaml`).
+    #[test]
+    fn dates_before_march_1900_are_excels_serials() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, serial) in [
+            ("DATE(1900, 1, 1)", 1.0),
+            ("DATE(1900, 1, 31)", 31.0),
+            ("DATE(1900, 2, 1)", 32.0),
+            ("DATE(1900, 2, 28)", 59.0),
+            ("DATE(1900, 1, 0)", 0.0),
+            ("DATE(1900, 2, 29)", 60.0),
+            ("DATE(1900, 3, 0)", 60.0),
+            ("DATE(1900, 3, -1)", 59.0),
+            ("DATE(0, 1, 1)", 1.0),
+        ] {
+            h::is_exactly(formula, serial);
+        }
+        // From 61 on a date: 1900-03-01, also after the 29th of February
+        assert_eq!(h::text("DATE(1900, 3, 1)"), "1900-03-01");
+        assert_eq!(h::text("DATE(1900, 2, 30)"), "1900-03-01");
+        assert_eq!(h::text("DATE(1900, 1, 61)"), "1900-03-01");
+        for formula in ["DATE(1900, 1, -1)", "DATE(1900, -5, 1)", "DATE(0, 0, 0)"] {
+            h::fails_with(formula, "#NUM!");
+        }
+        // The way back: YEAR, MONTH and DAY of a serial
+        for (serial, year, month, day) in [
+            (0, 1900.0, 1.0, 0.0),
+            (1, 1900.0, 1.0, 1.0),
+            (31, 1900.0, 1.0, 31.0),
+            (32, 1900.0, 2.0, 1.0),
+            (59, 1900.0, 2.0, 28.0),
+            (60, 1900.0, 2.0, 29.0),
+            (61, 1900.0, 3.0, 1.0),
+        ] {
+            h::is_exactly(&format!("YEAR({serial})"), year);
+            h::is_exactly(&format!("MONTH({serial})"), month);
+            h::is_exactly(&format!("DAY({serial})"), day);
+        }
+        h::is_exactly("DAY(59.9)", 28.0);
+        h::is_exactly("DAY(DATE(1900, 2, 29))", 29.0);
     }
 }
