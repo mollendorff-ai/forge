@@ -745,42 +745,23 @@ totals:
             let wrong: Vec<String> = cases
                 .iter()
                 .filter_map(|(id, model, expected)| {
-                    let held = HELD.contains(id);
-                    mismatch(id, calculated(model).scalars["s.x"], *expected, held)
+                    mismatch(id, calculated(model).scalars["s.x"], *expected)
                 })
                 .collect();
             assert_eq!(wrong, Vec::<String>::new());
         }
 
-        /// The cases Forge does not answer as written, kept as written and
-        /// checked to differ still, so the change that answers one must take
-        /// it out of this list
-        const HELD: &[&str] = &[
-            // UNIQUE gives an empty cell back as an empty cell, which COUNTA
-            // skips (Forge 2); Excel gives it as 0 (ADR-059, decision 3).
-            // Waits for engine swarm 4's workstream 4, which owns UNIQUE
-            // (src/core/array_calculator/evaluator/array/unique.rs)
-            "c51",
-        ];
-
-        /// A case whose figure is not Excel's, or a held one that now is,
-        /// said with its id
-        fn mismatch(id: &str, got: Option<f64>, expected: f64, held: bool) -> Option<String> {
-            ((got != Some(expected)) != held)
-                .then(|| format!("{id}: {got:?}, Excel {expected}, held {held}"))
+        /// A case whose figure is not Excel's, said with its id
+        fn mismatch(id: &str, got: Option<f64>, expected: f64) -> Option<String> {
+            (got != Some(expected)).then(|| format!("{id}: {got:?}, Excel {expected}"))
         }
 
         #[test]
         fn a_case_that_differs_is_named() {
-            assert_eq!(mismatch("c0", Some(1.0), 1.0, false), None);
-            assert_eq!(mismatch("c0", Some(2.0), 3.0, true), None);
+            assert_eq!(mismatch("c0", Some(1.0), 1.0), None);
             assert_eq!(
-                mismatch("c0", Some(2.0), 3.0, false).as_deref(),
-                Some("c0: Some(2.0), Excel 3, held false")
-            );
-            assert_eq!(
-                mismatch("c0", Some(3.0), 3.0, true).as_deref(),
-                Some("c0: Some(3.0), Excel 3, held true")
+                mismatch("c0", Some(2.0), 3.0).as_deref(),
+                Some("c0: Some(2.0), Excel 3")
             );
         }
 

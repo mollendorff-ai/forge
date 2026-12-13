@@ -37,7 +37,7 @@ mod operators;
 mod value;
 use operators::{evaluate_binary_op, evaluate_final_op, evaluate_unary_op};
 pub(crate) use operators::{power, values_equal};
-pub use value::Value;
+pub use value::{Grid, Value};
 
 // Extended evaluator modules
 mod advanced;
@@ -300,11 +300,11 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
         Expr::Boolean(b) => Ok(Value::Boolean(*b)),
 
         // An array constant (ADR-064): its items are literals
-        Expr::Array { items, .. } => items
+        Expr::Array { items, column } => items
             .iter()
             .map(|item| evaluate_expr(item, ctx))
             .collect::<Result<Vec<_>, _>>()
-            .map(|items| Value::Array(items.into())),
+            .map(|items| Value::Array(Grid::constant(items, *column))),
 
         Expr::Reference(reference) => evaluate_reference(reference, ctx),
 
@@ -518,7 +518,7 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
                     .ok_or_else(|| EvalError::new(format!("Row {row} out of bounds")))
             } else {
                 // A count, not a copy (T1-COLUMN-COPIES)
-                Ok(Value::Array(std::sync::Arc::clone(col)))
+                Ok(Value::Array(std::sync::Arc::clone(col).into()))
             }
         },
     }
@@ -789,7 +789,7 @@ pub(crate) fn collect_values_as_vec(
 ) -> Result<std::sync::Arc<Vec<Value>>, EvalError> {
     let val = evaluate(expr, ctx)?;
     match val {
-        Value::Array(arr) => Ok(arr),
+        Value::Array(arr) => Ok(arr.into()),
         other => Ok(std::sync::Arc::new(vec![other])),
     }
 }
