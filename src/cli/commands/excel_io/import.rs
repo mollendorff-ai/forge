@@ -350,9 +350,10 @@ fn write_include_files(dir: &Path, model: &crate::types::ParsedModel) -> ForgeRe
         .collect())
 }
 
-/// The model format an imported model needs: 5.4.0 when a scalar is a date
-/// (ADR-060), 5.3.0 when a column has an empty cell (ADR-059), 5.1.0
-/// otherwise.
+/// The model format an imported model needs: 5.7.0 when a column of text
+/// has an empty cell (E-IMPORTED-BLANK-TEXT-CELL), 5.4.0 when a scalar is a
+/// date (ADR-060), 5.3.0 when a column of numbers has an empty cell
+/// (ADR-059), 5.1.0 otherwise.
 fn import_format(model: &crate::types::ParsedModel) -> &'static str {
     // A date input (ADR-060) or a format: (ADR-061) is 5.4.0
     let dates = model

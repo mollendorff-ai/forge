@@ -782,9 +782,16 @@ r:
             ExcelExporter::mixed_columns(&table).collect::<Vec<_>>(),
             ["codes"]
         );
+        // Plain text around an empty cell is ordered as Excel orders it
+        let dashed = ColumnValue::TextBlanks(vec![Some("a-b".to_string()), None]);
+        table.add_column(Column::new("dashed".to_string(), dashed));
+        assert_eq!(
+            ExcelExporter::plain_text_columns(&table).collect::<Vec<_>>(),
+            ["words", "codes"]
+        );
         assert_eq!(
             ExcelExporter::column_types(&table).collect::<Vec<_>>(),
-            [("words", true), ("codes", true)]
+            [("words", true), ("codes", true), ("dashed", true)]
         );
     }
 

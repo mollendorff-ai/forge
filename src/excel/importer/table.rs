@@ -228,9 +228,8 @@ impl ExcelImporter {
             })
     }
 
-    /// The warnings of a column of text: one that starts with a date, which
-    /// Forge reads as a column of dates, and an empty cell among text in a
-    /// sheet named Decision.
+    /// A column of text that starts with a date, which Forge reads as a
+    /// column of dates: warned about.
     fn warn_text(
         column_value: &ColumnValue,
         (table_name, col_name): (&str, &str),
@@ -243,15 +242,6 @@ impl ExcelImporter {
             ColumnValue::TextBlanks(texts) => Some(texts.iter().map(Option::as_ref).collect()),
             _ => None,
         };
-        // An empty cell among text is model format 5.7.0, where a
-        // top-level `decision:` is a choice, not a table (ADR-083)
-        if table_name == "decision" && matches!(column_value, ColumnValue::TextBlanks(_)) {
-            warnings.push(format!(
-                "decision.{col_name}: an empty cell among text makes the model format \
-                 5.7.0, which reads a top-level `decision:` as a choice between options, \
-                 so `forge calculate` rejects this file until the sheet is renamed"
-            ));
-        }
         if let Some(texts) = texts {
             let dated = |t: &String| crate::parser::is_valid_date_format(t);
             let starts = texts.iter().flatten().next().is_some_and(|t| dated(t));
@@ -263,6 +253,26 @@ impl ExcelImporter {
                      rejects this file until the column is edited"
                 ));
             }
+        }
+    }
+
+    /// An empty cell among text makes the model format 5.7.0, which reads a
+    /// top-level `decision:` as a choice between options (ADR-083): a sheet
+    /// named Decision, whichever sheet has the empty cell, is warned about once.
+    pub(super) fn warn_decision(model: &ParsedModel, warnings: &mut Vec<String>) {
+        let empty_among_text = model.tables.values().any(|table| {
+            table
+                .columns
+                .values()
+                .any(|c| matches!(c.values, ColumnValue::TextBlanks(_)))
+        });
+        if empty_among_text && model.tables.contains_key("decision") {
+            warnings.push(
+                "decision: an empty cell among text makes the model format 5.7.0, which reads a \
+                 top-level `decision:` as a choice between options, so `forge calculate` \
+                 rejects this file until the sheet Decision is renamed"
+                    .to_string(),
+            );
         }
     }
 
@@ -566,24 +576,36 @@ mod tests {
             .contains("t.since: starts with a date and holds other text or an empty cell"));
     }
 
-    /// A sheet named Decision with an empty cell among text is a table the
-    /// format that has the empty cell (5.7.0) reads as a choice: warned about
+    /// A sheet named Decision is a table the format of an empty cell among
+    /// text (5.7.0) reads as a choice: warned about once, whichever sheet
+    /// has the empty cell (found by the review: here another sheet has two)
     #[test]
-    fn a_decision_sheet_with_an_empty_cell_among_text_is_warned_about() {
+    fn a_decision_sheet_beside_an_empty_cell_among_text_is_warned_about() {
         let mut book = Workbook::new();
-        let t = sheet(&mut book, "Decision");
-        t.write_string(0, 0, "name").unwrap();
-        t.write_string(1, 0, "a").unwrap();
-        t.write_string(3, 0, "b").unwrap();
-        t.write_string(0, 1, "full").unwrap();
-        t.write_string(1, 1, "a").unwrap();
+        let d = sheet(&mut book, "Decision");
+        d.write_string(0, 0, "name").unwrap();
+        d.write_string(1, 0, "a").unwrap();
+        let t = sheet(&mut book, "t");
+        for col in 0..2 {
+            t.write_string(0, col, format!("c{col}")).unwrap();
+            t.write_string(1, col, "a").unwrap();
+            t.write_string(3, col, "b").unwrap();
+        }
         let (_, warnings) = import(book);
         assert_eq!(
             warnings,
-            ["decision.name: an empty cell among text makes the model format 5.7.0, which reads \
-              a top-level `decision:` as a choice between options, so `forge calculate` rejects \
-              this file until the sheet is renamed"]
+            [
+                "decision: an empty cell among text makes the model format 5.7.0, which reads a \
+              top-level `decision:` as a choice between options, so `forge calculate` rejects \
+              this file until the sheet Decision is renamed"
+            ]
         );
+        // Without an empty cell among text, the file stays 5.1.0: no warning
+        let mut book = Workbook::new();
+        let d = sheet(&mut book, "Decision");
+        d.write_string(0, 0, "name").unwrap();
+        d.write_string(1, 0, "a").unwrap();
+        assert_eq!(import(book).1, Vec::<String>::new());
     }
 
     /// E-IMPORTED-BLANK-TEXT-CELL: an empty cell among text, first or

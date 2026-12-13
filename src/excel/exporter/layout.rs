@@ -87,6 +87,7 @@ impl ExcelExporter {
             .iter()
             .filter(move |(_, column)| match &column.values {
                 ColumnValue::Text(v) | ColumnValue::Date(v) => v.iter().all(plain),
+                ColumnValue::TextBlanks(v) => v.iter().flatten().all(plain),
                 ColumnValue::Mixed(cells) => cells
                     .iter()
                     .all(|cell| !matches!(cell, CellValue::Text(text) if !plain(text))),

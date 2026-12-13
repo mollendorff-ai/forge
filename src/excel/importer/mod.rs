@@ -145,6 +145,7 @@ impl ExcelImporter {
             }
         }
         reserved::rename_network_results(&mut model, &mut warnings);
+        Self::warn_decision(&model, &mut warnings);
         Ok((model, warnings))
     }
 

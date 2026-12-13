@@ -4,14 +4,18 @@
 # figures by hand from Excel's pages: ISBLANK is TRUE for an empty cell;
 # COUNTIF(.., "<>") and COUNTIF(.., "*") count the two cells that hold text,
 # COUNTA the cells that are not empty, COUNTBLANK the empty one; in text an
-# empty cell is "", so LEN is 0 and & joins nothing. forge export leaves the
-# cell empty. Booleans are written as IF(..., 1, 0).
+# empty cell is "", so LEN is 0 and & joins nothing, and it is ordered as "":
+# below "b", not above "", and <= 0 as an empty cell is 0 against a number.
+# forge export leaves the cell empty, and writes the comparisons live. Booleans are written as IF(..., 1, 0).
 
 _forge_version: "5.7.0"
 
 g:
   name: [a, null, b]
   n: [1, 2, 3]
+  below_b: '=IF(name < "b", 1, 0)'
+  above_nothing: '=IF(name > "", 1, 0)'
+  at_most_0: '=IF(name <= 0, 1, 0)'
 
 assumptions:
   test_empty_text_cell_is_blank:
@@ -54,3 +58,15 @@ assumptions:
     value: 4
     formula: =SUMIF(g.name, "<>", g.n)
     expected: 4
+  test_empty_text_cell_is_below_b:
+    value: 1
+    formula: =INDEX(g.below_b, 2)
+    expected: 1
+  test_empty_text_cell_is_not_above_nothing:
+    value: 0
+    formula: =INDEX(g.above_nothing, 2)
+    expected: 0
+  test_empty_text_cell_is_at_most_0:
+    value: 1
+    formula: =INDEX(g.at_most_0, 2)
+    expected: 1
