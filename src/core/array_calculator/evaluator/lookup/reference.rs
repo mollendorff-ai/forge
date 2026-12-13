@@ -4,7 +4,7 @@
 
 use super::offset::{is_place_call, place_of_column, refer, Referred};
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
 };
 use crate::core::array_calculator::evaluator::{evaluate_without_row, number_or};
 use crate::core::array_calculator::parser::Reference;
@@ -146,7 +146,7 @@ pub fn eval_row(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         let Referred::Place(place) = refer(reference, ctx)? else {
             return Err(not_a_column("ROW"));
         };
-        return Ok(numbers(place.rows()));
+        return Ok(numbers(place.rows(), true));
     }
     if !matches!(reference, Expr::Reference(_)) {
         return Err(not_a_column("ROW"));
@@ -194,25 +194,28 @@ pub fn eval_column(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
             let Referred::Place(place) = refer(reference, ctx)? else {
                 return Err(not_a_column("COLUMN"));
             };
+            // The columns across, a row (Excel's COLUMN page)
             return Ok(numbers(
                 place.columns().ok_or_else(|| not_a_column("COLUMN"))?,
+                false,
             ));
         },
     };
     Ok(Value::Number(precision::count(number)))
 }
 
-/// Numbers as ROW and COLUMN give them: one, or a list of them
-fn numbers(numbers: Vec<usize>) -> Value {
+/// Numbers as ROW and COLUMN give them: one, or a list of them, a column of
+/// rows or a row of columns
+fn numbers(numbers: Vec<usize>, column: bool) -> Value {
     match numbers.as_slice() {
         [one] => Value::Number(precision::count(*one)),
-        _ => Value::Array(
+        _ => Value::Array(Grid::constant(
             numbers
                 .into_iter()
                 .map(|number| Value::Number(precision::count(number)))
-                .collect::<Vec<_>>()
-                .into(),
-        ),
+                .collect(),
+            column,
+        )),
     }
 }
 

@@ -776,6 +776,14 @@ mod tests {
         is_on_d("=SUM(ROW(INDIRECT(\"d.a\")))", 15.0);
         is_on_d("=COLUMN(INDIRECT(\"d.t\"))", 3.0);
         is_on_d("=SUM(COLUMN(OFFSET(d.a, 0, 0, 1, 2)))", 3.0);
+        // COLUMN of a block three columns wide is a row of three (Excel's
+        // COLUMN page: an array across), so it pairs with a row: 1 + 4 + 9
+        // by hand (code review, E-ROW-AND-COLUMN-SHAPE)
+        is_on_d("=COLUMNS(COLUMN(OFFSET(d.a, 0, 0, 1, 3)))", 3.0);
+        is_on_d(
+            "=SUMPRODUCT(COLUMN(OFFSET(d.a, 0, 0, 1, 3)), {1,2,3})",
+            14.0,
+        );
         is_on_d("=ROWS(OFFSET(d.a, 0, 0, 5, 2))", 5.0);
         is_on_d("=ROWS(INDEX(d.a, 2))", 1.0);
         is_on_d("=ROWS(INDIRECT(\"d.b\"))", 5.0);

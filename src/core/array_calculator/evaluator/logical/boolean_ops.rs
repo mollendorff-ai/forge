@@ -90,7 +90,8 @@ pub fn eval_not(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
                     .map(|item| Value::Boolean(!super::conditionals::element_holds(item)))
                     .collect::<Vec<_>>()
                     .into(),
-            ));
+            )
+            .shaped_like(items));
         }
     }
     Ok(Value::Boolean(!super::conditionals::condition(name, &val)?))
@@ -237,7 +238,10 @@ mod tests {
         assert_eq!(eval("NOT({TRUE})", &ctx).unwrap(), Value::Boolean(false));
         assert_eq!(
             eval("NOT({TRUE, 0})", &ctx).unwrap(),
-            Value::Array(vec![Value::Boolean(false), Value::Boolean(true)].into())
+            Value::Array(crate::core::array_calculator::evaluator::Grid::row(vec![
+                Value::Boolean(false),
+                Value::Boolean(true)
+            ]))
         );
     }
 

@@ -52,7 +52,7 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
     if let Value::Array(conditions) = &condition {
         if conditions.len() != 1 {
             typed::forget_given(args);
-            return eval_if_array(conditions, args, ctx);
+            return eval_if_array(conditions, args, ctx).map(|value| value.shaped_like(conditions));
         }
     }
     // The call says which argument it gave, so the type is not read from a
@@ -418,7 +418,10 @@ mod tests {
         let n = Value::Number;
         assert_eq!(
             h::eval("IF({1, 0}, {5}, {7, 8})", &ctx).unwrap(),
-            Value::Array(vec![n(5.0), n(8.0)].into())
+            Value::Array(crate::core::array_calculator::evaluator::Grid::row(vec![
+                n(5.0),
+                n(8.0)
+            ]))
         );
         h::fails_with(
             "IF({1, 0, 1}, {1, 2}, 0)",

@@ -322,6 +322,24 @@ mod tests {
         assert_eq!(grown, Grid::from(n(&[1.0, 2.0, 3.0])));
     }
 
+    /// A function that works item by item keeps its array's shape: by hand,
+    /// IF, NOT and ABS of a row of three are a row of three (Excel gives each
+    /// item its own result in the array's place)
+    #[test]
+    fn what_works_item_by_item_keeps_a_row() {
+        use super::super::tests::is_exactly;
+        is_exactly("COLUMNS(IF({1,0,1}, 1, 0))", 3.0);
+        is_exactly("SUMPRODUCT(IF({1,0,1}, 1, 0), {1,10,100})", 101.0);
+        is_exactly("COLUMNS(NOT({TRUE,FALSE}))", 2.0);
+        is_exactly("COLUMNS(ABS({-1,2,-3}))", 3.0);
+        is_exactly("ROWS(ABS({-1,2,-3}))", 1.0);
+        is_exactly("INDEX(ABS(SEQUENCE(2, 2, -2)), 2, 1)", 0.0);
+        // The code review's cases: Excel 14, 4 and 3, by hand
+        is_exactly("SUMPRODUCT({1,2,3}, ABS({1,2,3}))", 14.0);
+        is_exactly("SUM(FILTER({1,2,3}, NOT({0,1,0})))", 4.0);
+        is_exactly("COLUMNS(IF({1,0,1}, 1, 2))", 3.0);
+    }
+
     #[test]
     fn a_value_as_an_array_and_in_the_shape_of_another() {
         let row = Grid::row(n(&[1.0, 2.0]));

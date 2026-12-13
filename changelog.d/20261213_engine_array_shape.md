@@ -36,3 +36,12 @@
   1, 2), `ROWS(SORT(t))` of the text b, a, B, c is 4 (it was 0) and of 1,
   empty, 3, empty 4 (it was 2).
   <!-- test: sort_orders_numbers_then_text_then_logical_values -->
+- **`UNIQUE` gives an empty cell back as 0: `COUNTA(UNIQUE(t.v))` of 1,
+  empty, 1, 2 is 3, as in Excel, where a formula never gives an empty
+  cell.** It was 2.
+  <!-- test: unique_gives_an_empty_cell_back_as_zero -->
+- **Two arrays of as many items in other shapes do not pair up:
+  `SUM(SEQUENCE(2, 3) * SEQUENCE(3, 2))` is #N/A, as in Excel.** It was 91.
+  An array of one row (or column) is repeated along a table of as many
+  columns (or rows), as in Excel: `SUM(SEQUENCE(2, 3) * {1,0,1})` is 14.
+  <!-- test: a_table_against_another_of_other_rows_is_an_error -->

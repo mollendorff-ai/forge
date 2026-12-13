@@ -36,8 +36,8 @@ pub(super) fn evaluate_final_op(op: &str, left: &Value, right: &Value) -> Result
 /// other's (`SEQUENCE(2, 3) * {1,10,100}` scales each row; `{1,2} + {10;20;30}`
 /// is three rows of two). A scalar applies to every element. Two arrays of as
 /// many items in other shapes, a row and a column of three, pair up item by
-/// item, as Forge has paired them, in the shape of the one that is not one
-/// column; Excel makes a table of a row and a column (roadmap
+/// item, as Forge has paired them, in the shape of the row; Excel makes a
+/// table of a row and a column (roadmap
 /// E-ROW-BY-COLUMN-TABLE). Rows or columns that differ otherwise, neither
 /// being one, are an error.
 fn element_by_element(
@@ -53,14 +53,13 @@ fn element_by_element(
             .map(|items| Value::Array(Grid::new(items, columns)))
     };
     match (left, right) {
-        (Value::Array(l), Value::Array(r)) if l.len() == r.len() && !same_shape(l, r) => each(
-            &mut l.iter().zip(r.iter()),
-            if l.columns() == 1 {
-                r.columns()
-            } else {
-                l.columns()
-            },
-        ),
+        // The same rows and columns pair up item by item
+        (Value::Array(l), Value::Array(r)) if same_shape(l, r) => {
+            each(&mut l.iter().zip(r.iter()), l.columns())
+        },
+        (Value::Array(l), Value::Array(r)) if l.len() == r.len() && row_and_column(l, r) => {
+            each(&mut l.iter().zip(r.iter()), l.columns().max(r.columns()))
+        },
         (Value::Array(l), Value::Array(r)) => {
             let (Some(rows), Some(columns)) = (
                 repeated(l.rows(), r.rows()),
@@ -95,6 +94,11 @@ fn element_by_element(
 /// Whether two arrays have the same rows and columns
 fn same_shape(left: &Grid, right: &Grid) -> bool {
     (left.rows(), left.columns()) == (right.rows(), right.columns())
+}
+
+/// Whether one array is a row and the other a column
+fn row_and_column(left: &Grid, right: &Grid) -> bool {
+    (left.rows() == 1 && right.columns() == 1) || (left.columns() == 1 && right.rows() == 1)
 }
 
 /// The rows (or columns) of two arrays paired up: the same, or the other's
@@ -1078,6 +1082,18 @@ mod tests {
                 "{formula}"
             );
         }
+    }
+
+    /// Two arrays of as many items in shapes that are not a row and a
+    /// column do not pair up: 2 rows by 3 columns against 3 by 2 leaves
+    /// cells outside one of them, #N/A in Excel (by hand; Forge gave 91)
+    #[test]
+    fn a_table_against_another_of_other_rows_is_an_error() {
+        use crate::core::array_calculator::evaluator::tests::{fails_with, is_exactly};
+        fails_with("SUM(SEQUENCE(2, 3) * SEQUENCE(3, 2))", "#N/A");
+        // Two tables of the same shape pair up, and a row repeats down one
+        is_exactly("SUM(SEQUENCE(2, 3) * SEQUENCE(2, 3))", 91.0);
+        is_exactly("SUM(SEQUENCE(2, 3) * {1,0,1})", 14.0);
     }
 
     #[test]

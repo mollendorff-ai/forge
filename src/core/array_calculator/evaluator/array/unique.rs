@@ -16,7 +16,9 @@ fn same_value_key(v: &Value) -> (String, bool) {
 /// Evaluate UNIQUE function - returns the unique rows of an array, the first
 /// of each, as Excel's UNIQUE compares rows: a row whose every item is the
 /// same as another's is a repeat (E-ARRAY-FUNCTIONS-ON-A-ROW), so the one
-/// row of a row constant comes back whole
+/// row of a row constant comes back whole. An empty cell is compared as
+/// empty and given back as 0, as a formula never gives an empty cell
+/// (ADR-059, decision 3)
 pub fn eval_unique(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("UNIQUE", args, 1)?;
     let grid = evaluate(&args[0], ctx)?.into_grid();
@@ -26,7 +28,10 @@ pub fn eval_unique(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
         .chunks(columns)
         .filter(|row| seen.insert(row.iter().map(same_value_key).collect::<Vec<_>>()))
         .flatten()
-        .cloned()
+        .map(|value| match value {
+            Value::Null => Value::Number(0.0),
+            other => other.clone(),
+        })
         .collect();
     Ok(Value::Array(Grid::new(unique, columns)))
 }
@@ -50,6 +55,25 @@ mod tests {
     // back whole: SUM 4 and COLUMNS 3, as LibreOffice 26 gives them (audit
     // lane, validation/sweep/arrayf.py cases u_row_whole*); by hand, the one
     // row {1,2,1} has no other row to repeat it.
+    #[test]
+    fn unique_gives_an_empty_cell_back_as_zero() {
+        use super::super::super::tests::{is_exactly_in, table};
+        // A blind case of workstream 5 (from Excel's pages): UNIQUE of 1,
+        // empty, 1, 2 is 1, 0, 2, as a formula never gives an empty cell
+        // (ADR-059, decision 3), so COUNTA counts 3 (Forge gave 2)
+        let v = table(&[(
+            "v",
+            vec![
+                Value::Number(1.0),
+                Value::Null,
+                Value::Number(1.0),
+                Value::Number(2.0),
+            ],
+        )]);
+        is_exactly_in("COUNTA(UNIQUE(t.v))", &v, 3.0);
+        is_exactly_in("INDEX(UNIQUE(t.v), 2)", &v, 0.0);
+    }
+
     #[test]
     fn unique_of_a_row_is_the_row_whole() {
         use super::super::super::tests::is_exactly;
