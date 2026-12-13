@@ -252,7 +252,7 @@ impl ArrayCalculator {
                 Cell::Column { table, column } => self.lagged_dependencies(table, column),
                 _ => Vec::new(),
             };
-            for dep in self.cell_dependencies(cell) {
+            for dep in self.order_dependencies(cell) {
                 if let (Some(&from), Some(&to)) = (index.get(&dep), index.get(cell)) {
                     full.add_edge(from, to);
                     if lagged.contains(&dep) {

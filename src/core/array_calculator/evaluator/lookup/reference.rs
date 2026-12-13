@@ -1,7 +1,8 @@
-//! Reference function implementations: INDIRECT, OFFSET, ADDRESS, ROW, COLUMN, ROWS, COLUMNS
+//! Reference function implementations: INDIRECT, ADDRESS, ROW, COLUMN, ROWS, COLUMNS (OFFSET is in `offset`)
 //!
 //! Functions
 
+use super::offset::{is_place_call, place_of_column, refer, Referred};
 use crate::core::array_calculator::evaluator::{
     evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
 };
@@ -14,56 +15,38 @@ use num_traits::ToPrimitive;
 /// `INDIRECT(ref_text`, [a1])
 /// Returns the reference specified by a text string
 pub fn eval_indirect(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
+    match indirect(args, ctx)? {
+        Referred::Place(place) => place.cells(ctx),
+        Referred::Value(value) => Ok(value),
+    }
+}
+
+/// What INDIRECT's text names: a scalar's value, or the place of a table's
+/// column, `table.column` split at the first dot
+pub fn indirect(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
     require_args("INDIRECT", args, 1)?;
     let ref_str = evaluate(&args[0], ctx)?.as_text();
     if let Some(val) = ctx.get_scalar(&ref_str) {
-        return Ok(val.clone());
+        return Ok(Referred::Value(val.clone()));
     }
-    // `table.column`, the column split off at the first dot
     let column = ref_str
         .split_once('.')
-        .and_then(|(table, column)| ctx.tables.get(table)?.get(column));
-    if let Some(col) = column {
-        return Ok(Value::Array(col.clone()));
+        .and_then(|(table, column)| Some((table, column, ctx.tables.get(table)?.get(column)?)));
+    if let Some((table, column, values)) = column {
+        return Ok(Referred::Place(place_of_column(table, column, values, ctx)));
+    }
+    // A formula column or scalar the context does not hold yet is
+    // calculated after this formula
+    if ctx.formula_names.contains(ref_str.as_str()) {
+        return Err(EvalError::new(format!(
+            "INDIRECT: {ref_str} is a formula not calculated before this formula: Forge \
+             orders formulas by the names they read, and a text built here is not one. Name \
+             it in the formula too, such as + 0 * COUNT({ref_str})"
+        )));
     }
     Err(EvalError::new(format!(
         "INDIRECT: cannot resolve '{ref_str}'"
     )))
-}
-
-/// Evaluate OFFSET function
-/// OFFSET(reference, rows, cols, [height], [width])
-/// Returns a reference offset from a given reference
-pub fn eval_offset(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    require_args_range("OFFSET", args, 3, 5)?;
-    let base = evaluate_without_row(&args[0], ctx)?;
-    // Whole rows and columns, as Excel cuts them
-    let rows = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("OFFSET: rows must be a number"))?
-        .trunc();
-    let cols = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("OFFSET: cols must be a number"))?
-        .trunc();
-
-    // OFFSET returns a reference offset by rows and cols
-    // Simplified: for array, return element at offset position
-    match base {
-        Value::Array(arr) => rows
-            .to_usize()
-            .and_then(|row| arr.get(row))
-            .cloned()
-            .ok_or_else(|| EvalError::new("OFFSET: row out of bounds")),
-        other => {
-            // For scalar, just return the value (offset of 0,0)
-            if rows == 0.0 && cols == 0.0 {
-                Ok(other)
-            } else {
-                Err(EvalError::new("OFFSET: cannot offset scalar"))
-            }
-        },
-    }
 }
 
 /// Evaluate ADDRESS function
@@ -159,6 +142,12 @@ pub fn eval_row(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
             ctx.row().map_or(1.0, |row| precision::count(row + 1)),
         ));
     };
+    if is_place_call(reference) {
+        let Referred::Place(place) = refer(reference, ctx)? else {
+            return Err(not_a_column("ROW"));
+        };
+        return Ok(numbers(place.rows()));
+    }
     if !matches!(reference, Expr::Reference(_)) {
         return Err(not_a_column("ROW"));
     }
@@ -199,33 +188,31 @@ pub fn eval_column(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
                 "#VALUE!: COLUMN() is the column of a table's row formula: a scalar has no column",
             )
         })?,
+        // A table column, or the cells OFFSET, INDEX or INDIRECT give: what
+        // is not one, a name LET binds among them, has no column
         Some(reference) => {
-            let Expr::Reference(name) = reference else {
+            let Referred::Place(place) = refer(reference, ctx)? else {
                 return Err(not_a_column("COLUMN"));
             };
-            // Read as any reference is, so a name that is unknown says so
-            evaluate_without_row(reference, ctx)?;
-            column_of(name, ctx).ok_or_else(|| not_a_column("COLUMN"))?
+            return Ok(numbers(
+                place.columns().ok_or_else(|| not_a_column("COLUMN"))?,
+            ));
         },
     };
     Ok(Value::Number(precision::count(number)))
 }
 
-/// The number of the table column `reference` names, if it names one: a bare
-/// name is a column of the row formula's table, and `group.name` a scalar
-/// when there is one, as the reference is read.
-fn column_of(reference: &Reference, ctx: &EvalContext) -> Option<usize> {
-    match reference {
-        Reference::Scalar(name) => ctx
-            .formula_table
-            .as_deref()
-            .and_then(|table| ctx.number_of(table, name)),
-        Reference::TableColumn { table, column } => {
-            if ctx.scalars.contains_key(&format!("{table}.{column}")) {
-                return None;
-            }
-            ctx.number_of(table, column)
-        },
+/// Numbers as ROW and COLUMN give them: one, or a list of them
+fn numbers(numbers: Vec<usize>) -> Value {
+    match numbers.as_slice() {
+        [one] => Value::Number(precision::count(*one)),
+        _ => Value::Array(
+            numbers
+                .into_iter()
+                .map(|number| Value::Number(precision::count(number)))
+                .collect::<Vec<_>>()
+                .into(),
+        ),
     }
 }
 
@@ -238,34 +225,49 @@ fn not_a_column(function: &str) -> EvalError {
 
 /// Evaluate ROWS function
 /// ROWS(array)
-/// Returns the number of rows in a reference or array
+/// Returns the number of rows in a reference or array: a block OFFSET gives
+/// has its height, even one Forge cannot read as a value
 pub fn eval_rows(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("ROWS", args, 1)?;
-    let val = evaluate(&args[0], ctx)?;
-    match val {
-        Value::Array(arr) => Ok(Value::Number(precision::count(arr.len()))),
-        _ => Ok(Value::Number(1.0)),
-    }
+    Ok(Value::Number(precision::count(
+        match shape_of(&args[0], ctx)? {
+            Referred::Place(place) => place.height(),
+            Referred::Value(Value::Array(arr)) => arr.len(),
+            Referred::Value(_) => 1,
+        },
+    )))
 }
 
 /// Evaluate COLUMNS function
 /// COLUMNS(array)
-/// Returns the number of columns in a reference or array
+/// Returns the number of columns in a reference or array: a table's, or a
+/// block's that OFFSET gives
 pub fn eval_columns(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("COLUMNS", args, 1)?;
     // Check if the argument is a table reference (bare table name)
-    if let Expr::Reference(crate::core::array_calculator::parser::Reference::Scalar(name)) =
-        &args[0]
-    {
+    if let Expr::Reference(Reference::Scalar(name)) = &args[0] {
         // Check if this name exists in tables
         if let Some(table) = ctx.tables.get(name) {
             return Ok(Value::Number(precision::count(table.len())));
         }
     }
-    // Work the argument out: its error, refusal or unknown function is the answer.
-    // Any other value is one column (a table column is a list).
-    evaluate(&args[0], ctx)?;
-    Ok(Value::Number(1.0))
+    // Work the argument out: its error, refusal or unknown function is the
+    // answer. Any other value is one column (a table column is a list).
+    Ok(Value::Number(precision::count(
+        match shape_of(&args[0], ctx)? {
+            Referred::Place(place) => place.width(),
+            Referred::Value(_) => 1,
+        },
+    )))
+}
+
+/// What ROWS and COLUMNS count: the place OFFSET, INDEX or INDIRECT gives,
+/// or any other argument's value
+fn shape_of(arg: &Expr, ctx: &EvalContext) -> Result<Referred, EvalError> {
+    if is_place_call(arg) {
+        return refer(arg, ctx);
+    }
+    Ok(Referred::Value(evaluate(arg, ctx)?))
 }
 
 /// Convert column number (1-based) to Excel-style letter(s)
@@ -376,7 +378,7 @@ mod tests {
         );
 
         assert_eq!(
-            eval("OFFSET(t.col, 1, 0)", &ctx).unwrap(),
+            eval("OFFSET(t.col, 1, 0, 1, 1)", &ctx).unwrap(),
             Value::Number(20.0)
         );
     }
@@ -513,6 +515,8 @@ mod tests {
             Variable::new(
                 "offset_sum".to_string(),
                 None,
+                // D3:D7, beside a table of one column: empty cells, whose
+                // SUM is 0 in Excel (E-OFFSET-ONE-VALUE; Forge gave 20)
                 Some("=SUM(OFFSET(data.values, 1, 3))".to_string()),
             ),
         );
@@ -530,7 +534,7 @@ mod tests {
             .unwrap()
             .value
             .unwrap();
-        assert_exact!(val, 20.0);
+        assert_exact!(val, 0.0);
     }
 
     #[test]
@@ -730,7 +734,7 @@ mod tests {
             Variable::new(
                 "offset_val".to_string(),
                 None,
-                Some("=OFFSET(data.values, 2, 0)".to_string()),
+                Some("=OFFSET(data.values, 2, 0, 1, 1)".to_string()),
             ),
         );
 
@@ -741,8 +745,9 @@ mod tests {
             "OFFSET with positive offset should calculate successfully"
         );
         let model_result = result.unwrap();
+        // A4 of A2:A6
         let val = model_result.scalars.get("offset_val").unwrap().value;
-        assert!(val.is_some(), "OFFSET should return a value");
+        assert_eq!(val, Some(30.0));
     }
 
     #[test]
@@ -761,6 +766,8 @@ mod tests {
             Variable::new(
                 "offset_sum".to_string(),
                 None,
+                // C3:C6, empty cells beside a table of one column: SUM 0 in
+                // Excel (E-OFFSET-ONE-VALUE; Forge gave 20)
                 Some("=SUM(OFFSET(data.values, 1, 2))".to_string()),
             ),
         );
@@ -778,7 +785,7 @@ mod tests {
             .unwrap()
             .value
             .unwrap();
-        assert_exact!(val, 20.0);
+        assert_exact!(val, 0.0);
     }
 
     #[test]
@@ -894,11 +901,8 @@ mod tests {
     fn offsets_and_addresses_are_whole_places() {
         use crate::core::array_calculator::evaluator::tests as h;
         let ctx = h::table(&[("v", h::numbers(&[10.0, 20.0, 30.0]))]);
-        h::is_exactly_in("OFFSET(t.v, 1.9, 0)", &ctx, 20.0);
-        h::is_exactly_in("OFFSET(t.v, -0.5, 0)", &ctx, 10.0);
-        assert!(h::error_in("OFFSET(t.v, -1, 0)", &ctx).contains("out of bounds"));
-        assert!(h::error_in("OFFSET(t.v, 3, 0)", &ctx).contains("out of bounds"));
-        assert!(h::error_in("OFFSET(t.v, 1E+20, 0)", &ctx).contains("out of bounds"));
+        h::is_exactly_in("OFFSET(t.v, 1.9, 0, 1, 1)", &ctx, 20.0);
+        h::is_exactly_in("OFFSET(t.v, -0.5, 0, 1, 1)", &ctx, 10.0);
         h::is_exactly("OFFSET(5, 0.5, -0.5)", 5.0);
         h::fails_with("OFFSET(5, 1, 0)", "cannot offset");
         assert_eq!(h::text("ADDRESS(1.9, 2.9)"), "$B$1");
@@ -981,6 +985,14 @@ mod tests {
         ctx.scalars.insert("rate".into(), Value::Number(0.5));
         h::is_exactly_in("INDIRECT(\"rate\")", &ctx, 0.5);
         h::is_exactly_in("SUM(INDIRECT(\"t.col\"))", &ctx, 3.0);
+        // A formula the context does not hold yet: the order is named
+        let mut later = ctx.clone();
+        later.formula_names = std::rc::Rc::new(std::iter::once("s.w".to_string()).collect());
+        h::fails_in(
+            "INDIRECT(\"s.w\")",
+            &later,
+            "INDIRECT: s.w is a formula not calculated before this formula",
+        );
         for missing in ["t.nope", "nope.col", "nope"] {
             h::fails_in(
                 &format!("INDIRECT(\"{missing}\")"),
@@ -988,6 +1000,29 @@ mod tests {
                 &format!("INDIRECT: cannot resolve '{missing}'"),
             );
         }
+    }
+
+    /// INDIRECT reads a formula column as SUM(d.k) does
+    /// (E-INDIRECT-FORMULA-COLUMN): on the item's model, SUM(INDIRECT("d.k"))
+    /// is 2 x (10 + 20 + 30) = 120 and SUM(INDIRECT("d.r")) 1 + 2 + 3 = 6, by
+    /// hand, and INDIRECT("s.w") 7 x 3 = 21 (`LibreOffice` 26 reads a formula
+    /// column's range the same: refs.py `i_formula_column`). Forge refused
+    /// the two columns with 'cannot resolve'. A text built in the formula
+    /// cannot order it: refused, with the way round named
+    #[test]
+    fn indirect_reads_a_formula_column() {
+        let text = "_forge_version: \"5.4.0\"\nd:\n  a: [10, 20, 30]\n  k: \"=a * 2\"\n  \
+                    r: \"=ROW()\"\ns:\n  v: {value: 7}\n  w: {formula: \"=s.v * 3\"}\n  \
+                    x: {formula: \"=SUM(INDIRECT(\\\"d.k\\\"))\"}\n  \
+                    y: {formula: \"=SUM(INDIRECT(\\\"d.r\\\"))\"}\n  \
+                    z: {formula: \"=INDIRECT(\\\"s.w\\\")\"}\n";
+        let model = crate::parser::parse_model_text("m.yaml", text, &HashMap::new()).unwrap();
+        let result = ArrayCalculator::new(model).calculate_all();
+        assert!(result.is_ok(), "{:?}", result.err());
+        let scalars = result.map(|r| r.scalars).unwrap_or_default();
+        assert_eq!(scalars["s.x"].value, Some(120.0));
+        assert_eq!(scalars["s.y"].value, Some(6.0));
+        assert_eq!(scalars["s.z"].value, Some(21.0));
     }
 
     /// R1C1 with `abs_num` 1 is absolute both ways; ROWS of one value is 1;
@@ -1107,10 +1142,21 @@ mod tests {
             std::iter::once(("c".to_string(), h::numbers(&[1.0, 2.0]).into())).collect(),
         );
         h::fails_in("COLUMN(u.c)", &unnumbered, "COLUMN needs a table column");
-        // A scalar `t.a` is read before the column, and has no number
-        let mut shadowed = ctx;
+        // A scalar `t.a` is read before the column, and has no number, a
+        // list among them
+        let mut shadowed = ctx.clone();
         shadowed.scalars.insert("t.a".into(), Value::Number(5.0));
         h::fails_in("COLUMN(t.a)", &shadowed, "COLUMN needs a table column");
+        shadowed
+            .scalars
+            .insert("t.a".into(), Value::Array(h::numbers(&[10.0, 20.0]).into()));
+        h::fails_in("COLUMN(t.a)", &shadowed, "COLUMN needs a table column");
+        // A list LET binds in a row formula is no column of its table
+        h::fails_in(
+            "LET(z, {1;2}, COLUMN(z))",
+            &ctx,
+            "COLUMN needs a table column",
+        );
         // Outside a row formula: no column of its own, and a bare name is no
         // table's column, but a column named in full has its number
         let mut scalar = columns_of_t(None);

@@ -19,6 +19,7 @@ mod column;
 mod constants;
 pub mod dates;
 mod local_names;
+mod offset;
 mod previous_row;
 mod reverse;
 use local_names::Locals;
@@ -34,7 +35,9 @@ pub const UNGROUPED_SHEET: &str = "Scalars";
 /// [`WorkbookRefs::one_line_lookup`]), `ROW`/`COLUMN`/`OFFSET`/`INDIRECT`
 /// work on Forge names rather than sheet cells (`ROW()` alone is the table's
 /// row and is translated: `previous_row`; `COLUMN` of a row formula or a
-/// table column is a column's number in both, and is translated: `column`),
+/// table column is a column's number in both, and is translated: `column`;
+/// `OFFSET` of a table column moves on the sheet as Forge's does, and is
+/// translated: `offset`),
 /// `NOW` returns text instead of a
 /// date serial, and `UNIQUE`/`SORT`/`FILTER`/`SEQUENCE` spill in Excel.
 /// `forge import` does not read a formula that uses one either: it would
@@ -739,6 +742,10 @@ impl WorkbookRefs {
                     self.translate_special(tokens, (word, i), ctx, calls, locals, has_range)?;
                 Ok(Some((text, end)))
             },
+            // OFFSET of a table column, read whole as Forge reads it (`offset`)
+            Token::Identifier(word) if next_is_paren && word.eq_ignore_ascii_case("OFFSET") => Ok(
+                Some(self.translate_offset(tokens, i, ctx, (calls, locals), has_range)?),
+            ),
             // COLUMN: a column's number, as Forge numbers it (`column`)
             Token::Identifier(word) if next_is_paren && word.eq_ignore_ascii_case("COLUMN") => {
                 Ok(Some(self.translate_column(tokens, i, ctx, locals)?))
@@ -1308,7 +1315,7 @@ mod tests {
 
     #[test]
     fn functions_that_differ_in_excel_are_not_translated() {
-        for f in ["=NOW()", "=ROW(revenue)", "=OFFSET(revenue, 1, 0)"] {
+        for f in ["=NOW()", "=ROW(revenue)", "=OFFSET(5, 1, 0)"] {
             assert!(row(f).unwrap_err().contains("no Excel equivalent"), "{f}");
         }
         // COUNTUNIQUE has an Excel form only in a scalar (local_names)

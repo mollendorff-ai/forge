@@ -11,8 +11,8 @@ All validation comes from trusted third-party sources.
 
 ### Test Coverage
 
-- **2,331 formula tests** across 73 YAML files (`VALIDATION.md` has the latest run)
-- **37 function test files** covering math, text, date, financial, lookup, aggregation, statistical, trigonometric, logical, and information functions
+- **2,352 formula tests** across 74 YAML files (`VALIDATION.md` has the latest run)
+- **38 function test files** covering math, text, date, financial, lookup, aggregation, statistical, trigonometric, logical, and information functions
 - **33 edge case test files** (2 of them in `edge/includes`) covering boundary conditions, type coercion, error propagation, and numeric precision
 
 ## Requirements

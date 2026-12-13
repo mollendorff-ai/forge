@@ -54,8 +54,18 @@ pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
 /// A row or column number: 1-based, cut to a whole number as Excel cuts it.
 /// Text that is no number, or a negative number, is #VALUE! (Microsoft's
-/// INDEX page); 0, a whole row or column in Excel, is refused
+/// INDEX page); 0, a whole row or column in Excel, is refused where INDEX
+/// gives a value, since a scalar holds one value ([`from_zero`] takes it
+/// where INDEX gives a reference)
 fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
+    from_zero(name, number)?
+        .ok_or_else(|| EvalError::new(format!("INDEX: {name} {number} must be >= 1")))
+}
+
+/// A row or column number as [`from_one`] reads it, but 0, cut to a whole
+/// number, is `None`: the whole column or row, as Microsoft's INDEX page
+/// says, where INDEX gives a reference (ROW, COLUMN or OFFSET of it)
+pub(super) fn from_zero(name: &str, number: f64) -> Result<Option<f64>, EvalError> {
     if number.is_nan() {
         return Err(EvalError::new(format!(
             "#VALUE!: INDEX: {name} must be a number"
@@ -66,12 +76,7 @@ fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
             "#VALUE!: INDEX: {name} {number} is negative"
         )));
     }
-    if number.trunc() < 1.0 {
-        return Err(EvalError::new(format!(
-            "INDEX: {name} {number} must be >= 1"
-        )));
-    }
-    Ok(number)
+    Ok((number.trunc() >= 1.0).then_some(number))
 }
 
 #[cfg(test)]

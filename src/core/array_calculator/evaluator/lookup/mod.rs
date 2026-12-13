@@ -5,6 +5,7 @@
 mod choose;
 mod index;
 mod match_fn;
+mod offset;
 mod reference;
 mod xlookup;
 
@@ -34,7 +35,7 @@ pub fn try_evaluate(
 
         "HLOOKUP" => xlookup::eval_hlookup(args, ctx)?,
 
-        "OFFSET" => reference::eval_offset(args, ctx)?,
+        "OFFSET" => offset::eval_offset(args, ctx)?,
 
         "ADDRESS" => reference::eval_address(args, ctx)?,
 
