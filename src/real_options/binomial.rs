@@ -495,6 +495,32 @@ mod binomial_tests {
         assert!((call - 9.540_501_338_582_947).abs() < 1e-9, "{call}");
     }
 
+    /// The whole boundary of an American put on a tree of 10 steps, S=100,
+    /// K=100, r=5%, sigma=20%, T=1: the lowest node of each step from t=0.9
+    /// down to t=0.3 is worth exercising, and none before. Each spot is
+    /// 100 d^k, d = e^(-0.2 sqrt(0.1)), from the Cox-Ross-Rubinstein
+    /// recursion worked in Python (outside Forge); a hold that adds the
+    /// discount, or divides by the down value, gives another boundary
+    #[test]
+    fn early_exercise_boundary_of_a_put_on_ten_steps() {
+        let boundary =
+            BinomialTree::new(100.0, 100.0, 0.05, 0.20, 1.0, 10).early_exercise_boundary(false);
+        let expected = [
+            (0.9, 56.597_239_229_626_42),
+            (0.8, 60.292_381_975_922_62),
+            (0.7, 64.228_774_650_684_58),
+            (0.6, 68.422_168_073_834_73),
+            (0.5, 72.889_341_411_002_48),
+            (0.4, 77.648_169_312_561_8),
+            (0.3, 82.717_693_436_068_88),
+        ];
+        assert_eq!(boundary.len(), expected.len(), "{boundary:?}");
+        for ((time, spot), (want_time, want_spot)) in boundary.iter().zip(expected) {
+            assert!((time - want_time).abs() < 1e-12, "{boundary:?}");
+            assert!((spot - want_spot).abs() < 1e-9, "{boundary:?}");
+        }
+    }
+
     #[test]
     fn early_exercise_boundary_of_a_call_needs_a_dividend() {
         // Without a dividend an American call is never exercised early
