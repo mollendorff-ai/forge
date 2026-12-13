@@ -119,9 +119,22 @@ impl Root {
     }
 }
 
+/// A throwaway sum with mutants, to see the mutant shards run on a pull request.
+#[must_use]
+pub const fn shard_probe(a: u32, b: u32) -> u32 {
+    a + b
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_probe_adds() {
+        assert_eq!(shard_probe(2, 3), 5);
+        assert_eq!(shard_probe(0, 7), 7);
+    }
+
     use std::fs;
 
     #[test]
