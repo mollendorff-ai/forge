@@ -12,7 +12,7 @@ The queue shows in the history. Of the 191 commits to `main` from 2026-12-11, 86
 
 ## What it saves
 
-The maintainer's account is that the gain is in the handoffs. A lane's session grows until its context is too large, and is cleared before about 300,000 tokens. The orchestrator collects each lane's handoff, keeps the newest one for each lane in a single Claude Doc, and sends it to the cleared session, so the maintainer no longer copies a handoff by hand. A handoff holds only what is not on `main`, as [docs/SESSIONS.md](../SESSIONS.md) says.
+The maintainer's account is that the gain is in the handoffs. A lane's session grows until its context is too large, and is cleared before about 300,000 tokens. The orchestrator collects each lane's handoff, keeps the newest one for each lane in a single Claude Doc, and sends it to the cleared session, so the maintainer no longer copies a handoff by hand. A handoff holds only what is not on `main`, as [docs/SESSIONS.md](../../docs/SESSIONS.md) says.
 
 ## What is not automated
 
