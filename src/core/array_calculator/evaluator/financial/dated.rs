@@ -58,7 +58,10 @@ fn dated_cash_flows(
         )
     };
     // Day 0 to 2958465 (9999-12-31) are dates; any other number is not one
-    if kept_dates.iter().any(|d| !(0.0..=LAST_DATE).contains(d)) {
+    // (a length that differs is the caller's #NUM!, and comes first)
+    if kept_values.len() == kept_dates.len()
+        && kept_dates.iter().any(|d| !(0.0..=LAST_DATE).contains(d))
+    {
         return Err(EvalError::new(format!(
             "#VALUE!: {name}: a date is not valid"
         )));
@@ -231,7 +234,13 @@ mod tests {
             ("{-1000, 600, 700}", dates),
             ("{-1000, 600, 700, \"a\"}", dates),
         ] {
-            if !flows.contains('a') {
+            let npv = eval(&format!("XNPV(0.1, {flows}, {days})"), &ctx);
+            if flows.contains('a') {
+                assert!(
+                    matches!(&npv, Err(e) if e.message.contains("#NUM!")),
+                    "{npv:?}"
+                );
+            } else {
                 let npv = eval_number(&format!("XNPV(0.1, {flows}, {days})"), &ctx);
                 assert!((npv - 123.673_485_967_771).abs() < 1e-9, "{npv}");
             }
@@ -358,6 +367,12 @@ mod tests {
                 "{f}: {got:?}"
             );
         }
+        // A length that differs is that error, whatever the dates
+        let short = eval("XNPV(0.1,{1,2,3},{40000,2958466})", &ctx);
+        assert!(
+            matches!(&short, Err(e) if e.message.contains("#NUM!")),
+            "{short:?}"
+        );
         let last = eval_number("XNPV(0,{1,2},{40000,2958465.9})", &ctx);
         assert!((last - 3.0).abs() < 1e-12, "{last}");
         let first = eval_number("XNPV(0,{1,2},{0,40000})", &ctx);

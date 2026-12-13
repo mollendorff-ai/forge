@@ -92,11 +92,16 @@ fn mode_values(args: &[Expr], ctx: &EvalContext) -> Result<Vec<f64>, EvalError> 
     for arg in args {
         let value = evaluate(arg, ctx)?;
         match &value {
-            Value::Array(items) => values.extend(items.iter().filter_map(|item| match item {
-                Value::Number(n) => Some(*n),
-                Value::Text(text) => date_serial(text),
-                _ => None,
-            })),
+            // Text typed into an array is ignored; a date column's text is its
+            // day number
+            Value::Array(items) => {
+                let literal = typed::is_typed(arg, ctx);
+                values.extend(items.iter().filter_map(|item| match item {
+                    Value::Number(n) => Some(*n),
+                    Value::Text(text) if !literal => date_serial(text),
+                    _ => None,
+                }));
+            },
             Value::Number(n) => values.push(*n),
             Value::Text(text) if date_serial(text).is_some() => values.extend(date_serial(text)),
             Value::Text(text) if typed::is_typed(arg, ctx) => {
@@ -987,5 +992,15 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("#N/A"));
+    }
+
+    /// Text typed into an array, a date among it, is ignored (Excel's MODE page)
+    #[test]
+    fn mode_ignores_dates_typed_as_text_inside_an_array() {
+        let got = eval(
+            "MODE({\"2023-01-01\", \"2023-01-01\", 1, 1})",
+            &EvalContext::new(),
+        );
+        assert_eq!(got.unwrap(), Value::Number(1.0));
     }
 }
