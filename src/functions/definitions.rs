@@ -360,7 +360,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
     FunctionDef {
         name: "CONCATENATE",
         category: Category::Text,
-        description: "Alias for CONCAT",
+        description: "Join texts, each item of an array alone (CONCAT joins a range into one text)",
         syntax: "=CONCATENATE(text1, text2, ...)",
         scalar: true,
     },

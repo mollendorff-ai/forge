@@ -63,13 +63,6 @@ backlog:
     acceptance: "The sentences in SKILL.md, held by skill.rs, which runs the scenario case against the command; a fresh Sonnet 5.5 run of I3 gives the year with the chain from Forge"
     model: "Sonnet 5.5, low: two sentences and a test"
     built_so_far: "2026-12-09. SKILL.md step 2: How many to break even (sales a day, grooms a month), certain or not: forge break-even, never your own arithmetic; with uncertain inputs forge break-even --plan, then forge simulate --seek. Gotchas: One case of an uncertain input is a scenario that sets it, run with forge calculate model.yaml --plan --scenario chain; forge edit --set refuses an MC. input. one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs runs both on a salon model (50,000 at plan, 20,000 with the chain, break-even 166.67 grooms, each by hand) and checks that edit --set refuses. Left: I3 on a fresh Sonnet 5.5 session once a release carries the skill, the audit lane's (ADR-090): filed there as AU-SKILL-ONE-CASE-I3; this item closes when its result is recorded"
-  - id: M-CONCATENATE-NOT-CONCAT
-    title: "The function catalog stops calling CONCATENATE an alias for CONCAT"
-    why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY): CONCATENATE is a function of one value in Excel, so given an array it gives one text per item (CONCATENATE({\"a\";\"c\"}, \"x\") is ax, cx), where CONCAT joins every item into one text; Forge now does both as Excel does. src/functions/definitions.rs still describes CONCATENATE as \"Alias for CONCAT\", and docs/FUNCTIONS.md, generated from it, says the same"
-    how: "Describe CONCATENATE as joining its texts, each item of an array alone (CONCAT joins a range into one text), in src/functions/definitions.rs"
-    acceptance: "forge functions --json describes CONCATENATE without the word alias; docs/FUNCTIONS.md follows after the next push to main"
-    model: "Haiku 5.5, low: one description"
-
   - id: M-BOOTSTRAP-REAL-OPTIONS-PAGES
     title: "docs/FEATURES.md's bootstrap and real options sections say what the command takes and writes"
     why: "Found 2026-12-13 by the audit lane (AU-MAP-OTHER-ANALYSES, the released 10.0.0-rc.50). The Bootstrap section of docs/FEATURES.md says it 'Requires minimum 30 observations' (Forge takes 2, and its --help's example has 6); shows forge bootstrap historical.yaml --statistic median --compare, two flags the command does not have ('unexpected argument'); shows assumptions: avg_growth: =BOOTSTRAP.Mean(), no function of Forge ('Cannot evaluate on empty table'); and gives an Output Format (bootstrap_results:, point_estimate, bootstrap_distribution: {mean, std}, ci_90: {lower, upper}, percentiles: p1 to p99) that is not what -o writes (original_estimate, bootstrap_mean, bootstrap_std_error, bias, method, confidence_intervals: a list of {level, lower, upper}, and distribution:, every resample's statistic). The Real Options section and forge real-options --help name the contract option but none of its inputs: it takes contraction_factor (the share kept, 0.5 when left out) and the saving as exercise_cost, and an expand's expansion_factor is 1.5 when left out."
@@ -92,6 +85,13 @@ backlog:
     model: "Sonnet 5.5, low: a paragraph"
 
 done:
+  - id: M-CONCATENATE-NOT-CONCAT
+    title: "The function catalog stops calling CONCATENATE an alias for CONCAT"
+    why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY): CONCATENATE is a function of one value in Excel, so given an array it gives one text per item (CONCATENATE({\"a\";\"c\"}, \"x\") is ax, cx), where CONCAT joins every item into one text; Forge now does both as Excel does. src/functions/definitions.rs still describes CONCATENATE as \"Alias for CONCAT\", and docs/FUNCTIONS.md, generated from it, says the same"
+    how: "Describe CONCATENATE as joining its texts, each item of an array alone (CONCAT joins a range into one text), in src/functions/definitions.rs"
+    acceptance: "forge functions --json describes CONCATENATE without the word alias; docs/FUNCTIONS.md follows after the next push to main"
+    model: "Haiku 5.5, low: one description"
+    built: "2026-12-13. CONCATENATE is described in src/functions/definitions.rs as joining its texts, each item of an array alone (CONCAT joins a range into one text); docs/FUNCTIONS.md carries the generated line, as functions_page.rs requires."
   - id: M-SIMULATE-STATISTICS-DEFINED
     title: "docs/FEATURES.md and forge simulate --help say what each printed statistic is"
     why: "Found 2026-12-12 by the audit lane (AU-MAP-SIMULATE, the released 10.0.0-rc.50; validation/sweep/simulate.py). Every figure forge simulate prints agrees exactly with R on the run's own draws (383 checks), but the page does not say which definitions they are, so a reader cannot check one in Excel: the percentiles are Excel's PERCENTILE.INC (R's quantile type 7, interpolating between the sorted draws); a threshold's probability is the share of draws that meet it, strict or not as written; the drivers are Spearman's rank correlation with tied ranks averaged; the standard deviation divides by n today (E-SIMULATE-STD-DEV-SAMPLE asks for n - 1: write it once that is done); P0 and P100 are the minimum and the maximum; a percentile and an expected shortfall are whole numbers (until E-SIMULATE-FRACTIONAL-PERCENT)."
