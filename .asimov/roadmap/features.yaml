@@ -180,6 +180,14 @@ backlog:
     why: "Filed 2026-12-13 by the engine lane (E-IMPORTED-BLANK-TEXT-CELL): model format 5.7.0 now also takes null in a column of text, an empty cell (ADR-059's addendum of 2026-12-13), and forge import writes 5.7.0 for one. The list of formats in src/cli/args.rs (v5.7.0 - v5.6.0 plus decision: ...) and the description of v5.7.0 in src/cli/commands/schema.rs ('needed only for a model with a decision') do not say so; the parser's message for an unsupported version and schema/README.md already do"
     how: "Add 'and an empty cell among text (null)' to both, then rebuild docs/cli/README.md (make docs-cli)"
     acceptance: "Both say it; every_example_in_the_help_parses and validation/repo pass"
+  - id: F-ELASTICITY-IN-THE-BROWSER
+    title: "forge_elasticity is missing from forge-wasm's TOOLS"
+    kind: "A gap"
+    why: "Found 2026-12-13 by the architecture lane (A-ELASTICITY-PAGES). forge_elasticity is the 25th MCP tool (src/mcp/server.rs matches 25 names), but forge-wasm/src/lib.rs's TOOLS (26 names) has only the other 24 and probability_seek and report, so Studio and any browser caller get 'unknown tool'. E-WASM-TOOLS-HELD (engine) is the test that would have failed"
+    how: "Add elasticity to TOOLS and its arm in forge-wasm; the count in docs/architecture/14-CROSSCUTTING.md (26 names, 24 of them MCP) becomes 27 and 25"
+    acceptance: "forge-wasm runs elasticity, tested in-process; page 14's count is current"
+    model: "Sonnet 5.5, low: one name and its arm"
+
 done:
   - id: F-IMPORT-STRUCTURED-REFERENCES
     title: "forge import turns an Excel table's structured reference and a whole-column reference into Forge's"

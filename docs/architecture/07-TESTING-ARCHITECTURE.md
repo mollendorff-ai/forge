@@ -104,6 +104,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `doc_counts.rs` | Function and MCP tool counts, and stale wording (a unit-test count among it) in the README and docs |
 | `doc_examples.rs` | Every model in `docs/EXAMPLES.md` runs and gives the numbers shown |
 | `posts.rs` | The numbers in `docs/posts/` are what Forge prints |
+| `posts_site.rs` | The posts build into a site (`scripts/posts-site.sh`, pandoc) whose links lead to pages that exist, and its sitemap names each page once |
 | `workflows_doc.rs` | `docs/WORKFLOWS.md` names only commands the binary has, and links only to pages that exist |
 | `install_script.rs` | `install.sh` downloads what the release workflow publishes |
 | `conventions.rs` | The conventions in `.asimov/project.yaml` that a test can check |
