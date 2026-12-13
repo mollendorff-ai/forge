@@ -170,4 +170,213 @@ mod tests {
             .count();
         assert_eq!(listed, 4, "{:?}", exported.warnings);
     }
+
+    mod blind {
+        //! Blind cases (docs/SESSIONS.md), written by a fresh agent from the
+        //! roadmap items and FEATURES.md alone, each figure derived by hand
+        //! in its comment. Files start `_forge_version: "5.1.0"`.
+
+        use super::{export, V};
+        use calamine::{Data, Reader, Xlsx};
+
+        type Book = Xlsx<std::io::Cursor<Vec<u8>>>;
+
+        /// Export the files, given without their version line
+        fn book(files: &[(&str, &str)]) -> (Book, Vec<String>) {
+            let files: Vec<(&str, String)> =
+                files.iter().map(|(n, c)| (*n, format!("{V}{c}"))).collect();
+            let files: Vec<(&str, &str)> = files.iter().map(|(n, c)| (*n, c.as_str())).collect();
+            export(&files)
+        }
+
+        /// Column B of the row named `name` (column A) on `sheet`; empty when
+        /// there is no such row
+        fn cell(book: &mut Book, sheet: &str, name: &str) -> Data {
+            let range = book.worksheet_range(sheet).unwrap();
+            range
+                .rows()
+                .find(|r| r[0] == Data::String(name.to_string()))
+                .map_or(Data::Empty, |r| r[1].clone())
+        }
+
+        /// The values of column `column` (from 0) of a table's sheet
+        fn column(book: &mut Book, sheet: &str, column: usize) -> Vec<Data> {
+            let range = book.worksheet_range(sheet).unwrap();
+            range.rows().skip(1).map(|r| r[column].clone()).collect()
+        }
+
+        const fn f(n: f64) -> Data {
+            Data::Float(n)
+        }
+
+        fn listed(warnings: &[String], name: &str) -> bool {
+            warnings.iter().any(|w| w.starts_with(name))
+        }
+
+        const MID_OF_BASE: &str = "_includes:\n  - file: base.yaml\n    as: base\n";
+
+        #[test]
+        fn case_1_the_minimal_reported_case() {
+            // base.g.a = 2; mid.g.a = 2; mid.g.b = a * 3 = 6; r.x = 6 + 1 = 7
+            let (mut b, warnings) = book(&[
+                ("base.yaml", "g:\n  a: 2\n"),
+                (
+                    "mid.yaml",
+                    &format!("{MID_OF_BASE}g:\n  u: {{value: 1, formula: \"=MC.Normal(1, 0.1)\"}}\n  a: {{formula: \"=@base.g.a\"}}\n  b: {{formula: \"=a * 3\"}}\n"),
+                ),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: mid.yaml\n    as: m\nr:\n  x: {formula: \"=@m.g.b + 1\"}\n",
+                ),
+            ]);
+            assert_eq!(cell(&mut b, "m.Scalars", "m.g.u"), f(1.0));
+            assert_eq!(cell(&mut b, "m.Scalars", "m.g.a"), f(2.0));
+            assert_eq!(cell(&mut b, "m.Scalars", "m.g.b"), f(6.0));
+            assert_eq!(cell(&mut b, "r", "x"), f(7.0));
+            assert!(listed(&warnings, "@m.g.u"), "{warnings:?}");
+            assert!(listed(&warnings, "@m.g.a"), "{warnings:?}");
+        }
+
+        #[test]
+        fn case_2_an_include_with_no_uncertain_input() {
+            // usd = 200 * 1.25 = 250
+            let (mut b, _) = book(&[
+                ("base.yaml", "fx:\n  eur_usd: 1.25\n"),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: base.yaml\n    as: rates\namt:\n  eur: 200\n  usd: {formula: \"=eur * @rates.fx.eur_usd\"}\n",
+                ),
+            ]);
+            assert_eq!(cell(&mut b, "rates.Scalars", "rates.fx.eur_usd"), f(1.25));
+            assert_eq!(cell(&mut b, "amt", "usd"), f(250.0));
+        }
+
+        #[test]
+        fn case_3_an_uncertain_input_in_the_nested_file() {
+            // s at plan 4; p = 4 * 2 = 8; q = 10 + 8 = 18; t = 18 * 2 = 36
+            let (mut b, warnings) = book(&[
+                (
+                    "base.yaml",
+                    "g:\n  s: {value: 4, formula: \"=MC.Normal(4, 0.5)\"}\n  k: 10\n",
+                ),
+                (
+                    "mid.yaml",
+                    &format!("{MID_OF_BASE}h:\n  p: {{formula: \"=@base.g.s * 2\"}}\n  q: {{formula: \"=@base.g.k + p\"}}\n"),
+                ),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: mid.yaml\n    as: m\nz:\n  t: {formula: \"=@m.h.q * 2\"}\n",
+                ),
+            ]);
+            assert_eq!(cell(&mut b, "m.Scalars", "m.h.p"), f(8.0));
+            assert_eq!(cell(&mut b, "m.Scalars", "m.h.q"), f(18.0));
+            assert_eq!(cell(&mut b, "z", "t"), f(36.0));
+            assert!(listed(&warnings, "@m.h.p"), "{warnings:?}");
+            assert!(listed(&warnings, "@m.h.q"), "{warnings:?}");
+        }
+
+        #[test]
+        fn case_4_plan_values_of_zero_and_below() {
+            // sum = 0 + (-3) + 5 = 2; prod = -3 * 5 = -15
+            let (mut b, warnings) = book(&[
+                (
+                    "base.yaml",
+                    "g:\n  z: {value: 0, formula: \"=MC.Normal(0, 1)\"}\n  n: {value: -3, formula: \"=MC.Normal(-3, 0.2)\"}\n  c: 5\n",
+                ),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: base.yaml\n    as: b\nr:\n  sum: {formula: \"=@b.g.z + @b.g.n + @b.g.c\"}\n  prod: {formula: \"=@b.g.n * @b.g.c\"}\n",
+                ),
+            ]);
+            assert_eq!(cell(&mut b, "b.Scalars", "b.g.z"), f(0.0));
+            assert_eq!(cell(&mut b, "b.Scalars", "b.g.n"), f(-3.0));
+            assert_eq!(cell(&mut b, "b.Scalars", "b.g.c"), f(5.0));
+            assert_eq!(cell(&mut b, "r", "sum"), f(2.0));
+            assert_eq!(cell(&mut b, "r", "prod"), f(-15.0));
+            assert!(listed(&warnings, "@b.g.z"), "{warnings:?}");
+            assert!(listed(&warnings, "@b.g.n"), "{warnings:?}");
+        }
+
+        #[test]
+        fn case_5_an_included_table_beside_an_uncertain_scalar() {
+            // d = 2, 4, 6; SUM(d) = 12; w = 10 + 1 = 11
+            let (mut b, _) = book(&[
+                (
+                    "base.yaml",
+                    "g:\n  u: {value: 10, formula: \"=MC.Normal(10, 1)\"}\nprices:\n  n: [1, 2, 3]\n  d: \"=n * 2\"\n",
+                ),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: base.yaml\n    as: rates\ntot:\n  s: {formula: \"=SUM(@rates.prices.d)\"}\n  w: {formula: \"=@rates.g.u + 1\"}\n",
+                ),
+            ]);
+            let numbers = |v: &[f64]| v.iter().map(|n| Data::Float(*n)).collect::<Vec<_>>();
+            assert_eq!(column(&mut b, "rates.prices", 0), numbers(&[1.0, 2.0, 3.0]));
+            assert_eq!(column(&mut b, "rates.prices", 1), numbers(&[2.0, 4.0, 6.0]));
+            assert_eq!(cell(&mut b, "rates.Scalars", "rates.g.u"), f(10.0));
+            assert_eq!(cell(&mut b, "tot", "s"), f(12.0));
+            assert_eq!(cell(&mut b, "tot", "w"), f(11.0));
+        }
+
+        #[test]
+        fn case_6_two_includes_one_uncertain() {
+            // u at plan 7; v = 14; y = 14 * 0.5 = 7
+            let (mut b, _) = book(&[
+                (
+                    "a.yaml",
+                    "g:\n  u: {value: 7, formula: \"=MC.Uniform(5, 9)\"}\n  v: {formula: \"=u * 2\"}\n",
+                ),
+                ("b.yaml", "g:\n  r: 0.5\n"),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: a.yaml\n    as: a\n  - file: b.yaml\n    as: b\nout:\n  y: {formula: \"=@a.g.v * @b.g.r\"}\n",
+                ),
+            ]);
+            assert_eq!(cell(&mut b, "a.Scalars", "a.g.u"), f(7.0));
+            assert_eq!(cell(&mut b, "a.Scalars", "a.g.v"), f(14.0));
+            assert_eq!(cell(&mut b, "b.Scalars", "b.g.r"), f(0.5));
+            assert_eq!(cell(&mut b, "out", "y"), f(7.0));
+        }
+
+        #[test]
+        fn case_7_a_chain_on_an_uncertain_input() {
+            // u = 3; d1 = 4; d2 = 16; q.a = 3; q.c = 16 - 3 = 13
+            let (mut b, _) = book(&[
+                (
+                    "base.yaml",
+                    "g:\n  u: {value: 3, formula: \"=MC.Normal(3, 0.3)\"}\n  d1: {formula: \"=u + 1\"}\n  d2: {formula: \"=d1 * d1\"}\n",
+                ),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: base.yaml\n    as: b\nq:\n  a: {formula: \"=@b.g.u\"}\n  c: {formula: \"=@b.g.d2 - @b.g.u\"}\n",
+                ),
+            ]);
+            assert_eq!(cell(&mut b, "b.Scalars", "b.g.u"), f(3.0));
+            assert_eq!(cell(&mut b, "b.Scalars", "b.g.d1"), f(4.0));
+            assert_eq!(cell(&mut b, "b.Scalars", "b.g.d2"), f(16.0));
+            assert_eq!(cell(&mut b, "q", "a"), f(3.0));
+            assert_eq!(cell(&mut b, "q", "c"), f(13.0));
+        }
+
+        #[test]
+        fn case_8_a_table_of_an_include_that_reads_its_own_include() {
+            // rate = 3; m = 3, 6, 9; SUM = 18
+            let (mut b, warnings) = book(&[
+                ("base.yaml", "g:\n  rate: 3\n"),
+                (
+                    "mid.yaml",
+                    &format!("{MID_OF_BASE}t:\n  n: [1, 2, 3]\n  m: \"=n * @base.g.rate\"\n"),
+                ),
+                (
+                    "main.yaml",
+                    "_includes:\n  - file: mid.yaml\n    as: mm\ns:\n  tot: {formula: \"=SUM(@mm.t.m)\"}\n",
+                ),
+            ]);
+            let numbers = |v: &[f64]| v.iter().map(|n| Data::Float(*n)).collect::<Vec<_>>();
+            assert_eq!(column(&mut b, "mm.t", 0), numbers(&[1.0, 2.0, 3.0]));
+            assert_eq!(column(&mut b, "mm.t", 1), numbers(&[3.0, 6.0, 9.0]));
+            assert_eq!(cell(&mut b, "s", "tot"), f(18.0));
+            assert!(listed(&warnings, "mm.t.m"), "{warnings:?}");
+        }
+    }
 }
