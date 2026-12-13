@@ -614,5 +614,6 @@ mod tests {
         }
         h::is_exactly("DAY(59.9)", 28.0);
         h::is_exactly("DAY(DATE(1900, 2, 29))", 29.0);
+        h::is_exactly("MONTH(DATE(1900, 2, 29))", 2.0);
     }
 }

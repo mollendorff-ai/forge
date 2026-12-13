@@ -47,5 +47,10 @@ forge_eval_date <- function(formula) {
   if (grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", text)) return(as.Date(text))
   serial <- suppressWarnings(as.numeric(text))
   if (is.na(serial)) return(as.Date(NA))
+  # Excel's serials: day 1 is 1900-01-01, and its 1900 has a 29 February
+  # that never was (serial 60, which no R date is), so from serial 61 on a
+  # serial counts from 1899-12-30 and below it from 1899-12-31
+  if (serial == 60) return(as.Date(NA))
+  if (serial < 61) return(as.Date(serial, origin = "1899-12-31"))
   as.Date(serial, origin = "1899-12-30")
 }
