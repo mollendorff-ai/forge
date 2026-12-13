@@ -1,6 +1,6 @@
 //! Information functions: IS*, NA, TYPE, N
 
-use super::typed::is_typed;
+use super::typed::{is_typed, Binding};
 use super::{evaluate, is_na_error, require_args, EvalContext, EvalError, Expr, Value};
 use crate::core::array_calculator::parser::Reference;
 use crate::core::precision::same;
@@ -36,14 +36,22 @@ fn chosen<'a>(arg: &'a Expr, ctx: &EvalContext) -> Option<&'a Expr> {
 }
 
 /// Whether `arg` names a scalar or a column whose value a formula gives, or a
-/// cell of such a column. Anything else (a value, an operation, INDEX) is
-/// not known to hold one.
-fn holds_formula(arg: &Expr, ctx: &EvalContext) -> bool {
+/// cell of such a column: `None` for a name that `LET` or `LAMBDA` bound to a
+/// value, which is no reference. Anything else (a value, an operation,
+/// INDEX) is not known to hold one.
+pub(super) fn holds_formula(arg: &Expr, ctx: &EvalContext) -> Option<bool> {
     match chosen(arg, ctx) {
         Some(Expr::Reference(Reference::TableColumn { table, column })) => {
-            ctx.formula_names.contains(&format!("{table}.{column}"))
+            Some(ctx.formula_names.contains(&format!("{table}.{column}")))
         },
         Some(Expr::Reference(Reference::Scalar(name))) => {
+            // A name that LET or LAMBDA bound is what it was bound to, not
+            // the cell of the same name
+            match ctx.typed_names.formula_of(name) {
+                Some(Binding::Value) => return None,
+                Some(Binding::Reference { holds_formula }) => return Some(holds_formula),
+                None => {},
+            }
             // A column of the row's own table first, as in evaluation: a
             // data column of that name hides a scalar with a formula
             if let Some(table) = ctx
@@ -51,20 +59,23 @@ fn holds_formula(arg: &Expr, ctx: &EvalContext) -> bool {
                 .as_ref()
                 .filter(|table| ctx.tables.get(*table).is_some_and(|c| c.contains_key(name)))
             {
-                return ctx.formula_names.contains(&format!("{table}.{name}"));
+                return Some(ctx.formula_names.contains(&format!("{table}.{name}")));
             }
-            ctx.formula_names.contains(
-                ctx.aliases
-                    .as_ref()
-                    .and_then(|aliases| aliases.get(name))
-                    .unwrap_or(name),
+            Some(
+                ctx.formula_names.contains(
+                    ctx.aliases
+                        .as_ref()
+                        .and_then(|aliases| aliases.get(name))
+                        .unwrap_or(name),
+                ),
             )
         },
         Some(Expr::ArrayIndex { array, .. }) => holds_formula(array, ctx),
-        Some(Expr::FunctionCall { name, args }) if name.eq_ignore_ascii_case("INDEX") => {
-            args.first().is_some_and(|table| holds_formula(table, ctx))
-        },
-        _ => false,
+        Some(Expr::FunctionCall { name, args }) if name.eq_ignore_ascii_case("INDEX") => Some(
+            args.first()
+                .is_some_and(|table| holds_formula(table, ctx) == Some(true)),
+        ),
+        _ => Some(false),
     }
 }
 
@@ -153,7 +164,10 @@ pub fn try_evaluate(
 
         "ISFORMULA" => {
             require_args(name, args, 1)?;
-            Value::Boolean(holds_formula(&args[0], ctx))
+            // A name that is no reference is #VALUE!, as Excel's page says
+            Value::Boolean(holds_formula(&args[0], ctx).ok_or_else(|| {
+                EvalError::new("#VALUE!: ISFORMULA needs a reference, and a LET or LAMBDA name bound to a value is none")
+            })?)
         },
 
         "NA" => {
@@ -514,6 +528,151 @@ mod tests {
             assert!(answer("ISFORMULA(g.b)").abs() < 0.5);
             assert!(answer("ISFORMULA(5)").abs() < 0.5);
             assert!(answer("ISFORMULA(inputs.calc + 1)").abs() < 0.5);
+        }
+
+        // E-ISFORMULA-OF-A-LET-NAME. Excel's ISFORMULA page: a reference that
+        // is not valid for the function, such as a defined name that is not a
+        // reference, is #VALUE!; a LET name is the value it is bound to (a
+        // reference when it is bound to one), never the cell of its spelling.
+        fn model_with(formula: &str, row: bool) -> ParsedModel {
+            let mut model = ParsedModel::new();
+            model.add_scalar(
+                "inputs.price".to_string(),
+                Variable::new("inputs.price".to_string(), Some(10.0), None),
+            );
+            model.add_scalar(
+                "inputs.calc".to_string(),
+                Variable::new(
+                    "inputs.calc".to_string(),
+                    None,
+                    Some("=inputs.price * 2".to_string()),
+                ),
+            );
+            let mut table = Table::new("g".to_string());
+            table.add_column(Column::new(
+                "b".to_string(),
+                ColumnValue::Number(vec![1.0, 2.0]),
+            ));
+            table.add_row_formula("k".to_string(), "=b * 1".to_string());
+            if row {
+                table.add_row_formula("r".to_string(), format!("={formula}"));
+            }
+            model.add_table(table);
+            if !row {
+                model.add_scalar(
+                    "out.x".to_string(),
+                    Variable::new("out.x".to_string(), None, Some(format!("={formula}"))),
+                );
+            }
+            model
+        }
+
+        fn let_answer(formula: &str) -> Result<f64, String> {
+            let result = ArrayCalculator::new(model_with(formula, false))
+                .calculate_all()
+                .map_err(|e| e.to_string())?;
+            Ok(result.scalars["out.x"].value.unwrap_or(f64::NAN))
+        }
+
+        #[test]
+        fn a_let_name_bound_to_a_value_is_no_cell_with_a_formula() {
+            for formula in [
+                "LET(calc, 5, ISFORMULA(calc))",
+                "LET(calc, inputs.price * 2, ISFORMULA(calc))",
+                "LET(calc, TRUE, ISFORMULA(calc))",
+                "LET(calc, 5, IF(ISFORMULA(calc), 1, 0))",
+                "LAMBDA(calc, ISFORMULA(calc))(5)",
+            ] {
+                let got = let_answer(formula);
+                assert!(
+                    matches!(&got, Err(e) if e.contains("#VALUE!")),
+                    "{formula}: {got:?}"
+                );
+            }
+        }
+
+        #[test]
+        fn a_let_name_bound_to_a_reference_is_that_reference() {
+            for (formula, expected) in [
+                // the mirror: r is inputs.calc, which holds a formula
+                ("IF(LET(r, inputs.calc, ISFORMULA(r)), 1, 0)", 1.0),
+                ("IF(LET(r, inputs.price, ISFORMULA(r)), 1, 0)", 0.0),
+                ("IF(LET(r, inputs.price, ISREF(r)), 1, 0)", 1.0),
+                // through a name bound to a name, a cell and a choice
+                ("IF(LET(r, inputs.calc, s, r, ISFORMULA(s)), 1, 0)", 1.0),
+                ("IF(LET(r, g.k, ISFORMULA(INDEX(r, 1))), 1, 0)", 1.0),
+                ("IF(LET(r, g.b, ISFORMULA(INDEX(r, 1))), 1, 0)", 0.0),
+                (
+                    "IF(LET(r, inputs.calc, ISFORMULA(IF(TRUE, r, 5))), 1, 0)",
+                    1.0,
+                ),
+                // a rebound name is what it is bound to last
+                ("IF(LET(r, inputs.calc, r, 5, ISREF(r)), 1, 0)", 0.0),
+                ("IF(LET(calc, inputs.calc, ISFORMULA(calc)), 1, 0)", 1.0),
+                ("IF(LET(calc, inputs.price, ISFORMULA(calc)), 1, 0)", 0.0),
+            ] {
+                assert_eq!(let_answer(formula), Ok(expected), "{formula}");
+            }
+        }
+
+        // Blind cases of a fresh agent (ADR-090), its A1 being inputs.price
+        // (a constant) and its A2 inputs.calc (a formula)
+        #[test]
+        fn isformula_of_let_names_blind_cases() {
+            for (formula, expected) in [
+                ("IF(LET(a, inputs.calc, ISFORMULA(a)), 1, 0)", Ok(1.0)),
+                ("IF(LET(a, inputs.price, ISFORMULA(a)), 1, 0)", Ok(0.0)),
+                ("IF(LET(a, inputs.calc, b, a, ISFORMULA(b)), 1, 0)", Ok(1.0)),
+                (
+                    "IF(LET(a, IF(TRUE, inputs.calc, inputs.price), ISFORMULA(a)), 1, 0)",
+                    Ok(1.0),
+                ),
+                (
+                    "LET(a, inputs.price, a + IF(ISFORMULA(inputs.calc), 1, 0))",
+                    Ok(11.0),
+                ),
+            ] {
+                assert_eq!(let_answer(formula), expected, "{formula}");
+            }
+            for formula in [
+                "LET(a, TRUE, ISFORMULA(a))",
+                "LET(a, \"inputs.calc\", ISFORMULA(a))",
+                "LET(a, inputs.calc * 1, ISFORMULA(a))",
+            ] {
+                let got = let_answer(formula);
+                assert!(
+                    matches!(&got, Err(e) if e.contains("#VALUE!")),
+                    "{formula}: {got:?}"
+                );
+            }
+        }
+
+        // The mirror in a LAMBDA: a parameter bound to a reference is that
+        // reference (Excel's ISFORMULA page), a value is no reference
+        #[test]
+        fn a_lambda_parameter_is_what_it_is_bound_to() {
+            for (formula, expected) in [
+                ("IF(LAMBDA(r, ISFORMULA(r))(inputs.calc), 1, 0)", 1.0),
+                ("IF(LAMBDA(r, ISFORMULA(r))(inputs.price), 1, 0)", 0.0),
+                ("IF(LAMBDA(calc, ISFORMULA(calc))(inputs.price), 1, 0)", 0.0),
+            ] {
+                assert_eq!(let_answer(formula), Ok(expected), "{formula}");
+            }
+        }
+
+        #[test]
+        fn a_let_name_spelt_like_a_formula_column_in_a_row_formula() {
+            // g.k holds a formula; LET binds k to 5 in the row formula
+            for (formula, ok) in [
+                ("LET(k, 5, IF(ISFORMULA(k), 1, 0))", false),
+                ("LET(k, g.b, IF(ISFORMULA(k), 1, 0))", true),
+            ] {
+                let got = ArrayCalculator::new(model_with(formula, true)).calculate_all();
+                assert_eq!(got.is_ok(), ok, "{formula}");
+                if let Err(e) = got {
+                    assert!(e.to_string().contains("#VALUE!"), "{formula}: {e}");
+                }
+            }
         }
 
         #[test]
