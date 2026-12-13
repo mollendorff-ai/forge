@@ -119,15 +119,16 @@ backlog:
     acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
     model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
 
+
+done:
   - id: R-POSTS-SITE
     title: "The blog posts of docs/posts/ are published under /blog/ of Forge Studio's Pages site, from this repository"
     why: "Asked 2026-12-13 by the maintainer (by voice): publish the posts from the Forge repository, like other projects do, with the least CI trouble, so that search crawlers can find them; the other way, the organization's own site repository, was set aside. The repository's one Pages site is already Forge Studio at forge.mollendorff.ai (pages.yml, source GitHub Actions), and a Pages deployment replaces the whole site, so a second deploying workflow would have taken Studio down: the posts go into the same deployment instead"
     how: "scripts/posts-site.sh and posts-site.lua build an index, a page for each post and a sitemap with pandoc, the links between posts rewritten to pages and the links to the repository's files to GitHub; pages.yml builds them in a job of its own (ubuntu-24.04) and adds them to Studio's artifact under blog/, with a robots.txt at the root when Studio has none; posts.yml starts pages.yml with the latest release's tag when a post changes on main; validation/repo/src/posts_site.rs builds the real posts in every Repository checks run and reads every link and the sitemap as a crawler does. Nothing in CI passed waits on it, and no setting changes: Pages is on already"
     acceptance: "https://forge.mollendorff.ai/blog/ lists the nine posts, each page loads, a link between posts works and the sitemap names each page; Studio at the root still shows the latest release's version"
     model: "Sonnet 5.5, medium: a script, two workflows and a check"
-    blocked: "Shown only by a run of pages.yml on main after the merge (it deploys a site, which no pull request does): the maintainer or the next session reads https://forge.mollendorff.ai/blog/ and the sitemap. docs/posts/how-forge-is-built.md is on the site with the others: the maintainer's say if the history of the sessions should not be public there. The architecture lane's pages (07, 11) and MAINTAINING.md do not name posts.yml yet: filed in its backlog"
+    built: "2026-12-13 (#836): scripts/posts-site.sh and posts-site.lua, a posts job in pages.yml that adds blog/ to Studio's deployment, posts.yml, and validation/repo/src/posts_site.rs. Shown by the first run on main: posts.yml succeeded and started pages.yml (run 49130038551), whose Build the blog posts, Build Studio, Deploy to Pages and The published page gives Forge's numbers jobs all succeeded; https://forge.mollendorff.ai/blog/ gave 200 with the index and the nine posts (bagel-price, mortgage and how-forge-is-built read back 200), sitemap.xml 10 URLs, /robots.txt pointing at it, and Studio at the root still served. Left to the maintainer: whether how-forge-is-built.md stays public. Left to the architecture lane: AR-POSTS-SITE-PAGES"
 
-done:
   - id: R-CANCELLED-RUNS-NOT-RED
     title: "A run a newer push cancels no longer ends with a red CI passed (the maintainer's overnight failure mails of 2026-12-12)"
     kind: "A fix to ci.yml"
