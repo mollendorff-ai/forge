@@ -38,6 +38,10 @@ The queue and the checks that changed with it were noisy for a night. The mainta
 
 The audit lane finds wrong answers faster than the engine lane fixes them. That is why the engine's roadmap puts wrong answers first, and why rule zero is that the math is sound before it matches Excel. The figures that check an answer come from outside Forge (ADR-090), so a swarm that merges eleven pull requests in a night is held by tests whose expected values it did not write.
 
+## One setting for the whole batch
+
+The maintainer's account of a cost that is easy to miss. A session cannot change its own model or effort, so he sets them when he clears a lane. Before, he switched them by hand for each step of a handoff. Now a handoff carries a batch of steps that run without him, so the one setting has to be the highest model and effort any step in the batch needs, and the cheaper steps run at that level too. The automation costs more tokens. The orchestrator's part, as the coordinating session describes its current practice: it proposes one model and effort per cleared lane, the highest its handoff needs, and groups a handoff's steps by level where it can, so cheap work stays on the cheap model.
+
 ## What comes next, an open question
 
 The next experiment is about settings. No connector lets the orchestrator or a lane change the repository's GitHub settings, so the maintainer does those steps by hand: this morning, checking that Pages deploys from GitHub Actions. Giving an agent admin rights would remove them (Pages, branch protection, the merge queue, secrets), and the same rights could loosen what keeps Forge sound.
