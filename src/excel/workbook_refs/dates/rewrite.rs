@@ -1196,6 +1196,11 @@ mod tests {
             ),
             ("=LEN(DATE(1900, 2, 28))", "=LEN(DATE(1900, 2, 28))"),
             ("=LEN(DATE(0, 1, -1 + 2))", "=LEN(DATE(0, 1, -1 + 2))"),
+            // A DATE of no cell is calculated, whatever it calls
+            (
+                "=LEN(DATE(1900, 1, ABS(-5)))",
+                "=LEN(DATE(1900, 1, ABS(-5)))",
+            ),
         ] {
             assert_eq!(
                 export(formula, Holds::Numbers).as_deref(),

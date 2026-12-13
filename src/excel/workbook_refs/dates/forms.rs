@@ -5,27 +5,17 @@
 use super::excel_date;
 use crate::core::array_calculator::parser::Expr;
 
-/// Whether `DATE(args)`, its arguments numbers written in the formula, is a
-/// day before 1900-03-01: a number in Forge, as in Excel (`DATE(1900, 1, 1)`
-/// is 1), not a date Forge holds as text. A `DATE` that reads anything else
-/// is taken to be a date, as its value is known only once calculated.
+/// Whether `DATE(args)` is a day before 1900-03-01: a number in Forge, as
+/// in Excel (`DATE(1900, 1, 1)` is 1), not a date Forge holds as text. The
+/// call is calculated on its own: one that reads a cell cannot be, and is
+/// taken to be a date, as its value is known only once the model is
+/// calculated (ADR-054's addendum of 2026-12-13).
 pub(super) fn is_before_march_1900(args: &[Expr]) -> bool {
-    fn is_constant(expr: &Expr) -> bool {
-        match expr {
-            Expr::Number(_) => true,
-            Expr::UnaryOp { operand, .. } => is_constant(operand),
-            Expr::BinaryOp { op, left, right } => {
-                op != "&" && is_constant(left) && is_constant(right)
-            },
-            _ => false,
-        }
-    }
     use crate::core::array_calculator::evaluator::{evaluate, EvalContext, Value};
-    args.iter().all(is_constant)
-        && matches!(
-            evaluate(&call("DATE", args.to_vec()), &EvalContext::new()),
-            Ok(Value::Number(_))
-        )
+    matches!(
+        evaluate(&call("DATE", args.to_vec()), &EvalContext::new()),
+        Ok(Value::Number(_))
+    )
 }
 
 pub(super) fn call(name: &str, args: Vec<Expr>) -> Expr {
@@ -211,6 +201,8 @@ mod tests {
             "TEXT(MONTH(d) * 10000 + MONTH(d) * 100 + DAY(d), \"0000-00-00\")",
             "TEXT(YEAR(d) * 10000 + MONTH(d) * 100 - DAY(d), \"0000-00-00\")",
             "TEXT(YEAR(d) * 10000 + MONTH(e) * 100 + DAY(d), \"0000-00-00\")",
+            "TEXT(YEAR(d) / 10000 + MONTH(d) * 100 + DAY(d), \"0000-00-00\")",
+            "TEXT(YEAR(d) * 1000 + MONTH(d) * 100 + DAY(d), \"0000-00-00\")",
         ] {
             assert_eq!(date_of_text(&parsed(bad)), None, "{bad}");
         }
