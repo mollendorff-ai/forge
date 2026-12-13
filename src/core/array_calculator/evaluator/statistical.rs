@@ -955,4 +955,34 @@ mod tests {
             "{got:?}"
         );
     }
+
+    /// A single cell of a reference is no typed value: its date counts as its
+    /// day number, its text and its logical value are left out (Excel's MODE
+    /// page: 'if an array or reference argument contains text, logical
+    /// values ... those values are ignored'); 2023-01-01 is 44927
+    #[test]
+    fn mode_of_single_cells_of_a_reference() {
+        let mut ctx = EvalContext::new();
+        let mut table = HashMap::new();
+        table.insert("d".to_string(), vec![Value::Text("2023-01-01".to_string())]);
+        table.insert("s".to_string(), vec![Value::Text("a".to_string())]);
+        table.insert("b".to_string(), vec![Value::Boolean(true)]);
+        ctx.tables.insert(
+            "t".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        assert_eq!(
+            eval("MODE(t.d[0], t.d[0], 1)", &ctx).unwrap(),
+            Value::Number(44927.0)
+        );
+        assert_eq!(
+            eval("MODE(t.s[0], 1, 1)", &ctx).unwrap(),
+            Value::Number(1.0)
+        );
+        // TRUE left out leaves 1 and 2, with no value twice
+        assert!(eval("MODE(t.b[0], 1, 2)", &ctx)
+            .unwrap_err()
+            .to_string()
+            .contains("#N/A"));
+    }
 }
