@@ -98,7 +98,7 @@ required-features = ["cli"]
 # command line, the servers and the browser. No default features: the
 # schemas are built in, so nothing is fetched or read from a file, and their
 # only format is `date`, so the idna stack is not needed
-jsonschema = { version = "0.63", default-features = false }
+jsonschema = { version = "0.64", default-features = false }
 # Checked conversions from a float to an integer (`ToPrimitive`), which `as`
 # would saturate: already in the tree through statrs
 num-traits = "0.2.19"
