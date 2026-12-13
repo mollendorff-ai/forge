@@ -131,11 +131,12 @@ impl OptionDefinition {
     pub fn expand(name: &str, expansion_factor: f64, exercise_cost: f64) -> Self {
         Self {
             option_type: OptionType::Expand,
+            name: name.to_string(),
             exercise_cost: Some(exercise_cost),
             salvage_value: None,
             max_deferral: None,
             expansion_factor,
-            ..Self::abandon(name, 0.0)
+            contraction_factor: default_contraction_factor(),
         }
     }
 
@@ -144,10 +145,12 @@ impl OptionDefinition {
     pub fn abandon(name: &str, salvage_value: f64) -> Self {
         Self {
             option_type: OptionType::Abandon,
+            name: name.to_string(),
             exercise_cost: None,
             salvage_value: Some(salvage_value),
             max_deferral: None,
-            ..Self::defer(name, 0.0, 0.0)
+            expansion_factor: default_expansion_factor(),
+            contraction_factor: default_contraction_factor(),
         }
     }
 
@@ -157,10 +160,12 @@ impl OptionDefinition {
     pub fn contract(name: &str, contraction_factor: f64, cost_savings: f64) -> Self {
         Self {
             option_type: OptionType::Contract,
+            name: name.to_string(),
             exercise_cost: Some(cost_savings),
             salvage_value: None,
+            max_deferral: None,
+            expansion_factor: default_expansion_factor(),
             contraction_factor,
-            ..Self::abandon(name, 0.0)
         }
     }
 

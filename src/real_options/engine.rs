@@ -786,6 +786,24 @@ mod engine_tests {
         assert!(analyzed("underlying: 7").is_err());
     }
 
+    /// The rules of thumb of a defer and an expand, as the code states them
+    /// and by hand: invest when the project is worth 10% more than the cost
+    /// (1.1 x 8,000,000 = 8,800,000), expand when it is worth twice the cost
+    /// of expanding (2 x 4,000,000 = 8,000,000). The abandon's rule is
+    /// E-REAL-OPTIONS-ABANDON-TRIGGER's, and not held here
+    #[test]
+    fn the_rules_of_thumb_of_a_defer_and_an_expand() {
+        let result = RealOptionsEngine::new(create_test_config()).map(|e| e.analyze());
+        let trigger = |name: &str| {
+            result
+                .as_ref()
+                .map(|r| r.options[name].optimal_trigger.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(trigger("Wait 2 years"), "value > $8,800,000");
+        assert_eq!(trigger("Build Phase 2"), "value > $8,000,000");
+    }
+
     mod blind_cases {
         //! Blind cases of E-REAL-OPTIONS-TREE-PROBABILITY,
         //! E-REAL-OPTIONS-NONSENSE-VALUED and E-UNUSED-ANALYSIS-KEYS (2026-12-13),
