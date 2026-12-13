@@ -118,7 +118,7 @@ done:
     how: "On mutants-shard: if: always() && needs.mutants-plan.result == 'success' && needs.mutants-plan.outputs.count != '0'; then check that Mutants on the diff reads the shards' results as before, on a pull request and in the queue"
     acceptance: "A pull request with mutants runs its shards, and Mutants on the diff passes when they pass and fails when one has a survivor"
     model: "Sonnet 5.5, low: one condition, shown on a real pull request"
-    built: "2026-12-12: mutants-shard has if: !cancelled() && needs.mutants-plan.result == 'success' && needs.mutants-plan.outputs.count != '0' (a skipped job anywhere up the chain, here queue-mutants, skips a job whose if: has no status function, as the item says; !cancelled() is the status function that does not run the shards of a cancelled run). Shown on the first pull request with a mutant that merges main in after this: see the pull request's record"
+    built: "2026-12-12: mutants-shard has if: !cancelled() && needs.mutants-plan.result == 'success' && needs.mutants-plan.outputs.count != '0' (a skipped job anywhere up the chain, here queue-mutants, skips a job whose if: has no status function, as the item says; !cancelled() is the status function that does not run the shards of a cancelled run). Shown 2026-12-13 on a throwaway draft pull request (#818, closed unmerged, one added function): Mutants to try counted 4 mutants and 1 shard, and Mutants, shard 0 was scheduled, not skipped (#817, #814, #813, #810 and #805, on heads before #816, still show the shard skipped and Mutants on the diff red until their lanes merge main in)"
 
   - id: R-FUNCTIONS-PAGE-NO-PUSH
     title: "Update Generated Docs stops pushing to main (ADR-092's addendum of 2026-12-12)"
