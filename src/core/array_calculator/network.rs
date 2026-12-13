@@ -458,6 +458,20 @@ out:
     /// A network of numbers only is calculated before any formula, and
     /// what reads it still sees its results
     #[test]
+    fn a_network_that_reads_a_name_that_names_nothing_says_so() {
+        // The name is no cell, so the network depends on nothing for it
+        let text = "_forge_version: \"5.6.0\"
+bayesian_network:
+  nodes:
+    a: {states: [yes, no], prior: [=nothing_here, 0.5]}
+  queries:
+    q: {node: a}
+";
+        let err = calculate(text).unwrap_err();
+        assert!(err.contains("nothing_here"), "{err}");
+    }
+
+    #[test]
     fn a_network_of_numbers_is_read_by_formulas() {
         let text = "_forge_version: \"5.6.0\"
 bayesian_network:

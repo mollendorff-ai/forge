@@ -1111,17 +1111,21 @@ t:
             let xlsx = dir.path().join("m.xlsx");
             let warnings = export_core(&model, &xlsx).unwrap().warnings;
             // A date made by a text function would be text in Excel; a column of
-            // dates and numbers is text in Forge when its first row is a date
-            assert_eq!(warnings.len(), 2, "{warnings:?}");
+            // dates and numbers, whichever its first row, holds each row as it
+            // is (E-MIXED-FORMULA-COLUMN), and is written as its values
+            assert_eq!(warnings.len(), 3, "{warnings:?}");
             assert!(warnings[0]
                 .contains("t.shout: written as values (its result is dates, made from text)"));
             assert!(warnings[1]
                 .contains("t.mixed: written as values (its values are dates in some rows"));
-            // Their values: dates, and the text Forge holds
+            assert!(warnings[2]
+                .contains("t.numbers: written as values (its values are dates in some rows"));
+            // Their values: dates as dates, and numbers as numbers
             assert!((day_number(&cell(&xlsx, "t", 1, 2).0) - 46053.0).abs() < 1e-9);
-            assert_eq!(cell(&xlsx, "t", 2, 3).0, Data::String("0".to_string()));
-            // First row a number: Forge made the column numbers, and the formula stays
-            assert_eq!(cell(&xlsx, "t", 1, 4).1, "IF(B2 > 15, 0, A2)");
+            assert!((day_number(&cell(&xlsx, "t", 1, 3).0) - 46053.0).abs() < 1e-9);
+            assert_eq!(cell(&xlsx, "t", 2, 3).0, Data::Float(0.0));
+            assert_eq!(cell(&xlsx, "t", 1, 4).0, Data::Float(0.0));
+            assert!((day_number(&cell(&xlsx, "t", 2, 4).0) - 46081.0).abs() < 1e-9);
             // Months, and dates before 1900-03-01 (Excel has no day numbers for
             // them), stay text
             assert_eq!(

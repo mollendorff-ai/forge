@@ -42,8 +42,8 @@ mcp_session() {
 }
 tools=$(mcp_session | cargo llvm-cov run --no-report --bin forge -- mcp |
   jq -r 'select(.result.tools) | .result.tools | length')
-if [ "$tools" != "24" ]; then
-  echo "forge mcp listed ${tools:-no} tools, not 24" >&2
+if [ "$tools" != "25" ]; then
+  echo "forge mcp listed ${tools:-no} tools, not 25" >&2
   exit 1
 fi
 

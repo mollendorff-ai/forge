@@ -38,6 +38,23 @@ pub(super) fn not_written_out(game: &TableGame) -> ForgeError {
     ))
 }
 
+/// The refusal of a list for a strategy of a symmetric game of two players:
+/// a list does not say which of the other player's strategies each payoff is
+/// against, so the message shows the mapping that does.
+fn a_list_of_two(path: &str, strategy: &str, strategies: &[String]) -> ForgeError {
+    let example = strategies
+        .iter()
+        .map(|s| format!("{s}: ..."))
+        .collect::<Vec<_>>()
+        .join(", ");
+    error(format!(
+        "'{path}.{strategy}' is a list: in a symmetric game of two players a strategy maps each \
+         of the other player's strategies to its own payoff, as {strategy}: {{{example}}}; or \
+         it has one payoff, a number or a formula over the other player's strategy (the count \
+         form)"
+    ))
+}
+
 /// Every cell of a game in the count form, in table order, one payoff per
 /// player: the payoff of the player's own strategy, with the counts of the
 /// other players' strategies in that cell.
@@ -50,6 +67,9 @@ pub(super) fn read(game: &TableGame, map: &Mapping) -> ForgeResult<Vec<Vec<Cell>
         .map(|strategy| {
             let value = &map[strategy.as_str()];
             number_or_formula(value).ok_or_else(|| {
+                if game.players.len() == 2 && matches!(value, Value::Sequence(_)) {
+                    return a_list_of_two(&path, strategy, strategies);
+                }
                 error(format!(
                     "'{path}.{strategy}' is {}: in the count form a strategy has one payoff, \
                      a number or a formula starting with =",
@@ -237,6 +257,20 @@ pg:
             let err = game(&format!("{three}{payoffs}")).unwrap_err();
             assert!(err.contains(message), "{payoffs}: {err}");
         }
+        // Two players: a list is a row whose payoffs say not which is which
+        let err = game(
+            "g:\n  players: [a, b]\n  strategies: [c, d]\n  symmetric: true\n  payoffs:\n    \
+             c: [3, 0]\n    d: [5, 1]\n",
+        )
+        .unwrap_err();
+        assert!(
+            err.contains(
+                "'games.g.payoffs.c' is a list: in a symmetric game of two players a strategy \
+                 maps each of the other player's strategies to its own payoff, as c: {c: ..., \
+                 d: ...}; or it has one payoff"
+            ),
+            "{err}"
+        );
         let err = game(
             "g:\n  players: [a, b]\n  strategies: [others, y]\n  symmetric: true\n  payoffs:\n    \
              others: 1\n    y: 1\n",

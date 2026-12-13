@@ -185,7 +185,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_scenarios",
-        description = "Run probability-weighted scenario analysis (Base/Bull/Bear). Each scenario overrides scalar values and calculates results. A scenario without a probability is left out of the weighting and named in `unweighted`; forge_compare puts it beside the others."
+        description = "Probability-weighted scenario analysis (Base/Bull/Bear): each scenario overrides scalars and calculates. A scenario without a probability is left out of the weighting and named in `unweighted`; forge_compare puts it beside the others."
     )]
     pub(super) fn scenarios(
         &self,
@@ -244,7 +244,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_insights",
-        description = "What is surprising in a model (ADR-082): near break-evens, a plan near its worst point, a mean far from plan, a driver's borrowed sign, a game's equilibria. Each finding has `says` and its `command`."
+        description = "What is surprising in a model: near break-evens, a plan near its worst point, a mean far from plan, a driver's borrowed sign, a game's equilibria. Each finding has `says` and its `command`."
     )]
     pub(super) fn insights(
         &self,
@@ -401,21 +401,21 @@ scenarios:
         }));
     }
 
+    /// `forge_goal_seek` keeps to the min and max it is given, and refuses a
+    /// formula as vary, as the command does (E-GOAL-SEEK-KEEPS-ITS-BOUNDS)
     #[test]
-    fn test_call_goal_seek() {
-        let server = ForgeMcpServer::new();
-        let _ = server.goal_seek(Parameters(GoalSeekRequest {
-            plan: false,
-            file_path: Some("test-data/budget.yaml".into()),
-            content: None,
-            includes: None,
-            target: "assumptions.profit".into(),
-            value: 0.0,
-            vary: "assumptions.revenue".into(),
-            min: Some(50_000.0),
-            max: Some(200_000.0),
-            tolerance: 0.01,
-        }));
+    fn goal_seek_keeps_its_bounds_and_refuses_a_formula() {
+        let content =
+            "_forge_version: \"5.1.0\"\nprice: 150\nprofit: {formula: \"=price*100-1500\"}\n";
+        let ask = |vary: &str| {
+            let asked = serde_json::json!({"content": content, "target": "profit", "value": 0.0,
+                "vary": vary, "min": 100.0, "max": 200.0, "tolerance": 0.01});
+            ForgeMcpServer::new().goal_seek(request(asked)).unwrap_err()
+        };
+        assert!(ask("price").contains("from 100 to 200, the range given,"));
+        let formula =
+            "'profit' is a formula, so it cannot be varied; vary an input it reads: price";
+        assert!(ask("profit").contains(formula), "{}", ask("profit"));
     }
 
     #[test]

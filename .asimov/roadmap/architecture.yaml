@@ -9,8 +9,221 @@ current: {}
 
 previous: {}
 
-backlog: []
+backlog:
+  - id: A-QUEUE-PAGES
+    title: "The pages that say how work lands, once the merge queue is on (ADR-092)"
+    why: "Filed 2026-12-11 with ADR-092. When R-MERGE-QUEUE (release) is built, 07-TESTING-ARCHITECTURE.md's diagram of which workflow runs what (a merge_group event, the CI passed gate, the post-merge jobs and the bypass) and ADR-092's status line (built) are out of date"
+    how: "Add merge_group and the gate job to the diagram of page 07 and render it (validation/mermaid, check.mjs, look at the PNG); ADR-092's Status line says what is built; docs/SESSIONS.md and docs/MAINTAINING.md are the release lane's"
+    acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Sonnet 5.5, low: a diagram and a status line"
+
+  - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
+    title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
+    kind: "A message"
+    why: "Filed 2026-12-10 by the engine lane (E-BREAK-EVEN-ROOT-AT-A-BOUND and its three, #778). docs/architecture/09-ANALYSIS-ENGINES.md line 163, the row of forge goal-seek and break-even, names src/cli/commands/analysis/goal_seek.rs for expand_search_range_quiet and no_crossing; #778 moves the root finder (seek, expand_search_range_quiet, no_crossing and their helpers) to src/cli/commands/analysis/root.rs, as goal_seek.rs passed 1,500 lines. The row also says the search widens only an end not given: it now also brackets from the input's own value and tries the other side of 0 (minus the input's size, up to 1,000 times) before refusing"
+    how: "Name root.rs beside goal_seek.rs in that row, and add the input's value and the other side of 0 to its description of the search"
+    acceptance: "The row names both files and the two steps; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: one table row"
+  - id: A-ELASTICITY-PAGES
+    title: "Page 09 names forge elasticity beside the tornado and sensitivity, and the pages that count the tools say 25"
+    why: "Filed 2026-12-11 by features' F-ELASTICITY-COMMAND (ADR-091): src/cli/commands/analysis/elasticity.rs (the core and the table) and src/mcp/server/elasticity_tool.rs (the tool, with its own router) are new; the REST route comes from the tool list. The features lane changed the count of tools in docs/architecture/15-USER-PATHS.md (24 to 25) and the ADR-091 status in the index; the rest of docs/architecture is the architecture lane's"
+    how: "Page 09's table of analysis files gets elasticity.rs and its central difference (1% either side, one scalar at a time through the audit's tree of what the output reads); pages 06, 08 and 10 and any other that counts tools or routes say 25 tools and the route /api/v1/elasticity"
+    acceptance: "The pages say it; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Haiku 5.5, low: a table row and counts"
+  - id: A-ADR-FUNCTIONS-OF-ONE-VALUE
+    title: "An ADR for the rule that a function of one value given an array works on each item"
+    why: "Filed 2026-12-12 by the engine lane (E-TEXT-FUNCTIONS-OF-AN-ARRAY and E-NUMBER-FUNCTIONS-OF-AN-ARRAY): one rule chosen for every function of one value, written in src/core/array_calculator/evaluator/each_item.rs's module doc and the engine items' built: lines. Given an array, LEN, UPPER, MOD, ROUND, SIN and the others of that file's list give the array of their results, each item worked alone, as Excel does; arrays of more than one item pair up item by item (two lengths are #VALUE!), an array of one item is its item, one value goes with each item; each argument is evaluated once. The limit: Forge has no error value inside an array, so an item in error fails the whole formula, naming the item (engine E-ERROR-IN-AN-ITEM)"
+    how: "Write the ADR from each_item.rs and the two items' built: lines, index it in docs/architecture/README.md, and name it in the evaluator's page"
+    acceptance: "The ADR is indexed; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
+    model: "Sonnet 5.5, low: the rule is decided and written in the code"
+
+  - id: A-TESTING-ARCHITECTURE-MUTANT-LIST
+    title: "docs/architecture/07-TESTING-ARCHITECTURE.md describes a list of equivalent mutants that is now empty"
+    why: "Filed 2026-12-12 by the engine lane (Lookup workstream): E-LOOKUP-EQUIVALENT-MUTANTS rewrote the three comparisons of match_fn.rs whose mutants were equivalent, so .cargo/mutants.toml's exclude_re is empty and the no_skipping.rs budget is 0. The page's account of that list (two entries, the third not listed) is out of date"
+    acceptance: "07-TESTING-ARCHITECTURE.md says the list is empty and why, and the no-skipping counts it names are current; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a paragraph"
+  - id: A-ADR-092-VALIDATION-GATE
+    title: "ADR-092's addendum: how the checks of validation.yml (Gnumeric, R, the games) gate main, as CI passed waits only on ci.yml"
+    kind: "A gap in a decision"
+    why: "Filed 2026-12-12 on the release lane's report, through the coordinator. The ruleset requires one check, CI passed, a job of ci.yml that needs only ci.yml's jobs; validation.yml has a merge_group trigger and runs in the queue, but a job of another workflow cannot be a need, so its failure would not stop a merge. ADR-092 says every check still gates main and, in decision 1 item c, that CI passed needs every other job: true of ci.yml alone. The outside oracles are where ADR-090 finds wrong answers. Confirmed on main (ci.yml's ci-passed needs list) on 2026-12-12; whether validation.yml's runs gate the queue by some other setting is not visible from here"
+    how: "Weigh: ci.yml calls validation.yml as a reusable workflow (workflow_call) so CI passed can need it, which keeps one required check and the skips decided by changes; or the ruleset requires each validation job by name as well, which the pages-only skip makes pending forever unless each reports; or validation.yml's jobs move into ci.yml. An addendum to ADR-092 with the choice, then an item in the release lane's backlog"
+    acceptance: "The addendum is merged and says which; a failing Gnumeric, R or games case in the queue stops the merge, shown on the queue's run"
+    model: "Sonnet 5.5, medium: an option weighed against two workflows and the ruleset"
+
 done:
+  - id: A-ADR-091-PAGES
+    title: "ADR-091 in the subject table of docs/architecture/README.md and page 09's list of distributions"
+    why: "Filed 2026-12-09 by features' F-EXPONENTIAL-DISTRIBUTION: ADR-091 is in the By number table; the subject table (The analyses) and page 09 (Monte Carlo step by step) do not name it or MC.Exponential"
+    how: "Add [091] to The analyses' row; page 09 names MC.Exponential(mean) and its quantile beside the others, and its plan-figure diagram (mean for normal, lognormal) adds exponential"
+    acceptance: "Both name it; validation/repo passes"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-12: docs/architecture/README.md's The analyses row names [091]; page 09 has a bullet, The distributions, naming the seven MC.* inputs and each one's quantile (inverse_cdf in src/monte_carlo/distributions.rs; MC.Exponential(mean) is -mean * ln(1 - p), R's qexp(p, 1 / mean), its argument the mean and not a rate), and the plan_of node of the plan flowchart adds exponential to the mean's inputs, rendered with validation/mermaid and looked at"
+  - id: A-ADR-092-PUSHES
+    title: "ADR-092's addendum: how the two jobs that push to main get their change in, under the ruleset"
+    why: "Asked 2026-12-12 by the forge channel's coordinator, for the maintainer: main has an active ruleset (main-merge-queue, no bypass actor, the queue and CI passed), and the Actions app, which item e of ADR-092 named for the bypass, cannot be added to its list"
+    acceptance: "The addendum is merged, in the index; the release lane's items name it; architecture_docs passes"
+    model: "Sonnet 5.5, medium: an option weighed against the ruleset and the workflows"
+    built: "2026-12-12: an addendum to ADR-092 (the original item e kept). Update Generated Docs stops pushing (the page is checked on every pull request and in the queue; the job committed once in two weeks); the formula goes through the queue as a pull request of a dedicated GitHub App that is not on the bypass list, with the maintainer's bypass limited to pull requests as the fallback. Filed in release's backlog: R-FUNCTIONS-PAGE-NO-PUSH and R-FORMULA-BY-PULL-REQUEST"
+  - id: A-ADR-MERGE-QUEUE
+    title: "ADR-092: how work gets onto main (a merge queue, a file for each roadmap item, the heavy checks left where they are)"
+    why: "Asked 2026-12-11 through the maintainer by a session of the forge channel: lanes merged main in 270 times in 8 days (108 conflicts, 101 in a roadmap file), every push reruns every check, and ci.yml has no merge_group"
+    acceptance: "The ADR is in the index, with the status the maintainer gave; architecture_docs passes"
+    model: "Sonnet 5.5, medium: an ADR checked against ci.yml and the history"
+    built: "2026-12-11: ADR-092 (#794), figures replayed from git history and ci.yml. Accepted the same day by the maintainer as proposed, with the bypass for the Actions app on the two jobs that push to main; step 2 waits for a change to asimov, which reads one roadmap file for each lane (checked at its commit of 2026-11-25). Filed in release's backlog: R-MERGE-QUEUE-ADR-092 and R-ROADMAP-FILE-PER-ITEM; here: A-QUEUE-PAGES"
+  - id: AR-MIXED-COLUMN
+    title: "The data model page shows ColumnValue::Mixed, a formula column of more than one kind"
+    why: "Filed 2026-12-09 by the engine lane (E-MIXED-FORMULA-COLUMN). A row formula whose rows give text and numbers (=IF(n > 3, \"big\", n)) is now ColumnValue::Mixed(Vec<CellValue>) (src/types.rs), each row kept as its kind, as in Excel; a column of one kind is Number, Text or Boolean as before. 02-DATA-MODEL.md's class diagram lists ColumnValue's variants without it, and ADR-059 decision 3 says every calculated column stays Number, which was already untrue of text and is less true now"
+    acceptance: "02-DATA-MODEL.md's diagram has Mixed and CellValue; ADR-059 has an addendum or a line saying a formula column holds the kinds its rows give (Mixed), still never an empty cell; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: the variant's doc comment says what to write"
+    built: "2026-12-10: 02-DATA-MODEL.md's class diagram has ColumnValue::Mixed(Vec<CellValue>) and CellValue (Number, Text, Boolean), and a point says Mixed is a formula's only (ColumnValue::from_cells); ADR-059 has an addendum, its Status line and index row naming it: decision 3's every calculated column stays Number is now a formula column of the kinds its rows give, still never an empty cell"
+  - id: A-ADR-008-040-AS-BUILT
+    title: "ADR-008 and ADR-040 say what VARIANCE_STATUS and VARIANCE_PCT give as built"
+    kind: "A message"
+    why: "Found 2026-12-09 by the audit lane (AU-MAP-FORGE-NATIVE-AND-ADVANCED, the released 10.0.0-rc.47, the same on main at 30348c1a; validation/sweep/native.py). ADR-008 (Accepted) says VARIANCE_STATUS returns \"BEAT\", \"MISS\" or \"ON_TARGET\" for any difference, that VARIANCE_PCT gives 0 for a budget of 0 and that BREAKEVEN_UNITS(500000, 150, 60) is 5556; Forge gives 1, -1 or 0 with a 1% band (VARIANCE_STATUS(101, 100) 0), an error for a budget of 0, and 5555.56. ADR-040 writes VARIANCE_PCT as (actual - budget) / budget (VARIANCE_PCT(-80, -100) -0.2) where Forge divides by |budget| (0.2), and VARIANCE_STATUS's band as budget * (1 + threshold), which for a negative budget gives 1 for VARIANCE_STATUS(-105, -100, 0.1), where Forge gives 0 (|budget|). A reader of the ADRs, the only place these functions are defined at length, takes the wrong rules"
+    how: "An addendum to each, dated, that gives the rules as built (results 1, 0, -1; the 1% default; |budget|; errors for a zero budget and a margin of 0 or below), the original text kept"
+    acceptance: "Both ADRs carry the addendum; the figures it quotes are those of validation/sweep/native.py's cases"
+    model: "Haiku 5.5, low: two addenda"
+    built: "2026-12-10: an addendum to ADR-008 and one to ADR-040, the original text kept, each Status line and index row naming it. The rules as built in forge.rs, each figure a case of validation/sweep/native.py and checked on main's forge: VARIANCE_STATUS 1, 0, -1 within |actual - budget| / |budget| <= threshold, 1% by default (101 of 100 is 0, the case held under M-FORGE-OWN-FUNCTIONS-DEFINED), cost turning the sign, a zero budget the actual's sign; VARIANCE_PCT on |budget| (-80 of -100 is 0.2), an error for a zero budget; BREAKEVEN_UNITS unrounded (5555.56) and an error for a margin of 0 or below; BREAKEVEN_REVENUE an error outside (0, 1]. Other text as the third argument is left to E-VARIANCE-STATUS-TYPE-WORD"
+  - id: A-ADR-090-MUTANTS-ACROSS-MERGES
+    title: "ADR-090's addendum: a mutants run passed on an earlier head counts across merges of main that leave the change's folders alone"
+    why: "Filed 2026-12-09 by the features lane. The Mutants on the diff job runs each mutant against every test of the folders a change touches (about 2.5 minutes a mutant for decision_trees and cli::commands::prediction; #722's 78 mutants needed 3 hours or more). Each merge of main into the branch is a push, which cancels the running job, and main moves every few minutes, so for #722 and #732 the job never finished on any head and the maintainer merged both by hand, their mutants unmeasured. ADR-090 makes the job a check; it says nothing of a run that cannot end before main moves"
+    how: "An addendum to docs/architecture/ADR-090-WHO-CHECKS-AN-ANSWER-IS-NOT-WHO-WROTE-IT.md with the maintainer's decision of 2026-12-09 (option a of three; the others were a local run of scripts/mutants_on_diff.sh pasted into the pull request, and keeping the rule and merging such changes by hand): the maintainer decided 2026-12-09: a pull request may merge when the Mutants on the diff job passed on an earlier head and every later head differs from that one only by merges of main that change no file under the folders the pull request's own commits change in src/; every other check is green on the final head. Why: the mutants of a change depend only on its own lines and the tests of its folders, which a merge of main that changes none of them leaves as they were; every other check still runs on the final head. The index row in docs/architecture/README.md if the ADR's status line changes"
+    acceptance: "The addendum is merged; R-SESSIONS-MUTANTS-LONG-RUNS (release) writes the rule into docs/SESSIONS.md from it"
+    model: "Sonnet 5.5, low: a decided rule written down with its reason"
+    built: "2026-12-09: ADR-090 has an addendum with the maintainer's decision (a pull request may merge when the mutants job passed on an earlier head and every later head differs only by merges of main that change no file under the folders its own commits change in src/), its reason and the two options not taken"
+  - id: A-RISKS-SORT-LOGICAL
+    title: "Page 16's SORT row says a column of logical values sorts to nothing too, since 10.0.0-rc.47"
+    kind: "A page"
+    why: "Found 2026-12-09 by the audit lane (AU-SINCE-LAST-RELEASE, 10.0.0-rc.47). E-RANGE-BOOLEANS-AND-TEXT made SORT of a logical column return nothing: on d: {b: [true, false, true]}, ROWS(SORT(d.b)) is 3 on rc.46 with FALSE first, as in Excel, and 0 on rc.47, so INDEX(SORT(d.b), 1) is refused #REF! (Excel FALSE). A right answer turned wrong by a release, given in silence; E-UNIQUE-SORT-TEXT (engine) holds it in its why. docs/architecture/16-RISKS.md's row ('UNIQUE tells case apart, SORT returns nothing for text and drops empty cells', dated 2026-12-08) names text only, and the release lane reads page 16 before a release"
+    how: "Widen the row: SORT returns nothing for text and, since rc.47, for logical values; ROWS(SORT(d.b)) of TRUE, FALSE, TRUE is 0 (Excel 3); re-date it"
+    acceptance: "The row names the logical column and its example, and still names E-UNIQUE-SORT-TEXT"
+    model: "Haiku 5.5, low: one row of a table"
+    built: "2026-12-09: page 16's SORT row says a logical column sorts to nothing too since rc.47, with ROWS(SORT(d.b)) of TRUE, FALSE, TRUE as 0 (Excel 3), re-dated, still naming E-UNIQUE-SORT-TEXT"
+  - id: A-HOOKS-TWO
+    title: "CONTRIBUTING.md and 07-TESTING-ARCHITECTURE.md describe the two git hooks"
+    why: "Filed 2026-12-09 by the release lane (R-FAST-PAGE-COMMITS). CONTRIBUTING.md (step 2 of its list) says git commit runs a hook of 4 to 8 minutes with format, lint and tests; docs/architecture/07-TESTING-ARCHITECTURE.md's table names the pre-commit hook for each check. The pre-commit hook now runs format, clippy and validation/repo for a change of code, and only the Markdown lint and validation/repo for a change of pages and roadmaps alone; the tests of the code run in a new pre-push hook (.cargo-husky/hooks/pre-push), when the branch changes code"
+    how: "Reword CONTRIBUTING.md's step and the table's rows by docs/SESSIONS.md's Committing section; a checkout made before the change copies the hooks by hand (cp .cargo-husky/hooks/* .git/hooks/)"
+    acceptance: "Both pages say which hook runs what"
+    model: "Haiku 5.5, low: two passages"
+    built: "2026-12-09: CONTRIBUTING.md step 2 and page 07 say the pre-commit hook runs format, lint and validation/repo for code (the Markdown lint and validation/repo for pages alone) and the pre-push hook runs the tests; a checkout copies the hooks by hand"
+  - id: A-TESTING-MUTANTS-JOB
+    title: "Page 07 names the Mutants on the diff job among the checks"
+    why: "Filed 2026-12-08 by the release lane (R-MUTANTS-ON-DIFF): ci.yml has a new job, Mutants on the diff, that runs scripts/mutants_on_diff.sh on each pull request and fails on a mutant no test catches on the lines it changes in src/. docs/architecture/07-TESTING-ARCHITECTURE.md lists CI's jobs and does not name it"
+    acceptance: "Page 07 says what the job checks, its two stages and .cargo/mutants.toml; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: a paragraph"
+    built: "2026-12-09: page 07 has a paragraph on the Mutants on the diff job (pull requests, two stages, .cargo/mutants.toml, the equivalent-mutant list that may only fall) and a box for it in the CI diagram"
+  - id: A-TREE-VARY-VALUES
+    title: "Page 09 says what vary.rs steps on, and what a switch carries"
+    why: "Filed 2026-12-08 by F-TREE-VARY-VALUES (features; ADR-084, addendum of 2026-12-08): src/decision_trees/vary.rs now steps on each decision's best choices (the best and those tied with it), makes a change into a tie and out of it one switch (a tie region with tied_to when it spans a step), and each switch carries value, before and after. docs/architecture/09-ANALYSIS-ENGINES.md (line 187) says it bisects each change of a decision's best choice and that its answer is the probability and the switches"
+    acceptance: "Page 09's paragraph on vary.rs says it"
+    model: "Sonnet 5.5, low: one paragraph"
+    built: "2026-12-09: page 09's paragraph on vary.rs says it compares a decision's best choices, folds a band around a crossing into one change, makes a tie region one switch (at, tied_to, tied), and that each switch carries value, before and after"
+  - id: A-CONTRIBUTING-LIBREOFFICE-COUNT
+    title: "CONTRIBUTING.md gives the 193 cases LibreOffice judges"
+    why: "Filed 2026-12-08 by the engine lane (E-TYPED-LOGICAL-AND-TEXT-ARGS): validation/gnumeric/tests/functions/typed_arguments.yaml adds 9 cases judged by LibreOffice, so the suite has 193 (validation/gnumeric's doc_counts test holds README.md, VALIDATION.md and validation/gnumeric/README.md at 193); CONTRIBUTING.md's table of tools still says 184"
+    how: "Write 193 in CONTRIBUTING.md (or no count, pointing at VALIDATION.md)"
+    acceptance: "CONTRIBUTING.md agrees with VALIDATION.md"
+    model: "Haiku 5.5, low: one number"
+    built: "2026-12-09: CONTRIBUTING.md says 193, as VALIDATION.md does"
+  - id: A-PLAN-FIGURE-WORDS
+    title: "Page 09's plan_of box names the mode, the mean or the midpoint, not 'the likeliest value'"
+    why: "Found 2026-12-08 by the audit lane (AU-MAP-SCENARIOS-VARIANCE-BREAKEVEN, main at 9f0919fb; validation/sweep/analyses.py, case s_mode_lognormal). docs/architecture/09-ANALYSIS-ENGINES.md's diagram says plan_of gives 'the distribution's likeliest value'; Lognormal is planned at its mean (forge simulate prints 'plan=100.00 (mean)' for MC.Lognormal(100, 50), whose likeliest value is 71.55) and Uniform at its midpoint. The manual lane has the same words in --help (M-PLAN-FIGURE-WORDS)"
+    acceptance: "The box says mode, mean or midpoint by distribution; the diagram renders (validation/mermaid)"
+    model: "Haiku 5.5, low: one box"
+    built: "2026-12-09: the plan_of box says the mode (triangular, PERT), the mean (normal, lognormal, as typed), the midpoint (uniform) or the likeliest value (discrete); the diagram renders"
+  - id: A-REST-FAILURES-422
+    title: "EMBEDDING.md, page 08 and the ADR index say the five REST endpoints of their own fail with 422"
+    why: "Filed 2026-12-08 by F-REST-FAILURES-LOOK-LIKE-SUCCESS (features; ADR-081, addendum of 2026-12-08): validate, calculate, audit, export and import now answer a request their tool fails as 422 {success: false, request_id, error} with the MCP tool's message (Validation failed: ..., or the path's message), and read a body with no Content-Type as JSON (400 not JSON, 422 Invalid parameters: ...). A model that reads but does not pass is still 200 with valid: false. docs/EMBEDDING.md line 77 says every answer of the five is 200 with success true; page 08 line 108 says the same, and its table's row '415, 400, 422 | axum's Json ... as text' no longer holds (both are JSON, and 415 is gone); the index row of ADR-081 names its addenda up to 2026-12-05"
+    acceptance: "EMBEDDING.md and page 08 say 422 for a failure and 200 with valid: false for a model that does not pass; the 415 row is gone; the index row names the addendum"
+    model: "Sonnet 5.5, low: three pages"
+    built: "2026-12-08: EMBEDDING.md says a request the five cannot carry out is 422 with the tool's words, a model that does not pass 200 with valid: false, and every body read whatever its Content-Type; page 08's paragraph on the five says the same, its sequence diagram has the 422, the 415 row is gone; the index row of ADR-081 names the addendum of 2026-12-08"
+  - id: A-GUARD-ENVELOPE
+    title: "Page 08 says the guard's 401 and 403 are answered in the envelope, and export reads file_path"
+    why: "Found 2026-12-08 by the features lane (F-REST-FAILURES-LOOK-LIKE-SUCCESS, pull request 709, from its blind cases): the guard's 401 (no token) and 403 (a foreign Host) and listed_origin's 403 (an origin not listed) now answer {success: false, request_id, error}, where page 08's table of statuses (line 114) and its sequence diagram give {error} alone; and forge serve's export reads file_path as yaml_path and refuses a field it does not know with 422 (ADR-081's addendum of 2026-12-08)"
+    how: "Change the 401 and the two 403 rows of page 08's table to the envelope; say export's file_path and its refusal of unknown fields where page 08 lists the five endpoints"
+    acceptance: "Page 08 says it"
+    model: "Sonnet 5.5, low: two rows of a page"
+    built: "2026-12-08: page 08's table gives the 401, the two 403 and the 413 in the envelope with a request_id, and its sequence diagram the same; the export row and the model source say file_path is read as yaml_path and an unknown field refused"
+  - id: A-ADR-090-BLIND-CASES-BUILT
+    title: "ADR-090's status and the ADR index say blind cases before a merge are built"
+    why: "Filed 2026-12-08 by the release lane (R-BLIND-TESTS): docs/SESSIONS.md now has the step under Pull requests and the pull request template its box. ADR-090's status line still lists R-BLIND-TESTS under not yet built"
+    acceptance: "ADR-090's status and its index row move blind cases to built (docs/SESSIONS.md, Pull requests); R-MUTANTS-ON-DIFF stays not yet built; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one status line and its index row"
+    built: "2026-12-08: ADR-090's status and its index row say blind cases before a merge are built (R-BLIND-TESTS, a step under Pull requests in docs/SESSIONS.md) and mutants on the diff are not (R-MUTANTS-ON-DIFF); page 07's sentence from A-SIX-LANES says the same"
+  - id: A-RISKS-AUDIT-FINDINGS
+    title: "Page 16 names the open wrong answers the audit lane filed on 2026-12-08, and the R specs that check nothing"
+    why: "Filed 2026-12-08 by the audit lane. Two wrong answers given in silence: E-LOGICAL-ABOVE-NUMBERS (TRUE>100 is 0 in Forge and 1 in Excel and Gnumeric, and the exported workbook says 1) and E-XMATCH-LOGICAL-AS-NUMBER (XMATCH and XLOOKUP's next smaller read TRUE as 1). And a check that holds nothing: E-R-SPECS-THAT-RUN-NOTHING (the R comparison of scenarios, variance and break-even loads 0 tests), which page 16's row on what validation/ compares with R should not count"
+    acceptance: "A row for each in page 16's open table, owned by the engine lane and its item; risks.rs passes"
+    model: "Haiku 5.5, low: three rows"
+    built: "2026-12-08: page 16 has rows for E-LOGICAL-ABOVE-NUMBERS and E-XMATCH-LOGICAL-AS-NUMBER under Answers that differ from a spreadsheet, and for E-R-SPECS-THAT-RUN-NOTHING under Checks that rest on review; page 07's row of validation/r says the three specs load no test"
+  - id: A-USER-PATHS-NEW-MODEL-GUIDE
+    title: "Page 15's 'Starts a model of their own' row links the guide's section"
+    why: "Filed 2026-12-08 by the manual lane (M-STUDIO-NEW-MODEL): docs/guide/studio.md now has 'A model of your own' (New model, Create, Add open on the group). Page 15's row still points to studio/README.md with '(no guide page yet, M-STUDIO-NEW-MODEL)'"
+    acceptance: "The row links ../guide/studio.md#a-model-of-your-own and drops the note"
+    model: "Haiku 5.5, low: one cell of a table"
+    built: "2026-12-08: page 15's row links ../guide/studio.md#a-model-of-your-own, and the note on M-STUDIO-NEW-MODEL is gone"
+  - id: A-SIX-LANES
+    title: "The architecture pages, MAINTAINING.md and CONTRIBUTING.md name six lanes: release makes the releases, audit runs the trials"
+    why: "Filed 2026-12-08 by the session that split the engine lane: the engine lane is now engine (the answers, their speed, validation/) and release (CI, releases, the supply chain, the repository's hygiene, AGENTS.md and docs/SESSIONS.md), and a new audit lane checks Forge's answers from outside and runs the agents' trials, filing what it finds and fixing nothing (AGENTS.md, .asimov/project.yaml). Moved with their ids: E-SESSIONS-FUNCTIONS-MD-GENERATED, E-VERSION-STAMP-EIGHT-DIGITS, E-STRAY-JSON-FILE, T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS and S-HOME to release.yaml (E-WRONG-ANSWER-TEST-RULE was built the same day and stays in engine's done list); M-AGENT-OTHER-MODEL and M-FRESH-TRIAL-GAMES-DECISION to audit.yaml"
+    how: "CONTRIBUTING.md's list of lanes for a fragment's name (line 72) adds release and audit; docs/MAINTAINING.md says the release lane makes a release; page 14's three ideas resting on review are the engine lane's still; page 15's trials (M-AGENT-* on the manual roadmap) are the audit lane's, M-AGENT-WEAK-FIXES and M-HAIKU-LOADS-SKILL staying the manual lane's; page 16's owners of the moved items say release; page 07 names the audit lane beside the checks against other engines, and the blind cases and mutants once R-BLIND-TESTS and R-MUTANTS-ON-DIFF are built"
+    acceptance: "No page in docs/architecture/, MAINTAINING.md or CONTRIBUTING.md gives the engine lane the releases or the manual lane the trials; validation/repo passes"
+    model: "Sonnet 5.5, low: wording across five pages"
+    built: "2026-12-08: CONTRIBUTING.md's list for a fragment's name has the six lanes; MAINTAINING.md says the release lane's session makes a release; page 07's Against other engines says the engine lane keeps the suites, the audit lane checks from outside them (ADR-090), and the blind cases and mutants are not built (R-BLIND-TESTS, R-MUTANTS-ON-DIFF); page 15's trials are the audit lane's since 2026-12-08, with the manual lane's fixes named; page 16's rows of T1-NO-SKIPPING, T1-LISTINGS, S-SCORECARD-SETTINGS, E-STRAY-JSON-FILE and security.txt say release. Page 14's three ideas stay the engine lane's, which keeps validation/"
+  - id: A-CONTRIBUTING-WRONG-ANSWER-TEST
+    title: "CONTRIBUTING.md says a fix for a wrong answer carries a test of the reported case, its figure from outside Forge, and names it in its changelog entry"
+    why: "Filed 2026-12-08 by the engine lane (E-WRONG-ANSWER-TEST-RULE): AGENTS.md has the rule, and validation/repo/src/lanes.rs checks that each ### Fixed entry in changelog.d/ names its test (<!-- test: name -->); an outside contributor reads CONTRIBUTING.md, not AGENTS.md"
+    acceptance: "CONTRIBUTING.md says it in a line beside the changelog fragment, with changelog.d/README.md linked"
+    model: "Haiku 5.5, low: one line"
+    built: "2026-12-08: CONTRIBUTING.md has a line after the changelog entry's: a test of the case reported, written first, its figure from outside Forge, named under ### Fixed in a comment that lanes.rs checks, with changelog.d/README.md linked"
+  - id: A-RISKS-RC45
+    title: "Page 16 is read against release 10.0.0-rc.45"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.45: page 16 was read at c67a2f43, before the release; four open items had no row: F-MORE-EXCEL-FUNCTIONS (25 Excel functions refused), E-WRONG-ANSWER-TEST-RULE (coverage does not catch a wrong answer), F-VALIDATE-GAMES-ONLY (a misleading warning) and E-VERSION-STAMP-EIGHT-DIGITS, which rc.45 fixed. The rc.45 fixes (E-POWER-LEFT-TO-RIGHT, E-XNPV-WHOLE-DAYS) and the FUNCTIONS.md check (functions_page.rs, page 07) were on the pages already"
+    acceptance: "Every open item of the engine and features backlogs that is a wrong answer, a refusal where a spreadsheet calculates, a misleading message or a check that rests on review has a row; risks.rs passes; the page lints"
+    model: "Opus 5.5, medium: judging which items are risks"
+    built: "2026-12-08: 16-RISKS.md says it was read again after rc.45, at 27cb2da4; it has a row for the 25 unknown Excel functions under Answers that differ from a spreadsheet, one for full coverage not showing an answer is right under Checks that rest on review, and forge validate's warning on a file of games alone in the row of messages. E-VERSION-STAMP-EIGHT-DIGITS needs no row: rc.45 fixed it (is_a_commit takes seven digits or more), and the item is left in the engine backlog for that lane to move"
+  - id: A-STUDIO-NEW-MODEL
+    title: "Pages 06 and 15 and ADR-087 name studio/newmodel.js"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.44: F-STUDIO-NEW-MODEL added studio/newmodel.js, which no architecture page names"
+    acceptance: "Page 06's diagram and ADR-087's Views row name it; page 15's Studio path has a step for it; the diagram renders"
+    model: "Sonnet 5.5, low: names read in the code"
+    built: "2026-12-08: newmodel.js is among the Views of page 06's diagram and ADR-087's table (a new model's first line, app.js opening it), and page 15's Studio path has a step, Starts a model of their own, pointing to studio/README.md until the guide has it (M-STUDIO-NEW-MODEL, filed for the manual lane)"
+  - id: A-ANALYSIS-RC44
+    title: "Page 09 says what rc.44 changed in goal-seek, simulate and bootstrap"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.44: goal-seek and break-even keep to the bounds they are given (E-GOAL-SEEK-KEEPS-ITS-BOUNDS), forge simulate refuses a model with nothing to simulate or report, and bootstrap's percentile interpolates; page 09 says none of it"
+    acceptance: "Page 09's rows and simulation notes say each, naming the code"
+    model: "Haiku 5.5, low: three rows"
+    built: "2026-12-08: page 09's goal-seek row says an end given stays, an end not given widens (expand_search_range_quiet), no crossing is refused with each end's output (no_crossing), and a formula as the input is refused; the simulation's notes say nothing to simulate is refused (something_to_simulate); the bootstrap row says its percentile interpolates (percentile_sorted)"
+  - id: A-ADR-NOTES-RC44
+    title: "ADR-020 and ADR-039 carry notes on what rc.44 changed"
+    why: "Found 2026-12-08 reading the arch docs after 10.0.0-rc.44: ADR-020 is Implemented and lists switch and compound options, now refused; ADR-039 maps MC.Lognormal(mean, sd) to rlnorm(meanlog, sdlog), the mix-up rc.44 documented"
+    acceptance: "Each ADR has a dated note at its top saying what holds now"
+    model: "Haiku 5.5, low: two notes"
+    built: "2026-12-08: ADR-020's status has a note that switch and compound are refused since rc.44, with the figure and the two items; ADR-039 has a note on MC.Lognormal's parameters with the conversion (rlnorm(n, 4.6, 0.47) is MC.Lognormal(111.1, 55.24)), and its mapping line points to it"
+  - id: A-RISKS-RC44
+    title: "Page 16 names every open wrong or silent answer the roadmaps hold"
+    why: "Found 2026-12-08 reading the arch docs after release 10.0.0-rc.44: page 16 was read at f207752, before the investigator sessions of 2026-12-07 filed about thirty items of wrong or silent answers (1904 dates on import, IFERROR across cells, forge serve answering a failure as 200, a decision tree taking a probability of 1.4, the range and lookup functions that differ from Excel, the checks that compare by sampling). risks.rs fails only on a row that is there, so nothing caught the rows that were not"
+    acceptance: "Every open item of the engine and features backlogs that is a wrong answer, a silent one, a misleading message or a check that rests on review has a row; risks.rs passes; the page lints"
+    model: "Opus 5.5, medium: thirty rows to judge and write"
+    built: "2026-12-08: 16-RISKS.md has 16 new rows under Using Forge (import, export, trees, Bayesian, scenarios, MC.Lognormal, real options, value of information, break-even, variance, forge serve's 200s, YAML booleans, messages), a new table, Answers that differ from a spreadsheet (the three rows that were under Using Forge, and eight more), five rows under Checks that rest on review and one under Dependencies and the build; it says it was read after rc.44"
+  - id: A-LIMITS-STACK-PAGES
+    title: "Pages 12 and 13 say a decision tree's walks keep a stack of their own"
+    why: "Found 2026-12-07 by the engine lane (E-DEEP-TREE-STACK): the decision tree's rollback, optimal path, outcomes and cycle check, and the Bayesian network's cycle check and order, are loops with a stack of their own, not recursion; a chain of 100,000 decision nodes, or of network nodes for the check and the order, is walked on a thread of 2 MiB (a test each). Still said as open: 13-LIMITS.md (the forge decision-tree and forge bayesian rows, the paragraph on what ends a request, and the gap row filed as E-DEEP-TREE-STACK), 12-SECURITY.md (the threat row 'A decision tree whose nodes chain deep enough to overflow the stack' and the gap row); 16-RISKS.md's row moved to Closed in the same change, which risks.rs required"
+    how: "Change the rows to say the walks keep a stack of their own and that a chain of 100,000 nodes is walked on 2 MiB; drop the two E-DEEP-TREE-STACK gap rows (13 and 12). The Bayesian row keeps E-BAYESIAN-COST's cube of the nodes. Add the limit to the decision-tree row (src/decision_trees/engine.rs, MOST_CHANCE_LEVELS): the optimal path indents each chance node's branches under it, so its text grows with the square of a chain of chance nodes (1.0 MB at 500 nested, 4.1 MB at 1,000, 16.1 MB at 2,000), and chance nodes nested more than 1,000 deep are refused with 'Chance nodes are nested more than 1000 deep on the optimal path'"
+    acceptance: "No page says the engine walks a tree by recursion, or names E-DEEP-TREE-STACK as open; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: two pages' rows"
+    built: "2026-12-08: 13-LIMITS.md's decision-tree row says the walks keep a stack of their own (100,000 nodes on 2 MiB) and holds the chance-nesting limit (MOST_CHANCE_LEVELS, 1,000), the what-ends-a-request paragraph says no input is known to overflow the stack, and 12-SECURITY.md's threat row says the same; both E-DEEP-TREE-STACK gap rows are gone; architecture_docs.rs passes"
+  - id: A-ADR-074-EDIT-GATE
+    title: "ADR-074 names the function that gates Studio's edits"
+    why: "Found 2026-12-07 reading studio/app.js for A-STUDIO-REFUSALS: ADR-074 section 6 says Studio's edit gate is `check` in app.js, which does not exist; the call to validate with expectations: false is in applyEditor"
+    acceptance: "ADR-074 names applyEditor; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: one word"
+    built: "2026-12-07: ADR-074 section 6 names applyEditor, the function that calls validate with expectations: false before an edit is kept"
+  - id: A-REPO-CHECKS-LISTED
+    title: "Page 07's table of validation/repo's checks names every module"
+    why: "Found 2026-12-07 adding risks.rs: page 07's table of what validation/repo checks is kept by hand, and nothing fails when a module is left out. wasm_tools.rs (forge-wasm's README has a row for each tool) was missing"
+    acceptance: "A test fails when a module of validation/repo/src/lib.rs is not named in page 07's table; wasm_tools.rs has its row; full coverage"
+    model: "Sonnet 5.5, medium: a Rust test with full coverage"
+    built: "2026-12-07: architecture_docs.rs has modules_not_named (each pub mod of a lib.rs whose file is not in a code span of the text) and repo_checks_section (page 07 from the sentence naming mollendorff-forge-repo to the next heading), tested on made-up text, and every_check_of_validation_repo_is_in_page_07s_table on the repository. Page 07's table has wasm_tools.rs's row. 100% of validation/repo's lines, functions and regions"
   - id: A-RISKS-CHECK
     title: "A check holds the risks register to the roadmaps"
     why: "Found 2026-12-07, after A-RISKS-REGISTER: page 16 names the roadmap item that owns each risk, and only the release's checklist reads it. An item renamed, or done with its row left open, goes unseen until a release"

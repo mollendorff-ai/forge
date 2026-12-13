@@ -346,6 +346,8 @@ impl AuditDep {
 /// Returns an error if the file cannot be parsed or the variable is not found.
 pub fn audit_core(file: &Path, variable: &str, plan: bool) -> ForgeResult<AuditResult> {
     let mut model = parser::parse_model(file)?;
+    // Before the plan figures replace the uncertain inputs' formulas
+    let assumed = assumptions(&model);
     // At plan, each uncertain input is its plan figure before anything is
     // calculated; a distribution that does not parse is said as any other
     // calculation error is, below
@@ -402,7 +404,48 @@ pub fn audit_core(file: &Path, variable: &str, plan: bool) -> ForgeResult<AuditR
             .err()
             .map(|e| e.to_string()),
         warnings,
+        input_count: assumed.inputs,
+        inputs_without_source: assumed.without_source,
+        estimated_inputs: assumed.estimated,
+        no_expect: model.expect.is_empty(),
     })
+}
+
+/// What a file's inputs say about where they came from.
+struct Assumptions {
+    /// Scalars typed in: a value and no formula
+    inputs: usize,
+    /// Those with no `source:`, in name order
+    without_source: Vec<String>,
+    /// Those labelled `validation_status: ESTIMATED`
+    estimated: usize,
+}
+
+fn assumptions(model: &ParsedModel) -> Assumptions {
+    let mut found = Assumptions {
+        inputs: 0,
+        without_source: Vec::new(),
+        estimated: 0,
+    };
+    for (name, scalar) in &model.scalars {
+        if scalar.formula.is_some() || scalar.value.is_none() {
+            continue;
+        }
+        found.inputs += 1;
+        let meta = &scalar.metadata;
+        if meta.source.as_deref().is_none_or(|s| s.trim().is_empty()) {
+            found.without_source.push(name.clone());
+        }
+        if meta
+            .validation_status
+            .as_deref()
+            .is_some_and(|s| s == "ESTIMATED")
+        {
+            found.estimated += 1;
+        }
+    }
+    found.without_source.sort();
+    found
 }
 
 /// Whether `formula` calls `function`
@@ -536,8 +579,39 @@ pub fn audit(c: &mut Console<'_>, file: &Path, variable: &str, plan: bool) -> Fo
         }
         outln!(c);
     }
+    print_assumptions(c, &result);
     outln!(c, "{}", "✅ Audit complete".bold().green());
     Ok(())
+}
+
+/// The inputs that say no source, and a file that pins no result: lines,
+/// not failures (F-AUDIT-ASSUMPTIONS).
+fn print_assumptions(c: &mut Console<'_>, result: &AuditResult) {
+    let missing = &result.inputs_without_source;
+    if !missing.is_empty() {
+        let estimated = match result.estimated_inputs {
+            0 => String::new(),
+            n => format!(", {n} labelled ESTIMATED"),
+        };
+        outln!(
+            c,
+            "   {} Inputs with no source: {} ({} of {}){estimated}",
+            "⚠️".yellow(),
+            missing.join(", "),
+            missing.len(),
+            result.input_count
+        );
+    }
+    if result.no_expect {
+        outln!(
+            c,
+            "   {} No expect: in this file; forge validate cannot say the results are the ones you meant",
+            "⚠️".yellow()
+        );
+    }
+    if !missing.is_empty() || result.no_expect {
+        outln!(c);
+    }
 }
 
 /// `12 rows: 4,632.01 … 7,346.41` for a column's values.
@@ -999,6 +1073,99 @@ mod tests {
                     ("nosuch.col", "Unknown"),
                 ]
             );
+        }
+
+        /// Five inputs counted by hand: `cost`'s blank source, `units` and
+        /// `guess` with none are three without a source; `units` and `rate`
+        /// are the two labelled ESTIMATED; `revenue` has a
+        /// formula, so it is no input (F-AUDIT-ASSUMPTIONS)
+        const ASSUMED: &str = "_forge_version: \"5.6.0\"\nprice: {value: 10, source: \"quote 12\"}\ncost: {value: 4, source: \"  \"}\nunits: {value: 100, validation_status: ESTIMATED}\nrate: {value: 0.1, validation_status: ESTIMATED, source: memo}\nguess: {value: 5, validation_status: VALIDATED}\nrevenue: {formula: \"=price * units\"}\n";
+
+        #[test]
+        fn inputs_without_a_source_and_the_estimated_are_counted() {
+            let found = audit_core_of(ASSUMED, "revenue");
+            assert_eq!(found.input_count, 5);
+            assert_eq!(found.inputs_without_source, ["cost", "guess", "units"]);
+            assert_eq!(found.estimated_inputs, 2);
+            assert!(found.no_expect);
+            let (result, out) = audit_of(ASSUMED, "revenue");
+            result.unwrap();
+            assert!(
+                out.contains(
+                    "Inputs with no source: cost, guess, units (3 of 5), 2 labelled ESTIMATED"
+                ),
+                "{out}"
+            );
+            assert!(
+                out.contains("No expect: in this file; forge validate cannot say the results are the ones you meant"),
+                "{out}"
+            );
+        }
+
+        #[test]
+        fn a_model_with_every_input_sourced_and_an_expect_prints_neither_line() {
+            let text = "_forge_version: \"5.6.0\"\nprice: {value: 10, source: a}\nunits: {value: 100, source: b}\nrevenue: {formula: \"=price * units\"}\nexpect:\n  revenue: 1000\n";
+            let found = audit_core_of(text, "revenue");
+            assert_eq!(found.input_count, 2);
+            assert_eq!(found.inputs_without_source, Vec::<String>::new());
+            assert!(!found.no_expect);
+            let (result, out) = audit_of(text, "revenue");
+            result.unwrap();
+            assert!(!out.contains("Inputs with no source"), "{out}");
+            assert!(!out.contains("No expect:"), "{out}");
+        }
+
+        /// A scalar with a formula and a value stored from the last run is
+        /// no input, and neither is a formula whose value is not stored
+        #[test]
+        fn a_formula_with_a_stored_value_is_no_input() {
+            let text = "_forge_version: \"5.6.0\"\nprice: {value: 10, source: a}\nstale: {formula: \"=price + 1\", value: 99}\nrevenue: {formula: \"=price * 2\"}\nexpect:\n  revenue: 20\n";
+            let found = audit_core_of(text, "revenue");
+            assert_eq!(found.input_count, 1);
+            assert_eq!(found.inputs_without_source, Vec::<String>::new());
+        }
+
+        /// A blank line closes the lines when there are any, and only then
+        #[test]
+        fn the_lines_are_closed_by_a_blank_line_only_when_printed() {
+            let sourced = "_forge_version: \"5.6.0\"\nprice: {value: 10, source: a}\nunits: {value: 100, source: b}\nrevenue: {formula: \"=price * units\"}\n";
+            let pinned = "expect:\n  revenue: 1000\n";
+            let unsourced = sourced.replace(", source: b", "");
+            let cases = [
+                // Both lines
+                (unsourced.clone(), "meant\n\n✅ Audit complete"),
+                // Only the missing sources
+                (
+                    format!("{unsourced}{pinned}"),
+                    "(1 of 2)\n\n✅ Audit complete",
+                ),
+                // Only the missing expect:
+                (sourced.to_string(), "meant\n\n✅ Audit complete"),
+                // Neither: the tree's own blank line, no second one
+                (format!("{sourced}{pinned}"), "= 100\n\n✅ Audit complete"),
+            ];
+            for (text, tail) in cases {
+                let (result, out) = audit_of(&text, "revenue");
+                result.unwrap();
+                assert!(out.contains(tail), "{tail:?} in {out}");
+                assert!(!out.contains("\n\n\n"), "{out}");
+            }
+        }
+
+        #[test]
+        fn the_bagel_names_its_inputs_without_a_source() {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+            let found = audit_core(
+                &root.join("examples/bagel/bagel.yaml"),
+                "year.profit",
+                false,
+            )
+            .unwrap();
+            // The 11 numbers of its assumptions group, none with a source
+            assert!(found
+                .inputs_without_source
+                .contains(&"assumptions.rent_per_month".to_string()));
+            assert!(found.input_count >= found.inputs_without_source.len());
         }
 
         #[test]

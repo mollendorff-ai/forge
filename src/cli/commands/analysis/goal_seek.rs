@@ -8,7 +8,7 @@ use crate::parser;
 use colored::Colorize;
 use std::path::Path;
 
-use super::sensitivity::calculate_with_override;
+use super::root::seek;
 use crate::cli::commands::display_number;
 
 /// Run goal-seek and return structured results (no printing).
@@ -34,169 +34,25 @@ pub fn goal_seek_core(
     )?;
     let vary = &crate::cli::commands::names::scalar_name(&base_model, vary, false)?;
     let target = &crate::cli::commands::names::scalar_name(&base_model, target, true)?;
+    refuse_a_formula(&base_model, vary)?;
     seek(&base_model, (target, value), vary, bounds, tolerance)
 }
 
-/// [`goal_seek_core`] on a model already read and made ready, with `vary`
-/// and `target` as their full names: what `forge insights` calls for each
-/// break-even it looks for, so that the figure it gives is the one
-/// `forge break-even` prints with the same bounds.
-///
-/// # Errors
-///
-/// Returns an error if a calculation fails, or no solution exists in the
-/// search range.
-pub fn seek(
-    base_model: &crate::types::ParsedModel,
-    (target, value): (&str, f64),
-    vary: &str,
-    bounds: (Option<f64>, Option<f64>),
-    tolerance: f64,
-) -> ForgeResult<crate::cli::commands::results::GoalSeekResult> {
-    let (min, max) = bounds;
-    let current_value = crate::cli::commands::scalar(base_model, vary)
-        .and_then(|s| s.value)
-        .unwrap_or(1.0);
-
-    let lower = min.unwrap_or_else(|| {
-        if current_value > 0.0 {
-            current_value * 0.01
-        } else if current_value < 0.0 {
-            current_value * 100.0
+/// A formula cannot be varied: its value is what its inputs make it. The
+/// error names the inputs it reads, any of which can be.
+fn refuse_a_formula(model: &crate::types::ParsedModel, vary: &str) -> ForgeResult<()> {
+    if crate::cli::commands::scalar(model, vary).is_some_and(|s| s.formula.is_some()) {
+        let inputs = crate::core::ArrayCalculator::new(model.clone()).inputs_of_scalar(vary);
+        let instead = if inputs.is_empty() {
+            "it reads no input: write it as a value to vary it".to_string()
         } else {
-            -1000.0
-        }
-    });
-    let upper = max.unwrap_or(if current_value > 0.0 {
-        current_value * 100.0
-    } else if current_value < 0.0 {
-        current_value * 0.01
-    } else {
-        1000.0
-    });
-
-    // The output at each end of the interval, as calculated
-    let y_low = calculate_with_override(base_model, vary, lower, target)?;
-    let y_high = calculate_with_override(base_model, vary, upper, target)?;
-    let ((mut low, mut y_low), (mut high, mut y_high)) = if (y_low - value) * (y_high - value) > 0.0
-    {
-        expand_search_range_quiet(
-            base_model,
-            (vary, target, value),
-            ((lower, y_low), (upper, y_high)),
-        )?
-    } else {
-        ((lower, y_low), (upper, y_high))
-    };
-
-    // Bisect until the output is within `tolerance` of the target, or the
-    // interval cannot be split any further. `tolerance` is about the output,
-    // so it is also what decides `converged`. The answer is the last point
-    // calculated: the midpoint, or the end the interval has shrunk to.
-    let max_iterations = 200;
-    let (mut mid, mut final_value) = (low, y_low);
-    let mut iteration = 0;
-
-    while iteration < max_iterations {
-        let m = f64::midpoint(low, high);
-        // No float left between low and high: the midpoint is one of them
-        if m <= low || m >= high {
-            (mid, final_value) = if m <= low {
-                (low, y_low)
-            } else {
-                (high, y_high)
-            };
-            break;
-        }
-        let y_mid = calculate_with_override(base_model, vary, m, target)?;
-        iteration += 1;
-        (mid, final_value) = (m, y_mid);
-
-        if (y_mid - value).abs() <= tolerance {
-            break;
-        }
-
-        if (y_low - value) * (y_mid - value) < 0.0 {
-            (high, y_high) = (m, y_mid);
-        } else {
-            (low, y_low) = (m, y_mid);
-        }
-    }
-
-    let error = (final_value - value).abs();
-
-    Ok(crate::cli::commands::results::GoalSeekResult {
-        vary: vary.to_string(),
-        target: target.to_string(),
-        target_value: value,
-        solution: mid,
-        achieved: final_value,
-        error,
-        iterations: iteration,
-        converged: error <= tolerance,
-    })
-}
-
-/// Widen the interval 10, 100 and then 1,000 times, away from zero at each
-/// end, until the output crosses the target inside it: the two ends, each
-/// with its output. When it never does, the error names the widest range
-/// tried and the output at each end.
-fn expand_search_range_quiet(
-    base_model: &crate::types::ParsedModel,
-    (vary, target, value): (&str, &str, f64),
-    first: ((f64, f64), (f64, f64)),
-) -> ForgeResult<((f64, f64), (f64, f64))> {
-    let ((lower, _), (upper, _)) = first;
-    let mut widest = first;
-    for factor in [10.0, 100.0, 1000.0] {
-        let exp_low = if lower > 0.0 {
-            lower / factor
-        } else {
-            lower * factor
+            format!("vary an input it reads: {}", inputs.join(", "))
         };
-        let exp_high = if upper > 0.0 {
-            upper * factor
-        } else {
-            upper / factor
-        };
-
-        let y_low = calculate_with_override(base_model, vary, exp_low, target)?;
-        let y_high = calculate_with_override(base_model, vary, exp_high, target)?;
-        widest = ((exp_low, y_low), (exp_high, y_high));
-
-        if (y_low - value) * (y_high - value) <= 0.0 {
-            return Ok(widest);
-        }
+        return Err(ForgeError::Validation(format!(
+            "'{vary}' is a formula, so it cannot be varied; {instead}"
+        )));
     }
-
-    Err(ForgeError::Validation(no_crossing(
-        (vary, target, value),
-        widest,
-    )))
-}
-
-/// What a goal seek says when the output never crosses the target: the
-/// widest range tried with the output at each end and, when the output
-/// changes sign between the ends without reaching the target, that it may
-/// jump through a pole.
-fn no_crossing(
-    (vary, target, value): (&str, &str, f64),
-    ((low, y_low), (high, y_high)): ((f64, f64), (f64, f64)),
-) -> String {
-    let said = format!(
-        "No solution found. Varying '{vary}' from {low} to {high}, the widest range tried, \
-         '{target}' is {y_low} at {low} and {y_high} at {high}, and does not cross the target \
-         value {value}."
-    );
-    if y_low * y_high < 0.0 {
-        format!(
-            "{said} The output changes sign between the ends without crossing {value}, as a \
-             division by a result that passes zero does (it jumps through infinity): seek a \
-             target on that result instead."
-        )
-    } else {
-        said
-    }
+    Ok(())
 }
 
 /// Execute the goal-seek command
@@ -461,6 +317,107 @@ mod tests {
             }
         }
 
+        /// `y` at `value`, varying `x` within the bounds given
+        fn seek_within(
+            x: &str,
+            formula: &str,
+            value: f64,
+            bounds: (Option<f64>, Option<f64>),
+        ) -> Result<f64, String> {
+            let dir = tempfile::tempdir().unwrap();
+            let path = model(dir.path(), x, formula);
+            goal_seek_core(&path, "y", value, "x", bounds, 1e-9, false)
+                .map(|r| r.solution)
+                .map_err(|e| e.to_string())
+        }
+
+        /// The investigator's case of 2026-12-07 (E-GOAL-SEEK-KEEPS-ITS-BOUNDS):
+        /// profit = price x 100 - 1500 is 0 at 15, and a user who says the
+        /// price is between 100 and 200 is not given 15. An end given keeps
+        /// its place while the other widens; with none given both widen.
+        #[test]
+        fn the_bounds_given_are_kept() {
+            assert_eq!(
+                seek_within("150", "=x * 100 - 1500", 0.0, (Some(100.0), Some(200.0))),
+                Err("Validation error: No solution found. Varying 'x' from 100 to 200, the range given, 'y' is 8500 at 100 and 18500 at 200, and does not cross the target value 0. It is above 0 at every point tried, so it may cross between them: give --min and --max around a value where it is on the other side.".to_string())
+            );
+            assert_eq!(
+                seek_within("150", "=x", 0.0, (Some(5.0), Some(5.0))),
+                Err(
+                    "Validation error: The lowest value to try (5) must be below the highest (5)"
+                        .to_string()
+                )
+            );
+            // The review's case: x = 150 and only --max -5. The default low
+            // end (1.5) is above it, so the search starts below -5 instead:
+            // y = -100 is at x = -1, above the max, so there is none; -100,000
+            // is at -1,000, below it. The mirror for --min
+            let low = seek_within("150", "=x * 100", -100.0, (None, Some(-5.0)));
+            assert_eq!(low, Err("Validation error: No solution found. Varying 'x' from -500000 to -5, the widest range tried within the bound given, 'y' is -50000000 at -500000 and -500 at -5, and does not cross the target value -100. It is below -100 at every point tried, so it may cross between them: give --min and --max around a value where it is on the other side.".to_string()));
+            let low = seek_within("150", "=x * 100", -100_000.0, (None, Some(-5.0))).unwrap();
+            assert!((low + 1000.0).abs() < 1e-9, "{low}");
+            let high = seek_within("-150", "=x * 100", 100_000.0, (Some(5.0), None)).unwrap();
+            assert!((high - 1000.0).abs() < 1e-9, "{high}");
+            assert_eq!(
+                seek_within("150", "=x * 100 - 1500", 0.0, (Some(100.0), None)),
+                Err("Validation error: No solution found. Varying 'x' from 100 to 15000000, the widest range tried within the bound given, 'y' is 8500 at 100 and 1499998500 at 15000000, and does not cross the target value 0. It is above 0 at every point tried, so it may cross between them: give --min and --max around a value where it is on the other side.".to_string())
+            );
+            let below = seek_within("150", "=x * 100 - 1500", 0.0, (None, Some(200.0))).unwrap();
+            assert!((below - 15.0).abs() < 1e-9, "{below}");
+            let inside =
+                seek_within("150", "=x * 100 - 1500", 0.0, (Some(10.0), Some(20.0))).unwrap();
+            assert!((inside - 15.0).abs() < 1e-9, "{inside}");
+        }
+
+        /// A formula is not varied: the error names the inputs it reads
+        #[test]
+        fn a_formula_as_vary_is_refused_naming_its_inputs() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("m.yaml");
+            std::fs::write(
+                &path,
+                "_forge_version: \"5.0.0\"\nassumptions:\n  price:\n    value: 20\n  units:\n    value: 100\nresult:\n  profit:\n    value: 0\n    formula: \"=assumptions.price * assumptions.units - 1500\"\n",
+            )
+            .unwrap();
+            let constant = dir.path().join("c.yaml");
+            std::fs::write(
+                &constant,
+                "_forge_version: \"5.0.0\"\nrate:\n  value: 0.05\n  formula: \"=0.05\"\ny:\n  value: 0\n  formula: \"=rate * 2\"\n",
+            )
+            .unwrap();
+            let said = super::super::goal_seek_core(
+                &constant,
+                "y",
+                1.0,
+                "rate",
+                (None, None),
+                1e-9,
+                false,
+            );
+            assert_eq!(
+                said.map(|_| ()).unwrap_err().to_string(),
+                "Validation error: 'rate' is a formula, so it cannot be varied; it reads no input: write it as a value to vary it"
+            );
+            for vary in ["result.profit", "profit"] {
+                let ran = crate::cli::forge(&[
+                    "goal-seek",
+                    path.to_str().unwrap(),
+                    "--target",
+                    "profit",
+                    "--value",
+                    "0",
+                    "--vary",
+                    vary,
+                ]);
+                assert!(!ran.success(), "{}", ran.both());
+                assert!(
+                    ran.both().contains("'result.profit' is a formula, so it cannot be varied; vary an input it reads: assumptions.price, assumptions.units"),
+                    "{}",
+                    ran.both()
+                );
+            }
+        }
+
         /// break-even is a goal seek for 0, and gives the same error.
         #[test]
         fn break_even_without_a_crossing_names_the_range_too() {
@@ -477,8 +434,8 @@ mod tests {
             assert!(!ran.success(), "{}", ran.both());
             assert!(
                 ran.both().contains(
-                    "No solution found. Varying 'x' from 0.00001 to 100000, the widest range \
-                     tried, 'y' is 1.0000000001 at 0.00001 and 10000000001 at 100000"
+                    "No solution found. Varying 'x' from -1000 to 100000, the widest range \
+                     tried, 'y' is 1000001 at -1000 and 10000000001 at 100000"
                 ),
                 "{}",
                 ran.both()
@@ -492,7 +449,7 @@ mod tests {
         fn a_target_out_of_reach_is_refused_with_the_range_and_the_output_at_its_ends() {
             assert_eq!(
                 seek("1", "=x * x + 1", 0.0),
-                Err("Validation error: No solution found. Varying 'x' from 0.00001 to 100000, the widest range tried, 'y' is 1.0000000001 at 0.00001 and 10000000001 at 100000, and does not cross the target value 0.".to_string())
+                Err("Validation error: No solution found. Varying 'x' from -1000 to 100000, the widest range tried, 'y' is 1000001 at -1000 and 10000000001 at 100000, and does not cross the target value 0.".to_string() + " It is above 0 at every point tried, so it may cross between them: give --min and --max around a value where it is on the other side.")
             );
         }
 
@@ -505,8 +462,8 @@ mod tests {
             let said = seek("1", "=10 / (x - 5)", 5.0).unwrap_err();
             assert!(
                 said.starts_with(
-                    "Validation error: No solution found. Varying 'x' from 0.00001 to 100000, \
-                     the widest range tried, 'y' is -2.0000"
+                    "Validation error: No solution found. Varying 'x' from -1000 to 100000, \
+                     the widest range tried, 'y' is -0.0099"
                 ),
                 "{said}"
             );

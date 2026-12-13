@@ -37,38 +37,14 @@ on:
       - '.well-known/**'
   pull_request:
     branches: [ main ]
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'examples/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'schema/**'
-      - 'editors/**'
-      - 'forge-wasm/**'
-      - 'studio/**'
-      - 'validation/**'
-      - '.github/workflows/*.yml'
-      - 'docs/**'
-      - '**/*.md'
-      - 'skills/**'
-      - '.asimov/**'
-      # What the checks read or run, though no source changes with it: the
-      # build and its settings, lint and format settings, the scripts and
-      # hook CI runs, test data, and the files validation/repo checks
-      - 'build.rs'
-      - '.cargo/**'
-      - 'clippy.toml'
-      - 'rustfmt.toml'
-      - 'Makefile'
-      - 'scripts/**'
-      - '.cargo-husky/**'
-      - 'test-data/**'
-      - 'proptest-regressions/**'
-      - 'install.sh'
-      - 'server.json'
-      - 'CITATION.cff'
-      - '.well-known/**'
+    # No paths: here, as the push above has: CI passed (below) is the one
+    # check a merge queue requires, so it must report on every pull request,
+    # and the changes job decides which jobs a change needs (ADR-092)
+  # The merge queue's run on the commit that will land (ADR-092): the same
+  # checks, on the pull request merged into what the queue holds ahead of it.
+  # A merge_group event has no path filter
+  merge_group:
+    types: [checks_requested]
 
 # A pull request's newer push cancels its older run. Every other run (a push
 # to main) has a group of its own, so that one that hangs cannot hold up the
@@ -84,8 +60,61 @@ permissions:
   contents: read
 
 jobs:
+  # What a pull request holds (scripts/hook_changes.sh): "pages" when it
+  # changes only Markdown at the top or under docs/, roadmaps and changelog
+  # fragments that no test of the code names. Such a pull request skips the
+  # jobs that build, test or measure the code, none of which reads what it
+  # changed (roadmap R-CI-PAGES-ONLY); the Build, Repository checks and VS
+  # Code extension jobs still run, as validation/repo checks every page and
+  # the extension's test reads every YAML file, roadmaps included. A push to
+  # main is "code", and runs every job. Anything but "pages" runs every job,
+  # and a failure here fails the run: the jobs it would gate are then skipped,
+  # but this check is red.
+  changes:
+    name: What the change holds
+    timeout-minutes: 5
+    runs-on: ubuntu-22.04
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Pages alone, or code
+        id: kind
+        env:
+          EVENT: ${{ github.event_name }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+        # The pull request's paths are read from the merge commit CI checks
+        # out against its first parent, the base it was made on: never
+        # against origin/main as it is when the job starts, which already
+        # holds the pull request once it has merged (#756 merged before this
+        # job ran, the diff was empty, and its tests were skipped). The
+        # merge queue's are read between the commit it holds ahead and the
+        # one that will land (ADR-092). An empty list is code; a diff that
+        # fails fails this job.
+        run: |
+          set -o pipefail
+          kind=code
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ]; then
+            if [ "$EVENT" = merge_group ]; then
+              git diff --name-only "$QUEUE_BASE" "$QUEUE_HEAD" | tee changed.txt
+            else
+              git diff --name-only HEAD^1 HEAD | tee changed.txt
+            fi
+            if [ -s changed.txt ]; then
+              kind=$(scripts/hook_changes.sh < changed.txt)
+            fi
+          fi
+          [ "$kind" = pages ] || kind=code
+          echo "kind=$kind" | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: Test
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 45
     runs-on: ubuntu-22.04
     strategy:
@@ -136,6 +165,8 @@ jobs:
 
   lint:
     name: Lint
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 20
     runs-on: ubuntu-22.04
     steps:
@@ -307,6 +338,8 @@ jobs:
   # newcomer's first build (roadmap T1-MSRV)
   msrv:
     name: Builds and lints on the oldest supported Rust
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 30
     runs-on: ubuntu-22.04
     steps:
@@ -341,6 +374,8 @@ jobs:
   # line or the servers, for a browser (ADR-055, roadmap S1-CORE-NO-OS)
   core-browser:
     name: Core for the browser (wasm32)
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 30
     runs-on: ubuntu-22.04
     steps:
@@ -375,6 +410,8 @@ jobs:
   # S2-FORGE-WASM). The module's size and each case's time are in the summary.
   forge-wasm:
     name: forge-wasm and Studio (WebAssembly against native)
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 45
     runs-on: ubuntu-22.04
     steps:
@@ -394,7 +431,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
 
@@ -644,7 +681,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
 
@@ -659,7 +696,8 @@ jobs:
   mcp-smoke:
     name: MCP Protocol Test
     timeout-minutes: 20
-    needs: build
+    needs: [build, changes]
+    if: needs.changes.outputs.kind != 'pages'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -695,10 +733,10 @@ jobs:
           done < mcp-output.txt
           echo "PASS: All $LINES stdout lines are valid JSON"
 
-          # tools/list must return exactly 24 tools
+          # tools/list must return exactly 25 tools
           TOOLS=$(jq -r 'select(.result.tools) | .result.tools | length' mcp-output.txt)
-          if [ "$TOOLS" != "24" ]; then
-            echo "FAIL: Expected 24 tools, got ${TOOLS:-none}"
+          if [ "$TOOLS" != "25" ]; then
+            echo "FAIL: Expected 25 tools, got ${TOOLS:-none}"
             exit 1
           fi
           echo "PASS: Tool count is $TOOLS"
@@ -718,6 +756,8 @@ jobs:
 
   coverage:
     name: Coverage
+    needs: changes
+    if: needs.changes.outputs.kind != 'pages'
     timeout-minutes: 45
     runs-on: ubuntu-22.04
     steps:
@@ -838,18 +878,263 @@ jobs:
           minColorRange: 0
           maxColorRange: 100
 
+  # Mutants on the lines a pull request changes in src/ (roadmap
+  # R-MUTANTS-ON-DIFF, ADR-090): coverage says each line ran, not that a
+  # wrong line fails a test. A mutant no test catches fails the job (the
+  # maintainer, 2026-12-08). Measured by the audit lane: about 30 s a
+  # mutant against the changed folders' tests, 3 minutes against them all,
+  # and every test for a change to a file at the top of src/
+  # A diff with many mutants is split into shards that run side by side
+  # (R-MUTANTS-LARGE-DIFF): #722's 78 mutants, at about 2.5 minutes each
+  # against the tests of cli and decision_trees, ran 2h35m in one job and
+  # lost its runner. mutants-plan counts the diff's mutants (cargo mutants
+  # --list, no build: seconds) and asks for one shard per 20, at most 8.
+  # In the merge queue the mutants run again only when they must (ADR-092,
+  # decision 1 d; ADR-090's addendum): not when the pull request's own head
+  # passed Mutants on the diff and the queue's commit changes none of the
+  # folders of src/ that the pull request changes. Anything else, a missing
+  # or red run included, runs them on the queue's commit against its base.
+  queue-mutants:
+    name: Do the mutants run in the queue
+    needs: changes
+    if: github.event_name == 'merge_group' && needs.changes.outputs.kind != 'pages'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Did the pull request's head pass, and do its folders stand
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -o pipefail
+          run=true
+          # refs/heads/gh-readonly-queue/main/pr-<number>-<sha>
+          number=$(printf '%s' "$HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')
+          if [ -n "$number" ]; then
+            pr_head=$(gh api "repos/$REPO/pulls/$number" --jq .head.sha)
+            passed=$(gh api "repos/$REPO/commits/$pr_head/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.name == "Mutants on the diff" and .conclusion == "success")] | length')
+            echo "pull request $number, head $pr_head: Mutants on the diff passed $passed time(s)"
+            if [ "$passed" -ge 1 ] && git cat-file -e "$pr_head^{commit}" 2>/dev/null; then
+              # The folders the pull request changes in src/ (a file at the
+              # top of src/ is the whole of src/, which is the cautious reading)
+              mapfile -t dirs < <(git diff --name-only "$QUEUE_BASE...$pr_head" -- src/ | while read -r f; do
+                d=$(dirname "$f"); [ "$d" = src ] && echo src/ || echo "$d/"; done | sort -u)
+              run=false
+              for d in "${dirs[@]}"; do
+                if [ -n "$(git diff --name-only "$pr_head" "$QUEUE_HEAD" -- "$d")" ]; then
+                  echo "$d changed between the pull request's head and the queue's commit"
+                  run=true
+                fi
+              done
+            fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+          echo "Mutants in the queue: run=$run" >>"$GITHUB_STEP_SUMMARY"
+
+  mutants-plan:
+    name: Mutants to try
+    needs: [changes, queue-mutants]
+    if: always() && needs.changes.result == 'success' && needs.changes.outputs.kind != 'pages' && (github.event_name == 'pull_request' || (github.event_name == 'merge_group' && needs.queue-mutants.outputs.run == 'true'))
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: stable
+
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: Count the mutants, and choose the shards
+        id: plan
+        # The merge commit's first parent, as in the changes job: origin/main
+        # holds the pull request once it has merged, and the diff is empty
+        run: |
+          count=$(MUTANTS_COUNT=1 scripts/mutants_on_diff.sh HEAD^1)
+          n=$(( (count + 19) / 20 ))
+          [ "$n" -ge 1 ] || n=1
+          [ "$n" -le 8 ] || n=8
+          echo "$count mutants on the diff: $n shard(s)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count=$count" >>"$GITHUB_OUTPUT"
+          echo "shards=$(seq -s, 0 $((n - 1)) | sed 's/.*/[&]/')" | tee -a "$GITHUB_OUTPUT"
+
+  mutants-shard:
+    name: Mutants, shard ${{ matrix.shard }}
+    needs: mutants-plan
+    # Without an if, the implicit success() reads every job up the chain, and
+    # queue-mutants (skipped on a pull request) skips the shards. The plan's own
+    # result is the question: skipped in the queue when the pull request's run stands.
+    # No mutant, no shard: the aggregate below passes a count of 0
+    if: ${{ !cancelled() && needs.mutants-plan.result == 'success' && needs.mutants-plan.outputs.count != '0' }}
+    timeout-minutes: 240
+    # cargo-mutants' released binary needs glibc 2.39, which 22.04 lacks
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutants-plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: stable
+
+      # No cache of compiled dependencies: cargo-mutants builds in a copy of
+      # the tree without target/, so one would never be read
+
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: Mutants on the diff, this shard
+        env:
+          MUTANTS_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: scripts/mutants_on_diff.sh HEAD^1
+
+      - name: Keep the mutants' logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mutants-diff-${{ matrix.shard }}
+          path: target/mutants-diff/
+          if-no-files-found: ignore
+
+  # One check of the old name for the pull request: green when every shard
+  # passed, red when one failed, was cancelled or never ran
+  mutants:
+    name: Mutants on the diff
+    needs: [changes, queue-mutants, mutants-plan, mutants-shard]
+    if: always() && needs.changes.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.kind != 'pages'
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every shard passed
+        env:
+          EVENT: ${{ github.event_name }}
+          QUEUE: ${{ needs.queue-mutants.result }}
+          QUEUE_RUN: ${{ needs.queue-mutants.outputs.run }}
+          PLAN: ${{ needs.mutants-plan.result }}
+          SHARDS: ${{ needs.mutants-shard.result }}
+          COUNT: ${{ needs.mutants-plan.outputs.count }}
+        run: |
+          # In the queue, a run the pull request's own head already passed
+          # (queue-mutants) is not run again
+          if [ "$EVENT" = merge_group ]; then
+            [ "$QUEUE" = success ] || { echo "queue-mutants: $QUEUE"; exit 1; }
+            if [ "$QUEUE_RUN" = false ]; then
+              echo "Mutants on the diff passed on the pull request's head, and the queue's commit changes none of its folders"
+              exit 0
+            fi
+          fi
+          echo "$COUNT mutants; plan: $PLAN; shards: $SHARDS"
+          # A change with no mutant (a workflow, a test-only file) has no shard to run
+          [ "$PLAN" = success ] || exit 1
+          [ "$COUNT" = 0 ] || [ "$SHARDS" = success ]
+
+  # The one check a ruleset requires (ADR-092, decision 1 c): it needs every
+  # other job and fails unless each ran and succeeded, or was skipped because
+  # the change holds pages alone. A job added to this workflow is required
+  # without the ruleset being edited, and a skipped job cannot read as a pass
+  # without the reason. The jobs of main's own run (update-docs, auto-release)
+  # are not needed: they run after the merge.
+  ci-passed:
+    name: CI passed
+    needs:
+      - changes
+      - test
+      - lint
+      - repo-checks
+      - msrv
+      - core-browser
+      - forge-wasm
+      - build
+      - vscode
+      - mcp-smoke
+      - coverage
+      - queue-mutants
+      - mutants
+    if: always()
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Each job succeeded, or the change holds pages alone
+        env:
+          EVENT: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          event = os.environ["EVENT"]
+          kind = needs["changes"]["outputs"].get("kind", "")
+          # These run for every change; the others only for code
+          always = ["changes", "build", "repo-checks", "vscode"]
+          code = ["test", "lint", "msrv", "core-browser", "forge-wasm", "mcp-smoke", "coverage"]
+          # Mutants on the diff runs on a pull request and in the queue
+          if event in ("pull_request", "merge_group"):
+              code.append("mutants")
+          if event == "merge_group":
+              code.append("queue-mutants")
+          want = always + (code if kind != "pages" else [])
+          bad = []
+          for job, need in needs.items():
+              result = need["result"]
+              if result in ("failure", "cancelled"):
+                  bad.append(f"{job}: {result}")
+              elif job in want and result != "success":
+                  bad.append(f"{job}: {result}, wanted success (the change holds {kind or 'nothing known'})")
+          for job in sorted(needs):
+              print(f"{job}: {needs[job]['result']}")
+          print(f"the change holds: {kind}")
+          if kind not in ("pages", "code"):
+              bad.append("the changes job gave no kind")
+          if bad:
+              print("CI did not pass:")
+              print("\n".join(f"  {line}" for line in bad))
+              sys.exit(1)
+          print("CI passed")
+          PY
+
   update-docs:
     name: Update Generated Docs
     timeout-minutes: 30
     needs: [test, lint, build, repo-checks]
     runs-on: ubuntu-22.04
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    # One run at a time, so two merges close together do not push over each other
+    # One run at a time, so two merges close together do not write the badge over each other
     concurrency:
       group: update-generated-docs
       cancel-in-progress: false
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -893,24 +1178,13 @@ jobs:
           message: "${{ env.FUNC_COUNT }}"
           color: blue
 
-      - name: Commit if changed
+      - name: The page on main is the page the catalog writes
+        # main's ruleset takes no push from a job (ADR-092's addendum), so the
+        # page is not committed: a pull request carries the page it changes,
+        # and functions_md_is_what_ci_writes fails one that does not
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/FUNCTIONS.md
-          if git diff --staged --quiet; then
-            echo "No changes to FUNCTIONS.md"
-          else
-            git commit -m "docs: auto-update FUNCTIONS.md [skip ci]"
-            # main can move while this job runs (a release tags it, the
-            # Homebrew formula is committed): put the commit on top and retry
-            for attempt in 1 2 3 4 5; do
-              if git push origin HEAD:main; then exit 0; fi
-              echo "main moved; rebasing (attempt $attempt)"
-              sleep $((attempt * 5))
-              git pull --rebase origin main || { git rebase --abort; exit 1; }
-            done
-            echo "Could not push FUNCTIONS.md after 5 attempts"
+          if ! git diff --exit-code docs/FUNCTIONS.md; then
+            echo "docs/FUNCTIONS.md differs from forge functions --json: a pull request carries the page it changes"
             exit 1
           fi
 

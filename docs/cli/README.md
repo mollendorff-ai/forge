@@ -6,14 +6,14 @@
 
 ```text
 Forge - Git-native financial modeling
-204 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
+205 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
 
 COMMANDS:
   calculate     - Execute formulas, update values
   edit          - Change values and formulas, comments kept
   validate      - Check model integrity
   audit         - Trace formula dependencies
-  functions     - List all 204 supported functions
+  functions     - List all 205 supported functions
   templates     - Blocks forge edit --insert adds: a game, a tournament
   schema        - Display JSON schema for model validation
   examples      - Show runnable YAML examples
@@ -29,6 +29,7 @@ COMMANDS:
   sensitivity   - One/two-variable data tables
   goal-seek     - Find input for target output
   break-even    - Find zero-crossing point
+  elasticity    - Rank inputs by % moved in an output per 1%
   variance      - Budget vs actual analysis
   compare       - Multi-scenario comparison
   report        - Scalars side by side, from a calculated file
@@ -60,7 +61,7 @@ Usage: forge <COMMAND>
 Commands:
   calculate      Calculate all formulas in a YAML file
   edit           Change a model's text: values, formulas, names added, deleted and renamed, inputs made uncertain, a game's strategies and players, comments kept
-  audit          Show audit trail for a specific variable
+  audit          Show audit trail for a specific variable, and the inputs with no source
   validate       Check that every result is stored and up to date
   export         Export a model to an Excel .xlsx workbook
   import         Import an Excel .xlsx workbook as a Forge model
@@ -71,6 +72,7 @@ Commands:
   sensitivity    Run sensitivity analysis on model variables
   goal-seek      Find input value to achieve target output
   break-even     Find break-even point (where output = 0)
+  elasticity     Rank the inputs by how much 1% of each moves an output
   simulate       Run Monte Carlo simulation
   scenarios      Run scenario analysis with probability weights
   decision-tree  Analyze decision trees with backward induction
@@ -178,7 +180,7 @@ Options:
           Scenario name to apply (uses variable overrides from 'scenarios' section)
 
       --plan
-          Calculate an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge simulate` does for its value at plan. Never writes the file
+          Calculate an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge simulate` does for its value at plan. Never writes the file
 
       --studio-link
           For a write-up (.md): add a link that opens each model it names in Forge Studio, the model carried after the # (ADR-080); kept up to date from then on
@@ -353,7 +355,7 @@ Options:
 ## audit
 
 ```text
-Show audit trail for a specific variable
+Show audit trail for a specific variable, and the inputs with no source
 
 Usage: forge audit [OPTIONS] <FILE> <VARIABLE>
 
@@ -362,7 +364,7 @@ Arguments:
   <VARIABLE>  Variable name to audit
 
 Options:
-      --plan  Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+      --plan  Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
   -h, --help  Print help
 ```
 
@@ -585,7 +587,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -781,7 +783,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -806,7 +808,8 @@ A name can be written without its group (price for assumptions.price)
 when only one scalar has it.
 
 OPTIONS:
-  --min, --max: Override automatic bounds for the search
+  --min, --max: Bounds the search keeps to (without them it starts near the
+  input and widens up to 1,000 times until the output crosses the target)
   --tolerance: How close the output must get to the target (default: 0.0001)
 
 Usage: forge goal-seek [OPTIONS] --target <TARGET> --value <VALUE> --vary <VARY> <FILE>
@@ -840,7 +843,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -889,7 +892,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -976,6 +979,8 @@ The versions are model formats (_forge_version), not Forge versions:
 
 EXAMPLES:
   forge schema                # List available versions
+  forge schema --summary      # Each section and its keys, about 2 KB
+  forge schema --summary games  # A section's keys and theirs: a game's forms
   forge schema v5.1           # Show the v5.1.0 schema
   forge schema v5.1 > s.json  # Pipe to file for IDE use
 
@@ -989,8 +994,8 @@ Options:
   -l, --list
           List available schema versions
 
-      --summary
-          Print each section of the format, its keys and one line on it (about 2 KB, not the whole schema)
+      --summary [<SECTION>]
+          Print each section of the format, its keys and one line on it (about 2 KB, not the whole schema); with a section (--summary games), that section's keys and theirs, each described
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1116,6 +1121,8 @@ DISTRIBUTIONS:
   MC.Uniform(min, max)          - Equal probability in range
   MC.PERT(min, mode, max)       - Smooth project estimates
   MC.Lognormal(mean, stdev)     - Non-negative values (prices, revenue)
+  MC.Exponential(mean)          - Waits and times between events (mean, not
+                                  R's rate: rexp(n, 0.1) is MC.Exponential(10))
   MC.Discrete({0, 0.3}, {0.9, 0.1}) - A few outcomes, each with its probability
 
 YAML CONFIGURATION:
@@ -1279,7 +1286,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1327,7 +1334,9 @@ OUTPUT:
   - Decision policy (what to do at each decision node)
   - Risk profile (best/worst case)
   - With --vary node.branch: the probability at which each choice changes
-    (the node's other branches share what is left)
+    (the node's other branches share what is left), what the decision is
+    worth there and what each choice is worth a step either side; two
+    choices worth the same over a range are one switch, with both ends
 
 EXAMPLES:
   forge decision-tree model.yaml              # Analyze tree
@@ -1371,7 +1380,10 @@ OPTION TYPES:
   expand   - Scale up if successful
   contract - Scale down if weak
   abandon  - Exit and recover salvage value
-  switch   - Change inputs/outputs
+
+switch and compound are refused: they need inputs a real option does not
+take yet (what is switched to; each stage's cost and date). Write such a
+choice as a decision tree.
 
 YAML CONFIGURATION:
   real_options:
@@ -1474,7 +1486,7 @@ Options:
           Show verbose output
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1550,7 +1562,7 @@ Options:
           Output file (.yaml or .json)
 
       --plan
-          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's likeliest value), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+          Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
 
   -h, --help
           Print help (see a summary with '-h')
@@ -1571,7 +1583,7 @@ YAML CONFIGURATION:
     seed: 12345
     data: [0.05, -0.02, 0.08, 0.03, -0.05, 0.12]
     statistic: mean  # or median, std, var, min, max, percentile
-    # percentile_value: 90  # with statistic: percentile
+    # percentile_value: 90  # with statistic: percentile, interpolated as PERCENTILE()
     method: bca      # the interval: percentile (default), basic or bca
 
 OUTPUT:
@@ -1698,10 +1710,11 @@ CONFIGURATION:
     }
   }
 
-AVAILABLE TOOLS (24):
+AVAILABLE TOOLS (25):
   Core:      forge_validate, forge_calculate, forge_edit, forge_audit, forge_export,
              forge_import
-  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare
+  Analysis:  forge_sensitivity, forge_goal_seek, forge_break_even, forge_variance, forge_compare,
+             forge_elasticity
   Engines:   forge_simulate, forge_scenarios, forge_decision_tree, forge_real_options,
              forge_tornado, forge_bootstrap, forge_bayesian, forge_game,
              forge_insights
@@ -1753,8 +1766,10 @@ Additional endpoints:
 Security:
   The API reads and writes the files that requests name, as your user.
   By default it listens on 127.0.0.1, rejects requests whose Host header
-  is not this machine, and does not allow browser requests from other
-  websites (no CORS). To listen on another address, set a token; requests
+  is not this machine, and refuses with 403 a request that a browser
+  sends from a page of another origin than its own (another site or
+  port, or a file opened in the browser) unless --cors-origin lists that
+  origin. To listen on another address, set a token; requests
   to /api/v1/* must then send 'Authorization: Bearer <token>'.
   --root DIR refuses any path outside DIR, as for forge mcp.
 
@@ -1791,7 +1806,7 @@ Options:
           [env: FORGE_API_TOKEN]
 
       --cors-origin <ORIGIN>
-          Browser origin allowed to call the API, e.g. <http://localhost:3000> (repeatable; none by default)
+          Browser origin allowed to call the API, e.g. <http://localhost:3000> (repeatable; none by default). A page of any other origin than the server's own, a file opened in the browser included, gets 403
 
       --root <DIR>
           Folder every file path must stay inside (none by default)

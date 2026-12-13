@@ -49,7 +49,7 @@ The calculation order is found with stacks of its own, not recursion (`src/core/
 | `forge bootstrap` | at least one draw, no ceiling | `BootstrapConfig::validate` in `src/bootstrap/config.rs` | it resamples the data, not the model: 100,000,000 draws of `examples/bootstrap.yaml` took 10.5 s |
 | `forge real-options` | a binomial tree of 1 to 65,535 steps (a `u16`) | `src/real_options/config.rs` | the square of the steps: on `examples/real-options.yaml`, 1,000 steps 0.14 s, 4,000 2.0 s, 16,000 40 s; 65,535 had not ended after 2 minutes. `monte_carlo_iterations` is checked but not used: the Monte Carlo method is a tree of 200 steps (`src/real_options/engine.rs`) |
 | `forge tornado` | `steps` at least 2, checked but not used: each input is calculated at its low and its high | `src/tornado/config.rs` | two calculations an input |
-| `forge decision-tree` | no limit on nodes; `--vary` sweeps 1,000 steps (`STEPS` in `src/decision_trees/vary.rs`) | | each node is walked by recursion (`src/decision_trees/engine.rs`, the cycle check in `src/decision_trees/config.rs`): a chain of 100,000 nodes overflows the command line's stack, and a chain of 5,000 (660 KB of YAML) the servers' smaller threads, which ends the process (see [What ends a request](#what-ends-a-request)) |
+| `forge decision-tree` | no limit on nodes; `--vary` sweeps 1,000 steps (`STEPS` in `src/decision_trees/vary.rs`) | | the walks (rollback, optimal path, outcomes, the cycle check) are loops with a stack of their own, not recursion (`src/decision_trees/engine.rs`, `src/decision_trees/config.rs`): a chain of 100,000 nodes is walked on a thread of 2 MiB. The optimal path indents each chance node's branches under it, so its text grows with the square of a chain of chance nodes (1.0 MB at 500 nested, 4.1 MB at 1,000, 16.1 MB at 2,000), and chance nodes nested more than 1,000 deep (`MOST_CHANCE_LEVELS`) are refused with `Chance nodes are nested more than 1000 deep on the optimal path` |
 | `forge bayesian` | no limit on nodes | | each node's query runs variable elimination over the whole network again (`src/bayesian/inference.rs`): a chain of 300 nodes took 0.3 s, of 1,000 7.2 s, of 2,000 43 s, nearly the cube of the nodes |
 | `forge game` | a game of at most 10,000 cells; mixed equilibria are sought only in a game of two players with at most 10 strategies each, else `mixed_searched` is false; dynamics of 1 to 100,000 generations; a tournament of 1 to 100,000 rounds, a continuation of at most 0.9999 | `MOST_CELLS` in `src/games/model.rs`, `MOST_STRATEGIES_FOR_MIXED` in `src/games/mixed.rs`, `MOST_GENERATIONS` in `src/games/dynamics.rs`, `MOST_ROUNDS` and `MOST_CONTINUATION` in `src/games/tournament.rs` | small: every example with a game calculates in under 8 ms |
 
@@ -59,21 +59,21 @@ The calculation order is found with stacks of its own, not recursion (`src/core/
 | --- | --- | --- | --- |
 | The command line | none of its own | none | the main thread, with the system's stack (usually 8 MiB on Linux) |
 | `forge mcp` | a message (one line on stdio) over 16 MiB is dropped and the connection stays open, so that request gets no answer (rmcp 3.12's `DEFAULT_MAX_LINE_LENGTH`) | none: a tool runs to its end once begun | the runtime's worker threads, as many as the cores, each with a 2 MiB stack (`src/mcp/mod.rs`) |
-| `forge serve` | a body over 2 MB is refused with `413` and the plain text `Failed to buffer the request body: length limit exceeded`, not the JSON envelope (axum's default limit, on every route) | none: a request whose client has gone still runs to its end | the tool routes on blocking threads (`off_thread` in `src/api/tools.rs`); validate, calculate, audit, export and import on the runtime's worker threads (`src/api/handlers.rs`), so as many slow calculations as the machine has cores hold up every other request: with four running, `/health` answered after 4.85 s |
+| `forge serve` | a body over 2 MB is refused with `413` and the JSON envelope, `success: false` and its `error` (axum's default limit, on every route; `too_large` in `src/api/server.rs` answers it) | none: a request whose client has gone still runs to its end | blocking threads: the tool routes (`off_thread` in `src/api/tools.rs`) and validate, calculate, audit, export and import (`off_response`, the same file), so a slow calculation holds none of the runtime's worker threads and `/health` answers while it runs (a test on a runtime of one thread, with a model of 250,000 rows) |
 | Forge Studio | a link carries at most 2,000,000 bytes of model text, stopped while it is unpacked (`MOST` in `studio/link.js`); a write-up's Studio link the same (`MOST` in `src/receipts/studio.rs`), and the links in this repository (`validation/repo/src/studio_links.rs`) | none: a long simulation runs in the worker, so the page does not freeze, and the next call waits for it | one worker, one call at a time (`studio/worker.js`) |
 
 ### What ends a request
 
 A bug that panics ends the one request that met it, and the server goes on: `forge serve` answers `500`, `forge mcp` a JSON-RPC `internal_error` (ADR-089, `panic = "unwind"` in the release profile of `Cargo.toml`). A command exits. In the browser the module is built with `panic = "abort"`, so a panic stops the call and the worker answers `Forge stopped:` with its message (`studio/worker.js`).
 
-Two failures are not panics and end the whole process, whichever way in: running out of memory, and a stack that overflows. The second is reached by a decision tree whose nodes chain deep enough (above): over MCP and REST a model of 660 KB ended the server, `thread 'tokio-rt-worker' has overflowed its stack`. Filed as E-DEEP-TREE-STACK.
+Two failures are not panics and end the whole process, whichever way in: running out of memory, and a stack that overflows. No input is known to reach the second: a formula is refused past 128 levels, YAML past its recursion limit, and a decision tree's and a Bayesian network's walks keep a stack of their own, so a chain of 100,000 nodes is walked on a thread of 2 MiB (a test each).
 
 ## Limits on what Forge ships
 
 | Limit | Where it is checked | On `main` at 011be25 |
 | --- | --- | --- |
 | Studio's WebAssembly module at most 3,000,000 bytes gzipped, usable within 3 seconds on 10 Mbps (ADR-070) | the forge-wasm job of `.github/workflows/ci.yml` | 2,319,604 bytes gzipped (7,106,390 unpacked) |
-| `tools/list` of `forge mcp` under 28,000 bytes, so a client that loads every tool into its context pays little; a new field or a longer description is paid for by shorter text elsewhere | `the_tool_list_stays_short` in `src/mcp/server.rs` | 24 tools; the line `forge mcp` wrote was 27,893 bytes |
+| `tools/list` of `forge mcp` under 28,000 bytes, so a client that loads every tool into its context pays little; a new field or a longer description is paid for by shorter text elsewhere | `the_tool_list_stays_short` in `src/mcp/server.rs` | 25 tools; the line `forge mcp` wrote was 28,024 bytes, the tools alone under 28,000 |
 | The skill's body under 500 lines and 20,000 characters, the Agent Skills specification's advice | `MOST_LINES`, `MOST_CHARACTERS` in `validation/repo/src/skill.rs` | 201 lines and 13,797 characters, front matter included |
 
 ## Measured times
@@ -150,8 +150,6 @@ Found while writing this page (2026-12-06), each filed for the lane that owns it
 
 | Gap | Filed |
 | --- | --- |
-| A decision tree of 5,000 chained nodes ends `forge serve` and `forge mcp` with a stack overflow, and one of 100,000 the command line: the engine walks the tree, and a Bayesian network's order, by recursion | E-DEEP-TREE-STACK in the engine backlog |
 | A Bayesian network's inference takes nearly the cube of its nodes: 43 s for a chain of 2,000 | E-BAYESIAN-COST in the engine backlog |
 | `forge import` takes the square of a workbook's rows: 30 s for 100,000 | E-IMPORT-QUADRATIC in the engine backlog |
 | A tornado's `steps` and real options' `monte_carlo_iterations` are checked and then not used | E-UNUSED-ANALYSIS-KEYS in the engine backlog |
-| `forge serve` runs its five own endpoints on the runtime's worker threads, so slow calculations hold up `/health` and every other request; a body over 2 MB is answered in plain text, not the envelope | F-SERVE-SLOW-ENDPOINTS in the features backlog |

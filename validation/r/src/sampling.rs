@@ -532,8 +532,8 @@ mod tests {
                 "Input x needs a list of numbers values",
             ),
             (
-                "{name: x, distribution: exponential}",
-                "Input x: Forge has no exponential distribution",
+                "{name: x, distribution: weibull}",
+                "Input x: Forge has no weibull distribution",
             ),
         ];
         for (text, message) in cases {

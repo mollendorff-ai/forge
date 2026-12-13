@@ -86,7 +86,7 @@ shop:
     formula: "=MC.PERT(40, 55, 70)"
 ```
 
-- `MC.PERT(40, 55, 70)` is a distribution: the lowest, the likeliest and the highest value, with most draws near the likeliest. `MC.Triangular(28, 32, 38)` is a triangle with the same three. [Distributions](../FEATURES.md#distributions) lists the others: `MC.Normal`, `MC.Uniform`, `MC.Lognormal` and more.
+- `MC.PERT(40, 55, 70)` is a distribution: the lowest, the likeliest and the highest value, with most draws near the likeliest. `MC.Triangular(28, 32, 38)` is a triangle with the same three. [Distributions](../FEATURES.md#distributions) lists the others: `MC.Normal`, `MC.Uniform`, `MC.Lognormal`, `MC.Exponential` (the mean, not R's rate) and more.
 - `value: 55` is the **plan**, the input as it was. `forge simulate` calculates the model once at the plan, beside the thousands of draws.
 
 ## What to ask
@@ -164,6 +164,8 @@ monte_carlo:
 - `thresholds`: the chance of each, here of making money at all and of making 20,000.
 - `expected_shortfall: [5]`: the average of the worst 5% of years.
 - `months.profit` with `"< 0"`: each month's chance of a loss.
+
+A threshold can be added without opening the file: `forge edit bagel.yaml --threshold "year.profit<-10000"` puts `"< -10000"` at the end of `year.profit`'s list, and refuses one the simulation asks already. [Studio](studio.md#how-likely) asks the same question with a form.
 
 `forge calculate` cannot draw from a distribution, and says so:
 

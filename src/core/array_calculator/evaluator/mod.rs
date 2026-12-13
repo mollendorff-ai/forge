@@ -9,6 +9,7 @@ mod aggregation;
 mod criterion;
 mod dates;
 pub(crate) mod day_count;
+mod each_item;
 mod financial;
 mod logical;
 mod lookup;
@@ -16,6 +17,7 @@ mod math;
 pub(crate) use criterion::Criterion;
 mod normal;
 pub(crate) use normal::standard_cdf;
+mod range;
 mod regression;
 mod schedule;
 mod scope;
@@ -23,6 +25,7 @@ mod serial;
 mod statistical;
 pub(crate) mod text;
 mod trig;
+mod typed;
 mod values;
 pub(crate) mod wildcard;
 pub use scope::{evaluate_without_row, Aliases};
@@ -75,6 +78,9 @@ pub struct EvalContext {
     /// while one is, the row is hidden (see [`EvalContext::row`])
     pub whole_args: std::cell::RefCell<Vec<usize>>,
     pub hidden_row: std::cell::Cell<usize>,
+    /// The arguments already evaluated, by the address of their node, that
+    /// the function of one value being called reads (`each_item.rs`)
+    pub given: std::cell::RefCell<Vec<(usize, Result<Value, EvalError>)>>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
     /// may use, with the full name each stands for. A name in `scalars`
     /// comes first, so a column or a LAMBDA parameter laid over the context
@@ -87,6 +93,11 @@ pub struct EvalContext {
     pub formula_table: Option<String>,
     /// The column number of the row formula being evaluated
     pub formula_column: Option<usize>,
+    /// The `LET` and `LAMBDA` names bound to a typed value (`typed.rs`)
+    pub typed_names: typed::TypedNames,
+    /// The full names (`summary.total`, `t.margin`) of the scalars and the
+    /// columns whose value a formula gives: what ISFORMULA answers from
+    pub formula_names: std::rc::Rc<std::collections::HashSet<String>>,
 }
 
 impl EvalContext {
@@ -103,10 +114,13 @@ impl EvalContext {
             growing_table: None,
             whole_args: std::cell::RefCell::new(Vec::new()),
             hidden_row: std::cell::Cell::new(0),
+            given: std::cell::RefCell::new(Vec::new()),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
             formula_table: None,
             formula_column: None,
+            typed_names: typed::TypedNames::default(),
+            formula_names: std::rc::Rc::default(),
         }
     }
 
@@ -237,6 +251,9 @@ pub fn wrapped_in_parentheses(body: &str) -> bool {
 /// Returns `EvalError` if the expression cannot be evaluated (e.g., unknown
 /// function, type mismatch, or division by zero).
 pub fn evaluate(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
+    if let Some(given) = each_item::given(expr, ctx) {
+        return given;
+    }
     // An argument read as a whole column: evaluated with the row hidden
     if ctx.hidden_row.get() == 0 && !ctx.whole_args.borrow().is_empty() {
         let address = std::ptr::from_ref(expr) as usize;
@@ -310,15 +327,8 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
             }
         },
 
-        Expr::FunctionCall { name, args } => match evaluate_call(name, args, ctx)? {
-            Value::Number(n) if n.is_infinite() => {
-                Err(EvalError::new(format!("#NUM!: {name} result is too large")))
-            },
-            // Excel never returns NaN; it returns #NUM! when a function has no result
-            Value::Number(n) if n.is_nan() => Err(EvalError::new(format!(
-                "#NUM!: {name} has no result for these arguments"
-            ))),
-            value => Ok(value),
+        Expr::FunctionCall { name, args } => {
+            each_item::finite(name, evaluate_call(name, args, ctx)?)
         },
 
         Expr::CallResult { callable, args } => {
@@ -340,7 +350,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     let mut new_ctx = ctx.clone();
                     for (param, arg_expr) in params.iter().zip(args.iter()) {
                         let value = evaluate(arg_expr, ctx)?;
-                        new_ctx.scalars.insert(param.clone(), value);
+                        new_ctx.bind(param.clone(), value, typed::is_typed(arg_expr, ctx));
                     }
 
                     // Evaluate the body with the new context
@@ -514,65 +524,80 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
     }
 }
 
-/// Evaluate a function call - dispatches to category-specific modules
+/// Evaluate a function call: a function of one value on each item of an
+/// array it is given (`each_item.rs`)
 fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     let upper_name = name.to_uppercase();
+    if each_item::of_one_value(&upper_name) {
+        return each_item::each_item(&upper_name, args, ctx, || {
+            dispatch(name, &upper_name, args, ctx)
+        });
+    }
+    dispatch(name, &upper_name, args, ctx)
+}
 
+/// Evaluate a function call - dispatches to category-specific modules
+fn dispatch(
+    name: &str,
+    upper_name: &str,
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<Value, EvalError> {
     // ═══════════════════════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════════════════════
-    if let Some(result) = math::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = math::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = aggregation::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = aggregation::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = logical::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = logical::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = text::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = text::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = dates::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = dates::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = lookup::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = lookup::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = financial::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = financial::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = normal::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = normal::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = schedule::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = schedule::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = regression::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = regression::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = statistical::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = statistical::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
-    if let Some(result) = trig::try_evaluate(&upper_name, args, ctx)? {
+    if let Some(result) = trig::try_evaluate(upper_name, args, ctx)? {
         return Ok(result);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════════════════════
     {
-        if let Some(result) = conditional::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = conditional::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = array::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = array::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = info::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = info::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = forge::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = forge::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
-        if let Some(result) = advanced::try_evaluate(&upper_name, args, ctx)? {
+        if let Some(result) = advanced::try_evaluate(upper_name, args, ctx)? {
             return Ok(result);
         }
     }
@@ -660,15 +685,35 @@ pub(crate) fn collect_numbers_and_dates(
     args: &[Expr],
     ctx: &EvalContext,
 ) -> Result<(Vec<f64>, bool), EvalError> {
+    collect(args, ctx, false)
+}
+
+/// The numbers of a value list (`SUM`, `AVERAGE`, `MAX`, `STDEV`), as
+/// `collect_numbers_and_dates` reads them, and a logical value or numeric
+/// text typed into the list too, as Excel counts it (`typed.rs`).
+pub(crate) fn collect_value_list(
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<(Vec<f64>, bool), EvalError> {
+    collect(args, ctx, true)
+}
+
+fn collect(
+    args: &[Expr],
+    ctx: &EvalContext,
+    value_list: bool,
+) -> Result<(Vec<f64>, bool), EvalError> {
     let mut values = Vec::new();
     let (mut dates, mut plain) = (false, false);
 
     for arg in args {
         let val = evaluate(arg, ctx)?;
         match val {
+            // Only the numbers and dates of a range or an array: its logical
+            // values and text are left out, as in Excel (`range.rs`)
             Value::Array(arr) => {
                 for v in arr.iter() {
-                    if let Some(n) = v.as_number() {
+                    if let Some(n) = range::range_number(v) {
                         values.push(n);
                         if is_a_date(v) {
                             dates = true;
@@ -692,7 +737,23 @@ pub(crate) fn collect_numbers_and_dates(
                     } else {
                         plain = true;
                     }
+                } else if value_list && typed::is_typed(arg, ctx) {
+                    // Text typed into the list is its number, SUM(1, "5"),
+                    // and #VALUE! when it is none (the SUM, AVERAGE, MAX,
+                    // MIN, PRODUCT, MEDIAN and STDEV pages): SUM("a", 1)
+                    let n = typed::typed_number(&val).ok_or_else(|| {
+                        EvalError::new(format!(
+                            "#VALUE!: \"{text}\" typed into the list is not a number"
+                        ))
+                    })?;
+                    values.push(n);
+                    plain = true;
                 }
+            },
+            // TRUE typed into the list is 1 (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
+            Value::Boolean(_) if value_list && typed::is_typed(arg, ctx) => {
+                values.extend(typed::typed_number(&val));
+                plain = true;
             },
             _ => {},
         }
@@ -1083,14 +1144,9 @@ mod tests {
     #[test]
     fn test_array_in_scalar_argument_is_error() {
         let ctx = array_ctx();
-        for formula in ["PMT(p.a, 10, 1000)", "ROUND(1.5, p.a)", "TEXT(p.a, \"0\")"] {
-            let err = eval(formula, &ctx).unwrap_err();
-            assert!(
-                err.message.contains("single value"),
-                "{formula}: {}",
-                err.message
-            );
-        }
+        // ROUND and TEXT, functions of one value, take each item (each_item.rs)
+        let err = eval("PMT(p.a, 10, 1000)", &ctx).unwrap_err();
+        assert!(err.message.contains("single value"), "{}", err.message);
         let err = eval("IFS(p.a > 1, 1, TRUE(), 2)", &ctx).unwrap_err();
         assert!(err.message.contains("single value"), "{}", err.message);
     }
@@ -1129,8 +1185,13 @@ mod tests {
             assert!((h::number("SUM(\"2026-01-31\", 1)") - 46054.0).abs() < 1e-12);
             assert!((h::number("AVERAGE(\"2026-01-31\", \"2026-02-02\")") - 46054.0).abs() < 1e-12);
             assert!((h::number("COUNT(\"2026-01-31\", 1, \"x\")") - 2.0).abs() < 1e-12);
-            // Text that is not a date is still not a number here
-            assert!((h::number("SUM(\"x\", 1)") - 1.0).abs() < 1e-12);
+            // Text that is not a date is no number: #VALUE! (E-TYPED-TEXT-NOT-A-NUMBER)
+            let err = h::eval(
+                "SUM(\"x\", 1)",
+                &crate::core::array_calculator::evaluator::EvalContext::new(),
+            )
+            .unwrap_err();
+            assert!(err.message.contains("#VALUE!"), "{}", err.message);
         }
     }
 

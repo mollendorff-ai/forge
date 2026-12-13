@@ -5,8 +5,12 @@
 use serde::{Deserialize, Serialize};
 
 /// Type of real option
+///
+/// `switch` and `compound` are refused when read: neither has the inputs a
+/// valuation needs (roadmap F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS), and the
+/// values printed for them before were no reading of the file's inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase", try_from = "String")]
 pub enum OptionType {
     /// Wait before investing
     Defer,
@@ -16,10 +20,36 @@ pub enum OptionType {
     Contract,
     /// Exit and recover salvage
     Abandon,
-    /// Change inputs/outputs
-    Switch,
-    /// Option on an option
-    Compound,
+}
+
+/// Why `type: switch` is refused.
+pub const SWITCH_REFUSED: &str = "type: switch is not valued: it needs what the project \
+switches to (its value, volatility and correlation) and the cost of switching each way, \
+which a real option has no input for, and a value without them would be wrong. \
+Write the choice as a decision tree (decision_tree:), or value an expand and a contract apart";
+
+/// Why `type: compound` is refused.
+pub const COMPOUND_REFUSED: &str = "type: compound is not valued: it needs each stage's \
+cost and date (a pilot at one cost and date that opens the full project at another), \
+which a real option has no input for, and a value without them would be wrong. \
+Write the stages as a decision tree (decision_tree:), or value a defer and an expand apart";
+
+impl TryFrom<String> for OptionType {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, String> {
+        match name.as_str() {
+            "defer" => Ok(Self::Defer),
+            "expand" => Ok(Self::Expand),
+            "contract" => Ok(Self::Contract),
+            "abandon" => Ok(Self::Abandon),
+            "switch" => Err(SWITCH_REFUSED.to_string()),
+            "compound" => Err(COMPOUND_REFUSED.to_string()),
+            _ => Err(format!(
+                "unknown option type `{name}`: expected defer, expand, contract or abandon"
+            )),
+        }
+    }
 }
 
 /// Valuation method
@@ -217,7 +247,7 @@ pub struct RealOptionsConfig {
     /// Random seed for reproducibility
     pub seed: Option<u64>,
     /// NPV of investing now without any flexibility. Needed to value options that
-    /// are held on top of the project (expand, abandon, contract, switch, compound).
+    /// are held on top of the project (expand, abandon, contract).
     #[serde(default)]
     pub traditional_npv: Option<f64>,
 }
@@ -303,6 +333,19 @@ impl RealOptionsConfig {
 // Financial math: exact float comparison validated against Excel/Gnumeric/R
 mod config_tests {
     use super::*;
+
+    /// Each kind a real option can be is read by its name
+    #[test]
+    fn the_four_kinds_are_read_by_name() {
+        for (name, kind) in [
+            ("defer", OptionType::Defer),
+            ("expand", OptionType::Expand),
+            ("contract", OptionType::Contract),
+            ("abandon", OptionType::Abandon),
+        ] {
+            assert_eq!(OptionType::try_from(name.to_string()), Ok(kind));
+        }
+    }
 
     #[test]
     fn a_tree_has_at_most_65535_steps() {

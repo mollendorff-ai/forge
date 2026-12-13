@@ -8,26 +8,70 @@ use num_traits::ToPrimitive;
 
 /// Evaluate INDEX function
 /// INDEX(array, `row_num`, [`col_num`])
-/// Returns the value at a given position in an array
+/// Returns the value at a given position in an array. Forge has no
+/// two-dimensional values (ADR-064): a row constant (`{1,2,3}`) is one row,
+/// indexed by `col_num` when it is given and by the one number when it is
+/// not, as Microsoft's INDEX page says for an array of one row; anything
+/// else is one column. A row or column past the array is #REF!, as in Excel
 pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("INDEX", args, 2, 3)?;
 
     // The whole array; one value is an array of one, as in Excel (`INDEX(5, 1)` is 5)
     let array = collect_values_as_vec(&args[0], ctx)?;
-    let row_num = number_or(&args[1], ctx, 1.0)?;
+    let row_num = from_one("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
+    let col_num = match args.get(2) {
+        Some(arg) => Some(from_one("col_num", number_or(arg, ctx, f64::NAN)?)?),
+        None => None,
+    };
+    let a_row = matches!(&args[0], Expr::Array { column: false, .. });
 
-    // INDEX is 1-based, row_num must be >= 1, cut to a whole number
-    if row_num.trunc() < 1.0 {
+    let (what, position) = match col_num {
+        Some(col) if a_row => {
+            if row_num.trunc() > 1.0 {
+                return Err(EvalError::new(format!(
+                    "#REF!: INDEX row {row_num} is past the array, which is one row"
+                )));
+            }
+            ("column", col)
+        },
+        Some(col) if col.trunc() > 1.0 => {
+            return Err(EvalError::new(format!(
+                "#REF!: INDEX column {col} is past the array, which Forge reads as one \
+                 column: Forge has no two-dimensional values, and only a row constant \
+                 written in the call, such as {{1,2,3}}, is read as a row. To return a \
+                 value from another column, use INDEX(t.other, row)"
+            )));
+        },
+        _ => ("row", row_num),
+    };
+
+    position
+        .to_usize()
+        .and_then(|at| array.get(at - 1))
+        .cloned()
+        .ok_or_else(|| EvalError::new(format!("#REF!: INDEX {what} {position} out of bounds")))
+}
+
+/// A row or column number: 1-based, cut to a whole number as Excel cuts it.
+/// Text that is no number, or a negative number, is #VALUE! (Microsoft's
+/// INDEX page); 0, a whole row or column in Excel, is refused
+fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
+    if number.is_nan() {
         return Err(EvalError::new(format!(
-            "INDEX: row_num {row_num} must be >= 1"
+            "#VALUE!: INDEX: {name} must be a number"
         )));
     }
-
-    row_num
-        .to_usize()
-        .and_then(|row| array.get(row - 1))
-        .cloned()
-        .ok_or_else(|| EvalError::new(format!("INDEX row {row_num} out of bounds")))
+    if number.trunc() < 0.0 {
+        return Err(EvalError::new(format!(
+            "#VALUE!: INDEX: {name} {number} is negative"
+        )));
+    }
+    if number.trunc() < 1.0 {
+        return Err(EvalError::new(format!(
+            "INDEX: {name} {number} must be >= 1"
+        )));
+    }
+    Ok(number)
 }
 
 #[cfg(test)]
@@ -370,6 +414,104 @@ mod tests {
             h::error_in("INDEX(t.v, 1/0)", &ctx).contains(""),
             "INDEX(t.v, 1/0)"
         );
+    }
+
+    /// The column argument (E-INDEX-COLUMN-ARGUMENT). Microsoft's INDEX
+    /// page: a one-row array is indexed by its column number, and a row or
+    /// column past the array is #REF!; `LibreOffice` 26.2 and Gnumeric agree
+    /// (`INDEX({1,2,3}, 1, 3)` is 3 in both)
+    #[test]
+    fn the_column_argument_is_read() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[("v", h::numbers(&[1.0, 2.0, 3.0, 4.0, 5.0]))]);
+        // Forge gave 1: the third column of the row 1, 2, 3 is 3
+        h::is_exactly_in("INDEX({1,2,3}, 1, 3)", &ctx, 3.0);
+        // Forge gave 2: a one-row array has no row 2
+        h::fails_in("INDEX({1,2,3}, 2, 1)", &ctx, "#REF!");
+        // Forge gave 1: a one-column array has no column 2
+        h::fails_in("INDEX({1;2;3}, 1, 2)", &ctx, "#REF!");
+        // Forge gave 3: a table column is one column
+        h::fails_in("INDEX(t.v, 3, 2)", &ctx, "#REF!");
+    }
+
+    /// Column 1 of a column, cut to a whole number as the row is, is the
+    /// row's value; a row with no column number is indexed by the one
+    /// number, as Microsoft's page says for an array of one row
+    #[test]
+    fn column_one_and_a_row_without_a_column() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[("v", h::numbers(&[10.0, 20.0, 30.0]))]);
+        h::is_exactly_in("INDEX(t.v, 2, 1)", &ctx, 20.0);
+        h::is_exactly_in("INDEX(t.v, 2, 1.9)", &ctx, 20.0);
+        h::is_exactly_in("INDEX({1;2;3}, 3, 1)", &ctx, 3.0);
+        h::is_exactly_in("INDEX({10,20,30}, 2)", &ctx, 20.0);
+        h::is_exactly_in("INDEX({10,20,30}, 1, 2.5)", &ctx, 20.0);
+        h::is_exactly_in("INDEX({10,20,30}, 1.7, 1)", &ctx, 10.0);
+        h::fails_in("INDEX({10,20,30}, 1, 4)", &ctx, "#REF!");
+        h::fails_in("INDEX(5, 1, 2)", &ctx, "#REF!");
+        assert!(h::error_in("INDEX(t.v, 1, 0.5)", &ctx).contains("col_num 0.5 must be >= 1"));
+        assert!(h::error_in("INDEX({1,2}, 1, 0)", &ctx).contains("col_num 0 must be >= 1"));
+        assert!(h::error_in("INDEX({1,2}, 0, 1)", &ctx).contains("row_num 0 must be >= 1"));
+        h::fails_in(
+            "INDEX(t.v, -1)",
+            &ctx,
+            "#VALUE!: INDEX: row_num -1 is negative",
+        );
+        h::each_argument(
+            "INDEX",
+            &[
+                ("{1, 2}", None),
+                ("1", Some("#VALUE!: INDEX: row_num must be a number")),
+                ("2", Some("#VALUE!: INDEX: col_num must be a number")),
+            ],
+        );
+        // -0.5 is cut to 0, not negative
+        assert!(h::error_in("INDEX(t.v, -0.5)", &ctx).contains("row_num -0.5 must be >= 1"));
+        // A row that is not a constant written in the call is read as a
+        // column (E-ROW-AND-COLUMN-SHAPE), and the message says so
+        h::fails_in(
+            "INDEX({1,2,3} * 2, 1, 3)",
+            &ctx,
+            "only a row constant written in the call, such as {1,2,3}, is read as a row",
+        );
+    }
+
+    /// Blind cases (ADR-090): written by a fresh agent from the roadmap
+    /// item, ADR-064 and Excel's INDEX page alone, each with its source as
+    /// it gave it. "Microsoft" is Microsoft's INDEX page; "`LibreOffice`" a
+    /// figure `LibreOffice` gave the agent; "derived" worked by hand. Those it
+    /// marked unsure say so
+    #[test]
+    fn blind_cases() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[("v", h::numbers(&[1.0]))]);
+        let is = |formula: &str, value: f64| h::is_exactly_in(formula, &ctx, value);
+        let fails = |formula: &str, code: &str| h::fails_in(formula, &ctx, code);
+        is("INDEX({5},1,1)", 5.0); // Microsoft; LibreOffice 5
+        fails("INDEX({5},1,2)", "#REF!"); // Microsoft, past the last column; LibreOffice #REF!
+        fails("INDEX({5},2,1)", "#REF!"); // Microsoft, past the last row
+        is("INDEX({1,2,3},1,3)", 3.0); // Microsoft
+        is("INDEX({1,2,3},1,1)", 1.0); // derived
+        is("INDEX({1,2,3},1,2)", 2.0); // derived
+        fails("INDEX({1,2,3},1,4)", "#REF!"); // Microsoft, past the last column
+        fails("INDEX({1,2,3},2,1)", "#REF!"); // Microsoft, row 2 of one row
+        is("INDEX({1,2,3},1,2.9)", 2.0); // Excel cuts a fraction
+        is("INDEX({1;2;3},2.9,1)", 2.0); // LibreOffice 2; Excel cuts a fraction
+        fails("INDEX({1;2;3},1,3)", "#REF!"); // LibreOffice #REF!
+        fails("INDEX({1;2;3},1,2)", "#REF!"); // LibreOffice #REF!
+        is("INDEX({1;2;3},2,1)", 2.0); // LibreOffice 2
+        is("INDEX({1;2;3;4;5},3,1)", 3.0); // Microsoft; derived
+        fails("INDEX({1;2;3;4;5},3,2)", "#REF!"); // Microsoft
+        fails("INDEX({1,2,3},1,-1)", "#VALUE!"); // Microsoft, a negative column
+        fails("INDEX({1,2,3},1,1E+20)", "#REF!"); // derived; unsure: Excel may give #VALUE!
+        assert_eq!(h::text("INDEX({\"a\",\"b\",\"c\"},1,2)"), "b"); // derived
+        assert_eq!(
+            h::eval("INDEX({TRUE,FALSE,TRUE},1,2)", &ctx).ok(),
+            Some(Value::Boolean(false))
+        ); // derived
+        is("INDEX({1,2,3},1,TRUE)", 1.0); // unsure: Excel reads TRUE as 1
+        is("INDEX({1,2,3},1,\"2\")", 2.0); // unsure: Excel reads numeric text
+        is("INDEX({1,2,3},3)", 3.0); // Microsoft: one row, one number is the column
     }
 
     /// One value is an array of one value, as in Excel; an error in an

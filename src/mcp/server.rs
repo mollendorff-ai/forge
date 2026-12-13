@@ -14,6 +14,7 @@ use rmcp::service::{MaybeSendFuture, RequestContext};
 use rmcp::{tool_handler, ErrorData, RoleServer, ServerHandler};
 
 mod analysis_tools;
+mod elasticity_tool;
 mod model_tools;
 mod reference_tools;
 mod uncertainty_tools;
@@ -37,6 +38,7 @@ impl ForgeMcpServer {
         Self {
             tool_router: Self::model_tools()
                 + Self::analysis_tools()
+                + Self::elasticity_tool()
                 + Self::uncertainty_tools()
                 + Self::reference_tools(),
             root: None,
@@ -99,6 +101,7 @@ impl ForgeMcpServer {
             "forge_variance" => self.variance(args(a)?),
             "forge_compare" => self.compare(args(a)?),
             "forge_scenarios" => self.scenarios(args(a)?),
+            "forge_elasticity" => self.elasticity(args(a)?),
             "forge_tornado" => self.tornado(args(a)?),
             "forge_game" => self.game(args(a)?),
             "forge_insights" => self.insights(args(a)?),
@@ -149,7 +152,7 @@ pub fn stopped(what: &str, panic: Box<dyn std::any::Any + Send>) -> String {
 }
 
 /// What the server tells the agent it serves.
-const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Model every part of the question: an input given as a range or as chances is an MC. distribution for simulate, never its likely value; a rival who answers your move is a game; a choice, then chance, then another choice is a decision tree, and the chance at which the choice changes is decision-tree with vary. Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. Forge does the arithmetic; never calculate a result yourself and type it in. In an answer, write each number as a link to its result, [?](model.yaml#name), and let forge_calculate (markdown) fill it in. 24 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare. Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 204 Excel-compatible functions. All tools return structured JSON. A first model: read forge_examples name=reference (a short model for each kind of question, with the command that answers it) and forge_schema summary=true, then start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
+const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Model every part of the question: an input given as a range or as chances is an MC. distribution for simulate, never its likely value; a rival who answers your move is a game; a choice, then chance, then another choice is a decision tree, and the chance at which the choice changes is decision-tree with vary. Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. Forge does the arithmetic; never calculate a result yourself and type it in. In an answer, write each number as a link to its result, [?](model.yaml#name), and let forge_calculate (markdown) fill it in. 25 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare, elasticity (which input moves the output most per 1%). Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 205 Excel-compatible functions. All tools return structured JSON. A first model: read forge_examples name=reference (a short model for each kind of question, with the command that answers it) and forge_schema summary=true, then start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ForgeMcpServer {
@@ -344,7 +347,7 @@ scalars:
         let server = ForgeMcpServer::new();
         let tools = server.tool_router.list_all();
         let count = tools.len();
-        assert_eq!(count, 24, "Expected 24 tools, got {count}");
+        assert_eq!(count, 25, "Expected 25 tools, got {count}");
     }
 
     /// The list every client reads at the start of a session (T3-MCP-TOKENS):
@@ -409,6 +412,62 @@ scalars:
                 serde_json::json!({"excel_path": "nowhere.xlsx", "yaml_path": "nowhere.yaml"})
             )
             .is_err());
+    }
+
+    /// `forge_goal_seek` and `forge_break_even` answer the cases of the
+    /// audit lane as the commands do (the shared root finder): a root on
+    /// `min`, the plan price between a quadratic's roots, a root below 0 for
+    /// a positive input and a negative value. Figures by hand: the profit is
+    /// 5,000 - fixed (12.5 - 7.5, times 1,000 units); -50 p^2 + 1,300 p - 7,500
+    /// has its lower root at (1300 - sqrt(190000)) / 100 = 8.64110105645933
+    #[test]
+    fn the_seek_tools_find_roots_on_a_bound_between_roots_and_below_zero() {
+        let line = "_forge_version: \"5.1.0\"\na:\n  units: 1000\n  price: 12.5\n  vc: 7.5\n  fixed: 10000\nr:\n  profit: {formula: \"=a.units * (a.price - a.vc) - a.fixed\"}\n";
+        let quad = "_forge_version: \"5.1.0\"\na:\n  price: 10\nr:\n  demand: {formula: \"=1000 - 50 * a.price\"}\n  profit: {formula: \"=(a.price - 6) * r.demand - 1500\"}\n";
+        let server = ForgeMcpServer::new();
+        let solution = |tool: &str, args: serde_json::Value| {
+            let said = server.call(tool, args);
+            assert!(said.is_ok(), "{tool}: {said:?}");
+            let answer = json(&said.unwrap_or_default());
+            (
+                answer["solution"].as_f64().unwrap_or(f64::NAN),
+                answer["converged"].as_bool(),
+            )
+        };
+        let cases = [
+            (
+                "forge_break_even",
+                serde_json::json!({"content": line, "output": "r.profit", "vary": "a.fixed", "min": 5000, "max": 6000}),
+                5000.0,
+            ),
+            (
+                "forge_goal_seek",
+                serde_json::json!({"content": line, "target": "r.profit", "value": 1000, "vary": "a.fixed", "min": 4000, "max": 6000}),
+                4000.0,
+            ),
+            (
+                "forge_break_even",
+                serde_json::json!({"content": quad, "output": "r.profit", "vary": "a.price"}),
+                8.641_101_056_459_33,
+            ),
+            (
+                "forge_goal_seek",
+                serde_json::json!({"content": line, "target": "r.profit", "value": 6000, "vary": "a.fixed"}),
+                -1000.0,
+            ),
+            (
+                "forge_goal_seek",
+                serde_json::json!({"content": line, "target": "r.profit", "value": -500, "vary": "a.fixed"}),
+                5500.0,
+            ),
+        ];
+        for (tool, args, want) in cases {
+            let (got, converged) = solution(tool, args.clone());
+            assert!(
+                converged == Some(true) && (got - want).abs() < 1e-3,
+                "{tool} {args}: {got}, by hand {want}"
+            );
+        }
     }
 
     #[test]

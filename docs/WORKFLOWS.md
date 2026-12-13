@@ -15,7 +15,7 @@ flowchart LR
 
     subgraph forge [Forge, one binary]
         cli[Command line]
-        mcp[MCP server, 24 tools]
+        mcp[MCP server, 25 tools]
         rest[REST API]
         studio[Studio in the browser, WebAssembly]
     end
@@ -66,6 +66,7 @@ forge export budget.yaml budget.xlsx # for someone who lives in Excel
 ```
 
 Two things to know:
+
 - **The first `forge calculate`** of a file that has never been calculated, like the examples, adds a `value:` under every formula, so its first diff is all additions. From then on a diff shows only what moved.
 - **`forge calculate` keeps the file as it was** in `budget.yaml.bak`. Add `*.bak` to `.gitignore`, so it is never committed.
 
@@ -119,6 +120,7 @@ git commit -m "Month-end actuals"
 ```
 
 What makes Forge fit here:
+
 - **Exit codes:** `forge calculate` and `forge validate` exit with 1 when a formula fails, and name the formula and what depends on it. A failed `forge calculate` leaves the file as it was.
 - **A gate for stale files:** `forge validate` exits with 1 when the values stored in a file no longer match its formulas, as after an input was changed without recalculating, and when a formula has no stored value at all. Run in CI, it refuses a model whose stored results are out of date or missing. Up to 10.0.0-rc.34 a formula with no stored value passed it; `forge report --format json` lists such formulas under `uncalculated`, for a program that wants them (see [the guide's workflow](guide/pipeline.md)).
 - **Output for programs:** `forge report --format json` or `--format csv`, and `forge variance -o variance.yaml` with each line's budget, actual, variance and whether it is good news.
@@ -151,6 +153,7 @@ sequenceDiagram
 ```
 
 Why this is the point of Forge:
+
 - **The AI is good at reading and writing structure, and bad at arithmetic.** YAML is a format LLMs know well, so the agent writes the model, and Forge, which is checked against Excel, Gnumeric, LibreOffice and R, does the sums.
 - **Every run leaves a record:** the model as text, in git, with its results stored next to its formulas, so a number in a report can be traced to the formula and the input behind it.
 - **The same answers each time:** rerun a thousand scenarios and the numbers are Forge's every time, never a model's guess.
@@ -160,6 +163,7 @@ Why this is the point of Forge:
 Two checks stand between the AI and the reader. Forge checks the arithmetic. A person-checked file of four figures from the filing checks the AI's reading of it, and the run refuses to start until a person has marked the figures as checked.
 
 What the run does not show, plainly:
+
 - A person started it, by pasting a prompt into a chat, and checked those four figures once for the quarter. Nobody was needed after that, but it was not a scheduled job.
 - It is one quarter of one company, a small model of four inputs. It shows that the steps connect, not how they hold up over many documents.
 - The AI that wrote the model and the brief was Claude in a chat, not a service Sentinel calls. Sentinel can call one (through an API key), and that mode was tested but not used for this run.

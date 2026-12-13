@@ -10,6 +10,447 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.50'></a>
+## [10.0.0-rc.50] - 2026-12-11
+
+Wrong answers against Excel fixed, and valid inputs that were refused: a formula may start with `+` (`=+5` is 5); text that is no number typed into `SUM` and the other aggregates is `#VALUE!` (`=SUM("a", 1)` was 1); `AND`, `OR` and `XOR` over only empty cells and text are `#VALUE!`; `COUNTIF(range, "=")` counts only empty cells; `ISREF` and `ISFORMULA` answer for their argument; a name bound by `LET` is not read as the scalar of the same name; `COLUMNS`, `UNIQUE`, `FILTER` and `SORT` follow Excel on their arguments; `forge goal-seek` and `forge break-even` find a root at a bound, from the input's own value, or below 0; and `VARIANCE_STATUS` takes `"revenue"`. A model that relied on one of the old answers gives a different one from this release on. New: `MC.Exponential(mean)` and `forge elasticity`.
+
+### Added
+
+- **`MC.Exponential(mean)`, for waits, times to failure and the gaps between events.**
+  It takes the mean, in the value's own units as Forge's other distributions
+  do, not R's rate: `rexp(n, 0.1)` and Excel's `EXPON.DIST(x, 0.1, TRUE)` are
+  `MC.Exponential(10)`. A mean of 0 or below is refused, naming the
+  conversion. Its plan figure is its mean (ADR-091). Forge has 205 functions.
+
+- **`forge elasticity FILE --output-var <variable>` ranks the inputs of an output by elasticity.**
+  Elasticity is the percent the output moves for 1% more of an input, at the
+  values in the file: it has no unit, so inputs in dollars, units and rates
+  share one scale, and it needs no range for each input as `forge tornado`
+  does. It is calculated 1% either side of the input, `(Y(1.01 x) - Y(0.99 x))
+  / (0.02 Y)`, for each scalar with a value and no formula that the output
+  reads, and ranked by size, largest first. An input at 0, a date, or an
+  output at 0 has none: its row says so and is listed last. `--format json`,
+  `--plan` for a model with `MC.*` inputs (refused without it), the MCP tool
+  `forge_elasticity` (25 tools now) and the REST route `POST /api/v1/elasticity`
+  (ADR-091).
+
+### Changed
+
+- **A distribution called with nothing between its parentheses names the arguments it takes.**
+  `MC.Normal()` says `MC.Normal requires 2 arguments: (mean, stdev)`; it said
+  `Invalid argument: cannot parse float from empty string`. An argument that
+  is not a number names the distribution: `MC.Normal: invalid argument: ...`.
+
+- **A row where every argument of `AND`, `OR` or `XOR` is empty or text is now `#VALUE!`, as in Excel, where it was FALSE.** `=IF(OR(opt_a, opt_b), 1, 0)` over a row with both cells empty fails that column; wrap the arguments in `N()` or fill the cells to keep the old answer. A text typed into the call is read as before.
+
+- **`docs/FEATURES.md` gives the rule of each of Forge's own functions.** `VARIANCE_STATUS` counts anything within 1% of the budget as on target (`=VARIANCE_STATUS(101, 100)` is 0), `VARIANCE_PCT` divides by the size of the budget and is an error for a budget of 0, and `BREAKEVEN_UNITS` and `BREAKEVEN_REVENUE` say when they are errors. A table of 22 formulas is calculated by `validation/repo`. The comment in `examples/variance.yaml` says the same.
+
+### Fixed
+
+- **`COLUMNS` works out its argument, as `ROWS` does.** `COLUMNS(1/0)` and
+  `COLUMNS(NA())` gave 1, and `COLUMNS(UNKNOWNFN(1))` and
+  `COLUMNS(UNIQUE({1,2,1}, TRUE))` passed `forge calculate` and
+  `forge validate`, so a typo inside `COLUMNS` was never reported. The
+  argument's error is now the answer (`#DIV/0!`, `#N/A`), and a refusal or an
+  unknown function is reported as anywhere else, as in Excel and LibreOffice.
+
+- **`forge export` writes a text cell that holds `""` as text, not as no
+  cell.** A text column with `""` in a row (`t: ['', 'x', 'y']`) was written
+  with no cell there, so the workbook read it as empty: `ISBLANK` TRUE and
+  `ISTEXT` FALSE in Gnumeric and LibreOffice, where Forge, as Excel's ISBLANK
+  page says of a cell that holds text, gives FALSE and TRUE, and `COUNTA` 2
+  where Forge gives 3. It is written as the formula `=""`, which every engine
+  reads as text of length 0, and `forge import` reads it back as `""`. A
+  formula row that gives `""` caches `""` for a viewer that does not
+  recalculate, where it showed 0.
+- **A text that holds `""` is text to `COUNTIF`, `SUMIF`, `MATCH` and the
+  other criteria, as in Excel.** Forge read it as no cell, so that it agreed
+  with the workbook `forge export` wrote. On `t: ['', ' a  b ', 'Banana',
+  'date', 'x', 'Hello World']`, `COUNTIF(t.t, "*")` is 6 (was 5): Excel's
+  COUNTIF page says `*` matches any sequence of characters, the empty one too.
+  `MATCH("*", t.t, 0)` is 1 (was 2), `COUNTIF(t.t, "<=b")` 2 (was 1) and
+  `COUNTIF(t.t, "<>")` 6 (was 5), as Gnumeric and LibreOffice give on the
+  exported workbook.
+- **`COUNTIF(range, "=")` counts only the empty cells, not a cell that
+  holds `""`.** It counted both, as `COUNTIF(range, "")` rightly does;
+  Excel for iPhone, measured by the maintainer on 2026-12-10, gives 0 for
+  `"="` on a cell that holds `""` among apple, Banana and x, where Forge gave
+  1. <!-- test: measured_by_the_maintainers_excel -->
+
+- **`FILTER` and `SORT` give `#VALUE!` for the arguments Excel refuses.**
+  `SUM(FILTER({1;2}, {"a";1}))` gave 2 and `SUM(FILTER({1;2}, {"a";"b"}))`
+  gave 0, dropping the rows whose include was text; and `SORT` with a
+  `sort_index` of 0 or below sorted by the first column. Text in `include` and
+  a `sort_index` below 1 are now `#VALUE!`, as in Excel and LibreOffice. A
+  negative second argument no longer sorts descending: it is Excel's
+  `sort_index`, which is never negative.
+
+- **`ISREF` and `ISFORMULA` answer for their argument, as in Excel.** Both were always FALSE. `ISREF(inputs.price)` and `ISREF(g.b)` are TRUE, `ISREF(5)` FALSE; `ISFORMULA(inputs.calc)` and `ISFORMULA(g.k)` are TRUE for a scalar and a column whose value a formula gives, `ISFORMULA(inputs.price)` FALSE.
+
+- **A name that `LET` binds or `LAMBDA` takes as a parameter is not a reference to the scalar or column of the same name.** `t.x: =LET(x, 2, x * 3)` and `=LAMBDA(x, x * 3)(2)` were refused as a circular dependency, a column `x: =LAMBDA(x, x * 3)(a)` as a read of the row above, and `t.y: =LET(z, 2, z * 3)` beside `t.z: =t.y + 1` as scalars that depend on each other; they are 6, 6, 3 and 6, 6 and 7.
+
+- **`AND`, `OR` and `XOR` leave a range's empty cells and text out, and give `#VALUE!` when a range holds no logical value, as in Excel.** `AND(g.a)` on 1, empty, 3 was FALSE (TRUE), `AND(g.t, TRUE)` over a text column FALSE (TRUE), and `AND(g.t)`, `OR(g.t)` and `XOR(g.t)` FALSE (`#VALUE!`).
+
+- **The text `NaN`, `inf` or `infinity` is a word, not a number, as in
+  Excel.** A range that held one, as `=IF(n > 3, "NaN", n)` on 4, 1, 2 does,
+  made `SUM` refuse with `#NUM!: SUM has no result for these arguments`; it
+  now leaves the word out, as Excel's SUM page says of text in a range, and
+  gives 3. A criterion or a number read from text does not take them for
+  numbers either; `VALUE("NaN")`, which reads text its own way, was already
+  `#VALUE!`.
+
+- **`forge goal-seek` and `forge break-even` (and their MCP tools) take a root that lies on `--min`.** With profit = 5,000 - fixed, `--vary a.fixed --min 5000 --max 6000` answered 6,000 with exit 0; it is 5,000 (hand; R's `uniroot` gives 5000). An end already at the target is the answer, in the commands, the tools and `forge insights`.
+- **Without bounds the search uses the input's own value, and says what it tried.** A price of 10 between the roots of -50 p^2 + 1300 p - 7500 was refused as "does not cross"; the lower root, 8.64110105645933, is found, with or without `--min 0 --max 30`. When every point tried is on one side of the target the message says so and what to give, and it names a division by a result that passes zero only when the output does grow without bound.
+- **`forge goal-seek` finds an answer below 0 for a positive input.** 4,000 - fixed is 5,000 at -1,000 (hand); the search stopped at 0.
+- **A negative number after `--value`, `--min`, `--max`, `--range` and `--range2` is accepted** by goal-seek, break-even and sensitivity; the parser cut `-500` to `-5`.
+
+- **Text that is no number, typed into SUM, AVERAGE, MAX, MIN, PRODUCT, MEDIAN or STDEV, is `#VALUE!`, as in Excel: `=SUM("a", 1)` was 1.** A reference's text is still left out, and COUNT and NPV still ignore such text. A formula that gave `""` to blank a value, such as `=SUM(IF(x > 0, x, ""), 1)`, is now `#VALUE!` where the `""` is chosen: write 0, or leave the cell out.
+- **`VARIANCE_STATUS` refuses a third argument that is neither a number nor "cost", and reads a typed TRUE or "0.5" as the threshold.** `=VARIANCE_STATUS(80, 100, "costs")` was -1 (unfavorable) and is an error that names the two choices; `TRUE` and `"0.5"` give 0.
+- **IF, IFS, CHOOSE and SWITCH are typed by the result they give: `=SUM(IF(TRUE, TRUE, flag), 1)` is 2, as in Excel.** It was 1 when `flag` was a name beside the TRUE.
+
+- **A formula may start a term with `+`, as in Excel: `=+5` is 5, `=+-2^2` and `=2+-+-2` are 4.** They were refused with "Unexpected token".
+
+- **`UNIQUE` keeps a number and the same digits as text apart, as Excel does.**
+  `ROWS(UNIQUE({1;"1"}))` gave 1, because 1 and `"1"` were one value to it;
+  Excel gives 2 (measured in Excel for iPhone), as its `=` does (`1="1"` is
+  FALSE). <!-- test: unique_keeps_a_number_and_its_text_apart -->
+
+- **`VARIANCE_STATUS` takes a threshold, `"cost"` or `"revenue"` as its third argument, and any other text is an error that names the three.** `=VARIANCE_STATUS(80, 100, "costs")` was -1 (unfavorable), read as no argument at all; it is now `#VALUE!`. `"revenue"`, in any case, is the default written out, so `=VARIANCE_STATUS(90, 100, "revenue")` is still -1. `forge export` writes the call the same way, and no longer writes `"0.5"`, `TRUE` or other text as a formula with the 1% band (it writes the value), and `forge functions` shows the third argument.
+
+<a id='changelog-10.0.0-rc.49'></a>
+## [10.0.0-rc.49] - 2026-12-10
+
+One wrong answer against Excel fixed: a row formula that gives text or a logical value in some rows keeps each row's kind, so on `n: [4, null, 1, 2]` the column `=IF(n > 3, "big", n)` is `big, 0, 1, 2` with its numbers as numbers (`COUNT` 3, where it was 2), and `=IF(n > 3, TRUE, n)` sums to 3, not 0. A model that mixes words or `TRUE` with numbers in one formula's column gives a different answer from this release on. CI's mutants job now runs a large diff in shards, in minutes.
+
+### Changed
+
+- **docs/FEATURES.md no longer gives a count of the Gnumeric cases
+  LibreOffice judges.** It said 70; the suite has 196, and the figure moves
+  with every spec.
+
+- **CI reads what a pull request changed from the commit it tests, not from `main` as it is when the job starts.** A pull request merged before CI's first job ran was read as changing nothing, so counted as pages alone, and its tests, coverage and mutants were skipped (#756). The changes job and the mutants job now diff the merge commit against the base it was made on, and an empty list of paths runs every job.
+
+- **The skill tells an agent to label each number it makes up** with
+  `source:` and `validation_status: ESTIMATED`, and to end a model it wrote
+  with an `expect:` of what it checked by hand (format 5.6.0). The guide's
+  first lesson shows the two lines `forge audit` now ends with, inputs with
+  no source and no `expect:`, and what each asks.
+
+- **CI's mutants job runs a large diff in minutes, not hours.** A first job counts the mutants on a pull request's lines in `src/` and runs them in one job per 20, at most 8, side by side; the check Mutants on the diff is green when every shard is. Each mutant first meets the tests of its own file's module rather than its whole folder's, and only a survivor meets every test. Each process is capped at 6 GB, so a mutant that loops while it allocates fails its test instead of shutting the runner down. #722's 78 mutants, which had run 2 hours 35 minutes and lost the runner, take 15 minutes.
+
+### Fixed
+
+- **A row formula that gives text in some rows keeps its numbers as numbers,
+  as Excel does.** On `n: [4, null, 1, 2]`, `m: '=IF(n > 3, "big", n)'` was
+  stored as the text `"big", "", "1", "2"`: `ISNUMBER(INDEX(d.m, 3))` was
+  FALSE, `MATCH(1, d.m, 0)` `#N/A` and `COUNT(d.m)` 2. Each row now keeps the
+  kind of value its formula gave, and the empty cell gives 0, so the column is
+  `big, 0, 1, 2`, and those are TRUE, 3 and 3, as in Gnumeric and LibreOffice.
+  A column whose first row gave `TRUE` turned its numbers into true and false
+  (`=IF(n > 3, TRUE, n)` summed to 0, where Excel gives 3), and a column whose
+  first row gave a number was refused at its first text (`row 2: result is
+  not a number`); both now hold each row as it is. `forge export` writes each
+  row as its kind, and writes live a formula that reads a column of words and
+  numbers. <!-- test: a_text_first_row_keeps_the_other_rows_numbers_as_numbers -->
+
+<a id='changelog-10.0.0-rc.48'></a>
+## [10.0.0-rc.48] - 2026-12-09
+
+One wrong answer against Excel fixed: a `LET` or `LAMBDA` name bound to a typed value counts as that value would typed in its place, so `LET(x, TRUE, SUM(x, 1))` is 2 and not 1, and `LET(n, "700", NPV(0.1, -1000, n))` keeps its flow of 700. A model that binds `TRUE` or a number written as text to a name and sums, counts or discounts it gives a different answer from this release on. `forge audit` now names the inputs with no `source:` and a file with no `expect:`, and `MC.Lognormal` warns only when its sd is under 2.
+
+### Added
+
+- **`forge audit` names the inputs that say no `source:`, and a file that pins no result.**
+  After the dependency tree it prints `Inputs with no source: a, b, c (3 of 5)`
+  (with `, 2 labelled ESTIMATED` when some are) and, for a file with no
+  top-level `expect:`, `No expect: in this file; forge validate cannot say
+  the results are the ones you meant`. They are lines, not failures. The
+  audit's JSON (`forge_audit`, `/api/v1/audit`) carries `input_count`,
+  `inputs_without_source`, `estimated_inputs` and `no_expect`. An input is a
+  scalar of the file itself with a value and no formula.
+
+### Changed
+
+- **`MC.Lognormal` warns of a logarithm's mean and sd only when the sd is under 2.**
+  `MC.Lognormal(12, 5.9)` no longer warns, and so no longer suggests the
+  conversion `MC.Lognormal(5.894e12, 2.135e20)`: a logarithm's sd over 2 is a
+  spread of a factor of 7.4 or more, and those arguments are as plausible as
+  a value's own mean and sd. `MC.Lognormal(4.6, 0.47)` still warns.
+
+- **The skill says how to calculate one case of an uncertain input**: a
+  scenario that sets it, with `forge calculate --plan --scenario`, since
+  `forge edit --set` refuses an `MC.` input; and a break-even is
+  `forge break-even`, certain or not.
+- **The YAML reference says what the figures under a `--vary` switch tell**,
+  and what a range where two choices are worth the same looks like.
+
+- **The YAML reference shows a rival who answers next month**: the month's
+  game, a tournament of it with `tit_for_tat`, `always_cooperate` and
+  `always_defect` and a `continuation:` read from an input, the answer as
+  each plan's `match.<yours>.<rival>` rather than the ranking, and
+  `forge break-even` on the continuation for the chance at which the answer
+  changes.
+
+- **The Studio tour shows the answer card**: the guide says the Model view
+  opens on the answer, and its price picture is taken again with the card
+  showing `year.profit` after the change.
+
+- **A pull request of pages and roadmaps alone skips CI's jobs that build, test or measure the code.** A first job, What the change holds, reads the pull request's paths: when every one is Markdown at the top or under `docs/`, a roadmap or a changelog fragment that no test of the code names, those jobs conclude skipped, and the build, the repository's checks and the VS Code extension's test still run. A push to `main` runs every job. Markdown under `examples/`, `skills/` or `studio/` now counts as code for the git hooks too, as tests walk those folders.
+
+### Fixed
+
+- **A `LET` or `LAMBDA` name bound to a typed value counts in `SUM`,
+  `COUNT`, `NPV` and the other value lists, as the value would typed in
+  its place: `LET(x, TRUE, SUM(x, 1))` is 2 and
+  `LAMBDA(x, SUM(x, 1))(TRUE)` is 2.** Both were 1, and
+  `LET(n, "700", NPV(0.1, -1000, n))` dropped the flow of 700: every name
+  was read as a reference to a cell, whose logical values and text are left
+  out. A name bound to a reference (`LET(x, INDEX(t.b, 1), SUM(x, 1))`),
+  or to an array, is still a reference, and leaves its TRUE out.
+- **A `LAMBDA` called where it is written hands on what it is given, and
+  `IFS` and `SWITCH` are read by the values they can give:
+  `SUM(IFS(FALSE, 0, c, TRUE), 1)` is 2 when `c` is a cell.** It was 1: a
+  condition, or a value `SWITCH` matches, that was a reference made the
+  call's typed result a reference too.
+
+- **`--plan`'s help names the figure each distribution is planned at.** It
+  said "its distribution's likeliest value", but a Normal or Lognormal is
+  planned at its mean (`MC.Lognormal(100, 50)` at 100, where its mode is
+  71.55) and a Uniform at its midpoint. It now says the mode for Triangular
+  and PERT, the mean for Normal and Lognormal, the midpoint for Uniform and
+  the likeliest value for Discrete.
+
+<a id='changelog-10.0.0-rc.47'></a>
+## [10.0.0-rc.47] - 2026-12-09
+
+Two wrong answers against Excel fixed. A column's or an array's `TRUE` and `FALSE` are left out of `SUM`, `COUNT`, `AVERAGE` and the other aggregates: `SUM` of a column of `true, false, true` is 0 and not 2. And `INDEX` reads its column argument: `INDEX({1,2,3}, 1, 3)` is 3 and not 1. A model that sums or counts a column of logical values, or gives `INDEX` a column number, gives a different answer from this release on; write `SUM(--(n > 3))` to count the rows where a comparison holds. `MC.Lognormal` now warns when its arguments look like a logarithm's mean and sd, as R's `rlnorm` takes them.
+
+### Added
+
+- **`forge validate`, `forge simulate` and the MCP and REST results warn when an `MC.Lognormal` looks like a logarithm's mean and sd.** `MC.Lognormal(mean, std_dev)` takes the value's own mean and sd, where R's `rlnorm` and Excel's `LOGNORM.INV` take the logarithm's, so `MC.Lognormal(4.6, 0.47)`, meant as a median near 100, drew values near 4.6 with no word. The arguments can be right, so it is a warning, not an error: for a mean under 20 and either an sd under 1 or an sd under half the mean, it names the input and the value that has that mean and sd as its logarithm's (`MC.Lognormal(111.1, 55.24)`). `MC.Lognormal(100, 50)` says nothing. The result carries it as `warnings`, and `forge validate` still passes.
+
+### Changed
+
+- **Studio's decision-tree card shows a tie region and what each choice is worth either side of a switch.** A switch that begins a tie read as a plain change at its start; it now reads, for a tie of two ways, `"early" up to 20.00%, "early" or "late" (worth the same) up to 50.00%, "late" above`, and a line under each row gives the two choices' values a step before and after it.
+
+- **A commit of pages and roadmaps alone is checked in a minute and a half, not 4 to 8.** The pre-commit hook runs only what the change can fail: the Markdown lint and the repository's checks for a page, a roadmap or a changelog fragment; formatting, clippy and the repository's checks for code. The tests of the code run in a new pre-push hook, when the branch changes code. CI still runs every check on every pull request. A checkout made before this change copies the hooks once: `cp .cargo-husky/hooks/* .git/hooks/`.
+
+### Fixed
+
+- **`INDEX` reads its column argument.** `INDEX({1,2,3}, 1, 3)` is 3 (it
+  was 1): a row constant is indexed by its column number, as in Excel. A row
+  or column past the array is `#REF!`: `INDEX({1,2,3}, 2, 1)` (it was 2),
+  `INDEX({1;2;3}, 1, 2)` and `INDEX(t.v, 3, 2)` of a table column (each was a
+  value of the first column). Forge has no two-dimensional values (ADR-064),
+  so any array but a row constant is one column, and a column number past 1
+  is `#REF!` with a message that says so. A row or column number that is
+  text, such as `"x"`, or negative is `#VALUE!` (text was read as 1).
+
+- **A column's or an array's `TRUE` and `FALSE` are left out of `SUM`,
+  `COUNT`, `AVERAGE` and the other aggregates, as in Excel.** `SUM` of a
+  column of `true, false, true` is 0 (it was 2), `COUNT` 0 (3), `AVERAGE` is
+  `#DIV/0!` (0.667), and `SUM({1,TRUE,2})` is 3 (4). `SUM(n > 3)` is 0, as
+  Excel's `SUM(A1:A3 > 3)`: write `SUM(--(n > 3))` to count. The same holds
+  in `MAX`, `MEDIAN`, `STDEV`, `VAR`, `MODE`, `LARGE`, `SMALL`,
+  `PERCENTILE`, `QUARTILE`, `RANK`, `GEOMEAN`, `IRR`, `NPV`, `CORREL`,
+  `SLOPE`, and the ranges summed or averaged by `SUMIF`, `AVERAGEIF`,
+  `MAXIFS` and the rest. `COUNTIF(col, 1)` no longer counts `TRUE`, and
+  `COUNTIF(col, TRUE)` no longer counts a 1. `TRUE` typed into the list
+  (`SUM(1, TRUE)`) still counts, and so, for now, does a number written as
+  text in a column (roadmap E-RANGE-NUMERIC-TEXT).
+
+<a id='changelog-10.0.0-rc.46'></a>
+## [10.0.0-rc.46] - 2026-12-09
+
+A wrong answer against Excel fixed: `TRUE` and a number in quotes typed as a function's argument count, so `SUM(1, TRUE, "5")` is 7 and not 1, and `NPV(0.1, -1000, TRUE, 500, "700")` is -54.50 and not -495.87. A model that types either into a function gives a different answer from this release on. The two weeks of `docs/STABILITY.md` start again from this candidate. `forge decision-tree --vary` reports a range where two choices tie as one switch with both its ends, where it gave one end and hid the change of policy at the other. Each pull request's changes to the engine are now also tested by mutation.
+
+### Added
+
+- **A fix for a wrong answer carries a test whose figure comes from outside Forge.** AGENTS.md has the rule: 100% coverage says which lines ran, not that an answer is right, and every wrong answer found on 2026-12-07 was in code already fully covered. Each entry under `### Fixed` in a changelog fragment now names its test (`<!-- test: name -->`), and the repository checks fail when it names none or one that does not exist.
+
+- **A guide page for the modeller who brings a workbook from Excel** (`docs/guide/excel.md`). It exports the bagel shop with `forge export`, reads what Excel cannot hold from the list the command prints, imports the workbook with `forge import`, shows what comes back as formulas and what as values (an uncertain input comes back as its plan value), changes the price with `forge edit`, calculates, and exports a workbook again. Every command is run by the guide check.
+
+- **Each pull request's changes to the engine are tested by mutation.** A new CI job changes each line a pull request changes in `src/` (a `<` to `<=`, a `+` to `-`) and fails when no test notices, so a test that only runs the code no longer passes for one that checks its answer (ADR-090).
+
+- **`forge decision-tree --vary` says what each switch is worth.** Each switch carries the decision's value at it and what its two choices are worth a step (0.001) either side: `value`, `before` and `after` in the JSON, and two lines under each printed switch, so how much the choice matters either side of the point needs no second run.
+
+### Changed
+
+- **The register of known risks names the audit lane's first findings.** Page 16 has rows for `TRUE>100`, which Forge gives as 0 where Excel's order of types gives 1, for `XMATCH` and `XLOOKUP` reading `TRUE` as 1, and for the R specs of scenarios, variance and break-even, which load no test. ADR-090 says blind cases before a merge are built.
+
+- **The register of known risks is read against 10.0.0-rc.45.** Page 16 of the architecture docs has rows for the twenty-five Excel functions Forge does not know, for full coverage not showing that an answer is right, and for `forge validate`'s warning on a file of games alone, which reads as if the file were empty.
+
+- **The architecture pages, MAINTAINING.md and CONTRIBUTING.md name the six lanes.** The release lane makes the releases, the audit lane runs the agents' trials and checks answers from outside, and the engine lane keeps the answers and `validation/`. Page 15's Studio path links the guide's section on starting a model of your own.
+
+- **CONTRIBUTING.md says a fix for a wrong answer carries a test of the case reported.** The test is written first, takes its figure from outside Forge, and is named in the changelog entry. The register of known risks closes its row for the rule and keeps one open for the tests already written, whose figures are still being checked.
+
+- **Two roadmap items on finding wrong answers that coverage misses.** A sweep compares every function with LibreOffice on booleans, numeric text, dates with a time of day, each optional argument and rows against columns; and the unit tests whose expected figure has no source outside Forge are listed and checked, the finance and lookup functions first.
+
+- **`forge serve`'s `validate`, `calculate`, `audit`, `export` and `import` answer a failure as 422.** A file that is not there, a model that does not parse or calculate, or an export that names no model was answered 200 with `success: true` and `data.calculated: false` (or `valid`, `audited`, `exported`, `imported`), so a client that read the status took it for a result. It is now `422 {"success": false, "request_id", "error"}` with the message the MCP tool gives, as every other endpoint answers. A model that reads but does not pass its checks is still 200 with `valid: false`. A client that read `data.message` for a failure reads `error` now.
+- **The same five endpoints read a body sent without `Content-Type: application/json`**, as `curl -d` sends it, where they answered a plain-text 415; a body that is not JSON is 400 and one that is not the request 422, both as JSON.
+- **`forge serve`'s `export` takes the model as `file_path`**, as the other endpoints name it, besides `yaml_path`, and refuses a field it does not know (`output_path` for `excel_path`) with 422, where it answered the workbook inline and wrote nothing at the path the client gave.
+- **A request without the token (`401`) or from a foreign `Host` or an origin not listed (`403`) is answered `{"success": false, "request_id", "error"}`**, as every other failure, where it was `{"error"}` alone.
+
+- **`forge decision-tree --vary` says what happens to the node's other branches.** The line above the switches reads `Varying verdict.win (now 60.0%; verdict.lose is the rest):`, or `the other branches share the rest` for a node of more than two; `forge_decision_tree`'s description says the same, and its `vary` result names them in `others`. An agent had taken the answer for one whose chances no longer summed to 1.
+
+- **A symmetric game of two players written with a list for each strategy (`cooperate: [3, 0]`) is refused with the form that works**: `as cooperate: {cooperate: ..., defect: ...}`, a mapping of the other player's strategies to the payoff, since a list does not say which payoff is against which. The message spoke only of the count form.
+
+- **`forge serve --help` and FEATURES.md say that a browser page of another origin gets 403.** The help of `--cors-origin` and the Security paragraph used to present the flag as allowing CORS only; a page of another site or port, or a file opened in the browser, is refused on every route unless `--cors-origin` lists its origin.
+
+- **The guide shows Studio's "how likely" and `forge edit --threshold`.** The Studio tour has a section on the form under a result's range and on Analyze, and lesson 5 says a threshold can be added with `forge edit --threshold` instead of by editing the YAML.
+
+- **The pages for an agent name `forge schema --summary games`.** MCP.md's `forge_schema` table has the `section` parameter, and the AI guide, the skill's YAML reference and the README send an agent writing a game to that section's keys, a tournament's among them, which the 2 KB summary does not show.
+
+- **The guide's Studio tour shows New model.** A section says how to start a model of your own: a group, its first input and value, then Add for the inputs and formulas that follow.
+
+- **The skill's YAML reference and `forge examples decision-tree` say which figure answers "what is the test worth at most".** It is the tree's value with the test free less the best without it, given first and not net of the test's cost; what a test that is never wrong is worth is a ceiling, said after it if at all. Two weak-model runs of three answered with the ceiling or the net gain.
+
+- **A change in what Forge answers now gets blind cases before it merges.** A fresh agent, given the roadmap item, its ADR and the `--help` text but not the code, writes cases whose figures come from outside Forge, and the author may not change them (`docs/SESSIONS.md`, ADR-090).
+
+- **Forge is worked on in six lanes, not four.** The engine lane keeps the engine's answers, their speed and `validation/`; a new release lane takes the releases, CI, the supply chain and the rules sessions work by. A new audit lane checks Forge's answers from outside, against Excel's documentation, other engines and hand derivations, and runs the trials of fresh agents; it files what it finds for the lane that owns the code, and fixes nothing (`AGENTS.md`).
+
+### Fixed
+
+- **`TRUE` and a number in quotes typed into a function's list of values
+  count, as in Excel.** `SUM(1, TRUE, "5")` is 7 (it was 1), `SUM(1, TRUE)`
+  2, `COUNT(1, TRUE, "5")` 3, and `NPV(0.1, -1000, TRUE, 500, "700")` is
+  -54.50, where it was -495.87: the dropped flows moved every later one a
+  period earlier. The same holds in `AVERAGE`, `MIN`, `MAX`, `PRODUCT`,
+  `MEDIAN`, `STDEV`, `VAR` and the other functions that take a list of
+  values. A name or a column is read as before: Excel leaves its logical
+  values and text out, which Forge does not yet do for a column or an
+  array (roadmap E-RANGE-BOOLEANS-AND-TEXT).
+
+- **`forge validate` checks a file of games alone.** It printed "No tables or scalars found in YAML file" and passed, so a game whose payoff names nothing passed too; now it solves the games, fails one that does not solve, and says what it found (`Found 0 tables, 0 scalars, 1 game`, then `Solved 1 game: forge game FILE shows each`). A file of a Bayesian network alone is checked the same way. A file with nothing in it still warns.
+
+- **A tie region is one switch, with both its ends and the choices tied.** Two choices worth the same over a range of the probability were reported at one end of it, the end the tie-break by name gave, and the change of policy at the other end was hidden. Such a switch now reads `choose "early" up to 20.00%, "early" or "late" (worth the same) up to 50.00%, "late" above`, with `tied_to` and `tied` in the JSON. A decision whose choice gave way to two tied choices up to 100% reported no switch; it now reads `choose "stay" up to 10.00%, "go1" or "go2" (worth the same) above`.
+
+### Removed
+
+- **The file `json` at the repository's root**, a debug print committed by mistake that nothing read.
+
+<a id='changelog-10.0.0-rc.45'></a>
+## [10.0.0-rc.45] - 2026-12-08
+
+Two wrong answers against Excel fixed: `^` groups left to right, so `=2^3^2` is 64 and not 512, and XNPV and XIRR take each date as a whole day. A model with a chain of `^` gives a different answer from this release on. The two weeks of `docs/STABILITY.md` start again from this candidate.
+
+### Added
+
+- **`forge schema --summary games` shows one section of a model format, two levels of keys down.** With a section name (`forge_schema` with `summary: true` and `section`), the summary prints that section's keys, required ones first with `*`, each with its full description and the names it allows, and the keys below them. For `games` that is the game played once (with `dynamics:` and its `start:`, `generations:` and `baseline:`) and the tournament (`round:`, `players:` and the built-in strategies, `rounds:`, `continuation:`, `noise:`, `self_play:`), then the four forms of a game with the template that writes each. The plain summary was one shape of game and left these out.
+
+### Changed
+
+- **Twelve roadmap items from a fifth round of checking Forge's answers.** Booleans and numeric text in a range are counted by SUM, COUNT, AVERAGE and the other aggregates, where Excel leaves them out; a row formula that gives text in some rows turns its numbers into text; INDEX ignores its column argument; XLOOKUP and XMATCH find no approximate text match; UNIQUE is case-sensitive and SORT of text returns nothing; ROWS and COLUMNS do not tell a row from a column; FILTER and SORT give a number where Excel gives an error. `forge export` leaves cells empty in an included file with MC.* inputs, so `examples/bagel/bagel_simulate.yaml` recalculates in LibreOffice to a year profit of 68,978.97 instead of 786.32. In `forge variance`, a budget of 0.0001 or less is treated as zero, an alert at the threshold depends on binary noise, and included scalars are never compared. `forge break-even` and `forge insights` stop within 0.0001 of the output, and give step outputs a break-even point that is not one. Every other cell of the 73 exported examples agreed with LibreOffice, 7,166 in all.
+
+- **Three roadmap items from checking Forge's functions against Excel.** Text cannot be compared with `<` or `>`, and `INDEX(range, 0)` is refused. `forge functions` lists FILTER's `if_empty` and SORT's `order`, but Forge refuses both. Twenty-five Excel functions are missing, among them AVERAGEA, RANK.AVG and LOOKUP.
+
+- **A roadmap item on what `forge insights --help` and FEATURES.md's variance section say.** Each describes the command differently from what it does.
+
+- **Pages 12 and 13 say a decision tree's walks keep a stack of their own.** A chain of 100,000 nodes is walked on 2 MiB, and chance nodes nested more than 1,000 deep are refused; the two rows that filed the stack overflow as open are gone.
+
+- **The architecture pages say what 10.0.0-rc.44 changed.** Pages 06 and 15 and ADR-087 name Studio's New model (`studio/newmodel.js`); page 09 says goal-seek and break-even keep to the bounds given, `forge simulate` refuses a model with nothing to simulate, and the bootstrap's percentile interpolates; ADR-020 notes that switch and compound options are refused, and ADR-039 that `MC.Lognormal` takes the value's own mean and standard deviation, not R's.
+
+- **The register of known risks names every open wrong or silent answer.** Page 16 of the architecture docs has rows for the thirty or so items that the checks of Forge's answers on 2026-12-07 filed, among them dates from 1904-system workbooks, `IFERROR` across cells, `forge serve` answering a failure as 200 and the functions that differ from Excel, which now have a table of their own.
+
+- **Each fix for a wrong answer found on 2026-12-07 now names its test.** The test must reproduce the reported case, fail on main, and take its expected figure from outside Forge. Every item also names an end-to-end case: a Gnumeric or LibreOffice spec, or a run of the command. A new roadmap item adds this as a rule in AGENTS.md, because 100% coverage does not catch a wrong answer: all of these findings were in code that was already fully covered.
+
+- **Three function items now name their tests.** These are text comparisons and `INDEX(…, 0)`, FILTER's `if_empty` and SORT's order, and the missing Excel functions. Each names the unit test and the Gnumeric or LibreOffice case that hold Excel's answer.
+
+- **The item on `forge insights --help` and FEATURES.md's variance section now asks for a test of each claim.** Without one, the page and the command can drift apart again.
+
+- **`docs/FUNCTIONS.md` is checked against `forge functions --json`.** A line written there by hand fails the repository checks, where CI used to delete it after the merge.
+
+### Fixed
+
+- **`^` groups left to right, as in Excel: `=2^3^2` is 64.** Forge read it as `2^(3^2)` and gave 512, while Excel, LibreOffice and the workbook `forge export` writes give 64; `=2^-1^2` is now 0.25, as in Excel. A sign still binds tighter than `^` (`-2^2` is 4). A model with a chain of `^`, written or imported, gives a different answer from this release on: write `2^(3^2)` for the old one.
+- **XNPV and XIRR take each date as a whole day, as Excel does.** A date with a time of day, such as one built as `start + 365.25 * k`, counted its fraction: `XNPV(0.1, {-1000, 600, 700}, {45292.7, 45658.2, 46023.9})` gave 123.7145 where Excel gives 123.6735, and XIRR on the same flows 0.188501 where Excel gives 0.188443. A flow later on the first day, which XNPV refused as before the first date, now counts as on it.
+
+- **The test of `forge --version` accepts a commit of more than seven digits.** `git rev-parse --short=7` gives eight or more when the first seven are shared with another object, and the test then failed on a correct version line.
+
+- **The guide's tornado section says what `forge tornado` does.** `docs/FEATURES.md` showed a `--visualize` flag that does not exist, `steps:` and an input's `base:`, which do not change the result, output keys Forge does not write, and a swing halved; it now shows `examples/tornado.yaml`, its printed diagram, the keys `--output` writes, and that a swing is the whole range. Scenario analysis takes any number of scenarios, not 2 to 10.
+
+<a id='changelog-10.0.0-rc.44'></a>
+## [10.0.0-rc.44] - 2026-12-07
+
+Four wrong or silent answers fixed: `forge real-options` refuses switch and compound options instead of printing a value no input gives (a compound was named the best option at more than twice the most it could be worth), the bootstrap's percentile statistic interpolates as `PERCENTILE()` does, goal-seek and break-even keep to the bounds they are given, and `forge simulate` says when a model has nothing to simulate or report. The two weeks of `docs/STABILITY.md` start again from this candidate.
+
+### Added
+
+- **Page 07 of the architecture docs lists every check of `validation/repo`.** It now has a row for `wasm_tools.rs`, and a test fails when a new check is left out of the table.
+
+- **A check holds the register of known risks to the roadmaps.** `validation/repo` fails when an open risk in `docs/architecture/16-RISKS.md` names a roadmap item that does not exist, or one that is done while the risk is still listed as open.
+
+- **Forge Studio starts a model of your own.** New model, on the welcome card and on Files, asks for a group and its first input, opens the model and leaves Add open on the group for the next one.
+
+### Changed
+
+- **A decision tree with chance nodes nested more than 1,000 deep is refused with a message.** The optimal path indents each chance node's branches under it, so its text grows with the square of the depth (16 MB for 2,000 nested chance nodes, about 20 GB for 100,000, which would end a server out of memory). `forge decision-tree` now says `Chance nodes are nested more than 1000 deep on the optimal path` instead; a tree up to 1,000 deep is written as before.
+
+- **Forge Studio's game editor says a refused change in a sentence.** A strategy, a player, a habit or a payoff that Forge refuses shows Forge's own first line, with the other failures folded under it, and none of the wrapping `forge edit` adds for a command line.
+
+- **The architecture pages name Studio's refusals and its chance form.** Page 06 and ADR-087 name `studio/refusal.js`, which says a refused change in Forge's words, and `studio/chance.js`, which asks how likely a result is to pass a figure; page 15's Studio path says what a refusal shows.
+
+- **Five roadmap items from checking Forge's answers by hand.** The bootstrap's percentile statistic is a nearest rank where every other percentile in Forge interpolates; goal-seek and break-even answer outside the `--min` and `--max` they are given without saying so; `forge simulate` reports success when a model has nothing to simulate; and four printed outputs in `docs/EXAMPLES.md` and the posts are stale, with a check to keep them current. Expected shortfall, percentiles and the probability seek matched their exact values on a skewed output.
+
+- **Two roadmap items on switch and compound real options.** Compared with QuantLib, a compound option printed a value more than twice the most it could be worth and was named the best option, and a switch option's value depends on no input describing the switch: the engine lane is to stop printing them, and the features lane to give them the inputs a valuation needs. Defer, expand and abandon matched.
+
+- **Five roadmap items from a second round of checking Forge's answers.** Decision trees accept probabilities outside 0 to 1 and drop the subtree of a branch that has both `value:` and `next:`; an empty table column gets a garbled message; a value of information the runs cannot tell from zero is printed as 0; `IFERROR` cannot catch an error in another cell as a spreadsheet does; and a check is to run every example in LibreOffice. The value of information, the Excel export of 56 examples, a tornado and scenarios all matched an outside calculation.
+
+- **Six roadmap items from a third round of checking Forge's answers.** A workbook in the 1904 date system imports with every date four years and a day early; a column whose last cells are empty imports short, so the model fails `forge validate`; a scalar with no value is called an unknown name; `forge bayesian` prints a posterior of zeros for evidence that cannot happen; a YAML file Forge writes leaves `yes` and `no` unquoted, which older YAML readers take as booleans; and the games suite judges stability wrongly at a tie, so some weekly seeds would fail with no fault in Forge. Games against Gambit beyond the suite's draws, Bayesian networks solved exactly, and Studio against the native build on every uncertain example all matched.
+
+- **Eleven roadmap items from a review of Forge's checks and first-user paths.** Samplers, exact Bayesian answers, real options against QuantLib and risk metrics against R (engine lane); a warning and a documentation fix for `MC.Lognormal`, which takes the value's own mean and standard deviation where R and Excel take the logarithm's; an exponential distribution; assumptions listed by `forge audit`; a trial of games and decisions with fresh agents; and a page on checking a reported figure without Forge.
+
+- **Forge Studio says what a person needs, not the command that does it.** Analyze's headings are the questions (break-even, what drives it, how likely) and none starts with "Forge"; the command is named in each heading's help. A result that does not vary shows no range, and making an input uncertain keeps its card where its line is.
+
+- **Two roadmap items for writing a game.** `forge schema --summary` is filed to show a game's tournament and dynamics keys (features lane), and the skill and the guide are filed to send a reader to `forge templates` first (manual lane).
+
+- **The pages that name `MC.Lognormal` say which mean and standard deviation it takes.** They are the value's own, not its logarithm's as R's `rlnorm` and Excel's `LOGNORM.INV` have them, so `MC.Lognormal(4.6, 0.47)` copied from R draws values near 4.6. `docs/FUNCTIONS.md` and the forge-modelling skill's YAML reference give the conversion: R's `rlnorm(n, 4.6, 0.47)` is `MC.Lognormal(111.1, 55.24)`. `docs/FUNCTIONS.md` also converts from a median and a coefficient of variation.
+
+- **`forge functions` says `MC.Lognormal` takes the value's own mean and standard deviation, not its logarithm's**, and so does the function list in `docs/FUNCTIONS.md`, which CI writes from it. The conversion from R's or Excel's parameters and from a median moved to `docs/FEATURES.md`, beside the distributions: CI's regeneration of `docs/FUNCTIONS.md` had deleted it, and `main`'s repository checks failed.
+
+- **The forge-modelling skill's last step asks only for what Forge can fill in.** It asked for every number of an answer as a link to its result, but a link names a model's result at plan or in a scenario, not a simulation's chance, a break-even or a decision tree's value. It now asks for `?plan` links to the results of a model with `MC.` inputs, says how to send the answer to `forge_calculate` (its file as `file_path`, or its text as `markdown`, never both), and has the agent type what a link cannot name, with the command that gave it. Step 3 says that a model's file holds its results only after `forge_calculate` with `file_path` and without `dry_run`, and that a model with `MC.` inputs keeps none.
+
+- **The forge-modelling skill's description says to read it before the first `forge_*` tool call**, and what the tools alone leave out (the chance across a range, the rival's reply, a choice made after a test). Over two rounds of five fresh questions, Haiku 5.5 loaded the skill in eight runs of ten, where it had loaded it in five of ten.
+- **The skill's first screen says what an answer ends with**: the model file in full, what `forge validate` said, a result checked another way, and each figure as a link or with the command that gave it. Each Haiku 5.5 run that loaded the skill then ended its answer so, where none of twenty had.
+
+- **The forge-modelling skill's YAML reference tells a test's worth from what knowing for certain is worth.** A new section, "A test that can be wrong", says that a test, survey or pilot is a chance node of the decision tree, gives Bayes' rule for the chances after each result (never the test's accuracy itself), and says that its worth is the tree's value with the test free less the best choice without it. What a test that is never wrong would be worth is the most any test could be worth, not the test's own worth. The reference's table has a row for the question, and `forge examples decision-tree`, which agents read more often than the reference, says the same in a few lines.
+
+- **The decision-tree example says how to write a later choice.** `forge examples decision-tree`, which agents read through `forge_examples`, now says that every choice is a decision node, a later offer included (accept and refuse, never a `value:` on the chance branch, which takes the offer even when refusing pays), and that `--vary node.branch` shares what is left among the node's other branches. `forge decision-tree --help` and the forge-modelling skill's YAML reference say the latter too.
+
+- **Three roadmap items from today's Haiku 5.5 trial rounds.** The MCP server's instructions are to point to the forge-modelling skill, which the runs without it missed. The yaml reference is to tell a test's worth (600,000 on the test-market question) from what knowing for certain is worth (1,000,000), which both rounds confused. And a choice for the maintainer: whether a decision tree should work out the chances after a test itself, which every run did by hand.
+
+- **Ten roadmap items from checking sensitivity, tornado, scenarios, dates, financial functions, decision trees and the value of information against outside calculations.** Three are wrong answers against Excel: `^` groups right to left (`=2^3^2` is 512, Excel's 64), XNPV and XIRR keep the fraction of a date, and `TRUE` or numeric text typed as an argument is dropped. The rest are scenario probabilities used unnormalised, a `-0.0%`, a value-of-information error seven times too large under Latin hypercube sampling, unclear messages, stale tornado docs, `docs/FUNCTIONS.md` edited by hand, and `--vary` printing no values. Tornado and sensitivity figures, 92 date cases, the financial functions, 11 decision-tree switch points and the value of information all matched.
+
+- **Three roadmap items from a fourth round of checking Forge's answers.** `forge import` writes a formula whose result is text as a formula and says it kept it, so the model it writes does not calculate; an Excel table's structured reference (`SalesTbl[revenue]`) and a whole-column reference are imported as values; and five of `forge serve`'s endpoints answer a failure as HTTP 200 with `success: true`, where the others answer 422. `forge upgrade` of 41 examples to 5.7.0 gave identical answers, Unicode names worked through calculate, export, import, MCP and REST, and the command line, MCP and REST agreed on every example compared.
+
+- **The games lesson and the skill's reference start a game from a template.** Both now name `forge templates` and `forge edit model.yaml --insert game_of_two=duel` before their first game, with the example closest to each kind (chicken, public-goods, axelrod, hawk-dove). They also say that a population whose payoffs can be negative needs a `baseline:`, quoting the error that gives one.
+
+- **The skill says what to do when a rival's payoff rests on a range.** `forge game` refuses an `MC.` input, and an agent then held the range at its likely value and gave no chance. The skill's rival bullet and its reference now say: the game at plan (`forge game --plan`), the figure where the best reply changes (`forge break-even --plan`), and its chance (`forge simulate`), with a short model that the repository's checks run.
+
+- **ADR-074 names the function that gates Studio's edits.** Its section 6 said `check` in `studio/app.js`; the call to `validate` is in `applyEditor`.
+
+### Fixed
+
+- **A decision tree or a Bayesian network of any depth no longer overflows the stack.** A decision tree of 5,000 nodes, each the next one's only branch (660 KB of YAML), ended `forge serve` and `forge mcp` with `thread 'tokio-rt-worker' has overflowed its stack`, and one of 100,000 nodes ended `forge decision-tree`. The rollback, the optimal path, the outcomes and the cycle check of a tree, and a network's cycle check and order, now keep a stack of their own: the answers are the same, and a chain of 100,000 decision nodes is analyzed on a thread of 2 MiB.
+
+- **`forge serve` no longer stops answering while a slow calculation runs.** `validate`, `calculate`, `audit`, `export` and `import` now run on their own threads, as the tools do, so `/health` and every other request are answered while they work. A body over 2 MB is answered `413` with `{"success": false, "error": ...}`, not axum's plain text.
+
+- **`forge bootstrap` with `statistic: percentile` interpolates, as `PERCENTILE()`, `forge simulate` and R do.** It took the nearest rank: on the data 1 to 10 the 85th percentile was 9, not 8.65, and on the six returns of the command's own `--help` the 90th was 0.12, the largest, not 0.10. Every resample was read the same way, so the intervals move too. A spec of the percentile statistic now compares it with R's `boot` in the Validation workflow.
+
+- **`forge goal-seek` and `forge break-even` keep to the `--min` and `--max` they are given.** The search widened the range up to 1,000 times even when the user set it, so a price said to lie between 100 and 200 was answered 15.00, "within tolerance", with nothing said; `forge_goal_seek` and `forge_break_even` did the same. Now an end that is given stays where it is, and when the output does not cross the target inside the range the error says so, with the output at each end. Without bounds the search widens as before, and with one bound it widens only the other end, from the right side of the one given.
+- **A formula given as `--vary` is refused, naming the inputs it reads.** Varying `result.profit` used to end in "does not cross the target value", which did not say why.
+
+- **`forge real-options` refuses a `switch` or `compound` option instead of printing a value no reading of its inputs gives.** A compound option was valued as half an expansion plus a one-year wait at half the cost, and a switch as the larger of an expansion by 1.2 and a contraction to 0.8, whatever the file said: on a 12M project a compound of exercise cost 10M was printed as adding 8,851,290 and named the best option, where the right to build the whole project for 10M at any time is worth 3,659,235 (QuantLib). Neither has the inputs a valuation needs (each stage's cost and date; what the project switches to), so the command, its MCP tool and Forge Studio now stop with a message that says so and names what to write instead: a decision tree, or the options valued apart. Each option's rule of thumb is now always printed, and `optimal_trigger` is always in the JSON.
+
+- **`forge simulate` says when a model has nothing to simulate or nothing to report.** A model with no `MC.` input, or with no `monte_carlo:` outputs, ran 10,000 times and printed "Simulation complete" over no figures, and `forge_simulate` answered `outputs: {}` with no error. Now the first is refused because every run would give the same figures, with an uncertain input written out to copy; the second is refused with the `monte_carlo: outputs:` section to add and the model's results to choose from. A model with a `decision:` section, or a scenario that sets the uncertain inputs, still runs.
+
+- **`forge_calculate` given `content` answers `file_updated: false`.** It used to answer `true`, though no file is written: the calculated model is in `calculated_content`. Two agents read `true` and saved no model file.
+
+- **Four output blocks in `docs/EXAMPLES.md` and the posts are what Forge prints.** The tornado's figures have thousands separators, the ROI's P10 has its five digits (-0.06976), the bagel seasons' table has its "at plan" column, and the second shop's outcomes name their paths.
+
+- **Security: serde_json is updated to 1.0.157.** The version before it, 1.0.154, could overflow the stack while parsing untrusted JSON (RUSTSEC-2026-0650), which `forge serve` and `forge mcp` read from their clients, and let a `RawValue` through without validating it (RUSTSEC-2026-0649).
+
 <a id='changelog-10.0.0-rc.43'></a>
 ## [10.0.0-rc.43] - 2026-12-07
 

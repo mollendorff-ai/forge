@@ -121,6 +121,7 @@ mod tests {
                 ("s".to_string(), scalars),
             ]),
             names: HashMap::new(),
+            tables: HashMap::new(),
         };
         (refs, back)
     }

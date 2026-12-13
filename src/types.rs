@@ -25,6 +25,49 @@ pub enum ColumnValue {
     /// model format 5.3.0 (ADR-059). Only data: a formula never gives an
     /// empty cell, and a column without one is `Number`.
     Blanks(Vec<Option<f64>>),
+    /// A formula column whose rows give values of more than one kind (text in
+    /// some rows, numbers in others: `=IF(n > 3, "big", n)`), each row kept
+    /// as it was given, as a cell is in Excel (E-MIXED-FORMULA-COLUMN). Only
+    /// a formula's: a column of data holds one kind, and a formula column of
+    /// one kind is `Number`, `Text` or `Boolean`.
+    Mixed(Vec<CellValue>),
+}
+
+/// One row's value in a column whose rows hold more than one kind of value
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum CellValue {
+    Number(f64),
+    Text(String),
+    Boolean(bool),
+}
+
+impl ColumnValue {
+    /// The column of `cells`: `Number`, `Text` or `Boolean` when every cell
+    /// is of that kind (and `Number` when there is none), `Mixed` otherwise
+    #[must_use]
+    pub fn from_cells(cells: Vec<CellValue>) -> Self {
+        let numbers = cells.iter().map(|cell| match cell {
+            CellValue::Number(n) => Some(*n),
+            _ => None,
+        });
+        if let Some(numbers) = numbers.collect() {
+            return Self::Number(numbers);
+        }
+        let texts = cells.iter().map(|cell| match cell {
+            CellValue::Text(t) => Some(t.clone()),
+            _ => None,
+        });
+        if let Some(texts) = texts.collect() {
+            return Self::Text(texts);
+        }
+        let logicals = cells.iter().map(|cell| match cell {
+            CellValue::Boolean(b) => Some(*b),
+            _ => None,
+        });
+        logicals
+            .collect::<Option<Vec<bool>>>()
+            .map_or(Self::Mixed(cells), Self::Boolean)
+    }
 }
 
 impl ColumnValue {
@@ -66,6 +109,7 @@ impl ColumnValue {
             Self::Text(v) | Self::Date(v) => v.len(),
             Self::Boolean(v) => v.len(),
             Self::Blanks(v) => v.len(),
+            Self::Mixed(v) => v.len(),
         }
     }
 
@@ -83,6 +127,7 @@ impl ColumnValue {
             Self::Text(_) => "Text",
             Self::Date(_) => "Date",
             Self::Boolean(_) => "Boolean",
+            Self::Mixed(_) => "Mixed",
         }
     }
 

@@ -4,7 +4,7 @@
 //! works out every formula in dependency order and gives the numbers back,
 //! and the same engine answers a command line, an MCP server for AI agents,
 //! a REST API and a browser (`forge-wasm`). This crate is that engine as a
-//! library, with the 204 functions Forge's own formulas can use, the analyses
+//! library, with the 205 functions Forge's own formulas can use, the analyses
 //! (Monte Carlo, scenarios, break-even and goal seek, decision trees, real
 //! options, tornado, bootstrap, Bayesian networks, games) and Excel export
 //! and import.
@@ -134,6 +134,20 @@ pub mod receipts;
 
 /// The version of Forge, as in Cargo.toml (`10.0.0-rc.13`)
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// What tests share.
+#[cfg(test)]
+pub(crate) mod testing {
+    /// Runs `work` on a thread with the 2 MiB stack of the servers' workers:
+    /// true if it ended without a panic. A stack that overflows ends the
+    /// whole test process instead, which fails every test.
+    pub fn on_two_mib(work: fn()) -> bool {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(work)
+            .is_ok_and(|thread| thread.join().is_ok())
+    }
+}
 
 // Re-export commonly used types
 pub use error::{ForgeError, ForgeResult};

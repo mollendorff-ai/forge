@@ -53,7 +53,7 @@ totals:
 
 `forge calculate model.yaml` writes the results into the file:
 
-```
+```text
       plan.revenue = 4800
       plan.profit = 1800
       totals.revenue = 11200
@@ -94,7 +94,7 @@ forge calculate pricing.yaml
 
 **Output:**
 
-```
+```text
    📊 Table: pricing_table
       product = ["Widget A", "Widget B", "Widget C"]
       base_price = [100, 150, 200]
@@ -238,7 +238,7 @@ forge simulate npv_analysis.yaml
 
 **Output** (`forge simulate npv_analysis.yaml`, trimmed):
 
-```
+```text
       valuation.npv:
          Mean:      87,437.48
          Median:    88,265.50
@@ -309,7 +309,7 @@ forge simulate revenue_forecast.yaml --output forecast_results.yaml
 
 **Output** (trimmed):
 
-```
+```text
       forecast.q4_revenue:
          Mean:      703,473.44
             P10: 610,255.85
@@ -387,7 +387,7 @@ forge simulate correlated_model.yaml --output corr_results.yaml
 
 **Output** (trimmed):
 
-```
+```text
       financials.net_income:
          Mean:      95,563.16
             P5: 21,981.23
@@ -494,7 +494,7 @@ forge simulate multi_output.yaml --output multi_results.yaml
 
 **Output** (trimmed):
 
-```
+```text
       metrics.ebitda:
          Mean:      64,708.01
             P1: -100,507.21
@@ -512,7 +512,7 @@ forge simulate multi_output.yaml --output multi_results.yaml
             -0.310  assumptions.unit_cost
             -0.242  assumptions.opex
       metrics.roi:
-            P10: -0.0698
+            P10: -0.06976
             P50: 0.1135
             P90: 0.3518
          P(metrics.roi > 0.15) = 41.62%
@@ -589,7 +589,7 @@ forge simulate project_cost.yaml --output cost_results.yaml
 
 **Output** (`forge simulate project_cost.yaml`, trimmed):
 
-```
+```text
       project.total_cost:
          Mean:      358,064.47
             P10: 304,332.61
@@ -771,7 +771,7 @@ forge scenarios scenario_npv.yaml --output scenario_results.yaml
 
 **Output** (`forge scenarios scenario_npv.yaml`, trimmed):
 
-```
+```text
    base_case (p=50%): Market grows 5%, we maintain share
       financials.npv: 4,272,727.27
       financials.year_1_revenue: 13,125,000.00
@@ -794,6 +794,7 @@ Check by hand, base case: revenue 5,000,000 × 1.05 × 0.10 × 25 = 13,125,000; 
 **Use case explanation:**
 
 Scenario analysis is ideal when:
+
 - Management thinks in discrete "cases" not probability distributions
 - You need clear storylines for board presentations
 - Strategic futures are mutually exclusive (only one will occur)
@@ -866,7 +867,7 @@ forge decision-tree rnd_decision.yaml
 
 **Output** (trimmed):
 
-```
+```text
    Optimal Path:
       → Invest in R&D? → invest
       → Technology works? → (await outcome)
@@ -895,6 +896,7 @@ Check by hand: licensing is worth 5,000,000 and manufacturing 8,000,000 − 3,00
 **Use case explanation:**
 
 Decision trees excel when:
+
 - Decisions are sequential (decide, learn, decide again)
 - You have discrete choice points with known probabilities
 - You need to find the optimal strategy before taking action
@@ -930,13 +932,14 @@ forge real-options examples/real-options.yaml -o options_results.yaml
 How the project value is worked out:
 
 - **Defer** already includes investing today as one choice, so the project value with it is the option value. Adding the NPV would count it twice.
-- **Expand, abandon, contract, switch, compound** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
+- **Expand, abandon, contract** are held on top of a project you build now, so the project value is `traditional_npv` + option value.
 - The options overlap (you cannot both wait and expand a factory you have built), so Forge compares them and reports the best one. It never adds them up.
 - Without `traditional_npv` in `real_options`, Forge still values every option but leaves the decision open.
 
 **Use case explanation:**
 
 Real options are crucial when:
+
 - Traditional NPV says "no" but intuition says "maybe"
 - You have managerial flexibility (not locked in)
 - Uncertainty resolves over time (you'll learn more)
@@ -1023,13 +1026,14 @@ forge tornado npv_sensitivity.yaml
 
 **Output:**
 
-```
-   Base value: 287711.48
-   assumptions.operating_margin |██████████████████████████████| swing 148572.32  (output 213425.32 at low, 361997.64 at high)
-   assumptions.discount_rate    |████████                      | swing 40958.89  (output 309199.00 at low, 268240.11 at high)
-   assumptions.tax_rate         |███████                       | swing 39619.29  (output 307521.12 at low, 267901.83 at high)
-   assumptions.working_capital  |█                             | swing 9433.16  (output 292428.06 at low, 282994.90 at high)
-   assumptions.revenue_growth   |█                             | swing 5659.90  (output 284881.53 at low, 290541.43 at high)
+```text
+   Base value: 287,711.48
+
+   assumptions.operating_margin |██████████████████████████████| swing 148,572.32  (output 213,425.32 at low, 361,997.64 at high)
+   assumptions.discount_rate    |████████                      | swing 40,958.89  (output 309,199.00 at low, 268,240.11 at high)
+   assumptions.tax_rate         |███████                       | swing 39,619.29  (output 307,521.12 at low, 267,901.83 at high)
+   assumptions.working_capital  |█                             | swing 9,433.16  (output 292,428.06 at low, 282,994.90 at high)
+   assumptions.revenue_growth   |█                             | swing 5,659.90  (output 284,881.53 at low, 290,541.43 at high)
 ```
 
 Every bar matches a separate calculation of the same cash flows in Python (base NPV 287,711.48; margin at 15% and 25% gives 213,425.32 and 361,997.64).
@@ -1037,6 +1041,7 @@ Every bar matches a separate calculation of the same cash flows in Python (base 
 **Use case explanation:**
 
 Tornado diagrams are essential for:
+
 - Prioritizing which assumptions to refine
 - Explaining "key value drivers" to executives
 - Validating models (unexpected sensitivities indicate errors)
@@ -1107,7 +1112,7 @@ forge bootstrap returns_bootstrap.yaml --output bootstrap_results.yaml
 
 **Output** (`forge bootstrap returns_bootstrap.yaml`):
 
-```
+```text
    Original statistic: 0.0292
    Bootstrap mean: 0.0292
    Bootstrap std error: 0.0068
@@ -1124,6 +1129,7 @@ The 36 months average 2.92% a month. With 95% confidence the true average is bet
 **Use case explanation:**
 
 Bootstrap resampling is powerful when:
+
 - You have historical data but don't know the distribution
 - Distribution is complex (multimodal, skewed, fat tails)
 - You want to avoid parametric assumptions
@@ -1137,7 +1143,7 @@ Bootstrap resampling is powerful when:
 
 `examples/bayesian.yaml` models credit default risk as a chain, where each node has one parent (a node can have several; `examples/bagel/slow_week.yaml` has one with two):
 
-```
+```text
 [Economic Conditions] → [Company Revenue] → [Default Probability]
 ```
 

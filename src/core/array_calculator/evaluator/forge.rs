@@ -98,7 +98,8 @@ fn eval_variance_pct(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Val
 /// Evaluate `VARIANCE_STATUS`.
 fn eval_variance_status(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     // VARIANCE_STATUS(actual, budget, [threshold_or_type])
-    // Third arg: number = threshold (e.g., 0.10 = 10%), string "cost" = cost type
+    // Third arg: a number (or TRUE, or numeric text) = threshold (0.10 = 10%),
+    // "cost" = cost type, "revenue" = the default, written out; any case
     // Returns: 1 = favorable, -1 = unfavorable, 0 = on budget (within threshold)
     require_args_range(name, args, 2, 3)?;
     let actual = evaluate(&args[0], ctx)?
@@ -108,15 +109,30 @@ fn eval_variance_status(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
         .as_cell_number()
         .ok_or_else(|| EvalError::new("VARIANCE_STATUS requires numbers"))?;
 
-    let (threshold, is_cost) = if args.len() > 2 {
-        let third_val = evaluate(&args[2], ctx)?;
-        match &third_val {
-            Value::Text(s) => (0.01, s.to_lowercase() == "cost"),
-            Value::Number(n) => (*n, false),
+    let (threshold, is_cost) = match args.get(2) {
+        None => (0.01, false),
+        Some(arg) => match evaluate(arg, ctx)? {
+            Value::Number(n) => (n, false),
+            // The word cost, in any case, or a number written as text, as
+            // Excel's arithmetic reads it: "0.5" is 0.5, "costs" is #VALUE!
+            Value::Text(s) if s.to_lowercase() == "cost" => (0.01, true),
+            // "revenue", in any case, names the default: better is more
+            // (the maintainer's decision, 2026-12-10)
+            Value::Text(s) if s.to_lowercase() == "revenue" => (0.01, false),
+            Value::Text(s) => (
+                super::text::convert::read_number(&s).ok_or_else(|| {
+                    EvalError::new(format!(
+                        "#VALUE!: VARIANCE_STATUS's third argument is a threshold, \"cost\" or \"revenue\", not \"{s}\""
+                    ))
+                })?,
+                false,
+            ),
+            // TRUE typed in is 1 and FALSE 0, as in a sum; a reference to one is no threshold
+            other @ Value::Boolean(_) if super::typed::is_typed(arg, ctx) => {
+                (super::typed::typed_number(&other).unwrap_or_default(), false)
+            },
             _ => (0.01, false),
-        }
-    } else {
-        (0.01, false)
+        },
     };
 
     if budget == 0.0 {
@@ -217,6 +233,62 @@ mod tests {
         assert_eq!(
             eval("VARIANCE_STATUS(100.5, 100)", &ctx).unwrap(),
             Value::Number(0.0)
+        );
+    }
+
+    // |80 - 100| / 100 = 0.2 by hand: within a threshold of 1 or 0.5 (0), and
+    // beyond the default 1%. A cost 20% under budget is favorable (1). Excel's
+    // arithmetic reads TRUE as 1 and "0.5" as 0.5, and "costs" is #VALUE!
+    // (roadmap E-VARIANCE-STATUS-TYPE-WORD)
+    #[test]
+    fn variance_status_reads_its_third_argument_as_excel_reads_it() {
+        let ctx = EvalContext::new();
+        for (formula, expected) in [
+            ("VARIANCE_STATUS(80, 100, TRUE)", 0.0),
+            ("VARIANCE_STATUS(80, 100, FALSE)", -1.0),
+            ("VARIANCE_STATUS(80, 100, \"0.5\")", 0.0),
+            ("VARIANCE_STATUS(80, 100, \"0.1\")", -1.0),
+            ("VARIANCE_STATUS(80, 100, 0.5)", 0.0),
+            ("VARIANCE_STATUS(80, 100, \"cost\")", 1.0),
+            ("VARIANCE_STATUS(80, 100, \"COST\")", 1.0),
+            ("VARIANCE_STATUS(80, 100, \"Cost\")", 1.0),
+            ("VARIANCE_STATUS(80, 100)", -1.0),
+            ("VARIANCE_STATUS(90, 100, \"revenue\")", -1.0),
+            ("VARIANCE_STATUS(110, 100, \"Revenue\")", 1.0),
+            ("VARIANCE_STATUS(110, 100, \"REVENUE\")", 1.0),
+            ("VARIANCE_STATUS(100.5, 100, \"REVENUE\")", 0.0),
+        ] {
+            assert_eq!(
+                eval(formula, &ctx).unwrap(),
+                Value::Number(expected),
+                "{formula}"
+            );
+        }
+        for formula in [
+            "VARIANCE_STATUS(80, 100, \"costs\")",
+            "VARIANCE_STATUS(80, 100, \"expense\")",
+            "VARIANCE_STATUS(80, 100, \"x\")",
+            "VARIANCE_STATUS(80, 100, \"\")",
+            "VARIANCE_STATUS(80, 100, \"revenues\")",
+            "VARIANCE_STATUS(80, 100, \" revenue\")",
+        ] {
+            let err = eval(formula, &ctx).unwrap_err();
+            // the three choices: a threshold, "cost" or "revenue"
+            assert!(
+                err.message.contains("#VALUE!")
+                    && err.message.contains("threshold")
+                    && err.message.contains("\"cost\"")
+                    && err.message.contains("\"revenue\""),
+                "{formula}: {}",
+                err.message
+            );
+        }
+        // A reference to a logical value is no threshold: the default 1%
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
+        assert_eq!(
+            eval("VARIANCE_STATUS(80, 100, flag)", &ctx).unwrap(),
+            Value::Number(-1.0)
         );
     }
 
@@ -415,14 +487,15 @@ mod tests {
         }
     }
 
-    /// A third argument that is neither a threshold nor "cost" leaves the
-    /// threshold at 1%; against a budget of 0, any actual above 0 is
-    /// favourable
+    /// A third argument that is no threshold (a reference to a logical
+    /// value) leaves the threshold at 1%; against a budget of 0, any actual
+    /// above 0 is favourable
     #[test]
     fn variance_status_defaults() {
-        let ctx = EvalContext::new();
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
         assert_eq!(
-            eval("VARIANCE_STATUS(110, 100, TRUE)", &ctx),
+            eval("VARIANCE_STATUS(110, 100, flag)", &ctx),
             Ok(Value::Number(1.0))
         );
         assert_eq!(eval("VARIANCE_STATUS(5, 0)", &ctx), Ok(Value::Number(1.0)));
