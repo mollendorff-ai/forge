@@ -681,4 +681,23 @@ mod tests {
         assert!(holds(&answer, &shown), "the server answered {answer}");
         drop(server);
     }
+
+    /// The Formulas vs Gnumeric job runs the Excel input sweep after the
+    /// generated cases, on the release build, and fails on a difference
+    /// (R-EXCEL-INPUT-SWEEP-IN-VALIDATION).
+    #[test]
+    fn validation_runs_the_excel_input_sweep_after_the_generated_cases() {
+        let workflow = read(".github/workflows/validation.yml");
+        let generated = workflow.find("python3 -I generate.py").unwrap();
+        let sweep = workflow.find("name: Excel input sweep").unwrap();
+        assert!(generated < sweep, "the sweep follows the generated cases");
+        let step = &workflow[sweep..];
+        let step = &step[..step.find("\n  r:\n").unwrap()];
+        assert!(step.contains("working-directory: validation/sweep"));
+        assert!(step.contains("target/release/forge"));
+        assert!(step.contains("run: python3 -I excelin.py --fail"));
+        assert!(!step.contains("if:"), "it runs on every event");
+        assert!(workflow.contains("python3-openpyxl"));
+        assert!(root().join("validation/sweep/excelin.py").exists());
+    }
 }
