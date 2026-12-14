@@ -28,6 +28,11 @@ The `Formulas vs Gnumeric` job in `.github/workflows/validation.yml` runs seed
 Mondays; Run workflow takes a seed and a count to replay one. The same seed,
 `--per-function` and commit give the same cases.
 
+The same job then runs `excelin.py --fail` (every function on the inputs no
+one thought to write, 4,446 cases) on every event: it fails on a difference
+`known.py` does not name, and prints the case with its replay
+(`python3 -I excelin.py --only FN`).
+
 ## Grids, by hand
 
 The grids below run by hand and report candidates for a person to judge.
