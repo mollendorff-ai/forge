@@ -245,4 +245,21 @@ mod tests {
             assert!(workflow.contains(needed), "codeql.yml has `{needed}`");
         }
     }
+
+    /// Each workflow that reports on a pull request also runs on the merge
+    /// queue's branch (ADR-092, R-MERGE-QUEUE-ADR-092).
+    #[test]
+    fn every_workflow_that_runs_on_a_pull_request_runs_in_the_merge_queue() {
+        for name in ["ci", "validation", "codeql", "diagrams", "expected-values"] {
+            let workflow = read(&format!(".github/workflows/{name}.yml"));
+            let triggers = workflow.split("\njobs:").next().unwrap_or_default();
+            assert!(
+                triggers.contains("\n  merge_group:"),
+                "{name}.yml runs on merge_group"
+            );
+        }
+        // The title and description it reads exist only on a pull request
+        let expected = read(".github/workflows/expected-values.yml");
+        assert!(expected.contains("if: github.event_name == 'pull_request'"));
+    }
 }

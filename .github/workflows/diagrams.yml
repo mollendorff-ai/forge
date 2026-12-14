@@ -18,6 +18,9 @@ on:
       - '**.md'
       - 'validation/mermaid/**'
       - '.github/workflows/diagrams.yml'
+  # The merge queue's branch (ADR-092): a merge_group event has no path
+  # filter, so the diagrams are rendered on every queued merge
+  merge_group:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

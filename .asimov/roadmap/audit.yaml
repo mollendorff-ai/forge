@@ -98,6 +98,14 @@ backlog:
     how: "Run the sweep on main after the merge; narrow or remove the rule; record Forge's answers in excel_asked.py"
     acceptance: "The sweep's run on main shows no difference the rule held; excel_asked.py rows 32 to 43 give Forge's answer as Excel's"
     model: "Sonnet 5.5, low"
+  - id: AU-VDB-FACTOR-ZERO-RULE
+    title: "validation/sweep/known.py names no rule for VDB's factor of 0, FALSE or an empty cell, so Validation is red on main and on every pull request"
+    kind: "A message: a check that fails on a difference its own judge has already settled"
+    why: "Filed 2026-12-14 by the release lane. #847 (a37f7fc8) narrowed ddb-vdb-not-positive to leave out VDB's argument 6 (VDB(10000,1000,5,1,3,0,FALSE) is 3600 in the maintainer's Excel, row 72, as in Forge) and added no rule for what is left: LibreOffice and Gnumeric give an error. Since R-EXCEL-INPUT-SWEEP-IN-VALIDATION (#846) runs excelin.py --fail in the Formulas vs Gnumeric job, that job fails on main's push at a37f7fc8 (run 49202496849's job, on #848) with 3 failed of 4,446: VDB [argument 6: FALSE typed] =VDB(10000,1000,5,1,3,FALSE,FALSE), [argument 6: empty cell] =VDB(10000,1000,5,1,3,INDEX(e.ve,2),FALSE) and [argument 6: zero] =VDB(10000,1000,5,1,3,0,FALSE): Forge 3600.0, both engines an error, [forge-alone]. It passed on main at 74497773"
+    how: "A rule in known.py for VDB, argument 6 (zero, FALSE typed, empty cell): Forge gives 3600 as Excel does, both engines refuse a factor of 0; reason: the maintainer's Excel 2026-12-13, row 72; item: excel_asked.py round inputs (row 72): no finding. Then python3 -I excelin.py --fail exits 0 with LibreOffice 26.2 and Gnumeric (the Formulas vs Gnumeric job)"
+    acceptance: "Validation's Formulas vs Gnumeric job is green on main"
+    model: "Sonnet 5.5, low: one rule"
+
 done:
   - id: AU-MAP-OTHER-ANALYSES
     title: "forge real-options, bootstrap, tornado and sensitivity at their edges"
