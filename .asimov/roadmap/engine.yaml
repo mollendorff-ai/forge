@@ -547,6 +547,22 @@ backlog:
     acceptance: "A test in dated.rs written first and seen to fail: XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) #NUM! (the maintainer's Excel, row 76)"
     model: "Sonnet 5.5, low: one more check in eval_xnpv"
 
+  - id: E-IMPORT-ERROR-CELL
+    title: "A workbook with an error cell (#DIV/0!) imports, then forge calculate refuses the whole model"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-IMPORT-EXPORT, validation/sweep/workbooks.py case error_cell, main at 74497773). A sheet with a, b and ratio = A2/B2, with B3 0 in the second row, is a valid workbook: Excel and LibreOffice show #DIV/0! in the cell and calculate the rest. forge import writes ratio: =a / b, says nothing, and forge calculate stops: 'errors.ratio row 2: Division by zero (formula: =a / b)'. The model the user imported cannot be calculated, and the import did not tell them which cell was an error"
+    how: "Either import a cell that holds an error as the value it shows, listed under what the import changed or could not keep, or say in that list that the formula's row is an error; the decision is for ADR-054's table of errors"
+    acceptance: "A test in the import's module written first and seen to fail: the workbook above imports with a line naming the error cell (its figure, #DIV/0!, from LibreOffice and Excel); validation/sweep/workbooks.py's KNOWN loses error_cell"
+    model: "Sonnet 5.5, medium"
+
+  - id: E-IMPORT-TITLE-ROW-SILENT
+    title: "forge import drops a merged title row above the header with no line in what it changed"
+    kind: "A message"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-IMPORT-EXPORT, validation/sweep/workbooks.py case merged_cells, main at 74497773). A sheet with 'Quarterly' merged over A1:C1, then a header row Region, Q1, Q2 and two rows, imports as the table report with its three columns and both rows: the title is not in the model and the import prints no line about it, where a first row that holds a value is listed ('give the sheet a header or a title row') for a hidden sheet of the same workbook"
+    how: "List a text cell above the header that the import does not keep, as it lists a dropped first row"
+    acceptance: "A test written first and seen to fail: the workbook above imports with a line naming the title; workbooks.py's KNOWN loses merged_cells"
+    model: "Sonnet 5.5, low"
+
 done:
   - id: E-IMPORTED-BLANK-TEXT-CELL
     title: "An empty cell inside a text column of a workbook is imported as no cell, not as the text \"\""
