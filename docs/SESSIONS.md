@@ -111,3 +111,5 @@ What the audit lane learnt about checking Forge's answers from outside. It holds
 ## Handing off
 
 When a session grows long, the `handoff` skill writes the prompt for the next one in the same lane. The prompt starts with the lane and carries only what is not on `main`: the branch, the open pull request and its CI, work half done, and what was found but not yet written down. What is next is the lane's roadmap; how to work is this page.
+
+- **A lane session clears at about 200,000 tokens of context, and never later than 300,000** (decided 2026-12-14). Every step reads the whole context again, so what a step costs grows with it, and sharply past 300,000. A fresh session starts at about 90,000 to 100,000 for its tools, so 200,000 leaves it about 100,000 of work. The session finishes the item it is on, writes its handoff as its last message (the lane, the items, only what is not on `main`), and the maintainer clears it and sends the handoff to the fresh session.
