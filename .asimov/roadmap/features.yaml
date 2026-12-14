@@ -61,13 +61,6 @@ backlog:
     acceptance: "The maintainer's choice recorded here; then either the reference's tree shows a test written as formulas and a round on the test-market question writes them, or the ADR"
     model: "Opus 5.5, medium: a choice between a page and a format"
 
-  - id: F-TEXT-ORDER-AND-INDEX-ZERO
-    title: "Text compares with <, >, <= and >=, and INDEX(range, 0) is the whole column, as in Excel"
-    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e), against LibreOffice 26.2.5.2 and Gnumeric (ssconvert --recalc), with Excel's documentation deciding where they differ: IF(\"a\" < \"B\", 1, 0) is refused with 'Left operand must be a number' (Excel, LibreOffice and Gnumeric 1, case-insensitive), and so are SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")); COUNTIF and SUMIF with '<c' and = and <> on text already work. SUM(INDEX(d.v, 0)) is refused with 'row_num 0 must be >= 1' (LibreOffice and Excel 15)"
-    how: "An ADR's addendum for the operators on text (case-insensitive, Excel's order) and INDEX's 0; tests and Gnumeric specs"
-    acceptance: "Each test below is written first and seen to fail on main with the figure this item reports, then passes with the fix; coverage alone does not hold a wrong answer. Unit tests inline in src/core/array_calculator/evaluator/operators.rs asserting \"a\" < \"B\" TRUE (case-insensitive), SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")) on a fixture with their figures; in lookup/ SUM(INDEX(d.v, 0)) 15. End to end: each in the Gnumeric suite (validation/gnumeric/tests/functions/), recalculated by Gnumeric, or by LibreOffice with a libreoffice: key where Gnumeric lacks the function, or gnumeric_skip: with the reason where both differ from Excel (as for LibreOffice's booleans); the suite's case counts in the docs follow"
-    model: "Sonnet 5.5, medium"
-    progress: "2026-12-13: the text-order half is built by the engine lane's #823 (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER, E-LOGICAL-ABOVE-NUMBERS): <, >, <= and >= order every number, then every text by its letters without case (\"a\" < \"B\" TRUE), then FALSE, then TRUE (excel_kind_order in src/core/array_calculator/evaluator/operators.rs). INDEX(range, 0) and a column of 0 are still open"
   - id: F-FILTER-SORT-UNIQUE-ARGUMENTS
     title: "FILTER takes if_empty and SORT takes its order, as forge functions says they do"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge functions lists =FILTER(array, include, if_empty) and =SORT(array, sort_index, order), but SUM(FILTER(d.a, d.a > 9, 0)) gives 'FILTER requires 2 argument(s), got 3' and INDEX(SORT(d.a, 1, -1), 1) 'SORT requires 1-2 arguments, got 3' (Excel 0 and 4), so a descending sort cannot be written. UNIQUE takes one argument (no by_col or exactly_once), which its listing says. RANK works but forge functions lists only RANK.EQ. Measured 2026-12-09 in the maintainer's Excel (iOS): SORT({\"b\";2;TRUE;1;\"a\";FALSE}, 1, -1) is TRUE, FALSE, b, a, 2, 1, and FILTER({3;1;2;3;4;-1;2;0.5}, {3;1;2;3;4;-1;2;0.5} > 100, \"none\") is the one text none (ROWS 1); Forge rc.46 refuses both (validation/sweep/excel_asked.py, rows 13 to 18, 22 and 23)"
@@ -114,13 +107,6 @@ backlog:
     how: "Compare what does not depend on the moment: the two workbooks' sheets (unzip both and compare every part but docProps/core.xml), or the scalar and table counts alone; or write a fixed creation time when a request asks for one, if a reproducible workbook is wanted (an ADR's addendum then)"
     acceptance: "The test compares no byte count of two workbooks written at different moments; a test that writes two exports across a second boundary (or with the time given) passes"
     model: "Sonnet 5.5, low: one test"
-  - id: F-INDEX-COLUMN-ZERO
-    title: "INDEX(range, row, 0) is the row's value of a one-column range, as in Excel"
-    kind: "A refusal of an input that is valid"
-    why: "Found 2026-12-09 by the review of E-INDEX-COLUMN-ARGUMENT (engine): INDEX reads its column argument now, and refuses column 0 as it refuses row 0 ('INDEX: col_num 0 must be >= 1'). Microsoft's INDEX page: a row or column of 0 is the whole row or column, so INDEX(A1:A5, 3, 0) is A3; an empty cell given for the column is 0 (ADR-059), so a row formula =INDEX(t.v, 3, c) with c empty is refused where Excel gives t.v's third value. The same decision as F-TEXT-ORDER-AND-INDEX-ZERO's INDEX(range, 0)"
-    how: "With F-TEXT-ORDER-AND-INDEX-ZERO: column 0 of a one-column array is column 1, and row 0 of a one-row constant is row 1"
-    acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
-    model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
   - id: F-LET-LAMBDA-CALLED-BY-NAME
     title: "A LAMBDA bound to a LET name is called by that name, as in Excel: LET(f, LAMBDA(x, x * 2), f(3)) is 6"
     kind: "A refusal of a valid input"
@@ -189,6 +175,21 @@ backlog:
     model: "Sonnet 5.5, low: one name and its arm"
 
 done:
+  - id: F-TEXT-ORDER-AND-INDEX-ZERO
+    title: "Text compares with <, >, <= and >=, and INDEX(range, 0) is the whole column, as in Excel"
+    why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e), against LibreOffice 26.2.5.2 and Gnumeric (ssconvert --recalc), with Excel's documentation deciding where they differ: IF(\"a\" < \"B\", 1, 0) is refused with 'Left operand must be a number' (Excel, LibreOffice and Gnumeric 1, case-insensitive), and so are SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")); COUNTIF and SUMIF with '<c' and = and <> on text already work. SUM(INDEX(d.v, 0)) is refused with 'row_num 0 must be >= 1' (LibreOffice and Excel 15)"
+    how: "An ADR's addendum for the operators on text (case-insensitive, Excel's order) and INDEX's 0; tests and Gnumeric specs"
+    acceptance: "Each test below is written first and seen to fail on main with the figure this item reports, then passes with the fix; coverage alone does not hold a wrong answer. Unit tests inline in src/core/array_calculator/evaluator/operators.rs asserting \"a\" < \"B\" TRUE (case-insensitive), SUMPRODUCT((d.nm < \"c\") * d.v) and MAX(d.v * (d.nm > \"b\")) on a fixture with their figures; in lookup/ SUM(INDEX(d.v, 0)) 15. End to end: each in the Gnumeric suite (validation/gnumeric/tests/functions/), recalculated by Gnumeric, or by LibreOffice with a libreoffice: key where Gnumeric lacks the function, or gnumeric_skip: with the reason where both differ from Excel (as for LibreOffice's booleans); the suite's case counts in the docs follow"
+    model: "Sonnet 5.5, medium"
+    built: "2026-12-13. The text order is #823's (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER); INDEX(range, 0) is the whole column, INDEX(range, row, 0) the row's value, INDEX(array, 0, col) the column (src/core/array_calculator/evaluator/lookup/index.rs, tests column_one_and_a_row_without_a_column and index_row_zero_is_the_whole_column_as_a_reference; Gnumeric spec array_constants.yaml, judged by LibreOffice 26.2 because Gnumeric 1.12 answers #REF!)"
+  - id: F-INDEX-COLUMN-ZERO
+    title: "INDEX(range, row, 0) is the row's value of a one-column range, as in Excel"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-09 by the review of E-INDEX-COLUMN-ARGUMENT (engine): INDEX reads its column argument now, and refuses column 0 as it refuses row 0 ('INDEX: col_num 0 must be >= 1'). Microsoft's INDEX page: a row or column of 0 is the whole row or column, so INDEX(A1:A5, 3, 0) is A3; an empty cell given for the column is 0 (ADR-059), so a row formula =INDEX(t.v, 3, c) with c empty is refused where Excel gives t.v's third value. The same decision as F-TEXT-ORDER-AND-INDEX-ZERO's INDEX(range, 0)"
+    how: "With F-TEXT-ORDER-AND-INDEX-ZERO: column 0 of a one-column array is column 1, and row 0 of a one-row constant is row 1"
+    acceptance: "A unit test in src/core/array_calculator/evaluator/lookup/index.rs of INDEX(t.v, 3, 0) and INDEX({10,20,30}, 0, 2), figures from Microsoft's INDEX page, written first; the same in the Gnumeric suite"
+    model: "Sonnet 5.5, low, with F-TEXT-ORDER-AND-INDEX-ZERO"
+    built: "2026-12-13. With F-TEXT-ORDER-AND-INDEX-ZERO: INDEX(t.v, 3, 0) is the third value and INDEX({10,20,30}, 0, 2) is 20"
   - id: F-IMPORT-STRUCTURED-REFERENCES
     title: "forge import turns an Excel table's structured reference and a whole-column reference into Forge's"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43): a sheet Sales holding an Excel table (SalesTbl, A1:D4) and a Summary sheet with =SUM(SalesTbl[revenue]) imports the table right (sales.revenue = units * price) but the total as a value, 165, listed as 'unsupported name SalesTbl'. The same workbook's =MAX(Sales!D2:D4) and =COUNTA(Sales!A2:A4) import as =MAX(sales.revenue) and =COUNTA(sales.region). So a model that was a live formula over a table stops updating when its inputs change. A whole-column reference (=SUM(B:B)-B7) is imported as a value too ('unsupported name B'). Excel tables are what a modeller adds with Ctrl+T, so both are common in workbooks Forge did not write"

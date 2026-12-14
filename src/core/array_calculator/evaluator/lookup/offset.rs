@@ -764,7 +764,8 @@ mod tests {
         is_on_d("=COLUMN(INDEX(d.b, 0, 1))", 2.0);
         is_on_d("=ROW(INDEX(d.a, 2, 0))", 2.0);
         is_on_d("=SUM(OFFSET(INDEX(d.a, 0), 1, 0))", 140.0);
-        fails_on_d("=SUM(INDEX(d.a, 0))", "row_num 0 must be >= 1");
+        // A value too: the whole column, 150 as the sum of d.a (Microsoft's INDEX page)
+        is_on_d("=SUM(INDEX(d.a, 0))", 150.0);
     }
 
     /// ROW, COLUMN, ROWS and COLUMNS of what INDIRECT, INDEX and OFFSET give:

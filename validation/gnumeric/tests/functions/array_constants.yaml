@@ -87,6 +87,21 @@ assumptions:
     value: null
     formula: "=INDEX({1,2,3}, 1, 3)"
     expected: 3
+  test_index_row_zero_is_the_whole_column:
+    value: null
+    formula: "=SUM(INDEX(d.v, 0))"
+    expected: 15
+    libreoffice: "Gnumeric 1.12 refuses INDEX's 0 (#REF!); Microsoft's INDEX page: 0 is the whole row or column"
+  test_index_column_zero_is_the_row_value:
+    value: null
+    formula: "=INDEX(d.v, 3, 0)"
+    expected: 3
+    libreoffice: "Gnumeric 1.12 refuses INDEX's 0 (#REF!); Microsoft's INDEX page: 0 is the whole row or column"
+  test_index_zero_row_and_column_of_a_row_constant:
+    value: null
+    formula: "=INDEX({10,20,30}, 0, 2)"
+    expected: 20
+    libreoffice: "Gnumeric 1.12 reads INDEX's row 0 of a one-row constant differently; Microsoft's INDEX page: 0 is the whole column"
   test_index_second_row_of_a_row_is_ref:
     value: null
     formula: "=IFERROR(INDEX({1,2,3}, 2, 1), -1)"

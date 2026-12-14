@@ -11,27 +11,54 @@ use num_traits::ToPrimitive;
 /// rows and columns however it arrives (E-ROW-AND-COLUMN-SHAPE). Given one
 /// number, an array of one row is indexed by its column, as Microsoft's
 /// INDEX page says, one of one column by its row, and one of more rows and
-/// columns gives the whole row. A row or column past the array is #REF!, as
-/// in Excel
+/// columns gives the whole row. A row or column of 0 is the whole row or
+/// column (the whole array when both are 0), and a row or column past the
+/// array is #REF!, as in Excel
 pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("INDEX", args, 2, 3)?;
 
     // The whole array; one value is an array of one, as in Excel (`INDEX(5, 1)` is 5)
     let grid = evaluate(&args[0], ctx)?.into_grid();
-    let row_num = from_one("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
+    let row_num = from_zero("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
     let col_num = match args.get(2) {
-        Some(arg) => Some(from_one("col_num", number_or(arg, ctx, f64::NAN)?)?),
+        Some(arg) => Some(from_zero("col_num", number_or(arg, ctx, f64::NAN)?)?),
         None => None,
     };
     let (row, column) = match col_num {
         Some(col) => (row_num, col),
-        None if grid.columns() == 1 => (row_num, 1.0),
-        None if grid.rows() == 1 => (1.0, row_num),
-        None => return whole_row(&grid, row_num),
+        None if grid.columns() == 1 => (row_num, Some(1.0)),
+        None if grid.rows() == 1 => (Some(1.0), row_num),
+        None => (row_num, None),
     };
-    let row = within("row", row, grid.rows())?;
-    let column = within("column", column, grid.columns())?;
-    Ok(grid[row * grid.columns() + column].clone())
+    let columns = grid.columns();
+    let picked: Vec<Value> = match (row, column) {
+        (Some(row), Some(column)) => {
+            let row = within("row", row, grid.rows())?;
+            let column = within("column", column, columns)?;
+            return Ok(grid[row * columns + column].clone());
+        },
+        (Some(row), None) => {
+            let row = within("row", row, grid.rows())?;
+            grid[row * columns..(row + 1) * columns].to_vec()
+        },
+        (None, Some(column)) => {
+            let column = within("column", column, columns)?;
+            grid.iter().skip(column).step_by(columns).cloned().collect()
+        },
+        (None, None) => return Ok(whole(grid)),
+    };
+    Ok(match (row, column) {
+        (Some(_), None) => whole(Grid::row(picked)),
+        _ => whole(Grid::from(picked)),
+    })
+}
+
+/// The array as INDEX gives it: one value is that value, as in Excel
+fn whole(grid: Grid) -> Value {
+    match grid.as_slice() {
+        [one] => one.clone(),
+        _ => Value::Array(grid),
+    }
 }
 
 /// A row or column number, from 1, as a place from 0 among `count`: one
@@ -48,28 +75,9 @@ fn within(what: &str, number: f64, count: usize) -> Result<usize, EvalError> {
         })
 }
 
-/// The whole row `row_num` of an array of more rows and columns, as
-/// Microsoft's INDEX page gives it when only the row is given
-fn whole_row(grid: &Grid, row_num: f64) -> Result<Value, EvalError> {
-    let (row, columns) = (within("row", row_num, grid.rows())?, grid.columns());
-    Ok(Value::Array(Grid::row(
-        grid[row * columns..(row + 1) * columns].to_vec(),
-    )))
-}
-
 /// A row or column number: 1-based, cut to a whole number as Excel cuts it.
 /// Text that is no number, or a negative number, is #VALUE! (Microsoft's
-/// INDEX page); 0, a whole row or column in Excel, is refused where INDEX
-/// gives a value, since a scalar holds one value ([`from_zero`] takes it
-/// where INDEX gives a reference)
-fn from_one(name: &str, number: f64) -> Result<f64, EvalError> {
-    from_zero(name, number)?
-        .ok_or_else(|| EvalError::new(format!("INDEX: {name} {number} must be >= 1")))
-}
-
-/// A row or column number as [`from_one`] reads it, but 0, cut to a whole
-/// number, is `None`: the whole column or row, as Microsoft's INDEX page
-/// says, where INDEX gives a reference (ROW, COLUMN or OFFSET of it)
+/// INDEX page); 0, cut to a whole number, is `None`: the whole column or row
 pub(super) fn from_zero(name: &str, number: f64) -> Result<Option<f64>, EvalError> {
     if number.is_nan() {
         return Err(EvalError::new(format!(
@@ -422,7 +430,8 @@ mod tests {
         let ctx = h::table(&[("v", h::numbers(&[10.0, 20.0, 30.0]))]);
         h::is_exactly_in("INDEX(t.v, 1.9)", &ctx, 10.0);
         h::is_exactly_in("INDEX(t.v, 3)", &ctx, 30.0);
-        assert!(h::error_in("INDEX(t.v, 0.5)", &ctx).contains("row_num 0.5 must be >= 1"));
+        // 0.5 is cut to 0: the whole column, as Microsoft's INDEX page says
+        h::is_exactly_in("SUM(INDEX(t.v, 0.5))", &ctx, 60.0);
         assert!(h::error_in("INDEX(t.v, 4)", &ctx).contains("past the array's last row, 3"));
         assert!(h::error_in("INDEX(t.v, 1E+20)", &ctx).contains("past the array's last row, 3"));
     }
@@ -471,9 +480,11 @@ mod tests {
         h::is_exactly_in("INDEX({10,20,30}, 1.7, 1)", &ctx, 10.0);
         h::fails_in("INDEX({10,20,30}, 1, 4)", &ctx, "#REF!");
         h::fails_in("INDEX(5, 1, 2)", &ctx, "#REF!");
-        assert!(h::error_in("INDEX(t.v, 1, 0.5)", &ctx).contains("col_num 0.5 must be >= 1"));
-        assert!(h::error_in("INDEX({1,2}, 1, 0)", &ctx).contains("col_num 0 must be >= 1"));
-        assert!(h::error_in("INDEX({1,2}, 0, 1)", &ctx).contains("row_num 0 must be >= 1"));
+        // A column of 0.5 is cut to 0: the row's value (Microsoft's INDEX page)
+        h::is_exactly_in("INDEX(t.v, 3, 0.5)", &ctx, 30.0);
+        // Row or column 0 is the whole row or column (hand sums: 1 + 2 = 3)
+        h::is_exactly_in("SUM(INDEX({1,2}, 1, 0))", &ctx, 3.0);
+        h::is_exactly_in("INDEX({1,2}, 0, 1)", &ctx, 1.0);
         h::fails_in(
             "INDEX(t.v, -1)",
             &ctx,
@@ -487,8 +498,8 @@ mod tests {
                 ("2", Some("#VALUE!: INDEX: col_num must be a number")),
             ],
         );
-        // -0.5 is cut to 0, not negative
-        assert!(h::error_in("INDEX(t.v, -0.5)", &ctx).contains("row_num -0.5 must be >= 1"));
+        // -0.5 is cut to 0, not negative: the whole column
+        h::is_exactly_in("SUM(INDEX(t.v, -0.5))", &ctx, 60.0);
     }
 
     /// Blind cases (ADR-090): written by a fresh agent from the roadmap
@@ -552,5 +563,71 @@ mod tests {
             "#REF!: INDEX row 3 is past the array's last row, 2",
         );
         h::each_argument("INDEX", &[("{1, 2}", None), ("2", None)]);
+    }
+
+    /// A row or column of 0 of an array of more rows and columns is the
+    /// whole row or column (Microsoft's INDEX page): SEQUENCE(3, 2) is
+    /// 1 2 / 3 4 / 5 6, so column 2 is 2, 4, 6 (sum 12), row 2 is 3, 4 (sum
+    /// 7), and the whole array sums to 21, by hand
+    #[test]
+    fn zero_in_a_table_of_more_rows_and_columns() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 0, 2))", 12.0);
+        h::is_exactly("ROWS(INDEX(SEQUENCE(3, 2), 0, 2))", 3.0);
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 2, 0))", 7.0);
+        h::is_exactly("COLUMNS(INDEX(SEQUENCE(3, 2), 2, 0))", 2.0);
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 0, 0))", 21.0);
+        h::is_exactly("SUM(INDEX(SEQUENCE(3, 2), 0))", 21.0);
+        h::fails_with(
+            "INDEX(SEQUENCE(3, 2), 0, 3)",
+            "#REF!: INDEX column 3 is past the array's last column, 2",
+        );
+        h::fails_with(
+            "INDEX(SEQUENCE(3, 2), 4, 0)",
+            "#REF!: INDEX row 4 is past the array's last row, 3",
+        );
+    }
+
+    /// Blind cases of INDEX with a row or column of 0, written by a fresh
+    /// agent from Microsoft's INDEX page alone (d.v is 1 to 5, so a sum is
+    /// 15; {10,20,30} sums to 60 by hand). Each figure is the agent's
+    #[test]
+    fn blind_cases_of_a_row_or_column_of_zero() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[("v", h::numbers(&[1.0, 2.0, 3.0, 4.0, 5.0]))]);
+        for (formula, figure) in [
+            ("INDEX({7}, 0, 0)", 7.0),
+            ("INDEX(t.v, 1)", 1.0),
+            ("INDEX(t.v, 5)", 5.0),
+            ("INDEX(t.v, 2.9)", 2.0),
+            ("SUM(INDEX(t.v, 0.5))", 15.0),
+            ("SUM(INDEX(t.v, 0))", 15.0),
+            ("SUM(INDEX(t.v, 0, 0))", 15.0),
+            ("SUM(INDEX(t.v, 0, 1))", 15.0),
+            ("INDEX(t.v, 3, 0)", 3.0),
+            ("INDEX(t.v, \"2\")", 2.0),
+            ("INDEX(t.v, TRUE)", 1.0),
+            ("INDEX({10,20,30}, 2)", 20.0),
+            ("INDEX({10,20,30}, 0, 2)", 20.0),
+            ("INDEX({10,20,30}, 0, 3.99)", 30.0),
+            ("SUM(INDEX({10,20,30}, 0))", 60.0),
+            ("SUM(INDEX({10,20,30}, 0, 0.5))", 60.0),
+            ("INDEX({10;20;30}, 2)", 20.0),
+            ("LEN(INDEX({10,\"a\",TRUE}, 0, 2))", 1.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, figure);
+        }
+        for (formula, code) in [
+            ("INDEX(t.v, 6)", "#REF!"),
+            ("INDEX(t.v, 1E+300)", "#REF!"),
+            ("INDEX(t.v, -1)", "#VALUE!"),
+            ("INDEX(t.v, 1, 2)", "#REF!"),
+            ("INDEX(t.v, \"two\")", "#VALUE!"),
+            ("INDEX({10,20,30}, 4)", "#REF!"),
+            ("INDEX({10,20,30}, 1, 4)", "#REF!"),
+            ("INDEX({10,20,30}, 0, -1)", "#VALUE!"),
+        ] {
+            h::fails_in(formula, &ctx, code);
+        }
     }
 }
