@@ -131,6 +131,16 @@ is held by no item, a difference of LibreOffice's is not what its own
 reading gives (TRUE as 1, 0^0 as 1), or a scalar answers otherwise than its
 column.
 
+## The model changers (AU-MAP-MODEL-CHANGERS)
+
+`modelchangers.py` upgrades a copy of every example and Gnumeric spec to each
+format and edits its inputs (`--set`, `--rename`, `--add` then `--delete`,
+`--uncertain` then `--certain`), and compares the model's own calculation
+before and after: only what the change asked for may move (each moved value's
+`forge audit` tree holds the edited input).
+
+```bash
+FORGE=../../target/release/forge python3 -I modelchangers.py --fail
 ## The ways in (AU-MAP-WAYS-IN)
 
 `waysin.py` runs each analysis as the command, as the MCP tool and as the REST
