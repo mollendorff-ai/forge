@@ -27,6 +27,7 @@ pub mod help_examples;
 pub mod install_script;
 pub mod lanes;
 pub mod metadata;
+pub mod metrics;
 pub mod no_skipping;
 pub mod own_functions_page;
 pub mod pipeline;

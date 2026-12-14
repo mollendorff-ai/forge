@@ -42,7 +42,7 @@ class Rule:
         self.reason, self.tracked = reason, tracked
 
     def covers(self, case):
-        return case["fn"] in self.functions and bool(self.test(case))
+        return ("*" in self.functions or case["fn"] in self.functions) and bool(self.test(case))
 
 
 RULES = [
@@ -175,6 +175,95 @@ RULES = [
              and c["lo"] == 8.0,
          "TYPE of a text cell that holds \"\": forge export writes it as the formula =\"\" (E-EMPTY-TEXT-EXPORTED-AS-NO-CELL, the one way LibreOffice 24.2 reads it as text), and LibreOffice's TYPE of a cell that holds a formula is 8, where Excel's TYPE page gives 2 for text, as Forge does",
          "LibreOffice's TYPE (8 for a formula), not Forge"),
+    # Rules of the systematic sweep (excelin.py, AU-EXCEL-INPUT-SWEEP): each
+    # reads the case's label, the input put in place of one argument
+    Rule("two-dimensional-constant", ["*"],
+         lambda c: "a 2-D constant" in c.get("label", "") and "refused" in c,
+         "A two-dimensional array constant ({4,1;9,2}): Forge has no two-dimensional values and refuses it, naming the row and column forms to write instead; Excel and both engines read it",
+         "ADR-064 (decided)"),
+    Rule("row-and-column-shape", ["XLOOKUP"],
+         lambda c: "a row constant" in c.get("label", ""),
+         "XLOOKUP of a row against a column's values: 9 in Forge, #VALUE! in Excel and LibreOffice (a lookup across a row returns a column of return_array, which a column has one of). ROWS, COLUMNS and SUMPRODUCT tell a row from a column since E-ROW-AND-COLUMN-SHAPE (2026-12-13)",
+         "E-XLOOKUP-ROW-AGAINST-COLUMN (engine)"),
+    Rule("range-numeric-text", ["*"],
+         lambda c: "numeric text in a cell of the range" in c.get("label", ""),
+         "Numeric text (\"5\") in a cell of a range: Forge reads it as 5 in SUM, COUNT, STDEV, VAR, PERCENTILE, QUARTILE, CORREL, SLOPE, FORECAST, COVARIANCE, GEOMEAN and NPV; Excel leaves text in a reference out (its SUM, COUNT and AVERAGE pages), as LibreOffice does; Gnumeric reads it in some",
+         "E-RANGE-NUMERIC-TEXT (engine)"),
+    Rule("criteria-range-not-a-reference", ["COUNTIF", "COUNTIFS", "SUMIF", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "COUNTBLANK"],
+         lambda c: any(k in c.get("label", "") for k in ("a row constant", "a column constant", "one number typed", "TRUE typed",
+                                                          "numeric text typed")),
+         "A constant or a typed value where COUNTIF, SUMIF, AVERAGEIF, their -S forms or COUNTBLANK take a range: Excel will not enter the formula (its pages: range is a range of cells), so there is no Excel figure to differ from. Forge refuses a constant and reads a typed value as a one-cell range; both engines take a constant and refuse a typed value",
+         "Excel's COUNTIF and SUMIF pages; no finding"),
+    Rule("logical-kept-logical", ["CONCAT", "CONCATENATE", "TEXTJOIN", "SWITCH", "XLOOKUP", "XMATCH", "MINIFS", "MAXIFS", "IFS",
+                                  "FORECAST.LINEAR"],
+         lambda c: any(k in c.get("label", "") for k in ("TRUE typed", "FALSE typed", "TRUE in a cell"))
+             or (c["fn"] == "IFS" and "negative" in c.get("label", "")),
+         "A logical value kept as one: CONCAT(TRUE,12) \"TRUE12\", TEXTJOIN of TRUE \"TRUE\", SWITCH and XLOOKUP never matching TRUE to 1, MINIFS and FORECAST.LINEAR leaving TRUE in a range out (Excel's CONCAT, TEXTJOIN, MINIFS and FORECAST pages; Excel's = gives FALSE for TRUE=1), as Forge and Gnumeric do; LibreOffice has no logical type and reads TRUE as 1. IFS(FALSE,3,TRUE,-5) is -5 by its page; LibreOffice gives 1",
+         "LibreOffice, not Forge (R-SESSIONS-LIBREOFFICE-TYPED-TEXT)"),
+    Rule("text-is-not-a-number-in-a-match", ["SWITCH", "XLOOKUP", "XMATCH"],
+         lambda c: "numeric text typed" in c.get("label", ""),
+         "Numeric text matched against numbers: SWITCH(\"2\",1,10,2,20,30) 30 and XLOOKUP(\"4\",...) not found, since Excel's \"2\"=2 is FALSE (its operators page), as Forge gives; LibreOffice reads the text as the number",
+         "LibreOffice, not Forge"),
+    Rule("typed-numeric-text-counted", ["SUM", "AVERAGE", "MAX", "MIN", "MEDIAN", "PRODUCT", "STDEV", "STDEV.S", "STDEV.P", "STDEVP",
+                                        "VAR", "VAR.S", "VAR.P", "VARP", "GEOMEAN", "NPV"],
+         lambda c: "numeric text typed" in c.get("label", ""),
+         "Numeric text typed as an argument (SUM(\"5\",3) 8): Excel counts it (its SUM page: text representations of numbers that you type directly into the list of arguments are counted; NPV's page: numbers, empty cells, logical values or text representations of numbers are counted), as Forge does; LibreOffice refuses it and Gnumeric leaves it out. NPV's is asked again in excel_asked.py row 62",
+         "Excel's SUM and NPV pages; E-TYPED-LOGICAL-AND-TEXT-ARGS (done)"),
+    Rule("geomean-typed-zero", ["GEOMEAN"],
+         lambda c: "FALSE typed" in c.get("label", ""),
+         "GEOMEAN(e.v,FALSE): a logical value typed is counted (FALSE as 0), and a 0 gives #NUM! (Excel's GEOMEAN page), as Forge gives; LibreOffice gives 0 and Gnumeric leaves FALSE out",
+         "Excel's GEOMEAN page"),
+    Rule("value-of-a-logical-cell", ["VALUE"],
+         lambda c: c.get("raw", c["args"])[0] in ("INDEX(e.vb,2)", "TRUE"),
+         "VALUE of TRUE, typed or in a cell: #VALUE! in Excel, as VALUE(TRUE) is, and as Forge gives; both engines give 1",
+         "Excel, as value-true"),
+    Rule("type-of-a-cell", ["TYPE"],
+         lambda c: c.get("raw", c["args"])[0] in ("INDEX(e.vb,2)", "INDEX(e.vt,2)"),
+         "TYPE of one cell (INDEX(e.vb,2) holding TRUE, INDEX(e.vt,2) holding \"5\"): Excel's TYPE page gives the type of the value, 4 and 2, as Forge does; LibreOffice gives 8 (a formula) and Gnumeric 16",
+         "Excel's TYPE page; the engines, not Forge"),
+    Rule("day-before-march-1900", ["YEAR", "MONTH", "DAY", "DAYS", "DAYS360", "DATEDIF", "EDATE", "EOMONTH", "ISOWEEKNUM", "WEEKDAY",
+                                   "WEEKNUM", "NETWORKDAYS", "WORKDAY", "YEARFRAC", "PRICEDISC", "YIELDDISC", "ACCRINT"],
+         lambda c: any(v is not None and v < 61 for v in c.get("date_args", [])),
+         "A date given as a day number before 61 (TRUE, FALSE, an empty cell, 0, -1): before 1900-03-01, where Forge has no dates (ADR-054); Excel counts its 29 February 1900 there, and a negative day is #NUM! in Excel and a date in both engines",
+         "ADR-054 (decided)"),
+    Rule("text-true-is-not-a-number", ["CUMIPMT", "CUMPRINC", "NORM.DIST"],
+         lambda c: '"TRUE" typed' in c.get("label", ""),
+         "The text \"TRUE\" typed where a number or a flag is taken: #VALUE! in Excel, which converts no text but a number's (its = \"TRUE\"*1 is #VALUE!), as Forge gives here; both engines read it as TRUE",
+         "Excel's conversion of text; the engines, not Forge"),
+    Rule("vdb-negative-salvage", ["VDB"],
+         lambda c: "argument 2: negative" in c.get("label", ""),
+         "VDB with a negative salvage: #NUM! (Excel's VDB page: all arguments but no_switch must be positive), as Forge gives; both engines depreciate past the cost",
+         "Excel's VDB page"),
+    Rule("text-format-asked", ["TEXT"],
+         lambda c: c.get("label", "").startswith("argument 2"),
+         "TEXT with a format of a literal (\"x\", \"3\") or of a value that is not text (TRUE, a date, a cell): Forge refuses it; both engines print the literal, as Excel does (\"x\" gives x, \"3\" gives 3; TRUE is #VALUE!, the maintainer's Excel 2026-12-13, rows 64 to 66)",
+         "E-TEXT-LITERAL-FORMAT (engine)"),
+    Rule("forecast-row-against-column", ["FORECAST.LINEAR"],
+         lambda c: "a row constant" in c.get("label", ""),
+         "FORECAST.LINEAR of a row constant against a table column of as many values: Forge pairs them; LibreOffice refuses the shapes; Excel pairs them as Forge does (5.210526, the maintainer's Excel 2026-12-13, row 67)",
+         "excel_asked.py round inputs (row 67): no finding"),
+    Rule("text-read-as-zero", ["*"],
+         lambda c: any(c.get("label", "").endswith(t) for t in ("text typed", '"" typed', '"x" typed', '"TRUE" typed'))
+             and c["forge"] not in (ERR, "#ERR"),
+         "Text typed where a number or a flag is taken (\"x\", \"\", \"TRUE\"): Forge reads it as 0 or FALSE and answers (ROUND(2.345,\"x\") 2, PMT(\"x\",12,1000) -83.33); Excel gives #VALUE!, as both engines do but for \"TRUE\", which they read as TRUE",
+         "E-TEXT-ARGUMENT-READ-AS-ZERO (engine)"),
+    Rule("empty-cell-time-and-flag", ["HOUR", "MINUTE", "SECOND", "NORM.DIST"],
+         lambda c: "empty cell" in c.get("label", ""),
+         "An empty cell given to HOUR, MINUTE or SECOND, or as NORM.DIST's flag: an error in Forge; 0 and FALSE in Excel, as in both engines",
+         "E-EMPTY-CELL-TIME-AND-FLAG (engine)"),
+    Rule("ddb-vdb-not-positive", ["DDB", "VDB"],
+         lambda c: any(k in c.get("label", "") for k in ("zero", "negative", "FALSE typed", "empty cell"))
+             and not (c["fn"] == "VDB" and c["label"].startswith("argument 6")),
+         "DDB with a cost, salvage or factor of 0 or below, and VDB with a negative figure: Forge gives a figure; #NUM! in Excel (its DDB and VDB pages: the arguments must be positive), as in both engines. Not VDB's factor of 0, which Excel takes: VDB(10000,1000,5,1,3,0,FALSE) is 3600, as Forge gives (the maintainer's Excel 2026-12-13, row 72)",
+         "E-DDB-VDB-NOT-POSITIVE (engine)"),
+    Rule("vdb-factor-zero", ["VDB"],
+         lambda c: c.get("label", "").startswith("argument 6") and any(k in c.get("label", "") for k in ("zero", "FALSE typed", "empty cell")),
+         "VDB with a factor of 0 (or FALSE, or an empty cell): Forge gives 3600 for VDB(10000,1000,5,1,3,0,FALSE), as Excel does (the maintainer's Excel 2026-12-13, excel_asked.py row 72); LibreOffice 26.2 and Gnumeric 1.12 give an error",
+         "Excel, excel_asked.py round inputs (row 72)"),
+    Rule("xirr-date-of-zero", ["XIRR"],
+         lambda c: "an empty cell in the range" in c.get("label", ""),
+         "XIRR with an empty cell among its dates: Forge gives 2.58E+16, which is no root (the function is positive at every rate, worked in the item); Excel and both engines give #NUM!",
+         "E-XIRR-DATE-OF-ZERO (engine)"),
 ]
 
 
@@ -197,6 +286,16 @@ def is_before_march_1900(year, month, day):
     year = year + 1900 if 0 <= year < 1900 else year
     months = year * 12 + month - 1
     return (months, day) < (1900 * 12 + 2, 1) if day >= 1 else months <= 1900 * 12 + 2
+
+
+# The rules of excelin.py, which read a case's label: each sweep lists, as
+# matching nothing, only the rules of its own
+EXCELIN = {"two-dimensional-constant", "row-and-column-shape", "range-numeric-text", "criteria-range-not-a-reference",
+           "logical-kept-logical", "text-is-not-a-number-in-a-match", "typed-numeric-text-counted", "geomean-typed-zero",
+           "value-of-a-logical-cell", "type-of-a-cell", "day-before-march-1900", "text-true-is-not-a-number",
+           "vdb-negative-salvage", "text-format-asked", "forecast-row-against-column", "text-read-as-zero",
+           "empty-cell-time-and-flag", "ddb-vdb-not-positive", "vdb-factor-zero", "xirr-date-of-zero"}
+assert EXCELIN <= {r.id for r in RULES}
 
 
 def explain(case):

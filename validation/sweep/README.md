@@ -28,6 +28,11 @@ The `Formulas vs Gnumeric` job in `.github/workflows/validation.yml` runs seed
 Mondays; Run workflow takes a seed and a count to replay one. The same seed,
 `--per-function` and commit give the same cases.
 
+The same job then runs `excelin.py --fail` (every function on the inputs no
+one thought to write, 4,446 cases) on every event: it fails on a difference
+`known.py` does not name, and prints the case with its replay
+(`python3 -I excelin.py --only FN`).
+
 ## Grids, by hand
 
 The grids below run by hand and report candidates for a person to judge.
@@ -55,6 +60,7 @@ FORGE=../../target/release/forge python3 -I trees.py   # 267 checks of forge dec
 FORGE=../../target/release/forge python3 -I realopt.py   # 952 checks of forge real-options: each kind by black_scholes against Merton's formula and QuantLib, by binomial and monte_carlo against a textbook tree of the same steps, at the edges (needs QuantLib: pip install QuantLib)
 FORGE=../../target/release/forge python3 -I boot.py      # 937 checks of forge bootstrap on samples small enough to enumerate every resample: each figure exactly on the run's own resamples, the intervals as boot.ci defines them, the resamples against the exact distribution
 FORGE=../../target/release/forge python3 -I oneway.py    # 2,204 checks of forge tornado and forge sensitivity against hand figures (linear, an interaction, a table column, --plan, ranges as R's seq())
+FORGE=../../target/release/forge python3 -I excelin.py  # 4,446 cases: every function, one argument at a time given TRUE, numeric text, text, an empty cell, a date with a time of day, a row, a column and a 2-D constant, and each optional argument left out; judged by both engines and, for the aggregates, by Excel's own rule (--fail as CI would run it)
 FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
 FORGE=../../target/release/forge python3 -I excel_asked.py  # 55 cases only Excel could judge, against the maintainer's Excel (answered 2026-12-09 and 2026-12-12)
 python3 -I summarize.py work/dates_result.json         # counts by function
@@ -124,3 +130,36 @@ to the roadmap item that holds it, and checked to be that item's reading
 is held by no item, a difference of LibreOffice's is not what its own
 reading gives (TRUE as 1, 0^0 as 1), or a scalar answers otherwise than its
 column.
+
+## The model changers (AU-MAP-MODEL-CHANGERS)
+
+`modelchangers.py` upgrades a copy of every example and Gnumeric spec to each
+format and edits its inputs (`--set`, `--rename`, `--add` then `--delete`,
+`--uncertain` then `--certain`), and compares the model's own calculation
+before and after: only what the change asked for may move (each moved value's
+`forge audit` tree holds the edited input).
+
+```bash
+FORGE=../../target/release/forge python3 -I modelchangers.py --fail
+## The ways in (AU-MAP-WAYS-IN)
+
+`waysin.py` runs each analysis as the command, as the MCP tool and as the REST
+route, on every example that has it, with only the arguments the command is
+given, and fails when a figure the command prints is not in the tool's or the
+route's answer (to the digits the command prints). `forge report` is checked
+against `forge calculate` the same way.
+
+```bash
+FORGE=../../target/release/forge python3 -I waysin.py --fail
+## Workbooks Forge did not write (AU-MAP-IMPORT-EXPORT)
+
+`workbooks.py` makes 20 workbooks with openpyxl (merged cells, a 1904 date
+system, a named range, a structured reference, an error cell, a hidden sheet,
+lookups across sheets, formats), has LibreOffice recalculate each, imports it
+with Forge, calculates and exports it, and compares the values sheet by sheet;
+the exported workbook is then recalculated by Gnumeric and compared with what
+Forge wrote. A difference `KNOWN` does not name exits 1 with `--fail`.
+
+```bash
+FORGE=../../target/release/forge python3 -I workbooks.py --fail
+```

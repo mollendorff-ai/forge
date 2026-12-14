@@ -28,6 +28,8 @@ pub(super) fn column_json_values(values: &ColumnValue) -> Vec<serde_json::Value>
         ColumnValue::Text(v) | ColumnValue::Date(v) => {
             v.iter().map(|t| serde_json::json!(t)).collect()
         },
+        // An empty cell is null (ADR-059)
+        ColumnValue::TextBlanks(v) => v.iter().map(|t| serde_json::json!(t)).collect(),
         ColumnValue::Boolean(v) => v.iter().map(|b| serde_json::json!(b)).collect(),
         ColumnValue::Mixed(cells) => cells
             .iter()
@@ -64,6 +66,10 @@ pub fn formatted_column(values: &ColumnValue, format: &str) -> Vec<String> {
         ColumnValue::Text(v) | ColumnValue::Date(v) => {
             v.iter().map(|t| show(Value::Text(t.clone()))).collect()
         },
+        ColumnValue::TextBlanks(v) => v
+            .iter()
+            .map(|t| t.clone().map_or_else(String::new, |t| show(Value::Text(t))))
+            .collect(),
         ColumnValue::Boolean(v) => v.iter().map(|b| show(Value::Boolean(*b))).collect(),
         ColumnValue::Mixed(cells) => cells.iter().map(|cell| show(Value::from(cell))).collect(),
     }
@@ -164,6 +170,17 @@ mod tests {
         assert_eq!(
             column_json_values(&column),
             [serde_json::json!(1.5), serde_json::Value::Null]
+        );
+        // and among text (E-IMPORTED-BLANK-TEXT-CELL)
+        let column = ColumnValue::TextBlanks(vec![Some("a".to_string()), None]);
+        assert_eq!(
+            format_column_values(&column_json_values(&column)),
+            "[\"a\", null]"
+        );
+        assert_eq!(formatted_column(&column, "@"), ["a", ""]);
+        assert_eq!(
+            column_json_values(&column),
+            [serde_json::json!("a"), serde_json::Value::Null]
         );
     }
 

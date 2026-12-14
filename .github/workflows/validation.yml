@@ -130,6 +130,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gnumeric
           sudo apt-get install -y --no-install-recommends -t noble-backports libreoffice-calc-nogui
+          # openpyxl writes the workbook of the cases Forge refuses
+          # (validation/sweep/excelin.py)
+          sudo apt-get install -y --no-install-recommends python3-openpyxl
           soffice --version
       - name: Build Forge
         run: cargo build --release
@@ -165,6 +168,15 @@ jobs:
             per=20
           fi
           python3 -I generate.py --seed "$seed" --per-function "$per" --fail
+      # Every function on the inputs no one thought to write (4,446 cases,
+      # about 20 seconds): fails only on a difference known.py does not name,
+      # and prints the case with its replay (python3 -I excelin.py --only FN).
+      # On every event the Generated cases step runs on.
+      - name: Excel input sweep
+        working-directory: validation/sweep
+        env:
+          FORGE: ${{ github.workspace }}/target/release/forge
+        run: python3 -I excelin.py --fail
 
   r:
     name: Functions and analytics vs R

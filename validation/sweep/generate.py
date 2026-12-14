@@ -326,7 +326,7 @@ def main():
     for rule in known.RULES:
         if explained[rule.id]:
             print(f"  known {rule.id}: {explained[rule.id]}  ({rule.tracked})")
-    unused = [r.id for r in known.RULES if not explained[r.id]]
+    unused = [r.id for r in known.RULES if not explained[r.id] and r.id not in known.EXCELIN]
     if unused and not a.only:
         print(f"  known differences that matched nothing this run: {', '.join(unused)}")
     by_fn = {}

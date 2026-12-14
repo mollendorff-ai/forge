@@ -143,7 +143,7 @@ impl Place {
         }
         // The column itself, shared, not copied (T1-COLUMN-COPIES)
         if self.row == 0 && self.height != 1 && self.height() == values.len() {
-            return Ok(Value::Array(values));
+            return Ok(Value::Array(values.into()));
         }
         let mut cells = (self.row..self.row + self.height).map(|row| {
             usize::try_from(row).map_or_else(
@@ -154,7 +154,7 @@ impl Place {
         if self.height == 1 {
             return Ok(cells.next().unwrap_or(Value::Null));
         }
-        Ok(Value::Array(Arc::new(cells.collect())))
+        Ok(Value::Array(Arc::new(cells.collect::<Vec<_>>()).into()))
     }
 }
 
@@ -242,9 +242,9 @@ pub fn refer(expr: &Expr, ctx: &EvalContext) -> Result<Referred, EvalError> {
             });
             // A name LET or LAMBDA binds to a column is that column, as
             // Excel's LET binds a reference: the list is the column's own
-            let column = column.or_else(|| bound_column(&values, ctx));
+            let column = column.or_else(|| bound_column(values.items(), ctx));
             let within = column.map_or_else(
-                || Within::List(Arc::clone(&values)),
+                || Within::List(Arc::clone(values.items())),
                 |(table, number)| Within::Table {
                     table,
                     number: i64::try_from(number).unwrap_or(i64::MAX),
@@ -340,7 +340,7 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
     let base = match refer(&args[0], ctx)? {
         Referred::Place(place) => place,
         Referred::Value(Value::Array(values)) => {
-            Place::column(Within::List(Arc::clone(&values)), &values)
+            Place::column(Within::List(Arc::clone(values.items())), &values)
         },
         Referred::Value(value) => return one_value(args, ctx, value),
     };
@@ -777,6 +777,14 @@ mod tests {
         is_on_d("=SUM(ROW(INDIRECT(\"d.a\")))", 15.0);
         is_on_d("=COLUMN(INDIRECT(\"d.t\"))", 3.0);
         is_on_d("=SUM(COLUMN(OFFSET(d.a, 0, 0, 1, 2)))", 3.0);
+        // COLUMN of a block three columns wide is a row of three (Excel's
+        // COLUMN page: an array across), so it pairs with a row: 1 + 4 + 9
+        // by hand (code review, E-ROW-AND-COLUMN-SHAPE)
+        is_on_d("=COLUMNS(COLUMN(OFFSET(d.a, 0, 0, 1, 3)))", 3.0);
+        is_on_d(
+            "=SUMPRODUCT(COLUMN(OFFSET(d.a, 0, 0, 1, 3)), {1,2,3})",
+            14.0,
+        );
         is_on_d("=ROWS(OFFSET(d.a, 0, 0, 5, 2))", 5.0);
         is_on_d("=ROWS(INDEX(d.a, 2))", 1.0);
         is_on_d("=ROWS(INDIRECT(\"d.b\"))", 5.0);

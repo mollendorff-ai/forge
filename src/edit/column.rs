@@ -29,6 +29,7 @@ pub(super) fn set(
         ColumnValue::Number(_) | ColumnValue::Date(_) | ColumnValue::Text(_) => None,
         ColumnValue::Boolean(_) => Some("true and false"),
         ColumnValue::Blanks(_) => Some("numbers with an empty cell"),
+        ColumnValue::TextBlanks(_) => Some("text with an empty cell"),
         // Only a formula gives one, and a formula is not edited here
         ColumnValue::Mixed(_) => Some("values of more than one kind"),
     };
@@ -344,6 +345,26 @@ year:
             .to_string();
         assert!(
             message.contains("it is a column of numbers with an empty cell"),
+            "{message}"
+        );
+        // and among text (E-IMPORTED-BLANK-TEXT-CELL)
+        let model = "_forge_version: \"5.7.0\"\nt:\n  x: [a, null]\n";
+        let change = Change {
+            op: Op::SetValue,
+            path: "t.x".into(),
+            value: Some(list(&[text("b"), text("c")])),
+            formula: None,
+            unit: None,
+            after: None,
+            new_name: None,
+            plays: None,
+        };
+        let files = HashMap::from([("m.yaml".to_string(), model.to_string())]);
+        let message = edit_files(&files, "m.yaml", &[change])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            message.contains("it is a column of text with an empty cell"),
             "{message}"
         );
     }
