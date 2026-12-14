@@ -547,6 +547,20 @@ backlog:
     acceptance: "A test in dated.rs written first and seen to fail: XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) #NUM! (the maintainer's Excel, row 76)"
     model: "Sonnet 5.5, low: one more check in eval_xnpv"
 
+  - id: E-NOW-IS-TEXT
+    title: "NOW() is a number, the day and its fraction, as Excel's is, not the text 'YYYY-MM-DD HH:MM:SS'"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-SWEPT-FAMILIES, validation/sweep/aliases.py, main at a37f7fc8). forge calculate of =NOW() prints the text 2026-12-14 04:17:01. In Excel (its NOW page) NOW is a serial number: the day number with the time as a fraction, so INT(NOW()) is TODAY(), NOW()-TODAY() is a fraction of a day, YEAR(NOW()) and HOUR(NOW()) are the parts. In Forge INT(NOW()) is refused ('INT requires a number'), NOW()-TODAY() is refused ('Left operand must be a number'), and YEAR(NOW()) is refused: \"Invalid date format: '2026-12-14 04:17:01'\", Forge not reading its own answer. TODAY()+0 is 46370 already. The check in src/core/array_calculator/evaluator/dates/current.rs asserts the length of the text (19)"
+    how: "Return NOW as a number and show it as a date and time, as TODAY is a date shown as one; forge export writes =NOW() as before"
+    acceptance: "Tests written first and seen to fail: INT(NOW()) - TODAY() is 0, NOW() - TODAY() is between 0 and 1, YEAR(NOW()) - YEAR(TODAY()) is 0, HOUR(NOW()) is an integer from 0 to 23 (Excel's NOW page, by definition); validation/sweep/aliases.py's KNOWN loses its three NOW rules"
+    model: "Sonnet 5.5, medium"
+
+  - id: E-COUNTUNIQUE-ARGUMENTS
+    title: "COUNTUNIQUE takes the arguments its syntax names, =COUNTUNIQUE(value1, value2, ...)"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-SWEPT-FAMILIES, validation/sweep/aliases.py, main at a37f7fc8). forge functions lists =COUNTUNIQUE(value1, value2, ...) (Count unique values), and COUNTUNIQUE(1, 1, 2) is refused: 'COUNTUNIQUE requires 1 argument(s), got 3'. COUNTUNIQUE({1,1,2}) is 2, and COUNTUNIQUE(3) 1. Google Sheets' COUNTUNIQUE (the function it copies) takes several values and ranges and counts the distinct ones: COUNTUNIQUE(1, 1, 2) is 2 (by hand)"
+    how: "Take one or more arguments, each a value or an array, and count the distinct values over all of them; or change the syntax to the one argument it takes"
+    acceptance: "Tests written first and seen to fail: COUNTUNIQUE(1, 1, 2) 2, COUNTUNIQUE(1, 2, 3, 4, 4, 4) 4, COUNTUNIQUE({1,1}, 2) 2 (by hand); aliases.py's KNOWN loses its COUNTUNIQUE rule; docs/FUNCTIONS.md regenerated if the syntax changes"
   - id: E-EDIT-CERTAIN-LEAVES-MONTE-CARLO
     title: "forge edit --certain leaves the monte_carlo section that --uncertain added"
     kind: "A message"
