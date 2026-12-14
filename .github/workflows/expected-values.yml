@@ -9,6 +9,10 @@ on:
     types: [opened, edited, synchronize, reopened]
     paths:
       - 'validation/**'
+  # The merge queue's branch (ADR-092). The title and description it checks
+  # belong to the pull request, which was checked on its own head, so the job
+  # is skipped in the queue (the queue requires CI passed alone).
+  merge_group:
 
 permissions:
   contents: read
@@ -16,6 +20,7 @@ permissions:
 jobs:
   expected-values:
     name: Expected values say where they come from
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

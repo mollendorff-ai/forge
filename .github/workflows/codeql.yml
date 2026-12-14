@@ -9,6 +9,8 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  # The merge queue's branch (ADR-092); no path filter exists here
+  merge_group:
   schedule:
     - cron: '41 6 * * 3'   # Wednesdays 06:41 UTC
   workflow_dispatch:
