@@ -146,25 +146,40 @@ ROUND_CLOSEST = [
 # date of 0 (73), COUNTIF takes a range (74), a row is not a column (75).
 # Rows 76 to 78 are cases where the engines split and no page settles it;
 # row 79 confirms E-XLOOKUP-ROW-AGAINST-COLUMN.
+# Answered 2026-12-13 (the maintainer's Excel for iPhone, a screenshot, rows 62
+# to 79 but 74): Forge agrees on 62 (typed numeric text is counted by NPV, as
+# Forge does; Gnumeric and NPV's page were the odd ones), 67 (FORECAST.LINEAR
+# of a row against a column pairs them, as Forge does; LibreOffice refuses), 72
+# (VDB with a factor of 0 is 3600: the item on VDB's factor is wrong, DDB's
+# stands), 77 and 78. Excel differs from Forge on 63, 68 (#VALUE!:
+# E-TEXT-ARGUMENT-READ-AS-ZERO), 64 to 66 (TEXT takes any text as a format and
+# prints a literal; TRUE is #VALUE!: E-TEXT-LITERAL-FORMAT), 71 (E-DDB-VDB-NOT-POSITIVE),
+# 73 (E-XIRR-DATE-OF-ZERO), 75, 79 (#VALUE!: E-ROW-AND-COLUMN-SHAPE built,
+# E-XLOOKUP-ROW-AGAINST-COLUMN) and 76 (a logical value among XNPV's values is
+# #NUM!, as text is: E-XNPV-LOGICAL-IS-NUM-ERROR). Rows 69 and 70 confirm
+# E-EMPTY-CELL-TIME-AND-FLAG (0, and the density 0.193334). Row 74 has no
+# answer: the workbook with it would not open in Excel for iPhone, so it is not
+# written (UNWRITTEN) and stays a question; it opened once that row was out and
+# NORM.DIST and DAYS carried _xlfn. (which of the two fixed it is not known).
 ROUND_INPUTS = [
-    (62, '=NPV(0.1,"5",25)', None, "25.2066", "typed numeric text: counted (Forge) or left out (NPV's page, Gnumeric)?"),
-    (63, '=ROUND(2.345,"x")', None, "2", "E-TEXT-ARGUMENT-READ-AS-ZERO"),
-    (64, '=TEXT(1234.5,"x")', None, "refused", "known.py text-format-asked"),
-    (65, '=TEXT(1234.5,"3")', None, "refused", "known.py text-format-asked"),
-    (66, "=TEXT(1234.5,TRUE)", None, "refused", "known.py text-format-asked"),
-    (67, "=FORECAST.LINEAR(4,{4,1,9,2,7},{3;5;2;8;6})", None, "5.21053", "known.py forecast-row-against-column"),
-    (68, '=PMT(0.05,12,1000,100,"TRUE")', None, "-119.108", "E-TEXT-ARGUMENT-READ-AS-ZERO"),
-    (69, "=HOUR($F$4)", None, "refused", "E-EMPTY-CELL-TIME-AND-FLAG"),
-    (70, "=NORM.DIST(1.5,1,2,$F$4)", None, "refused", "E-EMPTY-CELL-TIME-AND-FLAG"),
-    (71, "=DDB(10000,1000,5,2,0)", None, "0", "E-DDB-VDB-NOT-POSITIVE"),
-    (72, "=VDB(10000,1000,5,1,3,0,FALSE)", None, "3600", "E-DDB-VDB-NOT-POSITIVE"),
-    (73, "=XIRR({-100,30,40,50,20},{45306,0,45473,45536,45672})", None, "2.58E+16", "E-XIRR-DATE-OF-ZERO"),
+    (62, '=NPV(0.1,"5",25)', "25.20661", "25.2066", "typed numeric text: counted (Forge) or left out (NPV's page, Gnumeric)?"),
+    (63, '=ROUND(2.345,"x")', "#VALUE!", "2", "E-TEXT-ARGUMENT-READ-AS-ZERO"),
+    (64, '=TEXT(1234.5,"x")', "x", "refused", "E-TEXT-LITERAL-FORMAT"),
+    (65, '=TEXT(1234.5,"3")', "3", "refused", "E-TEXT-LITERAL-FORMAT"),
+    (66, "=TEXT(1234.5,TRUE)", "#VALUE!", "refused", "E-TEXT-LITERAL-FORMAT"),
+    (67, "=FORECAST.LINEAR(4,{4,1,9,2,7},{3;5;2;8;6})", "5.210526", "5.21053", "Forge agrees (LibreOffice refuses the shapes)"),
+    (68, '=PMT(0.05,12,1000,100,"TRUE")', "#VALUE!", "-119.108", "E-TEXT-ARGUMENT-READ-AS-ZERO"),
+    (69, "=HOUR($F$4)", "0", "refused", "E-EMPTY-CELL-TIME-AND-FLAG"),
+    (70, "=NORM.DIST(1.5,1,2,$F$4)", "0.193334", "refused", "E-EMPTY-CELL-TIME-AND-FLAG"),
+    (71, "=DDB(10000,1000,5,2,0)", "#NUM!", "0", "E-DDB-VDB-NOT-POSITIVE"),
+    (72, "=VDB(10000,1000,5,1,3,0,FALSE)", "3600", "3600", "Forge agrees: Excel takes a factor of 0 in VDB (E-DDB-VDB-NOT-POSITIVE corrected)"),
+    (73, "=XIRR({-100,30,40,50,20},{45306,0,45473,45536,45672})", "#NUM!", "2.58E+16", "E-XIRR-DATE-OF-ZERO; Forge on main refuses with 'did not converge', Excel #NUM!"),
     (74, '=COUNTIF({4,1,9,2,7},">3")', None, "refused", "known.py criteria-range-not-a-reference"),
-    (75, "=SUMPRODUCT({4,1,9,2,7},{3;5;2;8;6})", None, "93", "E-ROW-AND-COLUMN-SHAPE"),
-    (76, "=XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})", None, "-59.7", "a logical value among XNPV's values: read as 1 (Forge, LibreOffice), or #NUM! as text is (row 50)?"),
-    (77, "=DAYS(45651.75,45366)", None, "285", "a time of day in DAYS: cut (Forge, Gnumeric) or kept (LibreOffice, 285.75)?"),
-    (78, "=SMALL({4,1,9,2,7},2.7)", None, "2", "a fractional k: cut (Forge, LibreOffice, 2) or rounded up (Gnumeric, 4)?"),
-    (79, "=XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7})", None, "9", "E-XLOOKUP-ROW-AGAINST-COLUMN"),
+    (75, "=SUMPRODUCT({4,1,9,2,7},{3;5;2;8;6})", "#VALUE!", "93", "E-ROW-AND-COLUMN-SHAPE, built: Forge on main is #VALUE! with a message, as Excel"),
+    (76, "=XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})", "#NUM!", "-59.7", "E-XNPV-LOGICAL-IS-NUM-ERROR"),
+    (77, "=DAYS(45651.75,45366)", "285", "285", "a time of day in DAYS: cut (Forge, Gnumeric) or kept (LibreOffice, 285.75)?"),
+    (78, "=SMALL({4,1,9,2,7},2.7)", "2", "2", "a fractional k: cut (Forge, LibreOffice, 2) or rounded up (Gnumeric, 4)?"),
+    (79, "=XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7})", "#VALUE!", "9", "E-XLOOKUP-ROW-AGAINST-COLUMN"),
 ]
 # What F3:F6 hold for the rows that read them
 CELLS_F3_F6 = [1, None, 3, None]
@@ -173,7 +188,9 @@ ROUNDS = {"2026-12-09": ROUND_2026_12_09, "lookup": ROUND_LOOKUP, "logical": ROU
 
 PREFIX = {"UNIQUE": "_xlfn.", "XMATCH": "_xlfn.", "XLOOKUP": "_xlfn.", "SORT": "_xlfn._xlws.", "FILTER": "_xlfn._xlws.",
           "XOR": "_xlfn.", "IFS": "_xlfn.", "SWITCH": "_xlfn.", "LET": "_xlfn.", "ISFORMULA": "_xlfn.",
-          "FORECAST\\.LINEAR": "_xlfn."}
+          "FORECAST\\.LINEAR": "_xlfn.", "NORM\\.DIST": "_xlfn.", "DAYS": "_xlfn."}
+# Rows left out of the workbook: Excel for iPhone would not open it with them
+UNWRITTEN = {74}
 # Rows Forge cannot read as written (the sheet's own cells): refs.py,
 # excelin.py and match_fn.rs's tests judge the same question on Forge's names.
 ELSEWHERE = {28: "refs.py o_height_negative", 29: "refs.py o_width_negative", 69: "excelin.py hour_*",
@@ -202,7 +219,7 @@ def write(path, cases):
     for c, h in enumerate(["#", "Excel", "Forge", "Formula"], 1):
         s.cell(2, c, h).font = Font(bold=True)
         s.cell(2, c).fill = PatternFill("solid", fgColor="DDDDDD")
-    for r, (row, formula, _, forge, _) in enumerate(cases, 3):
+    for r, (row, formula, _, forge, _) in enumerate([c for c in cases if c[0] not in UNWRITTEN], 3):
         s.cell(r, 1, row)
         s.cell(r, 2).value = ArrayFormula(f"B{r}", excel_formula(formula))
         s.cell(r, 2).fill = PatternFill("solid", fgColor="FFF2CC")

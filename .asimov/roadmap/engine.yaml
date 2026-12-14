@@ -495,7 +495,8 @@ backlog:
     title: "DDB and VDB give #NUM! for a factor of 0 or below, and DDB for a negative cost or salvage, as Excel's pages say"
     kind: "A wrong answer given in silence"
     why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py, rc.50 and main at 12854b81). DDB(10000,1000,5,2,0) 0, DDB(10000,1000,5,2,-1.5) 0, DDB(10000,1000,5,2,FALSE) 0 and with an empty cell 0, DDB(-10000,1000,5,2,1.5) 0, DDB(10000,-1000,5,2,1.5) 2100; VDB(10000,1000,5,1,3,0,FALSE) 3600, and with FALSE or an empty cell as the factor 3600. Excel's DDB page: all five arguments must be positive numbers; its VDB page: all arguments except no_switch must be positive numbers; LibreOffice 26.2 and Gnumeric 1.12 give #NUM! for each. A factor of 0 is no declining balance at all, and a figure of 0 reads as a fully depreciated asset. Forge already gives #NUM! for VDB with a negative salvage. excel_asked.py rows 71 and 72 ask Excel"
-    how: "Refuse a factor of 0 or below in DDB and VDB, and a negative cost or salvage in DDB, with #NUM!, as VDB's salvage already is"
+    corrected: "2026-12-14 by the audit lane: the maintainer's Excel (excel_asked.py rows 71 and 72, 2026-12-13) gives DDB(10000,1000,5,2,0) #NUM! but VDB(10000,1000,5,1,3,0,FALSE) 3600, as Forge does: VDB takes a factor of 0, so only DDB's factor and VDB's other arguments are refused; known.py's rule no longer names VDB's factor"
+    how: "Refuse a factor of 0 or below in DDB, and a negative cost or salvage in DDB, with #NUM!, as VDB's salvage already is; leave VDB's factor of 0 as it is (3600 above)"
     acceptance: "Tests written first and seen to fail, their figure #NUM! from the two pages: each case above; excelin.py's cases held by ddb-vdb-not-positive agree, and the rule is removed"
     model: "Sonnet 5.5, low: the checks of two functions"
 
@@ -522,6 +523,52 @@ backlog:
     how: "In XLOOKUP, a row lookup_array takes a return_array with as many columns, a column one with as many rows; any other pair is #VALUE!"
     acceptance: "Tests written first and seen to fail: both cases #VALUE!; XLOOKUP(4,{1,2,4,7,9},{4,1,9,2,7}) 9 still; excelin.py's cases held by row-and-column-shape agree"
     model: "Sonnet 5.5, low: a check of two shapes"
+
+  - id: E-TEXT-LITERAL-FORMAT
+    title: "TEXT takes any text as a format and prints its literal; TRUE as a format is #VALUE!"
+    kind: "A refusal of an input that is valid"
+    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (validation/sweep/excel_asked.py rows 64 to 66, filed 2026-12-14 by the audit lane, checked on main at 74497773): TEXT(1234.5,\"x\") is x and TEXT(1234.5,\"3\") is 3 in Excel, and both engines print the literal; Forge refuses both ('TEXT: the format \"x\" is not one Forge reads (write the text x in quotes)'). TEXT(1234.5,TRUE) is #VALUE! in Excel; Forge refuses it too, with a message. A format with no digit placeholder or date part prints as the text it is"
+    how: "In TEXT, a text format that holds no token Forge reads is printed as it is, as Excel does; a logical value as the format stays an error (#VALUE!)"
+    acceptance: "Tests written first and seen to fail, figures from Excel (rows 64 and 65): TEXT(1234.5,\"x\") x, TEXT(1234.5,\"3\") 3, TEXT(1234.5,TRUE) #VALUE!; known.py's rule text-format-asked is removed and excelin.py's cases agree"
+    model: "Sonnet 5.5, medium: the format parser's fallback"
+
+  - id: E-XNPV-LOGICAL-IS-NUM-ERROR
+    title: "XNPV with a logical value among its values is #NUM!, as text is"
+    kind: "A wrong answer given in silence"
+    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (excel_asked.py row 76, filed 2026-12-14 by the audit lane, main at 74497773): XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) is #NUM! in Excel; Forge reads TRUE as 1 and gives -60.7224 (LibreOffice does the same). E-XNPV-TEXT-IS-NUM-ERROR made text #NUM!; a logical value in the array is the same kind of input"
+    how: "In eval_xnpv, give #NUM! for a logical value typed among the values or the dates, as for text; XIRR's reading of the same array to be asked in excel_asked.py first"
+    acceptance: "A test in dated.rs written first and seen to fail: XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) #NUM! (the maintainer's Excel, row 76)"
+    model: "Sonnet 5.5, low: one more check in eval_xnpv"
+
+  - id: E-EDIT-CERTAIN-LEAVES-MONTE-CARLO
+    title: "forge edit --certain leaves the monte_carlo section that --uncertain added"
+    kind: "A message"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-MODEL-CHANGERS, validation/sweep/modelchangers.py, main at a37f7fc8). On a copy of examples/bagel/bagel.yaml, --uncertain assumptions.price_per_dozen adds the formula =MC.Triangular(12.8, 16, 19.2) and a monte_carlo section (iterations 5000, seed 7, sampling latin_hypercube and a list of outputs); --certain assumptions.price_per_dozen removes the formula and leaves the section: 14 lines the original did not have, in 37 of the 153 models. The values equal the original's, so nothing is wrong in an answer; the model the user gets back is not the one they had, and the section's outputs name results of a model that is no longer uncertain"
+    how: "Say in --certain's message that the monte_carlo section stays, or remove the section when --uncertain added it and no other input is uncertain"
+    acceptance: "A test written first and seen to fail: --uncertain then --certain on a model with no monte_carlo section gives the original bytes, or the message names the section; validation/sweep/modelchangers.py's KNOWN loses its rule"
+    model: "Sonnet 5.5, medium"
+
+  - id: E-SIMULATE-INPUT-RANGE-IN-TOOLS
+    title: "forge_simulate and POST /api/v1/simulate carry each input's drawn minimum and maximum, as forge simulate prints them"
+    kind: "A message"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-WAYS-IN, validation/sweep/waysin.py, main at 74497773). forge simulate monte-carlo.yaml --seed 3 prints under Input Distributions each uncertain input's mean, plan and its min and max drawn (assumptions.revenue_growth mean=0.15 plan=0.15 (mean) min=-0.05264 max=0.3502); the MCP tool and the REST route, given the same seed, carry mean, plan and plan_from for each input but no min or max. Every other figure the command prints is in both ways in, on 243 cases"
+    how: "Add min and max to each entry of monte_carlo_results.inputs, as the command prints them; keep tools/list under its ceiling (the_tool_list_stays_short)"
+    acceptance: "A test of the tool's handler written first and seen to fail: forge_simulate on monte-carlo.yaml with seed 3 has inputs.assumptions.revenue_growth.min -0.05264 and max 0.3502 (the command's own figures); waysin.py's KNOWN loses its rule"
+  - id: E-IMPORT-ERROR-CELL
+    title: "A workbook with an error cell (#DIV/0!) imports, then forge calculate refuses the whole model"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-IMPORT-EXPORT, validation/sweep/workbooks.py case error_cell, main at 74497773). A sheet with a, b and ratio = A2/B2, with B3 0 in the second row, is a valid workbook: Excel and LibreOffice show #DIV/0! in the cell and calculate the rest. forge import writes ratio: =a / b, says nothing, and forge calculate stops: 'errors.ratio row 2: Division by zero (formula: =a / b)'. The model the user imported cannot be calculated, and the import did not tell them which cell was an error"
+    how: "Either import a cell that holds an error as the value it shows, listed under what the import changed or could not keep, or say in that list that the formula's row is an error; the decision is for ADR-054's table of errors"
+    acceptance: "A test in the import's module written first and seen to fail: the workbook above imports with a line naming the error cell (its figure, #DIV/0!, from LibreOffice and Excel); validation/sweep/workbooks.py's KNOWN loses error_cell"
+    model: "Sonnet 5.5, medium"
+
+  - id: E-IMPORT-TITLE-ROW-SILENT
+    title: "forge import drops a merged title row above the header with no line in what it changed"
+    kind: "A message"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-IMPORT-EXPORT, validation/sweep/workbooks.py case merged_cells, main at 74497773). A sheet with 'Quarterly' merged over A1:C1, then a header row Region, Q1, Q2 and two rows, imports as the table report with its three columns and both rows: the title is not in the model and the import prints no line about it, where a first row that holds a value is listed ('give the sheet a header or a title row') for a hidden sheet of the same workbook"
+    how: "List a text cell above the header that the import does not keep, as it lists a dropped first row"
+    acceptance: "A test written first and seen to fail: the workbook above imports with a line naming the title; workbooks.py's KNOWN loses merged_cells"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: E-DATE-TYPE-AND-ISNUMBER
