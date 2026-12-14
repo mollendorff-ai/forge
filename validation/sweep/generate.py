@@ -163,11 +163,11 @@ CATALOGUE = {
     "UPPER": (TXT, "t"), "LOWER": (TXT, "t"), "TRIM": (TXT, "t"), "REPT": (TXT, "t i:0:3"),
     "FIND": (NUM, "c:\"l\"|\"a\"|\"\"|\"β\"|\"o␠W\"|\"*\" t ?i:0:12"), "SEARCH": (NUM, "c:\"l\"|\"A\"|\"\"|\"?\"|\"*e\"|\"~*\"|\"b?c\" t ?i:0:12"),
     "REPLACE": (TXT, "t i:0:9 i:0:4 t"), "SUBSTITUTE": (TXT, "t c:\"l\"|\"a\"|\"␠\"|\"\" t ?i:0:3"),
-    "CONCAT": (TXT, "t n"), "TEXTJOIN": (TXT, "c:\",\"|\"\" c:TRUE|FALSE tcol"), "VALUE": (NUM, "t"),
+    "CONCAT": (TXT, "t n"), "CONCATENATE": (TXT, "t n ?t"), "TEXTJOIN": (TXT, "c:\",\"|\"\" c:TRUE|FALSE tcol"), "VALUE": (NUM, "t"),
     "TEXT": (TXT, "n c:\"0\"|\"0.00\"|\"#,##0\"|\"#,##0.00\"|\"0%\"|\"0.0%\"|\"$#,##0.00\"|\"0.00E+00\"|\"#,##0;(#,##0)\"|\"0.0,,\"|\"yyyy-mm-dd\"|\"mmm␠d,␠yyyy\""),
     # lookup
     "MATCH": (NUM, "sn scol c:0|1"), "XMATCH": (NUM, "sn anysorted ?c:0|-1|1 ?c:1|-1"),
-    "XLOOKUP": (NUM, "sn scol col ?c:-1 ?c:0|-1|1 ?c:1|-1"), "INDEX": (NUM, "col i:0:9"), "CHOOSE": (NUM, "i:0:4 n n n"),
+    "XLOOKUP": (NUM, "sn scol col ?c:-1 ?c:0|-1|1 ?c:1|-1"), "INDEX": (NUM, "col i:2:9"), "CHOOSE": (NUM, "i:0:4 n n n"),
     "MATCHT": (NUM, "tpat tcol c:0"),
     # One column or one row: the index is 1, below it #VALUE!, past it #REF!.
     # HLOOKUP over a table column is written as its value (Excel's table would
