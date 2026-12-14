@@ -1112,27 +1112,32 @@ mod tests {
             ("LET(x,2,ISNONTEXT(x))", "TRUE", "x is bound to a number"),
         ];
 
-        /// The cases Forge does not answer as written, each a question for
-        /// the coordinator: kept as written, and checked to differ still, so
-        /// the change that answers them must move them to the cases that hold
-        const HELD: &[&str] = &[
-            // The maintainer's ruling: a quoted date-shaped text in the model
-            // (label: "2024-01-15") is a date to Forge (ADR-054: no date type
-            // in YAML), where Excel's text cell is text
-            "ISTEXT(inputs.label)",
-            "N(inputs.label)",
+        /// Cases whose figure a ruling of the maintainer settles otherwise
+        /// than their author read it: each case stays as written, and Forge's
+        /// figure under the ruling is the one asserted
+        const RULED: &[(&str, &str)] = &[
+            // Their author expected Excel's text cell (TRUE, 0); the
+            // maintainer ruled (2026-12-14) that a date-shaped value in the
+            // model, quoted or not (label: "2024-01-15"), is a date (ADR-054)
+            ("ISTEXT(inputs.label)", "FALSE"),
+            ("N(inputs.label)", "45306"),
         ];
 
-        /// What a case that does not hold says: Forge's answer, the case's
-        /// figure and source, and whether it was held; `None` when it holds
+        /// What a case that does not hold says: Forge's answer, the figure
+        /// asserted (the case's, or the ruled one) and the case's own figure
+        /// and source; `None` when it holds
         fn mismatch(
             model: &str,
             &(formula, expected, source): &(&str, &str, &str),
         ) -> Option<String> {
             let got = answer_in(model, formula);
-            let held = HELD.contains(&formula);
-            (agrees(&got, expected) == held)
-                .then(|| format!("{formula}: {got}, blind {expected} ({source}), held {held}"))
+            let figure = RULED
+                .iter()
+                .find(|(ruled, _)| *ruled == formula)
+                .map_or(expected, |(_, ruled)| ruled);
+            (!agrees(&got, figure)).then(|| {
+                format!("{formula}: {got}, expected {figure} (blind {expected}, {source})")
+            })
         }
 
         #[test]
@@ -1149,7 +1154,7 @@ mod tests {
             // a case that does not hold is named, with its figure and source
             assert_eq!(
                 mismatch(MODEL, &("1 + 1", "3", "a made-up case")),
-                Some("1 + 1: 2, blind 3 (a made-up case), held false".to_string())
+                Some("1 + 1: 2, expected 3 (blind 3, a made-up case)".to_string())
             );
         }
     }
