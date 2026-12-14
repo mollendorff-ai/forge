@@ -256,6 +256,10 @@ RULES = [
              and not (c["fn"] == "VDB" and c["label"].startswith("argument 6")),
          "DDB with a cost, salvage or factor of 0 or below, and VDB with a negative figure: Forge gives a figure; #NUM! in Excel (its DDB and VDB pages: the arguments must be positive), as in both engines. Not VDB's factor of 0, which Excel takes: VDB(10000,1000,5,1,3,0,FALSE) is 3600, as Forge gives (the maintainer's Excel 2026-12-13, row 72)",
          "E-DDB-VDB-NOT-POSITIVE (engine)"),
+    Rule("vdb-factor-zero", ["VDB"],
+         lambda c: c.get("label", "").startswith("argument 6") and any(k in c.get("label", "") for k in ("zero", "FALSE typed", "empty cell")),
+         "VDB with a factor of 0 (or FALSE, or an empty cell): Forge gives 3600 for VDB(10000,1000,5,1,3,0,FALSE), as Excel does (the maintainer's Excel 2026-12-13, excel_asked.py row 72); LibreOffice 26.2 and Gnumeric 1.12 give an error",
+         "Excel, excel_asked.py round inputs (row 72)"),
     Rule("xirr-date-of-zero", ["XIRR"],
          lambda c: "an empty cell in the range" in c.get("label", ""),
          "XIRR with an empty cell among its dates: Forge gives 2.58E+16, which is no root (the function is positive at every rate, worked in the item); Excel and both engines give #NUM!",
@@ -290,7 +294,7 @@ EXCELIN = {"two-dimensional-constant", "row-and-column-shape", "range-numeric-te
            "logical-kept-logical", "text-is-not-a-number-in-a-match", "typed-numeric-text-counted", "geomean-typed-zero",
            "value-of-a-logical-cell", "type-of-a-cell", "day-before-march-1900", "text-true-is-not-a-number",
            "vdb-negative-salvage", "text-format-asked", "forecast-row-against-column", "text-read-as-zero",
-           "empty-cell-time-and-flag", "ddb-vdb-not-positive", "xirr-date-of-zero"}
+           "empty-cell-time-and-flag", "ddb-vdb-not-positive", "vdb-factor-zero", "xirr-date-of-zero"}
 assert EXCELIN <= {r.id for r in RULES}
 
 
