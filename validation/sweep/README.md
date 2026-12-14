@@ -142,6 +142,16 @@ neither `generate.py`'s catalogue nor its own list.
 
 ```bash
 FORGE=../../target/release/forge python3 -I aliases.py --fail
+## The model changers (AU-MAP-MODEL-CHANGERS)
+
+`modelchangers.py` upgrades a copy of every example and Gnumeric spec to each
+format and edits its inputs (`--set`, `--rename`, `--add` then `--delete`,
+`--uncertain` then `--certain`), and compares the model's own calculation
+before and after: only what the change asked for may move (each moved value's
+`forge audit` tree holds the edited input).
+
+```bash
+FORGE=../../target/release/forge python3 -I modelchangers.py --fail
 ## The ways in (AU-MAP-WAYS-IN)
 
 `waysin.py` runs each analysis as the command, as the MCP tool and as the REST
