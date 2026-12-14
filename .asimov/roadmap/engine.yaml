@@ -502,7 +502,8 @@ backlog:
     title: "DDB and VDB give #NUM! for a factor of 0 or below, and DDB for a negative cost or salvage, as Excel's pages say"
     kind: "A wrong answer given in silence"
     why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py, rc.50 and main at 12854b81). DDB(10000,1000,5,2,0) 0, DDB(10000,1000,5,2,-1.5) 0, DDB(10000,1000,5,2,FALSE) 0 and with an empty cell 0, DDB(-10000,1000,5,2,1.5) 0, DDB(10000,-1000,5,2,1.5) 2100; VDB(10000,1000,5,1,3,0,FALSE) 3600, and with FALSE or an empty cell as the factor 3600. Excel's DDB page: all five arguments must be positive numbers; its VDB page: all arguments except no_switch must be positive numbers; LibreOffice 26.2 and Gnumeric 1.12 give #NUM! for each. A factor of 0 is no declining balance at all, and a figure of 0 reads as a fully depreciated asset. Forge already gives #NUM! for VDB with a negative salvage. excel_asked.py rows 71 and 72 ask Excel"
-    how: "Refuse a factor of 0 or below in DDB and VDB, and a negative cost or salvage in DDB, with #NUM!, as VDB's salvage already is"
+    corrected: "2026-12-14 by the audit lane: the maintainer's Excel (excel_asked.py rows 71 and 72, 2026-12-13) gives DDB(10000,1000,5,2,0) #NUM! but VDB(10000,1000,5,1,3,0,FALSE) 3600, as Forge does: VDB takes a factor of 0, so only DDB's factor and VDB's other arguments are refused; known.py's rule no longer names VDB's factor"
+    how: "Refuse a factor of 0 or below in DDB, and a negative cost or salvage in DDB, with #NUM!, as VDB's salvage already is; leave VDB's factor of 0 as it is (3600 above)"
     acceptance: "Tests written first and seen to fail, their figure #NUM! from the two pages: each case above; excelin.py's cases held by ddb-vdb-not-positive agree, and the rule is removed"
     model: "Sonnet 5.5, low: the checks of two functions"
 
@@ -529,6 +530,22 @@ backlog:
     how: "In XLOOKUP, a row lookup_array takes a return_array with as many columns, a column one with as many rows; any other pair is #VALUE!"
     acceptance: "Tests written first and seen to fail: both cases #VALUE!; XLOOKUP(4,{1,2,4,7,9},{4,1,9,2,7}) 9 still; excelin.py's cases held by row-and-column-shape agree"
     model: "Sonnet 5.5, low: a check of two shapes"
+
+  - id: E-TEXT-LITERAL-FORMAT
+    title: "TEXT takes any text as a format and prints its literal; TRUE as a format is #VALUE!"
+    kind: "A refusal of an input that is valid"
+    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (validation/sweep/excel_asked.py rows 64 to 66, filed 2026-12-14 by the audit lane, checked on main at 74497773): TEXT(1234.5,\"x\") is x and TEXT(1234.5,\"3\") is 3 in Excel, and both engines print the literal; Forge refuses both ('TEXT: the format \"x\" is not one Forge reads (write the text x in quotes)'). TEXT(1234.5,TRUE) is #VALUE! in Excel; Forge refuses it too, with a message. A format with no digit placeholder or date part prints as the text it is"
+    how: "In TEXT, a text format that holds no token Forge reads is printed as it is, as Excel does; a logical value as the format stays an error (#VALUE!)"
+    acceptance: "Tests written first and seen to fail, figures from Excel (rows 64 and 65): TEXT(1234.5,\"x\") x, TEXT(1234.5,\"3\") 3, TEXT(1234.5,TRUE) #VALUE!; known.py's rule text-format-asked is removed and excelin.py's cases agree"
+    model: "Sonnet 5.5, medium: the format parser's fallback"
+
+  - id: E-XNPV-LOGICAL-IS-NUM-ERROR
+    title: "XNPV with a logical value among its values is #NUM!, as text is"
+    kind: "A wrong answer given in silence"
+    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (excel_asked.py row 76, filed 2026-12-14 by the audit lane, main at 74497773): XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) is #NUM! in Excel; Forge reads TRUE as 1 and gives -60.7224 (LibreOffice does the same). E-XNPV-TEXT-IS-NUM-ERROR made text #NUM!; a logical value in the array is the same kind of input"
+    how: "In eval_xnpv, give #NUM! for a logical value typed among the values or the dates, as for text; XIRR's reading of the same array to be asked in excel_asked.py first"
+    acceptance: "A test in dated.rs written first and seen to fail: XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) #NUM! (the maintainer's Excel, row 76)"
+    model: "Sonnet 5.5, low: one more check in eval_xnpv"
 
 done:
   - id: E-IMPORTED-BLANK-TEXT-CELL
