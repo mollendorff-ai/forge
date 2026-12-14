@@ -141,4 +141,15 @@ before and after: only what the change asked for may move (each moved value's
 
 ```bash
 FORGE=../../target/release/forge python3 -I modelchangers.py --fail
+## Workbooks Forge did not write (AU-MAP-IMPORT-EXPORT)
+
+`workbooks.py` makes 20 workbooks with openpyxl (merged cells, a 1904 date
+system, a named range, a structured reference, an error cell, a hidden sheet,
+lookups across sheets, formats), has LibreOffice recalculate each, imports it
+with Forge, calculates and exports it, and compares the values sheet by sheet;
+the exported workbook is then recalculated by Gnumeric and compared with what
+Forge wrote. A difference `KNOWN` does not name exits 1 with `--fail`.
+
+```bash
+FORGE=../../target/release/forge python3 -I workbooks.py --fail
 ```
