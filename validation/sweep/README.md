@@ -8,7 +8,7 @@ with both spreadsheet engines. A confirmed case goes into
 
 `generate.py` draws each function's arguments from a seed, weighted toward the
 edges (month ends, Feb 29, zero, halves, 1E±12, multi-byte text, wildcards,
-columns with empty cells), over a catalogue of 176 entries (168 functions,
+columns with empty cells), over a catalogue of 177 entries (169 functions,
 some called two ways, as AND of values and of a column), and judges each case
 against both engines (LibreOffice alone where `JUDGES` says why). Forge
 alone against the judges, or all three different, fails unless a rule in
@@ -130,3 +130,16 @@ to the roadmap item that holds it, and checked to be that item's reading
 is held by no item, a difference of LibreOffice's is not what its own
 reading gives (TRUE as 1, 0^0 as 1), or a scalar answers otherwise than its
 column.
+
+## Aliases, constants, the clock (AU-MAP-SWEPT-FAMILIES)
+
+`aliases.py` holds what the generated sweep cannot judge: AVG against AVERAGE
+and POW against POWER on the arguments `generate.py` draws, PI and E against
+Python's `math`, TODAY and NOW against each other, DATE and Python's clock,
+COUNTUNIQUE against a set. It also fails when a function of the seven families
+(math, trigonometric, text, date, statistical, aggregation, conditional) is in
+neither `generate.py`'s catalogue nor its own list.
+
+```bash
+FORGE=../../target/release/forge python3 -I aliases.py --fail
+```
