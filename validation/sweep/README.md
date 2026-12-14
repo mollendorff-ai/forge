@@ -141,6 +141,16 @@ before and after: only what the change asked for may move (each moved value's
 
 ```bash
 FORGE=../../target/release/forge python3 -I modelchangers.py --fail
+## The ways in (AU-MAP-WAYS-IN)
+
+`waysin.py` runs each analysis as the command, as the MCP tool and as the REST
+route, on every example that has it, with only the arguments the command is
+given, and fails when a figure the command prints is not in the tool's or the
+route's answer (to the digits the command prints). `forge report` is checked
+against `forge calculate` the same way.
+
+```bash
+FORGE=../../target/release/forge python3 -I waysin.py --fail
 ## Workbooks Forge did not write (AU-MAP-IMPORT-EXPORT)
 
 `workbooks.py` makes 20 workbooks with openpyxl (merged cells, a 1904 date
