@@ -547,6 +547,14 @@ backlog:
     acceptance: "A test in dated.rs written first and seen to fail: XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) #NUM! (the maintainer's Excel, row 76)"
     model: "Sonnet 5.5, low: one more check in eval_xnpv"
 
+  - id: E-EDIT-CERTAIN-LEAVES-MONTE-CARLO
+    title: "forge edit --certain leaves the monte_carlo section that --uncertain added"
+    kind: "A message"
+    why: "Found 2026-12-14 by the audit lane (AU-MAP-MODEL-CHANGERS, validation/sweep/modelchangers.py, main at a37f7fc8). On a copy of examples/bagel/bagel.yaml, --uncertain assumptions.price_per_dozen adds the formula =MC.Triangular(12.8, 16, 19.2) and a monte_carlo section (iterations 5000, seed 7, sampling latin_hypercube and a list of outputs); --certain assumptions.price_per_dozen removes the formula and leaves the section: 14 lines the original did not have, in 37 of the 153 models. The values equal the original's, so nothing is wrong in an answer; the model the user gets back is not the one they had, and the section's outputs name results of a model that is no longer uncertain"
+    how: "Say in --certain's message that the monte_carlo section stays, or remove the section when --uncertain added it and no other input is uncertain"
+    acceptance: "A test written first and seen to fail: --uncertain then --certain on a model with no monte_carlo section gives the original bytes, or the message names the section; validation/sweep/modelchangers.py's KNOWN loses its rule"
+    model: "Sonnet 5.5, medium"
+
 done:
   - id: E-IMPORTED-BLANK-TEXT-CELL
     title: "An empty cell inside a text column of a workbook is imported as no cell, not as the text \"\""
