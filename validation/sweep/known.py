@@ -36,6 +36,22 @@ def before_march_1900(a):
     return d is not None and (d[0] < 1900 or (d[0] == 1900 and d[1] < 3))
 
 
+def negative_serial(args):
+    """Whether DATE(year, month, day) of these argument texts is below day 0
+    of Excel's 1900 system (1900-01-00): a year from 0 to 1899 adds 1900, the
+    year, month and day are cut towards 0, and a month out of 1 to 12 carries."""
+    from datetime import date, timedelta
+    try:
+        y, m, d = (int(float(a)) for a in args)
+    except (TypeError, ValueError):
+        return False
+    y = y + 1900 if 0 <= y < 1900 else y
+    y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+    if not 1 <= y <= 9998:
+        return False
+    return date(y, m, 1) + timedelta(days=d - 1) < date(1899, 12, 31)
+
+
 class Rule:
     def __init__(self, rid, functions, test, reason, tracked):
         self.id, self.functions, self.test = rid, set(functions), test
@@ -47,9 +63,17 @@ class Rule:
 
 RULES = [
     Rule("date-year-below-1900", ["DATE"],
-         lambda c: num(c["args"][0]) is not None and 0 <= num(c["args"][0]) <= 1899,
+         lambda c: num(c["args"][0]) is not None and 0 <= num(c["args"][0]) < 1900,
          "DATE with a year from 0 to 1899 adds 1900: Excel gives 3799-12-31 for DATE(1899,12,31), as Forge does and as Microsoft's DATE page says; both engines use the year as it is",
          "Excel, 2026-11-14 (validation/gnumeric/tests/edge/edge_excel_checks.yaml)"),
+    Rule("date-negative-serial", ["DATE"],
+         lambda c: negative_serial(c["args"]),
+         "DATE whose day number is below 0 (DATE(1900,-1,3) is 3 November 1899): #NUM! in Excel, whose day numbers start at 0 on 1900-01-00 (Microsoft's DATE page: a result outside the date system is #NUM!), as Forge gives; both engines count back to a negative number",
+         "Excel's DATE page; E-DATE-READ-AS-A-NUMBER (engine, built: DATE(1900,1,-1) is #NUM!)"),
+    Rule("days360-before-march-1900", ["DAYS360"],
+         lambda c: any(before_march_1900(a) for a in c["args"]),
+         "DAYS360 with a date before 1900-03-01: Forge is a day off the 30/360 count of the dates' own year, month and day (DAYS360(DATE(2020,1,31), DATE(1900,2,28)) is -43172 by hand: 120 years of 360, minus 30 for January against February, plus 2 for day 30 against 28; Forge gives -43173); LibreOffice agrees in most cases and Gnumeric differs in others",
+         "E-DAYS360-BEFORE-MARCH-1900 (engine)"),
     Rule("before-march-1900", ["YEARFRAC", "DAYS", "DATEDIF", "EDATE", "EOMONTH", "WEEKDAY", "WEEKNUM", "NETWORKDAYS", "WORKDAY",
                                 "ACCRINT", "PRICEDISC", "YIELDDISC", "YEAR", "MONTH", "DAY", "ISOWEEKNUM"],
          lambda c: any(before_march_1900(a) for a in c["args"]),
