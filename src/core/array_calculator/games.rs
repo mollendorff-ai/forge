@@ -197,6 +197,11 @@ impl ArrayCalculator {
     /// A formula that names a result its game does not have (an
     /// `equilibrium_3` of a game with two) says so, before it is evaluated.
     pub(super) fn check_game_results(&self, formula: &str) -> ForgeResult<()> {
+        // A model with no game has no game's result to miss, and the words
+        // of each formula are not read again for every draw of a simulation
+        if self.model.games.is_empty() {
+            return Ok(());
+        }
         for word in formula_words(formula) {
             let Some(Cell::Game(game)) = self.game_of(&word) else {
                 continue;
