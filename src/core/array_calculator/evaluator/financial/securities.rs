@@ -269,6 +269,18 @@ mod tests {
         );
     }
 
+    /// A `calc_method` that is not a logical value or a number is refused
+    #[test]
+    fn test_accrint_calc_method_must_be_logical() {
+        let ctx = EvalContext::new();
+        let error = eval(
+            "ACCRINT(DATE(2008,3,1), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, 1/0)",
+            &ctx,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("Division by zero"), "{error}");
+    }
+
     #[test]
     fn test_accrint_error_invalid_dates() {
         let ctx = EvalContext::new();
