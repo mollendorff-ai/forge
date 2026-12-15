@@ -21,8 +21,8 @@ N = '{3;1;2;3;4;-1;2;0.5}'
 # Round of 2026-12-09, asked about 10.0.0-rc.46: (row, formula, Excel's answer,
 # rc.46's answer, where it is held).
 ROUND_2026_12_09 = [
-    (1, "=TRUE>100", "TRUE", "FALSE", "E-LOGICAL-ABOVE-NUMBERS"),
-    (2, "=FALSE>1E300", "TRUE", "FALSE", "E-LOGICAL-ABOVE-NUMBERS"),
+    (1, "=TRUE>100", "TRUE", "FALSE", "Forge agrees: E-LOGICAL-ABOVE-NUMBERS, built"),
+    (2, "=FALSE>1E300", "TRUE", "FALSE", "Forge agrees: E-LOGICAL-ABOVE-NUMBERS, built"),
     (3, "=XMATCH(1.5,{TRUE,0.5},-1)", "2", "1", "E-XMATCH-LOGICAL-AS-NUMBER"),
     (4, "=XLOOKUP(1.5,{TRUE,0.5},{10,20},-9,-1)", "20", "10", "E-XMATCH-LOGICAL-AS-NUMBER"),
     (5, "=ROWS(UNIQUE({TRUE;FALSE;TRUE;1;0}))", "4", "4", "arrayf.py u_logical_vs_number"),
@@ -71,22 +71,22 @@ ROUND_LOOKUP = [
 # and 47 are on Excel's N and TYPE pages (a date is its serial number, a
 # number); they confirm E-DATE-READ-AS-A-NUMBER.
 ROUND_LOGICAL = [
-    (32, '=AND("x")', "#VALUE!", "FALSE", "E-LOGICAL-TYPED-TEXT"),
-    (33, '=AND(TRUE,"x")', "TRUE", "FALSE", "E-LOGICAL-TYPED-TEXT"),
+    (32, '=AND("x")', "#VALUE!", "FALSE", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
+    (33, '=AND(TRUE,"x")', "TRUE", "FALSE", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
     (34, '=OR(FALSE,"x")', "FALSE", "FALSE", "Forge agrees"),
     (35, '=AND("TRUE")', "TRUE", "TRUE", "Forge agrees"),
-    (36, '=AND("1")', "#VALUE!", "TRUE", "E-LOGICAL-TYPED-TEXT"),
+    (36, '=AND("1")', "#VALUE!", "TRUE", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
     (37, '=XOR("TRUE",TRUE)', "FALSE", "FALSE", "Forge agrees"),
-    (38, '=NOT("x")', "#VALUE!", "TRUE", "E-LOGICAL-TYPED-TEXT"),
-    (39, '=IF("x",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
-    (40, '=IF("",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
-    (41, '=IF("1",1,2)', "#VALUE!", "1", "E-LOGICAL-TYPED-TEXT"),
-    (42, '=IF(" TRUE",1,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
-    (43, '=IFS("x",1,TRUE,2)', "#VALUE!", "2", "E-LOGICAL-TYPED-TEXT"),
-    (44, "=ISNUMBER({1,2})", "TRUE", "FALSE", "E-INFORMATION-OF-AN-ARRAY"),
-    (45, "=N({1,2})", "1", "0", "E-INFORMATION-OF-AN-ARRAY"),
-    (46, "=N(DATE(2024,1,15))", "45306", "0", "E-DATE-READ-AS-A-NUMBER"),
-    (47, "=TYPE(DATE(2024,1,15))", "1", "2", "E-DATE-READ-AS-A-NUMBER"),
+    (38, '=NOT("x")', "#VALUE!", "TRUE", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
+    (39, '=IF("x",1,2)', "#VALUE!", "2", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
+    (40, '=IF("",1,2)', "#VALUE!", "2", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
+    (41, '=IF("1",1,2)', "#VALUE!", "1", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
+    (42, '=IF(" TRUE",1,2)', "#VALUE!", "2", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
+    (43, '=IFS("x",1,TRUE,2)', "#VALUE!", "2", "Forge agrees: E-LOGICAL-TYPED-TEXT, built"),
+    (44, "=ISNUMBER({1,2})", "TRUE", "FALSE", "E-INFORMATION-OF-AN-ARRAY, built: a one-cell array is refused, Excel reads its first value"),
+    (45, "=N({1,2})", "1", "0", "E-INFORMATION-OF-AN-ARRAY, built: a one-cell array is refused, Excel reads its first value"),
+    (46, "=N(DATE(2024,1,15))", "45306", "0", "Forge agrees: E-DATE-READ-AS-A-NUMBER, built"),
+    (47, "=TYPE(DATE(2024,1,15))", "1", "2", "Forge agrees: E-DATE-TYPE-AND-ISNUMBER, built"),
 ]
 # Round of AU-MAP-FINANCIAL, asked about 10.0.0-rc.48 and answered on
 # 2026-12-12: (row, formula, Excel's answer, Forge's when asked, what holds the
@@ -251,7 +251,7 @@ def forge_answer(forge, formula, workdir):
         return err.group(1) if err else "refused"
     v = m.group(1).strip()
     if re.fullmatch(r"=(TRUE|FALSE)[<>].*", formula):
-        return "TRUE" if v == "1" else "FALSE"
+        return {"1": "TRUE", "0": "FALSE"}.get(v, v)  # Forge prints a comparison as TRUE or FALSE since E-LOGICAL-ABOVE-NUMBERS
     return v
 
 
