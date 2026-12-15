@@ -422,6 +422,13 @@ mod tests {
         assert!(h::error_in("N(FILTER(t.v, t.f))", &ctx).contains("#CALC!"));
         // an argument in error fails before any item is worked
         assert_eq!(h::error_in("LEN(1/0)", &ctx), h::error_in("1/0", &ctx));
+        // only what reads an error as an answer refuses an error met where
+        // Excel may have answered (error_item::unread): MOD reads its first
+        // argument's #DIV/0! first, as it did
+        assert_eq!(
+            h::error_in("MOD(1/0, SORT(SQRT({4;-1})))", &ctx),
+            h::error_in("1/0", &ctx)
+        );
         // beside an array, in each item: the first item meets it
         assert_eq!(
             h::error_in("MOD({1;2}, 1/0)", &ctx),
