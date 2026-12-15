@@ -183,6 +183,8 @@ pub fn try_evaluate(
             // 1 = number (an empty cell too), 2 = text, 4 = logical, 16 = error, 64 = array
             // An array is 64, whatever its items hold (ADR-093)
             let type_num = match super::error_item::holding(&args[0], ctx) {
+                // An item's error met where Excel may have answered
+                Err(e) if super::error_item::unread(&e) => return Err(e),
                 Ok(Value::Number(_) | Value::Null) => 1.0,
                 Ok(value) if is_a_date(&value, &args[0]) => 1.0,
                 Ok(Value::Text(_)) => 2.0,

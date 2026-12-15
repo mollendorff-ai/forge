@@ -87,6 +87,8 @@ pub struct EvalContext {
     pub given: std::cell::RefCell<Vec<(usize, Result<Value, EvalError>)>>,
     /// Set for the one evaluation whose array may keep its items' errors (`error_item.rs`)
     pub holding: std::cell::Cell<bool>,
+    /// What kind of function reads what `evaluate` gives (`error_item::reader`)
+    pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
     /// may use, with the full name each stands for. A name in `scalars`
     /// comes first, so a column or a LAMBDA parameter laid over the context
@@ -122,6 +124,7 @@ impl EvalContext {
             hidden_row: std::cell::Cell::new(0),
             given: std::cell::RefCell::new(Vec::new()),
             holding: std::cell::Cell::new(false),
+            reader: std::cell::Cell::new(error_item::NO_READER),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
             formula_table: None,
@@ -218,7 +221,8 @@ pub fn evaluate_cell(expr: &Expr, body: &str, ctx: &EvalContext) -> Result<Value
         {
             let left_val = error_item::holding(left, ctx)?;
             let right_val = error_item::holding(right, ctx)?;
-            evaluate_final_op(op, &left_val, &right_val).and_then(error_item::met)
+            evaluate_final_op(op, &left_val, &right_val)
+                .and_then(|value| error_item::met(value, error_item::NO_READER))
         },
         _ => evaluate(expr, ctx),
     }
@@ -264,7 +268,7 @@ pub fn evaluate(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
     if ctx.holding.replace(false) {
         return evaluated(expr, ctx);
     }
-    evaluated(expr, ctx).and_then(error_item::met)
+    evaluated(expr, ctx).and_then(|value| error_item::met(value, ctx.reader.get()))
 }
 
 fn evaluated(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
@@ -371,7 +375,8 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     }
 
                     // Evaluate the body with the new context
-                    evaluate(&body, &new_ctx)
+                    // Its result is handed on, its items' errors kept (ADR-093)
+                    error_item::holding(&body, &new_ctx)
                 },
                 _ => Err(EvalError::new("Cannot call non-lambda value")),
             }
@@ -546,12 +551,17 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
 /// array it is given (`each_item.rs`)
 fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     let upper_name = name.to_uppercase();
-    if each_item::of_one_value(&upper_name) {
-        return each_item::each_item(&upper_name, args, ctx, || {
+    // What this function reads, it reads as its kind of reader (ADR-093)
+    let before = ctx.reader.replace(error_item::reader(&upper_name));
+    let result = if each_item::of_one_value(&upper_name) {
+        each_item::each_item(&upper_name, args, ctx, || {
             dispatch(name, &upper_name, args, ctx)
-        });
-    }
-    dispatch(name, &upper_name, args, ctx)
+        })
+    } else {
+        dispatch(name, &upper_name, args, ctx)
+    };
+    ctx.reader.set(before);
+    result
 }
 
 /// Evaluate a function call - dispatches to category-specific modules

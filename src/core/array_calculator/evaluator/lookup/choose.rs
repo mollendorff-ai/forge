@@ -19,7 +19,8 @@ pub fn eval_choose(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
         return Err(EvalError::new(format!("CHOOSE index {index} out of range")));
     };
     crate::core::array_calculator::evaluator::typed::record_given(args, Some(at));
-    evaluate(&args[at], ctx)
+    // The value chosen is handed on, its items' errors kept (ADR-093)
+    crate::core::array_calculator::evaluator::error_item::holding(&args[at], ctx)
 }
 
 #[cfg(test)]

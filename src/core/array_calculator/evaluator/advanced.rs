@@ -73,7 +73,8 @@ pub fn try_evaluate(
                 }
             }
 
-            evaluate(&args[args.len() - 1], &new_ctx)?
+            // The result is handed on, its items' errors kept (ADR-093)
+            super::error_item::holding(&args[args.len() - 1], &new_ctx)?
         },
 
         "SWITCH" => {
@@ -91,14 +92,14 @@ pub fn try_evaluate(
                 let check_val = evaluate(&remaining[i], ctx)?;
                 if values_equal(&expr_val, &check_val) {
                     super::typed::record_given(args, Some(i + 2));
-                    return Ok(Some(evaluate(&remaining[i + 1], ctx)?));
+                    return Ok(Some(super::error_item::holding(&remaining[i + 1], ctx)?));
                 }
                 i += 2;
             }
 
             if remaining.len() % 2 == 1 {
                 super::typed::record_given(args, Some(args.len() - 1));
-                evaluate(&remaining[remaining.len() - 1], ctx)?
+                super::error_item::holding(&remaining[remaining.len() - 1], ctx)?
             } else {
                 return Err(EvalError::new("#N/A: SWITCH: no match found"));
             }

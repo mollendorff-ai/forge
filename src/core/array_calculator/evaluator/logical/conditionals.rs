@@ -2,7 +2,7 @@
 //!
 //! Functions: IF, IFERROR, IFNA, IFS
 
-use crate::core::array_calculator::evaluator::error_item::{holding, kept, met};
+use crate::core::array_calculator::evaluator::error_item::{holding, kept, met, AGGREGATE};
 use crate::core::array_calculator::evaluator::typed;
 use crate::core::array_calculator::evaluator::{
     evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
@@ -48,7 +48,8 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
             return Ok(eval_if_array(conditions, args, ctx).shaped_like(conditions));
         }
     }
-    let condition = met(condition)?;
+    // IF of an error is that error, in Excel too
+    let condition = met(condition, AGGREGATE)?;
     // The call says which argument it gave, so the type is not read from a
     // second reading of a condition that may be volatile
     // (an IF with no else gives FALSE: the argument at 2 is none)
@@ -178,7 +179,7 @@ pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         }
         if self::condition("IFS", &condition)? {
             typed::record_given(args, Some(at + 1));
-            return evaluate(&pair[1], ctx);
+            return holding(&pair[1], ctx);
         }
     }
     typed::forget_given(args);

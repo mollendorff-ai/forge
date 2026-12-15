@@ -17,8 +17,8 @@
 //! `IFERROR(SQRT({4;-1}), 0)` is `{2;0}`, and `SUM(SQRT({4;-1}))` meets the
 //! second item's `#NUM!` (`error_item.rs`).
 
-use super::error_item::{holding, kept, one};
-use super::{EvalContext, EvalError, Expr, Value};
+use super::error_item::{holding, kept, one, unread};
+use super::{EvalContext, EvalError, Expr, Grid, Value};
 
 /// Whether `name` (upper case) is a function each of whose arguments is one
 /// value: a text or a number, never a range it reads whole.
@@ -65,19 +65,30 @@ pub(super) fn given(expr: &Expr, ctx: &EvalContext) -> Option<Result<Value, Eval
         .map(|(_, value)| value.clone())
 }
 
-/// The number of items of `value` when it is an array: by then an array of
-/// one item has been made that item, so it is none or more than one
-fn items(value: &Result<Value, EvalError>) -> Option<usize> {
+/// `value` when it is an array: by then an array of one item has been made
+/// that item, so it has none or more than one
+const fn grid(value: &Result<Value, EvalError>) -> Option<&Grid> {
     match value {
-        Ok(Value::Array(items)) => Some(items.len()),
+        Ok(Value::Array(grid)) => Some(grid),
         _ => None,
     }
 }
 
+/// The item of `grid` at `row` and `column` of the arrays paired up: its one
+/// row or column repeated along the other's, as Excel repeats it, and
+/// `None` past its rows or columns
+fn at(grid: &Grid, row: usize, column: usize) -> Option<&Value> {
+    let row = if grid.rows() == 1 { 0 } else { row };
+    let column = if grid.columns() == 1 { 0 } else { column };
+    (row < grid.rows() && column < grid.columns()).then(|| &grid[row * grid.columns() + column])
+}
+
 /// Call `name`, a function of one value ([`of_one_value`]), by `call`: on
 /// its arguments' values, or on each item when one of them is an array of
-/// more than one item. Arrays of more than one item pair up item by item,
-/// and past the shorter an item is #N/A, as in Excel; an array of one item
+/// more than one item. Arrays pair up by row and column, as the operators
+/// pair them: an array of one row or one column is repeated along the
+/// other's (`MOD({7;8;9}, {2,3})` is three rows of two), and past an array's
+/// rows or columns an item is #N/A, as in Excel; an array of one item
 /// is that item, an array of none is #CALC! (Excel has none: what would give
 /// one is #CALC! there), and a single value is given to every call. An
 /// argument in error is given as it is, to each call, so the function
@@ -100,23 +111,34 @@ pub(super) fn each_item(
             })
         })
         .collect();
-    let lengths: Vec<usize> = values.iter().filter_map(items).collect();
-    let Some(&length) = lengths.iter().max() else {
+    // An item's error met where Excel may have answered is not read as an
+    // answer (error_item::unread)
+    if reads_errors(name) {
+        if let Some(Err(e)) = values.iter().find(|v| matches!(v, Err(e) if unread(e))) {
+            return Err(e.clone());
+        }
+    }
+    let grids: Vec<&Grid> = values.iter().filter_map(grid).collect();
+    if grids.is_empty() {
         return with_given(args, values, ctx, &call);
-    };
-    if lengths.contains(&0) {
+    }
+    if grids.iter().any(|grid| grid.is_empty()) {
         return Err(none());
     }
-    let results = (0..length)
-        .map(|at| {
+    let rows = grids.iter().map(|grid| grid.rows()).max().unwrap_or(1);
+    let columns = grids.iter().map(|grid| grid.columns()).max().unwrap_or(1);
+    let results = (0..rows * columns)
+        .map(|i| {
+            let (row, column) = (i / columns, i % columns);
             // An item in error is given as its error, and a result in
             // error is kept in its item
             let item = values.iter().map(|value| match value {
-                Ok(Value::Array(items)) => items.get(at).cloned().map_or_else(
+                Ok(Value::Array(grid)) => at(grid, row, column).cloned().map_or_else(
                     || {
                         Err(EvalError::new(format!(
-                            "#N/A: {name}'s arrays of {} and {length} items pair up only as far as the shorter",
-                            items.len()
+                            "#N/A: {name}'s arrays pair up only as far as the smaller (row {}, column {} is past one of them)",
+                            row + 1,
+                            column + 1
                         )))
                     },
                     one,
@@ -126,7 +148,7 @@ pub(super) fn each_item(
             kept(with_given(args, item.collect(), ctx, &call).and_then(|result| finite(name, result)))
         })
         .collect::<Vec<_>>();
-    Ok(Value::Array(results.into()).shaped_like_first(&values))
+    Ok(Value::Array(Grid::new(results, columns)))
 }
 
 /// `call` with each argument of `args` given as what it gave in `values`
@@ -355,7 +377,7 @@ mod tests {
         // MOD(1, 1), MOD(2, 2), then #N/A
         assert_eq!(
             h::error_in("MOD({1;2;3}, {1;2})", &ctx),
-            "Eval error: #N/A: MOD's arrays of 2 and 3 items pair up only as far as the shorter (item 3 of 3)"
+            "Eval error: #N/A: MOD's arrays pair up only as far as the smaller (row 3, column 1 is past one of them) (item 3 of 3)"
         );
         h::is_exactly("SUM(IFNA(MOD({1;2;3}, {1;2}), 7))", 7.0);
         assert_eq!(

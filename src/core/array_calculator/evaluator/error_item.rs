@@ -10,11 +10,18 @@
 //! and the operators keep an item's error in its item, and only what reads an
 //! error as an answer, or picks an item without reading it, evaluates its
 //! argument [`holding`] errors: the IS functions, `IFERROR`, `IFNA`, `TYPE`,
-//! `COUNT`, `COUNTA`, `IF`'s results, `INDEX`, `ROWS` and `COLUMNS`. Every
-//! other reader meets the first item in error as the formula's error
-//! ([`met`], called by `evaluate`), naming the item: `SUM` of an array
-//! holding one is that error, as in Excel, and never skips it as it skips
-//! text.
+//! `COUNT`, `COUNTA`, `IF`'s results, `INDEX`, `ROWS` and `COLUMNS`, and
+//! what hands a value on (`CHOOSE`, `LET`, a `LAMBDA`'s call, `IFS` and
+//! `SWITCH`). Every other reader meets the first item in error as the
+//! formula's error ([`met`], called by `evaluate`), naming the item: `SUM`
+//! of an array holding one is that error, as in Excel, and never skips it
+//! as it skips text.
+//!
+//! Where that reader is an aggregate, the error is Excel's answer too, and
+//! `IFERROR(SUM(SQRT({4;-1})), 0)` is 0 in both. Any other reader may answer
+//! in Excel where Forge meets the error (`TRANSPOSE`, a lookup's array), so
+//! its error is [`unread`]: IFERROR, IFNA, the IS functions and TYPE refuse
+//! it rather than answer for a value Excel would have given.
 
 use super::{evaluate, EvalContext, EvalError, Expr, Value};
 
@@ -26,17 +33,70 @@ pub(super) fn holding(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError
     evaluate(expr, ctx).and_then(one)
 }
 
+/// What reads the value `evaluate` gives: no function (a cell's formula)
+pub(super) const NO_READER: u8 = 0;
+/// An aggregate, or IF's and NOT's condition: in Excel its answer is the
+/// error of any item it reads
+pub(super) const AGGREGATE: u8 = 1;
+/// Any other function
+const OTHER: u8 = 2;
+
+/// What kind of reader function `name` (upper case) is
+pub(super) fn reader(name: &str) -> u8 {
+    if matches!(
+        name,
+        "SUM"
+            | "AVERAGE"
+            | "AVG"
+            | "MAX"
+            | "MIN"
+            | "PRODUCT"
+            | "SUMPRODUCT"
+            | "MEDIAN"
+            | "STDEV"
+            | "STDEV.S"
+            | "STDEV.P"
+            | "VAR"
+            | "VAR.S"
+            | "VAR.P"
+            | "AND"
+            | "OR"
+            | "XOR"
+            | "NPV"
+    ) {
+        AGGREGATE
+    } else {
+        OTHER
+    }
+}
+
+/// What an item's error met by a reader that is no aggregate says: such a
+/// reader may answer in Excel, so the error is not read as an answer
+const UNREAD: &str = "met inside a function that does not hand an item's error on yet, so it is not read as an answer";
+
+/// Whether `e` is an item's error met by a reader that may answer in Excel
+/// ([`reader`]): what reads an error as an answer refuses it
+pub(super) fn unread(e: &EvalError) -> bool {
+    e.message.contains(UNREAD)
+}
+
 /// `value`, unless it holds an error: an item's error is the formula's,
-/// naming the item (`SQRT of negative number (item 2 of 2)`)
-pub(super) fn met(value: Value) -> Result<Value, EvalError> {
+/// naming the item (`SQRT of negative number (item 2 of 2)`), and marked
+/// [`unread`] when `reader` is neither a cell nor an aggregate
+pub(super) fn met(value: Value, reader: u8) -> Result<Value, EvalError> {
     if let Value::Array(grid) = &value {
         if let Some((at, Value::Error(e))) = grid
             .iter()
             .enumerate()
             .find(|(_, item)| matches!(item, Value::Error(_)))
         {
+            let unread = if reader == OTHER && !unread(e) {
+                format!("; {UNREAD}")
+            } else {
+                String::new()
+            };
             return Err(EvalError::new(format!(
-                "{} (item {} of {})",
+                "{} (item {} of {}{unread})",
                 e.message,
                 at + 1,
                 grid.len()
@@ -63,15 +123,36 @@ pub(super) fn kept(result: Result<Value, EvalError>) -> Value {
 mod tests {
     use super::super::tests as h;
     use super::super::{EvalContext, EvalError, Value};
-    use super::{kept, met, one};
+    use super::{kept, met, one, reader, unread, NO_READER};
 
     /// The four forms of a value an item's error can take, read back
     #[test]
     fn an_item_in_error_is_met_as_its_error_naming_the_item() {
         let error = EvalError::new("#NUM!: x");
         let held = Value::Array(vec![Value::Number(2.0), Value::Error(error.clone())].into());
-        assert_eq!(met(held).unwrap_err().message, "#NUM!: x (item 2 of 2)");
-        assert_eq!(met(Value::Error(error.clone())), Err(error.clone()));
+        assert_eq!(
+            met(held.clone(), NO_READER).unwrap_err().message,
+            "#NUM!: x (item 2 of 2)"
+        );
+        assert_eq!(
+            met(held.clone(), reader("SUM")).unwrap_err().message,
+            "#NUM!: x (item 2 of 2)"
+        );
+        let unread_error = met(held, reader("SORT")).unwrap_err();
+        assert!(unread(&unread_error), "{unread_error:?}");
+        // said once, however deep
+        let again = Value::Array(vec![Value::Error(unread_error.clone())].into());
+        assert_eq!(
+            met(again, reader("SORT")),
+            Err(EvalError::new(format!(
+                "{} (item 1 of 1)",
+                unread_error.message
+            )))
+        );
+        assert_eq!(
+            met(Value::Error(error.clone()), NO_READER),
+            Err(error.clone())
+        );
         assert_eq!(one(Value::Number(1.0)), Ok(Value::Number(1.0)));
         assert_eq!(kept(Err(error.clone())), Value::Error(error.clone()));
         assert_eq!(Value::Error(error.clone()), Value::Error(error));
@@ -83,6 +164,49 @@ mod tests {
         let ctx = EvalContext::new();
         assert!(h::error_in("SUM(SQRT({4;-1}))", &ctx).contains("(item 2 of 2)"));
         assert!(!ctx.holding.get());
+    }
+
+    /// The review's cases (a fresh agent reading the diff), each figure by
+    /// hand from Excel's rules: arrays pair up by row and column, a row or a
+    /// column of one repeated; what hands a value on (CHOOSE, LET, a LAMBDA's
+    /// call, IFS, SWITCH) hands its items' errors on; IFERROR of an
+    /// aggregate's error is the fallback, as in Excel
+    #[test]
+    fn arrays_pair_by_row_and_column_and_errors_are_handed_on() {
+        for (formula, expected) in [
+            // MOD of 7, 8, 9 by 2 and 3: 1, 1; 0, 2; 1, 0
+            ("SUM(IFERROR(MOD({7;8;9}, {2,3}), 0))", 5.0),
+            // 1/3 and 2/3 to 0 places, 1 and 4/3 to 1 place: 0 + 1 + 1 + 1.3
+            ("SUM(IFERROR(ROUND(SEQUENCE(2, 2) / 3, {0;1}), 0))", 3.3),
+            // {2;#NUM!;3} against {10,20}: 2, 2; 10, 20; 3, 3
+            ("SUM(IFERROR(SQRT({4;-1;9}), {10,20}))", 40.0),
+            // {2;#NUM!} handed on, then {2;0}
+            ("SUM(IFERROR(CHOOSE(1, SQRT({4;-1})), 0))", 2.0),
+            ("SUM(IFERROR(LET(x, {4;-1}, SQRT(x)), 0))", 2.0),
+            ("SUMPRODUCT(--ISNUMBER(LET(x, {4;-1}, SQRT(x))))", 1.0),
+            ("SUM(IFERROR(LAMBDA(x, SQRT(x))({4;-1}), 0))", 2.0),
+            ("SUM(IFERROR(IFS(FALSE, 0, TRUE, SQRT({4;-1})), 0))", 2.0),
+            ("SUM(IFERROR(SWITCH(1, 1, SQRT({4;-1}), 0), 0))", 2.0),
+            ("SUM(IFERROR(SWITCH(2, 1, 0, SQRT({4;-1})), 0))", 2.0),
+            // SUM of {2;#NUM!} is #NUM!, which IFERROR makes 0
+            ("IFERROR(SUM(SQRT({4;-1})), 0)", 0.0),
+            ("IFERROR(SUM(CHOOSE(1, SQRT({4;-1}))), 0)", 0.0),
+        ] {
+            assert!(h::near(h::number(formula), expected), "{formula}");
+        }
+        // SORT meets the error, where Excel hands {2;#NUM!} on: what reads an
+        // error as an answer refuses it rather than answer for the whole
+        let ctx = EvalContext::new();
+        for formula in [
+            "SUM(IFERROR(SORT(SQRT({4;-1})), 0))",
+            "ISERROR(SORT(SQRT({4;-1})))",
+            "TYPE(SORT(SQRT({4;-1})))",
+        ] {
+            assert!(
+                h::error_in(formula, &ctx).contains("not read as an answer"),
+                "{formula}"
+            );
+        }
     }
 
     /// Blind cases (ADR-090): written by a fresh agent on Sonnet 5.5 from

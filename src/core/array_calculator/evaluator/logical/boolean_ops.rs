@@ -105,7 +105,8 @@ pub fn eval_not(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
             .shaped_like(items));
         }
     }
-    let val = super::super::error_item::met(val)?;
+    // NOT of an error is that error, in Excel too
+    let val = super::super::error_item::met(val, super::super::error_item::AGGREGATE)?;
     Ok(Value::Boolean(!super::conditionals::condition(name, &val)?))
 }
 
