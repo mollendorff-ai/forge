@@ -668,11 +668,7 @@
           },
           "description": "Input variables with low/high ranges"
         },
-        "steps": {
-          "type": "integer",
-          "minimum": 2,
-          "default": 2
-        }
+        "steps": {"type": "integer", "const": 2, "default": 2, "description": "A tornado calculates each input at its low and its high, so steps is always 2"}
       },
       "required": [
         "output",

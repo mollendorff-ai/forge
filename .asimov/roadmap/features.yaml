@@ -148,12 +148,6 @@ backlog:
     acceptance: "On the choice above, safe's share is the same written first or second (0 if a tie is shared out as best or tied only where strictly best, 0.25 if split) and the report says how a tie is counted; validation/sweep/simulate.py's held case agrees"
     model: "Opus 5.5, medium: a rule of an ADR, and its five surfaces"
 
-  - id: F-SCHEMA-TORNADO-STEPS
-    title: "The JSON schemas accept only steps: 2 in a tornado, as Forge does"
-    why: "Filed 2026-12-13 by the engine lane (E-UNUSED-ANALYSIS-KEYS): forge tornado now refuses steps other than 2, since a tornado calculates each input at its low and its high and steps was never read. schema/forge-v5.*.schema.json's Tornado.steps (integer, minimum 2, default 2), and its copies in editors/vscode/schemas/, still accept 3 or 100000000, so an editor finds no fault in a file that forge refuses"
-    how: "Tornado.steps becomes const 2 (or enum [2]) with a description saying why, in each schema and its editors copy; or the key leaves the format through an ADR, with upgrade dropping it"
-    acceptance: "A tornado with steps: 3 fails the schema; the extension's schema copies match"
-    model: "Sonnet 5.5, low: one property in each schema"
   - id: F-STUDIO-CALCULATE-WARNINGS
     title: "Forge Studio shows calculate's warnings, as it shows its unit warnings"
     why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). forge calculate's result has a warnings list: each name under IFERROR, IFNA, TYPE or an IS function that names nothing in the model (=IFERROR(nothing_here, 0) is 0, as in Excel, and the warning names nothing_here). studio/app.js (line 194) lists unit_warnings only, so a Studio user's typo under IFERROR is still a silent fallback"
@@ -175,6 +169,13 @@ backlog:
     model: "Opus 5.5, high, if taken up: ADR-054 and the parser"
 
 done:
+  - id: F-SCHEMA-TORNADO-STEPS
+    title: "The JSON schemas accept only steps: 2 in a tornado, as Forge does"
+    why: "Filed 2026-12-13 by the engine lane (E-UNUSED-ANALYSIS-KEYS): forge tornado now refuses steps other than 2, since a tornado calculates each input at its low and its high and steps was never read. schema/forge-v5.*.schema.json's Tornado.steps (integer, minimum 2, default 2), and its copies in editors/vscode/schemas/, still accept 3 or 100000000, so an editor finds no fault in a file that forge refuses"
+    how: "Tornado.steps becomes const 2 (or enum [2]) with a description saying why, in each schema and its editors copy; or the key leaves the format through an ADR, with upgrade dropping it"
+    acceptance: "A tornado with steps: 3 fails the schema; the extension's schema copies match"
+    model: "Sonnet 5.5, low: one property in each schema"
+    built: "2026-12-15. Tornado.steps is const 2 (default 2, with a description saying why) in every schema from 5.0.0 and its copy in editors/vscode/schemas/; the_schema_takes_only_two_steps_in_a_tornado holds 2 accepted, 3 and 100000000 refused."
   - id: F-HELP-5-7-EMPTY-TEXT-CELL
     title: "forge --help and forge schema say 5.7.0 lets a column of text hold an empty cell"
     why: "Filed 2026-12-13 by the engine lane (E-IMPORTED-BLANK-TEXT-CELL): model format 5.7.0 now also takes null in a column of text, an empty cell (ADR-059's addendum of 2026-12-13), and forge import writes 5.7.0 for one. The list of formats in src/cli/args.rs (v5.7.0 - v5.6.0 plus decision: ...) and the description of v5.7.0 in src/cli/commands/schema.rs ('needed only for a model with a decision') do not say so; the parser's message for an unsupported version and schema/README.md already do"
