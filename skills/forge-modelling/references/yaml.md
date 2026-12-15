@@ -225,7 +225,9 @@ A test, survey or pilot that can be wrong is a chance node of the tree: its resu
 
 The test is worth the value of its branch with the test's `cost:` set to 0, less the best branch without the test: the most worth paying for it. It is not what knowing for certain is worth: that, the same tree with a test that is never wrong (`a` and `b` of 1), or a `decision:`'s value of information, is the most any test could be worth, and a test that can be wrong is worth less.
 
-Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it (that gives what testing gains at its price, a second figure), and the cost is then set against it. The value of a test that is never wrong is a ceiling for any test: say it after, if at all, never as the answer.
+Asked what a test is worth at most, answer with that difference, the first figure of the answer: it is already the most worth paying, so its cost is not taken off it (that gives what testing gains at its price, a second figure), and the cost is then set against it. The value of a test that is never wrong is a ceiling for any test: say it after, if at all, never as the answer. Do not work out the tree of a test that is never wrong unless the user asks for it: the question is about this test.
+
+The answer's first line has this shape, with the figures of the tree: "The test is worth at most 600,000: 1,100,000 with it free, less 500,000 without it. It costs 200,000, so testing gains 400,000." Never begin it with the value of knowing for certain.
 
 ## Which option
 

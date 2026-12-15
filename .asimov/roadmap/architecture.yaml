@@ -29,21 +29,6 @@ backlog:
     why: "Filed 2026-12-12 by the engine lane (Lookup workstream): E-LOOKUP-EQUIVALENT-MUTANTS rewrote the three comparisons of match_fn.rs whose mutants were equivalent, so .cargo/mutants.toml's exclude_re is empty and the no_skipping.rs budget is 0. The page's account of that list (two entries, the third not listed) is out of date"
     acceptance: "07-TESTING-ARCHITECTURE.md says the list is empty and why, and the no-skipping counts it names are current; architecture_docs.rs passes"
     model: "Haiku 5.5, low: a paragraph"
-  - id: A-ADR-054-TEXT-ORDER
-    title: "ADR-054's line on ordering text follows the engine: Forge orders text as Excel does"
-    kind: "A page that no longer says what Forge does"
-    why: "Filed 2026-12-13 by the engine lane (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER and E-LOGICAL-ABOVE-NUMBERS, built). ADR-054, decision 5, 'Ordering text is not written live', says that Excel puts any text above every number and orders text by its letters, and that 'Forge stops with an error'. Forge now orders as Excel does: every number, then every text (by its letters, without case), then FALSE, then TRUE; a date written as text is still its day number. forge export still writes such a formula as a value (src/excel/workbook_refs/dates/rewrite.rs) until the engine lane removes that warning"
-    how: "An addendum to ADR-054 (or a change of decision 5's line) saying what Forge does now, and whether export writes ordered text live"
-    acceptance: "ADR-054 says what operators.rs does (excel_kind_order); architecture_docs.rs passes"
-    model: "Sonnet 5.5, low: one paragraph of a page"
-    progress: "2026-12-13, by the engine lane: forge export now writes ordered text live, except a mixed column that holds a date as text and text made in the formula (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER, built), so decision 5's line 'Ordering text is not written live' is now true only of those two"
-
-  - id: A-REAL-OPTIONS-REFUSED-KEYS
-    title: "Page 13 and ADR-020 follow E-UNUSED-ANALYSIS-KEYS and E-REAL-OPTIONS-NONSENSE-VALUED"
-    why: "Filed 2026-12-13 by the engine lane. A tornado's steps other than 2 and real options' monte_carlo_iterations are now refused, saying why, where they were checked and not used: docs/architecture/13-LIMITS.md's row for forge real-options ('monte_carlo_iterations is checked but not used') and its gap row describe the old state (16-RISKS.md's row was moved to Closed in the same change, at the coordinator's word). A real option now refuses a missing input its kind needs, a negative amount or wait, an expansion_factor below 1, a contraction_factor outside 0 to 1 and two options of one name; and the binomial tree is centred on the forward where Cox-Ross-Rubinstein's probability would leave 0 to 1 (E-REAL-OPTIONS-TREE-PROBABILITY). These change what a real_options: section accepts: ADR-020 says nothing of them"
-    how: "An addendum to ADR-020 recording the refusals and the tree; page 13's rows rewritten"
-    acceptance: "No page says either key is accepted and unused; ADR-020's addendum names the checks and the tree"
-    model: "Sonnet 5.5, low: three pages"
   - id: A-CALCULATE-WARNINGS-FIELD
     title: "docs/EMBEDDING.md names calculate's new warnings field"
     why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). The result of calculate has a warnings list, beside unit_warnings, when a name under IFERROR, IFNA, TYPE or an IS function names nothing in the model; it is left out of the JSON when empty. docs/EMBEDDING.md, line 71, lists the result's fields: tables, unit_warnings, file_updated and dry_run"
@@ -71,6 +56,22 @@ backlog:
     model: "Sonnet 5.5, low: a paragraph from the ADR"
 
 done:
+  - id: A-REAL-OPTIONS-REFUSED-KEYS
+    title: "Page 13 and ADR-020 follow E-UNUSED-ANALYSIS-KEYS and E-REAL-OPTIONS-NONSENSE-VALUED"
+    why: "Filed 2026-12-13 by the engine lane. A tornado's steps other than 2 and real options' monte_carlo_iterations are now refused, saying why, where they were checked and not used: docs/architecture/13-LIMITS.md's row for forge real-options ('monte_carlo_iterations is checked but not used') and its gap row describe the old state (16-RISKS.md's row was moved to Closed in the same change, at the coordinator's word). A real option now refuses a missing input its kind needs, a negative amount or wait, an expansion_factor below 1, a contraction_factor outside 0 to 1 and two options of one name; and the binomial tree is centred on the forward where Cox-Ross-Rubinstein's probability would leave 0 to 1 (E-REAL-OPTIONS-TREE-PROBABILITY). These change what a real_options: section accepts: ADR-020 says nothing of them"
+    how: "An addendum to ADR-020 recording the refusals and the tree; page 13's rows rewritten"
+    acceptance: "No page says either key is accepted and unused; ADR-020's addendum names the checks and the tree"
+    model: "Sonnet 5.5, low: three pages"
+    built: "2026-12-14: an addendum to ADR-020 (index row too) naming the refusals (monte_carlo_iterations, the missing and impossible inputs, two options of one name) and the tree centred on the forward; page 13: both rows say refused, and the gap row is gone (page 16 had moved its row to Closed)"
+  - id: A-ADR-054-TEXT-ORDER
+    title: "ADR-054's line on ordering text follows the engine: Forge orders text as Excel does"
+    kind: "A page that no longer says what Forge does"
+    why: "Filed 2026-12-13 by the engine lane (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER and E-LOGICAL-ABOVE-NUMBERS, built). ADR-054, decision 5, 'Ordering text is not written live', says that Excel puts any text above every number and orders text by its letters, and that 'Forge stops with an error'. Forge now orders as Excel does: every number, then every text (by its letters, without case), then FALSE, then TRUE; a date written as text is still its day number. forge export still writes such a formula as a value (src/excel/workbook_refs/dates/rewrite.rs) until the engine lane removes that warning"
+    how: "An addendum to ADR-054 (or a change of decision 5's line) saying what Forge does now, and whether export writes ordered text live"
+    acceptance: "ADR-054 says what operators.rs does (excel_kind_order); architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: one paragraph of a page"
+    progress: "2026-12-13, by the engine lane: forge export now writes ordered text live, except a mixed column that holds a date as text and text made in the formula (E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER, built), so decision 5's line 'Ordering text is not written live' is now true only of those two"
+    built: "2026-12-14: an addendum to ADR-054 (index row too): Forge orders every number, then text, then FALSE and TRUE (excel_kind_order), and the export writes ordered text live where it is plain ASCII, as values with a warning for a date as text, text the formula makes and letters beyond ASCII; decision 5 kept"
   - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
     title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
     kind: "A message"

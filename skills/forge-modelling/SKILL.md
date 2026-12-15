@@ -168,6 +168,8 @@ Write each of the model's results in the answer as a link to it, not typed: `[?]
 
 A link names a model's result, at plan or in a scenario. It cannot name yet what another command works out: a simulation's mean, chance or percentile, a break-even, a `--seek`, a decision tree's value. Type those, each with the command that gave it ("makes money in 34.76% of 5,000 years, `forge simulate bagel_simulate.yaml`"), so that whoever reads the answer can run it again.
 
+This holds for every figure of the answer, an aside included ("you need about 288 grooms a month to break even"): one with no command that printed it is run first, a break-even with `forge break-even`, never from your own sum, even where the question did not ask for it.
+
 ## Gotchas
 
 - **A bare formula in a group of scalars is refused**: `'plan.revenue' is a formula in a group of scalars; write it as revenue: {formula: "=..."}`. A formula in a table is the bare string. Do not swap the two forms.

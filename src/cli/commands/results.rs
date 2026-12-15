@@ -336,6 +336,10 @@ pub struct AuditResult {
     /// The file pins none of its results with a top-level `expect:` (ADR-074)
     #[serde(default)]
     pub no_expect: bool,
+    /// The file's model format is earlier than 5.6.0, which adds `expect:`:
+    /// a top-level `expect:` there is a group named expect (ADR-074)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expect_needs_upgrade: bool,
 }
 
 /// One name a formula reads, with what it reads in turn

@@ -16,9 +16,9 @@
 
 use mollendorff_forge::cli::{
     audit_core, bayesian_core, bootstrap_core, calculate_core, calculate_plan_core, compare_core,
-    decision_tree_vary_core, examples_core, functions_core, game_core, goal_seek_core,
-    insights_core, probability_seek_core, real_options_core, scenarios_core, schema_core,
-    sensitivity_core, simulate_core, templates_core, tornado_core, validate_core_with,
+    decision_tree_vary_core, elasticity_core, examples_core, functions_core, game_core,
+    goal_seek_core, insights_core, probability_seek_core, real_options_core, scenarios_core,
+    schema_core, sensitivity_core, simulate_core, templates_core, tornado_core, validate_core_with,
     variance_core, SeekGoal, SimulateOptions,
 };
 use mollendorff_forge::cli::{
@@ -39,7 +39,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 /// The tools, by the names of the MCP tools without `forge_`, but for two that
 /// are not MCP tools: `probability_seek` (the seek of `forge_simulate`) and
 /// `report` (`report_core`, which Studio shows).
-pub const TOOLS: [&str; 26] = [
+pub const TOOLS: [&str; 27] = [
     "validate",
     "edit",
     "calculate",
@@ -50,6 +50,7 @@ pub const TOOLS: [&str; 26] = [
     "break_even",
     "sensitivity",
     "tornado",
+    "elasticity",
     "simulate",
     "probability_seek",
     "variance",
@@ -243,6 +244,10 @@ fn run_on_files(tool: &str, main: &Path, args: &Map<String, Value>) -> Result<Va
         ),
         "tornado" => to_value(
             tornado_core(main, opt_str(args, "output_var")?, opt_bool(args, "plan")?)
+                .map_err(fail)?,
+        ),
+        "elasticity" => to_value(
+            elasticity_core(main, str_arg(args, "output_var")?, opt_bool(args, "plan")?)
                 .map_err(fail)?,
         ),
         _ => run_analysis(tool, main, args),
@@ -771,6 +776,28 @@ mod tests {
                 (actual - expected).abs() <= tolerance,
                 "{actual} is not {expected} (within {tolerance})"
             );
+        }
+
+        /// The linear spec of the R comparison (`elasticity_rankings`): profit
+        /// = 1000 price + 100 volume - `fixed_cost` at 100, 1000 and 50000 is
+        /// 150000, so the elasticities are 100000/150000, 100000/150000 and
+        /// -50000/150000 by hand (coefficient * value / profit)
+        #[test]
+        fn elasticity_ranks_the_inputs_in_the_browser() {
+            let model = "_forge_version: \"5.4.0\"\nprice: {value: 100}\nvolume: {value: 1000}\nfixed_cost: {value: 50000}\nprofit: {formula: \"=1000 * price + 100 * volume - fixed_cost\"}\n";
+            let answer = run(
+                "elasticity",
+                &serde_json::json!({"files": {"model.yaml": model}, "output_var": "profit"}),
+            )
+            .unwrap();
+            assert_eq!(answer["output"], "profit");
+            for (row, want) in [(0, 2.0 / 3.0), (1, 2.0 / 3.0), (2, -1.0 / 3.0)] {
+                close(
+                    number(&answer, &format!("/rows/{row}/elasticity")),
+                    want,
+                    1e-9,
+                );
+            }
         }
 
         /// What `expect:` states is checked as the command checks it, and
