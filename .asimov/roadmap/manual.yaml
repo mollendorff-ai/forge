@@ -81,6 +81,7 @@ backlog:
     how: "The skill's last step, before the answer is given: each figure in it names the command that printed it (line 169 asks this of a simulation's figures; it holds for all), and a figure with none is run first, an aside included, a break-even with forge break-even. Then I3 again on a fresh Sonnet 5.5 session, the audit lane's"
     acceptance: "The sentence in SKILL.md, held by skill.rs; a fresh Sonnet 5.5 run of I3 gives every figure of its answer from a command"
     model: "Sonnet 5.5, low: a sentence and a test, then a run"
+    built_so_far: "2026-12-15. SKILL.md, after the paragraph on a link (where each typed figure names its command), says it holds for every figure of the answer, an aside included: one with no command that printed it is run first, a break-even with forge break-even, never from your own sum, even where the question did not ask for it. Held by one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs. Left: I3 again on a fresh Sonnet 5.5 session once a release carries it, the audit lane's (ADR-090); this item closes when its result is recorded"
 
 
 done:

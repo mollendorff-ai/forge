@@ -662,6 +662,7 @@ mod tests {
             "`forge break-even`, never your own arithmetic",
             "`forge calculate model.yaml --plan --scenario chain`",
             "`forge edit --set` refuses an `MC.` input",
+            "an aside included (\"you need about 288 grooms a month to break even\"): one with no command that printed it is run first, a break-even with `forge break-even`, never from your own sum",
         ] {
             assert!(skill.contains(said), "SKILL.md says {said}");
         }
