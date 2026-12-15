@@ -64,6 +64,20 @@ What the audit lane learnt about checking Forge's answers from outside. It holds
 - Subscribe to a pull request's activity once its creation has returned its number, then end the turn rather than polling.
 - A Dependabot bump of a crate that `Cargo.toml` also names in its wasm32-only section leaves that entry behind, which gives two versions of the crate: bump both.
 
+## Working as a swarm
+
+A swarm is a coordinator and the child sessions it starts with `create_session`, each on a workstream of its own (the engine lane's first swarm, 2026-12-10, merged six pull requests this way). The token rules of this page hold for each of them: a child is a session like any other, and the first measured swarm (2026-12-13) ran its five children at 247,000 to 722,000 tokens of context and $6 to $84 each.
+
+- **Name each child** "Forge swarm agent N: <workstream>" when the coordinator starts it (`title` in `create_session`; `set_session_title` renames one that is running), N counting 1, 2, 3 within the swarm, so the maintainer can tell them apart.
+- **A child clears like a lane session**: at about 200,000 tokens of context, never past 300,000. It finishes the item it is on, writes its handoff as its last message, and the coordinator starts a fresh child for what is left. The coordinator clears the same way, and hands off to the maintainer.
+- **A child gets the item's own model and effort, never the default.** The coordinator names them in `create_session` from the item's `model:` line: Sonnet 5.5 at medium effort for a contained item, Opus at high effort only for a wrong answer in the engine or a design choice (swarm 4: Sonnet at medium cost $6 for its items, Opus at high $23 to $84).
+- **A child's brief is short**: the lane, its item ids (it reads each by id), its branch name and what it must not do. Not the roadmap, and not another child's diff. A child takes at most four items, then ends with its report.
+- **At each check the coordinator reads `list_sessions` and `get_session`**: `post_turn_summary`, `context_usage` and `usage.cost_usd` of each child. A child's `send_message` to the coordinator can fail silently, so the coordinator does not wait for one; and it ends a child past 300,000 tokens once the item is done.
+- **The coordinator orders the merges and queues the pull requests** (see Pull requests). The Gnumeric case count in `README.md`, `VALIDATION.md` and `validation/gnumeric/README.md` conflicts at every merge: each pull request sets it from the merged suite.
+- **A blind case can fail in another child's code** (`SUM(UNIQUE({2;"2";2;3}))` did): it stays failing, is recorded in the item that owns the code, and is not taken out.
+- **A child's auto mode refuses what only the maintainer may approve**, even relayed by the coordinator: taking a failing blind case out, or an edit of another lane's file that a check requires (moving a done item's row of `docs/architecture/16-RISKS.md` to Closed). Only the maintainer's own message in that child's session works, so ask him early. For the edit of another lane's file the child leaves the item open and the coordinator makes the edit on the child's branch.
+- **An Excel question goes to the maintainer as a workbook sized for a phone**: openpyxl, one sheet, three columns, and a check row showing that A2 holds "" and not an empty cell.
+
 ## Tools and sources
 
 - Gnumeric (`ssconvert`) and LibreOffice may be missing from a cloud container: `apt-get update`, then `apt-get install -y --no-install-recommends gnumeric` and `apt-get install -y -t noble-backports libreoffice-calc-nogui`, as `validation.yml` does. Ubuntu's own LibreOffice, 24.2, has no `XMATCH`, `XLOOKUP` or `LET`, so the sweep then fails every case of those. Excel answers come from the maintainer's Excel for iPhone, as screenshots. To run one Gnumeric spec, copy it to a folder of its own and run `FORGE_BIN=$PWD/target/debug/forge cargo run -q -p mollendorff-forge-e2e-gnumeric -- --tests <folder>`.
