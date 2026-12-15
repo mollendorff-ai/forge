@@ -12,13 +12,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: E-IMPORTED-DATE-READ-AS-TEXT
-    title: "forge import writes Excel's DATE(...) as text, which N, ISNUMBER and the like read as text: N(DATE(2023,12,31)) is 0 after export and import, 45291 in Excel"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-13 by the engine lane (PR 834, E-DATE-READ-AS-A-NUMBER's N part). ADR-054, decision 8: forge import reads a workbook's DATE(2023,12,31) back as the text \"2023-12-31\" (=A2 > DATE(2026, 6, 1) comes in as =d > \"2026-06-01\"). Text typed in a formula is text to N, as Excel's N page says (N(\"2024-01-15\") is 0, info.rs), so a model whose =N(DATE(2023,12,31)) is 45291 gives 0 once exported and imported. Excel gives 45291: 2023-12-31 is 2 days to 1900-01-01, then 123 years of 365 days and 30 leap days (1904 to 2020) to 2023-01-01, 44927, plus 364, by hand. validation/gnumeric/tests/functions/information_of_an_array.yaml's test_info_n_of_a_date fails at its import step. The same holds for any function that reads typed text otherwise than a date: ISNUMBER, ISTEXT, TYPE of an imported DATE(...)"
-    how: "forge import writes DATE(...) as DATE(...) where the function that reads it tells text from a date (N, ISNUMBER, ISTEXT, TYPE), or as a date value that is not typed text"
-    acceptance: "The end-to-end case this item must pass, word for word: =N(DATE(2023, 12, 31)) = 45291 after forge export and forge import, worked by hand (2 days to 1900-01-01, then 123 years of 365 days and 30 leap days, 1904 to 2020, to 2023-01-01, 44927, plus 364); a Gnumeric spec case of it (it was test_info_n_of_a_date in information_of_an_array.yaml, taken out of PR 834 for this item) and a unit test of the import of =N(DATE(2023,12,31)). E-DATE-TYPE-AND-ISNUMBER (PR 834) meets the same import: ISNUMBER(DATE(2024,1,15)) TRUE and TYPE(DATE(2024,1,15)) 1 after forge export and forge import belong to this item too"
-    model: "Opus 5.5, high: ADR-054's import, read with the export"
   - id: E-NEGATIVE-FRACTION-SERIAL
     title: "A negative serial above -1 is read as day 0: YEAR(-0.5) is 1899 and EDATE(-0.5, 0) 0, where Excel gives #NUM!"
     kind: "A wrong answer given in silence"
@@ -592,6 +585,14 @@ backlog:
     model: "Sonnet 5.5, low"
 
 done:
+  - id: E-IMPORTED-DATE-READ-AS-TEXT
+    title: "forge import writes Excel's DATE(...) as text, which N, ISNUMBER and the like read as text: N(DATE(2023,12,31)) is 0 after export and import, 45291 in Excel"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-13 by the engine lane (PR 834, E-DATE-READ-AS-A-NUMBER's N part). ADR-054, decision 8: forge import reads a workbook's DATE(2023,12,31) back as the text \"2023-12-31\" (=A2 > DATE(2026, 6, 1) comes in as =d > \"2026-06-01\"). Text typed in a formula is text to N, as Excel's N page says (N(\"2024-01-15\") is 0, info.rs), so a model whose =N(DATE(2023,12,31)) is 45291 gives 0 once exported and imported. Excel gives 45291: 2023-12-31 is 2 days to 1900-01-01, then 123 years of 365 days and 30 leap days (1904 to 2020) to 2023-01-01, 44927, plus 364, by hand. validation/gnumeric/tests/functions/information_of_an_array.yaml's test_info_n_of_a_date fails at its import step. The same holds for any function that reads typed text otherwise than a date: ISNUMBER, ISTEXT, TYPE of an imported DATE(...)"
+    how: "forge import writes DATE(...) as DATE(...) where the function that reads it tells text from a date (N, ISNUMBER, ISTEXT, TYPE), or as a date value that is not typed text"
+    acceptance: "The end-to-end case this item must pass, word for word: =N(DATE(2023, 12, 31)) = 45291 after forge export and forge import, worked by hand (2 days to 1900-01-01, then 123 years of 365 days and 30 leap days, 1904 to 2020, to 2023-01-01, 44927, plus 364); a Gnumeric spec case of it (it was test_info_n_of_a_date in information_of_an_array.yaml, taken out of PR 834 for this item) and a unit test of the import of =N(DATE(2023,12,31)). E-DATE-TYPE-AND-ISNUMBER (PR 834) meets the same import: ISNUMBER(DATE(2024,1,15)) TRUE and TYPE(DATE(2024,1,15)) 1 after forge export and forge import belong to this item too"
+    model: "Opus 5.5, high: ADR-054's import, read with the export"
+    built: "2026-12-15: found right on main 13d1f638, so this item adds the tests that hold it. forge import's read_dates (src/excel/workbook_refs/dates/mod.rs) tries the workbook formula with DATE(...) read back as its text first, and keeps that only if Forge would write the very same workbook formula for it; since E-DATE-TYPE-AND-ISNUMBER (23c8c496, #838) put N, ISNUMBER, ISTEXT and TYPE in READ_DATES, Forge's N(\"2023-12-31\") is exported as typed text, which is not the workbook's N(DATE(2023,12,31)), so the call itself comes back. The last change to the export and import of dates before this was that commit; the case was not run against its parent. Held by a_date_read_as_a_number_stays_one_after_export_and_import (src/cli/commands/excel_io/mod.rs: N(DATE(2023, 12, 31)) 45291 by hand, ISNUMBER and TYPE of DATE(2024, 1, 15) 1 and 1, as scalars and as row formulas, after export, import and calculate in-process, and the imported YAML holds the DATE call, not \"2023-12-31\"), and end to end by test_info_n_of_a_date, test_info_isnumber_of_a_date and test_info_type_of_a_date in validation/gnumeric/tests/functions/information_of_an_array.yaml, which passed in Gnumeric 1.12 after export and import (23 of 23 in that file; 2,539 cases in all)"
   - id: E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE
     title: "Every function that reads a date reads a serial below 61 as the day DATE gives it, not a day early"
     kind: "A wrong answer given in silence"
