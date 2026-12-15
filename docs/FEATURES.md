@@ -937,7 +937,7 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 **Key Features:**
 
 - Four option types: Defer, Expand, Contract, Abandon. `switch` and `compound` are refused: they need inputs a real option does not take yet (what the project switches to; each stage's cost and date), so write such a choice as a decision tree
-- Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is not used
+- Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is refused, saying why, as it changes nothing
 - Models volatility and time value explicitly
 - Supports American and European exercise styles
 - Integrates with Monte Carlo uncertainty
@@ -951,6 +951,17 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 | Contract | Scale down if weak | Reduce capacity in downturn | Downside protection |
 | Abandon | Exit and recover salvage | Sell assets if project fails | Loss limitation |
 
+Each kind needs its own inputs, named in the option:
+
+| Option | Inputs it needs |
+|--------|-----------------|
+| Defer | `exercise_cost`, the cost to invest, and `max_deferral`, the years it can wait (0 to invest now) |
+| Expand | `exercise_cost`, the cost to expand, and `expansion_factor`, 1 or more (1.5 when left out) |
+| Contract | `exercise_cost`, what contracting saves, and `contraction_factor`, the share kept, 0 to 1 (0.5 when left out) |
+| Abandon | `salvage_value` |
+
+An input an option needs that is left out, an amount or a wait below 0, a factor outside its bounds and two options of one name are refused, naming the option and the field. The binomial tree is Cox-Ross-Rubinstein's, with `binomial_steps` steps (100 when left out), centred on the forward where its probability would leave 0 to 1. These checks and the refusal of `monte_carlo_iterations` need the release after `10.0.0-rc.50`.
+
 ### Configuration
 
 ```yaml
@@ -960,7 +971,6 @@ real_options:
   name: "Factory Investment"
   method: binomial              # or 'black_scholes', 'monte_carlo'
   binomial_steps: 100           # Granularity for binomial tree
-  seed: 12345                   # For Monte Carlo reproducibility
 
   # Underlying asset (the project without flexibility)
   underlying:
@@ -985,6 +995,11 @@ real_options:
     - type: abandon
       name: "Sell assets if project fails"
       salvage_value: 3000000    # $3M salvage value
+
+    - type: contract
+      name: "Halve capacity if demand is weak"
+      contraction_factor: 0.5   # keep half
+      exercise_cost: 2000000    # $2M saved by contracting
 ```
 
 ### Valuation Methods
@@ -1004,7 +1019,7 @@ real_options:
 **Monte Carlo** (accepted, not a simulation yet):
 
 - Values each option on a binomial tree of 200 steps
-- `monte_carlo_iterations` is not used
+- `monte_carlo_iterations` is refused, as it changes nothing
 
 ### CLI Usage
 
@@ -1038,7 +1053,7 @@ How the project value is worked out:
 - The options overlap (you cannot both wait and expand a factory you have built), so Forge compares them and reports the best one. It never adds them up.
 - Without `traditional_npv` in `real_options`, Forge still values every option but leaves the decision open.
 
-The "exercise when" lines are rules of thumb (for example 10% above the exercise cost), not the optimal exercise boundary from the tree.
+The "exercise when" lines are rules of thumb, not the optimal exercise boundary from the tree. An abandon's is the salvage value itself: an option to sell is exercised only below what the sale brings.
 
 ---
 
