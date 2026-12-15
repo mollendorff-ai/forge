@@ -1170,8 +1170,8 @@ Bootstrap Resampling generates confidence intervals by resampling from historica
 - Resamples historical data with replacement
 - Computes any statistic (mean, median, percentiles, etc.)
 - Generates confidence intervals
-- Requires minimum 30 observations
-- Reproducible with seed parameter
+- Needs at least 2 observations (more make a better interval: the example has 30)
+- Reproducible with the `seed`
 
 ### Configuration
 
@@ -1182,7 +1182,8 @@ bootstrap:
   iterations: 10000             # Number of bootstrap samples
   seed: 12345                   # For reproducibility
   confidence_levels: [0.90, 0.95, 0.99]
-  statistic: mean               # or 'median', 'std', 'percentile'
+  statistic: mean               # or 'median', 'std', 'var', 'min', 'max', 'percentile'
+  method: percentile            # the interval: percentile (default), basic or bca
 
   # Historical data to resample from
   data: [
@@ -1228,67 +1229,58 @@ bootstrap:
     0.06, 0.04, 0.09, 0.02, 0.07,
     0.05, -0.01, 0.10, 0.03, 0.06
   ]
-
-# Use bootstrap mean in forecast
-assumptions:
-  avg_growth: =BOOTSTRAP.Mean()  # References bootstrap result
-
-forecast:
-  year: [1, 2, 3]
-  revenue: "=1000000 * POWER(1 + avg_growth, year)"
 ```
+
+`bootstrap:` is read by `forge bootstrap` alone. A formula cannot read its result: write the figure it gives (the mean, an interval's limit) into an input of the forecast.
 
 ### CLI Usage
 
 ```bash
-# Run bootstrap analysis
-forge bootstrap historical.yaml --output results.yaml
+# Run the analysis, and write the full result
+forge bootstrap historical.yaml -o results.yaml
 
-# Compare different statistics
-forge bootstrap historical.yaml --statistic median --compare
+# Override the iterations, the seed or the confidence levels
+forge bootstrap historical.yaml -n 50000 --seed 7 --confidence 0.80,0.95
 ```
+
+`forge bootstrap --help` lists the options and the YAML keys, `percentile_value:` for `statistic: percentile` included. The statistic is set in the model (`statistic:`), not by a flag.
 
 ### Output Format
 
+`-o results.yaml` writes the keys below (the example's model, seed 42). `distribution:` holds the 10,000 statistics, one per iteration, and is left out here.
+
 ```yaml
-bootstrap_results:
-  statistic: mean
-  iterations: 10000
-  sample_size: 30
-
-  point_estimate: 0.0433        # Sample mean of historical data
-
-  bootstrap_distribution:
-    mean: 0.0435                # Mean of bootstrap means
-    std: 0.0087                 # SE of the statistic
-
-  confidence_intervals:
-    ci_90:
-      lower: 0.0293             # 5th percentile
-      upper: 0.0577             # 95th percentile
-    ci_95:
-      lower: 0.0267
-      upper: 0.0603
-    ci_99:
-      lower: 0.0215
-      upper: 0.0655
-
-  percentiles:
-    p1: 0.0201
-    p5: 0.0293
-    p25: 0.0375
-    p50: 0.0435
-    p75: 0.0495
-    p95: 0.0577
-    p99: 0.0669
+original_estimate: 0.041        # the statistic of the data
+bootstrap_mean: 0.0410501       # mean of the bootstrap statistics
+bootstrap_std_error: 0.007759   # their standard deviation
+bias: 0.0000501                 # bootstrap_mean less original_estimate
+method: percentile
+confidence_intervals:
+- level: 0.9
+  lower: 0.0283333
+  upper: 0.054
+- level: 0.95
+  lower: 0.0256667
+  upper: 0.056
+- level: 0.99
+  lower: 0.0213333
+  upper: 0.061
+iterations: 10000
+statistic: mean
+sample_size: 30
+confidence_levels:
+- 0.9
+- 0.95
+- 0.99
+seed: 42
 ```
 
 **Interpretation:**
 
-- Historical average growth: 4.3% per quarter
-- 95% confidence interval: [2.7%, 6.0%]
+- Historical average growth: 4.1% per quarter
+- 95% confidence interval: [2.6%, 5.6%]
 - No distribution assumptions required
-- Bootstrap SE: 0.87% (precision of the mean estimate)
+- Bootstrap standard error: 0.78% (precision of the mean estimate)
 
 ---
 
