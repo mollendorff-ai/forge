@@ -152,7 +152,7 @@ pub fn stopped(what: &str, panic: Box<dyn std::any::Any + Send>) -> String {
 }
 
 /// What the server tells the agent it serves.
-const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Model every part of the question: an input given as a range or as chances is an MC. distribution for simulate, never its likely value; a rival who answers your move is a game; a choice, then chance, then another choice is a decision tree, and the chance at which the choice changes is decision-tree with vary. Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. Forge does the arithmetic; never calculate a result yourself and type it in. In an answer, write each number as a link to its result, [?](model.yaml#name), and let forge_calculate (markdown) fill it in. 25 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare, elasticity (which input moves the output most per 1%). Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 206 Excel-compatible functions. All tools return structured JSON. A first model: read forge_examples name=reference (a short model for each kind of question, with the command that answers it) and forge_schema summary=true, then start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
+const INSTRUCTIONS: &str = "Use Forge whenever an answer rests on figures or assumptions: which option pays more (calculate, scenarios, compare), a break-even (break-even, goal-seek), the odds a plan works (simulate), a choice made in turn (decision-tree), a rival's reply (game). Model every part of the question: an input given as a range or as chances is an MC. distribution for simulate, never its likely value; a rival who answers your move is a game; a choice, then chance, then another choice is a decision tree, and the chance at which the choice changes is decision-tree with vary. Do not work it out in your head or a one-off script: write the question as a Forge model (YAML) and let these tools calculate it, so the user gets a model they can read, change and run again. If a forge-modelling skill is among your skills, read it before the first tool: it says what a question needs and what an answer ends with. Forge does the arithmetic; never calculate a result yourself and type it in. In an answer, write each number as a link to its result, [?](model.yaml#name), and let forge_calculate (markdown) fill it in. 25 tools. Core: validate, calculate, edit (change a model's text, comments kept), audit, export, import. Analysis: sensitivity, goal-seek, break-even, variance, compare, elasticity (which input moves the output most per 1%). Engines: simulate (Monte Carlo), scenarios, decision-tree, real-options, tornado, bootstrap, bayesian, game (equilibria and tournaments), insights (what is surprising, with the command that shows it). Discovery: schema, functions, templates (blocks edit's insert adds), examples. 206 Excel-compatible functions. All tools return structured JSON. A first model: read forge_examples name=reference (a short model for each kind of question, with the command that answers it) and forge_schema summary=true, then start from forge_examples name=starter; _forge_version is the model format version (5.1.0 in the starter; games need 5.5.0 or later), not the Forge version; in a group of scalars a formula is {formula: \"=...\"}, in a table a column formula is a bare \"=...\".";
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ForgeMcpServer {
@@ -340,6 +340,20 @@ scalars:
             .filter(|name| !list.contains(name.as_str()))
             .collect();
         assert_eq!(missing, Vec::<String>::new());
+    }
+
+    /// F-MCP-POINTS-TO-SKILL: the instructions are what an agent reads before
+    /// any tool, so they send it to the skill where it has one
+    #[test]
+    fn the_instructions_point_to_the_forge_modelling_skill() {
+        let text = ForgeMcpServer::new().get_info().instructions;
+        let text = text.unwrap_or_default();
+        assert!(
+            text.contains(
+                "If a forge-modelling skill is among your skills, read it before the first tool"
+            ),
+            "{text}"
+        );
     }
 
     #[test]
