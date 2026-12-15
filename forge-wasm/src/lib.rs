@@ -779,7 +779,7 @@ mod tests {
         }
 
         /// The linear spec of the R comparison (`elasticity_rankings`): profit
-        /// = 1000 price + 100 volume - fixed_cost at 100, 1000 and 50000 is
+        /// = 1000 price + 100 volume - `fixed_cost` at 100, 1000 and 50000 is
         /// 150000, so the elasticities are 100000/150000, 100000/150000 and
         /// -50000/150000 by hand (coefficient * value / profit)
         #[test]
