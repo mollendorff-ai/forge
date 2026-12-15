@@ -867,7 +867,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         name: "ACCRINT",
         category: Category::Financial,
         description: "Accrued interest",
-        syntax: "=ACCRINT(issue, first, settle, rate, par, freq)",
+        syntax: "=ACCRINT(issue, first, settle, rate, par, freq, [basis], [calc_method])",
         scalar: true,
     },
     FunctionDef {

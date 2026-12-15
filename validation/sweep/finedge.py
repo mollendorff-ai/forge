@@ -495,8 +495,6 @@ CASES += [
 
 # A difference already filed, by its roadmap item (lane: id)
 HELD = {
-    **{c: "features: F-ACCRINT-CALC-METHOD" for c in
-       ("accrint_page_true", "accrint_page_false", "accrint_false_after_first", "accrint_true_after_first")},
     "accrint_par_omitted": "engine: E-EMPTY-ARGUMENTS",
 }
 # Engines that are no judge of a case: {id: {engine: reason}}

@@ -87,8 +87,8 @@ pub(super) fn eval_accrint(
     args: &[Expr],
     ctx: &EvalContext,
 ) -> Result<Value, EvalError> {
-    // ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis])
-    require_args_range(name, args, 6, 7)?;
+    // ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])
+    require_args_range(name, args, 6, 8)?;
     let issue = date_arg(&args[0], ctx, "ACCRINT issue")?;
     let first_interest = date_arg(&args[1], ctx, "ACCRINT first interest")?;
     let settlement = date_arg(&args[2], ctx, "ACCRINT settlement")?;
@@ -96,6 +96,9 @@ pub(super) fn eval_accrint(
     let par = number_or(&args[4], ctx, 0.0)?;
     let frequency = number_or(&args[5], ctx, 0.0)?.trunc();
     let basis = basis_arg(args, 6, ctx, name)?;
+    // calc_method TRUE (or omitted) accrues from issue; FALSE accrues from
+    // first_interest once settlement is past it
+    let from_issue = optional_number(args, 7, ctx, 1.0)? != 0.0;
     if issue >= settlement {
         return Err(EvalError::new(
             "#NUM!: ACCRINT issue date must be before settlement",
@@ -112,8 +115,13 @@ pub(super) fn eval_accrint(
         4.0 => 4,
         _ => return Err(EvalError::new("#NUM!: ACCRINT frequency must be 1, 2 or 4")),
     };
+    let accrual_start = if from_issue || settlement <= first_interest {
+        issue
+    } else {
+        first_interest
+    };
     Ok(Value::Number(day_count::accrued_interest(
-        issue,
+        accrual_start,
         first_interest,
         settlement,
         rate,
@@ -182,6 +190,28 @@ mod tests {
         // Issue=0, FirstInterest=365, Settlement=180, Rate=0.06, Par=1000, Frequency=1
         let result = eval("ACCRINT(0, 365, 180, 0.06, 1000, 1)", &ctx).unwrap();
         assert!(matches!(result, Value::Number(n) if n > 0.0));
+    }
+
+    /// `calc_method`, Excel's ACCRINT page (the first two) and a hand
+    /// derivation: 1000 * 0.1 / 2 * (1 + 5/180) = 51.3888888889
+    #[test]
+    fn test_accrint_calc_method() {
+        assert_close(
+            "ACCRINT(DATE(2008,4,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, TRUE)",
+            7.222_222_222,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, FALSE)",
+            15.555_555_56,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, FALSE)",
+            51.388_888_888_9,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, TRUE)",
+            101.388_888_888_9,
+        );
     }
 
     #[test]

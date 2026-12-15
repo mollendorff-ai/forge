@@ -106,7 +106,7 @@
 | `CUMIPMT` | Interest paid between two periods of a loan | `=CUMIPMT(rate, nper, pv, start_period, end_period, type)` |
 | `CUMPRINC` | Principal paid between two periods of a loan | `=CUMPRINC(rate, nper, pv, start_period, end_period, type)` |
 | `VDB` | Declining-balance depreciation between two periods, switching to straight line | `=VDB(cost, salvage, life, start_period, end_period, factor, no_switch)` |
-| `ACCRINT` | Accrued interest | `=ACCRINT(issue, first, settle, rate, par, freq)` |
+| `ACCRINT` | Accrued interest | `=ACCRINT(issue, first, settle, rate, par, freq, [basis], [calc_method])` |
 | `EFFECT` | Effective annual rate | `=EFFECT(nominal_rate, npery)` |
 | `NOMINAL` | Nominal annual rate | `=NOMINAL(effect_rate, npery)` |
 | `PRICEDISC` | Price of discounted security | `=PRICEDISC(settle, mature, discount, redemption)` |
