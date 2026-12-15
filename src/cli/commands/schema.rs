@@ -401,6 +401,30 @@ mod tests {
     }
 
     #[test]
+    fn the_payoffs_description_ends_with_the_rule_for_three_players() {
+        let (result, printed) =
+            capture(|c| crate::cli::run_from(["forge", "schema", "--summary", "games"], c));
+        assert_eq!(result, 0);
+        assert!(
+            printed
+                .out
+                .contains("with three or more players it must use the count form"),
+            "{}",
+            printed.out
+        );
+        for text in [
+            include_str!("../../../schema/forge-v5.5.0.schema.json"),
+            include_str!("../../../schema/forge-v5.6.0.schema.json"),
+            include_str!("../../../schema/forge-v5.7.0.schema.json"),
+        ] {
+            assert!(
+                text.contains("it must use the count form, and the table form there is refused\""),
+                "the payoffs description is cut"
+            );
+        }
+    }
+
+    #[test]
     fn the_list_and_the_summary_are_refused_together() {
         let (code, printed) =
             capture(|c| crate::cli::run_from(["forge", "schema", "--list", "--summary"], c));
