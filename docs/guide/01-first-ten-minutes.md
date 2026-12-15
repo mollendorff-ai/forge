@@ -103,7 +103,7 @@ $ forge audit examples/bagel/bagel.yaml year.profit
          └─ assumptions.price_per_dozen (Scalar) = 17
    ⚠️ The value in the file is 786.320362: run forge calculate to update it
    ⚠️ Inputs with no source: assumptions.annual_discount_rate, assumptions.bagels_per_kg_flour, assumptions.card_fee_rate, assumptions.monthly_growth, assumptions.open_days_per_month, assumptions.opening_dozens_per_day, assumptions.oven_and_fit_out, assumptions.price_per_dozen, assumptions.rent_per_month, assumptions.sesame_grams_per_bagel, assumptions.staff_hours_per_day (11 of 11)
-   ⚠️ No expect: in this file; forge validate cannot say the results are the ones you meant
+   ⚠️ No expect: in this file; expect: needs model format 5.6.0 (forge upgrade --to 5.6.0)
 ```
 
 The year's profit is the sum of the months' profit, each month's is its revenue less its costs, and so on down to the inputs, the price among them. A number in a Forge model is never a number someone forgot to update: it is the end of a tree anyone can read. The last line is there because `--dry-run` wrote nothing: the file still holds the profit at 16, and [lesson 3](03-keeping-a-model.md) is about writing the results into it.

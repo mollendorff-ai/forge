@@ -533,6 +533,9 @@ mod tests {
             "Asked what a test is worth at most, answer with that difference, the first figure of the answer",
             "its cost is not taken off it",
             "a ceiling for any test: say it after, if at all, never as the answer",
+            "Do not work out the tree of a test that is never wrong unless the user asks for it",
+            "\"The test is worth at most 600,000: 1,100,000 with it free, less 500,000 without it. It costs 200,000, so testing gains 400,000.\"",
+            "Never begin it with the value of knowing for certain.",
         ] {
             assert!(section.contains(said), "{said}");
         }
@@ -546,6 +549,8 @@ mod tests {
             "Asked what a test is worth at most, answer with that difference, first",
             "its cost is not taken off it",
             "never as the answer",
+            "Do not work out a test that is never wrong unless asked",
+            "The test is worth at most 600,000: 1,100,000 with it\n# free, less 500,000 without it. It costs 200,000, so testing gains 400,000.",
         ] {
             assert!(served.contains(said), "{said}");
         }
@@ -657,6 +662,7 @@ mod tests {
             "`forge break-even`, never your own arithmetic",
             "`forge calculate model.yaml --plan --scenario chain`",
             "`forge edit --set` refuses an `MC.` input",
+            "an aside included (\"you need about 288 grooms a month to break even\"): one with no command that printed it is run first, a break-even with `forge break-even`, never from your own sum",
         ] {
             assert!(skill.contains(said), "SKILL.md says {said}");
         }

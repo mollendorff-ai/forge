@@ -9,11 +9,13 @@
 ## Context
 
 Traditional NPV assumes:
+
 1. Invest now or never
 2. Once committed, you're locked in
 3. No learning or adaptation
 
 Reality is different. Managers have **flexibility**:
+
 - Wait for more information before investing
 - Expand if things go well
 - Abandon if things go poorly
@@ -27,7 +29,7 @@ This flexibility has value. Real Options Analysis quantifies it.
 
 ### Core Concept
 
-```
+```text
 Traditional NPV: Project value assuming fixed plan
 Real Options:    Project value including flexibility value
 
@@ -154,7 +156,7 @@ Traditional NPV often says "no" to projects that intuition says "maybe."
 
 Real Options explains why: The option to learn and adapt has value.
 
-```
+```text
 R&D Investment:
   NPV = -$2M (reject?)
 
@@ -183,18 +185,21 @@ R&D Investment:
 ## Consequences
 
 ### Positive
+
 - Quantifies flexibility value (major gap in NPV)
 - Better investment decisions
 - Aligns with how managers actually think
 - Rigorous theoretical foundation
 
 ### Negative
+
 - Requires volatility estimation (often difficult)
 - Complex to explain to non-finance audiences
 - Can be used to justify bad projects ("there's option value!")
 - More parameters to estimate
 
 ### Mitigations
+
 - Provide sensitivity analysis on volatility
 - Compare with/without options clearly
 - Document assumptions prominently
@@ -285,11 +290,20 @@ R --quiet -e '
 
 ## References
 
-- Dixit, A. & Pindyck, R. (1994). *Investment Under Uncertainty*. Princeton.
-- Trigeorgis, L. (1996). *Real Options: Managerial Flexibility and Strategy*. MIT Press.
-- Longstaff, F. & Schwartz, E. (2001). "Valuing American Options by Simulation." *Review of Financial Studies*.
+- Dixit, A. & Pindyck, R. (1994). _Investment Under Uncertainty_. Princeton.
+- Trigeorgis, L. (1996). _Real Options: Managerial Flexibility and Strategy_. MIT Press.
+- Longstaff, F. & Schwartz, E. (2001). "Valuing American Options by Simulation." _Review of Financial Studies_.
 - docs/FPA-PREDICTION-METHODS.md - Method comparison guide
 - ADR-016: Monte Carlo Architecture
 - ADR-019: Decision Trees
-- QuantLib: https://www.quantlib.org/
-- RustQuant: https://github.com/avhz/RustQuant
+- QuantLib: <https://www.quantlib.org/>
+- RustQuant: <https://github.com/avhz/RustQuant>
+
+## Addendum (2026-12-14): what a `real_options:` section refuses, and the tree where its probability leaves 0 to 1
+
+For roadmap A-REAL-OPTIONS-REFUSED-KEYS (the engine's E-UNUSED-ANALYSIS-KEYS, E-REAL-OPTIONS-NONSENSE-VALUED and E-REAL-OPTIONS-TREE-PROBABILITY). The text above is kept. The section is not checked by the JSON schema, so the checks are Forge's own (`OptionDefinition::validate`, `src/real_options/config.rs`, run by every surface through `RealOptionsEngine::new`), and each names the option and the field.
+
+1. **`monte_carlo_iterations` is refused, whatever its value.** `method: monte_carlo` is a binomial tree of 200 steps that no number of iterations changes, so a key that did nothing now says so (`MONTE_CARLO_ITERATIONS_REFUSED`); for a tree of another size, write `method: binomial` and `binomial_steps`.
+2. **A missing or impossible input is refused.** A missing `exercise_cost` (defer, expand, contract: the saving), `salvage_value` (abandon) or `max_deferral` (defer; 0 invests now); an `exercise_cost`, `salvage_value` or `max_deferral` below 0 or not finite; an `expansion_factor` below 1 (1 is an expansion by nothing, worth 0, and stays valued); a `contraction_factor` outside 0 to 1; two options of one name. The factors keep their defaults, 1.5 and 0.5. With no spread of outcomes (a life of 0) Black-Scholes is the payoff on the forward, never NaN.
+3. **The tree is centred on the forward where Cox-Ross-Rubinstein would leave 0 to 1.** The up probability p = (e^((r - q) dt) - d) / (u - d) leaves [0, 1] whenever sigma sqrt(dt) < |r - q| dt (a volatility below 1.6% at 5% over 10 years and 100 steps; ordinary inputs at 1 or 2 steps), and the old tree printed 0.0, 5.6E101 or a wrong value there. `src/real_options/binomial.rs` stays Cox-Ross-Rubinstein wherever p is a probability, so the textbook trees still agree; elsewhere u = e^((r - q) dt + sigma sqrt(dt)), d = e^((r - q) dt - sigma sqrt(dt)) and p = 1 / (1 + e^(sigma sqrt(dt))), always in (0, 1/2], which is the deterministic path at no volatility and agrees with Black-Scholes. Held by figures from outside Forge, worked by hand (a defer of 10 years at volatility 0.01 is 100 - 100 e^(-0.5) = 39.3469), in `a_tree_whose_probability_would_leave_0_to_1_values_the_option` and `a_defer_at_a_low_volatility_is_worth_waiting_to_the_end`.
+
