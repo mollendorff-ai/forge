@@ -214,6 +214,61 @@ mod tests {
         );
     }
 
+    /// Cases written blind by a fresh agent from Microsoft's ACCRINT page and
+    /// hand derivations (30/360 days, or actual days over the quasi-coupon
+    /// period for basis 1).
+    #[test]
+    fn test_accrint_calc_method_blind() {
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,8,31),DATE(2008,5,1),0.1,1000,2,0)",
+            16.666_666_67,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,4,5),DATE(2008,8,31),DATE(2008,5,1),0.1,1000,2,0,TRUE)",
+            7.222_222_222,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,1),0.1,1000,2,0,TRUE)",
+            50.0,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,1),0.1,1000,2,0,FALSE)",
+            50.0,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,5,1),0.1,1000,2,0,FALSE)",
+            16.666_666_67,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,FALSE)",
+            0.277_777_778,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,0)",
+            0.277_777_778,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,1)",
+            50.277_777_78,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0)",
+            50.277_777_78,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2009,9,1),0.1,1000,2,0,FALSE)",
+            100.0,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,10,1),0.1,1000,2,1,FALSE)",
+            8.287_292_818,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,6,1),DATE(2008,7,16),0.1,1000,4,0,FALSE)",
+            12.5,
+        );
+    }
+
     #[test]
     fn test_accrint_error_invalid_dates() {
         let ctx = EvalContext::new();
