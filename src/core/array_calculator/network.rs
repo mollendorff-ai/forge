@@ -107,6 +107,10 @@ impl ArrayCalculator {
     /// A formula that names a result the network does not give (a query or
     /// a state it does not have) says so, before it is evaluated.
     pub(super) fn check_network_results(&self, formula: &str) -> ForgeResult<()> {
+        // A model with no network has no network's result to miss
+        if self.model.network.is_none() {
+            return Ok(());
+        }
         for word in formula_words(formula) {
             if let Some(why) = self.missing_network_result(&word) {
                 return Err(ForgeError::Eval(why));

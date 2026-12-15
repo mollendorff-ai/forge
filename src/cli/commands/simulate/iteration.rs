@@ -250,4 +250,38 @@ mod tests {
             assert!(sorted[999] < -10_000.0 && sorted[1_000] > -11_000.0);
         }
     }
+
+    /// E-MONTE-CARLO-SPEED: what forge simulate writes (`-o`, its JSON) for
+    /// the two examples at 2,000 draws is main's at 13d1f638, every figure
+    /// to its last printed digit, draw for draw: a change made for speed
+    /// must not move one. Held by an FNV-1a hash of main's JSON, its line of
+    /// the time taken left out (`validation/bench/monte_carlo.py` times it)
+    #[test]
+    fn what_simulate_writes_is_mains_draw_for_draw() {
+        use crate::cli::commands::simulate::{simulate_core, SimulateOptions};
+        let fnv = |text: &str| {
+            text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+            })
+        };
+        for (file, held) in [
+            ("examples/monte-carlo.yaml", 0xc674_ee1c_6f02_9472_u64),
+            ("examples/bagel/bagel_simulate.yaml", 0x1a7e_57d0_ce1e_895f),
+        ] {
+            let result = simulate_core(
+                std::path::Path::new(file),
+                SimulateOptions {
+                    iterations: Some(2000),
+                    ..SimulateOptions::default()
+                },
+            )
+            .expect("simulates");
+            let json = result.to_json();
+            let written: Vec<&str> = json
+                .lines()
+                .filter(|line| !line.contains("execution_time_ms"))
+                .collect();
+            assert_eq!(fnv(&written.join("\n")), held, "{file}");
+        }
+    }
 }
