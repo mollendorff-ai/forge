@@ -83,6 +83,56 @@ mod round_trip_tests {
         Ok(())
     }
 
+    /// A `DATE(...)` that N, ISNUMBER or TYPE reads is a number after export and
+    /// import (E-IMPORTED-DATE-READ-AS-TEXT): `forge import` writes the call,
+    /// not its text `"2023-12-31"`, which they would read as text (N 0). By
+    /// hand: 2023-12-31 is 2 days to 1900-01-01, then 123 years of 365 days and
+    /// 30 leap days (1904 to 2020) to 2023-01-01, 44927, plus 364: 45291; a
+    /// date is a number to ISNUMBER (TRUE, 1) and TYPE (1), Excel's pages and
+    /// the maintainer's Excel for iPhone (ADR-054, addendum of 2026-12-13)
+    #[test]
+    fn a_date_read_as_a_number_stays_one_after_export_and_import() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let model = dir.path().join("dated.yaml");
+        fs::write(
+            &model,
+            r#"_forge_version: "5.3.0"
+a:
+  n: {formula: "=N(DATE(2023, 12, 31))"}
+  isn: {formula: "=ISNUMBER(DATE(2024, 1, 15))"}
+  ty: {formula: "=TYPE(DATE(2024, 1, 15))"}
+t:
+  k: [1, 2]
+  m: "=N(DATE(2023, 12, 31)) + k"
+  i: "=IF(ISNUMBER(DATE(2024, 1, 15)), k, 0)"
+  y: "=TYPE(DATE(2024, 1, 15)) * k"
+"#,
+        )
+        .unwrap();
+        let original = calculate(parser::parse_model(&model).unwrap()).unwrap();
+        let xlsx = dir.path().join("dated.xlsx");
+        let yaml = dir.path().join("back.yaml");
+        ExcelExporter::new(original).export(&xlsx).unwrap();
+        import_core(&xlsx, &yaml, false, false).unwrap();
+        let text = fs::read_to_string(&yaml).unwrap();
+        assert!(text.contains("=N(DATE(2023, 12, 31))"), "{text}");
+        assert!(!text.contains("\"2023-12-31\""), "{text}");
+        let back = calculate(parser::parse_model(&yaml).unwrap()).unwrap();
+        let scalar = |name: &str| back.scalars[name].value;
+        assert_eq!(scalar("a.n"), Some(45291.0));
+        assert_eq!(scalar("a.isn"), Some(1.0));
+        assert_eq!(scalar("a.ty"), Some(1.0));
+        let column = |name: &str| {
+            back.tables["t"].columns[name]
+                .values
+                .numbers()
+                .map(|n| n.to_vec())
+        };
+        assert_eq!(column("m"), Some(vec![45292.0, 45293.0]));
+        assert_eq!(column("i"), Some(vec![1.0, 2.0]));
+        assert_eq!(column("y"), Some(vec![1.0, 2.0]));
+    }
+
     /// Columns and scalars keep the order of the model file through calculate,
     /// export and import, and the numbers survive. The file order here is
     /// deliberately not alphabetical, and mixes data and formula columns.

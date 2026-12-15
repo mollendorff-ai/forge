@@ -65,6 +65,23 @@ assumptions:
     value: 45306
     formula: =N(INDEX(d.w, 1))
     expected: 45306
+  test_info_n_of_a_date:
+    # 2023-12-31: 45292 - 1, and the same after forge export and forge
+    # import, which writes the DATE(...) back, not its text (roadmap
+    # E-IMPORTED-DATE-READ-AS-TEXT)
+    value: 45291
+    formula: =N(DATE(2023, 12, 31))
+    expected: 45291
+  test_info_isnumber_of_a_date:
+    # a date is a number to ISNUMBER (ADR-054, addendum of 2026-12-13)
+    value: 1
+    formula: =IF(ISNUMBER(DATE(2024, 1, 15)), 1, 0)
+    expected: 1
+  test_info_type_of_a_date:
+    # a date is a number to TYPE: 1
+    value: 1
+    formula: =TYPE(DATE(2024, 1, 15))
+    expected: 1
   test_info_n_of_a_date_column:
     # 45306 + 45323 (2024-02-01, 45292 + 31) + 45291 + 45352 (2024-03-01,
     # 45292 + 31 + 29)
