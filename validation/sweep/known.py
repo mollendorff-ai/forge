@@ -184,16 +184,12 @@ RULES = [
     Rule("logical-typed-text", ["AND", "OR", "XOR", "NOT", "IF", "IFS"],
          lambda c: any(a.startswith('"') for i, a in enumerate(c["args"])
                        if c["fn"] in ("AND", "OR", "XOR", "NOT") or (c["fn"] == "IF" and i == 0) or (c["fn"] == "IFS" and i % 2 == 0)),
-         "Text typed as a condition (\"x\", \"\", \"1\", \"TRUE\"): LibreOffice refuses every text and Gnumeric skips it or reads it. Excel (excel_asked.py rows 32 to 43) reads \"TRUE\", gives #VALUE! for any other text in IF and NOT and for AND or OR with no logical value left, and skips it beside one (AND(TRUE,\"x\") TRUE); Forge skips text it cannot read and reads \"1\". XOR(\"TRUE\",TRUE) is FALSE and IFS(\"x\",1,TRUE,2) #VALUE! (rows 37 and 43)",
-         "E-LOGICAL-TYPED-TEXT (engine)"),
-    Rule("date-read-as-text", ["N", "TYPE", "ISNUMBER", "ISTEXT"],
-         lambda c: any(re.search(r"\b[gh]\.d\b", a) or any(not is_before_march_1900(*d) for d in date_calls(a)) for a in c["args"]),
-         "A date read by N, TYPE, ISNUMBER or ISTEXT: Excel reads its serial number (N(DATE(2024,1,15)) 45306, TYPE 1, ISNUMBER TRUE); Forge reads its text by ADR-054's table, and forge export writes the formula over TEXT(...) so the workbook agrees with Forge. A condition (IF, IFS, AND, OR, XOR, NOT) and SWITCH read the day number since E-DATE-READ-AS-A-NUMBER, and a DATE before 1900-03-01 is the number it is in both",
-         "E-DATE-TYPE-AND-ISNUMBER and N of a date (engine)"),
+         "Text typed as a condition (\"x\", \"\", \"1\", \"TRUE\"): Forge gives Excel's answers (excel_asked.py rows 32 to 43: \"TRUE\" and \"FALSE\" are read, other text is #VALUE! in IF, IFS and NOT, and is left out by AND, OR and XOR beside a logical value, #VALUE! with none); LibreOffice 26.2 refuses every text and Gnumeric 1.12 skips it or reads it as a number",
+         "Excel, excel_asked.py round logical (rows 32 to 43); E-LOGICAL-TYPED-TEXT (engine, built)"),
     Rule("information-of-an-array", ["ISNUMBER", "ISTEXT", "ISLOGICAL", "N", "TYPE"],
-         lambda c: c["args"][0].startswith("{"),
-         "An information function of an array constant: Forge gives FALSE for ISNUMBER({1,2}) and 0 for N({1,2}); Excel, as both engines, reads the first value (TRUE and 1, excel_asked.py rows 44 and 45)",
-         "E-INFORMATION-OF-AN-ARRAY (engine)"),
+         lambda c: c["args"][0].startswith("{") and "refused" in c,
+         "An information function given an array constant as a whole, in one cell: Forge refuses ISNUMBER({1,2}) and N({1,2}) (returns 2 values), as it does =MOD({1,2}, 2); Excel, as both engines, shows the first value (TRUE and 1, excel_asked.py rows 44 and 45)",
+         "E-INFORMATION-OF-AN-ARRAY (engine, built: an array is read item by item; a one-cell array is refused)"),
     Rule("type-of-a-formula-cell", ["TYPE"],
          lambda c: re.fullmatch(r"INDEX\([gh]\.t,\d+\)", c["args"][0]) is not None
              and c["lo"] == 8.0,
@@ -289,27 +285,6 @@ RULES = [
          "XIRR with an empty cell among its dates: Forge gives 2.58E+16, which is no root (the function is positive at every rate, worked in the item); Excel and both engines give #NUM!",
          "E-XIRR-DATE-OF-ZERO (engine)"),
 ]
-
-
-def date_calls(text):
-    """The (year, month, day) of each DATE(...) of numbers in `text`, with a
-    year that is not one taken as a date (0, 0, 0 is never before March 1900)."""
-    calls = []
-    for args in re.findall(r"DATE\(([^()]*)\)", text):
-        parts = [p.strip() for p in args.split(",")]
-        try:
-            calls.append(tuple(int(float(p)) for p in parts) if len(parts) == 3 else (9999, 1, 1))
-        except ValueError:
-            calls.append((9999, 1, 1))
-    return calls
-
-
-def is_before_march_1900(year, month, day):
-    """Whether DATE(year, month, day) is a day before 1900-03-01, Excel's
-    serial 60 or less: a number in Forge as in Excel, read alike by both."""
-    year = year + 1900 if 0 <= year < 1900 else year
-    months = year * 12 + month - 1
-    return (months, day) < (1900 * 12 + 2, 1) if day >= 1 else months <= 1900 * 12 + 2
 
 
 # The rules of excelin.py, which read a case's label: each sweep lists, as
