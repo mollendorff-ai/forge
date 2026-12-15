@@ -26,7 +26,7 @@ Forge is worked on by several sessions at once, each in one lane. A lane owns so
 | Lane | Its work | Roadmap |
 | --- | --- | --- |
 | `engine` | What exists, made better: the engine's answers and speed, and `validation/` | `.asimov/roadmap/engine.yaml` |
-| `release` | Releases, CI, the supply chain, the repository's hygiene (SBOM, Scorecard, metadata), and the rules every session works by (this page, `docs/SESSIONS.md`) | `.asimov/roadmap/release.yaml` |
+| `release` | Releases, CI, the supply chain, the repository's hygiene (SBOM, Scorecard, metadata), and the rules every session works by (this page, `docs/SESSIONS.md`, `docs/SESSIONS-CI.md`) | `.asimov/roadmap/release.yaml` |
 | `manual` | The guide, the examples, the READMEs, `--help` text, the skill, the prompts: for people and agents using Forge | `.asimov/roadmap/manual.yaml` |
 | `features` | New behaviour in the engine and its surfaces (command line, Studio, MCP, REST), with its ADR and its `--help` | `.asimov/roadmap/features.yaml` |
 | `architecture` | `docs/architecture/` and the ADR index, `MAINTAINING.md`, `EMBEDDING.md`, `CONTRIBUTING.md` | `.asimov/roadmap/architecture.yaml` |
@@ -37,7 +37,7 @@ Forge is worked on by several sessions at once, each in one lane. A lane owns so
 - A change's changelog entry is a new file in `changelog.d/` ([how](changelog.d/README.md)). Only the release lane edits `CHANGELOG.md`, changes the version and makes a release.
 - The audit lane changes only its roadmap, `validation/sweep/` and other lanes' backlogs: no code and no page. Each finding goes at the end of the backlog of the lane that owns the code: the exact input, Forge's answer, the right answer and where that came from (another engine, a documented definition, or a derivation written in the item), never from Forge itself, and the test that will hold it. A finding names its kind: a wrong answer given in silence, a refusal of an input that is valid, or a message.
 - A finished item moves to its lane's `done:` list with a dated `built:` line. `.asimov/roadmap.yaml` keeps the project's state and what was done before the lanes.
-- [docs/SESSIONS.md](docs/SESSIONS.md) has how a session works here: committing, the checks CI runs, pull requests, the handoff.
+- [docs/SESSIONS.md](docs/SESSIONS.md) has how a session works here: committing, pull requests, the handoff; [docs/SESSIONS-CI.md](docs/SESSIONS-CI.md), read when a check fails, has the checks CI runs.
 
 ## Proposing the next step
 

@@ -56,6 +56,7 @@ Lessons, read in order, on one model: Bagel Lune, a made-up bagel shop.
 - [Contributing](../CONTRIBUTING.md): set-up, and what a change needs
 - [Maintaining Forge](MAINTAINING.md): how a release is made
 - [Working in a session](SESSIONS.md): how an agent's session works on Forge, in its lane
+- [What CI checks](SESSIONS-CI.md): the checks CI runs and how to run each first, read when one fails
 - [The architecture](architecture/README.md): how Forge is built, and every decision (ADR) behind it
 - [Validation](../VALIDATION.md): what is checked against what, with the latest results
 - [The changelog](../CHANGELOG.md) and [its archive](CHANGELOG_ARCHIVE.md), before v8.0.0

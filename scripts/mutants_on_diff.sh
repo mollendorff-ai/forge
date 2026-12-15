@@ -183,7 +183,7 @@ fi
   echo "Mutants on the diff: ${#left[@]} survived, each a test that holds nothing."
   echo "Write the test that tells each apart from the code, its figure from"
   echo "outside Forge. An equivalent mutant (no input tells it apart) is"
-  echo "rewritten so the line has none (docs/SESSIONS.md)."
+  echo "rewritten so the line has none (docs/SESSIONS-CI.md)."
   echo
   printf -- '- `%s`\n' "${left[@]}"
 } | tee -a "$summary"

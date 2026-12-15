@@ -4,7 +4,7 @@
   "description": "Financial models as plain text: YAML models calculated by one Rust engine, as a command line, an MCP server for AI agents, and a browser app.",
   "folders": ["docs/guide", "docs", "skills", "examples"],
   "excludeFolders": ["docs/architecture", "docs/posts", "docs/images", "target"],
-  "excludeFiles": ["CHANGELOG.md", "CHANGELOG_ARCHIVE.md", "SESSIONS.md", "MAINTAINING.md"],
+  "excludeFiles": ["CHANGELOG.md", "CHANGELOG_ARCHIVE.md", "SESSIONS.md", "SESSIONS-CI.md", "MAINTAINING.md"],
   "rules": [
     "Start from docs/guide/ and skills/forge-modelling/SKILL.md; the other pages are reference.",
     "Change a model with `forge edit`, then run `forge calculate` and `forge validate`; the exit status of `forge validate` is the verdict.",
