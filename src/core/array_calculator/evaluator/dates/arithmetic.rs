@@ -168,9 +168,7 @@ fn eval_edate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
             EvalError::new(format!("#NUM!: EDATE: {months} months is past every date"))
         })?;
 
-    Ok(crate::core::array_calculator::evaluator::date_result(
-        result,
-    ))
+    from_day_0(name, result)
 }
 
 /// Evaluate `EOMONTH`.
@@ -202,9 +200,19 @@ fn eval_eomonth(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
     }
     .ok_or_else(|| EvalError::new("EOMONTH: Invalid date result"))?;
 
-    Ok(crate::core::array_calculator::evaluator::date_result(
-        last_day,
-    ))
+    from_day_0(name, last_day)
+}
+
+/// The date EDATE or EOMONTH gives, as `DATE` gives it; `#NUM!` before
+/// 1900-01-00, Excel's day 0 (1899-12-31), whose serials have no negative
+/// days, as Gnumeric gives and as `DATE` refuses one
+fn from_day_0(name: &str, date: NaiveDate) -> Result<Value, EvalError> {
+    if date < NaiveDate::from_ymd_opt(1899, 12, 31).unwrap() {
+        return Err(EvalError::new(format!(
+            "#NUM!: {name} gives {date}, before 1900-01-00, Excel's day 0"
+        )));
+    }
+    Ok(crate::core::array_calculator::evaluator::date_result(date))
 }
 
 /// Evaluate `DAYS`.
@@ -639,5 +647,14 @@ mod tests {
         // calendar never had: no day to count from
         h::fails_with("DAYS(61, 60)", "29 February 1900");
         h::fails_with("EDATE(60, 1)", "29 February 1900");
+        // A month back from 1900-01-31 is 1899-12-31, Excel's day 0, which
+        // is 1900-01-00; one day further back has no serial: #NUM!, as
+        // Gnumeric gives (the Validation sweep of #874, seed 1, edate_1_11:
+        // EDATE(DATE(1900,8,27), -8) is 1899-12-27, which Forge gave as -4)
+        h::is_exactly("EDATE(DATE(1900, 1, 31), -1)", 0.0);
+        h::is_exactly("EOMONTH(DATE(1900, 1, 15), -1)", 0.0);
+        h::fails_with("EDATE(DATE(1900, 8, 27), -8)", "before 1900-01-00");
+        h::fails_with("EDATE(DATE(1900, 3, 31), -7.5)", "#NUM!");
+        h::fails_with("EOMONTH(DATE(1900, 3, 1), -4)", "before 1900-01-00");
     }
 }

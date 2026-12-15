@@ -14,5 +14,7 @@
   <!-- test: days360_reads_a_date_before_march_1900_as_its_day -->
 - **EDATE, EOMONTH and WORKDAY give a day before 1900-03-01 as Excel's
   serial, as `DATE` does.** `EDATE(DATE(1900, 1, 1), 1)` was the text
-  1900-01-31 and is 32 (1900-02-01).
+  1900-01-31 and is 32 (1900-02-01). A day before 1900-01-00, Excel's day
+  0, is `#NUM!`, as Gnumeric gives: `EDATE(DATE(1900, 8, 27), -8)` is
+  1899-12-27.
   <!-- test: edate_eomonth_and_days_read_serials_before_march_1900 -->
