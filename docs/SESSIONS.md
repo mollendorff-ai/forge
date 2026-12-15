@@ -76,6 +76,7 @@ A swarm is a coordinator and the child sessions it starts with `create_session`,
 - **The coordinator orders the merges and queues the pull requests** (see Pull requests). The Gnumeric case count in `README.md`, `VALIDATION.md` and `validation/gnumeric/README.md` conflicts at every merge: each pull request sets it from the merged suite.
 - **A blind case can fail in another child's code** (`SUM(UNIQUE({2;"2";2;3}))` did): it stays failing, is recorded in the item that owns the code, and is not taken out.
 - **A child's auto mode refuses what only the maintainer may approve**, even relayed by the coordinator: taking a failing blind case out, or an edit of another lane's file that a check requires (moving a done item's row of `docs/architecture/16-RISKS.md` to Closed). Only the maintainer's own message in that child's session works, so ask him early. For the edit of another lane's file the child leaves the item open and the coordinator makes the edit on the child's branch.
+- **The engine lane archives each swarm coder session** (`archive_session`) once that coder's pull request has merged and its result is reported, at the end of every swarm. Archiving frees the container, and the rule is here so it survives a clear.
 - **An Excel question goes to the maintainer as a workbook sized for a phone**: openpyxl, one sheet, three columns, and a check row showing that A2 holds "" and not an empty cell.
 
 ## Tools and sources
