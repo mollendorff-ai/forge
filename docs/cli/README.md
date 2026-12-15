@@ -975,7 +975,8 @@ The versions are model formats (_forge_version), not Forge versions:
   v5.6.0 - v5.5.0 plus expect: what the file and each scenario should give,
            checked by forge validate (ADR-074)
   v5.7.0 - v5.6.0 plus decision: a choice between named options, which
-           the simulation makes on its draws (ADR-083)
+           the simulation makes on its draws (ADR-083), and an empty cell
+           among text (null) in a column of text (ADR-059)
 
 EXAMPLES:
   forge schema                # List available versions
