@@ -160,11 +160,6 @@ backlog:
     how: "List result.warnings beside unit_warnings, once forge-wasm's calculation gives them"
     model: "Sonnet 5.5, low"
 
-  - id: F-HELP-5-7-EMPTY-TEXT-CELL
-    title: "forge --help and forge schema say 5.7.0 lets a column of text hold an empty cell"
-    why: "Filed 2026-12-13 by the engine lane (E-IMPORTED-BLANK-TEXT-CELL): model format 5.7.0 now also takes null in a column of text, an empty cell (ADR-059's addendum of 2026-12-13), and forge import writes 5.7.0 for one. The list of formats in src/cli/args.rs (v5.7.0 - v5.6.0 plus decision: ...) and the description of v5.7.0 in src/cli/commands/schema.rs ('needed only for a model with a decision') do not say so; the parser's message for an unsupported version and schema/README.md already do"
-    how: "Add 'and an empty cell among text (null)' to both, then rebuild docs/cli/README.md (make docs-cli)"
-    acceptance: "Both say it; every_example_in_the_help_parses and validation/repo pass"
   - id: F-ELASTICITY-IN-THE-BROWSER
     title: "forge_elasticity is missing from forge-wasm's TOOLS"
     kind: "A gap"
@@ -180,6 +175,12 @@ backlog:
     model: "Opus 5.5, high, if taken up: ADR-054 and the parser"
 
 done:
+  - id: F-HELP-5-7-EMPTY-TEXT-CELL
+    title: "forge --help and forge schema say 5.7.0 lets a column of text hold an empty cell"
+    why: "Filed 2026-12-13 by the engine lane (E-IMPORTED-BLANK-TEXT-CELL): model format 5.7.0 now also takes null in a column of text, an empty cell (ADR-059's addendum of 2026-12-13), and forge import writes 5.7.0 for one. The list of formats in src/cli/args.rs (v5.7.0 - v5.6.0 plus decision: ...) and the description of v5.7.0 in src/cli/commands/schema.rs ('needed only for a model with a decision') do not say so; the parser's message for an unsupported version and schema/README.md already do"
+    how: "Add 'and an empty cell among text (null)' to both, then rebuild docs/cli/README.md (make docs-cli)"
+    acceptance: "Both say it; every_example_in_the_help_parses and validation/repo pass"
+    built: "2026-12-15. forge --help (src/cli/args.rs) and forge schema --list (src/cli/commands/schema.rs, the --list text and the MCP-facing description) say 5.7.0 also takes an empty cell among text; docs/cli/README.md rebuilt; the_list_says_5_7_0_takes_an_empty_cell_among_text holds both."
   - id: F-SCHEMA-PAYOFFS-DESCRIPTION-CUT
     title: "The schema's description of payoffs: ends its sentence"
     kind: "A message"
