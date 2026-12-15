@@ -82,6 +82,7 @@ lanes:
       - CHANGELOG.md
       - SECURITY.md
       - docs/SESSIONS.md
+      - docs/SESSIONS-CI.md
       - docs/STABILITY.md
   - id: manual
     title: "Manual: the guide, examples, READMEs, --help text, the skill, the prompts"

@@ -83,7 +83,7 @@ A new top-level key, or a new form of an existing one, usually needs a new model
 | Tests | Parsing, the refusal in older versions, upgrade, the write-back, an example model |
 | An ADR | Why the key, and why this shape |
 
-[docs/SESSIONS.md](../SESSIONS.md) lists these places too, since a check fails for each one missed; this table says why each is there, and that list is what a session checks first. The schemas' copies in `editors/vscode/schemas/` must be identical: the extension's test fails on one that differs.
+[docs/SESSIONS-CI.md](../SESSIONS-CI.md) lists these places too, since a check fails for each one missed; this table says why each is there, and that list is what a session checks first. The schemas' copies in `editors/vscode/schemas/` must be identical: the extension's test fails on one that differs.
 
 ## Add an analysis engine
 
