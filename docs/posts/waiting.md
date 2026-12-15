@@ -7,7 +7,7 @@ The shop's value is uncertain (35% a year), the risk-free rate is 4%, and waitin
 - **Wait up to a year** before paying the 180,000.
 - **Sell the oven and fit-out** for 110,000 if the shop fails.
 
-```
+```text
 forge real-options examples/bagel/wait_option.yaml
 
    Traditional NPV (invest now, no flexibility): $60,000.00
@@ -32,9 +32,9 @@ forge real-options examples/bagel/wait_option.yaml
 
 With the right to wait, the project is worth 64,604.68, against 60,000 for signing now: waiting adds 4,604.68. The reason is that waiting lets you skip the bad outcomes. If the shop turns out worth less than 180,000 you do not sign; if it is worth more, you sign anyway and have lost only a year of its profit.
 
-The right to sell the oven is worth 279.72. It matters only in the bad cases, when the shop's value falls below 110,000. The two values overlap, so Forge compares them and does not add them.
+The right to sell the oven is worth 279.72. The sale brings 110,000, so it pays only when the shop is worth less than that: in the bad cases. The two values overlap, so Forge compares them and does not add them.
 
-The rules of thumb are the prices at which each right pays: sign only once the shop's value is above 198,000, and sell the oven if its value falls below 110,000.
+The rules of thumb are the prices at which each right pays: sign only once the shop's value is above 198,000, and sell the oven only if the shop is worth less than the 110,000 the sale brings. That is the sale price itself, not a margin above it: the exact boundary is lower, because the right can be kept for the rest of the year.
 
 ## What to take from it
 
