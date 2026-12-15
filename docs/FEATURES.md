@@ -138,7 +138,7 @@ Comments, quotes, blank lines, key order and inputs stay as you typed them, and 
 
 How Forge reads a group under a top-level key: it is a **table** if any entry is a list or a period column (`{start, count, unit}`, below); otherwise a **group of scalars** if any entry is a number or has `value:` or `formula:`. In a group of scalars, a formula needs the `formula:` form, because a bare string has no place to hold its result.
 
-**`_forge_version` is the version of the model format, not of Forge.** Forge 10 reads nine formats: `1.0.0` (scalars only), `5.0.0` (tables, with every scalar written as `{value: ..., formula: ...}`, nulls included), `5.1.0` (5.0.0 plus the short form above), `5.2.0` (5.1.0 plus the period column, needed only by a file that has one; `forge upgrade --to 5.2.0`), `5.3.0` (5.2.0 plus the empty cell, below; `forge upgrade --to 5.3.0`) `5.4.0` (5.3.0 plus a date as a scalar and `format:`, below; `forge upgrade --to 5.4.0`) `5.5.0` (5.4.0 plus games, below; `forge upgrade --to 5.5.0`) `5.6.0` (5.5.0 plus `expect:`, below; `forge upgrade --to 5.6.0`) and `5.7.0` (5.6.0 plus `decision:`, a choice between named options that `forge simulate` makes on its draws, ADR-083; `forge upgrade --to 5.7.0`, which refuses a model with a top-level group named `decision`, since before 5.7.0 that is a group). The format changes only when files change. `forge upgrade model.yaml` converts a 5.0.0 model to 5.1.0 in place, keeping its comments, and checks that the result reads as the same model before writing it. `forge schema v5.1` prints the JSON schema.
+**`_forge_version` is the version of the model format, not of Forge.** Forge 10 reads nine formats: `1.0.0` (scalars only), `5.0.0` (tables, with every scalar written as `{value: ..., formula: ...}`, nulls included), `5.1.0` (5.0.0 plus the short form above), `5.2.0` (5.1.0 plus the period column, needed only by a file that has one; `forge upgrade --to 5.2.0`), `5.3.0` (5.2.0 plus the empty cell, below; `forge upgrade --to 5.3.0`) `5.4.0` (5.3.0 plus a date as a scalar and `format:`, below; `forge upgrade --to 5.4.0`) `5.5.0` (5.4.0 plus games, below; `forge upgrade --to 5.5.0`) `5.6.0` (5.5.0 plus `expect:`, below; `forge upgrade --to 5.6.0`) and `5.7.0` (5.6.0 plus `decision:`, a choice between named options that `forge simulate` makes on its draws, ADR-083; `forge upgrade --to 5.7.0`, which refuses a model with a top-level group named `decision`, since before 5.7.0 that is a group; 5.7.0 also takes `null` in a column of text as an empty cell, as 5.3.0 does in a column of numbers). The format changes only when files change. `forge upgrade model.yaml` converts a 5.0.0 model to 5.1.0 in place, keeping its comments, and checks that the result reads as the same model before writing it. `forge schema v5.1` prints the JSON schema.
 
 ---
 
@@ -201,7 +201,7 @@ month        opening   interest   paid        closing
 - A formula reads it as 0 in arithmetic, `""` in text and FALSE in a condition, and `= 0` and `= ""` are both TRUE. `ISBLANK` is TRUE and `ISNUMBER` FALSE, so `is_actual: "=ISNUMBER(actual)"` marks the months that have one.
 - A formula never gives an empty cell: `=actual` is 0 where `actual` is empty, as in Excel. Only data has empty cells.
 - `NPV`, `IRR` and `MIRR` skip it, so the cash flows after it are discounted a period earlier, as in Excel; `forge audit` warns when one reads a column with an empty cell. `XNPV` and `XIRR` leave out the cash flow with its date.
-- `forge calculate` keeps the nulls, JSON shows `null`, `forge export` writes an empty cell, and `forge import` reads one back as `null` (beside formulas that run further down, the last cells of a column of numbers are empty cells too). A column of text, dates or booleans cannot have an empty cell.
+- `forge calculate` keeps the nulls, JSON shows `null`, `forge export` writes an empty cell, and `forge import` reads one back as `null` (beside formulas that run further down, the last cells of a column of numbers are empty cells too). From format 5.7.0 `null` in a column of text is an empty cell too (`ISBLANK` is TRUE, `COUNTA` does not count it, and `&` reads it as ""), and `forge import` writes 5.7.0 for a sheet's column of text with an empty cell. A column of dates or of true and false still refuses `null`.
 
 `examples/mortgage` (a 300-month schedule with extra payments), `examples/periods/monthly_plan.yaml` (growth, seasons and running cash) and `examples/periods/dcf.yaml` (a five-year valuation) use them; their numbers are checked against Python in `src/cli/commands/examples.rs` (its `demo_examples` tests).
 
@@ -937,7 +937,7 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 **Key Features:**
 
 - Four option types: Defer, Expand, Contract, Abandon. `switch` and `compound` are refused: they need inputs a real option does not take yet (what the project switches to; each stage's cost and date), so write such a choice as a decision tree
-- Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is not used
+- Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is refused, saying why, as it changes nothing
 - Models volatility and time value explicitly
 - Supports American and European exercise styles
 - Integrates with Monte Carlo uncertainty
@@ -951,6 +951,17 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 | Contract | Scale down if weak | Reduce capacity in downturn | Downside protection |
 | Abandon | Exit and recover salvage | Sell assets if project fails | Loss limitation |
 
+Each kind needs its own inputs, named in the option:
+
+| Option | Inputs it needs |
+|--------|-----------------|
+| Defer | `exercise_cost`, the cost to invest, and `max_deferral`, the years it can wait (0 to invest now) |
+| Expand | `exercise_cost`, the cost to expand, and `expansion_factor`, 1 or more (1.5 when left out) |
+| Contract | `exercise_cost`, what contracting saves, and `contraction_factor`, the share kept, 0 to 1 (0.5 when left out) |
+| Abandon | `salvage_value` |
+
+An input an option needs that is left out, an amount or a wait below 0, a factor outside its bounds and two options of one name are refused, naming the option and the field. The binomial tree is Cox-Ross-Rubinstein's, with `binomial_steps` steps (100 when left out), centred on the forward where its probability would leave 0 to 1. These checks and the refusal of `monte_carlo_iterations` need the release after `10.0.0-rc.50`.
+
 ### Configuration
 
 ```yaml
@@ -960,7 +971,6 @@ real_options:
   name: "Factory Investment"
   method: binomial              # or 'black_scholes', 'monte_carlo'
   binomial_steps: 100           # Granularity for binomial tree
-  seed: 12345                   # For Monte Carlo reproducibility
 
   # Underlying asset (the project without flexibility)
   underlying:
@@ -985,6 +995,11 @@ real_options:
     - type: abandon
       name: "Sell assets if project fails"
       salvage_value: 3000000    # $3M salvage value
+
+    - type: contract
+      name: "Halve capacity if demand is weak"
+      contraction_factor: 0.5   # keep half
+      exercise_cost: 2000000    # $2M saved by contracting
 ```
 
 ### Valuation Methods
@@ -1004,7 +1019,7 @@ real_options:
 **Monte Carlo** (accepted, not a simulation yet):
 
 - Values each option on a binomial tree of 200 steps
-- `monte_carlo_iterations` is not used
+- `monte_carlo_iterations` is refused, as it changes nothing
 
 ### CLI Usage
 
@@ -1038,7 +1053,7 @@ How the project value is worked out:
 - The options overlap (you cannot both wait and expand a factory you have built), so Forge compares them and reports the best one. It never adds them up.
 - Without `traditional_npv` in `real_options`, Forge still values every option but leaves the decision open.
 
-The "exercise when" lines are rules of thumb (for example 10% above the exercise cost), not the optimal exercise boundary from the tree.
+The "exercise when" lines are rules of thumb, not the optimal exercise boundary from the tree. An abandon's is the salvage value itself: an option to sell is exercised only below what the sale brings.
 
 ---
 
@@ -1170,8 +1185,8 @@ Bootstrap Resampling generates confidence intervals by resampling from historica
 - Resamples historical data with replacement
 - Computes any statistic (mean, median, percentiles, etc.)
 - Generates confidence intervals
-- Requires minimum 30 observations
-- Reproducible with seed parameter
+- Needs at least 2 observations (more make a better interval: the example has 30)
+- Reproducible with the `seed`
 
 ### Configuration
 
@@ -1182,7 +1197,8 @@ bootstrap:
   iterations: 10000             # Number of bootstrap samples
   seed: 12345                   # For reproducibility
   confidence_levels: [0.90, 0.95, 0.99]
-  statistic: mean               # or 'median', 'std', 'percentile'
+  statistic: mean               # or 'median', 'std', 'var', 'min', 'max', 'percentile'
+  method: percentile            # the interval: percentile (default), basic or bca
 
   # Historical data to resample from
   data: [
@@ -1228,67 +1244,58 @@ bootstrap:
     0.06, 0.04, 0.09, 0.02, 0.07,
     0.05, -0.01, 0.10, 0.03, 0.06
   ]
-
-# Use bootstrap mean in forecast
-assumptions:
-  avg_growth: =BOOTSTRAP.Mean()  # References bootstrap result
-
-forecast:
-  year: [1, 2, 3]
-  revenue: "=1000000 * POWER(1 + avg_growth, year)"
 ```
+
+`bootstrap:` is read by `forge bootstrap` alone. A formula cannot read its result: write the figure it gives (the mean, an interval's limit) into an input of the forecast.
 
 ### CLI Usage
 
 ```bash
-# Run bootstrap analysis
-forge bootstrap historical.yaml --output results.yaml
+# Run the analysis, and write the full result
+forge bootstrap historical.yaml -o results.yaml
 
-# Compare different statistics
-forge bootstrap historical.yaml --statistic median --compare
+# Override the iterations, the seed or the confidence levels
+forge bootstrap historical.yaml -n 50000 --seed 7 --confidence 0.80,0.95
 ```
+
+`forge bootstrap --help` lists the options and the YAML keys, `percentile_value:` for `statistic: percentile` included. The statistic is set in the model (`statistic:`), not by a flag.
 
 ### Output Format
 
+`-o results.yaml` writes the keys below (the example's model, seed 42). `distribution:` holds the 10,000 statistics, one per iteration, and is left out here.
+
 ```yaml
-bootstrap_results:
-  statistic: mean
-  iterations: 10000
-  sample_size: 30
-
-  point_estimate: 0.0433        # Sample mean of historical data
-
-  bootstrap_distribution:
-    mean: 0.0435                # Mean of bootstrap means
-    std: 0.0087                 # SE of the statistic
-
-  confidence_intervals:
-    ci_90:
-      lower: 0.0293             # 5th percentile
-      upper: 0.0577             # 95th percentile
-    ci_95:
-      lower: 0.0267
-      upper: 0.0603
-    ci_99:
-      lower: 0.0215
-      upper: 0.0655
-
-  percentiles:
-    p1: 0.0201
-    p5: 0.0293
-    p25: 0.0375
-    p50: 0.0435
-    p75: 0.0495
-    p95: 0.0577
-    p99: 0.0669
+original_estimate: 0.041        # the statistic of the data
+bootstrap_mean: 0.0410501       # mean of the bootstrap statistics
+bootstrap_std_error: 0.007759   # their standard deviation
+bias: 0.0000501                 # bootstrap_mean less original_estimate
+method: percentile
+confidence_intervals:
+- level: 0.9
+  lower: 0.0283333
+  upper: 0.054
+- level: 0.95
+  lower: 0.0256667
+  upper: 0.056
+- level: 0.99
+  lower: 0.0213333
+  upper: 0.061
+iterations: 10000
+statistic: mean
+sample_size: 30
+confidence_levels:
+- 0.9
+- 0.95
+- 0.99
+seed: 42
 ```
 
 **Interpretation:**
 
-- Historical average growth: 4.3% per quarter
-- 95% confidence interval: [2.7%, 6.0%]
+- Historical average growth: 4.1% per quarter
+- 95% confidence interval: [2.6%, 5.6%]
 - No distribution assumptions required
-- Bootstrap SE: 0.87% (precision of the mean estimate)
+- Bootstrap standard error: 0.78% (precision of the mean estimate)
 
 ---
 

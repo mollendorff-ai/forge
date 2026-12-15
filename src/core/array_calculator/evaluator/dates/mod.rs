@@ -57,14 +57,21 @@ mod tests {
         Error,
     }
 
-    /// The blind cases: the formula, what it gives, and the source as written
+    /// The blind cases: the formula, what it gives, and the source as written.
+    ///
+    /// Four more were written and taken out by the maintainer's decision of
+    /// 2026-12-15: DAYS360 by the US method ending on the last day of
+    /// February, `DAYS360(DATE(1900,1,1),DATE(1900,2,28))` and
+    /// `DAYS360(1,59)` 60, `DAYS360(DATE(1900,1,15),DATE(1900,2,28))` 46 and
+    /// `DAYS360(DATE(1900,1,31),DATE(1900,2,28))` 30, by the wording of
+    /// Excel's page, which moves such an end. Excel itself never moves a
+    /// February end (measured 2026-12-02: 28 February 2011 to itself is -2,
+    /// in `day_count.rs`), and `LibreOffice` agrees; where the page and a
+    /// measurement differ, the measurement decides. Forge gives 57, 57, 43
+    /// and 28.
     const BLIND: &[(&str, Blind, &str)] = &[
         ("DAYS360(DATE(2028,6,3),DATE(1900,2,27),FALSE)", Blind::Number(-46176.0), "roadmap item (right answer); Python US-method hand implementation gave -46176"),
         ("DAYS360(DATE(1900,1,31),DATE(1900,3,1))", Blind::Number(31.0), "NASD: start 31->30; end Mar 1 not last day; 2*30+(1-30)=31 (Python checked)"),
-        ("DAYS360(DATE(1900,1,1),DATE(1900,2,28))", Blind::Number(60.0), "NASD: end is last day of Feb (real calendar, 1900 not leap), start<30 so end->Mar 1; 2*30+0=60 (Python)"),
-        ("DAYS360(1,59)", Blind::Number(60.0), "serial 1=1900-01-01, 59=1900-02-28; same as previous case"),
-        ("DAYS360(DATE(1900,1,15),DATE(1900,2,28))", Blind::Number(46.0), "NASD: end->Mar 1; 2*30+(1-15)=46 (Python)"),
-        ("DAYS360(DATE(1900,1,31),DATE(1900,2,28))", Blind::Number(30.0), "NASD: start->30, end last day and start is 30 so end->30; 30+0=30 (Python)"),
         ("DAYS360(DATE(1900,2,28),DATE(1900,3,31),TRUE)", Blind::Number(32.0), "European: end 31->30; 30+(30-28)=32 (Python)"),
         ("DAYS360(0,61)", Blind::Number(61.0), "1899-12-31 to 1900-03-01 by rule; start last day->30; 360+(3-12)*30+(1-30)=61"),
         ("DAYS360(DATE(1900,3,1),DATE(1900,1,1))", Blind::Number(-60.0), "antisymmetry: reverse of 1900-01-01 to 1900-03-01 (60) is -60 (hand)"),

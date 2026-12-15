@@ -164,9 +164,6 @@ def spells_number(t):
 
 
 def compare(op, a, b, tags, reading="excel"):
-    forge_like = reading == "forge"
-    if forge_like and op not in ("=", "<>"):
-        a, b = (("n", 0.0) if v[0] == "e" else v for v in (a, b))  # an empty cell is 0 to the readings
     if a[0] == "e" and b[0] == "e":
         a = b = ("n", 0.0)
     elif a[0] == "e":
@@ -187,14 +184,7 @@ def compare(op, a, b, tags, reading="excel"):
         tags.add("order-logical-number")
     if not ordering and len(kinds) == 2:
         tags.add("equal-across-kinds")
-    if forge_like and ordering:
-        # The held items' readings: a logical and text that spells a number
-        # are ordered as numbers, other text is an error.
-        x, y = as_number(a, set()), as_number(b, set())
-        if x is None or y is None:
-            return ERRV
-        c = (x > y) - (x < y)
-    elif a[0] != b[0]:
+    if a[0] != b[0]:
         c = (RANK[a[0]] > RANK[b[0]]) - (RANK[a[0]] < RANK[b[0]])
     else:
         x, y = a[1], b[1]
@@ -374,7 +364,7 @@ def forge_one(cid, formula, workdir):
 
 def forge_scalar(cid, formula, workdir):
     """The case as a scalar, =IFERROR(case, -999999). A scalar is a number, so
-    a logical prints as 1 or 0. A case with the empty cell is not run so: a
+    a logical is read as 1 or 0. A case with the empty cell is not run so: a
     scalar with no value cannot be read (E-EMPTY-SCALAR-MESSAGE)."""
     y = os.path.join(workdir, f"{cid}_scalar.yaml")
     with open(y, "w") as f:
@@ -383,7 +373,8 @@ def forge_scalar(cid, formula, workdir):
     for line in out.stdout.splitlines():
         m = re.match(r"\s+t\.x = (.*)$", line)
         if m:
-            v = float(m.group(1))
+            v = {"TRUE": 1.0, "FALSE": 0.0}.get(m.group(1), None)
+            v = float(m.group(1)) if v is None else v  # a logical prints as TRUE or FALSE since E-LOGICAL-ABOVE-NUMBERS
             return ERRV if v == -999999 else ("n", v)
     msg = (out.stdout + out.stderr).strip().splitlines()
     return ("refused", next((l for l in msg if l.startswith("Error")), msg[-1] if msg else "no output"))
@@ -480,12 +471,6 @@ def show(v):
 def held_by(tags, formula, f):
     if "unary-plus" in tags and f[0] == "refused":
         return "E-UNARY-PLUS"
-    if "order-numeric-text" in tags and f[0] == "b":
-        return "E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER"
-    if "order-text" in tags and (f[0] == "refused" or f == ERRV):
-        return "F-TEXT-ORDER-AND-INDEX-ZERO"  # an error under IFERROR; refused as a scalar outside one
-    if "order-logical-number" in tags and f[0] != "refused":
-        return "E-LOGICAL-ABOVE-NUMBERS"
     return None
 
 

@@ -496,6 +496,10 @@ mod tests {
         is_exactly("DAYS360(DATE(2028,6,3),DATE(1900,2,27),FALSE)", -46176.0);
         is_exactly("DAYS360(DATE(2000,12,31),DATE(1900,2,27),TRUE)", -36303.0);
         is_exactly("DAYS360(DATE(1900,2,28),DATE(2020,11,6),TRUE)", 43448.0);
+        // E-DAYS360-BEFORE-MARCH-1900 (the audit lane): 120 years of 360,
+        // January against February -30, day 31 as 30 against 28 +2, so
+        // -43172 (LibreOffice 26.2 -43172); Forge gave -43173
+        is_exactly("DAYS360(DATE(2020,1,31),DATE(1900,2,28))", -43172.0);
         // DATEDIF's months and years read the same days: 1900-01-31 to
         // 1900-03-31 is two whole months, 1900-01-01 to 1901-01-01 a year,
         // and 15 January to 10 February 1900 is 26 days past a month (16
