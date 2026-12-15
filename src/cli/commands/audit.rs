@@ -345,7 +345,7 @@ impl AuditDep {
 ///
 /// Returns an error if the file cannot be parsed or the variable is not found.
 pub fn audit_core(file: &Path, variable: &str, plan: bool) -> ForgeResult<AuditResult> {
-    let mut model = parser::parse_model(file)?;
+    let (mut model, text) = parser::parse_model_and_text(file)?;
     // Before the plan figures replace the uncertain inputs' formulas
     let assumed = assumptions(&model);
     // At plan, each uncertain input is its plan figure before anything is
@@ -408,7 +408,16 @@ pub fn audit_core(file: &Path, variable: &str, plan: bool) -> ForgeResult<AuditR
         inputs_without_source: assumed.without_source,
         estimated_inputs: assumed.estimated,
         no_expect: model.expect.is_empty(),
+        expect_needs_upgrade: expect_needs_upgrade(&text),
     })
+}
+
+/// Whether the model format `text` declares is earlier than 5.6.0, which
+/// adds `expect:`.
+fn expect_needs_upgrade(text: &str) -> bool {
+    text.lines()
+        .find_map(|l| l.strip_prefix("_forge_version:"))
+        .is_some_and(|v| !parser::format_at_least(v.trim().trim_matches(['"', '\'']), "5.6.0"))
 }
 
 /// What a file's inputs say about where they came from.
@@ -602,7 +611,13 @@ fn print_assumptions(c: &mut Console<'_>, result: &AuditResult) {
             result.input_count
         );
     }
-    if result.no_expect {
+    if result.no_expect && result.expect_needs_upgrade {
+        outln!(
+            c,
+            "   {} No expect: in this file; expect: needs model format 5.6.0 (forge upgrade --to 5.6.0)",
+            "⚠️".yellow()
+        );
+    } else if result.no_expect {
         outln!(
             c,
             "   {} No expect: in this file; forge validate cannot say the results are the ones you meant",
@@ -1100,6 +1115,24 @@ mod tests {
                 out.contains("No expect: in this file; forge validate cannot say the results are the ones you meant"),
                 "{out}"
             );
+        }
+
+        /// Before 5.6.0 a top-level `expect:` is a group, so the line says
+        /// which format has it and how to get there
+        #[test]
+        fn before_5_6_0_the_no_expect_line_names_the_format_and_the_upgrade() {
+            let text = "_forge_version: \"5.4.0\"\nprice: {value: 10, source: a}\nrevenue: {formula: \"=price * 2\"}\n";
+            assert!(audit_core_of(text, "revenue").expect_needs_upgrade);
+            let (result, out) = audit_of(text, "revenue");
+            result.unwrap();
+            assert!(
+                out.contains("No expect: in this file; expect: needs model format 5.6.0 (forge upgrade --to 5.6.0)"),
+                "{out}"
+            );
+            assert!(!out.contains("forge validate cannot say"), "{out}");
+            // At 5.6.0 the line is as before
+            let now = text.replace("5.4.0", "5.6.0");
+            assert!(!audit_core_of(&now, "revenue").expect_needs_upgrade);
         }
 
         #[test]
