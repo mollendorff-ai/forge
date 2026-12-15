@@ -33,15 +33,32 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         return Err(EvalError::new("MATCH requires an array"));
     };
 
-    let found = if match_type == 0.0 {
-        arr.iter()
-            .position(|val| exact_match(&lookup_value, val, true))
-    } else {
-        approximate_match(&lookup_value, &arr, match_type.is_sign_negative())
+    let find = |lookup_value: &Value| {
+        let found = if match_type == 0.0 {
+            arr.iter()
+                .position(|val| exact_match(lookup_value, val, true))
+        } else {
+            approximate_match(lookup_value, &arr, match_type.is_sign_negative())
+        };
+        found
+            .map(|i| Value::Number(precision::count(i + 1)))
+            .ok_or_else(|| EvalError::new("#N/A: MATCH: value not found"))
     };
-    found
-        .map(|i| Value::Number(precision::count(i + 1)))
-        .ok_or_else(|| EvalError::new("#N/A: MATCH: value not found"))
+    // Each of several values looked up on its own, its #N/A kept in its
+    // item, as in Excel: MATCH({"B","z"}, t, 0) is {1,#N/A} (ADR-093)
+    match &lookup_value {
+        Value::Array(values) if values.len() > 1 => Ok(Value::Array(
+            values
+                .iter()
+                .map(|value| {
+                    crate::core::array_calculator::evaluator::error_item::kept(find(value))
+                })
+                .collect::<Vec<_>>()
+                .into(),
+        )
+        .shaped_like(values)),
+        one => find(one),
+    }
 }
 
 /// MATCH with match type 1 (`descending` false: the last value at most the

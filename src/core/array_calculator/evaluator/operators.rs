@@ -2,6 +2,7 @@
 //! element over arrays, and unary minus. `+` adds as Excel does, a text that
 //! reads as a number or a date included; `&` joins.
 
+use super::error_item::kept;
 use super::{date_serial, excel_date_serial, EvalError, Grid, Value};
 use crate::core::precision::{excel_equal, excel_order, final_sum};
 use std::cmp::Ordering;
@@ -44,11 +45,16 @@ fn element_by_element(
     right: &Value,
     scalar: impl Fn(&str, &Value, &Value) -> Result<Value, EvalError> + Copy,
 ) -> Result<Value, EvalError> {
+    // Each pair's result in its item, an error included: the left item's
+    // error first, as Excel gives it (ADR-093)
     let each = |pairs: &mut dyn Iterator<Item = (&Value, &Value)>, columns: usize| {
-        pairs
-            .map(|(a, b)| element_by_element(op, a, b, scalar))
-            .collect::<Result<Vec<_>, _>>()
-            .map(|items| Value::Array(Grid::new(items, columns)))
+        let items = pairs
+            .map(|(a, b)| match (a, b) {
+                (Value::Error(e), _) | (_, Value::Error(e)) => Value::Error(e.clone()),
+                _ => kept(element_by_element(op, a, b, scalar)),
+            })
+            .collect::<Vec<_>>();
+        Ok(Value::Array(Grid::new(items, columns)))
     };
     match (left, right) {
         (Value::Array(l), Value::Array(r)) => {
@@ -356,11 +362,15 @@ pub fn values_equal(left: &Value, right: &Value) -> bool {
 /// Evaluate a unary operation
 pub(super) fn evaluate_unary_op(op: &str, operand: &Value) -> Result<Value, EvalError> {
     if let Value::Array(grid) = operand {
-        return grid
+        // An item's error stays in its item (ADR-093)
+        let items = grid
             .iter()
-            .map(|item| evaluate_unary_op(op, item))
-            .collect::<Result<Vec<_>, _>>()
-            .map(|items| Value::Array(Grid::new(items, grid.columns())));
+            .map(|item| match item {
+                Value::Error(e) => Value::Error(e.clone()),
+                _ => kept(evaluate_unary_op(op, item)),
+            })
+            .collect::<Vec<_>>();
+        return Ok(Value::Array(Grid::new(items, grid.columns())));
     }
     match op {
         // -(an empty cell) is 0 (ADR-059), and so is its percent
@@ -385,6 +395,12 @@ pub(super) fn evaluate_unary_op(op: &str, operand: &Value) -> Result<Value, Eval
 
 #[cfg(test)]
 mod tests {
+    /// Unary minus over an array keeps an item's error in its item
+    /// (ADR-093): -(1/{1;0}) is {-1;#DIV/0!}, then {-1;7}, 6 by hand
+    #[test]
+    fn unary_minus_keeps_an_items_error() {
+        super::super::tests::is_exactly("SUM(IFERROR(-(1 / {1;0}), 7))", 6.0);
+    }
 
     /// The last `+` or `-` of a cell (ADR-066): element by element, and only
     /// where both operands are numbers

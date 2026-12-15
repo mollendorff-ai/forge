@@ -12,13 +12,13 @@
 //! Each argument is evaluated once. The function is then called on each item,
 //! its arguments given as the values already found ([`given`]), so an
 //! argument is never evaluated again (a `ROUND` of a `ROUND` would double
-//! its work at each level) and an empty cell stays an empty cell. Forge has
-//! no error value inside an array: an item whose result is an error fails
-//! the whole formula, naming the item, as `1/{1;0}` does, and what reads an
-//! error as an answer (`ISNUMBER`, `IFERROR`) refuses it ([`refused`]) until
-//! an item can hold one (roadmap E-ERROR-IN-AN-ITEM).
+//! its work at each level) and an empty cell stays an empty cell. An item
+//! whose result is an error keeps it in its item, as Excel does (ADR-093):
+//! `IFERROR(SQRT({4;-1}), 0)` is `{2;0}`, and `SUM(SQRT({4;-1}))` meets the
+//! second item's `#NUM!` (`error_item.rs`).
 
-use super::{evaluate, EvalContext, EvalError, Expr, Value};
+use super::error_item::{holding, kept, one};
+use super::{EvalContext, EvalError, Expr, Value};
 
 /// Whether `name` (upper case) is a function each of whose arguments is one
 /// value: a text or a number, never a range it reads whole.
@@ -38,14 +38,16 @@ pub(super) fn of_one_value(name: &str) -> bool {
             | "TANH" | "RADIANS" | "DEGREES"
             // Information (info.rs): what each value is (E-INFORMATION-OF-AN-ARRAY)
             | "ISNUMBER" | "ISTEXT" | "ISNONTEXT" | "ISLOGICAL" | "ISBLANK" | "N"
+            // What reads an error as an answer, item by item (ADR-093)
+            | "ISERROR" | "ISERR" | "ISNA" | "IFERROR" | "IFNA"
     )
 }
 
-/// Whether `name` (upper case) answers what its value is, and so reads an
-/// error as one more answer: an array of no items is FALSE to it, as the
-/// #CALC! Excel has there is
-fn tells_what_it_is(name: &str) -> bool {
-    name.starts_with("IS")
+/// Whether `name` (upper case) reads an error as an answer: an IS function,
+/// IFERROR or IFNA, to which an array of no items is the #CALC! Excel has
+/// there (ISNUMBER of it FALSE, ISERROR TRUE, IFERROR its fallback)
+fn reads_errors(name: &str) -> bool {
+    name.starts_with("IS") || matches!(name, "IFERROR" | "IFNA")
 }
 
 /// What `expr` gave, a value or an error, when it is an argument already
@@ -74,88 +76,57 @@ fn items(value: &Result<Value, EvalError>) -> Option<usize> {
 
 /// Call `name`, a function of one value ([`of_one_value`]), by `call`: on
 /// its arguments' values, or on each item when one of them is an array of
-/// more than one item. Arrays of more than one item must be of one length
-/// (Excel gives #N/A past the shorter, an error item Forge cannot hold); an
-/// array of one item is that item, an array of none is #CALC! (Excel has
-/// none: what would give one is #CALC! there), and a single value is given
-/// to every call. An argument in error is given as it is, to each call, so
-/// the function reports it as it did.
+/// more than one item. Arrays of more than one item pair up item by item,
+/// and past the shorter an item is #N/A, as in Excel; an array of one item
+/// is that item, an array of none is #CALC! (Excel has none: what would give
+/// one is #CALC! there), and a single value is given to every call. An
+/// argument in error is given as it is, to each call, so the function
+/// reports it as it did. An item whose result is an error keeps it (ADR-093).
 pub(super) fn each_item(
     name: &str,
     args: &[Expr],
     ctx: &EvalContext,
     call: impl Fn() -> Result<Value, EvalError>,
 ) -> Result<Value, EvalError> {
+    let none = || EvalError::new(format!("#CALC!: {name} is given an array of no items"));
     let values: Vec<Result<Value, EvalError>> = args
         .iter()
         .map(|arg| {
-            evaluate(arg, ctx).map(|value| match value {
+            holding(arg, ctx).and_then(|value| match value {
                 // An array of one item is that item: LEN({"hello"}) is 5
-                Value::Array(items) if items.len() == 1 => items[0].clone(),
-                value => value,
+                Value::Array(items) if items.len() == 1 => one(items[0].clone()),
+                Value::Array(items) if items.is_empty() && reads_errors(name) => Err(none()),
+                value => Ok(value),
             })
         })
         .collect();
     let lengths: Vec<usize> = values.iter().filter_map(items).collect();
-    let Some(&length) = lengths.first() else {
+    let Some(&length) = lengths.iter().max() else {
         return with_given(args, values, ctx, &call);
     };
     if lengths.contains(&0) {
-        if tells_what_it_is(name) {
-            return Ok(Value::Boolean(false));
-        }
-        return Err(EvalError::new(format!(
-            "#CALC!: {name} is given an array of no items"
-        )));
-    }
-    if let Some(other) = lengths.iter().find(|&&other| other != length) {
-        return Err(EvalError::new(format!(
-            "{name}: arrays of {length} and {other} items do not pair up (Excel gives #N/A past the shorter)"
-        )));
+        return Err(none());
     }
     let results = (0..length)
         .map(|at| {
+            // An item in error is given as its error, and a result in
+            // error is kept in its item
             let item = values.iter().map(|value| match value {
-                Ok(Value::Array(items)) => Ok(items[at].clone()),
+                Ok(Value::Array(items)) => items.get(at).cloned().map_or_else(
+                    || {
+                        Err(EvalError::new(format!(
+                            "#N/A: {name}'s arrays of {} and {length} items pair up only as far as the shorter",
+                            items.len()
+                        )))
+                    },
+                    one,
+                ),
                 other => other.clone(),
             });
-            with_given(args, item.collect(), ctx, &call)
-                .and_then(|result| finite(name, result))
-                .map_err(|e| in_item(e, at + 1, length))
+            kept(with_given(args, item.collect(), ctx, &call).and_then(|result| finite(name, result)))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Vec<_>>();
     Ok(Value::Array(results.into()).shaped_like_first(&values))
-}
-
-/// What the error of an item says past the item: Forge cannot keep it in its
-/// item, as Excel does, so what reads an error as an answer (ISNUMBER,
-/// ISERROR, IFERROR) refuses it ([`refused`]) rather than read the whole
-/// array as one error and answer wrongly in silence
-const NOT_HELD: &str = "an error inside an array is not held in its item yet, E-ERROR-IN-AN-ITEM";
-
-/// The error `e` of item `at` of `length`, said once however deep it is
-fn in_item(e: EvalError, at: usize, length: usize) -> EvalError {
-    if e.message.contains(NOT_HELD) {
-        return e;
-    }
-    EvalError::new(format!("{} (item {at} of {length}; {NOT_HELD})", e.message))
-}
-
-/// `result` for a function that reads an error as an answer (ISNUMBER,
-/// ISERROR, IFERROR and the like), unless it is the error of an item, which
-/// is refused: `ISNUMBER(FIND("B", {"b";"B"}))` is `{FALSE;TRUE}` in Excel,
-/// and FALSE for the whole array would be wrong.
-///
-/// # Errors
-///
-/// The error of an item, as [`each_item`] gives it.
-pub(super) fn refused(
-    result: Result<Value, EvalError>,
-) -> Result<Result<Value, EvalError>, EvalError> {
-    match result {
-        Err(e) if e.message.contains(NOT_HELD) => Err(e),
-        other => Ok(other),
-    }
 }
 
 /// `call` with each argument of `args` given as what it gave in `values`
@@ -194,7 +165,6 @@ pub(super) fn finite(name: &str, value: Value) -> Result<Value, EvalError> {
 mod tests {
     use super::super::tests as h;
     use super::super::{EvalContext, Value};
-    use super::NOT_HELD;
 
     /// The audit's table `d` (AU-MAP-ARRAY): `t`, eight one-letter texts,
     /// and `n`, eight numbers
@@ -306,33 +276,52 @@ mod tests {
         h::is_exactly_in("SUM(ABS(t.b))", &ctx, 0.0);
     }
 
-    /// An error in one item cannot be kept in its item, so what reads an
-    /// error as an answer refuses it rather than answer for the whole array:
-    /// Excel gives 3 for the first (FIND finds B in b, B and b), 2 for the
-    /// second (IFERROR makes the -1's #NUM! a 0), 64 for TYPE of an array
+    /// An error in one item stays in its item (ADR-093), so what reads an
+    /// error as an answer reads it there alone, as Excel does. By hand from
+    /// Excel's FIND, IS functions, IFERROR and TYPE pages: UPPER(d.t) is B,
+    /// A, A, B, C, B, C, A, so FIND("B") is 1 in items 1, 4 and 6 and
+    /// #VALUE! in the five others; FIND("B", d.t), case and all, finds item
+    /// 4 alone, #VALUE! in seven; SQRT({4;-1}) is {2;#NUM!}; 1/{1;0} is
+    /// {1;#DIV/0!}. Forge refused the first and the IS functions here, and
+    /// gave 0 for IFERROR(1/{1;0}, 0), one value, in silence
     #[test]
-    fn an_item_in_error_is_refused_where_an_error_would_be_an_answer() {
+    fn an_item_in_error_stays_in_its_item() {
         let ctx = audit();
-        for formula in [
-            "SUMPRODUCT(--ISNUMBER(FIND(\"B\", UPPER(d.t))))",
-            "SUMPRODUCT(--ISERROR(FIND(\"B\", d.t)))",
-            "SUMPRODUCT(--ISNA(FIND(\"B\", d.t)))",
-            "SUMPRODUCT(--ISTEXT(FIND(\"B\", d.t)))",
-            "SUMPRODUCT(--ISNONTEXT(FIND(\"B\", d.t)))",
-            "SUMPRODUCT(--ISLOGICAL(FIND(\"B\", d.t)))",
-            "SUMPRODUCT(--ISBLANK(FIND(\"B\", d.t)))",
-            "TYPE(SQRT({4;-1}))",
-            "SUM(IFERROR(SQRT({4;-1}), 0))",
-            "SUM(IFNA(SQRT({4;-1}), 0))",
+        for (formula, expected) in [
+            ("SUMPRODUCT(--ISNUMBER(FIND(\"B\", UPPER(d.t))))", 3.0),
+            ("SUMPRODUCT(--ISERROR(FIND(\"B\", d.t)))", 7.0),
+            // #VALUE! is no #N/A, and is an error ISERR counts
+            ("SUMPRODUCT(--ISNA(FIND(\"B\", d.t)))", 0.0),
+            ("SUMPRODUCT(--ISERR(FIND(\"B\", d.t)))", 7.0),
+            // an error is no text, no logical value and no empty cell
+            ("SUMPRODUCT(--ISTEXT(FIND(\"B\", d.t)))", 0.0),
+            ("SUMPRODUCT(--ISNONTEXT(FIND(\"B\", d.t)))", 8.0),
+            ("SUMPRODUCT(--ISLOGICAL(FIND(\"B\", d.t)))", 0.0),
+            ("SUMPRODUCT(--ISBLANK(FIND(\"B\", d.t)))", 0.0),
+            // TYPE of an array is 64, whatever its items hold
+            ("TYPE(SQRT({4;-1}))", 64.0),
+            // {2;0} and {1;0}
+            ("SUM(IFERROR(SQRT({4;-1}), 0))", 2.0),
+            ("SUM(IFERROR(1/{1;0}, 0))", 1.0),
         ] {
-            assert!(h::error_in(formula, &ctx).contains(NOT_HELD), "{formula}");
+            assert!(h::near(h::number_in(formula, &ctx), expected), "{formula}");
+        }
+        // IFNA leaves an error that is no #N/A, and SUM meets it, naming it
+        for formula in ["SUM(IFNA(SQRT({4;-1}), 0))", "SUM(SQRT({4;-1}))"] {
+            assert_eq!(
+                h::error_in(formula, &ctx),
+                "Eval error: SQRT of negative number (item 2 of 2)",
+                "{formula}"
+            );
         }
         // an error of the whole argument is still read as an answer
         assert!(h::truth("ISERROR(SQRT(-1))"));
         h::is_exactly("IFERROR(SQRT(-1), 7)", 7.0);
-        // said once, however deep: SQRT's item, then MOD's
-        let error = h::error_in("MOD({1;2}, SQRT({4;-1}))", &ctx);
-        assert_eq!(error.matches(NOT_HELD).count(), 1, "{error}");
+        // said once, however deep: SQRT's item, through MOD's
+        assert_eq!(
+            h::error_in("MOD({1;2}, SQRT({4;-1}))", &ctx),
+            "Eval error: SQRT of negative number (item 2 of 2)"
+        );
     }
 
     /// What a call was given is its own: one formula, read again in the next
@@ -357,27 +346,30 @@ mod tests {
         assert!(ctx.given.borrow().is_empty());
     }
 
-    /// Arrays of two lengths, both above one, do not pair up; an item's error
-    /// fails the formula, naming the item, as `1/{1;0}` does
+    /// Arrays of two lengths, both above one, pair up as far as the shorter,
+    /// and past it an item is #N/A, as in Excel; an item's error is the
+    /// formula's when nothing reads it as an answer, naming the item
     #[test]
-    fn a_mismatch_or_an_item_in_error_is_refused() {
+    fn past_the_shorter_array_or_in_error_an_item_is_its_error() {
         let ctx = EvalContext::new();
+        // MOD(1, 1), MOD(2, 2), then #N/A
         assert_eq!(
             h::error_in("MOD({1;2;3}, {1;2})", &ctx),
-            "Eval error: MOD: arrays of 3 and 2 items do not pair up (Excel gives #N/A past the shorter)"
+            "Eval error: #N/A: MOD's arrays of 2 and 3 items pair up only as far as the shorter (item 3 of 3)"
         );
+        h::is_exactly("SUM(IFNA(MOD({1;2;3}, {1;2}), 7))", 7.0);
         assert_eq!(
             h::error_in("SQRT({4;-1})", &ctx),
-            format!("Eval error: SQRT of negative number (item 2 of 2; {NOT_HELD})")
+            "Eval error: SQRT of negative number (item 2 of 2)"
         );
         // EXP(1000) is too large: #NUM! in Excel, as is -8 to the power 0.5
         assert_eq!(
             h::error_in("EXP({1;1000})", &ctx),
-            format!("Eval error: #NUM!: EXP result is too large (item 2 of 2; {NOT_HELD})")
+            "Eval error: #NUM!: EXP result is too large (item 2 of 2)"
         );
         assert_eq!(
             h::error_in("POWER({-8;4}, 0.5)", &ctx),
-            format!("Eval error: #NUM!: negative base with a fractional exponent (item 1 of 2; {NOT_HELD})")
+            "Eval error: #NUM!: negative base with a fractional exponent (item 1 of 2)"
         );
         // an array of no items, alone or beside a longer one (FILTER keeping
         // nothing; #CALC! in Excel)
@@ -389,26 +381,29 @@ mod tests {
             "MOD(FILTER(t.v, t.f), 2)",
             "MOD({1;2}, FILTER(t.v, t.f))",
             "LEN(FILTER(t.v, t.f))",
+            // IFNA leaves #CALC!, which is no #N/A
+            "IFNA(FILTER(t.v, t.f), 5)",
         ] {
             assert!(h::error_in(formula, &ctx).contains("#CALC!"), "{formula}");
         }
-        // an IS function reads that #CALC! as an answer, FALSE, as Excel's
-        // IS functions read any error (E-INFORMATION-OF-AN-ARRAY); N passes
-        // it on, as Excel's N does an error
-        for formula in ["ISNUMBER(FILTER(t.v, t.f))", "ISBLANK(FILTER(t.v, t.f))"] {
-            assert_eq!(
-                h::eval(formula, &ctx),
-                Ok(Value::Boolean(false)),
-                "{formula}"
-            );
+        // what reads an error as an answer reads that #CALC! as one, as
+        // Excel's IS functions and IFERROR read any error
+        // (E-INFORMATION-OF-AN-ARRAY); N passes it on, as Excel's N does
+        for (formula, expected) in [
+            ("ISNUMBER(FILTER(t.v, t.f))", Value::Boolean(false)),
+            ("ISBLANK(FILTER(t.v, t.f))", Value::Boolean(false)),
+            ("ISERROR(FILTER(t.v, t.f))", Value::Boolean(true)),
+            ("IFERROR(FILTER(t.v, t.f), 5)", Value::Number(5.0)),
+        ] {
+            assert_eq!(h::eval(formula, &ctx), Ok(expected), "{formula}");
         }
         assert!(h::error_in("N(FILTER(t.v, t.f))", &ctx).contains("#CALC!"));
         // an argument in error fails before any item is worked
         assert_eq!(h::error_in("LEN(1/0)", &ctx), h::error_in("1/0", &ctx));
-        // beside an array, in each item: the first item's call reports it
+        // beside an array, in each item: the first item meets it
         assert_eq!(
             h::error_in("MOD({1;2}, 1/0)", &ctx),
-            format!("{} (item 1 of 2; {NOT_HELD})", h::error_in("1/0", &ctx))
+            format!("{} (item 1 of 2)", h::error_in("1/0", &ctx))
         );
     }
 

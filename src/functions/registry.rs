@@ -10,7 +10,7 @@
 //! See ADR-013 for the design rationale.
 //! See ADR-014 for scalar/array classification.
 
-pub use super::definitions::FUNCTIONS;
+pub use super::definitions::{ANALYSIS_FUNCTIONS, FUNCTIONS};
 
 /// Function category for grouping
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -73,46 +73,46 @@ pub struct FunctionDef {
 
 /// Get all functions
 pub fn all_functions() -> impl Iterator<Item = &'static FunctionDef> {
-    FUNCTIONS.iter()
+    FUNCTIONS.iter().chain(ANALYSIS_FUNCTIONS)
 }
 
 /// Count all functions
 #[must_use]
 pub fn count_all() -> usize {
-    FUNCTIONS.len()
+    FUNCTIONS.len() + ANALYSIS_FUNCTIONS.len()
 }
 
 /// Get functions by category
 pub fn by_category(category: Category) -> impl Iterator<Item = &'static FunctionDef> {
-    FUNCTIONS.iter().filter(move |f| f.category == category)
+    all_functions().filter(move |f| f.category == category)
 }
 
 /// Find function by name
 #[must_use]
 pub fn find_function(name: &str) -> Option<&'static FunctionDef> {
-    FUNCTIONS.iter().find(|f| f.name == name)
+    all_functions().find(|f| f.name == name)
 }
 
 /// Count scalar functions (v1.0.0 compatible)
 #[must_use]
 pub fn count_scalar() -> usize {
-    FUNCTIONS.iter().filter(|f| f.scalar).count()
+    all_functions().filter(|f| f.scalar).count()
 }
 
 /// Count array-only functions (v5.0.0 only)
 #[must_use]
 pub fn count_array_only() -> usize {
-    FUNCTIONS.iter().filter(|f| !f.scalar).count()
+    all_functions().filter(|f| !f.scalar).count()
 }
 
 /// Get scalar functions only
 pub fn scalar_functions() -> impl Iterator<Item = &'static FunctionDef> {
-    FUNCTIONS.iter().filter(|f| f.scalar)
+    all_functions().filter(|f| f.scalar)
 }
 
 /// Get array-only functions
 pub fn array_only_functions() -> impl Iterator<Item = &'static FunctionDef> {
-    FUNCTIONS.iter().filter(|f| !f.scalar)
+    all_functions().filter(|f| !f.scalar)
 }
 
 #[cfg(test)]
@@ -128,7 +128,7 @@ mod tests {
 
             #[test]
             fn test_function_count() {
-                assert_eq!(count_all(), 206, "Registry should have 206 functions");
+                assert_eq!(count_all(), 207, "Registry should have 207 functions");
             }
 
             #[test]
@@ -147,7 +147,7 @@ mod tests {
                 let array_only = count_array_only();
                 assert_eq!(
                     scalar + array_only,
-                    206,
+                    207,
                     "Scalar + array-only should equal total"
                 );
                 // 24 array-only functions:

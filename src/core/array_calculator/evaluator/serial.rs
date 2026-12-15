@@ -88,6 +88,34 @@ pub fn serial_date_text(serial: f64) -> String {
         .map_or_else(|| serial.to_string(), |d| d.format("%Y-%m-%d").to_string())
 }
 
+/// Parse a Value into a `NaiveDate` (supports YYYY-MM-DD strings and Excel serial numbers)
+pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::EvalError> {
+    use super::{EvalError, Value};
+    use chrono::NaiveDate;
+
+    match val {
+        Value::Text(s) => {
+            // Try YYYY-MM-DD format
+            NaiveDate::parse_from_str(s, "%Y-%m-%d")
+                .map_err(|_| EvalError::new(format!("Invalid date format: '{s}'")))
+        },
+        Value::Number(n) => {
+            // Excel's serial, its fraction cut: the day DATE gives it (day 1
+            // is 1900-01-01). A negative serial is no date, nor is 60, the
+            // 29 February 1900 Excel counts and the calendar never had.
+            let days = n.to_i64().filter(|days| *days >= 0);
+            days.and_then(serial_day).ok_or_else(|| {
+                EvalError::new(if days == Some(60) {
+                    format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
+                } else {
+                    format!("Invalid Excel date serial: {n}")
+                })
+            })
+        },
+        _ => Err(EvalError::new("Expected date string or serial number")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

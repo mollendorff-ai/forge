@@ -353,8 +353,8 @@ for item, ids in {
                                       "s_mixed_desc_3 s_mixed_desc_6 s_text_desc_first",
     "F-UNIQUE-SORT-BY-COLUMN": "u_once_rows u_once_sum u_explicit_defaults u_bycol_on_column u_bycol_on_column_sum "
                                "u_row_bycol u_row_bycol_sum u_row_bycol_once s_row_bycol s_row_bycol_desc s_column_bycol",
-    # FIND of a text not found is an error in its item only
-    "E-ERROR-IN-AN-ITEM": "a_upper_exact",
+    # E-ERROR-IN-AN-ITEM is done (2026-12-15): FIND of a text not found is an
+    # error in its item only, so a_upper_exact agrees.
 }.items():
     for cid in ids.split():
         HELD[cid] = item

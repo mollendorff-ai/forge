@@ -61,7 +61,8 @@ pub fn try_evaluate(
         "COUNT" => {
             let mut count = 0;
             for arg in args {
-                let val = evaluate(arg, ctx)?;
+                // An item in error is no number, and is not counted (ADR-093)
+                let val = super::error_item::holding(arg, ctx)?;
                 match val {
                     Value::Array(arr) => {
                         count += arr.iter().filter_map(super::range::range_number).count();
@@ -117,7 +118,8 @@ pub fn try_evaluate(
         "COUNTA" => {
             let mut count = 0;
             for arg in args {
-                let val = evaluate(arg, ctx)?;
+                // An item in error is a value, and is counted (ADR-093)
+                let val = super::error_item::holding(arg, ctx)?;
                 match val {
                     Value::Array(arr) => {
                         count += arr.iter().filter(|v| !matches!(v, Value::Null)).count();

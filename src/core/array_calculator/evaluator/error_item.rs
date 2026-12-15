@@ -1,0 +1,279 @@
+//! An error held in one item of an array, as Excel holds it (ADR-093,
+//! roadmap E-ERROR-IN-AN-ITEM).
+//!
+//! `SQRT({4;-1})` is `{2;#NUM!}` in Excel: the error is the second item's,
+//! and `IFERROR(SQRT({4;-1}), 0)` makes it a 0 there alone. Forge held no
+//! error inside an array, so the whole formula failed, or a function that
+//! reads an error as an answer read the whole array as one error.
+//!
+//! An item's error is [`Value::Error`]. The functions that work item by item
+//! and the operators keep an item's error in its item, and only what reads an
+//! error as an answer, or picks an item without reading it, evaluates its
+//! argument [`holding`] errors: the IS functions, `IFERROR`, `IFNA`, `TYPE`,
+//! `COUNT`, `COUNTA`, `IF`'s results, `INDEX`, `ROWS` and `COLUMNS`. Every
+//! other reader meets the first item in error as the formula's error
+//! ([`met`], called by `evaluate`), naming the item: `SUM` of an array
+//! holding one is that error, as in Excel, and never skips it as it skips
+//! text.
+
+use super::{evaluate, EvalContext, EvalError, Expr, Value};
+
+/// `expr` evaluated where an item's error is read as an answer or picked:
+/// an array keeps the errors of its items, and one value that is an error
+/// is that error (`INDEX` picking an item in error)
+pub(super) fn holding(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
+    ctx.holding.set(true);
+    evaluate(expr, ctx).and_then(one)
+}
+
+/// `value`, unless it holds an error: an item's error is the formula's,
+/// naming the item (`SQRT of negative number (item 2 of 2)`)
+pub(super) fn met(value: Value) -> Result<Value, EvalError> {
+    if let Value::Array(grid) = &value {
+        if let Some((at, Value::Error(e))) = grid
+            .iter()
+            .enumerate()
+            .find(|(_, item)| matches!(item, Value::Error(_)))
+        {
+            return Err(EvalError::new(format!(
+                "{} (item {} of {})",
+                e.message,
+                at + 1,
+                grid.len()
+            )));
+        }
+    }
+    one(value)
+}
+
+/// One value read as itself: an item's error is that error
+pub(super) fn one(value: Value) -> Result<Value, EvalError> {
+    match value {
+        Value::Error(e) => Err(e),
+        other => Ok(other),
+    }
+}
+
+/// What a function gives for one item, its error kept in the item
+pub(super) fn kept(result: Result<Value, EvalError>) -> Value {
+    result.unwrap_or_else(Value::Error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests as h;
+    use super::super::{EvalContext, EvalError, Value};
+    use super::{kept, met, one};
+
+    /// The four forms of a value an item's error can take, read back
+    #[test]
+    fn an_item_in_error_is_met_as_its_error_naming_the_item() {
+        let error = EvalError::new("#NUM!: x");
+        let held = Value::Array(vec![Value::Number(2.0), Value::Error(error.clone())].into());
+        assert_eq!(met(held).unwrap_err().message, "#NUM!: x (item 2 of 2)");
+        assert_eq!(met(Value::Error(error.clone())), Err(error.clone()));
+        assert_eq!(one(Value::Number(1.0)), Ok(Value::Number(1.0)));
+        assert_eq!(kept(Err(error.clone())), Value::Error(error.clone()));
+        assert_eq!(Value::Error(error.clone()), Value::Error(error));
+        assert_ne!(Value::Error(EvalError::new("a")), Value::Null);
+        // An item's error is never read as a number nor as text
+        assert_eq!(Value::Error(EvalError::new("a")).as_number(), None);
+        assert_eq!(Value::Error(EvalError::new("a")).as_text(), "");
+        // The flag is taken by the one evaluation it was set for
+        let ctx = EvalContext::new();
+        assert!(h::error_in("SUM(SQRT({4;-1}))", &ctx).contains("(item 2 of 2)"));
+        assert!(!ctx.holding.get());
+    }
+
+    /// Blind cases (ADR-090): written by a fresh agent on Sonnet 5.5 from
+    /// the roadmap item E-ERROR-IN-AN-ITEM and Excel's documented rules
+    /// alone, never this code, each figure from the derivation in its
+    /// comment, as it wrote them. An error is expected where the agent wrote
+    /// one, and its kind must be in the message, Forge's "Division by zero"
+    /// being #DIV/0! and "SQRT of negative number" #NUM!, as the blind cases
+    /// of info/mod.rs and validation/sweep read them. "(unsure)" is the
+    /// agent's.
+    /// The table is its: d.t = b, A, a, B, c, b, C, a; d.n = 3, 1, 2, 3, 4,
+    /// -1, 2, 0.5
+    #[test]
+    fn blind_cases_of_an_error_in_an_item() {
+        enum Is {
+            N(f64),
+            E(&'static str),
+        }
+        use Is::{E, N};
+        let ctx = blind();
+        let cases: [(&str, &str, Is); 65] = [
+            // E1: SQRT(-4) is #NUM! in the only item, IFERROR makes it 7
+            ("E1", "SUM(IFERROR(SQRT({-4}),7))", N(7.0)),
+            // E2: both items #NUM!, each becomes 5
+            ("E2", "SUM(IFERROR(SQRT({-1;-4}),5))", N(10.0)),
+            // E3: both items are errors: {TRUE;TRUE}
+            ("E3", "SUMPRODUCT(--ISERROR(SQRT({-1;-4})))", N(2.0)),
+            // E4: an array of errors passed to SUM is an error
+            ("E4", "SUM(SQRT({-1;-4}))", E("#NUM!")),
+            // E5: COUNT ignores error items; no item is a number (fairly sure)
+            ("E5", "COUNT(SQRT({-1;-4}))", N(0.0)),
+            // E6: ISNUMBER of an error is FALSE
+            ("E6", "SUMPRODUCT(--ISNUMBER(SQRT({-1;-4})))", N(0.0)),
+            // E7: 2 + 3
+            ("E7", "SUM(IFERROR(SQRT({4;9}),0))", N(5.0)),
+            // E8: no error, SUM as normal
+            ("E8", "SUM(SQRT({4;9}))", N(5.0)),
+            // E9: no error
+            ("E9", "SUMPRODUCT(--ISERROR(SQRT({4;9})))", N(0.0)),
+            // E10: UPPER gives B,A,A,B,C,B,C,A; FIND("B") 1 in items 1, 4, 6
+            (
+                "E10",
+                "SUMPRODUCT(--ISNUMBER(FIND(\"B\",UPPER(d.t))))",
+                N(3.0),
+            ),
+            // E11: {2;0}
+            ("E11", "SUM(IFERROR(SQRT({4;-1}),0))", N(2.0)),
+            // E12: {1;0}
+            ("E12", "SUM(IFERROR(1/{1;0},0))", N(1.0)),
+            // E13
+            ("E13", "SUM(SQRT({4;-1}))", E("#NUM!")),
+            // E14: the error in the first item: {0;2;3}
+            ("E14", "SUM(IFERROR(SQRT({-1;4;9}),0))", N(5.0)),
+            // E15: the error in the last item: {2;3;0}
+            ("E15", "SUM(IFERROR(SQRT({4;9;-1}),0))", N(5.0)),
+            // E16: INDEX picks the bad item
+            ("E16", "INDEX(SQRT({-1;4;9}),1)", E("#NUM!")),
+            // E17: INDEX picks a good item (fairly sure)
+            ("E17", "INDEX(SQRT({-1;4;9}),2)", N(2.0)),
+            // E18
+            ("E18", "INDEX(SQRT({4;-1}),2)", E("#NUM!")),
+            // E19: the shape is kept, no error comes out (fairly sure)
+            ("E19", "ROWS(SQRT({4;-1}))", N(2.0)),
+            // E20: FIND is case-sensitive: only item 4, "B"
+            ("E20", "SUMPRODUCT(--ISNUMBER(FIND(\"B\",d.t)))", N(1.0)),
+            // E21: SEARCH ignores case: b, B, b
+            ("E21", "SUMPRODUCT(--ISNUMBER(SEARCH(\"B\",d.t)))", N(3.0)),
+            // E22: A, a, a
+            ("E22", "SUMPRODUCT(--ISNUMBER(SEARCH(\"a\",d.t)))", N(3.0)),
+            // E23: COUNT ignores the five #VALUE! items
+            ("E23", "COUNT(SEARCH(\"b\",d.t))", N(3.0)),
+            // E24: every item #VALUE!
+            ("E24", "SUM(IFERROR(FIND(\"z\",d.t),0))", N(0.0)),
+            // E25: LEN(2) is 1, LEN of #NUM! is #NUM!, which becomes 0
+            ("E25", "SUM(IFERROR(LEN(SQRT({4;-1})),0))", N(1.0)),
+            // E26: 1 + (-5)
+            ("E26", "SUM(IFERROR(LEN(SQRT({4;-1})),-5))", N(-4.0)),
+            // E27: inner {#NUM!;4}, outer {#NUM!;2}
+            ("E27", "SUM(IFERROR(SQRT(SQRT({-1;16})),0))", N(2.0)),
+            // E28: the error persists through LEN
+            ("E28", "SUM(LEN(SQRT({4;-1})))", E("#NUM!")),
+            // E29: LN(-1) is #NUM!, the seven others are positive
+            ("E29", "COUNT(LN(d.n))", N(7.0)),
+            // E30: √3, 1, √2, √3, 2, 0, √2, √0.5, rounded to 7 places
+            ("E30", "SUM(IFERROR(SQRT(d.n),0))", N(9.999_635_5)),
+            // E31: (-1)^0.5 is #NUM!
+            ("E31", "SUM(IFERROR({4;-1}^0.5,0))", N(2.0)),
+            // E32: {2;#DIV/0!;1.5}, the error staying through +1
+            ("E32", "SUM(IFERROR(1/{1;0;2}+1,0))", N(3.5)),
+            // E33
+            ("E33", "SUM(1/{1;0;2}+1)", E("#DIV/0!")),
+            // E34: d.n-3 is {0,-2,-1,0,1,-4,-1,-2.5}: items 1 and 4 #DIV/0!
+            ("E34", "SUMPRODUCT(--ISERROR(MOD(d.n,d.n-3)))", N(2.0)),
+            // E35: {TRUE;#NUM!}
+            ("E35", "SUMPRODUCT(--ISERROR(SQRT({4;-1})=2))", N(1.0)),
+            // E36: {"2x";#NUM!}, LEN("2x") 2
+            ("E36", "SUM(IFERROR(LEN(SQRT({4;-1})&\"x\"),0))", N(2.0)),
+            // E37: VALUE("x") is #VALUE!
+            ("E37", "SUM(IFERROR(VALUE({\"1\";\"x\"}),0))", N(1.0)),
+            // E38: {2;#VALUE!} becomes {2;0}
+            ("E38", "SUM(IFERROR({1;\"a\"}+1,0))", N(2.0)),
+            // E39: {2;20}, the fallback item by item (fairly sure)
+            ("E39", "SUM(IFERROR(SQRT({4;-1}),{10;20}))", N(22.0)),
+            // E40: IFNA replaces only #N/A
+            ("E40", "SUM(IFNA(SQRT({4;-1}),0))", E("#NUM!")),
+            // E41: {1;#N/A} gives {1;9}
+            ("E41", "SUM(IFNA(IF({1;0}=1,1,NA()),9))", N(10.0)),
+            // E42
+            ("E42", "SUMPRODUCT(--ISNA(IF({1;0}=1,1,NA())))", N(1.0)),
+            // E43: ISERR is FALSE for #N/A
+            ("E43", "SUMPRODUCT(--ISERR(IF({1;0}=1,1,NA())))", N(0.0)),
+            // E44: #NUM! counts as ISERR
+            ("E44", "SUMPRODUCT(--ISERR(SQRT({4;-1})))", N(1.0)),
+            // E45: #DIV/0! is not #N/A
+            ("E45", "SUMPRODUCT(--ISNA(1/{1;0}))", N(0.0)),
+            // E46
+            ("E46", "SUMPRODUCT(--ISERROR(IF({1;0;1}=1,1,NA())))", N(1.0)),
+            // E47: "B" first at item 1 (MATCH ignores case), "z" #N/A: {1,#N/A}
+            ("E47", "SUM(IFNA(MATCH({\"B\",\"z\"},d.t,0),0))", N(1.0)),
+            // E48: ISTEXT of an error is FALSE
+            ("E48", "SUMPRODUCT(--ISTEXT(SQRT({4;-1})))", N(0.0)),
+            // E49
+            ("E49", "SUMPRODUCT(--ISLOGICAL(SQRT({4;-1})))", N(0.0)),
+            // E50: ISBLANK of an error is FALSE
+            ("E50", "SUMPRODUCT(--ISBLANK(SQRT({4;-1})))", N(0.0)),
+            // E51
+            ("E51", "SUMPRODUCT(--ISNUMBER(SQRT({4;-1})))", N(1.0)),
+            // E52: TYPE of any array is 64
+            ("E52", "TYPE(SQRT({4;-1}))", N(64.0)),
+            // E53: a scalar error has TYPE 16
+            ("E53", "TYPE(SQRT(-1))", N(16.0)),
+            // E54: N(#NUM!) is #NUM! (unsure: Excel's page is silent on N of
+            // an array)
+            ("E54", "SUM(IFERROR(N(SQRT({4;-1})),0))", N(2.0)),
+            // E55 to E58
+            ("E55", "SUM(SQRT({4;-1}))", E("#NUM!")),
+            ("E56", "AVERAGE(SQRT({4;-1}))", E("#NUM!")),
+            ("E57", "MAX(SQRT({4;-1}))", E("#NUM!")),
+            ("E58", "MIN(SQRT({4;-1}))", E("#NUM!")),
+            // E59: SUMPRODUCT passes errors on; only what is no number is 0
+            ("E59", "SUMPRODUCT(SQRT({4;-1}),{1;1})", E("#NUM!")),
+            // E60: COUNT skips the error item (fairly sure)
+            ("E60", "COUNT(SQRT({4;-1}))", N(1.0)),
+            // E61: COUNTA counts errors (unsure for an array in memory)
+            ("E61", "COUNTA(SQRT({4;-1}))", N(2.0)),
+            // E62: the second item takes the else value 0 (fairly sure)
+            ("E62", "SUM(IF({TRUE;FALSE},SQRT({4;-1}),0))", N(2.0)),
+            // E63: the error item is chosen
+            ("E63", "SUM(IF({FALSE;TRUE},SQRT({4;-1}),0))", E("#NUM!")),
+            // E64: a scalar error still fails the formula
+            ("E64", "SQRT(-1)", E("#NUM!")),
+            // E65
+            ("E65", "IFERROR(SQRT(-1),0)", N(0.0)),
+        ];
+        let failed: Vec<String> = cases
+            .iter()
+            .filter_map(|(id, formula, expected)| {
+                let got = h::eval(formula, &ctx);
+                let right = match expected {
+                    N(n) => got
+                        .as_ref()
+                        .ok()
+                        .and_then(Value::as_number)
+                        .is_some_and(|v| (v - n).abs() <= 1e-7 * n.abs().max(1.0)),
+                    E(kind) => got.as_ref().err().is_some_and(|e| {
+                        e.message
+                            .replace("Division by zero", "#DIV/0!")
+                            .replace("SQRT of negative number", "#NUM!")
+                            .contains(kind)
+                    }),
+                };
+                let said = format!("{id} {formula}: {got:?}");
+                (!right).then_some(said)
+            })
+            .collect();
+        assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    /// The blind agent's table
+    fn blind() -> EvalContext {
+        let mut ctx = EvalContext::new();
+        let mut d = super::super::NameMap::default();
+        d.insert(
+            "t".to_string(),
+            std::sync::Arc::new(h::texts(&["b", "A", "a", "B", "c", "b", "C", "a"])),
+        );
+        d.insert(
+            "n".to_string(),
+            std::sync::Arc::new(h::numbers(&[3.0, 1.0, 2.0, 3.0, 4.0, -1.0, 2.0, 0.5])),
+        );
+        ctx.tables.insert("d".to_string(), d);
+        ctx
+    }
+}

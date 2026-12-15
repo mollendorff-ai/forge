@@ -2,6 +2,7 @@
 //!
 //! Functions: IF, IFERROR, IFNA, IFS
 
+use crate::core::array_calculator::evaluator::error_item::{holding, kept, met};
 use crate::core::array_calculator::evaluator::typed;
 use crate::core::array_calculator::evaluator::{
     evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
@@ -31,40 +32,34 @@ pub(super) fn condition(name: &str, value: &Value) -> Result<bool, EvalError> {
         }),
         // The callers hand on an array of one value only
         Value::Array(items) => items.first().map_or(Ok(false), |only| condition(name, only)),
+        // An item of an array condition in error (ADR-093)
+        Value::Error(e) => Err(e.clone()),
         other => Ok(other.is_truthy()),
-    }
-}
-
-/// One element of an array condition, read as [`condition`] reads a value;
-/// text that is no logical value is FALSE here, where Excel gives that
-/// element #VALUE!, as Forge holds no error inside an array
-pub(super) fn element_holds(value: &Value) -> bool {
-    match value {
-        Value::Text(text) => text_condition(text).unwrap_or(false),
-        other => other.is_truthy(),
     }
 }
 
 /// Evaluate IF function - conditional evaluation
 pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 3)?;
-    let condition = evaluate(&args[0], ctx)?;
+    let condition = holding(&args[0], ctx)?;
     if let Value::Array(conditions) = &condition {
         if conditions.len() != 1 {
             typed::forget_given(args);
-            return eval_if_array(conditions, args, ctx).map(|value| value.shaped_like(conditions));
+            return Ok(eval_if_array(conditions, args, ctx).shaped_like(conditions));
         }
     }
+    let condition = met(condition)?;
     // The call says which argument it gave, so the type is not read from a
     // second reading of a condition that may be volatile
     // (an IF with no else gives FALSE: the argument at 2 is none)
     let holds = self::condition(name, &condition)?;
     let at = if holds { 1 } else { 2 };
     typed::record_given(args, Some(at));
+    // The result keeps its items' errors for what reads them (ADR-093)
     if holds {
-        evaluate(&args[1], ctx)
+        holding(&args[1], ctx)
     } else if args.len() > 2 {
-        evaluate(&args[2], ctx)
+        holding(&args[2], ctx)
     } else {
         Ok(Value::Boolean(false))
     }
@@ -78,33 +73,32 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
 /// Excel and `LibreOffice` give each element its own result, so an error in
 /// one element of a branch is an error only where that branch is chosen:
 /// `SUM(IF(a > 0, 10 / a, 0))` with a = 0, 1, 2 is 15, and a branch no
-/// element chooses is never an error. A branch that is an error as a whole
-/// is evaluated again for each element that chooses it, at that element's
-/// row (Forge gave the error, as it has no error inside an array).
-fn eval_if_array(
-    conditions: &[Value],
-    args: &[Expr],
-    ctx: &EvalContext,
-) -> Result<Value, EvalError> {
+/// element chooses is never an error. An element's error, of its condition
+/// (text that is no logical value is #VALUE!) or of the branch it chooses,
+/// is kept in its item (ADR-093). A branch that is an error as a whole is
+/// evaluated again for each element that chooses it, at that element's row.
+fn eval_if_array(conditions: &[Value], args: &[Expr], ctx: &EvalContext) -> Value {
     let rows = conditions.len();
-    let when_true = evaluate(&args[1], ctx);
-    let when_false = args.get(2).map(|arg| (arg, evaluate(arg, ctx)));
+    let when_true = holding(&args[1], ctx);
+    let when_false = args.get(2).map(|arg| (arg, holding(arg, ctx)));
     let mut by_row = None;
-    conditions
+    let items = conditions
         .iter()
         .enumerate()
-        .map(|(row, condition)| {
+        .map(|(row, item)| {
             let mut chosen = |arg, whole| chosen_element(arg, whole, row, rows, ctx, &mut by_row);
-            if element_holds(condition) {
-                chosen(&args[1], &when_true)
-            } else if let Some((arg, whole)) = &when_false {
-                chosen(arg, whole)
-            } else {
-                Ok(Value::Null)
-            }
+            kept(condition("IF", item).and_then(|holds| {
+                if holds {
+                    chosen(&args[1], &when_true)
+                } else if let Some((arg, whole)) = &when_false {
+                    chosen(arg, whole)
+                } else {
+                    Ok(Value::Null)
+                }
+            }))
         })
-        .collect::<Result<Vec<_>, _>>()
-        .map(|items| Value::Array(items.into()))
+        .collect::<Vec<_>>();
+    Value::Array(items.into())
 }
 
 /// The element at `row` of the branch `arg`, whose value as a whole is
@@ -130,7 +124,7 @@ fn chosen_element(
                 row_ctx
             });
             row_ctx.current_row = Some(row);
-            element(&evaluate(arg, row_ctx)?, row, rows)
+            element(&holding(arg, row_ctx)?, row, rows)
         },
     }
 }
@@ -154,7 +148,7 @@ fn element(branch: &Value, row: usize, rows: usize) -> Result<Value, EvalError> 
 pub fn eval_iferror(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
     // An empty cell is no error: it stays empty, which reads as 0 (ADR-059)
-    super::super::each_item::refused(evaluate(&args[0], ctx))?.or_else(|_| evaluate(&args[1], ctx))
+    evaluate(&args[0], ctx).or_else(|_| evaluate(&args[1], ctx))
 }
 
 /// Evaluate IFNA function - returns fallback value when result is NA (null)
@@ -162,7 +156,7 @@ pub fn eval_ifna(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
     require_args(name, args, 2)?;
     // #N/A (NA() or a lookup that finds nothing) gives the fallback; any
     // other error stays an error, as in Excel
-    match super::super::each_item::refused(evaluate(&args[0], ctx))? {
+    match evaluate(&args[0], ctx) {
         Err(e) if is_na_error(&e) => evaluate(&args[1], ctx),
         other => other,
     }
@@ -453,6 +447,30 @@ mod tests {
         h::fails_in("IF({1, 0}, 1 / t.a, 2)", &row, "Division by zero");
     }
 
+    /// An element's error stays in its item (ADR-093): of its condition, or of
+    /// a branch that is an error as a whole and is worked again at the row
+    /// that chooses it. By hand: 1/{1;0} > 0 is {TRUE;#DIV/0!}; ISEVEN of a
+    /// whole column is refused, and at rows 2 and 3 is FALSE (1) and TRUE
+    /// (2), so the sum is 5 + 0 + 1; ISEVEN("x") is #VALUE!, one item in
+    /// error of three. An array of one item in error is its error
+    #[test]
+    fn an_elements_error_stays_in_its_item() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("SUMPRODUCT(--ISERROR(IF(1 / {1;0} > 0, 1, 2)))", 1.0);
+        h::fails_with("IF(1 / {0}, 1, 2)", "Division by zero");
+        h::fails_with("NOT(1 / {0})", "Division by zero");
+        let ctx = h::table(&[
+            ("a", h::numbers(&[0.0, 1.0, 2.0])),
+            ("s", h::texts(&["2", "x", "4"])),
+        ]);
+        h::is_exactly_in("SUM(IF(t.a > 0, --ISEVEN(t.a), 5))", &ctx, 6.0);
+        h::is_exactly_in(
+            "SUMPRODUCT(--ISERROR(IF(t.a >= 0, ISEVEN(t.s), 0)))",
+            &ctx,
+            1.0,
+        );
+    }
+
     /// E-LOGICAL-TYPED-TEXT: text as a condition is a logical value only when
     /// it is TRUE or FALSE; any other text, numeric text and a padded
     /// " TRUE" included, is #VALUE! in IF, IFS and NOT. The maintainer's
@@ -485,8 +503,9 @@ mod tests {
     /// same rule: "TRUE" and "FALSE" are those values and a date is TRUE
     /// (its day number, ADR-054), so over `{"TRUE", "FALSE", "2026-01-31"}`
     /// IF gives 1, 0, 1 and NOT FALSE, TRUE, FALSE. Text that is no logical
-    /// value is FALSE in an array, where Excel gives that element #VALUE!:
-    /// Forge holds no error inside an array (`element_holds`)
+    /// value is #VALUE! in its element, as in Excel (ADR-093; it was FALSE,
+    /// as Forge held no error inside an array): IF({"x", TRUE}, 1, 0) is
+    /// {#VALUE!, 1}, which SUM meets
     #[test]
     fn an_array_condition_reads_text_by_the_same_rule() {
         use crate::core::array_calculator::evaluator::tests as h;
@@ -500,7 +519,10 @@ mod tests {
             "SUMPRODUCT(--NOT({\"TRUE\", \"FALSE\", \"2026-01-31\"}), {1, 10, 100})",
             10.0,
         );
-        h::is_exactly("SUM(IF({\"x\", TRUE}, 1, 0))", 1.0);
+        h::fails_with("SUM(IF({\"x\", TRUE}, 1, 0))", "#VALUE!");
+        h::is_exactly("SUMPRODUCT(--ISERROR(IF({\"x\", TRUE}, 1, 0)))", 1.0);
+        h::is_exactly("SUMPRODUCT(--ISERROR(NOT({\"x\", TRUE})))", 1.0);
+        h::is_exactly("SUMPRODUCT(--IFERROR(NOT({\"x\", FALSE}), FALSE))", 1.0);
     }
 
     /// A date written in a formula is a date in Forge (ADR-060, as

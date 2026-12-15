@@ -63,6 +63,13 @@ backlog:
     acceptance: "07 and 11 name posts.yml, the blog and the check that builds it (validation/repo/src/posts_site.rs); MAINTAINING.md says how to publish the posts by hand (gh workflow run posts.yml); architecture_docs.rs passes"
     model: "Sonnet 5.5, low: the workflows say what to write"
 
+  - id: A-ERROR-IN-AN-ITEM-PAGES
+    title: "The evaluator's page names Value::Error, an error held in one item of an array (ADR-093)"
+    why: "Filed 2026-12-15 by the engine lane (E-ERROR-IN-AN-ITEM): an item of an array can now hold an error, as in Excel (SQRT({4;-1}) is {2;#NUM!}); the IS functions, IFERROR, IFNA, TYPE, COUNT, COUNTA, IF, INDEX, ROWS and MATCH read it there, and evaluate turns an array holding one into the formula's error for every other reader (src/core/array_calculator/evaluator/error_item.rs). ADR-093 is written and indexed by the engine lane. docs/architecture/03-FORMULA-EVALUATION.md does not name the new kind of value, and A-ADR-FUNCTIONS-OF-ONE-VALUE's why states the limit this removes (an item in error fails the whole formula; two lengths are refused, now #N/A past the shorter)"
+    how: "Name Value::Error and the check in evaluate in page 03's account of values; update A-ADR-FUNCTIONS-OF-ONE-VALUE's why before its ADR is written"
+    acceptance: "Page 03 names the error item and ADR-093; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: a paragraph from the ADR"
+
 done:
   - id: A-ANALYSIS-ENGINES-ROOT-FINDER-PATH
     title: "09-ANALYSIS-ENGINES.md names the root finder's new file"
