@@ -158,6 +158,37 @@ mod tests {
         ("MONTH(61)", Blind::Number(3.0), "serial 61 is 1900-03-01"),
     ];
 
+    /// What a case gave when it is not what it expects, `None` when it is
+    fn mismatch(
+        formula: &str,
+        expected: &Blind,
+        got: &Result<super::Value, super::EvalError>,
+        source: &str,
+    ) -> Option<String> {
+        use super::Value;
+        let right = match (expected, got) {
+            (Blind::Number(n), Ok(Value::Number(v))) => (v - n).abs() <= 1e-12 * n.abs().max(1.0),
+            (Blind::Text(t), Ok(Value::Text(v))) => v == t,
+            (Blind::Error, Err(_)) => true,
+            _ => false,
+        };
+        (!right).then(|| format!("{formula}: {got:?} ({source})"))
+    }
+
+    /// A case is wrong when its kind or its figure differs from what it
+    /// expects
+    #[test]
+    fn a_blind_case_that_differs_is_named() {
+        use super::Value;
+        let wrong = mismatch("X", &Blind::Number(1.0), &Ok(Value::Text("1".into())), "s");
+        assert_eq!(wrong, Some("X: Ok(Text(\"1\")) (s)".to_string()));
+        assert!(mismatch("X", &Blind::Number(1.0), &Ok(Value::Number(2.0)), "s").is_some());
+        assert_eq!(
+            mismatch("X", &Blind::Number(1.0), &Ok(Value::Number(1.0)), "s"),
+            None
+        );
+    }
+
     /// Blind cases (ADR-090) for E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE, as a
     /// fresh agent on Sonnet 5.5 wrote them on 2026-12-15 from the roadmap
     /// item and Excel's documented rules alone, each with its source as it
@@ -165,23 +196,14 @@ mod tests {
     #[test]
     fn serials_before_march_1900_blind() {
         use super::super::tests::eval;
-        use super::{EvalContext, Value};
+        use super::EvalContext;
         let ctx = EvalContext::new();
-        let mut wrong = Vec::new();
-        for (formula, expected, source) in BLIND {
-            let got = eval(formula, &ctx);
-            let right = match (expected, &got) {
-                (Blind::Number(n), Ok(Value::Number(v))) => {
-                    (v - n).abs() <= 1e-12 * n.abs().max(1.0)
-                },
-                (Blind::Text(t), Ok(Value::Text(v))) => v == t,
-                (Blind::Error, Err(_)) => true,
-                _ => false,
-            };
-            if !right {
-                wrong.push(format!("{formula}: {got:?} ({source})"));
-            }
-        }
+        let wrong: Vec<String> = BLIND
+            .iter()
+            .filter_map(|(formula, expected, source)| {
+                mismatch(formula, expected, &eval(formula, &ctx), source)
+            })
+            .collect();
         assert_eq!(wrong, Vec::<String>::new());
     }
 }

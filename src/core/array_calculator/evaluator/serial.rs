@@ -48,7 +48,8 @@ pub fn serial_day(days: i64) -> Option<chrono::NaiveDate> {
         60 => return None,
         61.. => chrono::NaiveDate::from_ymd_opt(1899, 12, 30),
         _ => chrono::NaiveDate::from_ymd_opt(1899, 12, 31),
-    }?;
+    }
+    .unwrap_or_default();
     from.checked_add_signed(chrono::TimeDelta::try_days(days)?)
 }
 
