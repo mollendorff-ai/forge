@@ -69,6 +69,7 @@ backlog:
     how: "Write the section from forge bootstrap --help and an -o run, as validation/repo runs the guide's blocks; name contract's two inputs, with an example, in the section and in --help (with E-REAL-OPTIONS-NONSENSE-VALUED, which may change the defaults)"
     acceptance: "Every flag, field and function the two sections name exists; the output shown is an -o run's"
     model: "Sonnet 5.5, low: two sections of a page"
+    built_so_far: "2026-12-15. docs/FEATURES.md's Bootstrap section is written from forge bootstrap --help and a -o run (seed 42): at least 2 observations, no --statistic or --compare, no BOOTSTRAP. function, the keys -o writes, the example's figures 0.041 and [0.0257, 0.0560]. Left: the Real Options half (contract's contraction_factor and exercise_cost, expand's expansion_factor, in the section and in --help), with M-REAL-OPTIONS-INPUTS-AND-REFUSED-KEYS, which edits the same section"
 
   - id: M-REAL-OPTIONS-INPUTS-AND-REFUSED-KEYS
     title: "docs/FEATURES.md says what each real option needs, which tree values it, and that monte_carlo_iterations and a tornado's steps are refused"
