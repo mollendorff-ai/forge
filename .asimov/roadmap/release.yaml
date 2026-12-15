@@ -112,6 +112,12 @@ backlog:
     how: "validation.yml: add workflow_call, drop its pull_request, push and merge_group triggers and its path filters, its changes job reads the diff for every event, drop its concurrency group (the caller's applies); keep schedule and workflow_dispatch. ci.yml: a job validation: uses ./.github/workflows/validation.yml, listed in ci-passed's needs and wanted success. Before that, git grep the old check names (badges, docs/SESSIONS.md, ADR-057): they become Validation / <job>"
     acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
     model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
+  - id: "R-SWEEPS-IN-VALIDATION"
+    title: "validation.yml runs the standing sweeps of validation/sweep, the quick ones on every pull request and the rest on Mondays"
+    why: "Found 2026-12-15 by the audit lane, asked by the maintainer whether Forge has enough cases against its outside oracles (AU-ORACLE-COVERAGE, main at 196b6fe2). About 23,400 cases judged from outside Forge (the financial, date, statistical, text and operator grids, and the exact checks of simulate, the analyses, trees, real options, bootstrap, tornado and sensitivity against R, QuantLib and hand derivations) run only by hand at each release's audit, on the released binary, so a regression passes CI and ships. validation.yml runs generate.py and excelin.py only"
+    how: "Once AU-SWEEPS-FAIL-ON-NEW gives each sweep --fail and its time: steps in validation.yml after Excel input sweep, working-directory validation/sweep, FORGE the release build, python3 -I <script> --fail; those under about two minutes on every event that runs Generated cases, the rest on the Monday schedule and workflow_dispatch; R's voi and mgcv and QuantLib installed where a script needs them"
+    acceptance: "Each standing sweep runs in validation.yml and passes on main; held by roles.rs as the Excel input sweep is"
+    model: "Sonnet 5.5, low: steps of a workflow, after the audit item"
 
 done:
   - id: R-SESSIONS-SWARM-LESSONS
