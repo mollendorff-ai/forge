@@ -189,7 +189,7 @@ impl ModelToValidate {
             expectations_met: true,
             expectation_differences: Vec::new(),
             at_plan: self.at_plan.clone(),
-            warnings: self.warnings.clone(),
+            warnings: [self.warnings.clone(), super::unknown_names::warnings(model)].concat(),
         };
         if expectations {
             check_expectations(model, &calculated, &mut result)?;

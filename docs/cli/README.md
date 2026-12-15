@@ -6,14 +6,14 @@
 
 ```text
 Forge - Git-native financial modeling
-205 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
+206 functions | Release candidate | Validated against Gnumeric, R and Gambit (validation/)
 
 COMMANDS:
   calculate     - Execute formulas, update values
   edit          - Change values and formulas, comments kept
   validate      - Check model integrity
   audit         - Trace formula dependencies
-  functions     - List all 205 supported functions
+  functions     - List all 206 supported functions
   templates     - Blocks forge edit --insert adds: a game, a tournament
   schema        - Display JSON schema for model validation
   examples      - Show runnable YAML examples

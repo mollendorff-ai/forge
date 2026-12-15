@@ -120,6 +120,9 @@ pub struct CalculationResult {
     /// Each scalar with a `format:`, as that format shows it (ADR-061)
     pub formatted: BTreeMap<String, String>,
     pub unit_warnings: Vec<String>,
+    /// Each name under IFERROR, IFNA, TYPE or an IS function that names
+    /// nothing in the model (E-UNKNOWN-NAME-UNDER-IFERROR)
+    pub warnings: Vec<String>,
     pub file_updated: bool,
     /// How many stored values the run changed in the file (0 when nothing
     /// was written)
@@ -174,6 +177,8 @@ struct CalculationWire {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     formatted: BTreeMap<String, String>,
     unit_warnings: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    warnings: Vec<String>,
     file_updated: bool,
     #[serde(default, skip_serializing_if = "is_zero")]
     values_updated: usize,
@@ -211,6 +216,7 @@ impl From<CalculationResult> for CalculationWire {
             scalars,
             formatted: r.formatted,
             unit_warnings: r.unit_warnings,
+            warnings: r.warnings,
             file_updated: r.file_updated,
             values_updated: r.values_updated,
             dry_run: r.dry_run,
@@ -267,6 +273,7 @@ impl From<CalculationWire> for CalculationResult {
             kinds,
             formatted: w.formatted,
             unit_warnings: w.unit_warnings,
+            warnings: w.warnings,
             file_updated: w.file_updated,
             values_updated: w.values_updated,
             dry_run: w.dry_run,

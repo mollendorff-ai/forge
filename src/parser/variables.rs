@@ -846,7 +846,8 @@ scenarios:
             assert_exact!(number("out.same_day"), 1.0);
             // Where text is read, the date's text, as for a column (ADR-054)
             assert_exact!(number("out.left"), 2026.0);
-            assert_exact!(number("out.is_number"), 0.0);
+            // ISNUMBER of a date is TRUE (the maintainer's Excel, 2026-12-13)
+            assert_exact!(number("out.is_number"), 1.0);
             // A row formula reads it too
             let after = &result.tables["months"].values["after"];
             assert_eq!(after.iter().filter(|v| v.as_f64() == Some(1.0)).count(), 12);

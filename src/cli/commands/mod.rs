@@ -55,6 +55,7 @@ mod schema_summary;
 mod shown;
 mod simulate;
 mod templates;
+mod unknown_names;
 // Self-update downloads releases (feature `cli`)
 #[cfg(feature = "cli")]
 mod update;
@@ -213,6 +214,7 @@ pub(super) fn calculated(
     at_plan: std::collections::BTreeMap<String, f64>,
 ) -> ForgeResult<results::CalculationResult> {
     let unit_warnings = unit_warnings(&model);
+    let warnings = unknown_names::warnings(&model);
 
     // What this run should give (ADR-074): the file's, or the scenario's
     let expect = scenario
@@ -294,6 +296,7 @@ pub(super) fn calculated(
         kinds,
         formatted,
         unit_warnings,
+        warnings,
         file_updated: values_updated > 0,
         values_updated,
         dry_run,
@@ -550,6 +553,9 @@ pub fn calculate(
         plan::print_at_plan(c, &result.at_plan);
     }
     print_unit_warnings(c, &result.unit_warnings);
+    for warning in &result.warnings {
+        outln!(c, "{}", format!("⚠️  {warning}").yellow());
+    }
     if verbose {
         outln!(c, "{}", "🧮 Calculating tables and scalars...".cyan());
     }

@@ -3,7 +3,7 @@
 
 /// Excel's function names, upper case and in byte order, so that a lookup can
 /// bisect. A test keeps the order.
-const EXCEL_FUNCTIONS: [&str; 194] = [
+const EXCEL_FUNCTIONS: [&str; 195] = [
     "ABS",
     "ACCRINT",
     "ACOS",
@@ -73,6 +73,7 @@ const EXCEL_FUNCTIONS: [&str; 194] = [
     "ISFORMULA",
     "ISLOGICAL",
     "ISNA",
+    "ISNONTEXT",
     "ISNUMBER",
     "ISODD",
     "ISOWEEKNUM",

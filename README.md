@@ -147,18 +147,18 @@ Every page is listed in [the documentation's index](docs/README.md).
 ## What else it does
 
 - **Beyond the spreadsheet**: scenarios, goal seek, a tornado, decision trees, real options, a bootstrap, Bayesian networks and games, each a command on the same file: [which command answers which question](docs/FEATURES.md#which-command-answers-which-question).
-- **205 functions**, most of them Excel's under Excel's names, and a few it lacks (`VARIANCE`, `PREV` for the row above): [FUNCTIONS.md](docs/FUNCTIONS.md). `forge export` writes a workbook with live formulas; `forge import` reads one back.
+- **206 functions**, most of them Excel's under Excel's names, and a few it lacks (`VARIANCE`, `PREV` for the row above): [FUNCTIONS.md](docs/FUNCTIONS.md). `forge export` writes a workbook with live formulas; `forge import` reads one back.
 - **[Forge Studio](studio/README.md)**: the same engine in your browser tab. No server, no account, no cookies, no analytics; it works offline, and your model stays on your device.
 - **[Four ways to use it](docs/WORKFLOWS.md)**, from one person with a text file to an agent in a pipeline whose change a person reviews as a pull request; `forge serve` is a REST API, and [an editor](docs/FEATURES.md#editors) completes a model's keys as you type.
 
 ## How we know the numbers are right
 
-Forge's results are checked against engines it does not control: 2,512 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit. None of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
+Forge's results are checked against engines it does not control: 2,532 formula tests compare Forge with Gnumeric, the analytics are compared with R and the games with Gambit. None of the checks is complete: [VALIDATION.md](VALIDATION.md) lists what each covers and its latest result, and [STABILITY.md](docs/STABILITY.md) what a stable release will promise.
 
 | Check | What it covers | Checked on every pull request by |
 | --- | --- | --- |
 | Unit tests (this repo) | The examples' figures against calculations outside Forge, option prices against QuantLib's, and the rest | CI's Test job |
-| [forge-e2e-gnumeric](validation/gnumeric) | 2,512 formula cases, each through `forge calculate`, Gnumeric's (or LibreOffice's) recalculation of the exported workbook, and an import back; 2,700 generated cases toward the edges | The Validation workflow, when the engine changes, and weekly |
+| [forge-e2e-gnumeric](validation/gnumeric) | 2,532 formula cases, each through `forge calculate`, Gnumeric's (or LibreOffice's) recalculation of the exported workbook, and an import back; 2,700 generated cases toward the edges | The Validation workflow, when the engine changes, and weekly |
 | [forge-e2e-r](validation/r) | Functions and the analytics (Monte Carlo, bootstrap, tornado, decision trees, real options, Bayesian networks) against R | The Validation workflow, the same |
 | [validation/games](validation/games) | Equilibria against Gambit, tournaments against the axelrod library, games of many players against egttools and R | The Validation workflow, the same |
 | [validation/repo](validation/repo) | Every `$ forge` command on this page and in the guide prints what the page shows; the counts in the docs are the code's | CI's Repository checks job |

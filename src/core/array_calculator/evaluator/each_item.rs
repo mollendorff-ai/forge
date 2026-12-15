@@ -36,7 +36,16 @@ pub(super) fn of_one_value(name: &str) -> bool {
             // Angles (trig.rs)
             | "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" | "SINH" | "COSH"
             | "TANH" | "RADIANS" | "DEGREES"
+            // Information (info.rs): what each value is (E-INFORMATION-OF-AN-ARRAY)
+            | "ISNUMBER" | "ISTEXT" | "ISNONTEXT" | "ISLOGICAL" | "ISBLANK" | "N"
     )
+}
+
+/// Whether `name` (upper case) answers what its value is, and so reads an
+/// error as one more answer: an array of no items is FALSE to it, as the
+/// #CALC! Excel has there is
+fn tells_what_it_is(name: &str) -> bool {
+    name.starts_with("IS")
 }
 
 /// What `expr` gave, a value or an error, when it is an argument already
@@ -92,6 +101,9 @@ pub(super) fn each_item(
         return with_given(args, values, ctx, &call);
     };
     if lengths.contains(&0) {
+        if tells_what_it_is(name) {
+            return Ok(Value::Boolean(false));
+        }
         return Err(EvalError::new(format!(
             "#CALC!: {name} is given an array of no items"
         )));
@@ -306,6 +318,7 @@ mod tests {
             "SUMPRODUCT(--ISERROR(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISNA(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISTEXT(FIND(\"B\", d.t)))",
+            "SUMPRODUCT(--ISNONTEXT(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISLOGICAL(FIND(\"B\", d.t)))",
             "SUMPRODUCT(--ISBLANK(FIND(\"B\", d.t)))",
             "TYPE(SQRT({4;-1}))",
@@ -379,6 +392,17 @@ mod tests {
         ] {
             assert!(h::error_in(formula, &ctx).contains("#CALC!"), "{formula}");
         }
+        // an IS function reads that #CALC! as an answer, FALSE, as Excel's
+        // IS functions read any error (E-INFORMATION-OF-AN-ARRAY); N passes
+        // it on, as Excel's N does an error
+        for formula in ["ISNUMBER(FILTER(t.v, t.f))", "ISBLANK(FILTER(t.v, t.f))"] {
+            assert_eq!(
+                h::eval(formula, &ctx),
+                Ok(Value::Boolean(false)),
+                "{formula}"
+            );
+        }
+        assert!(h::error_in("N(FILTER(t.v, t.f))", &ctx).contains("#CALC!"));
         // an argument in error fails before any item is worked
         assert_eq!(h::error_in("LEN(1/0)", &ctx), h::error_in("1/0", &ctx));
         // beside an array, in each item: the first item's call reports it

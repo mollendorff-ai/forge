@@ -77,9 +77,12 @@ assumptions:
     formula: "=LEN(\"[\" & inputs.last_actual & \"]\")"
     expected: 12
   test_isnumber:
+    # A date is a number: ISNUMBER of a date is TRUE in the maintainer's
+    # Excel for iPhone, 2026-12-13 (E-DATE-TYPE-AND-ISNUMBER); it was 0,
+    # Forge's own answer
     value: null
     formula: "=IF(ISNUMBER(inputs.last_actual), 1, 0)"
-    expected: 0
+    expected: 1
 
   # A formula scalar whose value is a date
   test_eomonth:
