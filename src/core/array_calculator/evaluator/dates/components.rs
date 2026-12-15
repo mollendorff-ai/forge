@@ -493,4 +493,26 @@ mod tests {
             );
         }
     }
+
+    /// WEEKDAY, WEEKNUM, ISOWEEKNUM and WORKDAY read a serial below 61 as the
+    /// day Excel's DATE gives it (day 1 is 1900-01-01), where they read the
+    /// days since 1899-12-30, a day early. By hand: 1900-03-01 was a Thursday
+    /// (Excel's serial 61, WEEKDAY 5, the same day in every calendar), and
+    /// 1900-01-01 is 59 days before it, 8 weeks and 3 days, so a Monday:
+    /// WEEKDAY 2 (Excel gives 1, counting its 29 February 1900; `LibreOffice`
+    /// and Gnumeric give the calendar's Monday). A Monday 1 January is in
+    /// week 1, by WEEKNUM and by ISO 8601; the next workday is Tuesday
+    /// 1900-01-02, serial 2.
+    #[test]
+    fn weekdays_of_serials_before_march_1900() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("WEEKDAY(DATE(1900, 3, 1))", 5.0);
+        is_exactly("WEEKDAY(DATE(1900, 1, 1))", 2.0);
+        is_exactly("WEEKDAY(DATE(1900, 1, 1), 2)", 1.0);
+        is_exactly("WEEKNUM(DATE(1900, 1, 1))", 1.0);
+        is_exactly("ISOWEEKNUM(DATE(1900, 1, 1))", 1.0);
+        is_exactly("WORKDAY(DATE(1900, 1, 1), 1)", 2.0);
+        // Five workdays on from Friday 1900-02-23 is Friday 1900-03-02
+        is_exactly("WORKDAY(DATE(1900, 2, 23), 5) - DATE(1900, 3, 1)", 1.0);
+    }
 }

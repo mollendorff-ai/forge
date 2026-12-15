@@ -90,7 +90,9 @@ fn eval_date(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
         .ok_or_else(past)?;
     // The day counts on from the month's first, in Excel's serials: day 0 is
     // the month before's last day, and February 1900 has 29 days in them
-    let serial = excel_serial(first) + i64::from(day.to_i32().ok_or_else(past)?) - 1;
+    let serial = crate::core::array_calculator::evaluator::excel_serial(first)
+        + i64::from(day.to_i32().ok_or_else(past)?)
+        - 1;
     if serial < 0 {
         return Err(EvalError::new(format!(
             "#NUM!: DATE({year}, {month}, {day}) is before 1900-01-00, Excel's day 0"
@@ -122,15 +124,6 @@ fn eval_date(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
 
 /// Excel's serial of 9999-12-31, the last date it holds
 const LAST_SERIAL: i64 = 2_958_465;
-
-/// Excel's serial of `date`: the days since 1899-12-30 from 1900-03-01 on,
-/// and a day less before, as Excel counts a 29 February 1900 that never was
-/// (its day 1 is 1900-01-01)
-fn excel_serial(date: NaiveDate) -> i64 {
-    let base = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
-    let first = NaiveDate::from_ymd_opt(1900, 3, 1).unwrap();
-    (date - base).num_days() - i64::from(date < first)
-}
 
 /// The year, month and day of a date or of Excel's serial, as Excel's YEAR,
 /// MONTH and DAY give them: a serial below 61 is in Excel's 1900, whose
@@ -175,7 +168,7 @@ fn eval_edate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
             EvalError::new(format!("#NUM!: EDATE: {months} months is past every date"))
         })?;
 
-    Ok(Value::Text(result.format("%Y-%m-%d").to_string()))
+    from_day_0(name, result)
 }
 
 /// Evaluate `EOMONTH`.
@@ -207,7 +200,19 @@ fn eval_eomonth(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
     }
     .ok_or_else(|| EvalError::new("EOMONTH: Invalid date result"))?;
 
-    Ok(Value::Text(last_day.format("%Y-%m-%d").to_string()))
+    from_day_0(name, last_day)
+}
+
+/// The date EDATE or EOMONTH gives, as `DATE` gives it; `#NUM!` before
+/// 1900-01-00, Excel's day 0 (1899-12-31), whose serials have no negative
+/// days, as Gnumeric gives and as `DATE` refuses one
+fn from_day_0(name: &str, date: NaiveDate) -> Result<Value, EvalError> {
+    if date < NaiveDate::from_ymd_opt(1899, 12, 31).unwrap() {
+        return Err(EvalError::new(format!(
+            "#NUM!: {name} gives {date}, before 1900-01-00, Excel's day 0"
+        )));
+    }
+    Ok(crate::core::array_calculator::evaluator::date_result(date))
 }
 
 /// Evaluate `DAYS`.
@@ -611,5 +616,45 @@ mod tests {
         h::is_exactly("DAY(59.9)", 28.0);
         h::is_exactly("DAY(DATE(1900, 2, 29))", 29.0);
         h::is_exactly("MONTH(DATE(1900, 2, 29))", 2.0);
+    }
+
+    /// EDATE, EOMONTH and DAYS read a serial below 61 as the day Excel's DATE
+    /// gives it (day 1 is 1900-01-01, Excel's DATE page), where they read the
+    /// days since 1899-12-30, a day early; a day they give before 1900-03-01
+    /// is Excel's serial, as DATE's is. By hand: a month after 1900-01-01 is
+    /// 1900-02-01, serial 32 (31 days of January, then 1); the end of
+    /// January 1900 is 31, and a month after 31 January is the last day of
+    /// February, 28 (1900 is no leap year), serial 59. Excel gives 32, 31 and
+    /// 59 by its serials (EDATE(1, 1), EOMONTH(31, 0); EDATE(31, 1) is 60 in
+    /// Excel, its 29 February that never was). From 1900-02-28 to 1900-03-01
+    /// is one day in the calendar, as `LibreOffice` and Gnumeric count it
+    /// (Excel's 2 counts its 29 February: sound arithmetic before Excel).
+    #[test]
+    fn edate_eomonth_and_days_read_serials_before_march_1900() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("EDATE(DATE(1900, 1, 1), 1)", 32.0);
+        h::is_exactly("EDATE(DATE(1900, 1, 1), 0)", 1.0);
+        h::is_exactly("EOMONTH(DATE(1900, 1, 15), 0)", 31.0);
+        h::is_exactly("EDATE(DATE(1900, 1, 31), 1)", 59.0);
+        h::is_exactly("EOMONTH(DATE(1900, 1, 1), 1)", 59.0);
+        assert_eq!(h::text("EDATE(DATE(1900, 1, 31), 2)"), "1900-03-31");
+        h::is_exactly("EDATE(\"1900-03-31\", -1)", 59.0);
+        h::is_exactly("DAYS(DATE(1900, 3, 1), DATE(1900, 2, 28))", 1.0);
+        h::is_exactly("DAYS(DATE(1900, 2, 1), DATE(1900, 1, 1))", 31.0);
+        // Serial 0 is 1900-01-00, which is 1899-12-31, the day before day 1
+        h::is_exactly("DAYS(1, 0)", 1.0);
+        // Serial 60 is the 29 February 1900 that Excel counts and the
+        // calendar never had: no day to count from
+        h::fails_with("DAYS(61, 60)", "29 February 1900");
+        h::fails_with("EDATE(60, 1)", "29 February 1900");
+        // A month back from 1900-01-31 is 1899-12-31, Excel's day 0, which
+        // is 1900-01-00; one day further back has no serial: #NUM!, as
+        // Gnumeric gives (the Validation sweep of #874, seed 1, edate_1_11:
+        // EDATE(DATE(1900,8,27), -8) is 1899-12-27, which Forge gave as -4)
+        h::is_exactly("EDATE(DATE(1900, 1, 31), -1)", 0.0);
+        h::is_exactly("EOMONTH(DATE(1900, 1, 15), -1)", 0.0);
+        h::fails_with("EDATE(DATE(1900, 8, 27), -8)", "before 1900-01-00");
+        h::fails_with("EDATE(DATE(1900, 3, 31), -7.5)", "#NUM!");
+        h::fails_with("EOMONTH(DATE(1900, 3, 1), -4)", "before 1900-01-00");
     }
 }

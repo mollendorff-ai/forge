@@ -36,15 +36,55 @@ pub fn excel_date_serial(text: &str) -> Option<f64> {
     (serial >= 61.0).then_some(serial)
 }
 
-/// The text of the date with day number `serial` (`2026-10-31` for 46326).
+/// The day Excel's serial `days` names.
+///
+/// From 61, 1900-03-01, on the days since 1899-12-30; before, the days since 1899-12-31, as Excel's day 1 is
+/// 1900-01-01 (its DATE page), so day 0 is 1899-12-31, the 1900-01-00 Excel
+/// shows. `None` for day 60, the 29 February 1900 Excel counts and the
+/// calendar never had, and for a day past what chrono holds.
+#[must_use]
+pub fn serial_day(days: i64) -> Option<chrono::NaiveDate> {
+    let from = match days {
+        60 => return None,
+        61.. => chrono::NaiveDate::from_ymd_opt(1899, 12, 30),
+        _ => chrono::NaiveDate::from_ymd_opt(1899, 12, 31),
+    }
+    .unwrap_or_default();
+    from.checked_add_signed(chrono::TimeDelta::try_days(days)?)
+}
+
+/// Excel's serial of `date`.
+///
+/// The days since 1899-12-30 from 1900-03-01 on, and a day less before, as Excel counts a 29 February 1900 that never was
+/// (its day 1 is 1900-01-01). The way back from [`serial_day`].
+#[must_use]
+pub fn excel_serial(date: chrono::NaiveDate) -> i64 {
+    let base = chrono::NaiveDate::from_ymd_opt(1899, 12, 30).unwrap_or_default();
+    let first = chrono::NaiveDate::from_ymd_opt(1900, 3, 1).unwrap_or_default();
+    (date - base).num_days() - i64::from(date < first)
+}
+
+/// A date a function gives: its text from 1900-03-01 on (ADR-054), and
+/// before, Excel's serial, a number, as `DATE` gives it.
+#[must_use]
+pub fn date_result(date: chrono::NaiveDate) -> crate::core::array_calculator::evaluator::Value {
+    use crate::core::array_calculator::evaluator::Value;
+    let serial = excel_serial(date);
+    if serial >= 61 {
+        Value::Text(date.format("%Y-%m-%d").to_string())
+    } else {
+        Value::Number(precision::whole(serial))
+    }
+}
+
+/// The text of the date with day number `serial` (`2026-10-31` for 46326),
+/// the day [`serial_day`] names.
 #[must_use]
 pub fn serial_date_text(serial: f64) -> String {
-    let base = chrono::NaiveDate::from_ymd_opt(1899, 12, 30).unwrap_or_default();
     // Whole days on from it; one no calendar holds is shown as its number
     serial
         .to_i64()
-        .and_then(chrono::TimeDelta::try_days)
-        .and_then(|days| base.checked_add_signed(days))
+        .and_then(serial_day)
         .map_or_else(|| serial.to_string(), |d| d.format("%Y-%m-%d").to_string())
 }
 
@@ -52,15 +92,49 @@ pub fn serial_date_text(serial: f64) -> String {
 mod tests {
     use super::*;
 
-    /// Whole days on from 1899-12-30, the fraction cut; a number no calendar
+    /// Whole days on from 1899-12-30 from 1900-03-01 on, the fraction cut; a number no calendar
     /// holds is shown as its number, where `TimeDelta::days` panicked
     #[test]
     fn a_serial_is_shown_as_its_date_or_its_number() {
         assert_eq!(serial_date_text(46326.0), "2026-10-31");
         assert_eq!(serial_date_text(46326.9), "2026-10-31");
-        assert_eq!(serial_date_text(-0.5), "1899-12-30");
-        assert_eq!(serial_date_text(-1.0), "1899-12-29");
+        // Below 61, Excel's day 1 is 1900-01-01 (its DATE page), so day 0 is
+        // 1899-12-31 and day 59 1900-02-28 (31 days of January, 28 of
+        // February); they were the days since 1899-12-30, a day early
+        assert_eq!(serial_date_text(1.0), "1900-01-01");
+        assert_eq!(serial_date_text(59.0), "1900-02-28");
+        assert_eq!(serial_date_text(61.0), "1900-03-01");
+        assert_eq!(serial_date_text(-0.5), "1899-12-31");
+        assert_eq!(serial_date_text(-1.0), "1899-12-30");
+        // Excel's 29 February 1900 is no day of the calendar
+        assert_eq!(serial_date_text(60.0), "60");
         assert_eq!(serial_date_text(1e300), 1e300.to_string());
         assert_eq!(serial_date_text(1e15), "1000000000000000");
+    }
+
+    /// Excel's serials both ways, by hand: 1900-01-01 is 1, 1900-02-28 59,
+    /// 1900-03-01 61 (Excel's DATE page and its 29 February 1900, 60), and
+    /// 1899-12-31 is day 0. A date before 1900-03-01 is the serial, a number
+    #[test]
+    fn excel_serials_both_ways() {
+        use crate::core::array_calculator::evaluator::Value;
+        let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap_or_default();
+        for (date, serial) in [
+            (day(1899, 12, 31), 0),
+            (day(1900, 1, 1), 1),
+            (day(1900, 2, 28), 59),
+            (day(1900, 3, 1), 61),
+            (day(2026, 10, 31), 46326),
+        ] {
+            assert_eq!(excel_serial(date), serial);
+            assert_eq!(serial_day(serial), Some(date));
+        }
+        assert_eq!(serial_day(60), None);
+        assert_eq!(serial_day(i64::MAX), None);
+        assert_eq!(date_result(day(1900, 2, 28)), Value::Number(59.0));
+        assert_eq!(
+            date_result(day(1900, 3, 1)),
+            Value::Text("1900-03-01".to_string())
+        );
     }
 }
