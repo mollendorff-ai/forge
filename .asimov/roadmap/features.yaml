@@ -154,13 +154,6 @@ backlog:
     how: "List result.warnings beside unit_warnings, once forge-wasm's calculation gives them"
     model: "Sonnet 5.5, low"
 
-  - id: F-ELASTICITY-IN-THE-BROWSER
-    title: "forge_elasticity is missing from forge-wasm's TOOLS"
-    kind: "A gap"
-    why: "Found 2026-12-13 by the architecture lane (A-ELASTICITY-PAGES). forge_elasticity is the 25th MCP tool (src/mcp/server.rs matches 25 names), but forge-wasm/src/lib.rs's TOOLS (26 names) has only the other 24 and probability_seek and report, so Studio and any browser caller get 'unknown tool'. E-WASM-TOOLS-HELD (engine) is the test that would have failed"
-    how: "Add elasticity to TOOLS and its arm in forge-wasm; the count in docs/architecture/14-CROSSCUTTING.md (26 names, 24 of them MCP) becomes 27 and 25"
-    acceptance: "forge-wasm runs elasticity, tested in-process; page 14's count is current"
-    model: "Sonnet 5.5, low: one name and its arm"
   - id: F-QUOTED-VALUE-AS-TEXT
     title: "An open option: a quoted value in a model read as text, as Excel reads a text cell"
     kind: "An option, not a decision"
@@ -169,6 +162,14 @@ backlog:
     model: "Opus 5.5, high, if taken up: ADR-054 and the parser"
 
 done:
+  - id: F-ELASTICITY-IN-THE-BROWSER
+    title: "forge_elasticity is missing from forge-wasm's TOOLS"
+    kind: "A gap"
+    why: "Found 2026-12-13 by the architecture lane (A-ELASTICITY-PAGES). forge_elasticity is the 25th MCP tool (src/mcp/server.rs matches 25 names), but forge-wasm/src/lib.rs's TOOLS (26 names) has only the other 24 and probability_seek and report, so Studio and any browser caller get 'unknown tool'. E-WASM-TOOLS-HELD (engine) is the test that would have failed"
+    how: "Add elasticity to TOOLS and its arm in forge-wasm; the count in docs/architecture/14-CROSSCUTTING.md (26 names, 24 of them MCP) becomes 27 and 25"
+    acceptance: "forge-wasm runs elasticity, tested in-process; page 14's count is current"
+    model: "Sonnet 5.5, low: one name and its arm"
+    built: "2026-12-15. forge-wasm's TOOLS names elasticity (27 names, 25 of them MCP tools) and run answers it with elasticity_core; elasticity_ranks_the_inputs_in_the_browser holds the linear spec (2/3, 2/3, -1/3 by hand); page 14's count is current."
   - id: F-SCHEMA-TORNADO-STEPS
     title: "The JSON schemas accept only steps: 2 in a tornado, as Forge does"
     why: "Filed 2026-12-13 by the engine lane (E-UNUSED-ANALYSIS-KEYS): forge tornado now refuses steps other than 2, since a tornado calculates each input at its low and its high and steps was never read. schema/forge-v5.*.schema.json's Tornado.steps (integer, minimum 2, default 2), and its copies in editors/vscode/schemas/, still accept 3 or 100000000, so an editor finds no fault in a file that forge refuses"
