@@ -148,11 +148,6 @@ backlog:
     acceptance: "On the choice above, safe's share is the same written first or second (0 if a tie is shared out as best or tied only where strictly best, 0.25 if split) and the report says how a tie is counted; validation/sweep/simulate.py's held case agrees"
     model: "Opus 5.5, medium: a rule of an ADR, and its five surfaces"
 
-  - id: F-STUDIO-CALCULATE-WARNINGS
-    title: "Forge Studio shows calculate's warnings, as it shows its unit warnings"
-    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). forge calculate's result has a warnings list: each name under IFERROR, IFNA, TYPE or an IS function that names nothing in the model (=IFERROR(nothing_here, 0) is 0, as in Excel, and the warning names nothing_here). studio/app.js (line 194) lists unit_warnings only, so a Studio user's typo under IFERROR is still a silent fallback"
-    how: "List result.warnings beside unit_warnings, once forge-wasm's calculation gives them"
-    model: "Sonnet 5.5, low"
 
   - id: F-ELASTICITY-IN-THE-BROWSER
     title: "forge_elasticity is missing from forge-wasm's TOOLS"
@@ -169,6 +164,12 @@ backlog:
     model: "Opus 5.5, high, if taken up: ADR-054 and the parser"
 
 done:
+  - id: F-STUDIO-CALCULATE-WARNINGS
+    title: "Forge Studio shows calculate's warnings, as it shows its unit warnings"
+    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). forge calculate's result has a warnings list: each name under IFERROR, IFNA, TYPE or an IS function that names nothing in the model (=IFERROR(nothing_here, 0) is 0, as in Excel, and the warning names nothing_here). studio/app.js (line 194) lists unit_warnings only, so a Studio user's typo under IFERROR is still a silent fallback"
+    how: "List result.warnings beside unit_warnings, once forge-wasm's calculation gives them"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-15. studio/app.js problems() lists result.warnings after unit_warnings (forge-wasm already gave them); studio/tests/warnings.mjs, a CI step, loads =IFERROR(nothing_here, 0) and sees safe 0, the status 1 warning and the sheet naming nothing_here, and fails without the change."
   - id: F-SCHEMA-TORNADO-STEPS
     title: "The JSON schemas accept only steps: 2 in a tornado, as Forge does"
     why: "Filed 2026-12-13 by the engine lane (E-UNUSED-ANALYSIS-KEYS): forge tornado now refuses steps other than 2, since a tornado calculates each input at its low and its high and steps was never read. schema/forge-v5.*.schema.json's Tornado.steps (integer, minimum 2, default 2), and its copies in editors/vscode/schemas/, still accept 3 or 100000000, so an editor finds no fault in a file that forge refuses"
