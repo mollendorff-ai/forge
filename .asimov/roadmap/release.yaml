@@ -113,6 +113,13 @@ backlog:
     acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
     model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
 
+  - id: R-SESSIONS-CI-MUTANT-LIST
+    title: "docs/SESSIONS-CI.md says two equivalent mutants are listed and names a third; the list is empty"
+    why: "Filed 2026-12-15 by the architecture lane (A-TESTING-ARCHITECTURE-MUTANT-LIST). E-LOOKUP-EQUIVALENT-MUTANTS (2026-12-12) rewrote the three comparisons of match_fn.rs, so .cargo/mutants.toml lists none and the no_skipping.rs budget is 0. SESSIONS-CI.md's Mutants on the diff bullet ('lists the two found before the job') and the bullet 'A third equivalent mutant is match_fn.rs:215:69' are out of date"
+    how: "Say the list is empty in the first bullet and delete the second"
+    acceptance: "SESSIONS-CI.md names no equivalent mutant; cargo test -p mollendorff-forge-repo passes"
+    model: "Haiku 5.5, low: two lines"
+
 done:
   - id: R-SESSIONS-SWARM-LESSONS
     title: "docs/SESSIONS.md gains what the engine lane's first swarm (2026-12-10) learnt about sessions run by a coordinator"
