@@ -125,7 +125,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-017](ADR-017-MONTE-CARLO-SEQUENTIAL.md) | Monte Carlo Sequential Execution | Accepted |
 | [ADR-018](ADR-018-SCENARIO-ANALYSIS.md) | Scenario Analysis | Implemented |
 | [ADR-019](ADR-019-DECISION-TREES.md) | Decision Trees | Implemented |
-| [ADR-020](ADR-020-REAL-OPTIONS.md) | Real Options Analysis | Implemented |
+| [ADR-020](ADR-020-REAL-OPTIONS.md) | Real Options Analysis | Implemented; addendum of 2026-12-14: what a `real_options:` section refuses, and the tree where its probability leaves 0 to 1 |
 | [ADR-021](ADR-021-TORNADO-DIAGRAMS.md) | Tornado Diagrams (Sensitivity Analysis) | Implemented |
 | [ADR-022](ADR-022-BOOTSTRAP-RESAMPLING.md) | Bootstrap Resampling | Implemented |
 | [ADR-023](ADR-023-BAYESIAN-NETWORKS.md) | Bayesian Networks | Implemented |
