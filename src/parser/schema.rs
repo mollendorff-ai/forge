@@ -599,6 +599,22 @@ tornado:
         result.unwrap();
     }
 
+    /// F-SCHEMA-TORNADO-STEPS: a tornado calculates each input at its low
+    /// and its high, so the schema takes `steps: 2` and no other
+    #[test]
+    fn the_schema_takes_only_two_steps_in_a_tornado() {
+        let model = |steps: u32| {
+            let text = format!(
+                "_forge_version: \"5.0.0\"\n\nprice:\n  value: 100\n\ntornado:\n  output: price\n  steps: {steps}\n  inputs:\n    - name: price\n      low: 80\n      high: 120\n"
+            );
+            yaml_serde::from_str::<Value>(&text).unwrap_or(Value::Null)
+        };
+        assert!(validate_against_schema(&model(2)).is_ok());
+        for steps in [3, 100_000_000] {
+            assert!(validate_against_schema(&model(steps)).is_err(), "{steps}");
+        }
+    }
+
     #[test]
     fn test_schema_validates_decision_tree_section() {
         // Verify schema accepts valid decision_tree configuration
