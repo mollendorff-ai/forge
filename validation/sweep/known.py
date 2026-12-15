@@ -47,9 +47,13 @@ class Rule:
 
 RULES = [
     Rule("date-year-below-1900", ["DATE"],
-         lambda c: num(c["args"][0]) is not None and 0 <= num(c["args"][0]) <= 1899,
-         "DATE with a year from 0 to 1899 adds 1900: Excel gives 3799-12-31 for DATE(1899,12,31), as Forge does and as Microsoft's DATE page says; both engines use the year as it is",
+         lambda c: num(c["args"][0]) is not None and 0 <= num(c["args"][0]) < 1900,
+         "DATE with a year from 0 to 1899 adds 1900, a fraction cut first (1899.8 is 1899): Excel gives 3799-12-31 for DATE(1899,12,31), as Forge does and as Microsoft's DATE page says; both engines use the year as it is",
          "Excel, 2026-11-14 (validation/gnumeric/tests/edge/edge_excel_checks.yaml)"),
+    Rule("date-before-day-0", ["DATE"],
+         lambda c: c["forge"] == ERR and all(isinstance(v, float) and v != ERR and v < 0 for v in (c["lo"], c["gn"])),
+         "DATE of a day before 1900-01-00, Excel's day 0 (DATE(1900,-1,3) is 3 November 1899): #NUM! in Excel, whose serials have no negative days, as Forge gives (ADR-054's addendum of 2026-12-13); both engines give a negative serial",
+         "ADR-054 (#833)"),
     Rule("before-march-1900", ["YEARFRAC", "DAYS", "DATEDIF", "EDATE", "EOMONTH", "WEEKDAY", "WEEKNUM", "NETWORKDAYS", "WORKDAY",
                                 "ACCRINT", "PRICEDISC", "YIELDDISC", "YEAR", "MONTH", "DAY", "ISOWEEKNUM"],
          lambda c: any(before_march_1900(a) for a in c["args"]),

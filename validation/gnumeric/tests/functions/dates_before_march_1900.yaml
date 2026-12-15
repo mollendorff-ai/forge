@@ -1,0 +1,34 @@
+# A date before 1900-03-01 read back by the functions that read a date
+# (roadmap E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE). DATE gives Excel's serial
+# there, whose day 1 is 1900-01-01 (Excel's DATE page): DATE(1900,2,27) is
+# 58. DAYS360 read such a serial as the days since 1899-12-30, a day early,
+# and gave -46177 for the first case (the weekly Validation run of
+# 2026-12-15, seed 202651, days360_202651_9). Each figure is worked by hand
+# in 30/360, and LibreOffice and Gnumeric gave it in that run. Gnumeric 1.12
+# gives #VALUE! for DATEDIF before 1900-03-01, so DATEDIF's cases are in the
+# unit test alone (days360_reads_a_date_before_march_1900_as_its_day).
+
+_forge_version: "5.4.0"
+
+assumptions:
+  # US method: (1900 - 2028) * 360 + (2 - 6) * 30 + (27 - 3)
+  test_days360_us_to_february_1900:
+    value: 1
+    formula: "=DAYS360(DATE(2028,6,3),DATE(1900,2,27),FALSE)"
+    expected: -46176
+  # European method, 31 December is the 30th:
+  # (1900 - 2000) * 360 + (2 - 12) * 30 + (27 - 30)
+  test_days360_european_to_february_1900:
+    value: 1
+    formula: "=DAYS360(DATE(2000,12,31),DATE(1900,2,27),TRUE)"
+    expected: -36303
+  # European method: (2020 - 1900) * 360 + (11 - 2) * 30 + (6 - 28)
+  test_days360_european_from_february_1900:
+    value: 1
+    formula: "=DAYS360(DATE(1900,2,28),DATE(2020,11,6),TRUE)"
+    expected: 43448
+  # 1900-02-27 is 58 by Excel's serial: its month is 2
+  test_month_of_february_1900:
+    value: 1
+    formula: "=MONTH(DATE(1900,2,27))"
+    expected: 2

@@ -29,7 +29,9 @@ mod typed;
 mod values;
 pub(crate) mod wildcard;
 pub use scope::{evaluate_without_row, Aliases};
-pub use serial::{date_serial, excel_date_serial, serial_date_text};
+pub use serial::{
+    date_result, date_serial, excel_date_serial, excel_serial, serial_date_text, serial_day,
+};
 pub use values::number_text;
 pub(crate) use values::{is_na_error, paired_numbers};
 
@@ -808,13 +810,17 @@ pub(crate) fn parse_date_value(val: &Value) -> Result<chrono::NaiveDate, EvalErr
                 .map_err(|_| EvalError::new(format!("Invalid date format: '{s}'")))
         },
         Value::Number(n) => {
-            // Excel serial number (days since 1899-12-30)
-            // Note: Excel incorrectly treats 1900 as a leap year, we handle this
-            // Whole days on from it: a negative serial is no date
-            let base = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
-            n.to_u64()
-                .and_then(|days| base.checked_add_days(chrono::Days::new(days)))
-                .ok_or_else(|| EvalError::new(format!("Invalid Excel date serial: {n}")))
+            // Excel's serial, its fraction cut: the day DATE gives it (day 1
+            // is 1900-01-01). A negative serial is no date, nor is 60, the
+            // 29 February 1900 Excel counts and the calendar never had.
+            let days = n.to_i64().filter(|days| *days >= 0);
+            days.and_then(serial_day).ok_or_else(|| {
+                EvalError::new(if days == Some(60) {
+                    format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
+                } else {
+                    format!("Invalid Excel date serial: {n}")
+                })
+            })
         },
         _ => Err(EvalError::new("Expected date string or serial number")),
     }

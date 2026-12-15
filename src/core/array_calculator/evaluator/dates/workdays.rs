@@ -77,7 +77,7 @@ pub fn try_evaluate(
                 }
             }
 
-            Value::Text(current.format("%Y-%m-%d").to_string())
+            crate::core::array_calculator::evaluator::date_result(current)
         },
 
         "NETWORKDAYS" => {
@@ -205,7 +205,9 @@ mod tests {
     fn workday_stays_in_the_dates_excel_holds() {
         use crate::core::array_calculator::evaluator::tests as h;
         assert_eq!(h::text("WORKDAY(\"9999-12-30\", 1)"), "9999-12-31");
-        assert_eq!(h::text("WORKDAY(\"1900-01-02\", -1)"), "1900-01-01");
+        // A day before 1900-03-01 is Excel's serial, as DATE gives it:
+        // 1900-01-01 is 1 (Excel's DATE page)
+        h::is_exactly("WORKDAY(\"1900-01-02\", -1)", 1.0);
         h::fails_with("WORKDAY(\"9999-12-30\", 5)", "#NUM!");
         h::fails_with("WORKDAY(\"1900-01-01\", -1)", "#NUM!");
         h::fails_with("WORKDAY(\"2020-01-01\", 1E+10)", "#NUM!");

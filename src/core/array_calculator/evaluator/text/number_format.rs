@@ -21,7 +21,7 @@
 //! know must not come out as a wrong string.
 
 use super::super::{date_serial, EvalError, Value};
-use chrono::{Datelike, NaiveDate};
+use chrono::Datelike;
 use num_traits::ToPrimitive;
 use std::fmt::Write as _;
 
@@ -339,14 +339,13 @@ const DAYS: [&str; 7] = [
 
 fn write_date(serial: f64, pieces: &[Piece], format: &str) -> Result<String, EvalError> {
     let days = serial.floor();
-    // A day from 0 to 9999-12-31's, the days Excel holds
+    // A day from 0 to 9999-12-31's, the days Excel holds, as Excel's DATE
+    // gives them (day 1 is 1900-01-01); its 29 February 1900 is none
     let date = days
         .to_u64()
         .filter(|&days| days <= 2_958_465)
-        .and_then(|days| {
-            NaiveDate::from_ymd_opt(1899, 12, 30)
-                .and_then(|base| base.checked_add_days(chrono::Days::new(days)))
-        })
+        .and_then(|days| i64::try_from(days).ok())
+        .and_then(crate::core::array_calculator::evaluator::serial_day)
         .ok_or_else(|| EvalError::new(format!("#VALUE!: TEXT: {serial} is not a date")))?;
 
     let month = MONTHS[date.month0() as usize];
@@ -1103,5 +1102,26 @@ mod tests {
         h::fails_with("TEXT(2958466, \"yyyy\")", "is not a date");
         h::fails_with("TEXT(-0.5, \"yyyy\")", "is not a date");
         h::fails_with("TEXT(1E+20, \"yyyy\")", "is not a date");
+    }
+
+    /// TEXT of a serial below 61 in a date format: the day Excel's DATE gives
+    /// it (day 1 is 1900-01-01, Excel's DATE page; 59 is 1900-02-28, 31 days
+    /// of January and 28 of February), where it showed the days since
+    /// 1899-12-30, a day early. 1900-01-01 was a Monday, 59 days (8 weeks and
+    /// 3) before Thursday 1900-03-01.
+    #[test]
+    fn text_of_a_serial_before_march_1900() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        assert_eq!(h::text("TEXT(1, \"yyyy-mm-dd\")"), "1900-01-01");
+        assert_eq!(
+            h::text("TEXT(DATE(1900, 2, 28), \"yyyy-mm-dd\")"),
+            "1900-02-28"
+        );
+        assert_eq!(h::text("TEXT(DATE(1900, 1, 1), \"dddd\")"), "Monday");
+        assert_eq!(h::text("TEXT(61, \"yyyy-mm-dd\")"), "1900-03-01");
+        // Serial 0 is 1900-01-00, the day before 1900-01-01
+        assert_eq!(h::text("TEXT(0, \"yyyy-mm-dd\")"), "1899-12-31");
+        // Serial 60, Excel's 29 February 1900, is no day of the calendar
+        h::fails_with("TEXT(60, \"yyyy-mm-dd\")", "is not a date");
     }
 }

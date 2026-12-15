@@ -480,4 +480,28 @@ mod tests {
         assert_exact!(datedif("2020-02-29", "2024-03-01", "YD"), 1.0);
         assert_exact!(datedif("2020-02-29", "2023-03-01", "YD"), 1.0);
     }
+
+    /// A DATE before 1900-03-01 is Excel's serial, whose day 1 is 1900-01-01
+    /// (#833), and DAYS360 read it as the days since 1899-12-30, a day early:
+    /// `DAYS360(DATE(2028,6,3), DATE(1900,2,27), FALSE)` was -46177. By hand,
+    /// 30/360: (1900 - 2028) * 360 + (2 - 6) * 30 + (27 - 3) = -46176, as
+    /// `LibreOffice` and Gnumeric give (the Validation sweep, seed 202651,
+    /// `days360_202651_9`). The European method, by hand: 31 December is the
+    /// 30th, (1900 - 2000) * 360 + (2 - 12) * 30 + (27 - 30) = -36303, and
+    /// from 28 February 1900, (2020 - 1900) * 360 + (11 - 2) * 30 + (6 - 28)
+    /// = 43448 (both engines, `days360_202651_101` and `_68`).
+    #[test]
+    fn days360_reads_a_date_before_march_1900_as_its_day() {
+        use super::super::super::tests::is_exactly;
+        is_exactly("DAYS360(DATE(2028,6,3),DATE(1900,2,27),FALSE)", -46176.0);
+        is_exactly("DAYS360(DATE(2000,12,31),DATE(1900,2,27),TRUE)", -36303.0);
+        is_exactly("DAYS360(DATE(1900,2,28),DATE(2020,11,6),TRUE)", 43448.0);
+        // DATEDIF's months and years read the same days: 1900-01-31 to
+        // 1900-03-31 is two whole months, 1900-01-01 to 1901-01-01 a year,
+        // and 15 January to 10 February 1900 is 26 days past a month (16
+        // days to the end of January, then 10)
+        is_exactly("DATEDIF(DATE(1900,1,31),DATE(1900,3,31),\"M\")", 2.0);
+        is_exactly("DATEDIF(DATE(1900,1,1),DATE(1901,1,1),\"Y\")", 1.0);
+        is_exactly("DATEDIF(DATE(1900,1,15),DATE(1900,2,10),\"MD\")", 26.0);
+    }
 }
