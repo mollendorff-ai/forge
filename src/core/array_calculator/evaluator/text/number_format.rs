@@ -20,7 +20,7 @@
 //! times, fractions, `?`) is an error that says so: a format Forge does not
 //! know must not come out as a wrong string.
 
-use super::super::{date_serial, EvalError, Value};
+use super::super::{EvalError, Value};
 use chrono::Datelike;
 use num_traits::ToPrimitive;
 use std::fmt::Write as _;
@@ -279,7 +279,7 @@ pub fn format_value(value: &Value, format: &str) -> Result<String, EvalError> {
             .trim()
             .parse::<f64>()
             .ok()
-            .or_else(|| date_serial(text))
+            .or_else(|| date_text_serial(text))
         {
             Some(n) => n,
             None => return Ok(text.clone()),
@@ -336,6 +336,16 @@ const DAYS: [&str; 7] = [
     "Saturday",
     "Sunday",
 ];
+
+/// Excel's serial of a date written `YYYY-MM-DD`, read back by
+/// `write_date`'s [`serial_day`](crate::core::array_calculator::evaluator::serial_day):
+/// before 1900-03-01 a day less than the days since 1899-12-30, so
+/// 1900-01-01 is 1 and not 2
+fn date_text_serial(text: &str) -> Option<f64> {
+    use crate::core::array_calculator::evaluator::excel_serial;
+    let date = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok()?;
+    Some(crate::core::precision::whole(excel_serial(date)))
+}
 
 fn write_date(serial: f64, pieces: &[Piece], format: &str) -> Result<String, EvalError> {
     let days = serial.floor();
@@ -1123,5 +1133,20 @@ mod tests {
         assert_eq!(h::text("TEXT(0, \"yyyy-mm-dd\")"), "1899-12-31");
         // Serial 60, Excel's 29 February 1900, is no day of the calendar
         h::fails_with("TEXT(60, \"yyyy-mm-dd\")", "is not a date");
+        // A date written as text is its own day, before March 1900 too
+        // (the review of the change: they were read a day late, 1900-01-02)
+        assert_eq!(
+            h::text("TEXT(\"1900-01-01\", \"yyyy-mm-dd\")"),
+            "1900-01-01"
+        );
+        assert_eq!(h::text("TEXT(\"1900-01-15\", \"dd\")"), "15");
+        assert_eq!(
+            h::text("TEXT(\"1900-02-28\", \"yyyy-mm-dd\")"),
+            "1900-02-28"
+        );
+        assert_eq!(
+            h::text("TEXT(\"2024-06-15\", \"yyyy-mm-dd\")"),
+            "2024-06-15"
+        );
     }
 }
