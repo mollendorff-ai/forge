@@ -380,6 +380,12 @@ mod tests {
             "Eval error: #N/A: MOD's arrays pair up only as far as the smaller (row 3, column 1 is past one of them) (item 3 of 3)"
         );
         h::is_exactly("SUM(IFNA(MOD({1;2;3}, {1;2}), 7))", 7.0);
+        // the same by columns: MOD(1, 1), MOD(2, 2), then #N/A
+        assert_eq!(
+            h::error_in("MOD({1,2,3}, {1,2})", &ctx),
+            "Eval error: #N/A: MOD's arrays pair up only as far as the smaller (row 1, column 3 is past one of them) (item 3 of 3)"
+        );
+        h::is_exactly("SUM(IFNA(MOD({1,2,3}, {1,2}), 7))", 7.0);
         assert_eq!(
             h::error_in("SQRT({4;-1})", &ctx),
             "Eval error: SQRT of negative number (item 2 of 2)"
