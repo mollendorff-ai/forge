@@ -400,6 +400,10 @@ mod tests {
     #[test]
     fn unary_minus_keeps_an_items_error() {
         super::super::tests::is_exactly("SUM(IFERROR(-(1 / {1;0}), 7))", 6.0);
+        // and keeps the item's own error: -IF({1;0}, 1, NA()) is {-1;#N/A},
+        // which IFNA makes {-1;7}, 6 by hand (an error of its own, #VALUE!,
+        // would pass IFNA)
+        super::super::tests::is_exactly("SUM(IFNA(-IF({1;0}, 1, NA()), 7))", 6.0);
     }
 
     /// The last `+` or `-` of a cell (ADR-066): element by element, and only
