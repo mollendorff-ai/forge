@@ -125,7 +125,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-017](ADR-017-MONTE-CARLO-SEQUENTIAL.md) | Monte Carlo Sequential Execution | Accepted |
 | [ADR-018](ADR-018-SCENARIO-ANALYSIS.md) | Scenario Analysis | Implemented |
 | [ADR-019](ADR-019-DECISION-TREES.md) | Decision Trees | Implemented |
-| [ADR-020](ADR-020-REAL-OPTIONS.md) | Real Options Analysis | Implemented |
+| [ADR-020](ADR-020-REAL-OPTIONS.md) | Real Options Analysis | Implemented; addendum of 2026-12-14: what a `real_options:` section refuses, and the tree where its probability leaves 0 to 1 |
 | [ADR-021](ADR-021-TORNADO-DIAGRAMS.md) | Tornado Diagrams (Sensitivity Analysis) | Implemented |
 | [ADR-022](ADR-022-BOOTSTRAP-RESAMPLING.md) | Bootstrap Resampling | Implemented |
 | [ADR-023](ADR-023-BAYESIAN-NETWORKS.md) | Bayesian Networks | Implemented |
@@ -155,7 +155,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-051](ADR-051-SCALAR-SHORT-FORM.md) | Scalar Short Form, No Nulls, Results Written Back in Place | Accepted; addendum of 2026-12-05: the MCP tools and REST write with no `.bak` |
 | [ADR-052](ADR-052-MULTI-DOCUMENT-ONE-NAMESPACE.md) | The Documents of a File Share One Namespace | Accepted |
 | [ADR-053](ADR-053-PERIODS-AND-THE-ROW-ABOVE.md) | Periods and the Row Above | Accepted |
-| [ADR-054](ADR-054-A-DATE-IS-A-DATE.md) | A Date Is a Date | Accepted |
+| [ADR-054](ADR-054-A-DATE-IS-A-DATE.md) | A Date Is a Date | Accepted; addendum of 2026-12-14: Forge orders text as Excel does, and the export writes plain text live |
 | [ADR-055](ADR-055-FORGE-IN-THE-BROWSER.md) | Forge in the Browser (forge-wasm) | Accepted; built (forge-wasm, in Forge Studio since 2026-11-12) |
 | [ADR-056](ADR-056-FORGE-STUDIO.md) | Forge Studio, a Web Interface in This Repository | Accepted; built, at <https://forge.mollendorff.ai/>; addenda of 2026-11-11 (adding and deleting elements, the grid view) and 2026-11-14 (a welcome card) |
 | [ADR-057](ADR-057-VALIDATION-IN-THIS-REPOSITORY.md) | The Validation Suites Live in This Repository | Accepted; built |

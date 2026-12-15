@@ -48,6 +48,9 @@
 # is already the most worth paying, so its cost is not taken off it; then set
 # the cost against it. A test never wrong is a ceiling, said after, if at
 # all, never as the answer.
+# Do not work out a test that is never wrong unless asked. The answer's first
+# line has this shape: "The test is worth at most 600,000: 1,100,000 with it
+# free, less 500,000 without it. It costs 200,000, so testing gains 400,000."
 
 _forge_version: "5.1.0"
 
