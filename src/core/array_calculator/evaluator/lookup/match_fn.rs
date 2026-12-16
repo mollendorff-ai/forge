@@ -1052,7 +1052,7 @@ mod tests {
     /// types); 33 is #N/A if a blank is skipped (2 if it counts as 0); 42, an
     /// empty array from FILTER, is #CALC! (Excel for iOS, 2026-12-12: answered, and Forge gives #N/A, a wrong answer held by E-EXCEL-ERRORS-FILTER-SORT-TYPES)
     #[test]
-    fn blind_cases_awaiting_excel() {
+    fn closest_match_takes_every_type_in_excels_order() {
         use crate::core::array_calculator::evaluator::tests as h;
         let ctx = EvalContext::new();
         // Excel for iPhone, 2026-12-13 (excel_asked.py rows 56 and 57): a

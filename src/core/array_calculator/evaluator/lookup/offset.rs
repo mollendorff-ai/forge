@@ -112,6 +112,15 @@ impl Place {
     /// The cells: one value for one cell, else a column of them
     pub fn cells(&self, ctx: &EvalContext) -> Result<Value, EvalError> {
         if self.width > 1 {
+            // The whole of a list of one row or of several columns is its
+            // items, as it was read before it had a width
+            if let Within::List(values) = &self.within {
+                let all = i64::try_from(values.len()).unwrap_or(i64::MAX);
+                if self.row == 0 && self.height * self.width == all {
+                    let columns = usize::try_from(self.width).unwrap_or(1);
+                    return Ok(Value::Array(Grid::new(Arc::clone(values), columns)));
+                }
+            }
             return Err(self.too_wide());
         }
         let (values, header) = match &self.within {
@@ -390,13 +399,17 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
         Within::List(values) => {
             // Beside nothing, and the whole width of an array of more than
             // one column or a column's own
-            if cols != 0.0 || width.abs() != base.width || row < 0 {
+            if cols != 0.0
+                || (width != base.width && width.abs() != 1)
+                || (base.width > 1 && width != base.width)
+                || row < 0
+            {
                 return Err(EvalError::new(
                     "OFFSET moves out of a list whose neighbours Forge does not know: only a \
                      column of a table of the model has cells beside and above it",
                 ));
             }
-            (Within::List(values), base.width)
+            (Within::List(values), width.abs())
         },
     };
     Ok(Referred::Place(Place {
@@ -1053,6 +1066,14 @@ mod tests {
         h::is_exactly("LET(x, {1;2;3}, ROWS(OFFSET(x, 0, 0)))", 3.0);
         h::is_exactly("LET(x, {1;2;3}, COLUMNS(OFFSET(x, 0, 0)))", 1.0);
         h::is_exactly("LET(x, {1;2;3}, OFFSET(x, 1, 0, 1, 1))", 2.0);
+        // A bound row still reads as its items, and a negative width of it
+        // is refused, not turned into a rightward block
+        h::is_exactly("LET(x, {1,2,3}, SUM(OFFSET(x, 0, 0)))", 6.0);
+        h::fails_in(
+            "LET(x, {1,2,3}, OFFSET(x, 0, 0, 1, -3))",
+            &crate::core::array_calculator::evaluator::EvalContext::new(),
+            "neighbours Forge does not know",
+        );
     }
 
     /// Blind cases (ADR-090) of the shape of a bound array's OFFSET; its 3-by-2 array is SEQUENCE(3,2), as Forge has no 2-D constants (ADR-064)

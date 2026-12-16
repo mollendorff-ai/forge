@@ -52,7 +52,13 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         lookup_values.columns() == 1 && lookup_values.len() > 1,
         return_values.columns() == 1 && return_values.len() > 1,
     );
-    if (lookup_row && return_column) || (lookup_column && return_row) {
+    let two_dimensional = |grid: &crate::core::array_calculator::evaluator::Grid| {
+        grid.rows() > 1 && grid.columns() > 1
+    };
+    let mismatch = (two_dimensional(&lookup_values) || two_dimensional(&return_values))
+        && (lookup_values.rows(), lookup_values.columns())
+            != (return_values.rows(), return_values.columns());
+    if mismatch || (lookup_row && return_column) || (lookup_column && return_row) {
         return Err(EvalError::new(
             "#VALUE!: XLOOKUP: a row and a column do not pair up, return_array must be laid out as lookup_array",
         ));
@@ -870,6 +876,7 @@ mod tests {
         ] {
             h::fails_in(formula, &ctx, "#VALUE!");
         }
+        h::fails_in("XLOOKUP(4, SEQUENCE(2,2), {10,20,30,40})", &ctx, "#VALUE!");
         h::is_exactly("XLOOKUP(4,{1;2;4;7;9},{4;1;9;2;7})", 9.0);
         h::is_exactly("XLOOKUP(5,{1,2,4,7,9},{4,1,9,2,7},0,1)", 2.0);
         h::is_exactly("XLOOKUP(1,{1},{5})", 5.0);
