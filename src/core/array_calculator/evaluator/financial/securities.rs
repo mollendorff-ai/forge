@@ -304,6 +304,17 @@ mod tests {
         }
     }
 
+    /// Basis 1, settlement on a coupon date: two whole periods earn two
+    /// coupons, 2 * 1000 * 0.1 / 2 = 100 (by hand), whatever their lengths
+    /// (184 and 181 days)
+    #[test]
+    fn test_accrint_basis_1_whole_periods() {
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2009,3,1),0.1,1000,2,1)",
+            100.0,
+        );
+    }
+
     /// A `calc_method` that is not a logical value or a number is refused
     #[test]
     fn test_accrint_calc_method_must_be_logical() {
