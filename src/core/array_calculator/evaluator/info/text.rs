@@ -1,0 +1,413 @@
+//! Text that is text to N, ISNUMBER, ISTEXT, ISNONTEXT and TYPE, a date's
+//! shape or not (ADR-054's addendum of 2026-12-13, decision 2).
+
+use super::super::typed;
+use super::super::{EvalContext, Expr};
+use crate::core::array_calculator::parser::Reference;
+
+/// The functions that give text, whatever they are given
+const GIVE_TEXT: [&str; 14] = [
+    "CONCAT",
+    "CONCATENATE",
+    "TEXTJOIN",
+    "LEFT",
+    "RIGHT",
+    "MID",
+    "UPPER",
+    "LOWER",
+    "TRIM",
+    "REPT",
+    "TEXT",
+    "SUBSTITUTE",
+    "REPLACE",
+    "ADDRESS",
+];
+
+/// The functions that give items of their first argument, an array: text
+/// typed in it is text in what they give
+const HAND_ON_THE_FIRST: [&str; 4] = ["INDEX", "SORT", "UNIQUE", "FILTER"];
+
+/// Whether `arg`, just evaluated in `ctx`, gives text, whatever its value's
+/// shape: text typed in the formula (a text or an array constant), `&` and
+/// the functions that give text, and such text handed on by a name `LET` or
+/// `LAMBDA` bound to it, by `IF`, `CHOOSE`, `IFS` or `SWITCH`, or as an item
+/// of an array by `INDEX`, the lookups, `SORT`, `UNIQUE` and `FILTER`. Its text
+/// stays text, a date's shape or not, as in Excel: `N("2024-01-15")` 0,
+/// `ISTEXT(DATE(2024,1,15) & "")` TRUE (E-DATE-TYPE-AND-ISNUMBER's blind
+/// cases), `LET(x, "2024-01-15", N(x))` 0 (E-N-OF-TEXT-SHAPED-AS-A-DATE).
+/// A date from a function, a name of the model or a column is a date.
+pub(in crate::core::array_calculator::evaluator) fn typed_text(
+    arg: &Expr,
+    ctx: &EvalContext,
+) -> bool {
+    text_in(arg, &|name| ctx.typed_names.is_text(name), true)
+}
+
+/// [`typed_text`], with `text_name` saying which names are bound to text.
+///
+/// `evaluated` is true when `arg` was just evaluated, so each `IF`, `CHOOSE`,
+/// `IFS` and `SWITCH` in it recorded the argument it gave
+/// ([`typed::record_given`]); false inside a `LET` or a `LAMBDA` read
+/// without evaluating it, where such a call gives text only when every
+/// result it may give is text.
+fn text_in(arg: &Expr, text_name: &dyn Fn(&str) -> bool, evaluated: bool) -> bool {
+    let text = |arg: Option<&Expr>| arg.is_some_and(|arg| text_in(arg, text_name, evaluated));
+    match arg {
+        Expr::Text(_) | Expr::Array { .. } => true,
+        Expr::BinaryOp { op, .. } => op == "&",
+        Expr::Reference(Reference::Scalar(name)) => text_name(name),
+        Expr::FunctionCall { name, args } => {
+            let name = name.to_uppercase();
+            match name.as_str() {
+                given if GIVE_TEXT.contains(&given) => true,
+                first if HAND_ON_THE_FIRST.contains(&first) => text(args.first()),
+                "VLOOKUP" | "HLOOKUP" => text(args.get(1)),
+                // The return array, and what is given when nothing is found
+                "XLOOKUP" => text(args.get(2)) && args.get(3).is_none_or(|arg| text(Some(arg))),
+                "IF" | "CHOOSE" | "IFS" | "SWITCH" => {
+                    typed::results(&name, args)
+                        .iter()
+                        .all(|arg| text_in(arg, text_name, false))
+                        || evaluated
+                            && typed::chosen(args).is_some_and(|given| {
+                                given.iter().all(|arg| text_in(arg, text_name, true))
+                            })
+                },
+                "LET" => let_text(args, text_name),
+                _ => false,
+            }
+        },
+        Expr::CallResult { callable, args } => called_text(callable, args, text_name),
+        _ => false,
+    }
+}
+
+/// Whether calling `callable` with `args` gives text: a `LAMBDA` written in
+/// place gives its body, each parameter text when its argument is.
+fn called_text(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+    match callable {
+        Expr::FunctionCall { name, args: lambda } if name.eq_ignore_ascii_case("LAMBDA") => {
+            lambda.split_last().is_some_and(|(body, params)| {
+                let bound: Vec<(&str, bool)> = params
+                    .iter()
+                    .zip(args)
+                    .filter_map(|(param, arg)| match param {
+                        Expr::Reference(Reference::Scalar(name)) => {
+                            Some((name.as_str(), text_in(arg, outer, false)))
+                        },
+                        // refused when the LAMBDA is evaluated
+                        _ => None,
+                    })
+                    .collect();
+                text_in(body, &|name| bound_text(&bound, outer, name), false)
+            })
+        },
+        // the result of what is no LAMBDA written in place
+        _ => false,
+    }
+}
+
+/// Whether `LET(name1, value1, ..., calculation)` gives text: its
+/// calculation does, with each name text when its value was, each value
+/// read with the names bound before it.
+fn let_text(args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+    args.split_last().is_some_and(|(calculation, pairs)| {
+        let mut bound: Vec<(&str, bool)> = Vec::new();
+        for [bound_name, value] in pairs.as_chunks::<2>().0 {
+            let text = text_in(value, &|name| bound_text(&bound, outer, name), false);
+            // A name that is no identifier is refused when LET is evaluated
+            if let Expr::Reference(Reference::Scalar(name)) = bound_name {
+                bound.push((name, text));
+            }
+        }
+        text_in(calculation, &|name| bound_text(&bound, outer, name), false)
+    })
+}
+
+/// Whether `name` is bound to text: as the last of `bound` that binds it,
+/// or as `outer` says when none does.
+fn bound_text(bound: &[(&str, bool)], outer: &dyn Fn(&str) -> bool, name: &str) -> bool {
+    bound
+        .iter()
+        .rev()
+        .find(|(bound_name, _)| *bound_name == name)
+        .map_or_else(|| outer(name), |&(_, text)| text)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::array_calculator::evaluator::tests as h;
+
+    /// E-N-OF-TEXT-SHAPED-AS-A-DATE: text is 0 to N whatever its shape
+    /// (Excel's N page), and the maintainer decided on 2026-12-16 to follow
+    /// Excel. His Excel for iPhone, the same day: LET(x,"2024-01-15",N(x))
+    /// 0, N(INDEX({"2024-01-15","x"},1)) 0 and N("2024-01-15") 0. Both gave
+    /// 45306, the day number, for the first two
+    #[test]
+    fn n_of_text_shaped_as_a_date_is_the_maintainers_excel() {
+        h::is_exactly("LET(x, \"2024-01-15\", N(x))", 0.0);
+        h::is_exactly("N(INDEX({\"2024-01-15\",\"x\"}, 1))", 0.0);
+        h::is_exactly("N(\"2024-01-15\")", 0.0);
+    }
+
+    /// Text handed on is still text, by Excel's N, ISTEXT, ISNUMBER and TYPE
+    /// pages (text is 0 to N, TRUE to ISTEXT, FALSE to ISNUMBER, 2 to
+    /// TYPE): through IF, CHOOSE, XLOOKUP, a nested LET and a LAMBDA's
+    /// parameter. A date that is a date (DATE gives Excel's number) keeps
+    /// its day number, 45306 by hand (2024-01-15 less 1899-12-30)
+    #[test]
+    fn text_handed_on_is_still_text() {
+        for formula in [
+            "N(IF(TRUE, \"2024-01-15\", 1))",
+            "N(CHOOSE(1, \"2024-01-15\"))",
+            "N(XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}))",
+            "LET(x, LET(y, \"2024-01-15\", y), N(x))",
+            "LAMBDA(y, N(y))(\"2024-01-15\")",
+            "LET(x, {\"2024-01-15\",\"x\"}, N(INDEX(x, 1)))",
+            "TYPE(LET(x, \"2024-01-15\", x)) - 2",
+        ] {
+            h::is_exactly(formula, 0.0);
+        }
+        assert!(h::truth("ISTEXT(LET(x, \"2024-01-15\", x))"));
+        assert!(!h::truth("ISNUMBER(INDEX({\"2024-01-15\",\"x\"}, 1))"));
+        h::is_exactly("LET(x, DATE(2024,1,15), N(x))", 45306.0);
+        h::is_exactly("N(IF(TRUE, DATE(2024,1,15), \"x\"))", 45306.0);
+        h::is_exactly("LAMBDA(y, N(y))(DATE(2024,1,15))", 45306.0);
+    }
+
+    /// Text handed on as an item of an array by the lookups and the array
+    /// functions is text (Excel's N page: 0), and a date handed on the same
+    /// way from DATE is its day number, 45306 by hand
+    #[test]
+    fn items_of_typed_arrays_are_text() {
+        for formula in [
+            "N(VLOOKUP(\"2024-01-15\", {\"2024-01-15\";\"x\"}, 1, FALSE))",
+            "N(HLOOKUP(\"2024-01-15\", {\"2024-01-15\",\"x\"}, 1, FALSE))",
+            "N(XLOOKUP(9, {1,2}, {\"a\",\"b\"}, \"2024-01-15\"))",
+            "SUM(N(SORT({\"2024-01-15\";\"x\"})))",
+            "SUM(N(UNIQUE({\"2024-01-15\";\"x\"})))",
+            "SUM(N(FILTER({\"2024-01-15\";\"x\"}, {TRUE;TRUE})))",
+            "N(IFS(FALSE, 1, TRUE, \"2024-01-15\"))",
+            "N(SWITCH(2, 1, DATE(2024,1,15), 2, \"2024-01-15\"))",
+        ] {
+            h::is_exactly(formula, 0.0);
+        }
+        // not found, XLOOKUP gives its own argument: a date from DATE
+        h::is_exactly(
+            "N(XLOOKUP(9, {1,2}, {\"a\",\"b\"}, DATE(2024,1,15)))",
+            45306.0,
+        );
+    }
+
+    /// Shapes no evaluation reaches, as it refuses them first: a LET with no
+    /// arguments, a LAMBDA or LET whose name is no identifier, an INDEX of
+    /// nothing; each read without its value is no typed text, or as written
+    #[test]
+    fn shapes_refused_before_they_are_read() {
+        use super::text_in;
+        use crate::core::array_calculator::parser::parse;
+        use crate::core::array_calculator::tokenizer::tokenize;
+        let read = |formula: &str| {
+            let tokens = tokenize(formula).unwrap_or_default();
+            let expr = parse(tokens).unwrap_or(super::Expr::Number(0.0));
+            text_in(&expr, &|_| false, false)
+        };
+        assert!(!read("LET()"));
+        assert!(!read("INDEX()"));
+        assert!(read("LET(1, 2, \"x\")"));
+        assert!(read("LAMBDA(1, \"x\")(2)"));
+        assert!(!read("LAMBDA()(2)"));
+        // a call of what is no LAMBDA written in place
+        assert!(!read("(\"x\")(2)"));
+        // read without evaluating it, IF gives text only when both may
+        assert!(read("IF(TRUE, \"a\", \"b\")"));
+        assert!(!read("IF(TRUE, \"a\", DATE(2024,1,15))"));
+        assert!(!read("1 + 2"));
+        // a value read with the names bound before it, and a name bound by
+        // none read as the outer context says (here: no text)
+        assert!(read("LET(x, \"a\", y, x, y)"));
+        assert!(!read("LAMBDA(y, z)(\"x\")"));
+    }
+
+    /// The blind cases of E-N-OF-TEXT-SHAPED-AS-A-DATE: a formula, Excel's
+    /// answer (TRUE 1, FALSE 0) and the agent's source for it
+    const BLIND_TEXT_AND_DATES: [(&str, f64, &str); 40] = [
+        (
+            "N(\"2024-01-15\")",
+            0.0,
+            "maintainer's Excel measurement; N page: text gives 0",
+        ),
+        (
+            "N(DATE(2024,1,15))",
+            45306.0,
+            "N page: a date gives its serial; 2024-01-01 is 45292, plus 14 days = 45306",
+        ),
+        (
+            "LET(x,\"2024-01-15\",N(x))",
+            0.0,
+            "maintainer's Excel measurement",
+        ),
+        (
+            "LET(x,DATE(2024,1,15),N(x))",
+            45306.0,
+            "a real date keeps its serial through LET",
+        ),
+        (
+            "LET(a,\"2024-01-15\",b,a,N(b))",
+            0.0,
+            "nested LET hands text on as text",
+        ),
+        (
+            "LET(a,DATE(2024,1,15),b,a,N(b))",
+            45306.0,
+            "nested LET hands the date on as a date",
+        ),
+        (
+            "LET(a,DATE(2024,1,15),b,a&\"\",N(b))",
+            0.0,
+            "& makes text",
+        ),
+        (
+            "N(INDEX({\"2024-01-15\",\"x\"},1))",
+            0.0,
+            "maintainer's Excel measurement",
+        ),
+        (
+            "N(IF(TRUE,\"2024-01-15\",0))",
+            0.0,
+            "IF hands text on as text",
+        ),
+        (
+            "N(IF(TRUE,DATE(2024,1,15),0))",
+            45306.0,
+            "IF hands a date on as a date",
+        ),
+        (
+            "N(CHOOSE(1,\"2024-01-15\",\"x\"))",
+            0.0,
+            "CHOOSE hands text on as text",
+        ),
+        (
+            "N(CHOOSE(2,\"x\",DATE(2024,1,15)))",
+            45306.0,
+            "CHOOSE hands the date on as a date",
+        ),
+        (
+            "N(XLOOKUP(\"a\",{\"a\",\"b\"},{\"2024-01-15\",\"x\"}))",
+            0.0,
+            "XLOOKUP returns text unchanged",
+        ),
+        (
+            "LAMBDA(y,N(y))(\"2024-01-15\")",
+            0.0,
+            "text through a LAMBDA parameter stays text",
+        ),
+        (
+            "LAMBDA(y,N(y))(DATE(2024,1,15))",
+            45306.0,
+            "a date through a LAMBDA parameter stays a date",
+        ),
+        (
+            "N(INDEX(SORT({\"2024-01-15\";\"2024-01-16\"}),1))",
+            0.0,
+            "SORT of text stays text",
+        ),
+        (
+            "N(INDEX(UNIQUE({\"2024-01-15\";\"2024-01-15\"}),1))",
+            0.0,
+            "UNIQUE of text stays text",
+        ),
+        (
+            "N(INDEX(FILTER({\"2024-01-15\";\"x\"},{TRUE;FALSE}),1))",
+            0.0,
+            "FILTER of text stays text",
+        ),
+        ("N(\"2024-01-1\"&\"5\")", 0.0, "& builds text"),
+        (
+            "N(LEFT(\"2024-01-15\",10))",
+            0.0,
+            "a text function returns text",
+        ),
+        (
+            "N(TEXT(DATE(2024,1,15),\"yyyy-mm-dd\"))",
+            0.0,
+            "TEXT returns text",
+        ),
+        (
+            "N(DATE(2024,1,15)&\"\")",
+            0.0,
+            "a date joined with & becomes text",
+        ),
+        (
+            "N(EDATE(DATE(2024,1,15),1))",
+            45337.0,
+            "Feb 15 2024 = 45306 + 31 days of January",
+        ),
+        (
+            "N(EOMONTH(DATE(2024,1,15),0))",
+            45322.0,
+            "Jan 31 2024 = 45292 + 30",
+        ),
+        ("ISNUMBER(DATE(2024,1,15))", 1.0, "a date is a number"),
+        ("ISNUMBER(\"2024-01-15\")", 0.0, "text"),
+        (
+            "ISNUMBER(LET(x,\"2024-01-15\",x))",
+            0.0,
+            "text through LET",
+        ),
+        ("ISTEXT(DATE(2024,1,15))", 0.0, "a date is not text"),
+        ("ISTEXT(\"2024-01-15\")", 1.0, "text"),
+        ("ISTEXT(DATE(2024,1,15)&\"\")", 1.0, "& makes text"),
+        (
+            "ISTEXT(EDATE(DATE(2024,1,15),1))",
+            0.0,
+            "EDATE returns a date",
+        ),
+        ("TYPE(DATE(2024,1,15))", 1.0, "TYPE page: number is 1"),
+        ("TYPE(\"2024-01-15\")", 2.0, "TYPE page: text is 2"),
+        (
+            "TYPE(INDEX({\"2024-01-15\",\"x\"},1))",
+            2.0,
+            "text through INDEX",
+        ),
+        ("TYPE(TRUE)", 4.0, "TYPE page: logical is 4"),
+        ("N(TRUE)", 1.0, "N page"),
+        ("N(FALSE)", 0.0, "N page"),
+        (
+            "N(INDEX({TRUE,2},1))",
+            1.0,
+            "N page, boolean from an array constant",
+        ),
+        ("N(1.5)", 1.5, "N page: a number is itself"),
+        (
+            "YEAR(\"2024-01-15\")",
+            2024.0,
+            "contrast: YEAR coerces date-shaped text (like DATEVALUE). UNSURE only on ISO format; I believe Excel accepts it",
+        ),
+    ];
+
+    /// Blind cases of E-N-OF-TEXT-SHAPED-AS-A-DATE, written as they were by
+    /// a fresh agent on Sonnet 5.5 from Excel's N, ISNUMBER, ISTEXT and TYPE
+    /// pages, the maintainer's measurements and hand counts (2026-12-16);
+    /// TRUE and FALSE are read as 1 and 0. Each source is the agent's
+    #[test]
+    fn blind_cases_of_text_and_dates() {
+        use crate::core::array_calculator::evaluator::tests::eval;
+        use crate::core::array_calculator::evaluator::{EvalContext, Value};
+        let failed: Vec<String> = BLIND_TEXT_AND_DATES
+            .iter()
+            .filter_map(|(formula, expected, source)| {
+                let got = eval(formula, &EvalContext::new());
+                let number = match &got {
+                    Ok(Value::Boolean(b)) => Some(f64::from(u8::from(*b))),
+                    Ok(Value::Text(t)) => crate::core::array_calculator::evaluator::date_serial(t),
+                    Ok(other) => other.as_number(),
+                    Err(_) => None,
+                };
+                (!number.is_some_and(|n| (n - expected).abs() < 1e-9))
+                    .then(|| format!("{formula}: {got:?}, expected {expected} ({source})"))
+            })
+            .collect();
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
+    }
+}

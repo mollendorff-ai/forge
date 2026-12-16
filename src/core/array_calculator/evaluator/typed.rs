@@ -25,12 +25,30 @@ type Names<V> = std::collections::HashMap<String, V, foldhash::fast::FixedState>
 pub struct TypedNames {
     typed: std::collections::HashSet<String, foldhash::fast::FixedState>,
     bound: Names<Binding>,
+    /// The names bound to text that is text, a date's shape or not
+    /// (`info::typed_text`)
+    text: std::collections::HashSet<String, foldhash::fast::FixedState>,
 }
 
 impl TypedNames {
     /// Whether `name` is bound to a typed value.
     pub(super) fn contains(&self, name: &str) -> bool {
         self.typed.contains(name)
+    }
+
+    /// Whether `name` is bound to text that is text, a date's shape or not:
+    /// `LET(x, "2024-01-15", N(x))` is 0, as in Excel.
+    pub(super) fn is_text(&self, name: &str) -> bool {
+        self.text.contains(name)
+    }
+
+    /// Say that `name` is bound to text that is text (`text`) or not.
+    pub(super) fn names_text(&mut self, name: &str, text: bool) {
+        if text {
+            self.text.insert(name.to_string());
+        } else {
+            self.text.remove(name);
+        }
     }
 
     /// What `name` is to ISFORMULA when `LET` or `LAMBDA` bound it: `None`
@@ -86,7 +104,9 @@ impl EvalContext {
     pub(super) fn bind_arg(&mut self, name: &str, value: Value, arg: &Expr, outer: &Self) {
         let typed = is_typed(arg, outer);
         let holds = !typed && super::info::holds_formula(arg, outer) == Some(true);
+        let text = super::info::typed_text(arg, outer);
         self.bind(name.to_string(), value, typed);
+        self.typed_names.names_text(name, text);
         if !typed {
             self.typed_names.names_formula(name, holds);
         }
@@ -151,14 +171,14 @@ pub fn forget_every_choice() {
 /// The argument the call with `args` gave when it was last evaluated: none
 /// when it gave none (`IF` with no else gives FALSE), and `None` when that
 /// cannot be told (an array, an error).
-fn chosen(args: &[Expr]) -> Option<Vec<&Expr>> {
+pub(super) fn chosen(args: &[Expr]) -> Option<Vec<&Expr>> {
     let given = GIVEN.with(|map| map.borrow().get(&(args.as_ptr() as usize)).copied())?;
     Some(given.and_then(|at| args.get(at)).into_iter().collect())
 }
 
 /// The arguments of `IF`, `CHOOSE`, `IFS` or `SWITCH` that may be what it
 /// gives: not its condition, index or the values it matches.
-fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
+pub(super) fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
     match name {
         "IFS" => args.iter().skip(1).step_by(2).collect(),
         // a result for each match, and the default when there is one

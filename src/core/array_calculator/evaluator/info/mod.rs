@@ -1,49 +1,21 @@
 //! Information functions: IS*, NA, TYPE, N
 
 mod formula;
+mod text;
 
 use super::typed::is_typed;
 use super::{evaluate, is_na_error, require_args, EvalContext, EvalError, Expr, Value};
 use crate::core::precision::same;
 pub(super) use formula::holds_formula;
 use formula::{chosen, formula_in, Choice};
-
-/// Whether `arg` gives text, whatever its value's shape: text typed in the
-/// formula (a text or an array constant), `&` and the functions that give
-/// text. Its text stays text, a date's shape or not, as in Excel:
-/// `N("2024-01-15")` 0, `ISTEXT(DATE(2024,1,15) & "")` TRUE (E-DATE-TYPE-AND-
-/// ISNUMBER's blind cases)
-fn typed_text(arg: &Expr) -> bool {
-    match arg {
-        Expr::Text(_) | Expr::Array { .. } => true,
-        Expr::BinaryOp { op, .. } => op == "&",
-        Expr::FunctionCall { name, .. } => matches!(
-            name.to_uppercase().as_str(),
-            "CONCAT"
-                | "CONCATENATE"
-                | "TEXTJOIN"
-                | "LEFT"
-                | "RIGHT"
-                | "MID"
-                | "UPPER"
-                | "LOWER"
-                | "TRIM"
-                | "REPT"
-                | "TEXT"
-                | "SUBSTITUTE"
-                | "REPLACE"
-                | "ADDRESS"
-        ),
-        _ => false,
-    }
-}
+pub(super) use text::typed_text;
 
 /// Whether `value`, the value of `arg`, is a date: a date's text that was
 /// not typed in the formula. A date is a number in Excel, so ISNUMBER of it
 /// is TRUE, ISTEXT FALSE and TYPE 1 (the maintainer's Excel, 2026-12-13;
 /// E-DATE-TYPE-AND-ISNUMBER)
-fn is_a_date(value: &Value, arg: &Expr) -> bool {
-    !typed_text(arg)
+fn is_a_date(value: &Value, arg: &Expr, ctx: &EvalContext) -> bool {
+    !typed_text(arg, ctx)
         && matches!(value, Value::Text(text) if super::excel_date_serial(text).is_some())
 }
 
@@ -56,7 +28,7 @@ fn what_it_is(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Option<Val
             require_args(name, args, 1)?;
             Value::Boolean(match evaluate(&args[0], ctx) {
                 Ok(Value::Number(_)) => true,
-                Ok(value) => is_a_date(&value, &args[0]),
+                Ok(value) => is_a_date(&value, &args[0], ctx),
                 Err(_) => false,
             })
         },
@@ -65,7 +37,7 @@ fn what_it_is(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Option<Val
             require_args(name, args, 1)?;
             Value::Boolean(matches!(
                 evaluate(&args[0], ctx),
-                Ok(value @ Value::Text(_)) if !is_a_date(&value, &args[0])
+                Ok(value @ Value::Text(_)) if !is_a_date(&value, &args[0], ctx)
             ))
         },
 
@@ -75,7 +47,7 @@ fn what_it_is(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Option<Val
             // an error is no text (Excel's ISNONTEXT page)
             Value::Boolean(!matches!(
                 evaluate(&args[0], ctx),
-                Ok(value @ Value::Text(_)) if !is_a_date(&value, &args[0])
+                Ok(value @ Value::Text(_)) if !is_a_date(&value, &args[0], ctx)
             ))
         },
 
@@ -186,7 +158,7 @@ pub fn try_evaluate(
                 // An item's error met where Excel may have answered
                 Err(e) if super::error_item::unread(&e) => return Err(e),
                 Ok(Value::Number(_) | Value::Null) => 1.0,
-                Ok(value) if is_a_date(&value, &args[0]) => 1.0,
+                Ok(value) if is_a_date(&value, &args[0], ctx) => 1.0,
                 Ok(Value::Text(_)) => 2.0,
                 Ok(Value::Boolean(_)) => 4.0,
                 Ok(Value::Array(_)) => 64.0,
@@ -207,7 +179,7 @@ pub fn try_evaluate(
             let num = match val {
                 Value::Number(n) => n,
                 Value::Boolean(true) => 1.0,
-                Value::Text(text) if !typed_text(&args[0]) => {
+                Value::Text(text) if !typed_text(&args[0], ctx) => {
                     super::excel_date_serial(&text).unwrap_or(0.0)
                 },
                 _ => 0.0,

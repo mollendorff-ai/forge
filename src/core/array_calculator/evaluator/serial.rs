@@ -111,7 +111,7 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
                 EvalError::new(if days == Some(60) {
                     format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
                 } else {
-                    format!("Invalid Excel date serial: {n}")
+                    format!("#NUM!: Invalid Excel date serial: {n}")
                 })
             })
         },
@@ -193,5 +193,71 @@ mod tests {
         // Day 0 is 1900-01-00, as before (PR 874)
         is_exactly("YEAR(0)", 1900.0);
         is_exactly("EDATE(0, 0)", 0.0);
+    }
+
+    /// Blind cases of E-NEGATIVE-FRACTION-SERIAL, written as they were by a
+    /// fresh agent on Sonnet 5.5 from Excel's date system and pages alone
+    /// (2026-12-16): day 1 is 1900-01-01, day 0 1900-01-00, nothing before
+    /// it (#NUM!), a 29 February 1900 at 60, 9999-12-31 at 2958465, and a
+    /// fraction cut to its day. Each source is the agent's
+    #[test]
+    fn blind_cases_of_serials_below_zero_and_at_the_ends() {
+        use crate::core::array_calculator::evaluator::tests::eval;
+        use crate::core::array_calculator::evaluator::{EvalContext, Value};
+        let cases: [(&str, Result<f64, &str>, &str); 36] = [
+            ("YEAR(-0.5)", Err("#NUM!"), "Excel date system: serials below 0 give #NUM! in date functions (the reported case)"),
+            ("MONTH(-0.5)", Err("#NUM!"), "same"),
+            ("DAY(-0.5)", Err("#NUM!"), "same"),
+            ("WEEKDAY(-0.5)", Err("#NUM!"), "same"),
+            ("EDATE(-0.5, 0)", Err("#NUM!"), "same (the reported case)"),
+            ("YEAR(-0.0001)", Err("#NUM!"), "smallest fraction below 0 is still below 0"),
+            ("YEAR(-1)", Err("#NUM!"), "below 0"),
+            ("EDATE(-1, 1)", Err("#NUM!"), "start date below 0"),
+            ("YEAR(0)", Ok(1900.0), "day 0 is 1900-01-00"),
+            ("MONTH(0)", Ok(1.0), "day 0 is January 1900"),
+            ("DAY(0)", Ok(0.0), "day 0 is 1900-01-00"),
+            ("WEEKDAY(0)", Ok(7.0), "day 1 (1900-01-01) is Sunday = 1, so day 0 is Saturday = 7 (WEEKDAY(0) is documented as 7)"),
+            ("YEAR(0.99999)", Ok(1900.0), "fraction cut to whole day 0"),
+            ("DAY(0.99999)", Ok(0.0), "fraction cut to whole day 0"),
+            ("DAY(1.9)", Ok(1.0), "fraction cut: 1.9 is day 1"),
+            ("DAY(2.9)", Ok(2.0), "fraction cut (not rounded up): day 2"),
+            ("EDATE(0, 0)", Ok(0.0), "day 0 plus 0 months is 0. UNSURE: Excel accepts 0 as a start; I believe 0 comes back"),
+            ("EDATE(1, 1)", Ok(32.0), "1900-01-01 plus one month is 1900-02-01; 31 days of January + 1 = 32"),
+            ("EDATE(40, -1)", Ok(9.0), "serial 40 is 1900-02-09; minus one month is 1900-01-09 = serial 9"),
+            ("EDATE(1, -1)", Err("#NUM!"), "the result would be December 1899, before day 0"),
+            ("EDATE(59, 0)", Ok(59.0), "serial 59 is 1900-02-28"),
+            ("YEAR(59)", Ok(1900.0), "serial 59 is 1900-02-28"),
+            ("DAY(59)", Ok(28.0), "serial 59 is 1900-02-28"),
+            ("MONTH(60)", Ok(2.0), "Excel's phantom 1900-02-29"),
+            ("DAY(60)", Ok(29.0), "Excel's phantom 1900-02-29"),
+            ("MONTH(61)", Ok(3.0), "serial 61 is 1900-03-01"),
+            ("DAY(61)", Ok(1.0), "serial 61 is 1900-03-01"),
+            ("WEEKDAY(60)", Ok(4.0), "(60 - 1) mod 7 = 3 days after Sunday = Wednesday = 4 (Excel's own weekday for serial 60 is Wednesday)"),
+            ("EDATE(60, 0)", Ok(60.0), "UNSURE: phantom date, I believe it comes back as 60"),
+            ("YEAR(2958465)", Ok(9999.0), "largest serial is 9999-12-31"),
+            ("MONTH(2958465)", Ok(12.0), "same"),
+            ("DAY(2958465)", Ok(31.0), "same"),
+            ("EDATE(2958465, 0)", Ok(2_958_465.0), "largest serial plus 0 months"),
+            ("EDATE(2958465, 1)", Err("#NUM!"), "past 9999-12-31"),
+            ("YEAR(2958466)", Err("#NUM!"), "one past the largest serial"),
+            ("YEAR(N(\"2024-01-15\"))", Ok(1900.0), "N gives 0, and YEAR(0) is 1900"),
+        ];
+        let failed: Vec<String> = cases
+            .iter()
+            .filter_map(|(formula, expected, source)| {
+                let got = eval(formula, &EvalContext::new());
+                let serial = |v: &Value| match v {
+                    Value::Text(t) => date_serial(t),
+                    other => other.as_number(),
+                };
+                let right = match (expected, &got) {
+                    (Ok(n), Ok(v)) => serial(v).is_some_and(|x| (x - n).abs() < 1e-9),
+                    (Err(code), Err(e)) => e.message.contains(code),
+                    _ => false,
+                };
+                (!right).then(|| format!("{formula}: {got:?}, expected {expected:?} ({source})"))
+            })
+            .collect();
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
     }
 }

@@ -145,6 +145,7 @@ fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
         },
         other => {
             let date = parse_date_value(other)?;
+            past_the_last(date)?;
             Ok((date.year(), date.month(), date.day()))
         },
     }
@@ -212,7 +213,19 @@ fn from_day_0(name: &str, date: NaiveDate) -> Result<Value, EvalError> {
             "#NUM!: {name} gives {date}, before 1900-01-00, Excel's day 0"
         )));
     }
+    past_the_last(date)?;
     Ok(crate::core::array_calculator::evaluator::date_result(date))
+}
+
+/// `#NUM!` for a date after 9999-12-31, the last date Excel holds (Excel's
+/// DATE page): `YEAR(2958466)` and `EDATE(2958465, 1)`
+fn past_the_last(date: NaiveDate) -> Result<(), EvalError> {
+    if date > NaiveDate::from_ymd_opt(9999, 12, 31).unwrap() {
+        return Err(EvalError::new(format!(
+            "#NUM!: {date} is after 9999-12-31, the last date Excel holds"
+        )));
+    }
+    Ok(())
 }
 
 /// Evaluate `DAYS`.
@@ -562,6 +575,28 @@ mod tests {
             &format!("EOMONTH({last}, 0)"),
             "EOMONTH: Invalid date result",
         );
+    }
+
+    /// Nothing is after 9999-12-31, serial 2,958,465 (Excel's DATE page), so
+    /// YEAR, MONTH and DAY of a serial past it, and EDATE and EOMONTH to a
+    /// day past it, are #NUM!: YEAR(2958466) gave 10000 and
+    /// EDATE(2958465, 1) the text +10000-01-31 (the blind cases of
+    /// E-NEGATIVE-FRACTION-SERIAL). The last day itself is a date
+    #[test]
+    fn nothing_is_after_9999_12_31() {
+        use crate::core::array_calculator::evaluator::tests::{fails_with, is_exactly};
+        for formula in [
+            "YEAR(2958466)",
+            "MONTH(2958466)",
+            "DAY(2958466.5)",
+            "EDATE(2958465, 1)",
+            "EOMONTH(2958435, 1)",
+        ] {
+            fails_with(formula, "#NUM!");
+        }
+        is_exactly("YEAR(2958465)", 9999.0);
+        is_exactly("DAY(2958465)", 31.0);
+        is_exactly("EOMONTH(2958435, 0) - 2958465", 0.0);
     }
 
     /// Before 1900-03-01 a date is Excel's serial, a number, whose day 1 is
