@@ -9,12 +9,23 @@ use crate::core::array_calculator::evaluator::{
 /// Excel's last date, 9999-12-31, as a day number.
 const LAST_DATE: f64 = 2_958_465.0;
 
+/// A date of XNPV or XIRR as a whole day: an empty cell is day 0, as Excel
+/// reads an empty cell (ADR-059), not a pair to leave out (roadmap
+/// E-XIRR-DATE-OF-ZERO); text that is not a date is no day.
+fn day(date: &Value) -> Option<f64> {
+    match date {
+        Value::Null => Some(0.0),
+        other => Some(other.as_number()?.trunc()),
+    }
+}
+
 /// The cash flows and dates of XNPV and XIRR. A pair whose cash flow is an
 /// empty cell is left out with its date, as `LibreOffice` does for both and
 /// Gnumeric for XIRR (ADR-059). Each date is a whole day: Excel truncates
-/// the time of day, as `LibreOffice` does. With `strict` (XNPV), text typed
-/// into either list is #NUM!, as Excel gives, numeric or not; a reference's
-/// text is read as it always was (roadmap E-XNPV-TEXT-IS-NUM-ERROR).
+/// the time of day, as `LibreOffice` does. With `strict` (XNPV), text or a
+/// logical value typed into either list is #NUM!, as Excel gives, numeric or
+/// not; a reference's text is read as it always was (roadmap
+/// E-XNPV-TEXT-IS-NUM-ERROR, E-XNPV-LOGICAL-IS-NUM-ERROR).
 fn dated_cash_flows(
     name: &str,
     strict: bool,
@@ -25,20 +36,28 @@ fn dated_cash_flows(
     let dates = match evaluate(dates_arg, ctx)? {
         Value::Array(arr) => arr.into_vec(),
         Value::Number(n) => vec![Value::Number(n)],
+        // One empty cell is day 0, and one logical value typed into XNPV is
+        // #NUM!, as in a list of dates
+        Value::Null => vec![Value::Null],
+        Value::Boolean(_) if strict && typed::is_typed(dates_arg, ctx) => {
+            return Err(EvalError::new(format!(
+                "#NUM!: {name}: a date is a logical value"
+            )))
+        },
         _ => return Err(EvalError::new(format!("{name} requires dates"))),
     };
     let values = match evaluate(values_arg, ctx)? {
         Value::Array(arr) => arr.into_vec(),
         single => vec![single],
     };
-    let is_text = |v: &Value| matches!(v, Value::Text(_));
+    let is_text_or_logical = |v: &Value| matches!(v, Value::Text(_) | Value::Boolean(_));
     if strict
         && [(&values, values_arg), (&dates, dates_arg)]
             .iter()
-            .any(|(list, arg)| list.iter().any(is_text) && typed::is_typed(arg, ctx))
+            .any(|(list, arg)| list.iter().any(is_text_or_logical) && typed::is_typed(arg, ctx))
     {
         return Err(EvalError::new(format!(
-            "#NUM!: {name}: a value or a date is text"
+            "#NUM!: {name}: a value or a date is text or a logical value"
         )));
     }
     let (kept_values, kept_dates): (Vec<f64>, Vec<f64>) = if values.len() == dates.len() {
@@ -46,15 +65,12 @@ fn dated_cash_flows(
             .iter()
             .zip(&dates)
             .filter(|(v, _)| !matches!(v, Value::Null))
-            .filter_map(|(v, d)| Some((v.as_number()?, d.as_number()?.trunc())))
+            .filter_map(|(v, d)| Some((v.as_number()?, day(d)?)))
             .unzip()
     } else {
         (
             values.iter().filter_map(Value::as_number).collect(),
-            dates
-                .iter()
-                .filter_map(|d| Some(d.as_number()?.trunc()))
-                .collect(),
+            dates.iter().filter_map(day).collect(),
         )
     };
     // Day 0 to 2958465 (9999-12-31) are dates; any other number is not one
@@ -377,5 +393,276 @@ mod tests {
         assert!((last - 3.0).abs() < 1e-12, "{last}");
         let first = eval_number("XNPV(0,{1,2},{0,40000})", &ctx);
         assert!((first - 3.0).abs() < 1e-12, "{first}");
+    }
+
+    /// An empty cell among XIRR's dates is day 0, as Excel reads an empty
+    /// cell (ADR-059), not a pair to leave out. The audit's case
+    /// (`validation/sweep/excelin.py`): flows -100, 30, 40, 50, 20 on days 4,
+    /// (empty), 9, 2, 7. With the empty day 0 the sum of
+    /// `cf / (1 + r)^((d - 4) / 365)` is
+    /// `-100 + 30 x^(4/365) + 40 x^(-5/365) + 50 x^(2/365) + 20 x^(-3/365)`,
+    /// with `x = 1 + r`: 40 at r = 0, and its least over r above -1 is
+    /// 39.5647 at r = 2959 (Python, on 40,000 rates from just above -1 to
+    /// 1E300), so there is no root and Excel's answer is `#NUM!`, as
+    /// `LibreOffice`'s and Gnumeric's are. Forge left the pair out and found the
+    /// root of the four flows left, 25753403127471000. The maintainer's Excel
+    /// gives `#NUM!` for the same flows with the 0 typed
+    /// (`excel_asked.py` row 73). Roadmap E-XIRR-DATE-OF-ZERO
+    #[test]
+    fn xirr_reads_an_empty_date_as_day_zero() {
+        let mut ctx = EvalContext::new();
+        let mut table = std::collections::HashMap::new();
+        table.insert(
+            "cf".to_string(),
+            [-100.0, 30.0, 40.0, 50.0, 20.0]
+                .into_iter()
+                .map(Value::Number)
+                .collect::<Vec<_>>(),
+        );
+        table.insert(
+            "ve".to_string(),
+            vec![
+                Value::Number(4.0),
+                Value::Null,
+                Value::Number(9.0),
+                Value::Number(2.0),
+                Value::Number(7.0),
+            ],
+        );
+        ctx.tables.insert(
+            "e".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        for f in [
+            "XIRR(e.cf, e.ve, 0.1)",
+            "XIRR(e.cf, e.ve)",
+            "XIRR({-100,30,40,50,20},{45306,0,45473,45536,45672})",
+        ] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.message.contains("#NUM!")),
+                "{f}: {got:?}"
+            );
+        }
+        // XNPV reads the same day 0: at a rate of 0 the answer is the plain
+        // sum, -1 + 2 = 1 by hand, where leaving the pair out gave 2; and an
+        // empty day after the first is before it, #NUM!
+        let mut table = std::collections::HashMap::new();
+        table.insert(
+            "first".to_string(),
+            vec![Value::Null, Value::Number(45000.0)],
+        );
+        table.insert(
+            "later".to_string(),
+            vec![Value::Number(45000.0), Value::Null],
+        );
+        ctx.tables.insert(
+            "z".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        let npv = eval_number("XNPV(0, {-1, 2}, z.first)", &ctx);
+        assert!((npv - 1.0).abs() < 1e-12, "{npv}");
+        let one = eval_number("XNPV(0.1, 100, INDEX(z.first, 1))", &ctx);
+        assert!((one - 100.0).abs() < 1e-12, "{one}");
+        let typed = eval("XNPV(0.1, -100, TRUE)", &ctx);
+        assert!(
+            matches!(&typed, Err(e) if e.message.contains("#NUM!")),
+            "{typed:?}"
+        );
+        let later = eval("XNPV(0, {-1, 2}, z.later)", &ctx);
+        assert!(
+            matches!(&later, Err(e) if e.message.contains("#NUM!")),
+            "{later:?}"
+        );
+    }
+
+    /// Excel for iPhone (the maintainer's): a logical value typed among
+    /// XNPV's values or dates is #NUM!, as text is.
+    /// XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) (2026-12-13,
+    /// `excel_asked.py` row 76), XNPV(0.1,{-1000,TRUE},{45000,45182}) and
+    /// XNPV(0.1,{-1000,600},{45000,TRUE}) (2026-12-16). Roadmap
+    /// E-XNPV-LOGICAL-IS-NUM-ERROR and E-MODE-XNPV-TYPED-LOGICAL
+    #[test]
+    fn xnpv_with_a_logical_value_among_its_values_or_dates_is_num_error() {
+        let ctx = EvalContext::new();
+        for f in [
+            "XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})",
+            "XNPV(0.1,{-1000,TRUE},{45000,45182})",
+            "XNPV(0.1,{-1000,600},{45000,TRUE})",
+            "XNPV(0.1,{-1000,FALSE,600},{45000,45100,45182})",
+        ] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.message.contains("#NUM!")),
+                "{f}: {got:?}"
+            );
+        }
+    }
+
+    /// Blind cases written by a fresh agent (another model) from the roadmap items, Excel's documented rules and the maintainer's measurements, never the diff, as it wrote them, each with its source (roadmap E-XIRR-DATE-OF-ZERO, E-XNPV-LOGICAL-IS-NUM-ERROR, E-DDB-VDB-NOT-POSITIVE, E-MODE-XNPV-TYPED-LOGICAL)
+    #[test]
+    fn blind_cases_of_xirr() {
+        let mut ctx = EvalContext::new();
+        let mut table = std::collections::HashMap::new();
+        table.insert(
+            "a".to_string(),
+            vec![Value::Number(-1000.0), Value::Number(1100.0)],
+        );
+        table.insert("b".to_string(), vec![Value::Number(45000.0), Value::Null]);
+        table.insert(
+            "x".to_string(),
+            vec![Value::Number(-1000.0), Value::Null, Value::Number(1100.0)],
+        );
+        table.insert(
+            "y".to_string(),
+            vec![
+                Value::Number(45000.0),
+                Value::Number(45100.0),
+                Value::Number(45365.0),
+            ],
+        );
+        ctx.tables.insert(
+            "c".to_string(),
+            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
+        );
+        let cases: Vec<(&str, Result<f64, &str>, &str)> = vec![
+            (
+                "XIRR({-100,-50,200},{44197,43831,44562})",
+                Ok(0.235_869_752_954_134),
+                "Excel measured (date before first calculates normally)",
+            ),
+            (
+                "XIRR({-100,30,40,50,20},{45306,0,45473,45536,45672})",
+                Err("#NUM!"),
+                "Excel measured",
+            ),
+            (
+                "XIRR({-1000,1100},{45000,45365})",
+                Ok(0.1),
+                "derivation: 365 days, 1100/1000 = 1.1^1",
+            ),
+            (
+                "XIRR({-1000,1210},{45000,45730})",
+                Ok(0.1),
+                "derivation: 730 days = 2 years, 1.21^(1/2)-1",
+            ),
+            (
+                "XIRR({-1000,1100},{45000.9,45365.2})",
+                Ok(0.1),
+                "rule 1: dates truncated to 45000 and 45365",
+            ),
+            (
+                "XIRR({-100,110},{45000,2958466})",
+                Err("#VALUE!"),
+                "rule 1: date above 2958465",
+            ),
+            (
+                "XIRR({-100,110},{-1,45000})",
+                Err("#VALUE!"),
+                "rule 1: date below 0",
+            ),
+            (
+                "XIRR({100,200},{45000,45365})",
+                Err("#NUM!"),
+                "rule 1: no sign change, no rate gives 0",
+            ),
+            (
+                "XIRR({-100,110},{2958465,2958465})",
+                Err("#NUM!"),
+                "derivation: all days equal gives -100+110 = 10 for every r, never 0",
+            ),
+            (
+                "XIRR(c.a,c.b)",
+                Ok(-0.000_772_772_715_661),
+                "rule 1: empty date read as day 0; Python: (1000/1100)^(365/45000)-1",
+            ),
+            (
+                "XIRR(c.x,c.y)",
+                Ok(0.1),
+                "rule 1: pair with empty value left out with its date",
+            ),
+        ];
+        check_blind(&ctx, &cases);
+    }
+
+    /// The blind cases of XNPV, by the same agent, as it wrote them
+    #[test]
+    fn blind_cases_of_xnpv_and_logical_values() {
+        let ctx = EvalContext::new();
+        let cases: Vec<(&str, Result<f64, &str>, &str)> = vec![
+            (
+                "XNPV(0.1,{-1000,1100},{45000,45365})",
+                Ok(0.0),
+                "derivation: -1000+1100/1.1 = 0, Python gave -1.1e-13",
+            ),
+            (
+                "XNPV(0.1,{100,110},{45000,45365})",
+                Ok(200.0),
+                "derivation: 100+110/1.1",
+            ),
+            (
+                "XNPV(0,{-100,50,60},{45000,45100,45200})",
+                Ok(10.0),
+                "derivation: rate 0, plain sum",
+            ),
+            (
+                "XNPV(0.1,{-100,50,60},{45000,45100,45200})",
+                Ok(5.658_211_499_566_42),
+                "Python: -100+50/1.1^(100/365)+60/1.1^(200/365)",
+            ),
+            (
+                "XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})",
+                Err("#NUM!"),
+                "Excel measured",
+            ),
+            (
+                "XNPV(0.1,{-1000,TRUE},{45000,45182})",
+                Err("#NUM!"),
+                "Excel measured",
+            ),
+            (
+                "XNPV(0.1,{-1000,600},{45000,TRUE})",
+                Err("#NUM!"),
+                "Excel measured",
+            ),
+            (
+                "XNPV(0.1,{-1000,\"a\"},{45000,45182})",
+                Err("#NUM!"),
+                "rule 2: text in array",
+            ),
+            (
+                "XNPV(0.1,{-100,50},{45000,44999})",
+                Err("#NUM!"),
+                "rule 2: date before first",
+            ),
+            (
+                "XNPV(0.1,{-100,50,60},{45000,45100})",
+                Err("#NUM!"),
+                "rule 2: length mismatch",
+            ),
+        ];
+        check_blind(&ctx, &cases);
+    }
+
+    /// Each blind case gives its figure, within 1E-9 relative, or its error
+    fn check_blind(ctx: &EvalContext, cases: &[(&str, Result<f64, &str>, &str)]) {
+        for (formula, want, source) in cases {
+            let got = eval(formula, ctx)
+                .map(|v| v.as_number())
+                .map_err(|e| e.to_string());
+            match want {
+                Ok(w) => assert!(
+                    got.clone()
+                        .ok()
+                        .flatten()
+                        .is_some_and(|g| (g - w).abs() <= w.abs().max(1.0) * 1e-9),
+                    "{formula} ({source}): {got:?} want {w}"
+                ),
+                Err(code) => assert!(
+                    got.as_ref().err().is_some_and(|e| e.contains(code)),
+                    "{formula} ({source}): {got:?} want {code}"
+                ),
+            }
+        }
     }
 }
