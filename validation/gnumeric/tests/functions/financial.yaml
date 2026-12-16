@@ -354,6 +354,17 @@ assumptions:
     expected: 663.8326
     gnumeric_skip: "Gnumeric 1.12 gives 662.4590; Excel gives 663.8326, as Forge does; LibreOffice 26.2 gives 664.2740"
 
+  # calc_method, Microsoft's ACCRINT page examples (Gnumeric judges the eighth argument)
+  test_accrint_calc_method_true:
+    value: null
+    formula: "=ROUND(ACCRINT(DATE(2008,4,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, TRUE), 6)"
+    expected: 7.222222
+
+  test_accrint_calc_method_false:
+    value: null
+    formula: "=ROUND(ACCRINT(DATE(2008,3,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, FALSE), 6)"
+    expected: 15.555556
+
   # YEARFRAC edge cases, checked in Excel (iPhone app) on 2026-11-06
   test_yearfrac_basis1_multi_year:
     value: null

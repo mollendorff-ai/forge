@@ -266,16 +266,24 @@ pub fn accrued_interest(
 
     // Each period starts where the one before it ended
     let mut total = 0.0;
+    let mut previous_length = None;
     while start < settlement {
         let end = coupon(k + 1)?;
         let (from, to) = (start.max(issue), end.min(settlement));
+        let period_length = actual_days(start, end);
         if from < to {
             let normal_length = match basis {
-                Basis::ActualActual => actual_days(start, end),
+                // Excel measures a last, part period (settlement before its
+                // end) against the length of the period before it (Excel for
+                // iOS, 2026-12-16: 58.15217 for issue 2008-03-01, first
+                // interest 2008-09-01, settlement 2008-10-01)
+                Basis::ActualActual if end > settlement => previous_length.unwrap_or(period_length),
+                Basis::ActualActual => period_length,
                 _ => year_length(start, basis) / f64::from(frequency),
             };
             total += days_between(from, to, basis) / normal_length;
         }
+        previous_length = Some(period_length);
         start = end;
         k += 1;
     }
