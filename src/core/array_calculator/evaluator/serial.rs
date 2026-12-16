@@ -81,9 +81,11 @@ pub fn date_result(date: chrono::NaiveDate) -> crate::core::array_calculator::ev
 /// the day [`serial_day`] names.
 #[must_use]
 pub fn serial_date_text(serial: f64) -> String {
-    // Whole days on from it; one no calendar holds is shown as its number
-    serial
-        .to_i64()
+    // Whole days on from it; one no calendar holds is shown as its number,
+    // and so is one below day 0, its sign read before its fraction is cut
+    Some(serial)
+        .filter(|serial| *serial >= 0.0)
+        .and_then(|serial| serial.to_i64())
         .and_then(serial_day)
         .map_or_else(|| serial.to_string(), |d| d.format("%Y-%m-%d").to_string())
 }
@@ -102,8 +104,9 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
         Value::Number(n) => {
             // Excel's serial, its fraction cut: the day DATE gives it (day 1
             // is 1900-01-01). A negative serial is no date, nor is 60, the
-            // 29 February 1900 Excel counts and the calendar never had.
-            let days = n.to_i64().filter(|days| *days >= 0);
+            // 29 February 1900 Excel counts and the calendar never had. The
+            // sign is read before the fraction is cut: -0.5 is no day 0.
+            let days = Some(*n).filter(|n| *n >= 0.0).and_then(|n| n.to_i64());
             days.and_then(serial_day).ok_or_else(|| {
                 EvalError::new(if days == Some(60) {
                     format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
@@ -132,8 +135,11 @@ mod tests {
         assert_eq!(serial_date_text(1.0), "1900-01-01");
         assert_eq!(serial_date_text(59.0), "1900-02-28");
         assert_eq!(serial_date_text(61.0), "1900-03-01");
-        assert_eq!(serial_date_text(-0.5), "1899-12-31");
-        assert_eq!(serial_date_text(-1.0), "1899-12-30");
+        // Excel has no day before day 0 (its DATE page), so a serial below 0
+        // is shown as its number, -0.5 as -1 is
+        assert_eq!(serial_date_text(-0.5), "-0.5");
+        assert_eq!(serial_date_text(-1.0), "-1");
+        assert_eq!(serial_date_text(0.0), "1899-12-31");
         // Excel's 29 February 1900 is no day of the calendar
         assert_eq!(serial_date_text(60.0), "60");
         assert_eq!(serial_date_text(1e300), 1e300.to_string());
@@ -164,5 +170,28 @@ mod tests {
             date_result(day(1900, 3, 1)),
             Value::Text("1900-03-01".to_string())
         );
+    }
+
+    /// A serial below 0, a fraction of a day before day 0 included, is no
+    /// date: Excel's day 1 is 1900-01-01 (its DATE page), so day 0 is
+    /// 1900-01-00 and nothing is before it, and its date functions give
+    /// #NUM!. -0.5 was cut to 0 before its sign was read, and taken for day 0
+    #[test]
+    fn a_serial_below_zero_is_no_date() {
+        use crate::core::array_calculator::evaluator::tests::{fails_with, is_exactly};
+        for formula in [
+            "YEAR(-0.5)",
+            "MONTH(-0.5)",
+            "DAY(-0.5)",
+            "EDATE(-0.5, 0)",
+            "YEAR(-1E-9)",
+        ] {
+            fails_with(formula, "Invalid Excel date serial");
+        }
+        fails_with("YEAR(-1)", "Invalid Excel date serial");
+        assert!(parse_date_value(&super::super::Value::Number(-0.5)).is_err());
+        // Day 0 is 1900-01-00, as before (PR 874)
+        is_exactly("YEAR(0)", 1900.0);
+        is_exactly("EDATE(0, 0)", 0.0);
     }
 }

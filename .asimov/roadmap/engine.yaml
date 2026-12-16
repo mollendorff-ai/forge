@@ -12,13 +12,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: E-NEGATIVE-FRACTION-SERIAL
-    title: "A negative serial above -1 is read as day 0: YEAR(-0.5) is 1899 and EDATE(-0.5, 0) 0, where Excel gives #NUM!"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-15 by the engine lane, after PR 874 (it predates it). parse_date_value (src/core/array_calculator/evaluator/mod.rs) cuts a serial's fraction with to_i64 before it checks the sign, so -0.5 becomes 0, which passes days >= 0, and is read as 1899-12-31, Excel's 1900-01-00. Measured on main 13d1f638: YEAR(-0.5) 1899, MONTH(-0.5) 12, DAY(-0.5) 31, EDATE(-0.5, 0) 0, while YEAR(-1) and EDATE(-1, 0) are refused (Invalid Excel date serial: -1). serial_date_text(-0.5) shows 1899-12-31 (serial.rs's test a_serial_is_shown_as_its_date_or_its_number asserts it, Forge's own figure), and -1.0 shows 1899-12-30. Excel's date system has no serial below 0 (its DATE page: day 1 is 1900-01-01, so 0 is 1900-01-00 and nothing is before it; a negative date shows as ##### and the date functions give #NUM!): -0.5 is half a day before day 0, no date, as -1 is"
-    how: "Check the sign of the serial before its fraction is cut (n < 0.0 is no date), in parse_date_value and in serial_date_text (a negative serial shown as its number, as 60 is); every reader of a serial goes through one of the two"
-    acceptance: "Unit tests written first and seen to fail on main: YEAR(-0.5), MONTH(-0.5), DAY(-0.5) and EDATE(-0.5, 0) refused as YEAR(-1) is, the expected answer by hand from Excel's DATE page (no day before 1900-01-00, serial 0); serial_date_text(-0.5) and serial_date_text(-1.0) give the number, not a date; YEAR(0) and EDATE(0, 0) unchanged (day 0 is 1900-01-00, PR 874). A Gnumeric spec case of YEAR(-0.5) if Gnumeric refuses it too (validation/gnumeric/tests/functions/)"
-    model: "Sonnet 5.5, medium: one sign check in two places, with its tests"
   # Wrong answers first (the maintainer, 2026-12-13): the items whose kind is a
   # wrong answer given in silence come first, analyses, then workbooks, then
   # formulas; E-MONTE-CARLO-SPEED next; refusals, messages and the rest after.
@@ -603,6 +596,14 @@ backlog:
     model: "Sonnet 5.5, low"
 
 done:
+  - id: E-NEGATIVE-FRACTION-SERIAL
+    title: "A negative serial above -1 is read as day 0: YEAR(-0.5) is 1899 and EDATE(-0.5, 0) 0, where Excel gives #NUM!"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-15 by the engine lane, after PR 874 (it predates it). parse_date_value (src/core/array_calculator/evaluator/mod.rs) cuts a serial's fraction with to_i64 before it checks the sign, so -0.5 becomes 0, which passes days >= 0, and is read as 1899-12-31, Excel's 1900-01-00. Measured on main 13d1f638: YEAR(-0.5) 1899, MONTH(-0.5) 12, DAY(-0.5) 31, EDATE(-0.5, 0) 0, while YEAR(-1) and EDATE(-1, 0) are refused (Invalid Excel date serial: -1). serial_date_text(-0.5) shows 1899-12-31 (serial.rs's test a_serial_is_shown_as_its_date_or_its_number asserts it, Forge's own figure), and -1.0 shows 1899-12-30. Excel's date system has no serial below 0 (its DATE page: day 1 is 1900-01-01, so 0 is 1900-01-00 and nothing is before it; a negative date shows as ##### and the date functions give #NUM!): -0.5 is half a day before day 0, no date, as -1 is"
+    how: "Check the sign of the serial before its fraction is cut (n < 0.0 is no date), in parse_date_value and in serial_date_text (a negative serial shown as its number, as 60 is); every reader of a serial goes through one of the two"
+    acceptance: "Unit tests written first and seen to fail on main: YEAR(-0.5), MONTH(-0.5), DAY(-0.5) and EDATE(-0.5, 0) refused as YEAR(-1) is, the expected answer by hand from Excel's DATE page (no day before 1900-01-00, serial 0); serial_date_text(-0.5) and serial_date_text(-1.0) give the number, not a date; YEAR(0) and EDATE(0, 0) unchanged (day 0 is 1900-01-00, PR 874). A Gnumeric spec case of YEAR(-0.5) if Gnumeric refuses it too (validation/gnumeric/tests/functions/)"
+    model: "Sonnet 5.5, medium: one sign check in two places, with its tests"
+    built: "2026-12-16 (engine swarm agent 4): src/core/array_calculator/evaluator/serial.rs reads the sign of a serial before its fraction is cut, in parse_date_value and serial_date_text, so YEAR(-0.5), MONTH(-0.5), DAY(-0.5) and EDATE(-0.5, 0) are refused as YEAR(-1) is (Invalid Excel date serial), and serial_date_text(-0.5) and (-1.0) give the number; YEAR(0) 1900 and EDATE(0, 0) 0 unchanged. Held by a_serial_below_zero_is_no_date and a_serial_is_shown_as_its_date_or_its_number, written first and seen to fail (1899 and 1899-12-31). No Gnumeric case: Gnumeric 1.12 holds days before 1900 and gives 1899 for YEAR(-0.5)"
   - id: E-ERROR-IN-AN-ITEM
     title: "An error in one item of an array stays in its item, as in Excel, and does not fail the whole formula"
     kind: "A refusal of a valid input"
