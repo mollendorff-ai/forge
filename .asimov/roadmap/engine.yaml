@@ -433,6 +433,7 @@ backlog:
     acceptance: "Unit tests in info.rs of the cases above at 0 (Excel's N page), N(DATE(2024,1,15)) still 45306, and N(\"2024-01-15\") still 0"
     progress: "2026-12-13 (PR 834): text made by & or a text function is text to N, ISNUMBER, ISTEXT and TYPE (info/mod.rs, typed_text), so N(\"2024-01-\" & \"15\") and N(TEXT(DATE(2024,1,15), \"yyyy-mm-dd\")) are 0. Left: LET(x, \"2024-01-15\", N(x)) and N(INDEX({\"2024-01-15\",\"x\"}, 1)), and a quoted date-shaped text in the model (asked of the maintainer)"
     model: "Opus 5.5, high: what a date is, ADR-054"
+    decided: "The maintainer, 2026-12-16: follow Excel, N of text shaped as a date is 0. Measured on his Excel for iPhone the same day: =LET(x,\"2024-01-15\",N(x)) 0, =N(INDEX({\"2024-01-15\",\"x\"},1)) 0, =N(\"2024-01-15\") 0, and =N(A1) 0 where A1 holds the text 2024-01-15. Left for this item: the LET name and the INDEX of an array constant (the first two), and a quoted date-shaped text in the model, each at 0; a date that is a date (DATE(2024,1,15), a column of dates) keeps its day number"
   - id: E-ONE-CELL-ARRAY-FIRST-ITEM
     title: "Should a cell that holds one value take the first item of an array, as Excel does, instead of being refused?"
     kind: "A question for the maintainer"
@@ -452,6 +453,7 @@ backlog:
     kind: "A wrong answer given in silence"
     why: "Left open 2026-12-13 by the engine lane (E-MODE-TYPED-TEXT, E-XNPV-TEXT-IS-NUM-ERROR). Excel's MODE page says nothing about a typed TRUE (Forge gives 1, as SUM does; LibreOffice 26.2 gives 1), and neither XNPV page nor a measurement says what a boolean in an array constant of values or dates gives (Forge reads it as it reads the number, 1 or 0, in silence)"
     how: "Ask the maintainer's Excel in validation/sweep/excel_asked.py: =MODE(TRUE,TRUE,2), =XNPV(0.1,{-1000,TRUE},{45000,45182}) and =XNPV(0.1,{-1000,600},{45000,TRUE}); then follow the measurement"
+    checked: "The maintainer's Excel for iPhone, 2026-12-16: =MODE(TRUE,TRUE,2) #N/A (a typed TRUE is not a number to MODE, so 2 alone has no mode; Forge gives 1), =XNPV(0.1,{-1000,TRUE},{45000,45182}) #NUM! and =XNPV(0.1,{-1000,600},{45000,TRUE}) #NUM! (a logical value in either array constant, as text is)"
     acceptance: "A test of each with the measured figure"
     model: "Sonnet 5.5, low, once Excel has answered"
   - id: E-OFFSET-OF-A-BOUND-ROW
