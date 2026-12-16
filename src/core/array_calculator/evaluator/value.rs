@@ -143,6 +143,8 @@ impl From<&crate::types::CellValue> for Value {
             crate::types::CellValue::Number(n) => Self::Number(*n),
             crate::types::CellValue::Text(text) => Self::Text(text.clone()),
             crate::types::CellValue::Boolean(b) => Self::Boolean(*b),
+            // An empty cell of data, as among numbers or text (ADR-059)
+            crate::types::CellValue::Empty => Self::Null,
         }
     }
 }

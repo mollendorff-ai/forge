@@ -21,6 +21,7 @@ mod finite;
 mod includes;
 mod memory;
 mod merge_keys;
+mod mixed_column;
 pub(crate) mod model;
 mod multi_doc;
 pub(crate) mod periods;

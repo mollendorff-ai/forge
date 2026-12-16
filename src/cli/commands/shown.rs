@@ -37,6 +37,8 @@ pub(super) fn column_json_values(values: &ColumnValue) -> Vec<serde_json::Value>
                 CellValue::Number(n) => serde_json::json!(to_15_digits(*n)),
                 CellValue::Text(t) => serde_json::json!(t),
                 CellValue::Boolean(b) => serde_json::json!(b),
+                // An empty cell is null (ADR-059)
+                CellValue::Empty => serde_json::Value::Null,
             })
             .collect(),
         // An empty cell is null (ADR-059)
@@ -71,7 +73,13 @@ pub fn formatted_column(values: &ColumnValue, format: &str) -> Vec<String> {
             .map(|t| t.clone().map_or_else(String::new, |t| show(Value::Text(t))))
             .collect(),
         ColumnValue::Boolean(v) => v.iter().map(|b| show(Value::Boolean(*b))).collect(),
-        ColumnValue::Mixed(cells) => cells.iter().map(|cell| show(Value::from(cell))).collect(),
+        ColumnValue::Mixed(cells) => cells
+            .iter()
+            .map(|cell| match cell {
+                CellValue::Empty => String::new(),
+                cell => show(Value::from(cell)),
+            })
+            .collect(),
     }
 }
 
@@ -206,6 +214,13 @@ mod tests {
             "[\"big\", 0.3, TRUE]"
         );
         assert_eq!(formatted_column(&column, "0.00"), ["big", "0.30", "TRUE"]);
+        // An empty cell of data (ADR-095): null, and nothing under a format
+        let column = ColumnValue::Mixed(vec![CellValue::Empty, CellValue::Number(1.0)]);
+        assert_eq!(
+            column_json_values(&column),
+            [serde_json::Value::Null, serde_json::json!(1.0)]
+        );
+        assert_eq!(formatted_column(&column, "0.0"), ["", "1.0"]);
     }
 
     #[test]

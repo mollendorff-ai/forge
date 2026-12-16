@@ -117,10 +117,11 @@ impl ExcelExporter {
             ColumnValue::Text(v) | ColumnValue::Date(v) => v.get(index).cloned(),
             ColumnValue::TextBlanks(v) => v.get(index).cloned().flatten(),
             ColumnValue::Boolean(v) => v.get(index).map(|b| logical_text(*b)),
-            ColumnValue::Mixed(v) => v.get(index).map(|cell| match cell {
-                CellValue::Number(n) => n.to_string(),
-                CellValue::Text(text) => text.clone(),
-                CellValue::Boolean(b) => logical_text(*b),
+            ColumnValue::Mixed(v) => v.get(index).and_then(|cell| match cell {
+                CellValue::Number(n) => Some(n.to_string()),
+                CellValue::Text(text) => Some(text.clone()),
+                CellValue::Boolean(b) => Some(logical_text(*b)),
+                CellValue::Empty => None,
             }),
         }
     }
@@ -279,7 +280,8 @@ impl ExcelExporter {
                 Some(CellValue::Boolean(value)) => {
                     worksheet.write_boolean(row, col, *value).expect(CHECKED);
                 },
-                None => {},
+                // An empty cell is left empty (ADR-095)
+                Some(CellValue::Empty) | None => {},
             },
         }
         Ok(())
@@ -740,6 +742,9 @@ r:
         assert_eq!(cached(&mixed, 1, false).as_deref(), Some("2.5"));
         assert_eq!(cached(&mixed, 2, false).as_deref(), Some("FALSE"));
         assert_eq!(cached(&mixed, 3, false), None);
+        // An empty cell of data among them (ADR-095) has none
+        let with_empty = ColumnValue::Mixed(vec![CellValue::Empty, CellValue::Number(1.0)]);
+        assert_eq!(cached(&with_empty, 0, false), None);
         // Text with an empty cell: the text, and none for the empty cell
         let blank_text = ColumnValue::TextBlanks(vec![Some("a".to_string()), None]);
         assert_eq!(cached(&blank_text, 0, false).as_deref(), Some("a"));

@@ -140,41 +140,6 @@ impl ExcelImporter {
         }
         kept
     }
-
-    /// Text, a boolean or an error among numbers is 0 in Forge: name the cells.
-    pub(super) fn warn_not_numbers(
-        sheet: &Sheet,
-        col: usize,
-        (table_name, col_name): (&str, &str),
-        data: &[Data],
-        warnings: &mut Vec<String>,
-    ) {
-        let not_numbers: Vec<String> = data
-            .iter()
-            .enumerate()
-            .filter(|(_, cell)| !matches!(cell, Data::Empty) && number_of(cell).is_none())
-            .map(|(i, cell)| format!("{}{} ({cell})", sheet.letter(col), sheet.excel_row(i + 1)))
-            .collect();
-        if !not_numbers.is_empty() {
-            let shown = not_numbers.iter().take(5).cloned().collect::<Vec<_>>();
-            let more = not_numbers.len() - shown.len();
-            warnings.push(format!(
-                "{table_name}.{col_name}: a column of numbers holds text or another \
-                 non-number in {} imported as 0: {}{}",
-                if not_numbers.len() == 1 {
-                    "1 cell,"
-                } else {
-                    "several cells,"
-                },
-                shown.join(", "),
-                if more > 0 {
-                    format!(" and {more} more")
-                } else {
-                    String::new()
-                }
-            ));
-        }
-    }
 }
 
 #[cfg(test)]

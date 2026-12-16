@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/mollendorff-ai/forge/schema/forge-v5.7.0.json",
   "title": "Forge Model Format v5.7.0",
-  "description": "JSON Schema for Forge model format 5.7.0 (ADR-083). Same as 5.6.0, plus `decision:`: one choice between named options (`maximize: year.profit`, or `minimize:`, and `options:`, two to twenty, each with the inputs it sets in `scalars:`, as a scenario sets them), and null among text, an empty cell (ADR-059). `forge simulate` calculates each option on the same draws and gives the best choice and what knowing the uncertain inputs first would be worth. Before 5.7.0 a top-level `decision` is a group. 5.6.0 added `expect:` (ADR-074): what the file and each scenario should give. The format version is independent of the Forge tool version.",
+  "description": "JSON Schema for Forge model format 5.7.0 (ADR-083). Same as 5.6.0, plus `decision:`: one choice between named options (`maximize: year.profit`, or `minimize:`, and `options:`, two to twenty, each with the inputs it sets in `scalars:`, as a scenario sets them), null among text, an empty cell (ADR-059), and a column of numbers, text and logical values together, each cell as its kind (ADR-095). `forge simulate` calculates each option on the same draws and gives the best choice and what knowing the uncertain inputs first would be worth. Before 5.7.0 a top-level `decision` is a group. 5.6.0 added `expect:` (ADR-074): what the file and each scenario should give. The format version is independent of the Forge tool version.",
   "type": "object",
   "required": [
     "_forge_version"
@@ -191,6 +191,9 @@
             },
             {
               "$ref": "#/definitions/BooleanArray"
+            },
+            {
+              "$ref": "#/definitions/MixedArray"
             }
           ]
         },
@@ -388,6 +391,41 @@
           true,
           true,
           false
+        ]
+      ]
+    },
+    "MixedArray": {
+      "title": "Mixed Array",
+      "description": "Array of numbers, strings and booleans together (5.7.0, ADR-095), each cell kept as its kind, as in Excel: ['n/a', 100, 200] sums to 300, COUNT 2, COUNTA 3. null is an empty cell.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "minItems": 1,
+      "examples": [
+        [
+          "n/a",
+          100,
+          200
+        ],
+        [
+          true,
+          5,
+          "x",
+          null
         ]
       ]
     },
@@ -1071,7 +1109,7 @@
     },
     "TableColumn": {
       "title": "Table column",
-      "description": "A list of values of one type, a row formula (a text starting with =), a period column (start, count, unit), or a mapping with value: (a list) or formula: and metadata",
+      "description": "A list of values of one type (or, from 5.7.0, numbers, text and logical values together), a row formula (a text starting with =), a period column (start, count, unit), or a mapping with value: (a list) or formula: and metadata",
       "if": {
         "type": "array"
       },
@@ -1088,6 +1126,9 @@
           },
           {
             "$ref": "#/definitions/BooleanArray"
+          },
+          {
+            "$ref": "#/definitions/MixedArray"
           },
           {
             "$ref": "#/definitions/FormulaArray"

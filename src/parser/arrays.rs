@@ -10,12 +10,18 @@ use yaml_serde::Value;
 ///
 /// # Errors
 ///
-/// Returns an error if the array is empty, contains mixed types, or has invalid values.
+/// Returns an error if the array is empty, holds a list or a mapping, or has
+/// invalid values. Values of more than one kind are a `Mixed` column (ADR-095).
 pub fn parse_array_value(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnValue> {
     if seq.is_empty() {
         return Err(ForgeError::Parse(format!(
             "Column '{col_name}' cannot be empty"
         )));
+    }
+
+    // Values of more than one kind: each cell as its kind (ADR-095)
+    if super::mixed_column::is_mixed(seq) {
+        return Ok(super::mixed_column::parse(seq));
     }
 
     // The type comes from the first value that is not empty (null, ADR-059);
@@ -261,19 +267,21 @@ mod tests {
         }
     }
 
+    /// A list in a column of one kind is named by its row; values of more
+    /// than one kind are a `Mixed` column (ADR-095)
     #[test]
     fn a_value_of_another_type_is_named_by_its_row() {
         assert_eq!(
-            refused("[a, 1]"),
-            "Parse error: Column 'c' row 1: Expected Text, found Number"
+            refused("[a, [1]]"),
+            "Parse error: Column 'c' row 1: Expected Text, found Array"
         );
         assert_eq!(
-            refused("[\"2026-01-31\", 1]"),
-            "Parse error: Column 'c' row 1: Expected Date, found Number"
+            refused("[\"2026-01-31\", {a: 1}]"),
+            "Parse error: Column 'c' row 1: Expected Date, found Mapping"
         );
         assert_eq!(
-            refused("[true, 1]"),
-            "Parse error: Column 'c' row 1: Expected Boolean, found Number"
+            refused("[true, [1]]"),
+            "Parse error: Column 'c' row 1: Expected Boolean, found Array"
         );
         assert_eq!(
             refused("[1, [2]]"),
@@ -388,16 +396,6 @@ mod tests {
     }
 
     #[test]
-    fn test_mixed_type_array_error() {
-        let yaml_seq: Vec<Value> = vec![Value::Number(1.into()), Value::String("text".to_string())];
-        let result = parse_array_value("test_col", &yaml_seq);
-
-        assert!(result.is_err());
-        let err_msg = result.unwrap_err().to_string();
-        assert!(err_msg.contains("Expected Number, found String"));
-    }
-
-    #[test]
     fn test_empty_array_error() {
         let yaml_seq: Vec<Value> = vec![];
         let result = parse_array_value("test_col", &yaml_seq);
@@ -465,33 +463,6 @@ mod tests {
         let result = detect_array_type(&val);
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("Unsupported"));
-    }
-
-    #[test]
-    fn test_boolean_array_wrong_type() {
-        let yaml_seq: Vec<Value> = vec![Value::Bool(true), Value::String("not bool".to_string())];
-        let result = parse_array_value("test_col", &yaml_seq);
-        assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("Expected Boolean"));
-    }
-
-    #[test]
-    fn test_date_array_wrong_type() {
-        let yaml_seq: Vec<Value> = vec![
-            Value::String("2025-01".to_string()),
-            Value::Number(123.into()),
-        ];
-        let result = parse_array_value("test_col", &yaml_seq);
-        assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("Expected Date"));
-    }
-
-    #[test]
-    fn test_text_array_wrong_type() {
-        let yaml_seq: Vec<Value> = vec![Value::String("text".to_string()), Value::Bool(true)];
-        let result = parse_array_value("test_col", &yaml_seq);
-        assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("Expected Text"));
     }
 
     #[test]

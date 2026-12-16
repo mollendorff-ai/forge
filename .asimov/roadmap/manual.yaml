@@ -83,6 +83,11 @@ backlog:
     model: "Sonnet 5.5, low: a sentence and a test, then a run"
     built_so_far: "2026-12-15. SKILL.md, after the paragraph on a link (where each typed figure names its command), says it holds for every figure of the answer, an aside included: one with no command that printed it is run first, a break-even with forge break-even, never from your own sum, even where the question did not ask for it. Held by one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs. Left: I3 again on a fresh Sonnet 5.5 session once a release carries it, the audit lane's (ADR-090); this item closes when its result is recorded"
 
+  - id: M-MIXED-DATA-COLUMN
+    title: "docs/FEATURES.md says a 5.7.0 column may hold numbers, text and true/false together"
+    why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN, ADR-095). A column of data may now be ['n/a', 100, 200] in model format 5.7.0, each cell as its kind (SUM 300, COUNT 2, COUNTA 3), null among them an empty cell, and forge import keeps a sheet column of more than one kind that way, where it made a note among numbers 0 and numbers among text text. docs/FEATURES.md's paragraph on _forge_version names 5.7.0 for decision: and an empty cell among text only, and its section on columns says a column holds one kind"
+    how: "Name it in the paragraph on _forge_version and in the section on columns, with the example; and in the guide's page on forge import, if it says a column takes the kind of its first cell"
+    model: "Sonnet 5.5, low: a paragraph"
 
 done:
   - id: M-BOOTSTRAP-REAL-OPTIONS-PAGES
