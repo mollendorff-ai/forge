@@ -278,6 +278,32 @@ mod tests {
         }
     }
 
+    /// Basis 1, a last part period: three cases measured in Excel for iOS on
+    /// 2026-12-16
+    #[test]
+    fn test_accrint_basis_1_part_period_measured_in_excel() {
+        for (formula, expected) in [
+            (
+                "DATE(2008,3,1),DATE(2008,9,1),DATE(2008,11,15),0.1,1000,2,1,TRUE",
+                70.380_43,
+            ),
+            (
+                "DATE(2009,1,15),DATE(2009,7,15),DATE(2009,9,30),0.08,1000,2,1,TRUE",
+                57.016_57,
+            ),
+            (
+                "DATE(2008,2,10),DATE(2008,5,10),DATE(2008,6,25),0.06,1000,4,1,TRUE",
+                22.666_67,
+            ),
+        ] {
+            let got = super::super::super::tests::number(&format!("ACCRINT({formula})"));
+            assert!(
+                (got - expected).abs() < 5e-5,
+                "{formula}: got {got}, Excel {expected}"
+            );
+        }
+    }
+
     /// A `calc_method` that is not a logical value or a number is refused
     #[test]
     fn test_accrint_calc_method_must_be_logical() {
