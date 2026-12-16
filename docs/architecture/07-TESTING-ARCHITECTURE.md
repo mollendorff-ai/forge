@@ -104,7 +104,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `doc_counts.rs` | Function and MCP tool counts, and stale wording (a unit-test count among it) in the README and docs |
 | `doc_examples.rs` | Every model in `docs/EXAMPLES.md` runs and gives the numbers shown |
 | `posts.rs` | The numbers in `docs/posts/` are what Forge prints |
-| `posts_site.rs` | The posts build into a site (`scripts/posts-site.sh`, pandoc) whose links lead to pages that exist, and its sitemap names each page once |
+| `posts_site.rs` | The posts build into a site (`scripts/posts-site.sh`, pandoc) whose links lead to pages that exist, and its sitemap names each page once. `pages.yml` builds that site beside Studio, and `posts.yml` starts `pages.yml` when a post changes on `main` |
 | `workflows_doc.rs` | `docs/WORKFLOWS.md` names only commands the binary has, and links only to pages that exist |
 | `install_script.rs` | `install.sh` downloads what the release workflow publishes |
 | `conventions.rs` | The conventions in `.asimov/project.yaml` that a test can check |
@@ -173,6 +173,9 @@ flowchart TB
     tag(["release"]) --> rel["release.yml: test, build every target,<br/>publish, Homebrew, Studio"]
     rel --> inst
     rel --> pages["pages.yml: Studio on GitHub Pages,<br/>then checks the live page"]
+    push --> posts["posts.yml: when docs/posts/ changes,<br/>starts pages.yml with the latest release"]
+    posts --> pages
+    pages --> blog["the blog of docs/posts/, built by<br/>scripts/posts-site.sh, under /blog/"]
 ```
 
 ## Running it locally

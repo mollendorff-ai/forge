@@ -91,6 +91,7 @@ None of the agent's ways in carries the binary: the plugin of `forge mcp` declar
 | GitHub Releases | download an archive | the binary, and the files to check it | that release | the `release` job | `sha256sum -c checksums.txt`, `gh attestation verify`, `cosign verify-blob` with its `.sigstore` bundle ([SECURITY.md](../../SECURITY.md#checking-a-download)) |
 | crates.io, as a library | `cargo add mollendorff-forge` | the engine crate ([EMBEDDING.md](../EMBEDDING.md)) | the version asked for | the `publish` job | `Cargo.lock` |
 | Forge Studio | open <https://forge.mollendorff.ai/> | the page, forge-wasm and the examples of the release | the latest release | `pages.yml`, started by the `studio` job | the version the page shows; `pages.yml`'s last job opens the published page and compares its numbers with Forge's |
+| The blog | open <https://forge.mollendorff.ai/blog/> | the posts of `docs/posts/`, built into pages under `/blog/` of Studio's site | `main`'s posts, with Studio of the latest release | `pages.yml` (it builds the posts beside Studio: one deployment, which a second would replace), started by the `studio` job and by `posts.yml` when a post changes on `main` | `validation/repo/src/posts_site.rs`: the links lead to pages that exist and the sitemap names each page once |
 | MCP Registry | an MCP client's search | the entry: the crate's name and version, run as `forge mcp` | the latest release | the `mcp-registry` job, from `server.json` | the entry names `io.github.mollendorff-ai/forge` |
 | Claude Code marketplace | `claude plugin marketplace add mollendorff-ai/forge` | the plugins `mollendorff-forge` (the skill) and `mollendorff-forge-mcp` (`forge mcp`) | `main` | `.claude-plugin/marketplace.json`, `skills/`, `plugins/` | the plugin's version, held to `Cargo.toml` by `metadata.rs` |
 | The skill alone | `npx skills add mollendorff-ai/forge --skill forge-modelling` | `skills/forge-modelling/` | `main` | `skills/` | |
@@ -112,6 +113,7 @@ The plugin's version in `.claude-plugin/marketplace.json` and in each `plugin.js
 | Homebrew and `cargo binstall` | `install.yml`: installs as a user does, on Linux and macOS, and `forge --version` must name the release | each release, and a pull request that changes `Formula/`, `scripts/homebrew-formula.sh` or `Cargo.toml` |
 | `install.sh` | the tests of `validation/repo/src/install_script.rs`, in CI's repository checks | each pull request that changes it |
 | Forge Studio | `pages.yml`'s last job opens the published page and checks its numbers | each release |
+| The blog | `posts_site.rs` builds the site and checks its links and sitemap | each pull request |
 | The version in every file | `metadata.rs` in `validation/repo` | each pull request |
 | MCP Registry | the `mcp-registry` job fails when the publish fails | each release |
 
