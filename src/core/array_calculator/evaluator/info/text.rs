@@ -2,7 +2,7 @@
 //! shape or not (ADR-054's addendum of 2026-12-13, decision 2).
 
 use super::super::typed;
-use super::super::{EvalContext, Expr};
+use super::super::{evaluate, EvalContext, Expr, Value};
 use crate::core::array_calculator::parser::Reference;
 
 /// The functions that give text, whatever they are given
@@ -38,9 +38,34 @@ const HAND_ON_THE_FIRST: [&str; 4] = ["INDEX", "SORT", "UNIQUE", "FILTER"];
 /// A date from a function, a name of the model or a column is a date.
 pub(in crate::core::array_calculator::evaluator) fn typed_text(
     arg: &Expr,
+    value: &Value,
     ctx: &EvalContext,
 ) -> bool {
-    text_in(arg, &|name| ctx.typed_names.is_text(name), true)
+    let text_name = |name: &str| ctx.typed_names.is_text(name);
+    text_in(arg, &text_name, true) || fallback_not_given(arg, value, &text_name, ctx)
+}
+
+/// Whether `arg` is an `XLOOKUP` whose return array is text but whose
+/// `if_not_found` is not, and `value`, what it gave, is not that fallback's
+/// value: a match from the text array. Excel gives the fallback only when
+/// nothing matches (its XLOOKUP page). A match equal to the fallback is
+/// taken for the fallback.
+fn fallback_not_given(
+    arg: &Expr,
+    value: &Value,
+    text_name: &dyn Fn(&str) -> bool,
+    ctx: &EvalContext,
+) -> bool {
+    let Expr::FunctionCall { name, args } = arg else {
+        return false;
+    };
+    if !name.eq_ignore_ascii_case("XLOOKUP") {
+        return false;
+    }
+    let (array, fallback) = (args.get(2), args.get(3));
+    array.is_some_and(|array| text_in(array, text_name, true))
+        && fallback
+            .is_some_and(|fallback| evaluate(fallback, ctx).is_ok_and(|given| given != *value))
 }
 
 /// [`typed_text`], with `text_name` saying which names are bound to text.
@@ -62,7 +87,8 @@ fn text_in(arg: &Expr, text_name: &dyn Fn(&str) -> bool, evaluated: bool) -> boo
                 given if GIVE_TEXT.contains(&given) => true,
                 first if HAND_ON_THE_FIRST.contains(&first) => text(args.first()),
                 "VLOOKUP" | "HLOOKUP" => text(args.get(1)),
-                // The return array, and what is given when nothing is found
+                // the return array, and what is given when nothing is found;
+                // a fallback that is no text is read by fallback_not_given
                 "XLOOKUP" => text(args.get(2)) && args.get(3).is_none_or(|arg| text(Some(arg))),
                 "IF" | "CHOOSE" | "IFS" | "SWITCH" => {
                     typed::results(&name, args)
@@ -196,6 +222,31 @@ mod tests {
         h::is_exactly(
             "N(XLOOKUP(9, {1,2}, {\"a\",\"b\"}, DATE(2024,1,15)))",
             45306.0,
+        );
+    }
+
+    /// XLOOKUP gives its `if_not_found` only when nothing matches (Excel's
+    /// XLOOKUP page): what it gives is text when it came from a text array,
+    /// a date when it is the fallback that is one. The code review of this
+    /// change found N(XLOOKUP(1, {1,2}, {"2024-01-15","x"}, DATE(2024,1,1)))
+    /// 45306, where Excel's N gives 0 for the text matched; 45292 is
+    /// 2024-01-01 by hand (45306 less 14)
+    #[test]
+    fn a_fallback_that_is_a_date_counts_only_when_given() {
+        h::is_exactly(
+            "N(XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)))",
+            0.0,
+        );
+        h::is_exactly(
+            "N(XLOOKUP(9, {1,2}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)))",
+            45292.0,
+        );
+        assert!(h::truth(
+            "ISTEXT(XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)))"
+        ));
+        h::is_exactly(
+            "LET(x, XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)), N(x))",
+            0.0,
         );
     }
 

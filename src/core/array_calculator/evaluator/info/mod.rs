@@ -15,7 +15,7 @@ pub(super) use text::typed_text;
 /// is TRUE, ISTEXT FALSE and TYPE 1 (the maintainer's Excel, 2026-12-13;
 /// E-DATE-TYPE-AND-ISNUMBER)
 fn is_a_date(value: &Value, arg: &Expr, ctx: &EvalContext) -> bool {
-    !typed_text(arg, ctx)
+    !typed_text(arg, value, ctx)
         && matches!(value, Value::Text(text) if super::excel_date_serial(text).is_some())
 }
 
@@ -176,11 +176,11 @@ pub fn try_evaluate(
             // in the formula is text, a date's shape or not, as in Excel
             // (N("2024-01-15") is 0). An array is read item by item
             // (each_item.rs) before it gets here.
-            let num = match val {
-                Value::Number(n) => n,
+            let num = match &val {
+                Value::Number(n) => *n,
                 Value::Boolean(true) => 1.0,
-                Value::Text(text) if !typed_text(&args[0], ctx) => {
-                    super::excel_date_serial(&text).unwrap_or(0.0)
+                Value::Text(text) if !typed_text(&args[0], &val, ctx) => {
+                    super::excel_date_serial(text).unwrap_or(0.0)
                 },
                 _ => 0.0,
             };

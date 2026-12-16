@@ -67,7 +67,7 @@ pub fn try_evaluate(
                 // ISFORMULA, read before the name is bound
                 let holds =
                     !typed && super::info::holds_formula(value_expr, &new_ctx) == Some(true);
-                let text = super::info::typed_text(value_expr, &new_ctx);
+                let text = super::info::typed_text(value_expr, &value, &new_ctx);
                 new_ctx.bind(name.clone(), value, typed);
                 new_ctx.typed_names.names_text(&name, text);
                 if !typed {

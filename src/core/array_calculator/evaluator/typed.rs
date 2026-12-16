@@ -104,7 +104,7 @@ impl EvalContext {
     pub(super) fn bind_arg(&mut self, name: &str, value: Value, arg: &Expr, outer: &Self) {
         let typed = is_typed(arg, outer);
         let holds = !typed && super::info::holds_formula(arg, outer) == Some(true);
-        let text = super::info::typed_text(arg, outer);
+        let text = super::info::typed_text(arg, &value, outer);
         self.bind(name.to_string(), value, typed);
         self.typed_names.names_text(name, text);
         if !typed {
