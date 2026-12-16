@@ -7,7 +7,7 @@ use super::excel_date;
 use super::forms::{as_number, as_text, binary, call, is_before_march_1900};
 use super::kinds::{
     join, passed_on, switch_results, Kind, Read, ANY_VALUES, CONDITIONS_OF, CRITERIA, GIVE_A_DATE,
-    GIVE_TEXT, READ_CONDITIONS, READ_DATES, READ_NUMBERS,
+    GIVE_TEXT, LEAVE_TEXT_OUT, READ_CONDITIONS, READ_DATES, READ_NUMBERS,
 };
 use crate::core::array_calculator::parser::{Expr, Reference};
 use crate::core::array_calculator::whole_column::is_whole_column;
@@ -330,6 +330,63 @@ impl Dates<'_> {
         }
     }
 
+    /// The arguments of one of `READ_NUMBERS`, each read as a number, a date
+    /// as its day number, but for a range whose text the function leaves out
+    fn write_numbers(
+        &mut self,
+        upper: &str,
+        args: &[Expr],
+        whole: bool,
+    ) -> Result<Vec<Expr>, String> {
+        let mut written = Vec::with_capacity(args.len());
+        for (i, arg) in args.iter().enumerate() {
+            let read = if self.text_left_out(upper, i, arg) {
+                Read::Text
+            } else {
+                Read::Number
+            };
+            let whole = whole || is_whole_column(upper, args.len(), i);
+            written.push(self.write(arg, read, whole)?);
+        }
+        Ok(written)
+    }
+
+    /// Whether `arg`, at `position` of `upper`, is a range whose text the
+    /// function leaves out in Forge as in Excel: a column of text with
+    /// digits and no date (E-RANGE-NUMERIC-TEXT), written as its cells
+    fn text_left_out(&self, upper: &str, position: usize, arg: &Expr) -> bool {
+        LEAVE_TEXT_OUT
+            .iter()
+            .any(|(name, at)| *name == upper && at.is_none_or(|p| p == position))
+            && self.undated_mixed(arg)
+    }
+
+    /// Whether `expr` names a column of text with digits and no date (not a
+    /// `LET` name, which may stand for anything)
+    fn undated_mixed(&self, expr: &Expr) -> bool {
+        let Expr::Reference(reference) = expr else {
+            return false;
+        };
+        let word = Self::word(reference);
+        !self.locals.iter().any(|(name, _)| *name == word)
+            && self
+                .column_of(&word)
+                .is_some_and(|column| self.refs.undated_mixed_columns.contains(&column))
+    }
+
+    /// Whether a criterion compares with a number (`">2"`, `"<=1.5"`), which
+    /// only a number meets in Forge as in Excel: text is never above 2
+    fn compared_with_a_number(criterion: &Expr) -> bool {
+        let Expr::Text(text) = criterion else {
+            return false;
+        };
+        let text = text.trim();
+        [">=", "<=", ">", "<"]
+            .iter()
+            .find_map(|op| text.strip_prefix(op))
+            .is_some_and(|rest| rest.trim().parse::<f64>().is_ok())
+    }
+
     /// Whether `expr` is plain text, ASCII letters, digits and spaces,
     /// which Forge orders as Excel does: such text written in the formula, or
     /// a column of it (not a `LET` name, which may stand for anything)
@@ -551,9 +608,7 @@ impl Dates<'_> {
                 }
             },
             _ if READ_NUMBERS.contains(&upper) => {
-                for (i, arg) in args.iter().enumerate() {
-                    written.push(self.write(arg, Read::Number, whole_arg(i))?);
-                }
+                written = self.write_numbers(upper, args, whole)?;
             },
             _ if ANY_VALUES.contains(&upper) => {
                 for (i, arg) in args.iter().enumerate() {
@@ -735,7 +790,10 @@ impl Dates<'_> {
             let is_criterion = i > first && (i - first) % 2 == 1;
             let read = if is_criterion {
                 let range = self.kind(&args[i - 1]);
-                if range == Kind::Mixed && !Self::plain_text(arg) {
+                if range == Kind::Mixed
+                    && !Self::plain_text(arg)
+                    && !(self.undated_mixed(&args[i - 1]) && Self::compared_with_a_number(arg))
+                {
                     return Err(format!(
                         "{upper}: the criterion is for text that may be a date, which Forge compares as a number"
                     ));
@@ -875,6 +933,29 @@ mod tests {
 
     fn refused(formula: &str, holds: Holds) -> String {
         export(formula, holds).unwrap_err()
+    }
+
+    /// u holds text with digits and no date (`"5"`, `"x"`): an aggregate
+    /// leaves its text out in Forge as in Excel (E-RANGE-NUMERIC-TEXT), at
+    /// the range's position only; a `LET` name u is not the column
+    #[test]
+    fn an_aggregate_of_text_with_no_date_is_written_live() {
+        let columns = ["u", "v"].map(String::from).to_vec();
+        let mut refs = WorkbookRefs::new([("t", columns, 4)], ["r.x"]);
+        refs.add_mixed_columns("t", ["u"]);
+        refs.add_undated_mixed_columns("t", ["u"]);
+        let scalar = Context::Scalar { group: Some("r") };
+        let export = |formula: &str| refs.to_excel_as(formula, scalar, Holds::Other);
+        assert_eq!(
+            export("=LARGE(t.u, 1)").map(|t| t.formula).as_deref(),
+            Ok("=LARGE('t'!$A$2:$A$5, 1)")
+        );
+        assert!(export("=LARGE(1, t.u)").is_err());
+        assert!(export("=COUNTIF(t.u, \"<>2\")").is_err());
+        assert_eq!(
+            export("=LET(u, t.v, SUM(u))").map(|t| t.formula).as_deref(),
+            Ok("=LET(_xlpm.u, 't'!$B$2:$B$5, SUM(_xlpm.u))")
+        );
     }
 
     #[test]

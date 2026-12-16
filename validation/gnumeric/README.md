@@ -28,7 +28,7 @@ All validation comes from trusted third-party sources.
   apt install gnumeric
   ```
 
-- **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 211 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
+- **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 215 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
 
   ```bash
   # macOS
