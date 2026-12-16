@@ -856,15 +856,9 @@ totals:
                 ),
                 ("t:\n  ok: [null, null, true]\n", "=COUNTA(t.ok)", 1.0),
             ];
-            let failed: Vec<String> = cases
-                .iter()
-                .filter_map(|(table, formula, expected)| {
-                    let got = r(table, formula);
-                    (got != Some(*expected))
-                        .then(|| format!("{table}{formula}: {got:?}, Excel {expected}"))
-                })
-                .collect();
-            assert!(failed.is_empty(), "{failed:#?}");
+            for (table, formula, expected) in cases {
+                assert_eq!(r(table, formula), Some(expected), "{table}{formula}");
+            }
         }
     }
 }

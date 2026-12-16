@@ -35,25 +35,36 @@ fn drop_planned_formulas(model: &mut ParsedModel) {
 /// beside them, so the workbook writes the values with the formula in a note
 /// and a line in the export's list (E-EXPORT-INCLUDED-UNCERTAIN-COLUMN).
 pub fn keep_uncertain_columns(calculated: &mut ParsedModel, source: &ParsedModel) {
-    for (table_name, t) in &mut calculated.tables {
-        if let Some(source) = source.tables.get(table_name) {
-            for (column, formula) in &source.row_formulas {
-                if crate::monte_carlo::is_distribution(formula) {
-                    t.row_formulas.insert(column.clone(), formula.clone());
-                    t.formula_metadata.extend(
-                        source
-                            .formula_metadata
-                            .get(column)
-                            .map(|meta| (column.clone(), meta.clone())),
-                    );
-                }
-            }
+    let tables = calculated
+        .tables
+        .iter_mut()
+        .filter_map(|(name, t)| source.tables.get(name).map(|source| (t, source)));
+    for (t, source) in tables {
+        let uncertain = source
+            .row_formulas
+            .iter()
+            .filter(|(_, formula)| crate::monte_carlo::is_distribution(formula));
+        for (column, formula) in uncertain {
+            t.row_formulas.insert(column.clone(), formula.clone());
+            t.formula_metadata.extend(
+                source
+                    .formula_metadata
+                    .get(column)
+                    .map(|meta| (column.clone(), meta.clone())),
+            );
         }
     }
-    for (alias, included) in &mut calculated.resolved_includes {
-        if let Some(source) = source.resolved_includes.get(alias) {
-            keep_uncertain_columns(&mut included.model, &source.model);
-        }
+    let includes = calculated
+        .resolved_includes
+        .iter_mut()
+        .filter_map(|(alias, included)| {
+            source
+                .resolved_includes
+                .get(alias)
+                .map(|source| (included, source))
+        });
+    for (included, source) in includes {
+        keep_uncertain_columns(&mut included.model, &source.model);
     }
 }
 
@@ -387,7 +398,7 @@ mod tests {
             fn named(&mut self, name: &str) -> Option<Data> {
                 let sheets = self.book.sheet_names();
                 sheets.iter().find_map(|sheet| {
-                    let range = self.book.worksheet_range(sheet).ok()?;
+                    let range = self.book.worksheet_range(sheet).unwrap();
                     let row = range
                         .rows()
                         .find(|r| r[0] == Data::String(name.to_string()))?;
