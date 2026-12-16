@@ -191,7 +191,7 @@ async function runAnalyses() {
 function problems() {
   const list = [];
   if (S.error) list.push(S.error);
-  if (S.calc) S.calc.unit_warnings.forEach((w) => list.push(w));
+  if (S.calc) [...S.calc.unit_warnings, ...(S.calc.warnings || [])].forEach((w) => list.push(w));
   return list;
 }
 function updateStatus() {

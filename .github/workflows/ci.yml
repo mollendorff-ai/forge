@@ -556,6 +556,10 @@ jobs:
         working-directory: studio
         run: node tests/welcome.mjs ../studio-site
 
+      - name: Studio lists calculate's warnings, as it lists the unit warnings
+        working-directory: studio
+        run: node tests/warnings.mjs ../studio-site
+
       - name: Studio starts a model of one's own from New model
         working-directory: studio
         run: node tests/newmodel.mjs ../studio-site

@@ -1,0 +1,36 @@
+# ADR-094: A Function of One Value Given an Array Works on Each Item
+
+**Status:** Accepted (2026-12-12) by the engine lane; the maintainer may revise it. Built: roadmap E-TEXT-FUNCTIONS-OF-AN-ARRAY and E-NUMBER-FUNCTIONS-OF-AN-ARRAY (`src/core/array_calculator/evaluator/each_item.rs`). The limit of decision 5 is ADR-093's.
+**Date:** 2026-12-15 (the rule is of 2026-12-12)
+**For:** roadmap A-ADR-FUNCTIONS-OF-ONE-VALUE; the engine items above and `validation/gnumeric/tests/functions/functions_of_an_array.yaml`
+**Written by:** Claude Sonnet 5.5, from the module's own documentation and the two items' `built:` lines
+
+---
+
+## Context
+
+In Excel a function whose arguments are each one value (`LEN`, `UPPER`, `MOD`, `ROUND`, `SIN`) works on each item of an array it is given: `LEN({"ab";"c"})` is `{2;1}` and `MOD({1;2;3}, 2)` is `{1;0;1}`. Forge read such an array as one text, its printed form (`LEN` of eight letters was 24), or refused it (`MOD requires numbers`). `LEN({"hello"})` was 7, the length of `[hello]`.
+
+The wrong answers came silently, from the first step of a formula that builds an array (`SUM(LEN(d.t))`, `SUMPRODUCT(--(UPPER(d.t) = "B"))`). One rule had to cover every function of one value, or each family would choose its own.
+
+## Decision
+
+1. **One rule, in one file.** A function in the list of `of_one_value` (`each_item.rs`) is given an array and answers the array of its results, each item worked alone. The list is the text functions (`LEN`, `LEFT`, `RIGHT`, `MID`, `UPPER`, `LOWER`, `TRIM`, `REPT`, `CONCATENATE`, `TEXT`, `VALUE`, `FIND`, `SEARCH`, `REPLACE`, `SUBSTITUTE`), the functions of one number (`ABS`, `SQRT`, `POWER`, `MOD`, `ROUND`, `INT`, `LN`, `LOG` and the others of `math/`), the angles of `trig.rs`, and what each value is (`ISNUMBER`, `ISTEXT`, `ISBLANK`, `N` and the others of `info.rs`). A function that reads a range whole (`SUM`, `COUNTIF`, `SUMIFS`) is not on it: ADR-058 decides which of its arguments is a column.
+2. **Arrays pair up item by item.** Two arrays of more than one item must be of one length, and are paired as `+` pairs them; two lengths are `#VALUE!`, where Excel gives `#N/A` past the shorter (an error item, which decision 5 explains). An array of one item is that item. One value goes with each item.
+3. **Each argument is evaluated once.** The dispatch evaluates the arguments, then calls the function on each item with the values already found, given by the address of the argument's node (`EvalContext::given`). A `ROUND` of a `ROUND` does not double its work at each level, and an empty cell stays an empty cell.
+4. **An array of no items is `#CALC!`**, and a `FILTER` that keeps nothing says so; the `IS` functions answer FALSE to it. `CONCATENATE` gives one text per item, as Excel's does, where Forge's `CONCAT` joins them.
+5. **The limit: an item in error fails the whole formula, naming the item.** Forge had no error value inside an array, so `SQRT({4;-1})` is `SQRT of negative number (item 2 of 2)`, as `1/{1;0}` already was. What reads an error as an answer (`ISNUMBER`, `ISTEXT`, `ISBLANK`, `ISLOGICAL`, `TYPE`, `IFERROR`, `IFNA`) would read the whole array as one error and answer wrongly in silence (`SUM(IFERROR(SQRT({4;-1}), 0))` gave 0 for the whole array), so they refuse an item's error (`each_item::refused`) until an item can hold one. That is roadmap E-ERROR-IN-AN-ITEM, and ADR-093.
+6. **A row and a column** are paired item by item, as `+` pairs them, where Excel makes a grid (`SUM({7,8,9}+{2;3;4})` is 33, Excel's 99). The shape of an array is E-ROW-AND-COLUMN-SHAPE's, and ADR-064's addendum.
+
+## Alternatives
+
+- **Each function handles an array itself.** Seventy functions and as many ways to pair two lengths or to treat an error. Rejected: the rule is the same for all.
+- **Evaluate the whole call again for each item.** The simplest to write and the cost of a nested call doubles at each level; an empty cell would read as 0 or as an empty text after the second pass. Rejected for decision 3.
+- **Refuse an array where the function takes one value.** It is what Forge did for `MOD`, and Excel does not.
+- **Give `#N/A` past the shorter array.** Needs an error that an item can hold. Waits for ADR-093.
+
+## Consequences
+
+- `SUM(LEN(d.t))` and the others are right; each case's figure comes from Gnumeric 1.12, LibreOffice 26.2 (where Gnumeric gives an array constant's first item only) or a hand calculation, in `functions_of_an_array.yaml` and in `validation/sweep/arrayf.py` for the functions `forge export` writes as values.
+- A new function of one value is added to `of_one_value`, and nowhere else.
+- Until an item can hold an error, a formula that reads an error item as an answer is refused with a message, not answered.

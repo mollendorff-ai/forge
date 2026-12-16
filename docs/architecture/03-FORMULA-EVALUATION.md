@@ -118,6 +118,8 @@ flowchart LR
 
 `evaluate_function` in `evaluator/mod.rs` asks each family module's `try_evaluate(name, args, ctx)` in turn; the first to answer `Some` wins. A family module checks its arguments with the shared helpers (`require_args`, ...) and evaluates them itself, so a function decides whether an argument is read as a number, a column or a lambda.
 
+A function of one value (`LEN`, `MOD`, `ROUND`, `SIN`, ...) given an array works on each item and answers an array (`evaluator/each_item.rs`, ADR-094).
+
 The **function registry** (`src/functions/definitions.rs`) is a separate list of every function's name, category, syntax and description. Neither the calculator nor the Excel export reads it; `forge functions` (`functions_core`) does, and through it the MCP tool, Studio's suggestions and `docs/FUNCTIONS.md` (regenerated on `main` by CI). Tests tie them together:
 
 | Test | In | Checks |
