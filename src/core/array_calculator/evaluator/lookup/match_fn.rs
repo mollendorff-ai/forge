@@ -1215,5 +1215,11 @@ mod tests {
         )]);
         h::is_exactly_in("XMATCH(2, t.v, 1)", &blanks, 3.0);
         h::fails_in("XMATCH(0, t.v, -1)", &blanks, "#N/A");
+        // A blank is no number, text or logical value, so it is below no text
+        // and above no logical value: nothing is smaller than "a" or TRUE here
+        let text_and_blank = h::table(&[("v", vec![Value::Null, Value::Text("b".into())])]);
+        h::fails_in("XMATCH(\"a\", t.v, -1)", &text_and_blank, "#N/A");
+        let only_blank = h::table(&[("v", vec![Value::Null])]);
+        h::fails_in("XMATCH(TRUE, t.v, -1)", &only_blank, "#N/A");
     }
 }
