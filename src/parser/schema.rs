@@ -28,7 +28,7 @@ pub fn validate_against_schema(yaml: &Value) -> ForgeResult<()> {
 
     let Some(schema) = super::schema_reader::for_format(version) else {
         return Err(ForgeError::Validation(format!(
-            "Unsupported _forge_version: '{version}'. Supported model formats: 1.0.0 (scalar-only), 5.0.0 (arrays/tables), 5.1.0 (5.0.0 plus the short form `price: 16`), 5.2.0 (5.1.0 plus period columns), 5.3.0 (5.2.0 plus empty cells), 5.4.0 (5.3.0 plus dates as scalars), 5.5.0 (5.4.0 plus games), 5.6.0 (5.5.0 plus `expect:`), 5.7.0 (5.6.0 plus `decision:` and empty cells among text). This is the model format version, not the Forge version: write `_forge_version: \"5.1.0\"` for a new model (`\"5.2.0\"` if a table has a period column), or start from `forge examples starter`"
+            "Unsupported _forge_version: '{version}'. Supported model formats: 1.0.0 (scalar-only), 5.0.0 (arrays/tables), 5.1.0 (5.0.0 plus the short form `price: 16`), 5.2.0 (5.1.0 plus period columns), 5.3.0 (5.2.0 plus empty cells), 5.4.0 (5.3.0 plus dates as scalars), 5.5.0 (5.4.0 plus games), 5.6.0 (5.5.0 plus `expect:`), 5.7.0 (5.6.0 plus `decision:`, empty cells among text and columns of more than one kind). This is the model format version, not the Forge version: write `_forge_version: \"5.1.0\"` for a new model (`\"5.2.0\"` if a table has a period column), or start from `forge examples starter`"
         )));
     };
 
@@ -43,6 +43,7 @@ fn validate_with(yaml: &Value, version: &str, schema: &Schema) -> ForgeResult<()
     check_expect(yaml, version)?;
     check_short_form(yaml, version)?;
     check_period_columns(yaml, version)?;
+    check_mixed_columns(yaml, version)?;
     check_empty_cells(yaml, version)?;
     check_date_scalars(yaml, version)?;
     check_formats(yaml, version)?;
@@ -348,10 +349,44 @@ fn check_date_scalars(yaml: &Value, version: &str) -> ForgeResult<()> {
 /// say which format has it, 5.3.0 among numbers (ADR-059) and 5.7.0 among
 /// text (E-IMPORTED-BLANK-TEXT-CELL).
 fn check_empty_cells(yaml: &Value, version: &str) -> ForgeResult<()> {
-    let (Some(root), false) = (yaml.as_mapping(), format_at_least(version, "5.7.0")) else {
+    if format_at_least(version, "5.7.0") {
         return Ok(());
-    };
-    for (key, value) in root {
+    }
+    for (table, name, values) in data_columns(yaml) {
+        let Some(row) = values.iter().position(Value::is_null) else {
+            continue;
+        };
+        let text = values.iter().find(|v| !v.is_null()).is_some_and(|v| {
+            v.as_str()
+                .is_some_and(|t| !super::arrays::is_valid_date_format(t))
+        });
+        if text {
+            return Err(ForgeError::Validation(format!(
+                "'{table}.{name}' row {} is empty (null), and an empty cell among text is \
+                     in model format 5.7.0: TRUE to ISBLANK and not counted by COUNTA, as \
+                     in Excel (ADR-059). Set `_forge_version: \"5.7.0\"` (this file says \
+                     {version}), or write \"\" if the cell holds the text of length 0",
+                row + 1
+            )));
+        }
+        if !format_at_least(version, "5.3.0") {
+            return Err(ForgeError::Validation(format!(
+                "'{table}.{name}' row {} is empty (null), which model format 5.3.0 adds: an \
+                     empty cell, skipped by aggregates and read as 0 by formulas, as in Excel \
+                     (ADR-059). Set `_forge_version: \"5.3.0\"` (this file says {version}), or \
+                     write 0 if the value is 0",
+                row + 1
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Each column of data of each table, as `(table, column, values)`: a list,
+/// or the list of a column written with `value:`
+fn data_columns(yaml: &Value) -> Vec<(&str, &str, &Vec<Value>)> {
+    let mut found = Vec::new();
+    for (key, value) in yaml.as_mapping().into_iter().flatten() {
         let (Some(table), Some(columns)) = (key.as_str(), value.as_mapping()) else {
             continue;
         };
@@ -367,33 +402,33 @@ fn check_empty_cells(yaml: &Value, version: &str) -> ForgeResult<()> {
                 },
                 _ => continue,
             };
-            let Some(row) = values.iter().position(Value::is_null) else {
-                continue;
-            };
-            let name = name.as_str().unwrap_or("?");
-            let text = values.iter().find(|v| !v.is_null()).is_some_and(|v| {
-                v.as_str()
-                    .is_some_and(|t| !super::arrays::is_valid_date_format(t))
-            });
-            if text {
-                return Err(ForgeError::Validation(format!(
-                    "'{table}.{name}' row {} is empty (null), and an empty cell among text is \
-                     in model format 5.7.0: TRUE to ISBLANK and not counted by COUNTA, as \
-                     in Excel (ADR-059). Set `_forge_version: \"5.7.0\"` (this file says \
-                     {version}), or write \"\" if the cell holds the text of length 0",
-                    row + 1
-                )));
-            }
-            if !format_at_least(version, "5.3.0") {
-                return Err(ForgeError::Validation(format!(
-                    "'{table}.{name}' row {} is empty (null), which model format 5.3.0 adds: an \
-                     empty cell, skipped by aggregates and read as 0 by formulas, as in Excel \
-                     (ADR-059). Set `_forge_version: \"5.3.0\"` (this file says {version}), or \
-                     write 0 if the value is 0",
-                    row + 1
-                )));
-            }
+            found.push((table, name.as_str().unwrap_or("?"), values));
         }
+    }
+    found
+}
+
+/// A column of data of more than one kind in a model of an earlier format:
+/// say that 5.7.0 reads it (ADR-095), naming the first row of another kind.
+fn check_mixed_columns(yaml: &Value, version: &str) -> ForgeResult<()> {
+    if format_at_least(version, "5.7.0") {
+        return Ok(());
+    }
+    for (table, name, values) in data_columns(yaml) {
+        let Some(((first, first_kind), (other, other_kind))) =
+            super::mixed_column::mixed_rows(values)
+        else {
+            continue;
+        };
+        return Err(ForgeError::Validation(format!(
+            "'{table}.{name}' holds values of more than one kind (row {} is {}, row {} {}), \
+             which model format 5.7.0 reads, each cell as its kind, as in Excel (ADR-095). Set \
+             `_forge_version: \"5.7.0\"` (this file says {version})",
+            other + 1,
+            other_kind,
+            first + 1,
+            first_kind,
+        )));
     }
     Ok(())
 }

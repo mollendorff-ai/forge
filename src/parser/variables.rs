@@ -406,8 +406,8 @@ mod tests {
     #[test]
     fn a_rich_column_is_read_and_its_format_is_checked_against_its_values() {
         assert_eq!(
-            table_error("a: {value: [1, \"x\"]}\n"),
-            "Parse error: Column 'a' row 1: Expected Number, found String"
+            table_error("a: {value: [1, [2]]}\n"),
+            "Parse error: Column 'a' row 1: Expected Number, found Array"
         );
         assert_eq!(
             table_error("a: {value: [1, 2], format: \"yyyy\"}\n"),
@@ -444,8 +444,8 @@ mod tests {
         assert_eq!(table_error("a: text\n"), reason);
         assert_eq!(table_error("a: {formula: 5}\n"), reason);
         assert_eq!(
-            table_error("a: [1, x]\n"),
-            "Parse error: Column 'a' row 1: Expected Number, found String"
+            table_error("a: [1, [x]]\n"),
+            "Parse error: Column 'a' row 1: Expected Number, found Array"
         );
     }
 

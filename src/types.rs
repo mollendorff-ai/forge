@@ -31,11 +31,12 @@ pub enum ColumnValue {
     /// format 5.7.0, as `Blanks` is for numbers (ADR-059's addendum of
     /// 2026-12-13). Only data; a column of text without one is `Text`.
     TextBlanks(Vec<Option<String>>),
-    /// A formula column whose rows give values of more than one kind (text in
-    /// some rows, numbers in others: `=IF(n > 3, "big", n)`), each row kept
-    /// as it was given, as a cell is in Excel (E-MIXED-FORMULA-COLUMN). Only
-    /// a formula's: a column of data holds one kind, and a formula column of
-    /// one kind is `Number`, `Text` or `Boolean`.
+    /// A column whose rows hold values of more than one kind (text in some
+    /// rows, numbers in others), each row kept as it was given, as a cell is
+    /// in Excel: a formula column (`=IF(n > 3, "big", n)`,
+    /// E-MIXED-FORMULA-COLUMN), or a column of data in model format 5.7.0
+    /// (`['n/a', 100, 200]`, ADR-095). A column of one kind is `Number`,
+    /// `Text` or `Boolean`, and only data holds an empty cell.
     Mixed(Vec<CellValue>),
 }
 
@@ -45,6 +46,9 @@ pub enum CellValue {
     Number(f64),
     Text(String),
     Boolean(bool),
+    /// An empty cell, `null` in a column of data (ADR-095); a formula never
+    /// gives one (ADR-059)
+    Empty,
 }
 
 impl ColumnValue {

@@ -48,7 +48,7 @@ pub fn schema_core(version: Option<&str>) -> ForgeResult<String> {
                     {"version": "v5.4.0", "description": "5.3.0 plus a date as a scalar (`last_actual: 2026-10-31`, ADR-060) and `format:`, an Excel number format beside `unit:` (ADR-061); needed only for a date scalar or a `format:`"},
                     {"version": "v5.5.0", "description": "5.4.0 plus `games:`, games whose payoffs are formulas over the model, with their dominated strategies and equilibria as results (ADR-068); needed only for a game"},
                     {"version": "v5.6.0", "description": "5.5.0 plus `expect:`, what the file and each scenario should give, which forge validate checks (ADR-074); needed only for a model that states its results"},
-                    {"version": "v5.7.0", "description": "5.6.0 plus `decision:`, a choice between named options that forge simulate makes on its draws, with what knowing each uncertain input first would be worth (ADR-083), and an empty cell (null) among text in a column (ADR-059); needed only for a model with a decision or such a cell"}
+                    {"version": "v5.7.0", "description": "5.6.0 plus `decision:`, a choice between named options that forge simulate makes on its draws, with what knowing each uncertain input first would be worth (ADR-083), an empty cell (null) among text in a column (ADR-059), and a column of numbers, text and true/false together, each cell as its kind (ADR-095); needed only for a model with a decision, such a cell or such a column"}
                 ],
                 "note": "These are model format versions (_forge_version), not Forge tool versions"
             })
@@ -228,7 +228,9 @@ const FORMATS: [(&str, &str, &[&str]); 9] = [
             "decision: {maximize: year.profit, options: {...}}: a choice between options",
             "forge simulate gives the best choice and what knowing each input first is worth",
             "A column of text may hold null, an empty cell",
-            "Needed only for a model with a decision, or an empty cell among text",
+            "A column may hold numbers, text and true/false together: ['n/a', 100, 200]",
+            "Needed only for a model with a decision, an empty cell among text, or a column \
+             of more than one kind",
         ],
     ),
 ];
@@ -360,24 +362,25 @@ mod tests {
     }
 
     /// F-HELP-5-7-EMPTY-TEXT-CELL: format 5.7.0 also takes an empty cell
-    /// among text, and the list of formats says so
+    /// among text, and the list of formats says so; and a column of more
+    /// than one kind (ADR-095)
     #[test]
     fn the_list_says_5_7_0_takes_an_empty_cell_among_text() {
         let (result, printed) = capture(|c| schema(c, None, true, None));
         result.unwrap();
-        assert!(
-            printed
-                .out
-                .contains("A column of text may hold null, an empty cell"),
-            "{}",
-            printed.out
-        );
+        for said in [
+            "A column of text may hold null, an empty cell",
+            "A column may hold numbers, text and true/false together",
+        ] {
+            assert!(printed.out.contains(said), "{}", printed.out);
+        }
         let mut cli = <crate::cli::args::Cli as clap::CommandFactory>::command();
         let help = cli
             .find_subcommand_mut("schema")
             .map(|c| c.render_long_help().to_string())
             .unwrap_or_default();
-        assert!(help.contains("and an empty cell"), "{help}");
+        assert!(help.contains("an empty cell"), "{help}");
+        assert!(help.contains("each cell as its kind (ADR-095)"), "{help}");
     }
 
     #[test]
