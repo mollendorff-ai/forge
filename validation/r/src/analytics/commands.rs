@@ -250,13 +250,21 @@ fn variance(spec: &AnalyticsTestSpec, env: &Env, r_params: &Json) -> Result<Vec<
 }
 
 /// The root `forge break-even` printed for `vary`: the number in brackets
-/// after `vary = ` in its text.
+/// after `vary = ` in its text, or, where the root is its two decimals
+/// exactly and has no bracket, the figure itself.
 fn root_printed(text: &str, vary: &str) -> Option<f64> {
-    let line = text
+    let prefix = format!("{vary} = ");
+    let after = text
         .lines()
-        .find(|l| l.trim_start().starts_with(&format!("{vary} = ")))?;
-    let inside = line.split_once('(')?.1.split_once(')')?.0;
-    inside.parse().ok()
+        .find_map(|l| l.trim_start().strip_prefix(&prefix))?;
+    let figure = after
+        .split_once('(')
+        .and_then(|(_, rest)| rest.split_once(')'))
+        .map_or_else(
+            || after.split_whitespace().next().unwrap_or_default(),
+            |(inside, _)| inside,
+        );
+    figure.parse().ok()
 }
 
 /// Where `forge break-even` differs from R: the root it found must be one of
@@ -602,9 +610,16 @@ mod tests {
         assert_eq!(root_printed(text, "price"), Some(5.999_999_690_242_11));
         assert_eq!(root_printed(text, "units"), Some(3.5));
         assert_eq!(root_printed(text, "cost"), None);
-        assert_eq!(root_printed("price = 6.00", "price"), None);
+        // An exact root has no bracket: its two decimals are the root
+        assert_eq!(
+            root_printed("   price = 50.00 \u{2192} profit = 0", "price"),
+            Some(50.0)
+        );
+        assert_eq!(root_printed("price = 6.00", "price"), Some(6.0));
+        assert_eq!(root_printed("price = x", "price"), None);
+        assert_eq!(root_printed("price = ", "price"), None);
         assert_eq!(root_printed("price = 6.00 (x)", "price"), None);
-        assert_eq!(root_printed("price = 6.00 (7.0", "price"), None);
+        assert_eq!(root_printed("price = 6.00 (7.0", "price"), Some(6.0));
     }
 
     #[test]
