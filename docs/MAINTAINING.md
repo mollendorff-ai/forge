@@ -45,6 +45,7 @@ Do these in one pull request, as the release commits before it did (`git log --g
 - `cosign verify-blob --bundle <file>.sigstore --certificate-identity-regexp 'https://github.com/mollendorff-ai/forge/' --certificate-oidc-issuer https://token.actions.githubusercontent.com <file>` accepts an archive or the SBOM, and rejects one that was changed.
 - The `crates.io` page for `mollendorff-forge` shows the version. `docs.rs` builds the crate's documentation from `src/lib.rs`.
 - <https://forge.mollendorff.ai/> shows the release in its help links, which point at the tag.
+- The blog posts of `docs/posts/` are published under <https://forge.mollendorff.ai/blog/> by the same `pages.yml`, which builds them beside Studio (one deployment: a second would replace the first). `posts.yml` starts it with the latest release whenever a post changes on `main`. To publish the posts by hand, run `gh workflow run posts.yml`.
 
 ## When a step fails
 
