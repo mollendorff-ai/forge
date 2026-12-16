@@ -149,7 +149,7 @@ done:
     how: "Accept an eighth argument, read as a logical value; FALSE starts the accrual at first_interest when settlement is after it, as the page says. forge functions and --help name it"
     acceptance: "Unit tests in the ACCRINT module of the four cases above, figures from Microsoft's ACCRINT page and the hand derivation, written first and seen to fail; finedge.py's four HELD cases then agree; a Gnumeric spec of the page's two examples (Gnumeric judges calc_method)"
     model: "Sonnet 5.5, medium: one argument and its tests"
-    built: "2026-12-15. ACCRINT takes calc_method (eighth argument, TRUE or omitted accrues from issue, FALSE from first_interest once settlement is past it); test_accrint_calc_method holds the page's two examples and the hand case 51.3888888889 / 101.3888888889; the four finedge.py cases no longer HELD; validation/gnumeric/tests/functions/financial.yaml has the page's examples."
+    built: "2026-12-15. ACCRINT takes calc_method (eighth argument, read; an error in it is refused). Excel for iOS measured on 2026-12-16 that FALSE gives TRUE's figure two periods past first_interest (150 both ways), so Forge accrues from issue for both, as Excel does in the page's examples (settlement before first_interest). The item's own FALSE hand case (51.3889) was not Excel's rule and is removed. FALSE with settlement just past first_interest, with basis 1, and quarterly still have no Excel figure. test_accrint_calc_method and test_accrint_calc_method_blind hold the page, the measured 150 and 12-case blind cases that follow the page; the Gnumeric spec holds the page's two examples."
 
   - id: F-STUDIO-CALCULATE-WARNINGS
     title: "Forge Studio shows calculate's warnings, as it shows its unit warnings"

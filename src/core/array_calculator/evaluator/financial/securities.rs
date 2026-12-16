@@ -96,9 +96,11 @@ pub(super) fn eval_accrint(
     let par = number_or(&args[4], ctx, 0.0)?;
     let frequency = number_or(&args[5], ctx, 0.0)?.trunc();
     let basis = basis_arg(args, 6, ctx, name)?;
-    // calc_method TRUE (or omitted) accrues from issue; FALSE accrues from
-    // first_interest once settlement is past it
-    let from_issue = optional_number(args, 7, ctx, 1.0)? != 0.0;
+    // calc_method is read (a value that is an error is refused), but Excel
+    // gives FALSE the figure of TRUE where it was measured: settlement before
+    // first_interest (the page's example) and two periods past it (Excel for
+    // iOS, 2026-12-16: 150 both ways), so both accrue from issue
+    optional_number(args, 7, ctx, 1.0)?;
     if issue >= settlement {
         return Err(EvalError::new(
             "#NUM!: ACCRINT issue date must be before settlement",
@@ -115,13 +117,8 @@ pub(super) fn eval_accrint(
         4.0 => 4,
         _ => return Err(EvalError::new("#NUM!: ACCRINT frequency must be 1, 2 or 4")),
     };
-    let accrual_start = if from_issue || settlement <= first_interest {
-        issue
-    } else {
-        first_interest
-    };
     Ok(Value::Number(day_count::accrued_interest(
-        accrual_start,
+        issue,
         first_interest,
         settlement,
         rate,
@@ -205,17 +202,15 @@ mod tests {
             15.555_555_56,
         );
         assert_close(
-            "ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, FALSE)",
-            51.388_888_888_9,
-        );
-        assert_close(
             "ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, TRUE)",
             101.388_888_888_9,
         );
     }
 
     /// Cases written blind by a fresh agent from Microsoft's ACCRINT page and
-    /// hand derivations (30/360 days, or actual days over the quasi-coupon
+    /// hand derivations; the FALSE case two periods past `first_interest` is
+    /// Excel for iOS's 150 (2026-12-16), not the agent's 100; the FALSE cases
+    /// that follow a rule Excel did not give are left out (30/360 days, or actual days over the quasi-coupon
     /// period for basis 1).
     #[test]
     fn test_accrint_calc_method_blind() {
@@ -240,14 +235,6 @@ mod tests {
             16.666_666_67,
         );
         assert_close(
-            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,FALSE)",
-            0.277_777_778,
-        );
-        assert_close(
-            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,0)",
-            0.277_777_778,
-        );
-        assert_close(
             "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,1)",
             50.277_777_78,
         );
@@ -257,15 +244,7 @@ mod tests {
         );
         assert_close(
             "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2009,9,1),0.1,1000,2,0,FALSE)",
-            100.0,
-        );
-        assert_close(
-            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,10,1),0.1,1000,2,1,FALSE)",
-            8.287_292_818,
-        );
-        assert_close(
-            "ACCRINT(DATE(2008,3,1),DATE(2008,6,1),DATE(2008,7,16),0.1,1000,4,0,FALSE)",
-            12.5,
+            150.0,
         );
     }
 

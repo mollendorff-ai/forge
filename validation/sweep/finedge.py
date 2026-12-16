@@ -459,8 +459,6 @@ CASES = [
      accrint_(D(2023, 1, 15), D(2023, 4, 15), D(2023, 11, 20), 0.06, 500, 4, b), None, f"quarterly, four periods, basis {b}")
     for b in range(5)
 ] + [
-    ("accrint_false_after_first", "=ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, FALSE)",
-     accrint_(D(2008, 3, 15), D(2008, 9, 15), D(2009, 3, 20), 0.1, 1000, 2, 0, from_issue=False), None, "calc_method FALSE: from first_interest, a period and 5 days of 180: 51.3889"),
     ("accrint_true_after_first", "=ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, TRUE)",
      accrint_(D(2008, 3, 15), D(2008, 9, 15), D(2009, 3, 20), 0.1, 1000, 2, 0), None, "calc_method TRUE: from issue, two periods and 5 days of 180: 101.3889"),
     ("accrint_default_after_first", "=ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0)",
