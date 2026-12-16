@@ -42,6 +42,22 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         return Err(EvalError::new("XLOOKUP return_array must be an array"));
     };
 
+    // Across a row it returns a column of the return array and down a column
+    // a row, so a row and a column do not pair up, as in Excel and LibreOffice
+    let (lookup_row, return_row) = (
+        lookup_values.rows() == 1 && lookup_values.len() > 1,
+        return_values.rows() == 1 && return_values.len() > 1,
+    );
+    let (lookup_column, return_column) = (
+        lookup_values.columns() == 1 && lookup_values.len() > 1,
+        return_values.columns() == 1 && return_values.len() > 1,
+    );
+    if (lookup_row && return_column) || (lookup_column && return_row) {
+        return Err(EvalError::new(
+            "#VALUE!: XLOOKUP: a row and a column do not pair up, return_array must be laid out as lookup_array",
+        ));
+    }
+
     if lookup_values.len() != return_values.len() {
         return Err(EvalError::new(format!(
             "XLOOKUP: lookup_array ({}) and return_array ({}) must have same length",
@@ -813,5 +829,29 @@ mod tests {
             "XLOOKUP: lookup_array (2) and return_array (1) must have same length",
         );
         fails_with("XLOOKUP(1, {1}, {1}, 0, 5)", "XLOOKUP");
+    }
+
+    /// A lookup across a row returns a column of the return array, so the two
+    /// must agree in direction, else #VALUE!: Excel's XLOOKUP page (the
+    /// `return_array` must be compatible with the `lookup_array`), and
+    /// `LibreOffice` 26.2, which gives #VALUE! for both mixed pairs
+    /// (E-XLOOKUP-ROW-AGAINST-COLUMN)
+    #[test]
+    fn a_row_against_a_column_is_a_value_error() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        h::fails_in(
+            "XLOOKUP(4, {1,2,4,7,9}, {4;1;9;2;7}, -1, 0, 1)",
+            &ctx,
+            "#VALUE!",
+        );
+        h::fails_in(
+            "XLOOKUP(4, {1;2;4;7;9}, {4,1,9,2,7}, -1, 0, 1)",
+            &ctx,
+            "#VALUE!",
+        );
+        // Both rows, both columns, and one item either way still look up
+        h::is_exactly("XLOOKUP(4, {1,2,4,7,9}, {4,1,9,2,7})", 9.0);
+        h::is_exactly("XLOOKUP(4, {1;2;4;7;9}, {4;1;9;2;7})", 9.0);
     }
 }

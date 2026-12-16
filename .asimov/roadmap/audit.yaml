@@ -43,6 +43,12 @@ backlog:
     how: "Give each standing sweep excelin.py's --fail: exit 1 on a difference that known.py (or the script's own held list) does not name with its item, and print the case with its replay. Measure each one's time on a built Forge with the engines it needs (LibreOffice 26.2, Gnumeric, R, QuantLib), and write it in validation/sweep/README.md, so the release lane can choose which run on a pull request and which on Monday's schedule"
     acceptance: "Each sweep the README lists as standing takes --fail, passes on main, and fails when a held rule is taken out of known.py; its time in the README; R-SWEEPS-IN-VALIDATION filed with those times"
     model: "Sonnet 5.5, medium: the same flag in many scripts, and a run of each"
+  - id: "AU-EXCEL-ASKED-ROWS-FIXED"
+    title: "excel_asked.py rows 56, 57 and 79: Forge's column is now Excel's"
+    why: "Found 2026-12-16 by the engine lane's lookup child: E-XMATCH-CLOSEST-ORDER-OF-TYPES and E-XLOOKUP-ROW-AGAINST-COLUMN are built, so XMATCH(10,{1,\"z\",TRUE},1) and XMATCH(FALSE,{1,\"a\",TRUE},-1) give 2, and XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7}) is #VALUE!, as Excel's column says; the Forge column of validation/sweep/excel_asked.py still reads #N/A, #N/A and 9"
+    how: "Run the script and set the three rows' Forge figures; the held-by item names no longer apply"
+    acceptance: "Rows 56, 57 and 79 agree when the script is run"
+    model: "Sonnet 5.5, low: three figures"
 
 done:
   - id: "AU-ORACLE-COVERAGE"

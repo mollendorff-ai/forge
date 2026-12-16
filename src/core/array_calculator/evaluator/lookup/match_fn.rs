@@ -118,15 +118,25 @@ enum Kind<'v> {
 }
 
 impl Kind<'_> {
-    /// How two values of one kind compare: numbers as numbers, logicals with
-    /// FALSE below TRUE, texts ignoring case (an empty text below every other);
-    /// any other pair is not comparable
+    /// How two values compare in a closest match, by Excel's order of types:
+    /// numbers, then texts (ignoring case, an empty text below every other),
+    /// then FALSE, then TRUE; a value of no kind (a blank) is not comparable
     fn compare(&self, other: &Self) -> Option<Ordering> {
         match (self, other) {
             (Self::Number(a), Self::Number(b)) => a.partial_cmp(b),
             (Self::Boolean(a), Self::Boolean(b)) => Some(a.cmp(b)),
             (Self::Text(a), Self::Text(b)) => Some(a.to_lowercase().cmp(&b.to_lowercase())),
-            _ => None,
+            (Self::Other, _) | (_, Self::Other) => None,
+            _ => Some(self.rank().cmp(&other.rank())),
+        }
+    }
+
+    /// The place of a kind in Excel's order of types
+    const fn rank(&self) -> u8 {
+        match self {
+            Self::Number(_) | Self::Other => 0,
+            Self::Text(_) => 1,
+            Self::Boolean(_) => 2,
         }
     }
 }
@@ -247,10 +257,10 @@ pub(super) fn xmatch_index(
         };
         let wanted = Kind::of(single);
         if !matches!(wanted, Kind::Other) {
-            // The closest value of the lookup value's kind on the chosen
-            // side (numbers, a date as its day number, as MATCH takes them;
-            // logicals, FALSE below TRUE; or texts, ignoring case; never one
-            // for another); the first met wins a tie
+            // The closest value on the chosen side, in Excel's order of
+            // types (numbers, a date as its day number, as MATCH takes them;
+            // then texts, ignoring case; then FALSE, then TRUE); the first
+            // met wins a tie
             let side = if match_mode == -1 {
                 Ordering::Less
             } else {
@@ -1045,8 +1055,12 @@ mod tests {
     fn blind_cases_awaiting_excel() {
         use crate::core::array_calculator::evaluator::tests as h;
         let ctx = EvalContext::new();
-        h::fails_in("XMATCH(10, {1, \"z\", TRUE}, 1)", &ctx, "#N/A");
-        h::fails_in("XMATCH(FALSE, {1, \"a\", TRUE}, -1)", &ctx, "#N/A");
+        // Excel for iPhone, 2026-12-13 (excel_asked.py rows 56 and 57): a
+        // closest match takes every item in Excel's order of types
+        h::is_exactly("XMATCH(10, {1, \"z\", TRUE}, 1)", 2.0);
+        h::is_exactly("XMATCH(FALSE, {1, \"a\", TRUE}, -1)", 2.0);
+        h::is_exactly("XLOOKUP(10, {1, \"z\", TRUE}, {7, 8, 9}, 0, 1)", 8.0);
+        h::is_exactly("XLOOKUP(FALSE, {1, \"a\", TRUE}, {7, 8, 9}, 0, -1)", 8.0);
         let blanks = h::table(&[(
             "v",
             vec![

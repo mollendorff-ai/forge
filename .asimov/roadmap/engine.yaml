@@ -454,13 +454,6 @@ backlog:
     how: "Ask the maintainer's Excel in validation/sweep/excel_asked.py: =MODE(TRUE,TRUE,2), =XNPV(0.1,{-1000,TRUE},{45000,45182}) and =XNPV(0.1,{-1000,600},{45000,TRUE}); then follow the measurement"
     acceptance: "A test of each with the measured figure"
     model: "Sonnet 5.5, low, once Excel has answered"
-  - id: E-OFFSET-OF-A-BOUND-ROW
-    title: "OFFSET, ROWS and COLUMNS of a LET name bound to a row read it as a row"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-13 by the code review of E-ARRAY-FUNCTIONS-ON-A-ROW. A name that LET or LAMBDA binds to an array is taken as a place of one column (src/core/array_calculator/evaluator/lookup/offset.rs, refer and moved: Place::column(Within::List(..))), so its rows and columns are lost where a place is read: LET(x, {1,2,3}, ROWS(OFFSET(x, 0, 0))) gives 3 (forge calculate, 2026-12-13), where Excel's is 1 (by hand: OFFSET of a reference by 0 rows and 0 columns is the same 1-by-3 reference, Excel's OFFSET page)"
-    how: "Give Place a list that keeps the Grid's columns (Within::List of a Grid), so height and width are the array's; or refuse OFFSET of a bound array that is not one column, with a message"
-    acceptance: "A test in offset.rs written first and seen to fail: LET(x, {1,2,3}, ROWS(OFFSET(x, 0, 0))) 1 and COLUMNS of it 3 (by hand, as above)"
-    model: "Sonnet 5.5, medium: a place that keeps a shape"
   - id: E-EACH-ITEM-REPEATS-A-ROW
     title: "A function of one value given a table and a row repeats the row down the table, as operators do"
     kind: "A refusal of an input that is valid"
@@ -501,22 +494,6 @@ backlog:
     how: "Accept an XIRR answer only where the sum is 0 within the tolerance, never on an overflow; with no root, #NUM!. Whether a date of 0 (an empty cell) is refused first, as XNPV refuses it, is for ADR-054's table"
     acceptance: "A test written first and seen to fail: the case above is #NUM!, its figure from the derivation in this item; excelin.py's case held by xirr-date-of-zero agrees, and the rule is removed"
     model: "Opus 5.5, medium: a root finder's stop, a wrong answer"
-
-  - id: E-XMATCH-CLOSEST-ORDER-OF-TYPES
-    title: "XMATCH and XLOOKUP's next smaller and next larger follow Excel's whole order of types"
-    kind: "A wrong answer given in silence"
-    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (one-cell array formulas, from a screenshot; validation/sweep/excel_asked.py rows 56 to 61), the question E-XMATCH-LOGICAL-AS-NUMBER's blind agent left open. XMATCH(10,{1,\"z\",TRUE},1) is 2 in Excel and #N/A in Forge (10.0.0-rc.50 and main); XMATCH(FALSE,{1,\"a\",TRUE},-1) is 2 in Excel and #N/A in Forge. A closest match takes every item in Excel's order of types (numbers, then text, then FALSE, then TRUE): the next larger than 10 is \"z\", and the next smaller than FALSE is \"a\". Forge considers only the items of the lookup value's kind. Agreeing: an empty cell is skipped (XMATCH(0.5, a range of 1, blank, 3, blank, -1) #N/A, row 58), and XMATCH(2,{3,3},1,-1) is 2 (row 61). The test blind_cases_awaiting_excel in src/core/array_calculator/evaluator/lookup/match_fn.rs asserts #N/A for the first two, as its agent wrote them before the answer"
-    how: "In the closest match of XMATCH and XLOOKUP (match_mode -1 and 1), compare across kinds by Excel's order of types (the order its comparison operators use: =\"a\">1 and TRUE>\"z\" are TRUE; E-LOGICAL-ABOVE-NUMBERS); an exact match still matches its own kind only; change the two cases of blind_cases_awaiting_excel to 2, with the answer's source"
-    acceptance: "The two cases give 2 (Excel, excel_asked.py rows 56 and 57), seen to fail first; XLOOKUP over the same arrays returns the same items; excel_asked.py rows 56 and 57 agree"
-    model: "Sonnet 5.5, medium: one comparison in the closest match, and its tests"
-
-  - id: E-XLOOKUP-ROW-AGAINST-COLUMN
-    title: "XLOOKUP of a row against a column's values is #VALUE!, as in Excel"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py), on main after the array-shape fix (20261213_engine_array_shape.md), which made ROWS, COLUMNS and SUMPRODUCT tell a row from a column. With e.s [1, 2, 4, 7, 9] and e.v [4, 1, 9, 2, 7], table columns: XLOOKUP(4,{1,2,4,7,9},e.v,-1,0,1) and XLOOKUP(4,e.s,{4,1,9,2,7},-1,0,1) give 9, pairing the third item of a row with the third of a column. A lookup across a row returns a column of return_array, and the lookup and return arrays must agree in that direction (Excel's XLOOKUP page: return_array must be compatible with lookup_array, otherwise #VALUE!); LibreOffice 26.2 gives #VALUE! for both. excel_asked.py row 79 asks the maintainer's Excel"
-    how: "In XLOOKUP, a row lookup_array takes a return_array with as many columns, a column one with as many rows; any other pair is #VALUE!"
-    acceptance: "Tests written first and seen to fail: both cases #VALUE!; XLOOKUP(4,{1,2,4,7,9},{4,1,9,2,7}) 9 still; excelin.py's cases held by row-and-column-shape agree"
-    model: "Sonnet 5.5, low: a check of two shapes"
 
   - id: E-TEXT-LITERAL-FORMAT
     title: "TEXT takes any text as a format and prints its literal; TRUE as a format is #VALUE!"
@@ -603,6 +580,30 @@ backlog:
     model: "Sonnet 5.5, low"
 
 done:
+  - id: E-OFFSET-OF-A-BOUND-ROW
+    title: "OFFSET, ROWS and COLUMNS of a LET name bound to a row read it as a row"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-13 by the code review of E-ARRAY-FUNCTIONS-ON-A-ROW. A name that LET or LAMBDA binds to an array is taken as a place of one column (src/core/array_calculator/evaluator/lookup/offset.rs, refer and moved: Place::column(Within::List(..))), so its rows and columns are lost where a place is read: LET(x, {1,2,3}, ROWS(OFFSET(x, 0, 0))) gives 3 (forge calculate, 2026-12-13), where Excel's is 1 (by hand: OFFSET of a reference by 0 rows and 0 columns is the same 1-by-3 reference, Excel's OFFSET page)"
+    how: "Give Place a list that keeps the Grid's columns (Within::List of a Grid), so height and width are the array's; or refuse OFFSET of a bound array that is not one column, with a message"
+    acceptance: "A test in offset.rs written first and seen to fail: LET(x, {1,2,3}, ROWS(OFFSET(x, 0, 0))) 1 and COLUMNS of it 3 (by hand, as above)"
+    model: "Sonnet 5.5, medium: a place that keeps a shape"
+    built: "2026-12-16: a place of a LET or LAMBDA name that is no column of a table keeps the array's rows and columns (offset.rs, Place::list), so ROWS and COLUMNS of OFFSET(x, 0, 0) read them, and OFFSET of it moves only down and keeps the whole width (a block of more than one column is still refused as ADR-064 says). An array constant or a function's result given to OFFSET is read as a column, as before. Held by a_bound_row_keeps_its_columns (offset.rs: LET(x, {1,2,3}, ROWS(OFFSET(x, 0, 0))) 1 and COLUMNS 3, by hand from Excel's OFFSET page; seen failing first, 3 and 1)"
+  - id: E-XMATCH-CLOSEST-ORDER-OF-TYPES
+    title: "XMATCH and XLOOKUP's next smaller and next larger follow Excel's whole order of types"
+    kind: "A wrong answer given in silence"
+    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (one-cell array formulas, from a screenshot; validation/sweep/excel_asked.py rows 56 to 61), the question E-XMATCH-LOGICAL-AS-NUMBER's blind agent left open. XMATCH(10,{1,\"z\",TRUE},1) is 2 in Excel and #N/A in Forge (10.0.0-rc.50 and main); XMATCH(FALSE,{1,\"a\",TRUE},-1) is 2 in Excel and #N/A in Forge. A closest match takes every item in Excel's order of types (numbers, then text, then FALSE, then TRUE): the next larger than 10 is \"z\", and the next smaller than FALSE is \"a\". Forge considers only the items of the lookup value's kind. Agreeing: an empty cell is skipped (XMATCH(0.5, a range of 1, blank, 3, blank, -1) #N/A, row 58), and XMATCH(2,{3,3},1,-1) is 2 (row 61). The test blind_cases_awaiting_excel in src/core/array_calculator/evaluator/lookup/match_fn.rs asserts #N/A for the first two, as its agent wrote them before the answer"
+    how: "In the closest match of XMATCH and XLOOKUP (match_mode -1 and 1), compare across kinds by Excel's order of types (the order its comparison operators use: =\"a\">1 and TRUE>\"z\" are TRUE; E-LOGICAL-ABOVE-NUMBERS); an exact match still matches its own kind only; change the two cases of blind_cases_awaiting_excel to 2, with the answer's source"
+    acceptance: "The two cases give 2 (Excel, excel_asked.py rows 56 and 57), seen to fail first; XLOOKUP over the same arrays returns the same items; excel_asked.py rows 56 and 57 agree"
+    model: "Sonnet 5.5, medium: one comparison in the closest match, and its tests"
+    built: "2026-12-16: the closest match of XMATCH and XLOOKUP compares across kinds by Excel's order of types, numbers then texts then FALSE then TRUE (match_fn.rs, Kind::compare and rank); an exact match still matches its own kind; a blank is skipped. blind_cases_awaiting_excel now holds Excel's 2 for both cases (excel_asked.py rows 56 and 57, answered 2026-12-13) and XLOOKUP's same two (8 from the return array), seen failing first. The Forge column of excel_asked.py rows 56 and 57 still reads #N/A: the audit lane's file, filed in its backlog"
+  - id: E-XLOOKUP-ROW-AGAINST-COLUMN
+    title: "XLOOKUP of a row against a column's values is #VALUE!, as in Excel"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py), on main after the array-shape fix (20261213_engine_array_shape.md), which made ROWS, COLUMNS and SUMPRODUCT tell a row from a column. With e.s [1, 2, 4, 7, 9] and e.v [4, 1, 9, 2, 7], table columns: XLOOKUP(4,{1,2,4,7,9},e.v,-1,0,1) and XLOOKUP(4,e.s,{4,1,9,2,7},-1,0,1) give 9, pairing the third item of a row with the third of a column. A lookup across a row returns a column of return_array, and the lookup and return arrays must agree in that direction (Excel's XLOOKUP page: return_array must be compatible with lookup_array, otherwise #VALUE!); LibreOffice 26.2 gives #VALUE! for both. excel_asked.py row 79 asks the maintainer's Excel"
+    how: "In XLOOKUP, a row lookup_array takes a return_array with as many columns, a column one with as many rows; any other pair is #VALUE!"
+    acceptance: "Tests written first and seen to fail: both cases #VALUE!; XLOOKUP(4,{1,2,4,7,9},{4,1,9,2,7}) 9 still; excelin.py's cases held by row-and-column-shape agree"
+    model: "Sonnet 5.5, low: a check of two shapes"
+    built: "2026-12-16: XLOOKUP of a row lookup_array with a column return_array, or the reverse, is #VALUE! (xlookup.rs), as Excel's XLOOKUP page says and LibreOffice 26.2 gives; the same direction, and one item either way, still look up. Held by a_row_against_a_column_is_a_value_error (both cases of the item, and XLOOKUP(4,{1,2,4,7,9},{4,1,9,2,7}) 9), seen failing first. excel_asked.py row 79's Forge column is the audit lane's to update"
   - id: E-ERROR-IN-AN-ITEM
     title: "An error in one item of an array stays in its item, as in Excel, and does not fail the whole formula"
     kind: "A refusal of a valid input"
