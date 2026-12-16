@@ -602,6 +602,10 @@ mod tests {
             ("decision_tree_validator.R", "Spec has no 'tree'"),
             ("real_options_validator.R", "Spec needs S and K"),
             ("bayesian_validator.R", "Spec has no 'network'"),
+            (
+                "commands_validator.R",
+                "Unknown command '': scenarios, variance or break_even",
+            ),
         ];
         for (validator, message) in cases {
             let result = run(&spec(validator, "{seed: 1}"), &env);
