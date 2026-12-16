@@ -60,7 +60,7 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 
     if lookup_values.len() != return_values.len() {
         return Err(EvalError::new(format!(
-            "XLOOKUP: lookup_array ({}) and return_array ({}) must have same length",
+            "#VALUE!: XLOOKUP: lookup_array ({}) and return_array ({}) must have same length",
             lookup_values.len(),
             return_values.len()
         )));
@@ -853,5 +853,25 @@ mod tests {
         // Both rows, both columns, and one item either way still look up
         h::is_exactly("XLOOKUP(4, {1,2,4,7,9}, {4,1,9,2,7})", 9.0);
         h::is_exactly("XLOOKUP(4, {1;2;4;7;9}, {4;1;9;2;7})", 9.0);
+    }
+
+    /// Blind cases (ADR-090) of the shapes of XLOOKUP's arrays, by a fresh
+    /// agent from Excel's XLOOKUP page and the item
+    #[test]
+    fn blind_cases_of_the_shapes() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        for formula in [
+            "XLOOKUP(4,{1;2;4;7;9},{4,1,9,2,7})",
+            "XLOOKUP(4,{1,2,4},{4,1})",
+            "XLOOKUP(4,{1,2,4},{4,1,9,2})",
+            "XLOOKUP(99,{1,2,4},{1;2;4},\"none\")",
+            "XLOOKUP(5,{1,2,4,7,9},{4;1;9;2;7},0,-1)",
+        ] {
+            h::fails_in(formula, &ctx, "#VALUE!");
+        }
+        h::is_exactly("XLOOKUP(4,{1;2;4;7;9},{4;1;9;2;7})", 9.0);
+        h::is_exactly("XLOOKUP(5,{1,2,4,7,9},{4,1,9,2,7},0,1)", 2.0);
+        h::is_exactly("XLOOKUP(1,{1},{5})", 5.0);
     }
 }

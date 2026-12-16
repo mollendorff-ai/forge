@@ -1167,4 +1167,53 @@ mod tests {
             h::fails_in(formula, &ctx, "#CALC!");
         }
     }
+
+    /// Blind cases (ADR-090) of the closest match across types, by a fresh
+    /// agent from Excel's order of types alone; each figure is its hand
+    /// derivation or the maintainer's Excel (`excel_asked.py` rows 56, 57)
+    #[test]
+    fn blind_cases_of_the_closest_match_across_types() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        for (formula, position) in [
+            ("XMATCH(10,{1,\"z\",TRUE},-1)", 1.0),
+            ("XMATCH(10,{TRUE,\"z\",1},1)", 2.0),
+            ("XMATCH(0,{\"a\",FALSE,TRUE},1)", 1.0),
+            ("XMATCH(\"m\",{1,5,\"a\",\"z\",TRUE},-1)", 3.0),
+            ("XMATCH(\"m\",{1,5,\"a\",\"z\",TRUE},1)", 4.0),
+            ("XMATCH(\"M\",{\"a\",\"m\",\"z\"},-1)", 2.0),
+            ("XMATCH(\"B\",{\"a\",\"c\"},1)", 2.0),
+            ("XMATCH(\"b\",{\"A\",\"C\"},-1)", 1.0),
+            ("XMATCH(FALSE,{0,\"FALSE\",TRUE},-1)", 2.0),
+            ("XMATCH(FALSE,{0,\"FALSE\",TRUE},1)", 3.0),
+            ("XMATCH(TRUE,{1,\"TRUE\",FALSE},-1)", 3.0),
+            ("XMATCH(1,{TRUE,\"1\",0},-1)", 3.0),
+            ("XMATCH(1,{TRUE,\"1\",0},1)", 2.0),
+            ("XMATCH(-5,{-10,-3,0},-1)", 1.0),
+            ("XMATCH(-5,{-10,-3,0},1)", 2.0),
+            ("XMATCH(5,{5},1)", 1.0),
+            ("XMATCH(4,{3,7,3},-1)", 1.0),
+            ("XMATCH(4,{3,7,3},-1,-1)", 3.0),
+            ("XMATCH(9.99999999999999E+307,{1,\"a\"},1)", 2.0),
+            ("XLOOKUP(10,{1,\"z\",TRUE},{5,6,7},0,1)", 6.0),
+            ("XLOOKUP(10,{1,\"z\",TRUE},{5,6,7},0,-1)", 5.0),
+            ("XLOOKUP(FALSE,{1,\"x\",TRUE},{10,20,30},0,-1)", 20.0),
+        ] {
+            h::is_exactly(formula, position);
+        }
+        for formula in [
+            "XMATCH(0,{\"a\",FALSE,TRUE},-1)",
+            "XMATCH(TRUE,{1,\"TRUE\",FALSE},1)",
+            "XMATCH(1,{TRUE,\"1\",0},0)",
+            "XMATCH(6,{5},1)",
+        ] {
+            h::fails_in(formula, &ctx, "#N/A");
+        }
+        let blanks = h::table(&[(
+            "v",
+            vec![Value::Number(1.0), Value::Null, Value::Number(5.0)],
+        )]);
+        h::is_exactly_in("XMATCH(2, t.v, 1)", &blanks, 3.0);
+        h::fails_in("XMATCH(0, t.v, -1)", &blanks, "#N/A");
+    }
 }

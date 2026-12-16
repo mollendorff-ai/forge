@@ -1054,4 +1054,19 @@ mod tests {
         h::is_exactly("LET(x, {1;2;3}, COLUMNS(OFFSET(x, 0, 0)))", 1.0);
         h::is_exactly("LET(x, {1;2;3}, OFFSET(x, 1, 0, 1, 1))", 2.0);
     }
+
+    /// Blind cases (ADR-090) of the shape of a bound array's OFFSET; its 3-by-2 array is SEQUENCE(3,2), as Forge has no 2-D constants (ADR-064)
+    #[test]
+    fn blind_cases_of_a_bound_array() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, figure) in [
+            ("LET(x,SEQUENCE(3,2),ROWS(OFFSET(x,0,0)))", 3.0),
+            ("LET(x,SEQUENCE(3,2),COLUMNS(OFFSET(x,0,0)))", 2.0),
+            ("LET(x,{1,2,3},ROWS(x))", 1.0),
+            ("LET(x,{1;2;3},COLUMNS(x))", 1.0),
+            ("LET(x,5,ROWS(OFFSET(x,0,0)))", 1.0),
+        ] {
+            h::is_exactly(formula, figure);
+        }
+    }
 }
