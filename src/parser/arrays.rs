@@ -87,12 +87,11 @@ pub fn parse_array_value(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnVal
             let mut bools = Vec::new();
             for (i, val) in seq.iter().enumerate() {
                 match val {
-                    Value::Bool(b) => bools.push(*b),
-                    // An empty cell among logical values: a column of more
-                    // than one kind, each cell as its kind (5.7.0,
+                    Value::Bool(b) => bools.push(Some(*b)),
+                    // An empty cell among logical values (5.7.0,
                     // E-IMPORTED-BLANK-BOOLEAN-CELL); the schema check
                     // refuses it in an earlier format
-                    Value::Null => return Ok(super::mixed_column::parse(seq)),
+                    Value::Null => bools.push(None),
                     _ => {
                         return Err(ForgeError::Parse(format!(
                             "Column '{}' row {}: Expected Boolean, found {}",
@@ -103,7 +102,13 @@ pub fn parse_array_value(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnVal
                     },
                 }
             }
-            Ok(ColumnValue::Boolean(bools))
+            // With an empty cell, a column of more than one kind, each cell
+            // as its kind
+            Ok(bools
+                .iter()
+                .copied()
+                .collect::<Option<Vec<bool>>>()
+                .map_or_else(|| super::mixed_column::parse(seq), ColumnValue::Boolean))
         },
     }
 }
@@ -271,6 +276,11 @@ mod tests {
     /// refused
     #[test]
     fn an_empty_cell_among_logical_values_is_a_mixed_column() {
+        // Found by the review: a list after the empty cell is still refused
+        assert_eq!(
+            refused("[true, null, [1]]"),
+            "Parse error: Column 'c' row 2: Expected Boolean, found Array"
+        );
         assert_eq!(
             column("[true, null, false]").unwrap(),
             ColumnValue::Mixed(vec![
