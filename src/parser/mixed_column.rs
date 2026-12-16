@@ -228,7 +228,7 @@ mod tests {
 
         #[test]
         fn each_case_gives_excels_figure() {
-            let cases: [(&str, &str, &str, f64); 63] = [
+            let cases: [(&str, &str, &str, f64); 64] = [
                 // SUM, COUNT, COUNTA, AVERAGE (300 / 2), MAX and MIN pages
                 ("A1", A, "=SUM(d.v)", 300.0),
                 ("A2", A, "=COUNT(d.v)", 2.0),
@@ -290,10 +290,13 @@ mod tests {
                 ("F2", F, "=AVERAGE(z.v)", 0.0),
                 ("F3", F, "=COUNTIF(z.v,\">50\")", 0.0),
                 ("F4", F, "=COUNTIF(z.v,0)", 2.0),
-                // By hand: 1e300 + 1e300; 10^15 + 1 is below 2^53, exact
+                // By hand: 1e300 + 1e300. G3 and G4 are the maintainer's
+                // Excel (iOS, 2026-12-16): SUM(10^15, 1) at 0 decimals shows
+                // 1000000000000000, and minus the first is 1
                 ("G1", G, "=SUM(g.v)", 2e300),
                 ("G2", G, "=MAX(g.v)", 1e300),
-                ("G3", G2, "=SUM(g.v)", 1_000_000_000_000_001.0),
+                ("G3", G2, "=SUM(g.v)", 1_000_000_000_000_000.0),
+                ("G4", G2, "=SUM(g.v)-INDEX(g.v,2)", 1.0),
                 ("H1a", H, "=SUM(h.v)", 0.0),
                 ("H1b", H, "=COUNT(h.v)", 0.0),
                 ("H1c", H, "=COUNTA(h.v)", 2.0),
@@ -302,54 +305,21 @@ mod tests {
                 ("I2", I, "=COUNTBLANK(n.v)", 1.0),
                 ("I3", I, "=SUM(n.v)", 4.0),
                 ("I4", I, "=AVERAGE(n.v)", 2.0),
-                // A date's text (unsure for J2 and J3, the agent said: an
-                // Excel date would be a number)
-                ("J1", J, "=ISTEXT(INDEX(j.v,1))", 1.0),
-                ("J2", J, "=COUNT(j.v)", 1.0),
-                ("J3", J, "=SUM(j.v)", 10.0),
+                // A date typed as 2026-01-15 is a number in Excel (the
+                // maintainer's Excel, iOS, 2026-12-16: ISTEXT FALSE, COUNT 2,
+                // SUM 46047), as ADR-095 decision 4 has it
+                ("J1", J, "=ISTEXT(INDEX(j.v,1))", 0.0),
+                ("J2", J, "=COUNT(j.v)", 2.0),
+                ("J3", J, "=SUM(j.v)", 46047.0),
             ];
             let wrong: Vec<String> = cases
                 .iter()
                 .filter_map(|(id, table, formula, expected)| {
-                    mismatch(id, s(table, formula), *expected, HELD.contains(id))
+                    let got = s(table, formula);
+                    (got != Some(*expected)).then(|| format!("{id}: {got:?}, Excel {expected}"))
                 })
                 .collect();
             assert_eq!(wrong, Vec::<String>::new());
-        }
-
-        /// The cases Forge does not answer as written, kept as written and
-        /// checked to differ still, so the change that answers one must take
-        /// it out of this list. Each is a question for the maintainer's Excel.
-        const HELD: &[&str] = &[
-            // Forge keeps a result to 15 significant digits, as Excel shows
-            // it (1E+15; SUM(...) - 1E15 is 1 in both): 1000000000000000.
-            // Not this change's: a column of numbers gives the same
-            "G3",
-            // ADR-095 decision 4 reads the text 2026-01-15 as a date, as a
-            // date typed in a cell is in Excel: ISTEXT FALSE, COUNT 2 and
-            // SUM 46047 (46037 + 10); the agent took it for text (unsure)
-            "J1", "J2", "J3",
-        ];
-
-        /// A case whose figure is not Excel's, or a held one that now is,
-        /// said with its id
-        fn mismatch(id: &str, got: Option<f64>, expected: f64, held: bool) -> Option<String> {
-            ((got != Some(expected)) != held)
-                .then(|| format!("{id}: {got:?}, Excel {expected}, held {held}"))
-        }
-
-        #[test]
-        fn a_case_that_differs_is_named() {
-            assert_eq!(mismatch("c0", Some(1.0), 1.0, false), None);
-            assert_eq!(mismatch("c0", Some(2.0), 3.0, true), None);
-            assert_eq!(
-                mismatch("c0", Some(2.0), 3.0, false).as_deref(),
-                Some("c0: Some(2.0), Excel 3, held false")
-            );
-            assert_eq!(
-                mismatch("c0", Some(3.0), 3.0, true).as_deref(),
-                Some("c0: Some(3.0), Excel 3, held true")
-            );
         }
 
         /// R1 to R3: the same models in 5.6.0 are refused, naming 5.7.0
