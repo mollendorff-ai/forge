@@ -128,7 +128,7 @@ mod tests {
 
             #[test]
             fn test_function_count() {
-                assert_eq!(count_all(), 207, "Registry should have 207 functions");
+                assert_eq!(count_all(), 208, "Registry should have 208 functions");
             }
 
             #[test]
@@ -147,13 +147,13 @@ mod tests {
                 let array_only = count_array_only();
                 assert_eq!(
                     scalar + array_only,
-                    207,
+                    208,
                     "Scalar + array-only should equal total"
                 );
                 // 24 array-only functions:
                 // Array (5): UNIQUE, FILTER, SORT, SEQUENCE, RANDARRAY
                 // Conditional (6): SUMIF, SUMIFS, COUNTIF, COUNTIFS, AVERAGEIF, AVERAGEIFS
-                // Aggregation (5): MAXIFS, MINIFS, RANK.EQ, LARGE, SMALL
+                // Aggregation (6): MAXIFS, MINIFS, RANK, RANK.EQ, LARGE, SMALL
                 // Statistical (3): PERCENTILE, QUARTILE, CORREL
                 // Lookup (5): INDEX, MATCH, VLOOKUP, HLOOKUP, XLOOKUP, OFFSET, INDIRECT
                 assert!(
@@ -244,6 +244,48 @@ mod tests {
                 })
                 .collect();
             assert_eq!(unknown, Vec::<&str>::new(), "listed but not callable");
+        }
+
+        /// F-FILTER-SORT-UNIQUE-ARGUMENTS: a function called with every
+        /// argument its syntax lists (each 1, the `...` of a list left out) is
+        /// never refused for their number. `FILTER(array, include, if_empty)`
+        /// and `SORT(array, sort_index, order)` were, and so were
+        /// COUNTUNIQUE(value1, value2, ...), which takes one array, and
+        /// SCENARIO(name), which takes the scenario and the variable.
+        #[test]
+        fn every_function_takes_the_arguments_it_lists() {
+            let refused: Vec<String> = all_functions()
+                .filter_map(|f| {
+                    let listed = f
+                        .syntax
+                        .split_once('(')
+                        .map_or("", |(_, rest)| rest.trim_end_matches(')'));
+                    let arguments: Vec<&str> = listed
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|a| !a.is_empty() && *a != "...")
+                        .map(|_| "1")
+                        .collect();
+                    let call = format!("{}({})", f.name, arguments.join(", "));
+                    let text =
+                        format!("_forge_version: \"5.2.0\"\nx:\n  a: {{formula: \"={call}\"}}\n");
+                    let model = crate::parser::parse_model_text(
+                        "listed.yaml",
+                        &text,
+                        &std::collections::HashMap::new(),
+                    )
+                    .ok()?;
+                    let error = crate::core::ArrayCalculator::new(model)
+                        .calculate_all()
+                        .err()?
+                        .to_string();
+                    (error.contains(&format!("{} requires", f.name)) && error.contains(" argument"))
+                        .then(|| format!("{}: {error}", f.syntax))
+                })
+                .collect();
+            assert_eq!(refused, Vec::<String>::new());
+            let rank = crate::functions::registry::find_function("RANK").unwrap();
+            assert_eq!(rank.syntax, "=RANK(value, array, order)");
         }
 
         #[test]

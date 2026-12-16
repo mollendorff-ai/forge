@@ -36,7 +36,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | --- | --- | --- | --- |
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-11 |
 | A range's numeric text is counted by `SUM`, `COUNT`, `AVERAGE` and the other aggregates | `SUM` of a column of `x, "3", y` is 3 in Forge and 0 in Excel | engine, E-RANGE-NUMERIC-TEXT | 2026-12-11 |
-| `FILTER`, `SORT`, `SUM` and comparisons give a number where Excel gives an error or another order | A `FILTER` that matches nothing sums to 0 (`#CALC!`); `SUM(1, "x")` is 1 (`#VALUE!`); `FILTER`'s `if_empty` and `SORT`'s order are refused | engine, E-EXCEL-ERRORS-FILTER-SORT-TYPES; features, F-FILTER-SORT-UNIQUE-ARGUMENTS | 2026-12-11 |
+| `FILTER`, `SORT`, `SUM` and comparisons give a number where Excel gives an error or another order | A `FILTER` that matches nothing sums to 0 (`#CALC!`); `SUM(1, "x")` is 1 (`#VALUE!`) | engine, E-EXCEL-ERRORS-FILTER-SORT-TYPES | 2026-12-11 |
 | Twenty-five Excel functions are unknown to Forge, among them `AVERAGEA`, `RANK.AVG`, `LOOKUP`, `SUMSQ` and `CEILING.MATH` | A model cannot use one, and a workbook that does is not imported with that formula | features, F-MORE-EXCEL-FUNCTIONS | 2026-12-11 |
 
 ## Checks that rest on review
