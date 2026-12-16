@@ -496,8 +496,9 @@ mod tests {
             "INDEX",
             &[
                 ("{1, 2}", None),
-                ("1", Some("#VALUE!: INDEX: row_num must be a number")),
-                ("2", Some("#VALUE!: INDEX: col_num must be a number")),
+                // text that is no number is #VALUE! (E-TEXT-ARGUMENT-READ-AS-ZERO)
+                ("1", Some("#VALUE!: \"x\" is not a number")),
+                ("2", Some("#VALUE!: \"x\" is not a number")),
             ],
         );
         // -0.5 is cut to 0, not negative: the whole column

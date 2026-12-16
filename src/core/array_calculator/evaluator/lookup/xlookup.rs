@@ -123,7 +123,7 @@ fn first_line_lookup(
         })?
         .trunc();
     let range_lookup = if args.len() > 3 {
-        evaluate(&args[3], ctx)?.is_truthy()
+        evaluate(&args[3], ctx)?.argument_flag()?
     } else {
         true
     };

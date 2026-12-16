@@ -800,8 +800,8 @@ mod tests {
         // INDEX past its column, as INDEX alone refuses it
         fails_on_d("=ROW(INDEX(d.a, 6))", "#REF!: INDEX row 6 out of bounds");
         fails_on_d("=ROW(INDEX(d.a, 2, 2))", "#REF!: INDEX column 2 is past");
-        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "row_num must be a number");
-        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "col_num must be a number");
+        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "#VALUE!");
+        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "#VALUE!");
         fails_on_d("=ROW(INDEX(d.a))", "INDEX requires");
         fails_on_d("=ROW(OFFSET(d.a))", "OFFSET requires");
         fails_on_d(

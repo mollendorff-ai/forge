@@ -242,6 +242,47 @@ impl Value {
         }
     }
 
+    /// A value given where a function takes one number or a flag: a number,
+    /// a logical value as 1 or 0, an empty cell as 0, and text that reads as
+    /// a number as VALUE reads it (`"2"`, `" 2 "`, `"50%"`). Text that reads
+    /// as none (`""`, `"x"`, `"TRUE"`) is #VALUE!, as Excel's `="x"*1` is
+    /// (E-TEXT-ARGUMENT-READ-AS-ZERO). `None` for what is no value at all.
+    ///
+    /// # Errors
+    ///
+    /// #VALUE! for text that is no number.
+    pub fn argument_number(&self) -> Result<Option<f64>, super::EvalError> {
+        match self {
+            Self::Null => Ok(Some(0.0)),
+            Self::Text(text) => self
+                .as_number()
+                .or_else(|| super::text::convert::read_number(text))
+                .map(Some)
+                .ok_or_else(|| {
+                    super::EvalError::new(format!("#VALUE!: \"{text}\" is not a number"))
+                }),
+            other => Ok(other.as_number()),
+        }
+    }
+
+    /// A value given as a flag (`range_lookup`, `a1`, `ignore_empty`): a
+    /// logical value, or a number or the text of one, which is TRUE unless
+    /// it is 0; an empty cell is FALSE. Other text is #VALUE!, as in Excel
+    /// (E-TEXT-ARGUMENT-READ-AS-ZERO).
+    ///
+    /// # Errors
+    ///
+    /// #VALUE! for text that is no number, and for what is no value.
+    pub fn argument_flag(&self) -> Result<bool, super::EvalError> {
+        match self {
+            Self::Boolean(b) => Ok(*b),
+            other => other
+                .argument_number()?
+                .map(|n| n != 0.0)
+                .ok_or_else(|| super::EvalError::new("#VALUE!: a flag must be TRUE or FALSE")),
+        }
+    }
+
     /// Try to convert to string
     pub fn as_text(&self) -> String {
         match self {
@@ -584,5 +625,379 @@ mod tests {
         }
         assert_eq!(Value::Text("   ".to_string()).as_number(), None);
         h::fails("\"   \" + 1");
+    }
+
+    /// E-TEXT-ARGUMENT-READ-AS-ZERO: text that is no number, where a number
+    /// or a flag is taken, is #VALUE! in Excel (its `="x"*1` and
+    /// `="TRUE"*1`, and its financial pages: a nonnumeric argument is
+    /// #VALUE!); Forge read it as 0, FALSE or the argument left out
+    #[test]
+    fn text_that_is_no_number_is_value_error_where_a_number_is_taken() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[]);
+        for formula in [
+            "ROUND(2.345,\"x\")",
+            "PMT(\"x\",12,1000)",
+            "PMT(0.05,12,1000,100,\"TRUE\")",
+            "LEFT(\"apple\",\"x\")",
+            "HLOOKUP(4,{1,2,4,7,9},1,\"x\")",
+            "YEARFRAC(DATE(2024,1,15),DATE(2025,3,20),\"\")",
+            "TEXTJOIN(\",\",\"x\",\"a\")",
+        ] {
+            h::fails_in(formula, &ctx, "#VALUE!");
+        }
+        // numeric text is its number, as in Excel: 2.3
+        h::is_exactly_in("ROUND(2.345,\"1\")", &ctx, 2.3);
+        assert!(Value::Lambda {
+            params: Vec::new(),
+            body: Box::new(Expr::Number(1.0)),
+        }
+        .argument_flag()
+        .is_err());
+    }
+
+    /// E-TEXT-ARGUMENT-READ-AS-ZERO's blind cases (ADR-090), by a fresh
+    /// agent on Sonnet 5.5 from the item and Excel's documentation alone
+    /// (2026-12-16), as it wrote them: text where a function takes a number
+    /// or a flag is read as its number when it is one and is #VALUE! when it
+    /// is none ("", " ", "x", "TRUE"). It marked T5, T10, T71, T76 and T90
+    /// unsure.
+    const BLIND_CASES: &[(&str, &str, f64)] = &[
+        // Excel ROUND: num_digits non-numeric text is #VALUE!
+        ("T1", "=IFERROR(ROUND(2.345,\"x\"),-1)", -1.0),
+        // "" is text, not coercible: #VALUE!
+        ("T2", "=IFERROR(ROUND(2.345,\"\"),-1)", -1.0),
+        // " " is not a number: #VALUE!
+        ("T3", "=IFERROR(ROUND(2.345,\" \"),-1)", -1.0),
+        // numeric text "1" read as 1 digit
+        ("T4", "=IF(ROUND(2.345,\"1\")=2.3,1,0)", 1.0),
+        // " 2 " reads as 2 like VALUE(" 2 ") (unsure on padded spaces)
+        ("T5", "=IF(ROUND(2.345,\" 2 \")=2.35,1,0)", 1.0),
+        // numeric text "-2" is -2
+        ("T6", "=ROUND(1234,\"-2\")", 1200.0),
+        // text "TRUE" is not a number (="TRUE"*1 is #VALUE!)
+        ("T7", "=IFERROR(ROUND(2.345,\"TRUE\"),-1)", -1.0),
+        // logical TRUE typed is 1
+        ("T8", "=IF(ROUND(2.345,TRUE)=2.3,1,0)", 1.0),
+        // "1E1" = 10 digits
+        ("T9", "=IF(ROUND(2.345,\"1E1\")=2.345,1,0)", 1.0),
+        // "50%" = 0.5, truncated to 0 digits (unsure)
+        ("T10", "=ROUND(2.345,\"50%\")", 2.0),
+        // #VALUE! non-numeric digits
+        ("T11", "=IFERROR(ROUNDUP(2.341,\"x\"),-1)", -1.0),
+        // "1" read as 1
+        ("T12", "=IF(ROUNDUP(2.341,\"1\")=2.4,1,0)", 1.0),
+        // "" is text
+        ("T13", "=IFERROR(ROUNDUP(2.341,\"\"),-1)", -1.0),
+        // "" is text
+        ("T14", "=IFERROR(ROUNDDOWN(2.349,\"\"),-1)", -1.0),
+        // "1" read as 1
+        ("T15", "=IF(ROUNDDOWN(2.349,\"1\")=2.3,1,0)", 1.0),
+        // number arg text is #VALUE!
+        ("T16", "=IFERROR(ROUNDDOWN(\"x\",1),-1)", -1.0),
+        // #VALUE!
+        ("T17", "=IFERROR(TRUNC(2.349,\"x\"),-1)", -1.0),
+        // "1" read as 1
+        ("T18", "=IF(TRUNC(2.349,\"1\")=2.3,1,0)", 1.0),
+        // "" is text
+        ("T19", "=IFERROR(TRUNC(2.349,\"\"),-1)", -1.0),
+        // #VALUE!
+        ("T20", "=IFERROR(CEILING(2.1,\"x\"),-1)", -1.0),
+        // "1" read as significance 1
+        ("T21", "=CEILING(2.1,\"1\")", 3.0),
+        // #VALUE!
+        ("T22", "=IFERROR(CEILING(\"x\",1),-1)", -1.0),
+        // "" is text
+        ("T23", "=IFERROR(FLOOR(2.9,\"\"),-1)", -1.0),
+        // "1" read as 1
+        ("T24", "=FLOOR(2.9,\"1\")", 2.0),
+        // #VALUE!
+        ("T25", "=IFERROR(INT(\"x\"),-1)", -1.0),
+        // numeric text read as 2.7
+        ("T26", "=INT(\"2.7\")", 2.0),
+        // "" as typed text is #VALUE!
+        ("T27", "=IFERROR(INT(\"\"),-1)", -1.0),
+        // " " is not a number
+        ("T28", "=IFERROR(INT(\" \"),-1)", -1.0),
+        // logical TRUE typed is 1
+        ("T29", "=INT(TRUE)", 1.0),
+        // text "TRUE" not a number
+        ("T30", "=IFERROR(INT(\"TRUE\"),-1)", -1.0),
+        // #VALUE!
+        ("T31", "=IFERROR(MOD(10,\"x\"),-1)", -1.0),
+        // "3" read as 3
+        ("T32", "=MOD(10,\"3\")", 1.0),
+        // #VALUE!
+        ("T33", "=IFERROR(MOD(\"x\",3),-1)", -1.0),
+        // "" is text
+        ("T34", "=IFERROR(MOD(10,\"\"),-1)", -1.0),
+        // #VALUE!
+        ("T35", "=IFERROR(POWER(2,\"x\"),-1)", -1.0),
+        // "3" read as 3
+        ("T36", "=POWER(2,\"3\")", 8.0),
+        // "" is text
+        ("T37", "=IFERROR(POWER(\"\",2),-1)", -1.0),
+        // "-1" is -1
+        ("T38", "=POWER(2,\"-1\")", 0.5),
+        // LEFT num_chars text is #VALUE!
+        ("T39", "=IFERROR(LEN(LEFT(\"apple\",\"x\")),-1)", -1.0),
+        // "2" read as 2
+        ("T40", "=LEN(LEFT(\"apple\",\"2\"))", 2.0),
+        // "" is text (error, not a string)
+        ("T41", "=IFERROR(LEFT(\"apple\",\"\"),-1)", -1.0),
+        // TRUE is 1
+        ("T42", "=LEN(LEFT(\"apple\",TRUE))", 1.0),
+        // negative num_chars is #VALUE!
+        ("T43", "=IFERROR(LEFT(\"apple\",\"-1\"),-1)", -1.0),
+        // #VALUE!
+        ("T44", "=IFERROR(RIGHT(\"apple\",\"x\"),-1)", -1.0),
+        // "2" read as 2
+        ("T45", "=IF(RIGHT(\"apple\",\"2\")=\"le\",1,0)", 1.0),
+        // start_num text #VALUE!
+        ("T46", "=IFERROR(MID(\"apple\",\"x\",3),-1)", -1.0),
+        // num_chars text #VALUE!
+        ("T47", "=IFERROR(MID(\"apple\",2,\"x\"),-1)", -1.0),
+        // numeric text read as numbers
+        ("T48", "=IF(MID(\"apple\",\"2\",\"3\")=\"ppl\",1,0)", 1.0),
+        // #VALUE!
+        ("T49", "=IFERROR(REPT(\"a\",\"x\"),-1)", -1.0),
+        // "3" read as 3
+        ("T50", "=LEN(REPT(\"ab\",\"3\"))", 6.0),
+        // "" is text
+        ("T51", "=IFERROR(REPT(\"a\",\"\"),-1)", -1.0),
+        // start_num text #VALUE!
+        ("T52", "=IFERROR(FIND(\"p\",\"apple\",\"x\"),-1)", -1.0),
+        // "3" read as 3
+        ("T53", "=FIND(\"p\",\"apple\",\"3\")", 3.0),
+        // "" is text
+        ("T54", "=IFERROR(FIND(\"p\",\"apple\",\"\"),-1)", -1.0),
+        // TRUE is 1
+        ("T55", "=FIND(\"p\",\"apple\",TRUE)", 2.0),
+        // #VALUE!
+        ("T56", "=IFERROR(SEARCH(\"P\",\"apple\",\"x\"),-1)", -1.0),
+        // "3" read as 3
+        ("T57", "=SEARCH(\"p\",\"apple\",\"3\")", 3.0),
+        // start_num text #VALUE!
+        ("T58", "=IFERROR(REPLACE(\"apple\",\"x\",1,\"Z\"),-1)", -1.0),
+        // num_chars text #VALUE!
+        ("T59", "=IFERROR(REPLACE(\"apple\",1,\"x\",\"Z\"),-1)", -1.0),
+        // numeric text read as numbers
+        (
+            "T60",
+            "=IF(REPLACE(\"apple\",\"2\",\"1\",\"Z\")=\"aZple\",1,0)",
+            1.0,
+        ),
+        // instance_num text #VALUE!
+        (
+            "T61",
+            "=IFERROR(SUBSTITUTE(\"banana\",\"a\",\"o\",\"x\"),-1)",
+            -1.0,
+        ),
+        // "2" = second instance
+        (
+            "T62",
+            "=IF(SUBSTITUTE(\"banana\",\"a\",\"o\",\"2\")=\"banona\",1,0)",
+            1.0,
+        ),
+        // return_type text #VALUE!
+        ("T63", "=IFERROR(WEEKDAY(DATE(2024,3,15),\"x\"),-1)", -1.0),
+        // 2024-03-15 is a Friday; type 2 Mon=1
+        ("T64", "=WEEKDAY(DATE(2024,3,15),\"2\")", 5.0),
+        // "" is text
+        ("T65", "=IFERROR(WEEKDAY(DATE(2024,3,15),\"\"),-1)", -1.0),
+        // TRUE is 1, type 1 Sun=1, Fri=6
+        ("T66", "=WEEKDAY(DATE(2024,3,15),TRUE)", 6.0),
+        // match_type text #VALUE!
+        ("T67", "=IFERROR(MATCH(4,{1,2,4,7,9},\"x\"),-1)", -1.0),
+        // "0" read as exact
+        ("T68", "=MATCH(4,{1,2,4,7,9},\"0\")", 3.0),
+        // "1" read as ascending approximate
+        ("T69", "=MATCH(5,{1,2,4,7,9},\"1\")", 3.0),
+        // "" is text
+        ("T70", "=IFERROR(MATCH(4,{1,2,4,7,9},\"\"),-1)", -1.0),
+        // TRUE is 1 (unsure)
+        ("T71", "=MATCH(5,{1,2,4,7,9},TRUE)", 3.0),
+        // range_lookup text #VALUE!
+        ("T72", "=IFERROR(HLOOKUP(4,{1,2,4,7,9},1,\"x\"),-1)", -1.0),
+        // logical FALSE exact
+        ("T73", "=HLOOKUP(4,{1,2,4,7,9},1,FALSE)", 4.0),
+        // "" is text
+        ("T74", "=IFERROR(HLOOKUP(4,{1,2,4,7,9},1,\"\"),-1)", -1.0),
+        // row_index text #VALUE!
+        (
+            "T75",
+            "=IFERROR(HLOOKUP(4,{1,2,4,7,9},\"x\",FALSE),-1)",
+            -1.0,
+        ),
+        // "1" read as TRUE approximate (unsure)
+        ("T76", "=HLOOKUP(5,{1,2,4,7,9},1,\"1\")", 4.0),
+        // #VALUE!
+        (
+            "T77",
+            "=IFERROR(VLOOKUP(4,{1,10;2,20;4,40},2,\"x\"),-1)",
+            -1.0,
+        ),
+        // "2" read as column 2
+        ("T78", "=VLOOKUP(4,{1,10;2,20;4,40},\"2\",0)", 40.0),
+        // approximate match
+        ("T79", "=VLOOKUP(3,{1,10;2,20;4,40},2,TRUE)", 20.0),
+        // "" is text
+        (
+            "T80",
+            "=IFERROR(VLOOKUP(4,{1,10;2,20;4,40},2,\"\"),-1)",
+            -1.0,
+        ),
+        // column_num text #VALUE!
+        ("T81", "=IFERROR(INDEX({1,2,4,7,9},1,\"x\"),-1)", -1.0),
+        // "3" read as 3
+        ("T82", "=INDEX({1,2,4,7,9},1,\"3\")", 4.0),
+        // "" is text
+        ("T83", "=IFERROR(INDEX({1,2,4,7,9},1,\"\"),-1)", -1.0),
+        // row_num text #VALUE!
+        ("T84", "=IFERROR(INDEX({1,2;3,4},\"x\",1),-1)", -1.0),
+        // a1 text #VALUE!
+        ("T85", "=IFERROR(ADDRESS(3,2,1,\"x\"),-1)", -1.0),
+        // abs_num text #VALUE!
+        ("T86", "=IFERROR(ADDRESS(3,2,\"x\"),-1)", -1.0),
+        // FALSE gives R1C1
+        ("T87", "=IF(ADDRESS(3,2,1,FALSE)=\"R3C2\",1,0)", 1.0),
+        // numeric text row
+        ("T88", "=IF(ADDRESS(\"3\",2)=\"$B$3\",1,0)", 1.0),
+        // column text #VALUE!
+        ("T89", "=IFERROR(ADDRESS(3,\"x\"),-1)", -1.0),
+        // "" is text (unsure)
+        ("T90", "=IFERROR(ADDRESS(3,2,1,\"\"),-1)", -1.0),
+        // financial: nonnumeric arg is #VALUE!
+        ("T91", "=IFERROR(PMT(\"x\",12,1000,100,0),-1)", -1.0),
+        // text "TRUE" not a number
+        ("T92", "=IFERROR(PMT(0.05,12,1000,100,\"TRUE\"),-1)", -1.0),
+        // "" is text
+        ("T93", "=IFERROR(PMT(0.05,12,1000,100,\"\"),-1)", -1.0),
+        // type "1" read as 1; derivation
+        (
+            "T94",
+            "=IF(ABS(PMT(0.05,12,1000,100,\"1\")+113.43614383)<0.000001,1,0)",
+            1.0,
+        ),
+        // same formula, type 0
+        (
+            "T95",
+            "=IF(ABS(PMT(0.05,12,1000,100,0)+119.10795102)<0.000001,1,0)",
+            1.0,
+        ),
+        // #VALUE!
+        ("T96", "=IFERROR(FV(\"x\",12,-100,1000,0),-1)", -1.0),
+        // #VALUE!
+        ("T97", "=IFERROR(FV(0.05,12,-100,1000,\"x\"),-1)", -1.0),
+        // type "1"
+        (
+            "T98",
+            "=IF(ABS(FV(0.05,12,-100,1000,\"1\")+124.55804138)<0.000001,1,0)",
+            1.0,
+        ),
+        // #VALUE!
+        ("T99", "=IFERROR(PV(0.05,\"x\",-100,0,0),-1)", -1.0),
+        // text TRUE not number
+        ("T100", "=IFERROR(PV(0.05,12,-100,0,\"TRUE\"),-1)", -1.0),
+        // derivation
+        (
+            "T101",
+            "=IF(ABS(PV(0.05,12,-100,0,\"0\")-886.32516365)<0.000001,1,0)",
+            1.0,
+        ),
+        // #VALUE!
+        ("T102", "=IFERROR(NPER(\"x\",-100,1000,0,0),-1)", -1.0),
+        // "" is text
+        ("T103", "=IFERROR(NPER(0.05,-100,1000,0,\"\"),-1)", -1.0),
+        // ln(100/50)/ln(1.05)
+        (
+            "T104",
+            "=IF(ABS(NPER(0.05,-100,1000)-14.20669908)<0.000001,1,0)",
+            1.0,
+        ),
+        // #VALUE!
+        ("T105", "=IFERROR(RATE(12,-100,\"x\"),-1)", -1.0),
+        // "" is text
+        ("T106", "=IFERROR(RATE(\"\",-100,1000),-1)", -1.0),
+        // #VALUE!
+        ("T107", "=IFERROR(RATE(12,-100,1000,0,\"x\"),-1)", -1.0),
+        // #VALUE!
+        ("T108", "=IFERROR(IPMT(0.05,1,12,1000,100,\"x\"),-1)", -1.0),
+        // #VALUE!
+        ("T109", "=IFERROR(IPMT(\"x\",1,12,1000),-1)", -1.0),
+        // period 1 interest is -pv*r
+        (
+            "T110",
+            "=IF(ABS(IPMT(0.05,1,12,1000,100,0)+50)<0.000001,1,0)",
+            1.0,
+        ),
+        // text TRUE not number
+        (
+            "T111",
+            "=IFERROR(PPMT(0.05,1,12,1000,100,\"TRUE\"),-1)",
+            -1.0,
+        ),
+        // #VALUE!
+        ("T112", "=IFERROR(PPMT(0.05,\"x\",12,1000),-1)", -1.0),
+        // PMT minus IPMT
+        (
+            "T113",
+            "=IF(ABS(PPMT(0.05,1,12,1000,100,0)+69.10795102)<0.000001,1,0)",
+            1.0,
+        ),
+        // basis text #VALUE!
+        (
+            "T114",
+            "=IFERROR(YEARFRAC(DATE(2024,1,1),DATE(2024,7,1),\"x\"),-1)",
+            -1.0,
+        ),
+        // "" is text
+        (
+            "T115",
+            "=IFERROR(YEARFRAC(DATE(2024,1,1),DATE(2024,7,1),\"\"),-1)",
+            -1.0,
+        ),
+        // 30/360: 180/360
+        (
+            "T116",
+            "=YEARFRAC(DATE(2024,1,1),DATE(2024,7,1),\"0\")",
+            0.5,
+        ),
+        // factor text #VALUE!
+        ("T117", "=IFERROR(DDB(1000,100,5,1,\"x\"),-1)", -1.0),
+        // 1000*2/5
+        ("T118", "=DDB(1000,100,5,1,\"2\")", 400.0),
+        // "" is text
+        ("T119", "=IFERROR(DDB(1000,100,5,1,\"\"),-1)", -1.0),
+        // period text #VALUE!
+        ("T120", "=IFERROR(DDB(1000,100,5,\"x\"),-1)", -1.0),
+        // ignore_empty text #VALUE!
+        (
+            "T121",
+            "=IFERROR(TEXTJOIN(\",\",\"x\",\"a\",\"b\"),-1)",
+            -1.0,
+        ),
+        // "a,b"
+        ("T122", "=LEN(TEXTJOIN(\",\",TRUE,\"a\",\"\",\"b\"))", 3.0),
+        // "a,,b"
+        ("T123", "=LEN(TEXTJOIN(\",\",FALSE,\"a\",\"\",\"b\"))", 4.0),
+        // "" is text
+        ("T124", "=IFERROR(TEXTJOIN(\",\",\"\",\"a\"),-1)", -1.0),
+        // number 0 is FALSE
+        ("T125", "=LEN(TEXTJOIN(\",\",0,\"a\",\"\",\"b\"))", 4.0),
+    ];
+
+    #[test]
+    fn blind_text_where_a_number_or_a_flag_is_taken() {
+        let ctx = crate::core::array_calculator::evaluator::tests::table(&[]);
+        let wrong: Vec<String> = BLIND_CASES
+            .iter()
+            .filter_map(|(id, formula, expected)| {
+                let got = crate::core::array_calculator::evaluator::tests::eval(formula, &ctx);
+                (!matches!(got, Ok(Value::Number(n)) if (n - expected).abs() < 1e-9))
+                    .then(|| format!("{id}: {formula} gave {got:?}, expected {expected}"))
+            })
+            .collect();
+        assert_eq!(wrong, Vec::<String>::new());
     }
 }
