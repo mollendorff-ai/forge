@@ -170,7 +170,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         scalar: true,
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // AGGREGATION (13 total)
+    // AGGREGATION (17 total)
     // ══════════════════════════════════════════════════════════════════════════
     FunctionDef {
         name: "SUM",

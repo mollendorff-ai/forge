@@ -122,8 +122,10 @@ mod tests {
     // if_empty as LibreOffice 26.2 gives it (a workbook written with
     // openpyxl, as validation/sweep/arrayf.py does, 2026-12-16): an array
     // comes back as it is (ROWS 3, SUM 24); an error in it is FILTER's
-    // error, even when rows pass; and an include of the wrong shape is
-    // #VALUE! whatever if_empty is.
+    // error, even when rows pass, and even when include is of the wrong
+    // shape or holds text (#DIV/0! for FILTER({1;2;3}, {1;0}, 1/0) and
+    // FILTER({1;2}, {"a";"b"}, 1/0)); with an if_empty that is no error, an
+    // include of the wrong shape is #VALUE!.
     #[test]
     fn if_empty_is_the_answer_as_it_is_given() {
         use super::super::super::tests::{fails_with, is_exactly};
@@ -138,6 +140,8 @@ mod tests {
             "Division by zero",
         );
         fails_with("SUM(FILTER({1;2;3}, {1;0}, 0))", "#VALUE!");
+        fails_with("SUM(FILTER({1;2;3}, {1;0}, 1/0))", "Division by zero");
+        fails_with("SUM(FILTER({1;2}, {\"a\";\"b\"}, 1/0))", "Division by zero");
         is_exactly("IF(FILTER({1;2}, {0;0}, TRUE) = TRUE, 1, 0)", 1.0);
     }
 

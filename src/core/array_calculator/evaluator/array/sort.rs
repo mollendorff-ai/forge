@@ -13,8 +13,9 @@ use num_traits::ToPrimitive;
 /// numbers, then text without regard to case, then FALSE and TRUE, then
 /// empty cells (E-UNIQUE-SORT-TEXT); rows that tie keep their order.
 /// `order`, the third argument, is 1 (ascending, when it is not given) or -1
-/// (descending: that order turned round, rows that tie still in their
-/// order); any other value is #VALUE!, as in `LibreOffice` 26.2
+/// (descending: that order turned round, empty cells still last and rows
+/// that tie still in their order), alone or as an array of one value; any
+/// other value is #VALUE!, as in `LibreOffice` 26.2
 /// (F-FILTER-SORT-UNIQUE-ARGUMENTS).
 pub fn eval_sort(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("SORT", args, 1, 3)?;
@@ -39,13 +40,15 @@ pub fn eval_sort(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         None => false,
     };
     let mut rows: Vec<&[Value]> = grid.chunks(columns).collect();
+    let empty = |value: &Value| matches!(value, Value::Null);
     rows.sort_by(|a, b| {
-        let order = sort_order(&a[by - 1], &b[by - 1]);
-        if descending {
-            order.reverse()
-        } else {
-            order
-        }
+        let (a, b) = (&a[by - 1], &b[by - 1]);
+        // Empty cells go last either way, as Excel's default sort orders
+        // and LibreOffice 26.2 put them
+        let order = sort_order(a, b);
+        empty(a)
+            .cmp(&empty(b))
+            .then(if descending { order.reverse() } else { order })
     });
     Ok(Value::Array(Grid::new(rows.concat(), columns)))
 }
@@ -53,6 +56,10 @@ pub fn eval_sort(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 /// Whether SORT's `order` asks for descending: 1 (or TRUE) is ascending and
 /// -1 descending, and anything else, text included, is #VALUE!
 fn descending(order: &Value) -> Result<bool, EvalError> {
+    let order = match order {
+        Value::Array(items) if items.len() == 1 => &items[0],
+        other => other,
+    };
     match order {
         Value::Number(n) if n.to_bits() == 1.0_f64.to_bits() => Ok(false),
         Value::Number(n) if n.to_bits() == (-1.0_f64).to_bits() => Ok(true),
@@ -212,8 +219,45 @@ mod tests {
         }
         is_exactly("INDEX(SORT({3;1;2;4}, 1, TRUE), 1)", 1.0);
         fails_with("INDEX(SORT({3;1;2;4}, 1, 1/0), 1)", "Division by zero");
+        // An array of one value is that value: {-1} sorts descending, and
+        // {-1;1} is #VALUE! (LibreOffice 26.2: 3 and Err:504)
+        is_exactly("INDEX(SORT({3;1;2}, 1, {-1}), 1)", 3.0);
+        fails_with(
+            "INDEX(SORT({3;1;2}, 1, {-1;1}), 1)",
+            "#VALUE!: SORT: order must be 1",
+        );
         assert_eq!(text("INDEX(SORT({\"b\";\"B\";\"a\"}, 1, -1), 1)"), "b");
         assert_eq!(text("INDEX(SORT({\"b\";\"B\";\"a\"}, 1, -1), 2)"), "B");
+    }
+
+    // Empty cells go last in a descending sort too (Excel's default sort
+    // orders: blanks are always last, ascending or descending; LibreOffice
+    // 26.2 sorts a range 1, empty, 3, empty with -1 to 3, 1, then the empty
+    // cells). Found by the review: the order turned round put them first.
+    #[test]
+    fn empty_cells_go_last_either_way() {
+        use super::super::super::tests::table;
+        let n = table(&[(
+            "n",
+            vec![
+                Value::Number(1.0),
+                Value::Null,
+                Value::Number(3.0),
+                Value::Null,
+            ],
+        )]);
+        assert_eq!(
+            eval("SORT(t.n, 1, -1)", &n),
+            Ok(Value::Array(
+                vec![
+                    Value::Number(3.0),
+                    Value::Number(1.0),
+                    Value::Null,
+                    Value::Null
+                ]
+                .into()
+            ))
+        );
     }
 
     // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by

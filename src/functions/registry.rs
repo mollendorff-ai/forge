@@ -150,12 +150,12 @@ mod tests {
                     208,
                     "Scalar + array-only should equal total"
                 );
-                // 24 array-only functions:
+                // 27 array-only functions:
                 // Array (5): UNIQUE, FILTER, SORT, SEQUENCE, RANDARRAY
                 // Conditional (6): SUMIF, SUMIFS, COUNTIF, COUNTIFS, AVERAGEIF, AVERAGEIFS
                 // Aggregation (6): MAXIFS, MINIFS, RANK, RANK.EQ, LARGE, SMALL
                 // Statistical (3): PERCENTILE, QUARTILE, CORREL
-                // Lookup (5): INDEX, MATCH, VLOOKUP, HLOOKUP, XLOOKUP, OFFSET, INDIRECT
+                // Lookup (7): INDEX, MATCH, VLOOKUP, HLOOKUP, XLOOKUP, OFFSET, INDIRECT
                 assert!(
                     array_only >= 20,
                     "Should have at least 20 array-only functions"

@@ -44,6 +44,14 @@ backlog:
     acceptance: "Each sweep the README lists as standing takes --fail, passes on main, and fails when a held rule is taken out of known.py; its time in the README; R-SWEEPS-IN-VALIDATION filed with those times"
     model: "Sonnet 5.5, medium: the same flag in many scripts, and a run of each"
 
+  - id: "AU-ALIASES-RANK-AND-COUNTUNIQUE"
+    title: "validation/sweep/aliases.py knows RANK and COUNTUNIQUE's one argument"
+    kind: "A message"
+    why: "Found 2026-12-16 by the features lane's review (F-FILTER-SORT-UNIQUE-ARGUMENTS): forge functions now lists RANK (=RANK(value, array, order), the same code as RANK.EQ) under Aggregation, and COUNTUNIQUE as =COUNTUNIQUE(array). aliases.py's coverage() will print 'DIFF RANK is in neither generate.py's catalogue nor aliases.py', as generate.py's CATALOGUE holds RANK.EQ alone and ELSEWHERE has no RANK; countunique()'s docstring cites =COUNTUNIQUE(value1, value2, ...), and its arguments cases are E-COUNTUNIQUE-ARGUMENTS's (engine), whose progress says what is left"
+    how: "RANK in generate.py's CATALOGUE beside RANK.EQ (or ALIAS, RANK is RANK.EQ), and countunique()'s docstring with the listed syntax"
+    acceptance: "aliases.py's coverage() prints no DIFF for RANK on a Forge built from main"
+    model: "Haiku 5.5, low: two lines of a script"
+
 done:
   - id: "AU-ORACLE-COVERAGE"
     title: "What Forge's outside oracles judge, counted, and the gaps filed"
