@@ -316,7 +316,8 @@ mod tests {
                 .iter()
                 .filter_map(|(id, table, formula, expected)| {
                     let got = s(table, formula);
-                    (got != Some(*expected)).then(|| format!("{id}: {got:?}, Excel {expected}"))
+                    let line = format!("{id}: {got:?}, Excel {expected}");
+                    (got != Some(*expected)).then_some(line)
                 })
                 .collect();
             assert_eq!(wrong, Vec::<String>::new());
