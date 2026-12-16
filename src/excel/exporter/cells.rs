@@ -487,9 +487,9 @@ t:
         //! it holds, text that reads as a number marked as text. A formula
         //! that reads a column of words and numbers as numbers is written
         //! live, as Forge and Excel read it alike (`SUM(t.m)`, 1 + 2 = 3 by
-        //! hand, and in Gnumeric 1.12 from the workbook); one that reads text
-        //! with a digit (`"010"`) as a number is written as values, as for a
-        //! column of text with digits (ADR-054).
+        //! hand, and in Gnumeric 1.12 from the workbook); so is one over text
+        //! with a digit (`"010"`), which Forge leaves out of a range as Excel
+        //! does (E-RANGE-NUMERIC-TEXT): `SUM(t.w)` is 1 + 2 = 3 in both.
 
         use crate::cli::export_core;
         use calamine::{open_workbook, Data, Reader, Xlsx};
@@ -512,11 +512,7 @@ r:
             std::fs::write(&model, MODEL).unwrap();
             let xlsx = dir.path().join("m.xlsx");
             let warnings = export_core(&model, &xlsx).unwrap().warnings;
-            assert_eq!(warnings.len(), 1, "{warnings:?}");
-            assert!(
-                warnings[0].starts_with("r.total_w: written as a value"),
-                "{warnings:?}"
-            );
+            assert!(warnings.is_empty(), "{warnings:?}");
             let mut book: Xlsx<_> = open_workbook(&xlsx).unwrap();
             let range = book.worksheet_range("t").unwrap();
             let column = |c: u32| -> Vec<Option<Data>> {
