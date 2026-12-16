@@ -396,7 +396,7 @@
     },
     "MixedArray": {
       "title": "Mixed Array",
-      "description": "Array of numbers, strings and booleans together (5.7.0, ADR-095), each cell kept as its kind, as in Excel: ['n/a', 100, 200] sums to 300, COUNT 2, COUNTA 3. null is an empty cell. A string starting with = is a formula, not a value: a column of formulas holds only formulas.",
+      "description": "Array of numbers, strings and booleans together (5.7.0, ADR-095), each cell kept as its kind, as in Excel: ['n/a', 100, 200] sums to 300, COUNT 2, COUNTA 3. null is an empty cell.",
       "type": "array",
       "items": {
         "oneOf": [
@@ -404,8 +404,7 @@
             "type": "number"
           },
           {
-            "type": "string",
-            "pattern": "^(?!=)"
+            "type": "string"
           },
           {
             "type": "boolean"

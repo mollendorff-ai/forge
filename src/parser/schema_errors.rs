@@ -694,14 +694,14 @@ mod tests {
     }
 
     /// ADR-095: 5.7.0 reads numbers, text and true/false together, and its
-    /// message says so; a formula among them is still refused
+    /// message says so; a list among them is still refused
     #[test]
-    fn a_column_of_values_and_formulas_in_5_7_0_says_what_it_may_hold() {
-        let got = lines("_forge_version: \"5.7.0\"\nt:\n  x: [1, \"=x\", true]\n");
+    fn a_column_of_values_and_a_list_in_5_7_0_says_what_it_may_hold() {
+        let got = lines("_forge_version: \"5.7.0\"\nt:\n  x: [1, [2], true]\n");
         assert_eq!(
             got,
             [
-                "'t.x' mixes numbers, formulas and true/false: a column's values must all be \
+                "'t.x' mixes numbers, lists and true/false: a column's values must all be \
               numbers, all text, all dates (\"2026-01-31\"), all true/false, or all formulas, \
               or numbers, text and true/false together"
             ]
@@ -796,7 +796,7 @@ g:
     value: \"high\"
     better: down
 t:
-  revenue: [100, \"=Q2\", 150]
+  revenue: [100, [2], 150]
   x: \"SUM(revenue)\"
 u:
   quarter: [1, 2]
@@ -813,7 +813,7 @@ monte_carlo:
             "'g.b.formula' must be a formula starting with '=', not the text \"a * 2\"",
             "'g.c.value' must be a number or empty, not the text \"high\"",
             "'g.c.better' must be \"higher\" or \"lower\", not the text \"down\"",
-            "'t.revenue' mixes numbers and formulas: a column's values must all be numbers",
+            "'t.revenue' mixes numbers and lists: a column's values must all be numbers",
             "'t.x' must be a formula starting with '=', not the text \"SUM(revenue)\"",
             "'u.rate' must be a list, a formula (text starting with =) or a mapping, not the number 0.05. A single number belongs in a group of scalars",
             "'monte_carlo.iterations' must be at least 100, not the number 5",

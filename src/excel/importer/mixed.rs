@@ -3,7 +3,7 @@
 //! column of model format 5.7.0, where it was bent to the kind of its first
 //! cell (the numbers made the text "100" and "200", the text made 0).
 
-use super::sheet::{date_of, number_of, Sheet};
+use super::sheet::{number_of, Sheet};
 use super::ExcelImporter;
 use crate::types::{CellValue, ColumnValue};
 use calamine::Data;
@@ -20,18 +20,15 @@ const fn kind(cell: &Data) -> Option<u8> {
     }
 }
 
-/// A cell of a mixed column: a date shown as one is its text, as Forge
-/// writes a date (`2026-01-15`), so `forge export` writes it back as a date;
-/// any other number its value; an empty cell empty.
+/// A cell of a mixed column: a number as its value, a date as its day
+/// number, as Excel holds it and as a column of dates and numbers is
+/// imported (a date's text would make a column of dates and a note one that
+/// the parser reads as dates, and refuses); an empty cell empty.
 fn cell(data: &Data) -> CellValue {
     match data {
         Data::Empty => CellValue::Empty,
         Data::Bool(b) => CellValue::Boolean(*b),
-        _ => match (date_of(data), number_of(data)) {
-            (Some(day), _) => CellValue::Text(day),
-            (None, Some(number)) => CellValue::Number(number),
-            (None, None) => CellValue::Text(data.to_string()),
-        },
+        _ => number_of(data).map_or_else(|| CellValue::Text(data.to_string()), CellValue::Number),
     }
 }
 
@@ -207,7 +204,7 @@ mod tests {
         );
     }
 
-    /// An empty cell is null, a date its text, a time its day number, an
+    /// An empty cell is null, a date and a time their day numbers, an
     /// error its text with a warning that names the cell (a cached NaN, which
     /// only a workbook an older Forge exported holds, is Excel's #NUM!)
     #[test]
@@ -227,7 +224,7 @@ mod tests {
                 .unwrap();
         });
         assert!(
-            yaml.contains("  - n/a\n  - null\n  - 2026-01-15\n  - 46037.5\n  - '#NUM!'\n"),
+            yaml.contains("  - n/a\n  - null\n  - 46037\n  - 46037.5\n  - '#NUM!'\n"),
             "{yaml}"
         );
         assert!(
@@ -237,6 +234,43 @@ mod tests {
                     .to_string()
             ),
             "{warnings:?}"
+        );
+    }
+
+    /// Found by the review: dates with a note, and a note that starts with
+    /// =, gave a file that `forge calculate` refused (the dates as text made
+    /// a column of dates, and =... was no cell). Each calculates: the dates
+    /// are day numbers, as Excel holds them, so COUNT 2 and MIN 46037 (Excel's
+    /// COUNT and MIN pages: the note is left out; 2026-01-15 is day 46037),
+    /// and the note is text, so SUM 300.
+    #[test]
+    fn dates_with_a_note_and_a_note_that_starts_with_equals_calculate() {
+        let dir = tempfile::tempdir().unwrap();
+        let (out, yaml, _) = imported(dir.path(), |sheet| {
+            let date = Format::new().set_num_format("yyyy-mm-dd");
+            sheet
+                .write_number_with_format(1, 0, 46_037.0, &date)
+                .unwrap();
+            sheet
+                .write_number_with_format(2, 0, 46_068.0, &date)
+                .unwrap();
+            sheet.write_string(3, 0, "TBD").unwrap();
+            sheet.write_string(0, 1, "n").unwrap();
+            sheet.write_number(1, 1, 100.0).unwrap();
+            sheet.write_string(2, 1, "=see note").unwrap();
+            sheet.write_number(3, 1, 200.0).unwrap();
+        });
+        assert!(yaml.contains("- =see note"), "{yaml}");
+        assert_eq!(
+            scalars(
+                &out,
+                &[
+                    ("count", "=COUNT(t.v)"),
+                    ("first", "=MIN(t.v)"),
+                    ("total", "=SUM(t.n)"),
+                ]
+            ),
+            [Some(2.0), Some(46_037.0), Some(300.0)]
         );
     }
 
@@ -262,7 +296,7 @@ mod tests {
                 CellValue::Text("#N/A".to_string()),
                 CellValue::Boolean(false),
                 CellValue::Empty,
-                CellValue::Text("2026-01-15".to_string()),
+                CellValue::Number(46_037.0),
                 CellValue::Number(3.0),
             ]))
         );

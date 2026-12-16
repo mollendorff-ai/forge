@@ -11,12 +11,11 @@ use crate::types::{CellValue, ColumnValue};
 use yaml_serde::Value;
 
 /// The kind of a value in a column, as a message names it, or `None` for an
-/// empty cell and for what no cell of data holds: a formula's text (`=...`),
-/// a list or a mapping
-fn kind(value: &Value) -> Option<&'static str> {
+/// empty cell and for what no cell holds: a list or a mapping. A text that
+/// starts with `=` is a text, as in a column of text.
+const fn kind(value: &Value) -> Option<&'static str> {
     match value {
         Value::Number(_) => Some("a number"),
-        Value::String(text) if text.starts_with('=') => None,
         Value::String(_) => Some("a text"),
         Value::Bool(_) => Some("a logical value"),
         _ => None,
@@ -141,16 +140,23 @@ mod tests {
             column("[null, a]").unwrap(),
             ColumnValue::TextBlanks(vec![None, Some("a".to_string())])
         );
-        // A list, a mapping or a formula's text is no cell of data: the
-        // column is refused as one of the kind of its first value
+        // A list or a mapping is no cell: the column is refused as one of
+        // the kind of its first value
         for (text, refused) in [
             ("[1, a, [2]]", "row 1: Expected Number, found String"),
             ("[a, 1, {b: 2}]", "row 1: Expected Text, found Number"),
-            ("[true, '=x', 1]", "row 1: Expected Boolean, found String"),
         ] {
             let message = column(text).unwrap_err().to_string();
             assert!(message.ends_with(refused), "{text}: {message}");
         }
+        // A text that starts with = is a text, as in a column of text
+        assert_eq!(
+            column("[true, '=x']").unwrap(),
+            ColumnValue::Mixed(vec![
+                CellValue::Boolean(true),
+                CellValue::Text("=x".to_string())
+            ])
+        );
         assert!(!is_mixed(&[Value::Null]));
         assert!(!is_mixed(&[Value::String(String::new()), Value::Null]));
         assert_eq!(
