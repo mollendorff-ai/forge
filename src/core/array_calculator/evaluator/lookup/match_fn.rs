@@ -33,15 +33,32 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         return Err(EvalError::new("MATCH requires an array"));
     };
 
-    let found = if match_type == 0.0 {
-        arr.iter()
-            .position(|val| exact_match(&lookup_value, val, true))
-    } else {
-        approximate_match(&lookup_value, &arr, match_type.is_sign_negative())
+    let find = |lookup_value: &Value| {
+        let found = if match_type == 0.0 {
+            arr.iter()
+                .position(|val| exact_match(lookup_value, val, true))
+        } else {
+            approximate_match(lookup_value, &arr, match_type.is_sign_negative())
+        };
+        found
+            .map(|i| Value::Number(precision::count(i + 1)))
+            .ok_or_else(|| EvalError::new("#N/A: MATCH: value not found"))
     };
-    found
-        .map(|i| Value::Number(precision::count(i + 1)))
-        .ok_or_else(|| EvalError::new("#N/A: MATCH: value not found"))
+    // Each of several values looked up on its own, its #N/A kept in its
+    // item, as in Excel: MATCH({"B","z"}, t, 0) is {1,#N/A} (ADR-093)
+    match &lookup_value {
+        Value::Array(values) if values.len() > 1 => Ok(Value::Array(
+            values
+                .iter()
+                .map(|value| {
+                    crate::core::array_calculator::evaluator::error_item::kept(find(value))
+                })
+                .collect::<Vec<_>>()
+                .into(),
+        )
+        .shaped_like(values)),
+        one => find(one),
+    }
 }
 
 /// MATCH with match type 1 (`descending` false: the last value at most the
@@ -258,6 +275,22 @@ pub(super) fn xmatch_index(
 
 #[cfg(test)]
 mod tests {
+
+    /// MATCH of one value, or of an array of one item, gives one number, and
+    /// of an array of no items an error (Excel's MATCH of #CALC!); only
+    /// several values give an array (ADR-093). TYPE tells them apart: 1 for a
+    /// number, 16 for an error, 64 for an array, by Excel's TYPE page
+    #[test]
+    fn one_lookup_value_gives_one_number_and_none_an_error() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("TYPE(MATCH({2}, {1;2}, 0))", 1.0);
+        h::is_exactly("TYPE(MATCH({1;2}, {1;2}, 0))", 64.0);
+        let ctx = h::table(&[
+            ("v", h::numbers(&[10.0, 20.0])),
+            ("f", h::numbers(&[0.0, 0.0])),
+        ]);
+        h::is_exactly_in("TYPE(MATCH(FILTER(t.v, t.f), t.v, 0))", &ctx, 16.0);
+    }
 
     /// An exact lookup compares the numbers exactly, as `LibreOffice` 26.2 and
     /// Gnumeric 1.12 do, and as a Microsoft Q&A answer reports for Excel

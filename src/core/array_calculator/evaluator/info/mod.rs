@@ -54,7 +54,7 @@ fn what_it_is(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Option<Val
     let result = match name {
         "ISNUMBER" => {
             require_args(name, args, 1)?;
-            Value::Boolean(match super::each_item::refused(evaluate(&args[0], ctx))? {
+            Value::Boolean(match evaluate(&args[0], ctx) {
                 Ok(Value::Number(_)) => true,
                 Ok(value) => is_a_date(&value, &args[0]),
                 Err(_) => false,
@@ -64,7 +64,7 @@ fn what_it_is(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Option<Val
         "ISTEXT" => {
             require_args(name, args, 1)?;
             Value::Boolean(matches!(
-                super::each_item::refused(evaluate(&args[0], ctx))?,
+                evaluate(&args[0], ctx),
                 Ok(value @ Value::Text(_)) if !is_a_date(&value, &args[0])
             ))
         },
@@ -74,17 +74,14 @@ fn what_it_is(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Option<Val
             // Not ISTEXT: a number, a date, a logical value, an empty cell or
             // an error is no text (Excel's ISNONTEXT page)
             Value::Boolean(!matches!(
-                super::each_item::refused(evaluate(&args[0], ctx))?,
+                evaluate(&args[0], ctx),
                 Ok(value @ Value::Text(_)) if !is_a_date(&value, &args[0])
             ))
         },
 
         "ISLOGICAL" => {
             require_args(name, args, 1)?;
-            Value::Boolean(matches!(
-                super::each_item::refused(evaluate(&args[0], ctx))?,
-                Ok(Value::Boolean(_))
-            ))
+            Value::Boolean(matches!(evaluate(&args[0], ctx), Ok(Value::Boolean(_))))
         },
 
         _ => return Ok(None),
@@ -104,24 +101,25 @@ pub fn try_evaluate(
         "ISBLANK" => {
             require_args(name, args, 1)?;
             // An IS function never fails: an error is FALSE here, as in Excel
-            Value::Boolean(matches!(
-                super::each_item::refused(evaluate(&args[0], ctx))?,
-                Ok(Value::Null)
-            ))
+            Value::Boolean(matches!(evaluate(&args[0], ctx), Ok(Value::Null)))
         },
 
         "ISERROR" => {
             require_args(name, args, 1)?;
             // Every error, #N/A among them; an empty cell is not one (ADR-059)
-            Value::Boolean(super::each_item::refused(evaluate(&args[0], ctx))?.is_err())
+            Value::Boolean(evaluate(&args[0], ctx).is_err())
+        },
+
+        "ISERR" => {
+            require_args(name, args, 1)?;
+            // Every error but #N/A (Excel's IS functions page)
+            Value::Boolean(matches!(evaluate(&args[0], ctx), Err(e) if !is_na_error(&e)))
         },
 
         "ISNA" => {
             require_args(name, args, 1)?;
             // #N/A only: NA() and a lookup that finds nothing
-            Value::Boolean(
-                matches!(super::each_item::refused(evaluate(&args[0], ctx))?, Err(e) if is_na_error(&e)),
-            )
+            Value::Boolean(matches!(evaluate(&args[0], ctx), Err(e) if is_na_error(&e)))
         },
 
         "ISEVEN" => {
@@ -183,13 +181,16 @@ pub fn try_evaluate(
             require_args(name, args, 1)?;
             // Excel TYPE function returns:
             // 1 = number (an empty cell too), 2 = text, 4 = logical, 16 = error, 64 = array
-            let type_num = match super::each_item::refused(evaluate(&args[0], ctx))? {
+            // An array is 64, whatever its items hold (ADR-093)
+            let type_num = match super::error_item::holding(&args[0], ctx) {
+                // An item's error met where Excel may have answered
+                Err(e) if super::error_item::unread(&e) => return Err(e),
                 Ok(Value::Number(_) | Value::Null) => 1.0,
                 Ok(value) if is_a_date(&value, &args[0]) => 1.0,
                 Ok(Value::Text(_)) => 2.0,
                 Ok(Value::Boolean(_)) => 4.0,
                 Ok(Value::Array(_)) => 64.0,
-                Err(_) | Ok(Value::Lambda { .. }) => 16.0, // a Lambda has no Excel equivalent
+                Err(_) | Ok(Value::Lambda { .. } | Value::Error(_)) => 16.0, // a Lambda has no Excel equivalent
             };
             Value::Number(type_num)
         },

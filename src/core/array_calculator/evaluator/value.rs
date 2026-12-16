@@ -25,6 +25,11 @@ pub enum Value {
     },
     /// Null/empty value
     Null,
+    /// An error held in one item of an array, as Excel holds `#NUM!` in one
+    /// item of `SQRT({4;-1})` (ADR-093). Only an item holds one: what reads
+    /// an array other than the functions that read an error as an answer
+    /// meets it as the error it is ([`super::evaluate`])
+    Error(super::EvalError),
 }
 
 /// The items of an array, row by row, and how many columns they make.
@@ -152,6 +157,7 @@ impl PartialEq for Value {
             (Self::Boolean(a), Self::Boolean(b)) => a == b,
             (Self::Array(a), Self::Array(b)) => a == b,
             (Self::Null, Self::Null) => true,
+            (Self::Error(a), Self::Error(b)) => a == b,
             _ => false, // Lambdas and mismatched types don't compare equal
         }
     }
@@ -221,7 +227,7 @@ impl Value {
                 [only] => only.as_number(),
                 _ => None,
             },
-            Self::Lambda { .. } | Self::Null => None,
+            Self::Lambda { .. } | Self::Null | Self::Error(_) => None,
         }
     }
 
@@ -242,7 +248,9 @@ impl Value {
             Self::Number(n) => number_text(*n),
             Self::Text(s) => s.clone(),
             Self::Boolean(b) => if *b { "TRUE" } else { "FALSE" }.to_string(),
-            Self::Null => String::new(),
+            // An item's error is never read as text: what reads it meets the
+            // error first (ADR-093)
+            Self::Null | Self::Error(_) => String::new(),
             Self::Array(arr) => {
                 let strs: Vec<String> = arr.iter().map(Self::as_text).collect();
                 format!("[{}]", strs.join(", "))

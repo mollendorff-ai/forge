@@ -1,7 +1,7 @@
 //! INDEX function implementation
 
 use crate::core::array_calculator::evaluator::{
-    evaluate, number_or, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
+    number_or, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
 };
 use num_traits::ToPrimitive;
 
@@ -18,7 +18,9 @@ pub fn eval_index(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
     require_args_range("INDEX", args, 2, 3)?;
 
     // The whole array; one value is an array of one, as in Excel (`INDEX(5, 1)` is 5)
-    let grid = evaluate(&args[0], ctx)?.into_grid();
+    // An item in error is picked as any other, and is the error if it is
+    // the one given (ADR-093)
+    let grid = super::super::error_item::holding(&args[0], ctx)?.into_grid();
     let row_num = from_zero("row_num", number_or(&args[1], ctx, f64::NAN)?)?;
     let col_num = match args.get(2) {
         Some(arg) => Some(from_zero("col_num", number_or(arg, ctx, f64::NAN)?)?),

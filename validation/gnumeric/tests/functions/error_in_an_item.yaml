@@ -1,0 +1,72 @@
+# An error in one item of an array stays in its item, as in Excel (roadmap
+# E-ERROR-IN-AN-ITEM, ADR-093): what reads an error as an answer (the IS
+# functions, IFERROR, IFNA, COUNT) reads it there alone, and anything else
+# meets it as the formula's error. Each figure is counted by hand in its
+# comment. Forge refused the IS functions and IFERROR here, and gave 0 for
+# SUM(IFERROR(1/{1;0}, 0)).
+
+_forge_version: "5.3.0"
+
+d:
+  t: [b, A, a, B, c, b, C, a]
+  z: [1, 0, 2, 0]
+
+assumptions:
+  test_error_item_isnumber_of_find:
+    # UPPER(d.t) is B, A, A, B, C, B, C, A: FIND("B") is 1 in items 1, 4
+    # and 6, #VALUE! in the five others
+    value: 3
+    formula: =SUMPRODUCT(--ISNUMBER(FIND("B", UPPER(d.t))))
+    expected: 3
+  test_error_item_isnumber_of_search:
+    # SEARCH ignores case: b, B and b
+    value: 3
+    formula: =SUMPRODUCT(--ISNUMBER(SEARCH("b", d.t)))
+    expected: 3
+  test_error_item_iserror_of_find:
+    # FIND("B", d.t) finds item 4 alone: seven #VALUE!
+    value: 7
+    formula: =SUMPRODUCT(--ISERROR(FIND("B", d.t)))
+    expected: 7
+  test_error_item_isna_of_find:
+    # #VALUE! is no #N/A
+    value: 0
+    formula: =SUMPRODUCT(--ISNA(FIND("B", d.t)))
+    expected: 0
+  test_error_item_count_of_search:
+    # COUNT skips the five #VALUE! items, which are no numbers
+    value: 3
+    formula: =COUNT(SEARCH("b", d.t))
+    expected: 3
+  test_error_item_iferror_of_a_division:
+    # 1/1, #DIV/0!, 1/2, #DIV/0!: 1 + 0 + 0.5 + 0
+    value: 1.5
+    formula: =SUM(IFERROR(1 / d.z, 0))
+    expected: 1.5
+  test_error_item_iferror_of_sqrt:
+    # SQRT({4;-1}) is {2;#NUM!}, then {2;0}
+    value: 2
+    formula: =SUM(IFERROR(SQRT({4;-1}), 0))
+    expected: 2
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  test_error_item_iferror_of_an_operator:
+    # 1/{1;0} is {1;#DIV/0!}, then {1;0}
+    value: 1
+    formula: =SUM(IFERROR(1 / {1;0}, 0))
+    expected: 1
+    libreoffice: "Gnumeric 1.12 gives the function only the first item of an array constant"
+  test_error_item_sum_meets_it:
+    # SUM of an array holding #DIV/0! is that error: IFERROR's -1
+    value: -1
+    formula: =IFERROR(SUM(1 / d.z), -1)
+    expected: -1
+  test_error_item_iserr_of_find:
+    # ISERR is TRUE for an error other than #N/A: the seven #VALUE!
+    value: 7
+    formula: =SUMPRODUCT(--ISERR(FIND("B", d.t)))
+    expected: 7
+  test_error_item_iserr_of_na:
+    # #N/A is the one error ISERR is FALSE for
+    value: 0
+    formula: =IF(ISERR(NA()), 1, 0)
+    expected: 0

@@ -272,7 +272,10 @@ fn shape_of(arg: &Expr, ctx: &EvalContext) -> Result<Referred, EvalError> {
     if is_place_call(arg) {
         return refer(arg, ctx);
     }
-    Ok(Referred::Value(evaluate(arg, ctx)?))
+    // An array's items in error are counted as items (ADR-093)
+    Ok(Referred::Value(super::super::error_item::holding(
+        arg, ctx,
+    )?))
 }
 
 /// Convert column number (1-based) to Excel-style letter(s)

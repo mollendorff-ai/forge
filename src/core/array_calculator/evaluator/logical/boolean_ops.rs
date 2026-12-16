@@ -86,19 +86,27 @@ pub fn eval_or(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 /// Evaluate NOT function - returns the logical negation
 pub fn eval_not(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 1)?;
-    let val = evaluate(&args[0], ctx)?;
+    let val = super::super::error_item::holding(&args[0], ctx)?;
     if let Value::Array(items) = &val {
         if items.len() != 1 {
+            // Each item's own answer, its error kept (ADR-093)
             return Ok(Value::Array(
                 items
                     .iter()
-                    .map(|item| Value::Boolean(!super::conditionals::element_holds(item)))
+                    .map(|item| {
+                        super::super::error_item::kept(
+                            super::conditionals::condition(name, item)
+                                .map(|holds| Value::Boolean(!holds)),
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .into(),
             )
             .shaped_like(items));
         }
     }
+    // NOT of an error is that error, in Excel too
+    let val = super::super::error_item::met(val, super::super::error_item::AGGREGATE)?;
     Ok(Value::Boolean(!super::conditionals::condition(name, &val)?))
 }
 

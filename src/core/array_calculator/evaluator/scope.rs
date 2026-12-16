@@ -43,7 +43,8 @@ impl Aliases {
 pub fn evaluate_without_row(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
     let before = ctx.hidden_row.get();
     ctx.hidden_row.set(before + 1);
-    let result = evaluate_expr(expr, ctx);
+    let result =
+        evaluate_expr(expr, ctx).and_then(|value| super::error_item::met(value, ctx.reader.get()));
     ctx.hidden_row.set(before);
     result
 }

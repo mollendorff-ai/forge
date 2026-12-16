@@ -10,6 +10,7 @@ mod criterion;
 mod dates;
 pub(crate) mod day_count;
 mod each_item;
+mod error_item;
 mod financial;
 mod logical;
 mod lookup;
@@ -29,6 +30,7 @@ mod typed;
 mod values;
 pub(crate) mod wildcard;
 pub use scope::{evaluate_without_row, Aliases};
+pub(crate) use serial::parse_date_value;
 pub use serial::{
     date_result, date_serial, excel_date_serial, excel_serial, serial_date_text, serial_day,
 };
@@ -83,6 +85,10 @@ pub struct EvalContext {
     /// The arguments already evaluated, by the address of their node, that
     /// the function of one value being called reads (`each_item.rs`)
     pub given: std::cell::RefCell<Vec<(usize, Result<Value, EvalError>)>>,
+    /// Set for the one evaluation whose array may keep its items' errors (`error_item.rs`)
+    pub holding: std::cell::Cell<bool>,
+    /// What kind of function reads what `evaluate` gives (`error_item::reader`)
+    pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
     /// may use, with the full name each stands for. A name in `scalars`
     /// comes first, so a column or a LAMBDA parameter laid over the context
@@ -117,6 +123,8 @@ impl EvalContext {
             whole_args: std::cell::RefCell::new(Vec::new()),
             hidden_row: std::cell::Cell::new(0),
             given: std::cell::RefCell::new(Vec::new()),
+            holding: std::cell::Cell::new(false),
+            reader: std::cell::Cell::new(error_item::NO_READER),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
             formula_table: None,
@@ -211,9 +219,10 @@ pub fn evaluate_cell(expr: &Expr, body: &str, ctx: &EvalContext) -> Result<Value
         Expr::BinaryOp { op, left, right }
             if (op == "+" || op == "-") && !wrapped_in_parentheses(body) =>
         {
-            let left_val = evaluate(left, ctx)?;
-            let right_val = evaluate(right, ctx)?;
+            let left_val = error_item::holding(left, ctx)?;
+            let right_val = error_item::holding(right, ctx)?;
             evaluate_final_op(op, &left_val, &right_val)
+                .and_then(|value| error_item::met(value, error_item::NO_READER))
         },
         _ => evaluate(expr, ctx),
     }
@@ -254,6 +263,15 @@ pub fn wrapped_in_parentheses(body: &str) -> bool {
 /// Returns `EvalError` if the expression cannot be evaluated (e.g., unknown
 /// function, type mismatch, or division by zero).
 pub fn evaluate(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
+    // An array's item in error is the formula's error, unless the caller
+    // reads it as an answer (ADR-093)
+    if ctx.holding.replace(false) {
+        return evaluated(expr, ctx);
+    }
+    evaluated(expr, ctx).and_then(|value| error_item::met(value, ctx.reader.get()))
+}
+
+fn evaluated(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
     if let Some(given) = each_item::given(expr, ctx) {
         return given;
     }
@@ -357,20 +375,22 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     }
 
                     // Evaluate the body with the new context
-                    evaluate(&body, &new_ctx)
+                    // Its result is handed on, its items' errors kept (ADR-093)
+                    error_item::holding(&body, &new_ctx)
                 },
                 _ => Err(EvalError::new("Cannot call non-lambda value")),
             }
         },
 
+        // An item in error stays in its item through an operator (ADR-093)
         Expr::BinaryOp { op, left, right } => {
-            let left_val = evaluate(left, ctx)?;
-            let right_val = evaluate(right, ctx)?;
+            let left_val = error_item::holding(left, ctx)?;
+            let right_val = error_item::holding(right, ctx)?;
             evaluate_binary_op(op, &left_val, &right_val)
         },
 
         Expr::UnaryOp { op, operand } => {
-            let val = evaluate(operand, ctx)?;
+            let val = error_item::holding(operand, ctx)?;
             evaluate_unary_op(op, &val)
         },
 
@@ -531,12 +551,17 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
 /// array it is given (`each_item.rs`)
 fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     let upper_name = name.to_uppercase();
-    if each_item::of_one_value(&upper_name) {
-        return each_item::each_item(&upper_name, args, ctx, || {
+    // What this function reads, it reads as its kind of reader (ADR-093)
+    let before = ctx.reader.replace(error_item::reader(&upper_name));
+    let result = if each_item::of_one_value(&upper_name) {
+        each_item::each_item(&upper_name, args, ctx, || {
             dispatch(name, &upper_name, args, ctx)
-        });
-    }
-    dispatch(name, &upper_name, args, ctx)
+        })
+    } else {
+        dispatch(name, &upper_name, args, ctx)
+    };
+    ctx.reader.set(before);
+    result
 }
 
 /// Evaluate a function call - dispatches to category-specific modules
@@ -794,35 +819,6 @@ pub(crate) fn collect_values_as_vec(
     match val {
         Value::Array(arr) => Ok(arr.into()),
         other => Ok(std::sync::Arc::new(vec![other])),
-    }
-}
-
-/// Check if a value matches a criteria (supports comparisons like ">50", "<=100", "<>0", "=text")
-/// (used by conditional functions)
-/// Parse a Value into a `NaiveDate` (supports YYYY-MM-DD strings and Excel serial numbers)
-pub(crate) fn parse_date_value(val: &Value) -> Result<chrono::NaiveDate, EvalError> {
-    use chrono::NaiveDate;
-
-    match val {
-        Value::Text(s) => {
-            // Try YYYY-MM-DD format
-            NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                .map_err(|_| EvalError::new(format!("Invalid date format: '{s}'")))
-        },
-        Value::Number(n) => {
-            // Excel's serial, its fraction cut: the day DATE gives it (day 1
-            // is 1900-01-01). A negative serial is no date, nor is 60, the
-            // 29 February 1900 Excel counts and the calendar never had.
-            let days = n.to_i64().filter(|days| *days >= 0);
-            days.and_then(serial_day).ok_or_else(|| {
-                EvalError::new(if days == Some(60) {
-                    format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
-                } else {
-                    format!("Invalid Excel date serial: {n}")
-                })
-            })
-        },
-        _ => Err(EvalError::new("Expected date string or serial number")),
     }
 }
 

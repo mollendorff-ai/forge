@@ -28,6 +28,7 @@ fn takes_an_error(name: &str) -> bool {
             | "TYPE"
             | "ISBLANK"
             | "ISERROR"
+            | "ISERR"
             | "ISNA"
             | "ISNUMBER"
             | "ISTEXT"

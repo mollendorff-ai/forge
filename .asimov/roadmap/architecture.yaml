@@ -23,6 +23,13 @@ backlog:
     how: "Add warnings to that list, once a release has it"
     model: "Sonnet 5.5, low: one line"
 
+  - id: A-ERROR-IN-AN-ITEM-PAGES
+    title: "The evaluator's page names Value::Error, an error held in one item of an array (ADR-093)"
+    why: "Filed 2026-12-15 by the engine lane (E-ERROR-IN-AN-ITEM): an item of an array can now hold an error, as in Excel (SQRT({4;-1}) is {2;#NUM!}); the IS functions, IFERROR, IFNA, TYPE, COUNT, COUNTA, IF, INDEX, ROWS and MATCH read it there, and evaluate turns an array holding one into the formula's error for every other reader (src/core/array_calculator/evaluator/error_item.rs). ADR-093 is written and indexed by the engine lane. docs/architecture/03-FORMULA-EVALUATION.md does not name the new kind of value, and A-ADR-FUNCTIONS-OF-ONE-VALUE's why states the limit this removes (an item in error fails the whole formula; two lengths are refused, now #N/A past the shorter)"
+    how: "Name Value::Error and the check in evaluate in page 03's account of values; update A-ADR-FUNCTIONS-OF-ONE-VALUE's why before its ADR is written"
+    acceptance: "Page 03 names the error item and ADR-093; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: a paragraph from the ADR"
+
   - id: A-MIXED-DATA-COLUMN
     title: "Page 02 says a column of data may be Mixed, and its ADR-095 is in the index"
     why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN). ADR-095: ColumnValue::Mixed, which was a formula column's only, is also a column of data in model format 5.7.0 (['n/a', 100, 200]), with CellValue::Empty for null among its values. The features lane added ADR-095's row to docs/architecture/README.md, as a new ADR needs; page 02 (the data model) still says a column of data holds one kind"

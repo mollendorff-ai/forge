@@ -3,7 +3,7 @@
 
 /// Excel's function names, upper case and in byte order, so that a lookup can
 /// bisect. A test keeps the order.
-const EXCEL_FUNCTIONS: [&str; 195] = [
+const EXCEL_FUNCTIONS: [&str; 196] = [
     "ABS",
     "ACCRINT",
     "ACOS",
@@ -68,6 +68,7 @@ const EXCEL_FUNCTIONS: [&str; 195] = [
     "IPMT",
     "IRR",
     "ISBLANK",
+    "ISERR",
     "ISERROR",
     "ISEVEN",
     "ISFORMULA",
@@ -217,7 +218,7 @@ mod tests {
         // A function in the list (`forge functions`) that the export does not
         // know would be written as its value, with a warning. Forge's own
         // functions and the Monte Carlo ones have no Excel name and are left out.
-        use crate::functions::registry::{Category, FUNCTIONS};
+        use crate::functions::registry::{all_functions, Category};
         let own = [
             "SCENARIO",
             "PREV",
@@ -225,8 +226,7 @@ mod tests {
             "VARIANCE_PCT",
             "VARIANCE_STATUS",
         ];
-        let missing: Vec<&str> = FUNCTIONS
-            .iter()
+        let missing: Vec<&str> = all_functions()
             .filter(|f| !matches!(f.category, Category::MonteCarlo | Category::ForgeNative))
             .map(|f| f.name)
             .filter(|n| !own.contains(n))
