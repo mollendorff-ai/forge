@@ -117,14 +117,6 @@ backlog:
     model: "Opus 5.5, medium: a meaning to decide, and the model calculated under a scenario inside a formula"
 
 
-  - id: F-ACCRINT-CALC-METHOD
-    title: "ACCRINT takes its eighth argument, calc_method, as Excel does"
-    kind: "A refusal of a valid input"
-    why: "Found 2026-12-10 by the audit lane (AU-MAP-FINANCIAL, the released 10.0.0-rc.48; validation/sweep/finedge.py). ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]) has eight arguments on Microsoft's ACCRINT page; Forge's takes six or seven ('ACCRINT requires 6-7 arguments, got 8'), so the page's own examples are errors: ACCRINT(DATE(2008,4,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, TRUE) is 7.222222222 and ACCRINT(DATE(2008,3,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, FALSE) 15.55555556 in Excel. calc_method TRUE, or omitted, accrues from issue; FALSE accrues from first_interest once settlement is past it: ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, FALSE) is 1000 * 0.1 / 2 * (1 + 5/180) = 51.3888888889 by hand, and TRUE 101.3888888889 (Forge's seven-argument answer today). LibreOffice 26.2 has no calc_method; Gnumeric takes it"
-    how: "Accept an eighth argument, read as a logical value; FALSE starts the accrual at first_interest when settlement is after it, as the page says. forge functions and --help name it"
-    acceptance: "Unit tests in the ACCRINT module of the four cases above, figures from Microsoft's ACCRINT page and the hand derivation, written first and seen to fail; finedge.py's four HELD cases then agree; a Gnumeric spec of the page's two examples (Gnumeric judges calc_method)"
-    model: "Sonnet 5.5, medium: one argument and its tests"
-
   - id: F-MIXED-DATA-COLUMN
     title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"
     kind: "A refusal of a valid input"
@@ -150,6 +142,15 @@ backlog:
     model: "Opus 5.5, high, if taken up: ADR-054 and the parser"
 
 done:
+  - id: F-ACCRINT-CALC-METHOD
+    title: "ACCRINT takes its eighth argument, calc_method, as Excel does"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-10 by the audit lane (AU-MAP-FINANCIAL, the released 10.0.0-rc.48; validation/sweep/finedge.py). ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]) has eight arguments on Microsoft's ACCRINT page; Forge's takes six or seven ('ACCRINT requires 6-7 arguments, got 8'), so the page's own examples are errors: ACCRINT(DATE(2008,4,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, TRUE) is 7.222222222 and ACCRINT(DATE(2008,3,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, FALSE) 15.55555556 in Excel. calc_method TRUE, or omitted, accrues from issue; FALSE accrues from first_interest once settlement is past it: ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, FALSE) is 1000 * 0.1 / 2 * (1 + 5/180) = 51.3888888889 by hand, and TRUE 101.3888888889 (Forge's seven-argument answer today). LibreOffice 26.2 has no calc_method; Gnumeric takes it"
+    how: "Accept an eighth argument, read as a logical value; FALSE starts the accrual at first_interest when settlement is after it, as the page says. forge functions and --help name it"
+    acceptance: "Unit tests in the ACCRINT module of the four cases above, figures from Microsoft's ACCRINT page and the hand derivation, written first and seen to fail; finedge.py's four HELD cases then agree; a Gnumeric spec of the page's two examples (Gnumeric judges calc_method)"
+    model: "Sonnet 5.5, medium: one argument and its tests"
+    built: "2026-12-15. ACCRINT takes calc_method (eighth argument, read; an error in it is refused). Excel for iOS measured on 2026-12-16 that FALSE gives TRUE's figure two periods past first_interest (150 both ways), so Forge accrues from issue for both, as Excel does in the page's examples (settlement before first_interest). The item's own FALSE hand case (51.3889) was not Excel's rule and is removed. Excel for iOS then measured four more FALSE cases (50.27778, 58.15217, 37.5, 101.3889), all TRUE's figure; test_accrint_calc_method_false_measured_in_excel holds them. The basis 1 one showed a wrong answer in the day count (58.28729): a last part period is measured against the period before it (day_count.rs); that rule fits this case and the long case of securities.rs, and three more Excel for iOS figures (70.38043, 57.01657, 22.66667; test_accrint_basis_1_part_period_measured_in_excel). Only ACCRINT uses accrued_interest. test_accrint_calc_method and test_accrint_calc_method_blind hold the page, the measured 150 and 12-case blind cases that follow the page; the Gnumeric spec holds the page's two examples."
+
   - id: F-STUDIO-CALCULATE-WARNINGS
     title: "Forge Studio shows calculate's warnings, as it shows its unit warnings"
     why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). forge calculate's result has a warnings list: each name under IFERROR, IFNA, TYPE or an IS function that names nothing in the model (=IFERROR(nothing_here, 0) is 0, as in Excel, and the warning names nothing_here). studio/app.js (line 194) lists unit_warnings only, so a Studio user's typo under IFERROR is still a silent fallback"

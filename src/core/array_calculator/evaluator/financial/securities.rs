@@ -87,8 +87,8 @@ pub(super) fn eval_accrint(
     args: &[Expr],
     ctx: &EvalContext,
 ) -> Result<Value, EvalError> {
-    // ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis])
-    require_args_range(name, args, 6, 7)?;
+    // ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])
+    require_args_range(name, args, 6, 8)?;
     let issue = date_arg(&args[0], ctx, "ACCRINT issue")?;
     let first_interest = date_arg(&args[1], ctx, "ACCRINT first interest")?;
     let settlement = date_arg(&args[2], ctx, "ACCRINT settlement")?;
@@ -96,6 +96,11 @@ pub(super) fn eval_accrint(
     let par = number_or(&args[4], ctx, 0.0)?;
     let frequency = number_or(&args[5], ctx, 0.0)?.trunc();
     let basis = basis_arg(args, 6, ctx, name)?;
+    // calc_method is read (a value that is an error is refused), but Excel
+    // gives FALSE the figure of TRUE where it was measured: settlement before
+    // first_interest (the page's example) and two periods past it (Excel for
+    // iOS, 2026-12-16: 150 both ways), so both accrue from issue
+    optional_number(args, 7, ctx, 1.0)?;
     if issue >= settlement {
         return Err(EvalError::new(
             "#NUM!: ACCRINT issue date must be before settlement",
@@ -182,6 +187,144 @@ mod tests {
         // Issue=0, FirstInterest=365, Settlement=180, Rate=0.06, Par=1000, Frequency=1
         let result = eval("ACCRINT(0, 365, 180, 0.06, 1000, 1)", &ctx).unwrap();
         assert!(matches!(result, Value::Number(n) if n > 0.0));
+    }
+
+    /// `calc_method`, Excel's ACCRINT page (the first two) and a hand
+    /// derivation: 1000 * 0.1 / 2 * (1 + 5/180) = 51.3888888889
+    #[test]
+    fn test_accrint_calc_method() {
+        assert_close(
+            "ACCRINT(DATE(2008,4,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, TRUE)",
+            7.222_222_222,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, FALSE)",
+            15.555_555_56,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,15), DATE(2008,9,15), DATE(2009,3,20), 0.1, 1000, 2, 0, TRUE)",
+            101.388_888_888_9,
+        );
+    }
+
+    /// Cases written blind by a fresh agent from Microsoft's ACCRINT page and
+    /// hand derivations; the FALSE case two periods past `first_interest` is
+    /// Excel for iOS's 150 (2026-12-16), not the agent's 100; the FALSE cases
+    /// that follow a rule Excel did not give are left out (30/360 days, or actual days over the quasi-coupon
+    /// period for basis 1).
+    #[test]
+    fn test_accrint_calc_method_blind() {
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,8,31),DATE(2008,5,1),0.1,1000,2,0)",
+            16.666_666_67,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,4,5),DATE(2008,8,31),DATE(2008,5,1),0.1,1000,2,0,TRUE)",
+            7.222_222_222,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,1),0.1,1000,2,0,TRUE)",
+            50.0,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,1),0.1,1000,2,0,FALSE)",
+            50.0,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,5,1),0.1,1000,2,0,FALSE)",
+            16.666_666_67,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,1)",
+            50.277_777_78,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0)",
+            50.277_777_78,
+        );
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2009,9,1),0.1,1000,2,0,FALSE)",
+            150.0,
+        );
+    }
+
+    /// FALSE gives TRUE's figure past `first_interest`: four cases measured in
+    /// Excel for iOS on 2026-12-16
+    #[test]
+    fn test_accrint_calc_method_false_measured_in_excel() {
+        for (formula, expected) in [
+            (
+                "DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,FALSE",
+                50.277_78,
+            ),
+            (
+                "DATE(2008,3,1),DATE(2008,9,1),DATE(2008,10,1),0.1,1000,2,1,FALSE",
+                58.152_17,
+            ),
+            (
+                "DATE(2008,3,1),DATE(2008,6,1),DATE(2008,7,16),0.1,1000,4,0,FALSE",
+                37.5,
+            ),
+            (
+                "DATE(2008,3,15),DATE(2008,9,15),DATE(2009,3,20),0.1,1000,2,0,FALSE",
+                101.388_9,
+            ),
+        ] {
+            let got = super::super::super::tests::number(&format!("ACCRINT({formula})"));
+            assert!(
+                (got - expected).abs() < 5e-5,
+                "{formula}: got {got}, Excel {expected}"
+            );
+        }
+    }
+
+    /// Basis 1, a last part period: three cases measured in Excel for iOS on
+    /// 2026-12-16
+    #[test]
+    fn test_accrint_basis_1_part_period_measured_in_excel() {
+        for (formula, expected) in [
+            (
+                "DATE(2008,3,1),DATE(2008,9,1),DATE(2008,11,15),0.1,1000,2,1,TRUE",
+                70.380_43,
+            ),
+            (
+                "DATE(2009,1,15),DATE(2009,7,15),DATE(2009,9,30),0.08,1000,2,1,TRUE",
+                57.016_57,
+            ),
+            (
+                "DATE(2008,2,10),DATE(2008,5,10),DATE(2008,6,25),0.06,1000,4,1,TRUE",
+                22.666_67,
+            ),
+        ] {
+            let got = super::super::super::tests::number(&format!("ACCRINT({formula})"));
+            assert!(
+                (got - expected).abs() < 5e-5,
+                "{formula}: got {got}, Excel {expected}"
+            );
+        }
+    }
+
+    /// Basis 1, settlement on a coupon date: two whole periods earn two
+    /// coupons, 2 * 1000 * 0.1 / 2 = 100 (by hand), whatever their lengths
+    /// (184 and 181 days)
+    #[test]
+    fn test_accrint_basis_1_whole_periods() {
+        assert_close(
+            "ACCRINT(DATE(2008,3,1),DATE(2008,9,1),DATE(2009,3,1),0.1,1000,2,1)",
+            100.0,
+        );
+    }
+
+    /// A `calc_method` that is not a logical value or a number is refused
+    #[test]
+    fn test_accrint_calc_method_must_be_logical() {
+        let ctx = EvalContext::new();
+        let error = eval(
+            "ACCRINT(DATE(2008,3,1), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, 1/0)",
+            &ctx,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("Division by zero"), "{error}");
     }
 
     #[test]
