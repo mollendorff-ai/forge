@@ -8,6 +8,7 @@
 
 mod bayesian;
 mod bootstrap;
+mod commands;
 mod decision_tree;
 mod real_options;
 mod sensitivity;
@@ -45,6 +46,7 @@ pub fn run(spec: &AnalyticsTestSpec, env: &Env) -> Option<TestResult> {
         Some("decision_tree_validator.R") => Some(decision_tree::run(spec, env)),
         Some("real_options_validator.R") => Some(real_options::run(spec, env)),
         Some("bayesian_validator.R") => Some(bayesian::run(spec, env)),
+        Some("commands_validator.R") => Some(commands::run(spec, env)),
         Some("sampling_validator.R") => Some(crate::sampling::run(spec, env)),
         Some("value_of_information_validator.R") => {
             Some(crate::value_of_information::run(spec, env))
