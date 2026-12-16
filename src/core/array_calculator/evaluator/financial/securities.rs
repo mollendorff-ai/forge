@@ -248,6 +248,36 @@ mod tests {
         );
     }
 
+    /// FALSE gives TRUE's figure past `first_interest`: four cases measured in
+    /// Excel for iOS on 2026-12-16
+    #[test]
+    fn test_accrint_calc_method_false_measured_in_excel() {
+        for (formula, expected) in [
+            (
+                "DATE(2008,3,1),DATE(2008,9,1),DATE(2008,9,2),0.1,1000,2,0,FALSE",
+                50.277_78,
+            ),
+            (
+                "DATE(2008,3,1),DATE(2008,9,1),DATE(2008,10,1),0.1,1000,2,1,FALSE",
+                58.152_17,
+            ),
+            (
+                "DATE(2008,3,1),DATE(2008,6,1),DATE(2008,7,16),0.1,1000,4,0,FALSE",
+                37.5,
+            ),
+            (
+                "DATE(2008,3,15),DATE(2008,9,15),DATE(2009,3,20),0.1,1000,2,0,FALSE",
+                101.388_9,
+            ),
+        ] {
+            let got = super::super::super::tests::number(&format!("ACCRINT({formula})"));
+            assert!(
+                (got - expected).abs() < 5e-5,
+                "{formula}: got {got}, Excel {expected}"
+            );
+        }
+    }
+
     /// A `calc_method` that is not a logical value or a number is refused
     #[test]
     fn test_accrint_calc_method_must_be_logical() {
