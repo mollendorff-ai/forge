@@ -456,6 +456,7 @@ mod tests {
             "later".to_string(),
             vec![Value::Number(45000.0), Value::Null],
         );
+        table.insert("flag".to_string(), vec![Value::Boolean(true), Value::Null]);
         ctx.tables.insert(
             "z".to_string(),
             table.into_iter().map(|(k, v)| (k, v.into())).collect(),
@@ -469,6 +470,16 @@ mod tests {
             matches!(&typed, Err(e) if e.message.contains("#NUM!")),
             "{typed:?}"
         );
+        // Only XNPV's typed logical date is #NUM!; XIRR's, and a logical
+        // value from a reference, are no date, as before
+        for f in ["XIRR(-100, TRUE)", "XNPV(0.1, 100, INDEX(z.flag, 1))"] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.message.contains("requires dates")
+                    && !e.message.contains("#NUM!")),
+                "{f}: {got:?}"
+            );
+        }
         let later = eval("XNPV(0, {-1, 2}, z.later)", &ctx);
         assert!(
             matches!(&later, Err(e) if e.message.contains("#NUM!")),
