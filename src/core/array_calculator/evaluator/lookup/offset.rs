@@ -1069,6 +1069,12 @@ mod tests {
         // A bound row still reads as its items, and a negative width of it
         // is refused, not turned into a rightward block
         h::is_exactly("LET(x, {1,2,3}, SUM(OFFSET(x, 0, 0)))", 6.0);
+        // A part of a table-shaped list is still refused as too wide
+        h::fails_in(
+            "LET(x, SEQUENCE(2, 3), SUM(OFFSET(x, 0, 0, 1, 3)))",
+            &crate::core::array_calculator::evaluator::EvalContext::new(),
+            "no two-dimensional values",
+        );
         h::fails_in(
             "LET(x, {1,2,3}, OFFSET(x, 0, 0, 1, -3))",
             &crate::core::array_calculator::evaluator::EvalContext::new(),
