@@ -29,14 +29,51 @@ fn drop_planned_formulas(model: &mut ParsedModel) {
     }
 }
 
+/// Give each uncertain column of `source` (an `MC.*` row formula) back to
+/// `calculated`, here and in the files it includes at any depth: its values
+/// stay the plan values it was calculated at, and its formula and metadata go
+/// beside them, so the workbook writes the values with the formula in a note
+/// and a line in the export's list (E-EXPORT-INCLUDED-UNCERTAIN-COLUMN).
+pub fn keep_uncertain_columns(calculated: &mut ParsedModel, source: &ParsedModel) {
+    for (table_name, t) in &mut calculated.tables {
+        if let Some(source) = source.tables.get(table_name) {
+            for (column, formula) in &source.row_formulas {
+                if crate::monte_carlo::is_distribution(formula) {
+                    t.row_formulas.insert(column.clone(), formula.clone());
+                    t.formula_metadata.extend(
+                        source
+                            .formula_metadata
+                            .get(column)
+                            .map(|meta| (column.clone(), meta.clone())),
+                    );
+                }
+            }
+        }
+    }
+    for (alias, included) in &mut calculated.resolved_includes {
+        if let Some(source) = source.resolved_includes.get(alias) {
+            keep_uncertain_columns(&mut included.model, &source.model);
+        }
+    }
+}
+
 /// `model`, an included file, calculated at plan, so a value it defines by
 /// formula is cached and a value it reads from a file it includes is known.
-/// Each uncertain input keeps its formula, for its note. A file that does not
-/// calculate is written as it is: the main model's calculation reports that
-/// error.
+/// An uncertain column is set at its plan values, one a row, here and in the
+/// files it includes, as `forge export` sets the main model's (and where the
+/// main model does not calculate, its formula is still there). Each uncertain
+/// input keeps its formula, for its note. A file that does not calculate is
+/// written as it is: the main model's calculation reports that error.
 pub(super) fn calculated_at_plan(model: &ParsedModel) -> ParsedModel {
     let mut at_plan = model.clone();
     drop_planned_formulas(&mut at_plan);
+    let plan = crate::monte_carlo::engine::plan_of(model).unwrap_or_default();
+    for (name, plan) in &plan {
+        if crate::types::parse_row_input_name(name).is_some() {
+            // A name `plan_of` gives is one `set_input` takes
+            let _ = at_plan.set_input(name, plan.value);
+        }
+    }
     crate::core::ArrayCalculator::new(at_plan)
         .calculate_all()
         .map_or_else(
@@ -47,6 +84,7 @@ pub(super) fn calculated_at_plan(model: &ParsedModel) -> ParsedModel {
                         var.formula.clone_from(&planned.formula);
                     }
                 }
+                keep_uncertain_columns(&mut calculated, model);
                 calculated
             },
         )
@@ -201,6 +239,345 @@ mod tests {
             .filter(|w| w.contains(": written as a value ('@base."))
             .count();
         assert_eq!(listed, 4, "{:?}", exported.warnings);
+    }
+
+    /// The notes of a workbook's cells, all sheets together
+    fn notes(bytes: &[u8]) -> String {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut notes = String::new();
+        for index in 0..archive.len() {
+            let mut file = archive.by_index(index).unwrap();
+            if file.name().unwrap().starts_with("xl/comments") {
+                std::io::Read::read_to_string(&mut file, &mut notes).unwrap();
+            }
+        }
+        notes
+    }
+
+    /// E-EXPORT-INCLUDED-UNCERTAIN-COLUMN, written first and seen to fail:
+    /// an included table's uncertain column s was written as plain numbers
+    /// with no note and no line in the export's list, and with an error in
+    /// the main model m was cached 0. By hand: MC.Normal(1, 0.1) is 1 at
+    /// plan (its mean), so s is 1, 1 and m = s * n is 1 * 1, 1 * 2 = 1, 2.
+    #[test]
+    fn an_included_uncertain_column_is_written_at_plan_with_its_note() {
+        let include = "_forge_version: \"5.4.0\"\nt:\n  n: [1, 2]\n  s: \"=MC.Normal(1, 0.1)\"\n  m: \"=s * n\"\n";
+        let main =
+            "_forge_version: \"5.4.0\"\n_includes:\n  - file: inc.yaml\n    as: i\nr:\n  x: 1\n";
+        let failing = format!("{main}  missing: {{formula: \"=MATCH(99, {{1, 2}}, 0)\"}}\n");
+        for (main, calculates) in [(main.to_string(), true), (failing, false)] {
+            let dir = tempfile::TempDir::new().unwrap();
+            std::fs::write(dir.path().join("inc.yaml"), include).unwrap();
+            std::fs::write(dir.path().join("main.yaml"), &main).unwrap();
+            let exported = export_bytes_core(&dir.path().join("main.yaml")).unwrap();
+            let warnings = exported.warnings.join("\n");
+            assert_eq!(!warnings.contains("does not calculate"), calculates);
+            assert!(
+                warnings.contains(
+                    "i.t.s: written as values (function MC.Normal has no Excel equivalent): \
+                     =MC.Normal(1, 0.1)"
+                ),
+                "{warnings}"
+            );
+            assert!(
+                notes(&exported.bytes).contains("=MC.Normal(1, 0.1)"),
+                "{}",
+                notes(&exported.bytes)
+            );
+            let mut book = Xlsx::new(std::io::Cursor::new(exported.bytes)).unwrap();
+            let sheet = book.worksheet_range("i.t").unwrap();
+            let header: Vec<String> = sheet
+                .rows()
+                .next()
+                .unwrap()
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            let at = |name: &str| header.iter().position(|h| h == name).unwrap();
+            let column =
+                |c: usize| -> Vec<Data> { sheet.rows().skip(1).map(|r| r[c].clone()).collect() };
+            assert_eq!(
+                column(at("s")),
+                [Data::Float(1.0), Data::Float(1.0)],
+                "{main}"
+            );
+            assert_eq!(
+                column(at("m")),
+                [Data::Float(1.0), Data::Float(2.0)],
+                "{main}"
+            );
+        }
+    }
+
+    /// At any depth: `mid.yaml` sums the uncertain column of the file it
+    /// includes, 1 + 1 = 2 at plan by hand, whether or not the main model
+    /// calculates
+    #[test]
+    fn a_nested_uncertain_column_is_at_plan_too() {
+        let base = "_forge_version: \"5.4.0\"\nt:\n  n: [1, 2]\n  s: \"=MC.Normal(1, 0.1)\"\n";
+        let mid = "_forge_version: \"5.4.0\"\n_includes:\n  - file: base.yaml\n    as: base\ng:\n  total: {formula: \"=SUM(@base.t.s)\"}\n";
+        let main =
+            "_forge_version: \"5.4.0\"\n_includes:\n  - file: mid.yaml\n    as: m\nr:\n  x: 1\n";
+        let failing = format!("{main}  missing: {{formula: \"=MATCH(99, {{1, 2}}, 0)\"}}\n");
+        for main in [main.to_string(), failing] {
+            let (mut book, _) =
+                export(&[("base.yaml", base), ("mid.yaml", mid), ("main.yaml", &main)]);
+            let sheet = book.worksheet_range("m.Scalars").unwrap();
+            let total = sheet
+                .rows()
+                .find(|r| r[0] == Data::String("m.g.total".to_string()));
+            assert_eq!(
+                total.map(|r| r[1].clone()),
+                Some(Data::Float(2.0)),
+                "{main}"
+            );
+        }
+    }
+
+    mod blind_uncertain_columns {
+        //! Blind cases of E-EXPORT-INCLUDED-UNCERTAIN-COLUMN (docs/SESSIONS.md),
+        //! written by a fresh agent (Sonnet 5.5, 2026-12-16) from the roadmap
+        //! item and ADR-095 alone, as it wrote them (X1 to X12): each figure
+        //! by hand in its comment, a plan value being the mean of a Normal,
+        //! the midpoint of a Uniform and the mode of a Triangular.
+
+        use super::notes;
+        use crate::cli::export_bytes_core;
+        use calamine::{Data, Reader, Xlsx};
+
+        const V: &str = "_forge_version: \"5.7.0\"\n";
+        const MAIN: &str = "_includes:\n  - file: inc.yaml\n    as: i\n";
+        const ERR: &str = "missing: {formula: \"=MATCH(99, {1, 2}, 0)\"}\n";
+
+        struct Exported {
+            book: Xlsx<std::io::Cursor<Vec<u8>>>,
+            notes: String,
+            warnings: Vec<String>,
+        }
+
+        /// Export `main.yaml` of `files`, each given without its version line
+        fn export(files: &[(&str, &str)]) -> Exported {
+            let dir = tempfile::TempDir::new().unwrap();
+            for (name, content) in files {
+                std::fs::write(dir.path().join(name), format!("{V}{content}")).unwrap();
+            }
+            let exported = export_bytes_core(&dir.path().join("main.yaml")).unwrap();
+            Exported {
+                notes: notes(&exported.bytes),
+                book: Xlsx::new(std::io::Cursor::new(exported.bytes)).unwrap(),
+                warnings: exported.warnings,
+            }
+        }
+
+        impl Exported {
+            /// The values of the column headed `name` on `sheet`
+            fn column(&mut self, sheet: &str, name: &str) -> Vec<Data> {
+                let range = self.book.worksheet_range(sheet).unwrap();
+                let mut rows = range.rows();
+                let at = rows
+                    .next()
+                    .unwrap()
+                    .iter()
+                    .position(|h| *h == Data::String(name.to_string()))
+                    .unwrap();
+                rows.map(|r| r[at].clone()).collect()
+            }
+
+            /// Column B of the row named `name` in column A, on any sheet
+            fn named(&mut self, name: &str) -> Option<Data> {
+                let sheets = self.book.sheet_names();
+                sheets.iter().find_map(|sheet| {
+                    let range = self.book.worksheet_range(sheet).ok()?;
+                    let row = range
+                        .rows()
+                        .find(|r| r[0] == Data::String(name.to_string()))?;
+                    Some(row[1].clone())
+                })
+            }
+
+            fn listed(&self, start: &str, formula: &str) -> bool {
+                self.warnings
+                    .iter()
+                    .any(|w| w.starts_with(start) && w.ends_with(formula))
+            }
+        }
+
+        fn f(values: &[f64]) -> Vec<Data> {
+            values.iter().map(|v| Data::Float(*v)).collect()
+        }
+
+        const X1: &str = "t:\n  n: [1, 2]\n  s: \"=MC.Normal(1, 0.1)\"\n  m: \"=s * n\"\n";
+
+        #[test]
+        fn x1_x2_basic_include_with_and_without_an_error_in_main() {
+            // m = s*n = 1*1, 1*2; s at its mean 1
+            for main in [MAIN.to_string(), format!("{MAIN}{ERR}")] {
+                let mut x = export(&[("inc.yaml", X1), ("main.yaml", &main)]);
+                assert_eq!(x.column("i.t", "n"), f(&[1.0, 2.0]), "{main}");
+                assert_eq!(x.column("i.t", "s"), f(&[1.0, 1.0]), "{main}");
+                assert_eq!(x.column("i.t", "m"), f(&[1.0, 2.0]), "{main}");
+                assert!(x.notes.contains("MC.Normal(1, 0.1)"), "{}", x.notes);
+                assert!(x.listed("i.t.s", "MC.Normal(1, 0.1)"), "{:?}", x.warnings);
+            }
+        }
+
+        #[test]
+        fn x3_uniform_negative_and_mixed_sign_rows_main_broken() {
+            // midpoint (2+4)/2 = 3; 3*1, 3*2, 3*-1
+            let mut x = export(&[
+                (
+                    "inc.yaml",
+                    "t:\n  n: [1, 2, -1]\n  s: \"=MC.Uniform(2, 4)\"\n  m: \"=s * n\"\n",
+                ),
+                ("main.yaml", &format!("{MAIN}{ERR}")),
+            ]);
+            assert_eq!(x.column("i.t", "s"), f(&[3.0, 3.0, 3.0]));
+            assert_eq!(x.column("i.t", "m"), f(&[3.0, 6.0, -3.0]));
+        }
+
+        #[test]
+        fn x4_triangular_a_column_of_one_row() {
+            // mode 2 (not the mean 3); 2*5 = 10
+            for main in [MAIN.to_string(), format!("{MAIN}{ERR}")] {
+                let mut x = export(&[
+                    (
+                        "inc.yaml",
+                        "t:\n  n: [5]\n  s: \"=MC.Triangular(1, 2, 6)\"\n  m: \"=s * n\"\n",
+                    ),
+                    ("main.yaml", &main),
+                ]);
+                assert_eq!(x.column("i.t", "s"), f(&[2.0]), "{main}");
+                assert_eq!(x.column("i.t", "m"), f(&[10.0]), "{main}");
+                assert!(x.notes.contains("MC.Triangular(1, 2, 6)"), "{}", x.notes);
+            }
+        }
+
+        #[test]
+        fn x5_zero_plan_value() {
+            // mean 0; 0*3, 0*4; a written 0, not an empty cell
+            let mut x = export(&[
+                (
+                    "inc.yaml",
+                    "t:\n  n: [3, 4]\n  s: \"=MC.Normal(0, 1)\"\n  m: \"=s * n\"\n",
+                ),
+                ("main.yaml", &format!("{MAIN}{ERR}")),
+            ]);
+            assert_eq!(x.column("i.t", "s"), f(&[0.0, 0.0]));
+            assert_eq!(x.column("i.t", "m"), f(&[0.0, 0.0]));
+            assert!(x.notes.contains("MC.Normal(0, 1)"), "{}", x.notes);
+        }
+
+        #[test]
+        fn x6_negative_mean_negative_n() {
+            // -2*1 = -2; -2*-3 = 6
+            let mut x = export(&[
+                (
+                    "inc.yaml",
+                    "t:\n  n: [1, -3]\n  s: \"=MC.Normal(-2, 0.5)\"\n  m: \"=s * n\"\n",
+                ),
+                ("main.yaml", &format!("{MAIN}{ERR}")),
+            ]);
+            assert_eq!(x.column("i.t", "s"), f(&[-2.0, -2.0]));
+            assert_eq!(x.column("i.t", "m"), f(&[-2.0, 6.0]));
+        }
+
+        #[test]
+        fn x7_an_empty_cell_at_the_start_or_the_end_read_by_the_row_formula() {
+            // An empty cell is 0 in arithmetic (ADR-095 decision 3): 1*0, 1*2
+            // and, at the end, 1*2, 1*0
+            for (n, m, empty) in [("[null, 2]", [0.0, 2.0], 0), ("[2, null]", [2.0, 0.0], 1)] {
+                let mut x = export(&[
+                    (
+                        "inc.yaml",
+                        &format!("t:\n  n: {n}\n  s: \"=MC.Normal(1, 0.1)\"\n  m: \"=s * n\"\n"),
+                    ),
+                    ("main.yaml", &format!("{MAIN}{ERR}")),
+                ]);
+                assert_eq!(x.column("i.t", "n")[empty], Data::Empty, "{n}");
+                assert_eq!(x.column("i.t", "s"), f(&[1.0, 1.0]), "{n}");
+                assert_eq!(x.column("i.t", "m"), f(&m), "{n}");
+            }
+        }
+
+        #[test]
+        fn x8_nested_include_main_mid_base() {
+            // Uniform(0, 2) midpoint 1; m = 1, 2, 3; SUM = 6; r = 6 * 2 = 12
+            let base = "t:\n  n: [1, 2, 3]\n  s: \"=MC.Uniform(0, 2)\"\n  m: \"=s * n\"\n";
+            let mid = "_includes:\n  - file: base.yaml\n    as: b\ng:\n  total: {formula: \"=SUM(@b.t.m)\"}\n";
+            let main =
+                "_includes:\n  - file: mid.yaml\n    as: i\nr: {formula: \"=@i.g.total * 2\"}\n";
+            let mut x = export(&[
+                ("base.yaml", base),
+                ("mid.yaml", mid),
+                ("main.yaml", &format!("{main}{ERR}")),
+            ]);
+            assert_eq!(x.named("i.g.total"), Some(Data::Float(6.0)));
+            // X8b: the main model calculates too
+            let mut x = export(&[("base.yaml", base), ("mid.yaml", mid), ("main.yaml", main)]);
+            assert_eq!(x.named("i.g.total"), Some(Data::Float(6.0)));
+            assert_eq!(x.named("r"), Some(Data::Float(12.0)));
+        }
+
+        #[test]
+        fn x9_sum_and_average_of_the_column_in_the_include_and_in_main() {
+            // four rows of 10: SUM 40, AVERAGE 10 (Excel's SUM, AVERAGE pages)
+            let inc = "t:\n  n: [1, 2, 3, 4]\n  s: \"=MC.Normal(10, 2)\"\ng:\n  sum_s: {formula: \"=SUM(t.s)\"}\n  avg_s: {formula: \"=AVERAGE(t.s)\"}\n";
+            let main = format!("{MAIN}ms: {{formula: \"=SUM(@i.t.s)\"}}\n");
+            let mut x = export(&[("inc.yaml", inc), ("main.yaml", &main)]);
+            assert_eq!(x.named("i.g.sum_s"), Some(Data::Float(40.0)));
+            assert_eq!(x.named("i.g.avg_s"), Some(Data::Float(10.0)));
+            assert_eq!(x.named("ms"), Some(Data::Float(40.0)));
+            let mut x = export(&[("inc.yaml", inc), ("main.yaml", &format!("{main}{ERR}"))]);
+            assert_eq!(x.named("i.g.sum_s"), Some(Data::Float(40.0)));
+            assert_eq!(x.named("i.g.avg_s"), Some(Data::Float(10.0)));
+        }
+
+        #[test]
+        fn x10_two_distribution_columns_and_a_column_that_reads_both() {
+            // midpoint 5; mode 3; 5+3 = 8
+            let mut x = export(&[
+                (
+                    "inc.yaml",
+                    "t:\n  n: [1, 1]\n  a: \"=MC.Uniform(0, 10)\"\n  b: \"=MC.Triangular(0, 3, 9)\"\n  c: \"=a + b\"\n",
+                ),
+                ("main.yaml", &format!("{MAIN}{ERR}")),
+            ]);
+            assert_eq!(x.column("i.t", "a"), f(&[5.0, 5.0]));
+            assert_eq!(x.column("i.t", "b"), f(&[3.0, 3.0]));
+            assert_eq!(x.column("i.t", "c"), f(&[8.0, 8.0]));
+            assert!(x.notes.contains("MC.Uniform(0, 10)"), "{}", x.notes);
+            assert!(x.notes.contains("MC.Triangular(0, 3, 9)"), "{}", x.notes);
+            assert!(x.listed("i.t.a", "MC.Uniform(0, 10)"), "{:?}", x.warnings);
+            assert!(
+                x.listed("i.t.b", "MC.Triangular(0, 3, 9)"),
+                "{:?}",
+                x.warnings
+            );
+        }
+
+        #[test]
+        fn x11_an_uncertain_scalar_in_an_include_main_broken() {
+            // plan = mean 5; 5*2 = 10
+            let mut x = export(&[
+                (
+                    "inc.yaml",
+                    "g:\n  x: {formula: \"=MC.Normal(5, 1)\"}\n  y: {formula: \"=x * 2\"}\n",
+                ),
+                ("main.yaml", &format!("{MAIN}{ERR}")),
+            ]);
+            assert_eq!(x.named("i.g.x"), Some(Data::Float(5.0)));
+            assert_eq!(x.named("i.g.y"), Some(Data::Float(10.0)));
+        }
+
+        #[test]
+        fn x12_control_an_uncertain_column_of_the_main_model() {
+            // as X1
+            let mut x = export(&[("main.yaml", X1)]);
+            assert_eq!(x.column("t", "s"), f(&[1.0, 1.0]));
+            assert_eq!(x.column("t", "m"), f(&[1.0, 2.0]));
+            assert!(x.notes.contains("MC.Normal(1, 0.1)"), "{}", x.notes);
+            assert!(x.listed("t.s", "MC.Normal(1, 0.1)"), "{:?}", x.warnings);
+        }
     }
 
     mod blind {

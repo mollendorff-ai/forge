@@ -88,7 +88,11 @@ pub fn parse_array_value(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnVal
             for (i, val) in seq.iter().enumerate() {
                 match val {
                     Value::Bool(b) => bools.push(*b),
-                    Value::Null => return Err(empty_outside_numbers(col_name, i, "booleans")),
+                    // An empty cell among logical values: a column of more
+                    // than one kind, each cell as its kind (5.7.0,
+                    // E-IMPORTED-BLANK-BOOLEAN-CELL); the schema check
+                    // refuses it in an earlier format
+                    Value::Null => return Ok(super::mixed_column::parse(seq)),
                     _ => {
                         return Err(ForgeError::Parse(format!(
                             "Column '{}' row {}: Expected Boolean, found {}",
@@ -130,11 +134,12 @@ fn parse_numbers(col_name: &str, seq: &[Value]) -> ForgeResult<ColumnValue> {
     }
 }
 
-/// An empty cell is allowed only in a column of numbers or of text (ADR-059)
+/// An empty cell is allowed only in a column of numbers, of text (ADR-059) or
+/// of logical values (5.7.0)
 fn empty_outside_numbers(col_name: &str, row: usize, kind: &str) -> ForgeError {
     ForgeError::Parse(format!(
         "Column '{col_name}' row {row}: an empty cell (null) is allowed only in a column of \
-         numbers or of text, and this is a column of {kind}"
+         numbers, of text or of logical values, and this is a column of {kind}"
     ))
 }
 
@@ -210,6 +215,7 @@ pub const fn type_name(val: &Value) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::CellValue;
 
     fn column(text: &str) -> ForgeResult<ColumnValue> {
         let seq: Vec<Value> = yaml_serde::from_str(text).unwrap();
@@ -252,19 +258,27 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_cell_is_refused_outside_a_column_of_numbers_or_text() {
-        for (text, kind) in [
-            ("[\"2026-01-31\", null]", "dates"),
-            ("[true, null]", "booleans"),
-        ] {
-            assert_eq!(
-                refused(text),
-                format!(
-                    "Parse error: Column 'c' row 1: an empty cell (null) is allowed only in a \
-                     column of numbers or of text, and this is a column of {kind}"
-                )
-            );
-        }
+    fn an_empty_cell_is_refused_in_a_column_of_dates() {
+        assert_eq!(
+            refused("[\"2026-01-31\", null]"),
+            "Parse error: Column 'c' row 1: an empty cell (null) is allowed only in a column \
+             of numbers, of text or of logical values, and this is a column of dates"
+        );
+    }
+
+    /// E-IMPORTED-BLANK-BOOLEAN-CELL: an empty cell among logical values is
+    /// a column of more than one kind, each cell as its kind, where it was
+    /// refused
+    #[test]
+    fn an_empty_cell_among_logical_values_is_a_mixed_column() {
+        assert_eq!(
+            column("[true, null, false]").unwrap(),
+            ColumnValue::Mixed(vec![
+                CellValue::Boolean(true),
+                CellValue::Empty,
+                CellValue::Boolean(false),
+            ])
+        );
     }
 
     /// A list in a column of one kind is named by its row; values of more
@@ -749,6 +763,98 @@ totals:
             assert_eq!(column(c36, "h"), [0.0, 1.0, 0.0]);
             assert_eq!(column(c36, "i"), [0.0, 1.0, 0.0]);
             assert_eq!(column(c36, "j"), [0.0, 1.0, 0.0]);
+        }
+    }
+
+    mod blind_empty_logical_cell {
+        //! Blind cases of E-IMPORTED-BLANK-BOOLEAN-CELL (docs/SESSIONS.md),
+        //! written by a fresh agent (Sonnet 5.5, 2026-12-16) from the roadmap
+        //! item and ADR-095 alone, as it wrote them (B1 to B8): each figure
+        //! from Excel's pages (ISBLANK, COUNTA, COUNTBLANK, COUNTIF, COUNT,
+        //! AND, OR, SUMIF, ISLOGICAL) for a range TRUE, (empty), FALSE.
+
+        const BASE: &str = "t:\n  ok: [true, null, false]\n  v: [10, 20, 30]\n";
+
+        /// The scalar `r` of the model `table` with `r: {formula}`, 5.7.0
+        fn r(table: &str, formula: &str) -> Option<f64> {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("m.yaml");
+            let formula = formula.replace('"', "\\\"");
+            std::fs::write(
+                &path,
+                format!("_forge_version: \"5.7.0\"\n{table}r: {{formula: \"{formula}\"}}\n"),
+            )
+            .unwrap();
+            crate::cli::calculate_core(&path, true, None)
+                .unwrap()
+                .scalars["r"]
+        }
+
+        #[test]
+        fn each_case_gives_excels_figure() {
+            let cases = [
+                // B1: ISBLANK is TRUE for an empty cell
+                (BASE, "=IF(ISBLANK(INDEX(t.ok, 2)), 1, 0)", 1.0),
+                // B2: COUNTA counts TRUE and FALSE; COUNTBLANK the empty one
+                (BASE, "=COUNTA(t.ok)", 2.0),
+                (BASE, "=COUNTBLANK(t.ok)", 1.0),
+                // B3: only row 3 is FALSE; an empty cell matches neither
+                (BASE, "=COUNTIF(t.ok, FALSE)", 1.0),
+                (BASE, "=COUNTIF(t.ok, TRUE)", 1.0),
+                // B4: COUNT leaves logical values and empty cells out; ROWS 3
+                (BASE, "=COUNT(t.ok)", 0.0),
+                (BASE, "=ROWS(t.ok)", 3.0),
+                // B5: only row 3 matches FALSE, v = 30
+                (BASE, "=SUMIF(t.ok, FALSE, t.v)", 30.0),
+                // B6: null at the start and the end; AND ignores empty cells
+                ("t:\n  ok: [null, true, null]\n", "=COUNTA(t.ok)", 1.0),
+                ("t:\n  ok: [null, true, null]\n", "=COUNTBLANK(t.ok)", 2.0),
+                (
+                    "t:\n  ok: [null, true, null]\n",
+                    "=COUNTIF(t.ok, FALSE)",
+                    0.0,
+                ),
+                (
+                    "t:\n  ok: [null, true, null]\n",
+                    "=IF(AND(t.ok), 1, 0)",
+                    1.0,
+                ),
+                // B7: AND(TRUE, FALSE) FALSE, OR TRUE, empty cells ignored
+                (BASE, "=IF(AND(t.ok), 1, 0)", 0.0),
+                (BASE, "=IF(OR(t.ok), 1, 0)", 1.0),
+                // B7b
+                (
+                    "t:\n  ok: [true, null, true]\n",
+                    "=IF(AND(t.ok), 1, 0)",
+                    1.0,
+                ),
+                (
+                    "t:\n  ok: [true, null, true]\n",
+                    "=COUNTIF(t.ok, FALSE)",
+                    0.0,
+                ),
+                // B8: ISLOGICAL is TRUE only for a logical value
+                (
+                    "t:\n  ok: [null, null, true]\n",
+                    "=IF(ISLOGICAL(INDEX(t.ok, 1)), 1, 0)",
+                    0.0,
+                ),
+                (
+                    "t:\n  ok: [null, null, true]\n",
+                    "=IF(ISLOGICAL(INDEX(t.ok, 3)), 1, 0)",
+                    1.0,
+                ),
+                ("t:\n  ok: [null, null, true]\n", "=COUNTA(t.ok)", 1.0),
+            ];
+            let failed: Vec<String> = cases
+                .iter()
+                .filter_map(|(table, formula, expected)| {
+                    let got = r(table, formula);
+                    (got != Some(*expected))
+                        .then(|| format!("{table}{formula}: {got:?}, Excel {expected}"))
+                })
+                .collect();
+            assert!(failed.is_empty(), "{failed:#?}");
         }
     }
 }
