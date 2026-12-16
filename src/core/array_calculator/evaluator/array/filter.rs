@@ -588,8 +588,9 @@ mod blind_cases_of_the_listed_arguments {
             .iter()
             .filter_map(|(id, formula, want, _source)| {
                 let got = eval(formula, &ctx);
-                (agrees(&got, want) == HELD.contains(id))
-                    .then(|| format!("{id} {formula}: {got:?}, held {}", HELD.contains(id)))
+                let held = HELD.contains(id);
+                let line = format!("{id} {formula}: {got:?}, held {held}");
+                (agrees(&got, want) == held).then_some(line)
             })
             .collect();
         assert_eq!(wrong, Vec::<String>::new());

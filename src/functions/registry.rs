@@ -274,13 +274,14 @@ mod tests {
                         &text,
                         &std::collections::HashMap::new(),
                     )
-                    .ok()?;
+                    .unwrap();
                     let error = crate::core::ArrayCalculator::new(model)
                         .calculate_all()
-                        .err()?
-                        .to_string();
+                        .err()
+                        .map_or_else(String::new, |e| e.to_string());
+                    let line = format!("{}: {error}", f.syntax);
                     (error.contains(&format!("{} requires", f.name)) && error.contains(" argument"))
-                        .then(|| format!("{}: {error}", f.syntax))
+                        .then_some(line)
                 })
                 .collect();
             assert_eq!(refused, Vec::<String>::new());
