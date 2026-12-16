@@ -23,6 +23,12 @@ backlog:
     how: "Add warnings to that list, once a release has it"
     model: "Sonnet 5.5, low: one line"
 
+  - id: A-MIXED-DATA-COLUMN
+    title: "Page 02 says a column of data may be Mixed, and its ADR-095 is in the index"
+    why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN). ADR-095: ColumnValue::Mixed, which was a formula column's only, is also a column of data in model format 5.7.0 (['n/a', 100, 200]), with CellValue::Empty for null among its values. The features lane added ADR-095's row to docs/architecture/README.md, as a new ADR needs; page 02 (the data model) still says a column of data holds one kind"
+    how: "Page 02's sentence on ColumnValue and its class diagram name Mixed for data and CellValue::Empty"
+    model: "Sonnet 5.5, low: a sentence and a diagram"
+
 done:
   - id: AR-POSTS-SITE-PAGES
     title: "Page 07's diagram, page 11 and MAINTAINING.md say the blog posts are published with Studio"

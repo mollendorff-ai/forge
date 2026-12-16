@@ -82,13 +82,15 @@ fn table_to_value(table: &crate::types::Table) -> yaml_serde::Value {
                 v.iter().map(|t| Value::String(t.clone())).collect()
             },
             ColumnValue::Boolean(v) => v.iter().map(|b| Value::Bool(*b)).collect(),
-            // Each row as it is (only a formula gives such a column)
+            // Each row as it is (ADR-095)
             ColumnValue::Mixed(cells) => cells
                 .iter()
                 .map(|cell| match cell {
                     CellValue::Number(n) => number(*n),
                     CellValue::Text(t) => Value::String(t.clone()),
                     CellValue::Boolean(b) => Value::Bool(*b),
+                    // An empty cell is null (ADR-095)
+                    CellValue::Empty => Value::Null,
                 })
                 .collect(),
             // An empty cell is null (ADR-059)
@@ -351,7 +353,8 @@ fn write_include_files(dir: &Path, model: &crate::types::ParsedModel) -> ForgeRe
 }
 
 /// The model format an imported model needs: 5.7.0 when a column of text
-/// has an empty cell (E-IMPORTED-BLANK-TEXT-CELL), 5.4.0 when a scalar is a
+/// has an empty cell (E-IMPORTED-BLANK-TEXT-CELL) or a column holds values
+/// of more than one kind (ADR-095), 5.4.0 when a scalar is a
 /// date (ADR-060), 5.3.0 when a column of numbers has an empty cell
 /// (ADR-059), 5.1.0 otherwise.
 fn import_format(model: &crate::types::ParsedModel) -> &'static str {
@@ -372,8 +375,14 @@ fn import_format(model: &crate::types::ParsedModel) -> &'static str {
             .any(|table| table.columns.values().any(|c| kind(&c.values)))
     };
     let blanks = holds(|v| matches!(v, crate::types::ColumnValue::Blanks(_)));
-    // An empty cell among text is 5.7.0 (E-IMPORTED-BLANK-TEXT-CELL)
-    if holds(|v| matches!(v, crate::types::ColumnValue::TextBlanks(_))) {
+    // An empty cell among text (E-IMPORTED-BLANK-TEXT-CELL), or values of
+    // more than one kind (ADR-095), is 5.7.0
+    if holds(|v| {
+        matches!(
+            v,
+            crate::types::ColumnValue::TextBlanks(_) | crate::types::ColumnValue::Mixed(_)
+        )
+    }) {
         "5.7.0"
     } else if dates {
         "5.4.0"

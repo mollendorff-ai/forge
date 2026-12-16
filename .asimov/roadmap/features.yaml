@@ -117,14 +117,6 @@ backlog:
     model: "Opus 5.5, medium: a meaning to decide, and the model calculated under a scenario inside a formula"
 
 
-  - id: F-MIXED-DATA-COLUMN
-    title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"
-    kind: "A refusal of a valid input"
-    why: "Found 2026-12-10 by the engine lane (workstream 3 of the engine swarm, #775), deciding E-RANGE-NUMERIC-TEXT; the maintainer agreed it goes first. Excel sums a sheet column n/a, 100, 200 to 300. forge import makes such a column text (\"100\", \"200\"), because a model's data column cannot mix kinds: src/parser/arrays.rs (parse_array_value) refuses ['n/a', 100, 200] with 'Expected Text, found Number', and schema/forge-v5.3.0.schema.json has no type for it. While that holds, E-RANGE-NUMERIC-TEXT (a range's numeric text left out, as Excel's SUM, COUNT and AVERAGE pages say) would turn the imported column's sum from 300 into 0, a wrong answer in silence, so it waits for this item. #761 (E-MIXED-FORMULA-COLUMN) already gives a formula column ColumnValue::Mixed"
-    how: "An ADR, then a new model format: a data column of numbers, text and logical values together is read as ColumnValue::Mixed, each cell keeping its kind; the schema (schema/ and editors/vscode/schemas/), FORMATS, check_ functions, forge upgrade and the writer follow, as SESSIONS.md lists for a new format; forge import writes a mixed sheet column that way and forge export writes each cell as its kind"
-    acceptance: "Tests written first and seen to fail: a model with d: {v: ['n/a', 100, 200], s: '=SUM(d.v)'} is read and s is 300 (Excel's SUM page; hand: 100 + 200); forge import of a sheet column n/a, 100, 200 gives that column and forge export gives it back cell for cell; COUNT(d.v) 2 and COUNTA(d.v) 3. Then E-RANGE-NUMERIC-TEXT (engine) is unblocked"
-    model: "Opus 5.5, high: a model format, its ADR and the import and export round trip"
-
   - id: F-DECISION-TIE-SHARE
     title: "A decision's share of runs each option is best in does not depend on the order the options are written in"
     kind: "A message"
@@ -142,6 +134,15 @@ backlog:
     model: "Opus 5.5, high, if taken up: ADR-054 and the parser"
 
 done:
+  - id: F-MIXED-DATA-COLUMN
+    title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-10 by the engine lane (workstream 3 of the engine swarm, #775), deciding E-RANGE-NUMERIC-TEXT; the maintainer agreed it goes first. Excel sums a sheet column n/a, 100, 200 to 300. forge import makes such a column text (\"100\", \"200\"), because a model's data column cannot mix kinds: src/parser/arrays.rs (parse_array_value) refuses ['n/a', 100, 200] with 'Expected Text, found Number', and schema/forge-v5.3.0.schema.json has no type for it. While that holds, E-RANGE-NUMERIC-TEXT (a range's numeric text left out, as Excel's SUM, COUNT and AVERAGE pages say) would turn the imported column's sum from 300 into 0, a wrong answer in silence, so it waits for this item. #761 (E-MIXED-FORMULA-COLUMN) already gives a formula column ColumnValue::Mixed"
+    how: "An ADR, then a new model format: a data column of numbers, text and logical values together is read as ColumnValue::Mixed, each cell keeping its kind; the schema (schema/ and editors/vscode/schemas/), FORMATS, check_ functions, forge upgrade and the writer follow, as SESSIONS.md lists for a new format; forge import writes a mixed sheet column that way and forge export writes each cell as its kind"
+    acceptance: "Tests written first and seen to fail: a model with d: {v: ['n/a', 100, 200], s: '=SUM(d.v)'} is read and s is 300 (Excel's SUM page; hand: 100 + 200); forge import of a sheet column n/a, 100, 200 gives that column and forge export gives it back cell for cell; COUNT(d.v) 2 and COUNTA(d.v) 3. Then E-RANGE-NUMERIC-TEXT (engine) is unblocked"
+    model: "Opus 5.5, high: a model format, its ADR and the import and export round trip"
+    built: "2026-12-16. ADR-095. A data column whose values are of more than one kind (numbers, text, logical values) is ColumnValue::Mixed in model format 5.7.0, each cell as its kind; null among them is CellValue::Empty, read as an empty cell (src/parser/mixed_column.rs). No new format number, as ADR-059's addendum of 2026-12-13 did for null among text: the 5.7.0 schema gains MixedArray (with its copy under editors/vscode/schemas), an earlier format is told 5.7.0 reads it (check_mixed_columns), and forge upgrade --to 5.7.0 gives a file that has one the format. A formula's text (=...) is no cell of data, so [1, '=x'] is refused as before. forge import keeps each cell of a sheet column of more than one kind (src/excel/importer/mixed.rs): a date its text, an empty cell null, an error its text with a warning, and the model 5.7.0; the warning 'a column of numbers holds text ... imported as 0' is gone. forge export writes each cell as its kind, an empty one empty. forge --help, forge schema --list, schema/README.md and docs/cli/README.md say so. Tests: a_data_column_of_text_and_numbers_is_read_cell_by_cell (the reported case, seen to fail: SUM 300, COUNT 2, COUNTA 3 by Excel's pages) and a_column_of_a_note_and_numbers_comes_in_and_goes_out_cell_by_cell (import, export and import again, cell for cell); 63 blind cases by a fresh Sonnet 5.5 from the item and the ADR, 59 passing and 4 held as questions for the maintainer's Excel: G3 (SUM of 1E15 and 1, which Forge keeps to 15 digits, as before this change) and J1 to J3 (the text 2026-01-15 in a mixed column, a date by ADR-095 decision 4: ISTEXT FALSE, COUNT 2, SUM 46047, where the agent took it for text)"
+
   - id: F-ACCRINT-CALC-METHOD
     title: "ACCRINT takes its eighth argument, calc_method, as Excel does"
     kind: "A refusal of a valid input"

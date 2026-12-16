@@ -100,11 +100,8 @@ impl ExcelImporter {
             };
             // An empty cell among numbers stays empty (ADR-059)
             let column_value = Self::with_empty_cells(column_value, &data);
-            if matches!(
-                column_value,
-                ColumnValue::Number(_) | ColumnValue::Blanks(_)
-            ) {
-                Self::warn_not_numbers(sheet, col, (&table_name, &col_name), &data, warnings);
+            if matches!(column_value, ColumnValue::Mixed(_)) {
+                Self::warn_errors(sheet, col, (&table_name, &col_name), &data, warnings);
             }
             Self::warn_text(&column_value, (&table_name, &col_name), warnings);
             // The number format its cells share (ADR-061)
@@ -256,23 +253,24 @@ impl ExcelImporter {
         }
     }
 
-    /// An empty cell among text makes the model format 5.7.0, which reads a
-    /// top-level `decision:` as a choice between options (ADR-083): a sheet
-    /// named Decision, whichever sheet has the empty cell, is warned about once.
+    /// An empty cell among text, or a column of more than one kind (ADR-095),
+    /// makes the model format 5.7.0, which reads a top-level `decision:` as a
+    /// choice between options (ADR-083): a sheet named Decision, whichever
+    /// sheet has the column, is warned about once.
     pub(super) fn warn_decision(model: &ParsedModel, warnings: &mut Vec<String>) {
-        let empty_among_text = model.tables.values().any(|table| {
-            table
-                .columns
-                .values()
-                .any(|c| matches!(c.values, ColumnValue::TextBlanks(_)))
+        let found = model.tables.values().find_map(|table| {
+            table.columns.values().find_map(|c| match c.values {
+                ColumnValue::TextBlanks(_) => Some("an empty cell among text"),
+                ColumnValue::Mixed(_) => Some("a column of values of more than one kind"),
+                _ => None,
+            })
         });
-        if empty_among_text && model.tables.contains_key("decision") {
-            warnings.push(
-                "decision: an empty cell among text makes the model format 5.7.0, which reads a \
-                 top-level `decision:` as a choice between options, so `forge calculate` \
-                 rejects this file until the sheet Decision is renamed"
-                    .to_string(),
-            );
+        if let (Some(found), true) = (found, model.tables.contains_key("decision")) {
+            warnings.push(format!(
+                "decision: {found} makes the model format 5.7.0, which reads a top-level \
+                 `decision:` as a choice between options, so `forge calculate` rejects this \
+                 file until the sheet Decision is renamed"
+            ));
         }
     }
 
@@ -331,10 +329,14 @@ impl ExcelImporter {
         {
             return ColumnValue::Date(data.iter().filter_map(date_of).collect());
         }
+        // Cells of more than one kind: each as its kind (ADR-095)
+        if let Some(mixed) = Self::mixed_column(data) {
+            return mixed;
+        }
         // The column's type is that of its first cell with something in it
         match data.iter().find(|cell| !matches!(cell, Data::Empty)) {
             // Number column: dates with a time of day, times and durations are
-            // Excel's day numbers; an empty cell, or one that holds text, is 0
+            // Excel's day numbers; an empty cell is 0 until `with_empty_cells`
             Some(Data::Float(_) | Data::Int(_) | Data::DateTime(_)) => ColumnValue::Number(
                 data.iter()
                     .map(|cell| number_of(cell).unwrap_or(0.0))
@@ -347,7 +349,7 @@ impl ExcelImporter {
             ),
             // Nothing at all: a column of empty cells (ADR-059)
             None => ColumnValue::Blanks(vec![None; data.len()]),
-            // Text, or anything else (an error), as text; an empty cell among
+            // Text, or an error, as text; an empty cell among
             // it stays empty, not the text "" (E-IMPORTED-BLANK-TEXT-CELL)
             Some(_) if data.iter().any(|c| matches!(c, Data::Empty)) => ColumnValue::TextBlanks(
                 data.iter()
@@ -374,6 +376,7 @@ impl ExcelImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::CellValue;
     use calamine::{ExcelDateTime, ExcelDateTimeType};
     use rust_xlsxwriter::{Format, Formula, Workbook, Worksheet};
 
@@ -474,17 +477,18 @@ mod tests {
         );
     }
 
+    /// A column of one kind takes it; of more, each cell keeps its own
+    /// (ADR-095, where text among numbers was 0 and numbers among text text)
     #[test]
-    fn a_column_takes_the_type_of_its_first_cell() {
+    fn a_column_takes_the_type_of_its_cells() {
         let convert = ExcelImporter::convert_to_column_value;
         assert_eq!(
-            convert(&[
-                Data::Float(100.0),
-                Data::Int(300),
-                Data::Empty,
-                Data::String("x".into())
-            ]),
-            ColumnValue::Number(vec![100.0, 300.0, 0.0, 0.0])
+            convert(&[Data::Float(100.0), Data::Int(300), Data::Empty]),
+            ColumnValue::Number(vec![100.0, 300.0, 0.0])
+        );
+        assert_eq!(
+            convert(&[Data::Float(100.0), Data::String("x".into())]),
+            ColumnValue::Mixed(vec![CellValue::Number(100.0), CellValue::Text("x".into())])
         );
         assert_eq!(
             convert(&[Data::String("Apple".into()), Data::Empty]),
@@ -494,10 +498,13 @@ mod tests {
             convert(&[Data::Bool(true), Data::Bool(false), Data::Empty]),
             ColumnValue::Boolean(vec![true, false, false])
         );
-        // An error cell first: the column is text
+        // An error cell is its text
         assert_eq!(
-            convert(&[Data::Error(calamine::CellErrorType::Div0), Data::Float(1.0)]),
-            ColumnValue::Text(vec!["#DIV/0!".to_string(), "1".to_string()])
+            convert(&[
+                Data::Error(calamine::CellErrorType::Div0),
+                Data::String("a".into())
+            ]),
+            ColumnValue::Text(vec!["#DIV/0!".to_string(), "a".to_string()])
         );
         assert_eq!(
             convert(&[Data::Empty, Data::Empty]),
@@ -600,7 +607,21 @@ mod tests {
               this file until the sheet Decision is renamed"
             ]
         );
-        // Without an empty cell among text, the file stays 5.1.0: no warning
+        // A column of more than one kind (ADR-095) makes it 5.7.0 too
+        let mut book = Workbook::new();
+        let d = sheet(&mut book, "Decision");
+        d.write_string(0, 0, "name").unwrap();
+        d.write_string(1, 0, "a").unwrap();
+        d.write_number(2, 0, 1.0).unwrap();
+        assert_eq!(
+            import(book).1,
+            [
+                "decision: a column of values of more than one kind makes the model format \
+                 5.7.0, which reads a top-level `decision:` as a choice between options, so \
+                 `forge calculate` rejects this file until the sheet Decision is renamed"
+            ]
+        );
+        // Without either, the file stays 5.1.0: no warning
         let mut book = Workbook::new();
         let d = sheet(&mut book, "Decision");
         d.write_string(0, 0, "name").unwrap();
@@ -703,31 +724,5 @@ mod tests {
             values(&model, "t", "actual"),
             ColumnValue::Blanks(vec![Some(1.0), Some(2.0), None, None])
         );
-    }
-
-    #[test]
-    fn non_numbers_in_a_column_of_numbers_are_named_one_or_many() {
-        let mut book = Workbook::new();
-        let t = sheet(&mut book, "one");
-        t.write_string(0, 0, "n").unwrap();
-        t.write_number(1, 0, 1.0).unwrap();
-        t.write_string(2, 0, "x").unwrap();
-        let t = sheet(&mut book, "many");
-        t.write_string(0, 0, "n").unwrap();
-        t.write_number(1, 0, 1.0).unwrap();
-        for row in 2..=8 {
-            t.write_string(row, 0, "x").unwrap();
-        }
-        let (_, warnings) = import(book);
-        assert!(
-            warnings[0].contains("one.n: a column of numbers holds text"),
-            "{warnings:?}"
-        );
-        assert!(
-            warnings[0].contains("in 1 cell, imported as 0: A3 (x)"),
-            "{warnings:?}"
-        );
-        assert!(warnings[1].contains("in several cells,"), "{warnings:?}");
-        assert!(warnings[1].ends_with("A7 (x) and 2 more"), "{warnings:?}");
     }
 }

@@ -16,6 +16,7 @@ use std::path::Path;
 
 mod cells_read;
 mod layout;
+mod mixed;
 mod reserved;
 mod runs;
 mod scalars;
@@ -732,8 +733,11 @@ mod tests {
         use crate::cli::{calculate_core, import_core};
         use rust_xlsxwriter::{Formula, Workbook};
 
+        /// Text among numbers is kept as text (ADR-095), where it was 0 with
+        /// a warning: Excel's SUM and COUNT pages leave text out, so by hand
+        /// 10 + 30 + 50 = 90 and 3 numbers
         #[test]
-        fn text_in_a_column_of_numbers_is_named() {
+        fn text_in_a_column_of_numbers_is_kept() {
             let dir = tempfile::tempdir().unwrap();
             let xlsx = dir.path().join("orders.xlsx");
             let mut workbook = Workbook::new();
@@ -748,12 +752,23 @@ mod tests {
 
             let out = dir.path().join("orders.yaml");
             let imported = import_core(&xlsx, &out, false, false).unwrap();
-            assert_eq!(imported.warnings.len(), 1, "{:?}", imported.warnings);
-            let warning = &imported.warnings[0];
-            for expected in ["orders.amount", "A3 (n/a)", "A5 (see note)", "as 0"] {
-                assert!(warning.contains(expected), "{warning}");
-            }
-            assert!(!warning.contains("A2"), "{warning}");
+            assert_eq!(imported.warnings, Vec::<String>::new());
+            let yaml = std::fs::read_to_string(&out).unwrap();
+            std::fs::write(
+                &out,
+                format!(
+                    "{yaml}\ns:\n  total: {{formula: \"=SUM(orders.amount)\"}}\n  \
+                     count: {{formula: \"=COUNT(orders.amount)\"}}\n"
+                ),
+            )
+            .unwrap();
+            let result = calculate_core(&out, true, None).unwrap();
+            assert_eq!(result.scalars["s.total"], Some(90.0));
+            assert_eq!(result.scalars["s.count"], Some(3.0));
+            assert_eq!(
+                result.tables["orders"].values["amount"][1],
+                serde_json::json!("n/a")
+            );
         }
 
         #[test]
