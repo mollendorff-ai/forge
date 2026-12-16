@@ -279,6 +279,15 @@ mod tests {
         let mixed = ExcelImporter::mixed_column;
         assert_eq!(mixed(&[Data::Empty, Data::Float(1.0), Data::Int(2)]), None);
         assert_eq!(mixed(&[]), None);
+        // A logical value is a kind of its own, not a text: TRUE and a note
+        // are a mixed column (the mutant that read it as text left it Text)
+        assert_eq!(
+            mixed(&[Data::Bool(true), Data::String("x".into())]),
+            Some(ColumnValue::Mixed(vec![
+                CellValue::Boolean(true),
+                CellValue::Text("x".to_string()),
+            ]))
+        );
         let day = Data::DateTime(ExcelDateTime::new(
             46_037.0,
             ExcelDateTimeType::DateTime,
