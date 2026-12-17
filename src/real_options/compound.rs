@@ -95,9 +95,9 @@ fn below_both(a: f64, b: f64, rho: f64) -> f64 {
 /// `k2` with `tau` to run, is worth `k1`: found by bisection, as the call
 /// rises with the project's value
 fn critical_value(u: &UnderlyingConfig, k1: f64, k2: f64, tau: f64) -> f64 {
-    let mut high = (k1 + k2).max(1.0);
-    // Doubling reaches any finite cost: the call is worth at least the
-    // project's forward less the strike
+    // Doubling from 1 reaches any finite cost: the call is worth at least
+    // the project's forward less the strike
+    let mut high = 1.0;
     for _ in 0..2048 {
         if call(u, high, k2, tau) >= k1 {
             break;
@@ -107,10 +107,10 @@ fn critical_value(u: &UnderlyingConfig, k1: f64, k2: f64, tau: f64) -> f64 {
     let mut low = 0.0;
     for _ in 0..200 {
         let middle = f64::midpoint(low, high);
-        if call(u, middle, k2, tau) < k1 {
-            low = middle;
-        } else {
-            high = middle;
+        // Where the call is worth exactly k1 either half holds the root
+        match call(u, middle, k2, tau).total_cmp(&k1) {
+            std::cmp::Ordering::Less => low = middle,
+            _ => high = middle,
         }
     }
     f64::midpoint(low, high)
