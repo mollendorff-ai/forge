@@ -8,6 +8,9 @@ use super::ExcelImporter;
 use crate::types::{CellValue, ColumnValue};
 use calamine::Data;
 
+/// The kind of a logical value
+const LOGICAL: u8 = 1;
+
 /// The kind of a cell: a number (a date is one, its day number), a logical
 /// value, or a text (an error is its text, as a column of text reads it).
 /// `None` for an empty cell.
@@ -15,7 +18,7 @@ const fn kind(cell: &Data) -> Option<u8> {
     match cell {
         Data::Empty => None,
         Data::Float(_) | Data::Int(_) | Data::DateTime(_) => Some(0),
-        Data::Bool(_) => Some(1),
+        Data::Bool(_) => Some(LOGICAL),
         _ => Some(2),
     }
 }
@@ -34,12 +37,15 @@ fn cell(data: &Data) -> CellValue {
 
 impl ExcelImporter {
     /// The column of `data` when its cells hold more than one kind of value,
-    /// each cell as its kind; `None` for a column of one kind.
+    /// or logical values and an empty cell, each cell as its kind; `None`
+    /// for a column of one kind. A column of logical values has no empty
+    /// cell of its own, so TRUE, (empty), FALSE is mixed, its empty cell
+    /// empty (E-IMPORTED-BLANK-BOOLEAN-CELL), where it was made FALSE.
     pub(super) fn mixed_column(data: &[Data]) -> Option<ColumnValue> {
         let mut kinds = data.iter().filter_map(kind);
         let first = kinds.next()?;
-        kinds
-            .any(|other| other != first)
+        let empty_among_logical = first == LOGICAL && data.iter().any(|c| matches!(c, Data::Empty));
+        (empty_among_logical || kinds.any(|other| other != first))
             .then(|| ColumnValue::Mixed(data.iter().map(cell).collect()))
     }
 
@@ -272,6 +278,45 @@ mod tests {
             ),
             [Some(2.0), Some(46_037.0), Some(300.0)]
         );
+    }
+
+    /// E-IMPORTED-BLANK-BOOLEAN-CELL, written first and seen to fail: a
+    /// sheet column TRUE, (empty), FALSE was imported as TRUE, FALSE, FALSE.
+    /// By hand from Excel's pages: ISBLANK of the empty cell is TRUE (1),
+    /// COUNTA counts the 2 cells that hold a value, COUNTIF(..., FALSE) the 1
+    /// cell that holds FALSE. `forge export` leaves the cell empty.
+    #[test]
+    fn an_empty_cell_among_logical_values_stays_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let (out, yaml, warnings) = imported(dir.path(), |sheet| {
+            sheet.write_boolean(1, 0, true).unwrap();
+            sheet.write_boolean(3, 0, false).unwrap();
+        });
+        assert_eq!(warnings, Vec::<String>::new());
+        assert!(yaml.starts_with("_forge_version: \"5.7.0\""), "{yaml}");
+        assert!(
+            yaml.contains("  v:\n  - true\n  - null\n  - false\n"),
+            "{yaml}"
+        );
+        assert_eq!(
+            scalars(
+                &out,
+                &[
+                    ("blank", "=IF(ISBLANK(INDEX(t.v, 2)), 1, 0)"),
+                    ("counta", "=COUNTA(t.v)"),
+                    ("of_false", "=COUNTIF(t.v, FALSE)"),
+                ]
+            ),
+            [Some(1.0), Some(2.0), Some(1.0)]
+        );
+
+        let back = dir.path().join("back.xlsx");
+        export_core(&out, &back).unwrap();
+        let mut book: calamine::Xlsx<_> = calamine::open_workbook(&back).unwrap();
+        let range = calamine::Reader::worksheet_range(&mut book, "t").unwrap();
+        assert_eq!(range.get_value((1, 0)), Some(&Data::Bool(true)));
+        assert_eq!(range.get_value((2, 0)), Some(&Data::Empty));
+        assert_eq!(range.get_value((3, 0)), Some(&Data::Bool(false)));
     }
 
     #[test]
