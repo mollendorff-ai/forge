@@ -250,7 +250,7 @@ pub(super) mod tests {
         let lines = super::super::decision_print::decision_lines(&d);
         let line = lines.iter().find(|l| l.contains("plan.y")).unwrap();
         assert!(
-            line.contains("under about ") && line.ends_with("which 5,000 runs cannot tell from 0"),
+            line.ends_with("plan.y  under about 0.0491, which 5,000 runs cannot tell from 0"),
             "{line}"
         );
         assert!(
@@ -297,7 +297,10 @@ pub(super) mod tests {
             let d = blind("", "plan.go * (0.02 + plan.x)", seed, "maximize");
             assert_eq!(d.best, "go");
             let x = input(&d, "plan.x");
-            assert!(x.value > 0.0 || x.under().is_some(), "{x:?}");
+            assert!(
+                [x.value > 0.0, x.under().is_some()].contains(&true),
+                "{x:?}"
+            );
             held += usize::from(covers(x, 0.389_022));
         }
         assert!(held >= 48, "{held}");
@@ -507,6 +510,9 @@ pub(super) mod tests {
             "{demand:?}"
         );
         assert_eq!(weather.value.to_bits(), 0.0_f64.to_bits());
+        // It never changes the choice: worth 0 exactly, not a bound, as the
+        // guide's page shows (F-VALUE-OF-INFORMATION-UNSURE-ZERO)
+        assert_eq!(weather.under(), None, "{weather:?}");
         assert!(d.evpi > demand.value, "{} {demand:?}", d.evpi);
     }
 

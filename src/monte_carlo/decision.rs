@@ -630,15 +630,20 @@ mod tests {
     /// in a good one open, which gains nothing. Its estimate is EVPI's
     /// 1,500, but four draws are too few to report it: three standard
     /// errors are 2,598. The cost takes four values, a group of one draw
-    /// each, which keeps the best choice: 0 exactly.
+    /// each, which keeps the best choice: 0 exactly. Both are reported as
+    /// 0, but the runs cannot tell the weather from 0: it may be worth up to
+    /// 1,500 + 2,598.08 = 4,098.08, by hand, and comes first
+    /// (F-VALUE-OF-INFORMATION-UNSURE-ZERO)
     #[test]
     fn the_stall_s_weather_and_cost_by_hand() {
         let (list, w, q) = the_stall();
         let d = decide("season.profit", false, &list, &[("w", &w), ("q", &q)]).unwrap();
         assert_eq!(d.inputs.len(), 2, "{d:?}");
-        let (first, second) = (&d.inputs[0], &d.inputs[1]);
-        // Equal values of 0, so in name order
-        assert_eq!((first.input.as_str(), second.input.as_str()), ("q", "w"));
+        let (second, first) = (&d.inputs[0], &d.inputs[1]);
+        assert_eq!((second.input.as_str(), first.input.as_str()), ("w", "q"));
+        let under = second.under().unwrap();
+        assert!((under - 4_098.076_211_353_316).abs() < 1e-6, "{under}");
+        assert_eq!(first.under(), None);
         assert!(close(second.estimate, 1_500.0), "{second:?}");
         assert!(close(second.standard_error, 3_000_000_f64.sqrt() / 2.0));
         assert_eq!(second.value.to_bits(), 0.0_f64.to_bits());

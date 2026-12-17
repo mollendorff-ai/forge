@@ -12,8 +12,9 @@ export const FIRM_RUNS = 5000;
 const plain = (x) => x.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 // A value as forge simulate prints it: "about", to three significant digits
-// (1,500.4 is about 1,500)
-export const about = (x) => (x === 0 || !Number.isFinite(x) ? String(x) : `about ${Number(x.toPrecision(3)).toLocaleString("en-US", { maximumFractionDigits: 10 })}`);
+// (1,500.4 is about 1,500), with as many decimals as they need, so that a
+// bound of 3e-11 does not read as 0
+export const about = (x) => (x === 0 || !Number.isFinite(x) ? String(x) : `about ${Number(x.toPrecision(3)).toLocaleString("en-US", { maximumFractionDigits: 20 })}`);
 
 // An input's value as forge simulate prints it: "about" its value, or, when
 // the runs cannot tell it from 0 (its JSON's under), the most it may be
