@@ -420,14 +420,6 @@ backlog:
     how: "The maintainer decides: keep the refusal (a model never holds an answer it did not ask for), or take the first item in a cell of one value (src/core/array_calculator/mod.rs), with an ADR either way"
     model: "Opus 5.5, high, after the decision: every scalar formula's result"
 
-  - id: E-MODE-XNPV-TYPED-LOGICAL
-    title: "MODE(TRUE,1,1) typed, and a boolean inside an XNPV array constant: what Excel gives"
-    kind: "A wrong answer given in silence"
-    why: "Left open 2026-12-13 by the engine lane (E-MODE-TYPED-TEXT, E-XNPV-TEXT-IS-NUM-ERROR). Excel's MODE page says nothing about a typed TRUE (Forge gives 1, as SUM does; LibreOffice 26.2 gives 1), and neither XNPV page nor a measurement says what a boolean in an array constant of values or dates gives (Forge reads it as it reads the number, 1 or 0, in silence)"
-    how: "Ask the maintainer's Excel in validation/sweep/excel_asked.py: =MODE(TRUE,TRUE,2), =XNPV(0.1,{-1000,TRUE},{45000,45182}) and =XNPV(0.1,{-1000,600},{45000,TRUE}); then follow the measurement"
-    checked: "The maintainer's Excel for iPhone, 2026-12-16: =MODE(TRUE,TRUE,2) #N/A (a typed TRUE is not a number to MODE, so 2 alone has no mode; Forge gives 1), =XNPV(0.1,{-1000,TRUE},{45000,45182}) #NUM! and =XNPV(0.1,{-1000,600},{45000,TRUE}) #NUM! (a logical value in either array constant, as text is)"
-    acceptance: "A test of each with the measured figure"
-    model: "Sonnet 5.5, low, once Excel has answered"
   - id: E-OFFSET-OF-A-BOUND-ROW
     title: "OFFSET, ROWS and COLUMNS of a LET name bound to a row read it as a row"
     kind: "A wrong answer given in silence"
@@ -459,22 +451,7 @@ backlog:
     acceptance: "Tests written first and seen to fail: the four cases above give 0, 0, 0.193334058401425 and 0.129517595665892; excelin.py's cases held by empty-cell-time-and-flag agree, and the rule is removed"
     model: "Sonnet 5.5, low: two readings of one empty value"
 
-  - id: E-DDB-VDB-NOT-POSITIVE
-    title: "DDB and VDB give #NUM! for a factor of 0 or below, and DDB for a negative cost or salvage, as Excel's pages say"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py, rc.50 and main at 12854b81). DDB(10000,1000,5,2,0) 0, DDB(10000,1000,5,2,-1.5) 0, DDB(10000,1000,5,2,FALSE) 0 and with an empty cell 0, DDB(-10000,1000,5,2,1.5) 0, DDB(10000,-1000,5,2,1.5) 2100; VDB(10000,1000,5,1,3,0,FALSE) 3600, and with FALSE or an empty cell as the factor 3600. Excel's DDB page: all five arguments must be positive numbers; its VDB page: all arguments except no_switch must be positive numbers; LibreOffice 26.2 and Gnumeric 1.12 give #NUM! for each. A factor of 0 is no declining balance at all, and a figure of 0 reads as a fully depreciated asset. Forge already gives #NUM! for VDB with a negative salvage. excel_asked.py rows 71 and 72 ask Excel"
-    corrected: "2026-12-14 by the audit lane: the maintainer's Excel (excel_asked.py rows 71 and 72, 2026-12-13) gives DDB(10000,1000,5,2,0) #NUM! but VDB(10000,1000,5,1,3,0,FALSE) 3600, as Forge does: VDB takes a factor of 0, so only DDB's factor and VDB's other arguments are refused; known.py's rule no longer names VDB's factor"
-    how: "Refuse a factor of 0 or below in DDB, and a negative cost or salvage in DDB, with #NUM!, as VDB's salvage already is; leave VDB's factor of 0 as it is (3600 above)"
-    acceptance: "Tests written first and seen to fail, their figure #NUM! from the two pages: each case above; excelin.py's cases held by ddb-vdb-not-positive agree, and the rule is removed"
-    model: "Sonnet 5.5, low: the checks of two functions"
 
-  - id: E-XIRR-DATE-OF-ZERO
-    title: "XIRR with an empty cell among its dates gives #NUM!, not 2.58E+16"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py, rc.50 and main at 12854b81). With e.cf: [-100, 30, 40, 50, 20] and e.ve, dates [2024-01-15, an empty cell, 2024-06-30, 2024-09-01, 2025-01-15] (the empty cell is day 0, 45,306 days before the first), XIRR(e.cf,e.ve,0.1) gives 25753403127471000, while XNPV(0.1,e.cf,e.ve) on the same inputs is refused ('#NUM!: XNPV: a date comes before the first date'). The figure is no root: the sum of cf_i / (1 + r)^((d_i - d_1) / 365) is positive at every rate above -1, its least 12.8255 at r = -0.0314 (worked in Python on a grid of 22,000 rates, and by hand: the day-0 term 30 (1 + r)^124.1 grows without bound above 0, the later flows without bound toward -1, and f(0) = 40), and at 2.58E+16 it overflows. Excel calculates a date before the first (measured, src/core/array_calculator/evaluator/financial/dated.rs) and gives #NUM! where no rate makes the sum 0; both engines give #NUM!. excel_asked.py row 73 asks Excel"
-    how: "Accept an XIRR answer only where the sum is 0 within the tolerance, never on an overflow; with no root, #NUM!. Whether a date of 0 (an empty cell) is refused first, as XNPV refuses it, is for ADR-054's table"
-    acceptance: "A test written first and seen to fail: the case above is #NUM!, its figure from the derivation in this item; excelin.py's case held by xirr-date-of-zero agrees, and the rule is removed"
-    model: "Opus 5.5, medium: a root finder's stop, a wrong answer"
 
   - id: E-XMATCH-CLOSEST-ORDER-OF-TYPES
     title: "XMATCH and XLOOKUP's next smaller and next larger follow Excel's whole order of types"
@@ -500,13 +477,6 @@ backlog:
     acceptance: "Tests written first and seen to fail, figures from Excel (rows 64 and 65): TEXT(1234.5,\"x\") x, TEXT(1234.5,\"3\") 3, TEXT(1234.5,TRUE) #VALUE!; known.py's rule text-format-asked is removed and excelin.py's cases agree"
     model: "Sonnet 5.5, medium: the format parser's fallback"
 
-  - id: E-XNPV-LOGICAL-IS-NUM-ERROR
-    title: "XNPV with a logical value among its values is #NUM!, as text is"
-    kind: "A wrong answer given in silence"
-    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (excel_asked.py row 76, filed 2026-12-14 by the audit lane, main at 74497773): XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) is #NUM! in Excel; Forge reads TRUE as 1 and gives -60.7224 (LibreOffice does the same). E-XNPV-TEXT-IS-NUM-ERROR made text #NUM!; a logical value in the array is the same kind of input"
-    how: "In eval_xnpv, give #NUM! for a logical value typed among the values or the dates, as for text; XIRR's reading of the same array to be asked in excel_asked.py first"
-    acceptance: "A test in dated.rs written first and seen to fail: XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) #NUM! (the maintainer's Excel, row 76)"
-    model: "Sonnet 5.5, low: one more check in eval_xnpv"
 
   - id: E-NOW-IS-TEXT
     title: "NOW() is a number, the day and its fraction, as Excel's is, not the text 'YYYY-MM-DD HH:MM:SS'"
@@ -1561,3 +1531,36 @@ done:
     acceptance: "Unit tests, written first and seen to fail, with the four figures above (hand calculations in the test); a Gnumeric case for the two that LibreOffice and Gnumeric agree on (-46176, 43448); validation/sweep/known.py's rule days360-before-march-1900 removed, and python3 -I generate.py --seed 202651 --per-function 200 --only DAYS360 failing nothing"
     model: "Sonnet 5.5, medium"
     built: "2026-12-15, with E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE (its built: line): the four figures are in days360_reads_a_date_before_march_1900_as_its_day, seen to fail first, and known.py's days360-before-march-1900 is removed"
+  - id: E-MODE-XNPV-TYPED-LOGICAL
+    title: "MODE(TRUE,1,1) typed, and a boolean inside an XNPV array constant: what Excel gives"
+    kind: "A wrong answer given in silence"
+    why: "Left open 2026-12-13 by the engine lane (E-MODE-TYPED-TEXT, E-XNPV-TEXT-IS-NUM-ERROR). Excel's MODE page says nothing about a typed TRUE (Forge gives 1, as SUM does; LibreOffice 26.2 gives 1), and neither XNPV page nor a measurement says what a boolean in an array constant of values or dates gives (Forge reads it as it reads the number, 1 or 0, in silence)"
+    how: "Ask the maintainer's Excel in validation/sweep/excel_asked.py: =MODE(TRUE,TRUE,2), =XNPV(0.1,{-1000,TRUE},{45000,45182}) and =XNPV(0.1,{-1000,600},{45000,TRUE}); then follow the measurement"
+    acceptance: "A test of each with the measured figure"
+    model: "Sonnet 5.5, low, once Excel has answered"
+    built: "2026-12-16 (engine swarm agent 2): MODE and MODE.SNGL leave a typed logical value out (statistical.rs, mode_values), so MODE(TRUE,TRUE,2) is #N/A and MODE(TRUE,1,2) #N/A, the old test that asserted Forge's 1 changed to the measurement (mode_leaves_a_typed_logical_value_out, seen to fail first); the two XNPV cases with E-XNPV-LOGICAL-IS-NUM-ERROR (its built: line). Gnumeric 1.12 agrees on all three (validation/gnumeric/tests/edge/edge_financial_not_positive.yaml)"
+  - id: E-DDB-VDB-NOT-POSITIVE
+    title: "DDB and VDB give #NUM! for a factor of 0 or below, and DDB for a negative cost or salvage, as Excel's pages say"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py, rc.50 and main at 12854b81). DDB(10000,1000,5,2,0) 0, DDB(10000,1000,5,2,-1.5) 0, DDB(10000,1000,5,2,FALSE) 0 and with an empty cell 0, DDB(-10000,1000,5,2,1.5) 0, DDB(10000,-1000,5,2,1.5) 2100; VDB(10000,1000,5,1,3,0,FALSE) 3600, and with FALSE or an empty cell as the factor 3600. Excel's DDB page: all five arguments must be positive numbers; its VDB page: all arguments except no_switch must be positive numbers; LibreOffice 26.2 and Gnumeric 1.12 give #NUM! for each. A factor of 0 is no declining balance at all, and a figure of 0 reads as a fully depreciated asset. Forge already gives #NUM! for VDB with a negative salvage. excel_asked.py rows 71 and 72 ask Excel"
+    corrected: "2026-12-14 by the audit lane: the maintainer's Excel (excel_asked.py rows 71 and 72, 2026-12-13) gives DDB(10000,1000,5,2,0) #NUM! but VDB(10000,1000,5,1,3,0,FALSE) 3600, as Forge does: VDB takes a factor of 0, so only DDB's factor and VDB's other arguments are refused; known.py's rule no longer names VDB's factor"
+    how: "Refuse a factor of 0 or below in DDB, and a negative cost or salvage in DDB, with #NUM!, as VDB's salvage already is; leave VDB's factor of 0 as it is (3600 above)"
+    acceptance: "Tests written first and seen to fail, their figure #NUM! from the two pages: each case above; excelin.py's cases held by ddb-vdb-not-positive agree, and the rule is removed"
+    model: "Sonnet 5.5, low: the checks of two functions"
+    built: "2026-12-16 (engine swarm agent 2): DDB refuses a factor of 0 or below and a negative cost or salvage with #NUM! (financial/ddb.rs, split from financial.rs to keep it under 1,500 lines); VDB's factor of 0 stays 3600. ddb_refuses_a_factor_cost_or_salvage_that_is_not_positive, seen to fail first, and blind_cases_of_ddb (a fresh agent on Sonnet), all pass; edge_financial_not_positive.yaml judged by Gnumeric. known.py's ddb-vdb-not-positive is the audit lane's to remove (filed in its backlog)"
+  - id: E-XIRR-DATE-OF-ZERO
+    title: "XIRR with an empty cell among its dates gives #NUM!, not 2.58E+16"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-13 by the audit lane (AU-EXCEL-INPUT-SWEEP, validation/sweep/excelin.py, rc.50 and main at 12854b81). With e.cf: [-100, 30, 40, 50, 20] and e.ve, dates [2024-01-15, an empty cell, 2024-06-30, 2024-09-01, 2025-01-15] (the empty cell is day 0, 45,306 days before the first), XIRR(e.cf,e.ve,0.1) gives 25753403127471000, while XNPV(0.1,e.cf,e.ve) on the same inputs is refused ('#NUM!: XNPV: a date comes before the first date'). The figure is no root: the sum of cf_i / (1 + r)^((d_i - d_1) / 365) is positive at every rate above -1, its least 12.8255 at r = -0.0314 (worked in Python on a grid of 22,000 rates, and by hand: the day-0 term 30 (1 + r)^124.1 grows without bound above 0, the later flows without bound toward -1, and f(0) = 40), and at 2.58E+16 it overflows. Excel calculates a date before the first (measured, src/core/array_calculator/evaluator/financial/dated.rs) and gives #NUM! where no rate makes the sum 0; both engines give #NUM!. excel_asked.py row 73 asks Excel"
+    how: "Accept an XIRR answer only where the sum is 0 within the tolerance, never on an overflow; with no root, #NUM!. Whether a date of 0 (an empty cell) is refused first, as XNPV refuses it, is for ADR-054's table"
+    acceptance: "A test written first and seen to fail: the case above is #NUM!, its figure from the derivation in this item; excelin.py's case held by xirr-date-of-zero agrees, and the rule is removed"
+    model: "Opus 5.5, medium: a root finder's stop, a wrong answer"
+    built: "2026-12-16 (engine swarm agent 2): the sweep's case was XIRR(e.cf, e.ve, 0.1), dates 4, (empty), 9, 2, 7, not the dates the why: names. Forge left the empty date's pair out, and 25753403127471000 was a true root of the four flows left (the sum is 0 there in Python). An empty date is now day 0, as Excel reads an empty cell (financial/dated.rs, day), so the sum is above 39.56 at every rate and the answer is #NUM!; the solver's and the sign check's messages carry #NUM!, as Excel names them. xirr_reads_an_empty_date_as_day_zero, seen to fail with the reported figure; blind_cases_of_xirr_and_xnpv (a fresh agent on Sonnet), all pass after #NUM! was added to the sign check; Gnumeric agrees (edge_financial_not_positive.yaml). known.py's xirr-date-of-zero is the audit lane's to remove (filed in its backlog)"
+  - id: E-XNPV-LOGICAL-IS-NUM-ERROR
+    title: "XNPV with a logical value among its values is #NUM!, as text is"
+    kind: "A wrong answer given in silence"
+    why: "Answered 2026-12-13 by the maintainer's Excel for iPhone (excel_asked.py row 76, filed 2026-12-14 by the audit lane, main at 74497773): XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) is #NUM! in Excel; Forge reads TRUE as 1 and gives -60.7224 (LibreOffice does the same). E-XNPV-TEXT-IS-NUM-ERROR made text #NUM!; a logical value in the array is the same kind of input"
+    how: "In eval_xnpv, give #NUM! for a logical value typed among the values or the dates, as for text; XIRR's reading of the same array to be asked in excel_asked.py first"
+    acceptance: "A test in dated.rs written first and seen to fail: XNPV(0.1,{-100,TRUE,40},{45306,45366,45473}) #NUM! (the maintainer's Excel, row 76)"
+    model: "Sonnet 5.5, low: one more check in eval_xnpv"
+    built: "2026-12-16 (engine swarm agent 2): a logical value typed among XNPV's values or dates is #NUM!, as text is (financial/dated.rs, dated_cash_flows); a reference's logical value is read as before. xnpv_with_a_logical_value_among_its_values_or_dates_is_num_error, seen to fail first, holds row 76 and the maintainer's two cases of 2026-12-16; XIRR is unchanged, its reading not yet asked. Left, found by the code review: an array a LET name binds is not typed (typed.rs, bind), so LET(v,{-100,TRUE,40},XNPV(0.1,v,{45306,45366,45473})) still reads TRUE as 1, as text there was before"

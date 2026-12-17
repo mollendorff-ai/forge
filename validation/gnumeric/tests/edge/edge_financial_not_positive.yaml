@@ -1,0 +1,63 @@
+# DDB's arguments that are not positive, XIRR with an empty cell among its
+# dates, and a logical value typed into XNPV or MODE (roadmap
+# E-DDB-VDB-NOT-POSITIVE, E-XIRR-DATE-OF-ZERO, E-XNPV-LOGICAL-IS-NUM-ERROR,
+# E-MODE-XNPV-TYPED-LOGICAL). An error is wrapped in IFERROR(..., -1).
+#
+# Excel's DDB page: all five arguments must be positive; the maintainer's
+# Excel gives #NUM! for DDB(10000,1000,5,2,0) and 3600 for
+# VDB(10000,1000,5,1,3,0,FALSE) (validation/sweep/excel_asked.py rows 71 and
+# 72). XIRR of e.cf on e.ve, days 4, (empty), 9, 2, 7: the empty cell is day
+# 0, and no rate makes the sum 0 (its least is 39.56, worked in
+# dated.rs's xirr_reads_an_empty_date_as_day_zero), so #NUM!; Forge gave
+# 25753403127471000. The maintainer's Excel gives #NUM! for XNPV with TRUE
+# among its values or dates (rows 76, and 2026-12-16) and #N/A for
+# MODE(TRUE,TRUE,2) (2026-12-16).
+
+_forge_version: "5.4.0"
+
+e:
+  ve: [4, null, 9, 2, 7]
+  cf: [-100, 30, 40, 50, 20]
+
+assumptions:
+  test_ddb_factor_zero:
+    value: null
+    formula: "=IFERROR(DDB(10000, 1000, 5, 2, 0), -1)"
+    expected: -1
+  test_ddb_factor_negative:
+    value: null
+    formula: "=IFERROR(DDB(10000, 1000, 5, 2, -1.5), -1)"
+    expected: -1
+  test_ddb_cost_negative:
+    value: null
+    formula: "=IFERROR(DDB(-10000, 1000, 5, 2, 1.5), -1)"
+    expected: -1
+  test_ddb_salvage_negative:
+    value: null
+    formula: "=IFERROR(DDB(10000, -1000, 5, 2, 1.5), -1)"
+    expected: -1
+  test_ddb_factor_positive:
+    value: null
+    formula: "=DDB(10000, 1000, 5, 2, 1.5)"
+    expected: 2100
+  test_vdb_factor_zero:
+    value: null
+    formula: "=IFERROR(VDB(10000, 1000, 5, 1, 3, 0, FALSE), -1)"
+    expected: 3600
+    gnumeric_skip: "Excel gives 3600 (the maintainer's, 2026-12-13, excel_asked.py row 72), as Forge does; Gnumeric 1.12 and LibreOffice 26.2 give an error"
+  test_xirr_empty_date:
+    value: null
+    formula: "=IFERROR(XIRR(e.cf, e.ve, 0.1), -1)"
+    expected: -1
+  test_xnpv_logical_value:
+    value: null
+    formula: "=IFERROR(XNPV(0.1, {-100, TRUE, 40}, {45306, 45366, 45473}), -1)"
+    expected: -1
+  test_xnpv_logical_date:
+    value: null
+    formula: "=IFERROR(XNPV(0.1, {-1000, 600}, {45000, TRUE}), -1)"
+    expected: -1
+  test_mode_typed_logical:
+    value: null
+    formula: "=IFERROR(MODE(TRUE, TRUE, 2), -1)"
+    expected: -1
