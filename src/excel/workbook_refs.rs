@@ -960,7 +960,8 @@ fn forge_function(name: &str, args: &[String], third: Option<&[Token]>) -> Resul
 
 /// Forge's `IRR(a, b)` treats `b` as more cash flows unless `a` is a column;
 /// Excel always reads `b` as a guess. Only the forms that mean the same in both
-/// are translated: `IRR(column)` and `IRR(column, guess)` in a scalar formula.
+/// are translated: `IRR(column)` and `IRR(column, guess)`, in a scalar formula
+/// or a row formula, where the column is read whole (ADR-058).
 fn check_irr_arguments(
     tokens: &[Token],
     ctx: Context<'_>,
@@ -974,15 +975,23 @@ fn check_irr_arguments(
         {
             continue;
         }
-        let Context::Scalar { group } = ctx else {
-            return Err("IRR in a row formula has no Excel equivalent".to_string());
+        let is_column = |table: &str, column: &str| {
+            refs.columns
+                .get(table)
+                .is_some_and(|cols| cols.contains_key(column))
         };
         let first_is_column = match (tokens.get(i + 2), tokens.get(i + 3)) {
-            (Some(Token::Identifier(arg)), Some(Token::Comma | Token::CloseParen)) => {
-                refs.resolve_scalar(arg, group).ok().flatten().is_none()
-                    && arg.split_once('.').is_some_and(|(t, c)| {
-                        refs.columns.get(t).is_some_and(|cols| cols.contains_key(c))
-                    })
+            (Some(Token::Identifier(arg)), Some(Token::Comma | Token::CloseParen)) => match ctx {
+                Context::Scalar { group } => {
+                    refs.resolve_scalar(arg, group).ok().flatten().is_none()
+                        && arg.split_once('.').is_some_and(|(t, c)| is_column(t, c))
+                },
+                // IRR's values are the whole column in a row formula too
+                // (ADR-058's addendum of 2026-12-17): the row's own or another table's
+                Context::Row { table, .. } => {
+                    is_column(table, arg)
+                        || arg.split_once('.').is_some_and(|(t, c)| is_column(t, c))
+                },
             },
             _ => false,
         };
@@ -1286,11 +1295,24 @@ mod tests {
         );
     }
 
+    /// F-ROW-FORMULA-RANGE-ARGUMENTS: in a row formula IRR's values are the
+    /// whole column, so it is written as Excel's IRR over the column's range
     #[test]
-    fn irr_in_a_row_formula_is_refused() {
+    fn irr_in_a_row_formula_reads_the_whole_column() {
+        assert_eq!(row("=IRR(revenue)").unwrap(), "=IRR($A$2:$A$4)");
+        assert_eq!(row("=IRR(revenue, 0.2)").unwrap(), "=IRR($A$2:$A$4, 0.2)");
+        assert_eq!(row("=IRR(other.x)").unwrap(), "=IRR('other'!$A$2:$A$4)");
+        // the second is the guess, the row's value, as Forge reads it
         assert_eq!(
-            row("=IRR(revenue)"),
-            Err("IRR in a row formula has no Excel equivalent".to_string())
+            row("=IRR(revenue, total_profit)").unwrap(),
+            "=IRR($A$2:$A$4, B3)"
+        );
+        assert_eq!(
+            row("=IRR(revenue * 2)"),
+            Err(
+                "IRR with separate cash flows: Excel reads the second argument as a guess"
+                    .to_string()
+            )
         );
     }
 

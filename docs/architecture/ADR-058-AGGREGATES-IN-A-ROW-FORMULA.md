@@ -89,3 +89,30 @@ The evaluator clears the row by **copying the whole context**, every scalar and 
 - Whether `NPV`, `IRR`, `XNPV`, `XIRR` and `MIRR` read a whole column in a row formula (decision 7).
 - A criteria index for large tables.
 - Dynamic arrays (a formula that returns a column), which `TREND` and `GROWTH` would need.
+
+## Addendum (2026-12-17): every argument Excel reads as a range
+
+**Decided by:** the features lane, on the audit lane's finding F-ROW-FORMULA-RANGE-ARGUMENTS, under the maintainer's rule that a right answer comes first and Excel's behaviour second.
+
+Decision 7 kept every function outside the table reading the row's value, and left `NPV`, `IRR`, `XNPV`, `XIRR` and `MIRR` open. That gave wrong answers with no message. On `d: {n: [1, 2, 3, 4]}`, the row formulas `=RANK(n, n)` gave 1 in every row, `=n / PRODUCT(n)` gave 1, `=LARGE(n, 1)` gave each row's own n, and `=NPV(0.1, n)` discounted each row's value on its own. The same functions over another table's column (`=NPV(0.1, d.n)` in a table of one row) were refused with a row-count mismatch, where `SUM(d.n)` already read the column. Excel reads each of these arguments as a range, so a modeller who writes Excel's formula gets the row's value and no warning.
+
+1. **These arguments join the table, read whole:**
+
+   | Functions | Whole column | Row's value |
+   | --- | --- | --- |
+   | `COUNTA`, `PRODUCT`, `AND`, `OR`, `XOR`, `CONCAT` with one argument | the argument | |
+   | `NPV` with one value after the rate | 2nd (the values) | 1st (rate) |
+   | `TEXTJOIN` with one text after its first two | 3rd (the text) | 1st, 2nd |
+   | `LARGE`, `SMALL` | 1st (the array) | 2nd (k) |
+   | `IRR`, `MIRR` | 1st (the values) | the guess, the rates |
+   | `RANK`, `RANK.EQ` | 2nd (the ref) | 1st (number), 3rd (order) |
+   | `XNPV` | 2nd, 3rd (values, dates) | 1st (rate) |
+   | `XIRR` | 1st, 2nd (values, dates) | 3rd (guess) |
+
+2. **With several arguments, each stays the row's value, as decision 2 keeps for `SUM` and `MAX`.** `=PRODUCT(price, units)`, `=AND(a > 0, b > 0)`, `=CONCAT(first, " ", last)`, `=COUNTA(a, b)` and `=NPV(rate, y1, y2, y3)` work row by row, as they did. Only a lone argument is a whole column. A function that takes one range alongside other arguments (`LARGE`, `RANK`, `IRR`) has its range whole whatever the count. A lone argument that is an expression is read whole too, as `=SUM(revenue * q)` already is: `=PRODUCT(1 + growth)` compounds the whole column, and `=AND(n > 1)` asks whether n is above 1 in every row. A row-by-row test of one condition is written without `AND`: `=n > 1`.
+
+3. **Answers that change.** A row formula that wrote one of these functions with a lone range gave the row's value before and gives the column's figure now. That covers `=AND(flag)`, `=COUNTA(x)`, `=PRODUCT(x)`, `=LARGE(x, k)`, `=RANK(x, x)` and `=NPV(rate, flows)` in a table's column. The old figure was never Excel's: in a workbook a range there is the range. No model in `examples/`, `docs/`, `validation/` or the Gnumeric suite changed its answer: each of the 174 was calculated before and after and compared. `forge export` now writes such an argument as the column's absolute range (`=LARGE($A$2:$A$5, 1)`), so Excel and Gnumeric recalculate the column's figure too. `IRR` in a row formula, which `forge export` wrote as its values ("no Excel equivalent"), is written as `=IRR($B$2:$B$5)`. `RANK` reads a date as its day number in the export, as `RANK.EQ` did.
+
+4. **`CONCATENATE` stays outside the table.** Excel's `CONCATENATE` does not join a range: given one, it spills one result per cell. `CONCAT` and `TEXTJOIN` join it.
+
+Tests: `src/core/array_calculator/whole_column.rs`, the `range_arguments` tests, hold each case of the finding, with the figures worked from each function's page (NPV and IRR in Python). `validation/gnumeric/tests/edge/edge_row_range_arguments.yaml` holds an own-table `PRODUCT` share and `RANK`, and `NPV`, `IRR` and `MIRR` over another table's column, recalculated by Gnumeric.

@@ -1,0 +1,7 @@
+### Fixed
+
+- **A row formula reads a whole column wherever Excel reads a range: `=RANK(n, n)` ranks the column, and `=NPV(0.1, flows)` discounts it.** In a table's column, `RANK(n, n)` gave 1 in every row, `n / PRODUCT(n)` gave 1, `LARGE(n, 1)` gave each row's own value, and `NPV(0.1, n)` discounted each row on its own, all with no message. The same functions over another table's column (`NPV(0.1, d.n)`, `IRR(d.c)`, `CONCAT(d.t)`, `TEXTJOIN("-", TRUE, d.t)` and `COUNTA`, `PRODUCT`, `LARGE`, `SMALL`, `RANK`, `AND`, `OR`, `XOR`) were refused with a row-count mismatch. A lone argument of `COUNTA`, `PRODUCT`, `AND`, `OR`, `XOR` and `CONCAT`, `NPV`'s values, `TEXTJOIN`'s text, the array of `LARGE`, `SMALL`, `IRR` and `MIRR`, `RANK`'s ref and `XNPV`'s and `XIRR`'s values and dates are now the whole column (ADR-058's addendum of 2026-12-17). With several arguments each is still the row's value: `=PRODUCT(price, units)` and `=AND(a > 0, b > 0)` work row by row, as before. `forge export` writes such an argument as the column's range, and writes `IRR` in a row formula as Excel's `IRR` over it, where it wrote the values. Found by the audit lane.
+  <!-- test: a_row_formula_reads_its_own_column_whole_where_excel_reads_a_range -->
+  <!-- test: a_one_row_table_reads_another_tables_column_whole -->
+  <!-- test: validation/gnumeric/tests/edge/edge_row_range_arguments.yaml -->
+  <!-- test: irr_in_a_row_formula_reads_the_whole_column -->

@@ -89,6 +89,12 @@ backlog:
     how: "Name it in the paragraph on _forge_version and in the section on columns, with the example; and in the guide's page on forge import, if it says a column takes the kind of its first cell"
     model: "Sonnet 5.5, low: a paragraph"
 
+  - id: M-ROW-FORMULA-RANGE-ARGUMENTS
+    title: "docs/EXAMPLES.md and docs/FEATURES.md say a row formula reads a whole column wherever Excel reads a range, not only in an aggregate"
+    why: "Filed 2026-12-17 by the features lane (F-ROW-FORMULA-RANGE-ARGUMENTS, ADR-058's addendum of 2026-12-17). In a table's column =RANK(n, n) now ranks the column, =NPV(0.1, flows) discounts it, =LARGE(n, 1) and =n / PRODUCT(n) read it, and a lone argument of COUNTA, PRODUCT, AND, OR, XOR and CONCAT, TEXTJOIN's text, the values of IRR, MIRR, XNPV and XIRR are the whole column; with several arguments each is the row's value (=PRODUCT(price, units)). docs/EXAMPLES.md point 3 says only 'an aggregate's range is the whole column' and names SUM and SUMIFS; FEATURES.md's paragraphs on included tables say 'the whole column in an aggregate'"
+    how: "EXAMPLES.md point 3 names the rule as the addendum's table does (an argument Excel reads as a range), with RANK and NPV beside SUM; FEATURES.md the same where it says 'in an aggregate'"
+    model: "Sonnet 5.5, low: two paragraphs"
+
 done:
   - id: M-BOOTSTRAP-REAL-OPTIONS-PAGES
     title: "docs/FEATURES.md's bootstrap and real options sections say what the command takes and writes"

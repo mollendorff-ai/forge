@@ -968,12 +968,25 @@ mod tests {
     fn the_largest_of_dates_is_a_date() {
         assert_eq!(
             export("=LARGE(d, 1)", Holds::Dates).unwrap(),
-            "=LARGE(A2, 1)"
+            // the array is the whole column (F-ROW-FORMULA-RANGE-ARGUMENTS)
+            "=LARGE($A$2:$A$5, 1)"
         );
         assert_eq!(
             refused("=LARGE(d, 1)", Holds::Other),
             "its values are dates in some rows and not in others"
         );
+    }
+
+    /// RANK, RANK.EQ's older name, ranks the day numbers as RANK.EQ does,
+    /// over the whole column (F-ROW-FORMULA-RANGE-ARGUMENTS)
+    #[test]
+    fn a_rank_of_dates_ranks_their_day_numbers() {
+        for name in ["RANK", "RANK.EQ"] {
+            assert_eq!(
+                export(&format!("={name}(d, d)"), Holds::Numbers).unwrap(),
+                format!("={name}(A2, $A$2:$A$5)")
+            );
+        }
     }
 
     #[test]
@@ -1161,7 +1174,11 @@ mod tests {
             // formula makes too
             ("=IF(name = \"x\", 1, 2)", "=IF(D2 = \"x\", 1, 2)"),
             ("=IF(LEFT(name, 4), 1, 2)", "=IF(LEFT(D2, 4), 1, 2)"),
-            ("=IF(AND(name & \"\"), 1, 2)", "=IF(AND(D2 & \"\"), 1, 2)"),
+            // AND's one argument is the whole column (F-ROW-FORMULA-RANGE-ARGUMENTS)
+            (
+                "=IF(AND(name & \"\"), 1, 2)",
+                "=IF(AND($D$2:$D$5 & \"\"), 1, 2)",
+            ),
             (
                 "=IF(LEFT(d, 4), 1, 2)",
                 "=IF(LEFT(TEXT(YEAR(A2) * 10000 + MONTH(A2) * 100 + DAY(A2), \"0000-00-00\"), 4), 1, 2)",
