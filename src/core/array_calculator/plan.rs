@@ -121,7 +121,7 @@ impl CalcPlan {
 /// A hash of every name and formula of a model (not its values), including
 /// which scalars have a formula: what the order and name resolution depend on.
 /// A table's columns are taken in their order, which its column numbers
-/// depend on ([`Structure::context_names`]).
+/// depend on ([`Structure::context_names`]), and only that.
 pub(super) fn fingerprint(model: &ParsedModel) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     for (name, var) in &model.scalars {
@@ -133,12 +133,10 @@ pub(super) fn fingerprint(model: &ParsedModel) -> u64 {
     for name in tables {
         let table = &model.tables[name];
         name.hash(&mut hasher);
-        table.column_order().hash(&mut hasher);
-        for column in table.columns.keys() {
-            column.hash(&mut hasher);
-        }
-        // Where the data columns end and the formulas begin
-        table.columns.len().hash(&mut hasher);
+        // The columns in the order their numbers follow, not the order they
+        // were put in the map: a draw's inputs turn uncertain columns into
+        // columns of numbers in the order of a map of its own
+        table.column_names().hash(&mut hasher);
         for formula in &table.row_formulas {
             formula.hash(&mut hasher);
         }
@@ -227,6 +225,34 @@ mod tests {
             );
             assert_eq!(planned(m, &plan), fresh(m));
         }
+    }
+
+    /// Columns put in the map in another order, numbered alike: one
+    /// structure, as when a draw sets two uncertain columns' rows in the
+    /// order of its own map of inputs (E-MONTE-CARLO-SPEED)
+    #[test]
+    fn the_order_columns_are_put_in_is_not_a_new_structure() {
+        use crate::types::{Column, ColumnValue, Table};
+        let with = |first: &str, second: &str| {
+            let mut table = Table::new("t".to_string());
+            table.add_column(Column::new("x".to_string(), ColumnValue::Number(vec![1.0])));
+            table.add_row_formula("a".to_string(), "=MC.Normal(0, 1)".to_string());
+            table.add_row_formula("b".to_string(), "=MC.Uniform(0, 1)".to_string());
+            for name in [first, second] {
+                table.row_formulas.shift_remove(name);
+                table.add_column(Column::new(
+                    name.to_string(),
+                    ColumnValue::Number(vec![0.5]),
+                ));
+            }
+            let mut m = ParsedModel::new();
+            m.add_table(table);
+            m
+        };
+        assert_eq!(
+            super::fingerprint(&with("a", "b")),
+            super::fingerprint(&with("b", "a"))
+        );
     }
 
     #[test]

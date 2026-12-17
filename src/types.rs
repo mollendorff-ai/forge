@@ -261,12 +261,6 @@ impl Table {
         self.row_formulas.insert(name, formula);
     }
 
-    /// The names in the order they were first added, which
-    /// [`Table::column_names`] starts from
-    pub(crate) fn column_order(&self) -> &[String] {
-        &self.column_order
-    }
-
     fn note_column(&mut self, name: &str) {
         if !self.column_order.iter().any(|n| n == name) {
             self.column_order.push(name.to_string());
