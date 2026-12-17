@@ -60,7 +60,12 @@ impl ArrayCalculator {
         if let Some((name, table)) = table {
             // Each column as a formula reads it, built once until the column
             // changes (see `ArrayCalculator::laid_columns`)
-            let laid = self.laid_columns.entry(name.to_string()).or_default();
+            // Found by its name, a key made only the first time
+            if !self.laid_columns.contains_key(name) {
+                self.laid_columns
+                    .insert(name.to_string(), evaluator::NameMap::default());
+            }
+            let laid = self.laid_columns.get_mut(name).expect("just laid");
             for (col_name, col) in &table.columns {
                 let values = laid
                     .entry(col_name.clone())
