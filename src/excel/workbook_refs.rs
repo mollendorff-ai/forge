@@ -1165,6 +1165,10 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("guess"), "{err}");
+        // A dotted name that is neither a scalar nor a column is not a
+        // column: refused, as Excel would read what follows as a guess
+        let err = scalar("=IRR(projections.no_such_column, 0.1)", Some("valuation")).unwrap_err();
+        assert!(err.contains("guess"), "{err}");
     }
 
     /// A name `irr` that is not a call is a name like any other.
