@@ -1010,11 +1010,16 @@ mod tests {
         let ctx = crate::core::array_calculator::evaluator::tests::table(&[]);
         let wrong: Vec<String> = BLIND_CASES
             .iter()
-            .filter_map(|(id, formula, expected)| {
+            .map(|(id, formula, expected)| {
                 let got = crate::core::array_calculator::evaluator::tests::eval(formula, &ctx);
-                (!matches!(got, Ok(Value::Number(n)) if (n - expected).abs() < 1e-9))
-                    .then(|| format!("{id}: {formula} gave {got:?}, expected {expected}"))
+                let right = matches!(got, Ok(Value::Number(n)) if (n - expected).abs() < 1e-9);
+                (
+                    right,
+                    format!("{id}: {formula} gave {got:?}, expected {expected}"),
+                )
             })
+            .filter(|(right, _)| !right)
+            .map(|(_, line)| line)
             .collect();
         assert_eq!(wrong, Vec::<String>::new());
     }
