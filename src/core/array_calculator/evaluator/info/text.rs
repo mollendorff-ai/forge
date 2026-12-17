@@ -199,6 +199,10 @@ mod tests {
         h::is_exactly("LET(x, DATE(2024,1,15), N(x))", 45306.0);
         h::is_exactly("N(IF(TRUE, DATE(2024,1,15), \"x\"))", 45306.0);
         h::is_exactly("LAMBDA(y, N(y))(DATE(2024,1,15))", 45306.0);
+        // the LAMBDA's call itself handed to N: Excel's N page gives 0 for
+        // the text it gives back, and the date's serial for a date
+        h::is_exactly("N(LAMBDA(y, y)(\"2024-01-15\"))", 0.0);
+        h::is_exactly("N(LAMBDA(y, y)(DATE(2024,1,15)))", 45306.0);
     }
 
     /// Text handed on as an item of an array by the lookups and the array
@@ -270,6 +274,11 @@ mod tests {
         assert!(!read("LAMBDA()(2)"));
         // a call of what is no LAMBDA written in place
         assert!(!read("(\"x\")(2)"));
+        // nor of a function that is no LAMBDA, whose last argument is text
+        assert!(!read("IF(TRUE, \"x\", \"y\")(2)"));
+        // a LAMBDA's parameter is what it is given, not a name outside
+        assert!(read("LAMBDA(y, y)(\"x\")"));
+        assert!(!read("LAMBDA(y, y)(DATE(2024,1,15))"));
         // read without evaluating it, IF gives text only when both may
         assert!(read("IF(TRUE, \"a\", \"b\")"));
         assert!(!read("IF(TRUE, \"a\", DATE(2024,1,15))"));
