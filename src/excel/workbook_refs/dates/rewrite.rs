@@ -965,6 +965,27 @@ mod tests {
         );
     }
 
+    /// In a row formula, a column of text with digits and no date is the
+    /// whole column where an aggregate reads a range, and a `LET` name u is
+    /// not that column (E-RANGE-NUMERIC-TEXT)
+    #[test]
+    fn a_row_formula_reads_the_column_or_the_let_name() {
+        let columns = ["u", "v"].map(String::from).to_vec();
+        let mut refs = WorkbookRefs::new([("t", columns, 4)], ["r.x"]);
+        refs.add_mixed_columns("t", ["u"]);
+        refs.add_undated_mixed_columns("t", ["u"]);
+        let row = Context::Row { table: "t", row: 2 };
+        let export = |formula: &str| {
+            refs.to_excel_as(formula, row, Holds::Other)
+                .map(|t| t.formula)
+        };
+        assert_eq!(export("=SUM(u)").as_deref(), Ok("=SUM($A$2:$A$5)"));
+        assert_eq!(
+            export("=LET(u, v, SUM(u))").as_deref(),
+            Ok("=LET(_xlpm.u_, B2, SUM(_xlpm.u_))")
+        );
+    }
+
     #[test]
     fn a_date_in_a_range_or_a_lambda_call_is_refused() {
         let reason = "a date inside [ ], a range or a LAMBDA call";

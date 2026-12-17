@@ -707,6 +707,30 @@ r:
             assert_eq!(values.get_value((2, 1)), Some(&Data::Float(0.0)));
         }
 
+        /// A column of numbers and text with digits and no date (`5`, `"x3"`,
+        /// `2`) is left out as text is in Excel's SUM page, so `SUM` of it is
+        /// written live, not as values (E-RANGE-NUMERIC-TEXT)
+        #[test]
+        fn a_column_of_numbers_and_text_with_no_date_is_written_live() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(
+                &model,
+                "_forge_version: \"5.7.0\"\nt:\n  u: [5, \"x3\", 2]\nr:\n  total: {formula: \"=SUM(t.u)\"}\n",
+            )
+            .unwrap();
+            let xlsx = dir.path().join("m.xlsx");
+            let warnings = export_core(&model, &xlsx).unwrap().warnings;
+            assert!(warnings.is_empty(), "{warnings:?}");
+            let mut workbook: Xlsx<_> = open_workbook(&xlsx).unwrap();
+            let r = workbook.worksheet_formula("r").unwrap();
+            assert_eq!(
+                r.get_value((1, 1)),
+                Some(&"SUM('t'!$A$2:$A$4)".to_string()),
+                "{r:?}"
+            );
+        }
+
         /// A date written as text is a number in Forge's range and text in
         /// Excel's (ADR-054), so an aggregate over a column that holds one is
         /// still written as values, and so is a criterion that equals a
