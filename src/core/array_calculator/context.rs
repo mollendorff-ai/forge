@@ -123,11 +123,13 @@ impl ArrayCalculator {
     }
 
     /// Drop column `column` of `table` as it was laid over the context: its
-    /// values are changed (see [`Self::laid_columns`])
+    /// values are changed (see [`Self::laid_columns`]). The table was laid
+    /// for the formula that calculated the column
     pub(super) fn forget_laid_column(&mut self, table: &str, column: &str) {
-        if let Some(laid) = self.laid_columns.get_mut(table) {
-            laid.remove(column);
-        }
+        self.laid_columns
+            .entry(table.to_string())
+            .or_default()
+            .remove(column);
     }
 }
 
