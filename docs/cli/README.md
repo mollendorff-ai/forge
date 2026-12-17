@@ -76,7 +76,7 @@ Commands:
   simulate       Run Monte Carlo simulation
   scenarios      Run scenario analysis with probability weights
   decision-tree  Analyze decision trees with backward induction
-  real-options   Value real options (defer/expand/abandon)
+  real-options   Value real options (defer/expand/contract/abandon/switch/compound)
   tornado        Generate tornado sensitivity diagram
   game           Find the equilibria of the games in a model, and play its tournaments
   insights       What is surprising in a model, each finding with the command that shows it
@@ -1380,7 +1380,8 @@ Options:
 Value managerial flexibility using real options analysis.
 
 Real options quantify the value of flexibility to defer, expand, contract,
-or abandon projects. Uses Black-Scholes or Binomial Tree pricing.
+abandon, switch or invest in stages. Uses Black-Scholes or Binomial Tree
+pricing.
 
 OPTION TYPES, and the inputs each needs:
   defer    - Wait before investing (value of learning): exercise_cost, the
@@ -1391,22 +1392,33 @@ OPTION TYPES, and the inputs each needs:
   contract - Scale down if weak: exercise_cost, what contracting saves, and
              contraction_factor, the share kept, 0 to 1 (0.5 when left out)
   abandon  - Exit and recover salvage value: salvage_value
+  switch   - Run the project in another mode (ADR-096): switch_to, the other
+             mode (its current_value, volatility, correlation with the
+             underlying, and dividend_yield, 0 when left out); exercise_cost,
+             the cost to switch; and switch_back_cost, the cost to switch
+             back (without it the switch is once and for all). Its value is
+             held on top of the project, as an expand's is
+  compound - Invest in stages, a pilot before the plant (ADR-096): stages,
+             two or more {cost, at}, each stage's cost and the latest year it
+             can start, rising to at most time_horizon; the last one buys
+             the project. Its value is the project's, as a defer's is
 
 An input an option needs that is left out, an amount or a wait below 0, a
 factor outside its bounds and two options of one name are refused, naming
-the option and the field.
+the option and the field; so is an input a switch or a compound does not
+read.
 
 METHODS:
   binomial (the default) - an American option on a Cox-Ross-Rubinstein tree
              of binomial_steps steps (100 when left out), centred on the
              forward where that tree's probability would leave 0 to 1
-  black_scholes - the European option, by Merton's formula
+             (a compound's stages start any time up to their dates; a switch
+             is valued on a tree of the two modes, of at most 1,000 steps)
+  black_scholes - the European option, by Merton's formula (a compound of
+             two stages by Geske's; a switch made once, for nothing, at
+             time_horizon by Margrabe's)
   monte_carlo - not a simulation yet: the binomial tree with 200 steps;
              monte_carlo_iterations is refused, as it changes nothing
-
-switch and compound are refused: they need inputs a real option does not
-take yet (what is switched to; each stage's cost and date). Write such a
-choice as a decision tree.
 
 YAML CONFIGURATION:
   real_options:
@@ -1425,6 +1437,9 @@ YAML CONFIGURATION:
       - type: abandon
         name: "Sell assets"
         salvage_value: 3000000
+      - type: compound
+        name: "Pilot, then the plant"
+        stages: [{cost: 2000000, at: 1}, {cost: 8000000, at: 3}]
 
 OUTPUT:
   - Value of each option

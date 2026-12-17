@@ -13,7 +13,7 @@ import { scenarioLine } from "./bayesscenario.js";
 // drawn here, each with its tool and what it answers
 export const ANALYSES = {
   decision_tree: { tool: "decision_tree", title: "decision tree", about: "Choices and chances in turn. Forge works back from the ends: the best choice at each step, and what it is worth on average." },
-  real_options: { tool: "real_options", title: "real options", about: "What the right, not the duty, to wait, expand or abandon adds to a project, beside deciding now." },
+  real_options: { tool: "real_options", title: "real options", about: "What the right, not the duty, to wait, expand, abandon, switch or go in stages adds to a project, beside deciding now." },
   bootstrap: { tool: "bootstrap", title: "bootstrap", about: "How sure an estimate from the data alone can be: Forge draws from the data again and again, and reads the spread." },
   bayesian_network: { tool: "bayesian", title: "bayesian network", about: "Chances that depend on one another. Tap what you have seen, and Forge gives the chances of everything else." },
 };

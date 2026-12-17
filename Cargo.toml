@@ -186,6 +186,8 @@ sha2 = { version = "0.11", optional = true }
 # num_traits::Float, which with num-traits' std (above) is the std functions:
 # the same numbers.
 statrs = { version = "0.19", default-features = false }
+# The bivariate normal of Geske's compound option (ADR-096)
+owens-t = "0.1.5"
 base64 = { version = "0.23.1", optional = true }
 
 # A write-up's receipts (ADR-085): Markdown's own rules decide what is a link,

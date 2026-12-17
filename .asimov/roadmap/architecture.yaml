@@ -36,6 +36,13 @@ backlog:
     how: "Page 02's sentence on ColumnValue and its class diagram name Mixed for data and CellValue::Empty"
     model: "Sonnet 5.5, low: a sentence and a diagram"
 
+  - id: A-SWITCH-COMPOUND-OPTIONS
+    title: "Pages 01, 09 and 16 say a switch and a compound option are valued (ADR-096)"
+    why: "Filed 2026-12-17 by the features lane (F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS). ADR-096 values a compound (stages: [{cost, at}], on the tree and by Geske's formula) and a switch (switch_to: and its costs, on Rubinstein's two-value tree and by Margrabe's formula) in src/real_options/compound.rs and switch.rs. The features lane added ADR-096's row to docs/architecture/README.md and its number to The analyses, and noted it in ADR-020. Page 01's component table (line 235) and page 09's analysis table (line 185) still say switch and compound are refused, and page 16's risk 'Switch and compound real options are refused' is open"
+    how: "Pages 01 and 09 name the six kinds and ADR-096 and the two new modules; page 16's row moves to Closed with the date the item closes (it stays open until the engine's QuantLib specs run, E-QUANTLIB-SWITCH-COMPOUND-SPECS)"
+    acceptance: "No architecture page says switch or compound is refused; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: three rows"
+
 done:
   - id: AR-POSTS-SITE-PAGES
     title: "Page 07's diagram, page 11 and MAINTAINING.md say the blog posts are published with Studio"

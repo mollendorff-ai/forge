@@ -5,6 +5,7 @@
 use super::binomial::BinomialTree;
 use super::black_scholes::BlackScholes;
 use super::config::{OptionDefinition, OptionType, RealOptionsConfig, ValuationMethod};
+use super::{compound, switch};
 use crate::core::precision::money_whole;
 use serde::{Deserialize, Serialize};
 
@@ -158,7 +159,7 @@ impl RealOptionsEngine {
             best = None;
         }
         let decision = if needs_npv {
-            "UNDECIDED: set traditional_npv to value expand, abandon or contract options"
+            "UNDECIDED: set traditional_npv to value expand, abandon, contract or switch options"
                 .to_string()
         } else {
             // `validate` asks for an option, and each has a project value here
@@ -205,13 +206,18 @@ impl RealOptionsEngine {
         };
 
         let trigger = self.determine_trigger(option);
-        let project_value = match option.option_type {
-            OptionType::Defer => Some(value),
-            _ => self.traditional_npv.map(|npv| npv + value),
+        // A defer and a compound buy the project; the others are held on it
+        let buys_the_project =
+            matches!(option.option_type, OptionType::Defer | OptionType::Compound);
+        let project_value = if buys_the_project {
+            Some(value)
+        } else {
+            self.traditional_npv.map(|npv| npv + value)
         };
-        let value_added = match option.option_type {
-            OptionType::Defer => self.traditional_npv.map(|npv| value - npv),
-            _ => Some(value),
+        let value_added = if buys_the_project {
+            self.traditional_npv.map(|npv| value - npv)
+        } else {
+            Some(value)
         };
 
         OptionResult {
@@ -242,7 +248,7 @@ impl RealOptionsEngine {
                 bs.call_price()
             },
             OptionType::Expand => {
-                let additional_value = (option.expansion_factor - 1.0) * u.current_value;
+                let additional_value = (option.expansion() - 1.0) * u.current_value;
                 let bs = BlackScholes::new(
                     additional_value,
                     option.cost(),
@@ -265,7 +271,7 @@ impl RealOptionsEngine {
                 bs.put_price()
             },
             OptionType::Contract => {
-                let reduction = (1.0 - option.contraction_factor) * u.current_value;
+                let reduction = (1.0 - option.contraction()) * u.current_value;
                 let bs = BlackScholes::new(
                     reduction,
                     option.cost(), // Cost savings
@@ -276,7 +282,20 @@ impl RealOptionsEngine {
                 .with_dividend_yield(u.dividend_yield);
                 bs.put_price()
             },
+            // `check_against` asks for two stages, and a free switch made once
+            OptionType::Compound => {
+                let stages = option.stage_list();
+                compound::geske(u, stages[0], stages[1])
+            },
+            OptionType::Switch => switch::margrabe(u, &Self::other_mode(option)),
         }
+    }
+
+    /// A switch's other mode, which `validate` asks for
+    const fn other_mode(option: &OptionDefinition) -> switch::SwitchTo {
+        option
+            .switch_to
+            .expect("validate asks a switch for switch_to")
     }
 
     /// Value option using a binomial tree of `steps` steps
@@ -295,11 +314,17 @@ impl RealOptionsEngine {
 
         match option.option_type {
             OptionType::Defer => tree.defer_option_value(option.deferral(), option.cost()),
-            OptionType::Expand => tree.expand_option_value(option.expansion_factor, option.cost()),
+            OptionType::Expand => tree.expand_option_value(option.expansion(), option.cost()),
             OptionType::Abandon => tree.abandon_option_value(option.salvage()),
-            OptionType::Contract => {
-                tree.contract_option_value(option.contraction_factor, option.cost())
-            },
+            OptionType::Contract => tree.contract_option_value(option.contraction(), option.cost()),
+            OptionType::Compound => compound::on_tree(u, option.stage_list(), steps),
+            OptionType::Switch => switch::on_tree(
+                u,
+                &Self::other_mode(option),
+                option.cost(),
+                option.switch_back_cost,
+                steps,
+            ),
         }
     }
 
@@ -320,8 +345,16 @@ impl RealOptionsEngine {
             // ch. 13): never abandon a project worth more than its salvage
             OptionType::Abandon => format!("value < {}", money_whole(option.salvage())),
             OptionType::Contract => {
-                let trigger_value = u.current_value * option.contraction_factor;
+                let trigger_value = u.current_value * option.contraction();
                 format!("value < {}", money_whole(trigger_value))
+            },
+            // Each stage when the project is worth more than the costs left
+            OptionType::Compound => {
+                let costs: f64 = option.stage_list().iter().map(|s| s.cost).sum();
+                format!("value > {} (the stages' costs)", money_whole(costs))
+            },
+            OptionType::Switch => {
+                format!("switch_to value > value + {}", money_whole(option.cost()))
             },
         }
     }
@@ -347,13 +380,15 @@ impl RealOptionsEngine {
                         money_whole(*value)
                     ));
                 }
-                if options
-                    .get(name)
-                    .is_some_and(|o| o.option_type == OptionType::Defer)
-                {
+                let what = match options.get(name).map(|o| o.option_type) {
+                    Some(OptionType::Defer) => Some("Keeping the right to wait"),
+                    Some(OptionType::Compound) => Some("Investing in stages"),
+                    _ => None,
+                };
+                if let Some(what) = what {
                     let premium = value - npv.max(0.0);
                     parts.push(format!(
-                        "Keeping the right to wait is worth {} more than deciding now",
+                        "{what} is worth {} more than deciding now",
                         money_whole(premium)
                     ));
                 }
@@ -589,6 +624,73 @@ mod engine_tests {
     }
 
     /// `yaml`'s `real_options:` section valued, or why it is refused
+    /// ADR-096 through the engine: a switch is held on top of the project
+    /// (its project value is the NPV plus its value) and a compound buys it;
+    /// each method reaches its valuation; the rules of thumb and the
+    /// recommendation name them. The figures: Margrabe 1,271,474.51
+    /// (`QuantLib` 1.44's `AnalyticEuropeanMargrabeEngine`) and Geske
+    /// 2,654,565.61 (mpmath, 30 digits)
+    #[test]
+    fn a_switch_and_a_compound_through_the_engine() {
+        let section = |method: &str, npv: &str, options: &str| {
+            format!(
+                "name: p\nmethod: {method}\nunderlying: {{current_value: 12000000, volatility: 0.3, \
+                 risk_free_rate: 0.05, time_horizon: 3, dividend_yield: 0.02}}\nbinomial_steps: 60\n\
+                 {npv}options:\n{options}"
+            )
+        };
+        let gas = "  - {type: switch, name: gas, switch_to: {current_value: 11000000, volatility: 0.25, correlation: 0.6, dividend_yield: 0.03}, exercise_cost: 0}\n";
+        let pilot = "  - {type: compound, name: pilot, stages: [{cost: 5000000, at: 1}, {cost: 5000000, at: 3}]}\n";
+        let both = format!("{gas}{pilot}");
+        let result = analyzed(&section(
+            "black_scholes",
+            "traditional_npv: 1000000\n",
+            &both,
+        ))
+        .unwrap();
+        let (switch, staged) = (&result.options["gas"], &result.options["pilot"]);
+        assert!(
+            (switch.value - 1_271_474.51).abs() < 0.01,
+            "{}",
+            switch.value
+        );
+        assert!(
+            (staged.value - 2_654_565.61).abs() < 0.01,
+            "{}",
+            staged.value
+        );
+        assert_eq!(switch.project_value, Some(1e6 + switch.value));
+        assert_eq!(switch.value_added, Some(switch.value));
+        assert_eq!(staged.project_value, Some(staged.value));
+        assert_eq!(staged.value_added, Some(staged.value - 1e6));
+        assert_eq!(switch.optimal_trigger, "switch_to value > value + $0");
+        assert_eq!(result.best_option.as_deref(), Some("pilot"));
+        assert!(
+            result
+                .recommendation
+                .contains("Investing in stages is worth $1,654,566 more than deciding now"),
+            "{}",
+            result.recommendation
+        );
+        // Without an NPV a switch has no project value, and nothing is decided
+        let result = analyzed(&section("binomial", "", gas)).unwrap();
+        assert_eq!(result.options["gas"].project_value, None);
+        assert_eq!(
+            result.decision,
+            "UNDECIDED: set traditional_npv to value expand, abandon, contract or switch options"
+        );
+        // monte_carlo is the tree of 200 steps, for both kinds
+        let tree =
+            section("binomial", "", &both).replace("binomial_steps: 60", "binomial_steps: 200");
+        let mc = section("monte_carlo", "", &both);
+        for name in ["gas", "pilot"] {
+            assert!(
+                (value_of(&tree, name) - value_of(&mc, name)).abs() < 1e-9,
+                "{name}"
+            );
+        }
+    }
+
     fn analyzed(yaml: &str) -> Result<OptionsResult, String> {
         let config: RealOptionsConfig = yaml_serde::from_str(yaml).map_err(|e| e.to_string())?;
         RealOptionsEngine::new(config).map(|engine| engine.analyze())

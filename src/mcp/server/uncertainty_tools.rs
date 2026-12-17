@@ -124,7 +124,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_real_options",
-        description = "Real options pricing of defer/expand/abandon flexibility: option values, exercise probabilities, project value with options."
+        description = "Real options pricing of the flexibility to defer, expand, contract, abandon, switch or invest in stages: option values and project value with options."
     )]
     pub(super) fn real_options(
         &self,
