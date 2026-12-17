@@ -687,6 +687,11 @@ mod config_tests {
         let expand = OptionDefinition::expand("Scale up", 1.5, 500_000.0);
         assert_eq!(expand.option_type, OptionType::Expand);
         assert_exact!(expand.expansion(), 1.5);
+        // A factor other than the default of 1.5 is kept
+        assert_eq!(
+            OptionDefinition::expand("Double", 2.0, 1.0).expansion_factor,
+            Some(2.0)
+        );
 
         let abandon = OptionDefinition::abandon("Exit", 200_000.0);
         assert_eq!(abandon.option_type, OptionType::Abandon);
