@@ -42,9 +42,31 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         return Err(EvalError::new("XLOOKUP return_array must be an array"));
     };
 
+    // Across a row it returns a column of the return array and down a column
+    // a row, so a row and a column do not pair up, as in Excel and LibreOffice
+    let (lookup_row, return_row) = (
+        lookup_values.rows() == 1 && lookup_values.len() > 1,
+        return_values.rows() == 1 && return_values.len() > 1,
+    );
+    let (lookup_column, return_column) = (
+        lookup_values.columns() == 1 && lookup_values.len() > 1,
+        return_values.columns() == 1 && return_values.len() > 1,
+    );
+    let two_dimensional = |grid: &crate::core::array_calculator::evaluator::Grid| {
+        grid.rows() > 1 && grid.columns() > 1
+    };
+    let mismatch = (two_dimensional(&lookup_values) || two_dimensional(&return_values))
+        && (lookup_values.rows(), lookup_values.columns())
+            != (return_values.rows(), return_values.columns());
+    if mismatch || (lookup_row && return_column) || (lookup_column && return_row) {
+        return Err(EvalError::new(
+            "#VALUE!: XLOOKUP: a row and a column do not pair up, return_array must be laid out as lookup_array",
+        ));
+    }
+
     if lookup_values.len() != return_values.len() {
         return Err(EvalError::new(format!(
-            "XLOOKUP: lookup_array ({}) and return_array ({}) must have same length",
+            "#VALUE!: XLOOKUP: lookup_array ({}) and return_array ({}) must have same length",
             lookup_values.len(),
             return_values.len()
         )));
@@ -813,5 +835,68 @@ mod tests {
             "XLOOKUP: lookup_array (2) and return_array (1) must have same length",
         );
         fails_with("XLOOKUP(1, {1}, {1}, 0, 5)", "XLOOKUP");
+    }
+
+    /// A lookup across a row returns a column of the return array, so the two
+    /// must agree in direction, else #VALUE!: Excel's XLOOKUP page (the
+    /// `return_array` must be compatible with the `lookup_array`), and
+    /// `LibreOffice` 26.2, which gives #VALUE! for both mixed pairs
+    /// (E-XLOOKUP-ROW-AGAINST-COLUMN)
+    #[test]
+    fn a_row_against_a_column_is_a_value_error() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        h::fails_in(
+            "XLOOKUP(4, {1,2,4,7,9}, {4;1;9;2;7}, -1, 0, 1)",
+            &ctx,
+            "#VALUE!",
+        );
+        h::fails_in(
+            "XLOOKUP(4, {1;2;4;7;9}, {4,1,9,2,7}, -1, 0, 1)",
+            &ctx,
+            "#VALUE!",
+        );
+        // Both rows, both columns, and one item either way still look up
+        h::is_exactly("XLOOKUP(4, {1,2,4,7,9}, {4,1,9,2,7})", 9.0);
+        h::is_exactly("XLOOKUP(4, {1;2;4;7;9}, {4;1;9;2;7})", 9.0);
+    }
+
+    /// Blind cases (ADR-090) of the shapes of XLOOKUP's arrays, by a fresh
+    /// agent from Excel's XLOOKUP page and the item
+    #[test]
+    fn blind_cases_of_the_shapes() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        for formula in [
+            "XLOOKUP(4,{1;2;4;7;9},{4,1,9,2,7})",
+            "XLOOKUP(4,{1,2,4},{4,1})",
+            "XLOOKUP(4,{1,2,4},{4,1,9,2})",
+            "XLOOKUP(99,{1,2,4},{1;2;4},\"none\")",
+            "XLOOKUP(5,{1,2,4,7,9},{4;1;9;2;7},0,-1)",
+        ] {
+            h::fails_in(formula, &ctx, "#VALUE!");
+        }
+        h::fails_in("XLOOKUP(4, SEQUENCE(2,2), {10,20,30,40})", &ctx, "#VALUE!");
+        h::is_exactly("XLOOKUP(4,{1;2;4;7;9},{4;1;9;2;7})", 9.0);
+        h::is_exactly("XLOOKUP(5,{1,2,4,7,9},{4,1,9,2,7},0,1)", 2.0);
+        h::is_exactly("XLOOKUP(1,{1},{5})", 5.0);
+    }
+
+    /// Arrays of different lengths are refused for their length, whatever
+    /// their direction: a single item is no row and no column, and a row or
+    /// a column against two-dimensional arrays is a shape mismatch (a
+    /// hand count: the lengths are 1 and 2 or 3, and 2 and 3)
+    /// (E-XLOOKUP-ROW-AGAINST-COLUMN)
+    #[test]
+    fn a_single_item_is_no_row_and_no_column() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        let length = "must have same length";
+        h::fails_in("XLOOKUP(1,{1},{5;6})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1},{5,6})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1;2},{5})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1,2},{5})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1;2;3},{5;6})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1,2,3},{5,6})", &ctx, length);
     }
 }
