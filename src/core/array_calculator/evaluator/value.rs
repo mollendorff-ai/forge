@@ -254,9 +254,19 @@ impl Value {
     pub fn argument_number(&self) -> Result<Option<f64>, super::EvalError> {
         match self {
             Self::Null => Ok(Some(0.0)),
+            // An error given is that error (ADR-093), and a one-item array
+            // its item
+            Self::Error(error) => Err(error.clone()),
+            Self::Array(items) if items.len() == 1 => items[0].argument_number(),
+            // Spaces around the number, but no other whitespace (a tab or a
+            // no-break space is no number)
             Self::Text(text) => self
                 .as_number()
-                .or_else(|| super::text::convert::read_number(text))
+                .or_else(|| {
+                    (!text.chars().any(|c| c.is_whitespace() && c != ' '))
+                        .then(|| super::text::convert::read_number(text.trim_matches(' ')))
+                        .flatten()
+                })
                 .map(Some)
                 .ok_or_else(|| {
                     super::EvalError::new(format!("#VALUE!: \"{text}\" is not a number"))
@@ -265,9 +275,11 @@ impl Value {
         }
     }
 
-    /// A value given as a flag (`range_lookup`, `a1`, `ignore_empty`): a
-    /// logical value, or a number or the text of one, which is TRUE unless
-    /// it is 0; an empty cell is FALSE. Other text is #VALUE!, as in Excel
+    /// A value given as a flag (`range_lookup`, `a1`, `ignore_empty`,
+    /// `whole_number`): a logical value, the text TRUE or FALSE (in any
+    /// case, as Forge read it before; Excel's reading is to be asked), or a
+    /// number or the text of one, which is TRUE unless it is 0; an empty
+    /// cell is FALSE. Other text is #VALUE!, as in Excel
     /// (E-TEXT-ARGUMENT-READ-AS-ZERO).
     ///
     /// # Errors
@@ -276,6 +288,8 @@ impl Value {
     pub fn argument_flag(&self) -> Result<bool, super::EvalError> {
         match self {
             Self::Boolean(b) => Ok(*b),
+            Self::Text(text) if text.eq_ignore_ascii_case("TRUE") => Ok(true),
+            Self::Text(text) if text.eq_ignore_ascii_case("FALSE") => Ok(false),
             other => other
                 .argument_number()?
                 .map(|n| n != 0.0)
@@ -648,6 +662,26 @@ mod tests {
         }
         // numeric text is its number, as in Excel: 2.3
         h::is_exactly_in("ROUND(2.345,\"1\")", &ctx, 2.3);
+        // found by the review of #908: a one-item array of text, a flag of
+        // RANDARRAY, a tab or a no-break space around a number
+        for formula in [
+            "ROUND(2.345,{\"x\"})",
+            "PMT({\"x\"},12,1000)",
+            "RANDARRAY(2,1,1,10,\"x\")",
+            "ROUND(2.345,\"\t1\")",
+            "ROUND(2.345,\"1\u{a0}\")",
+        ] {
+            h::fails_in(formula, &ctx, "#VALUE!");
+        }
+        h::is_exactly_in("ROUND(2.345,{\"1\"})", &ctx, 2.3);
+        // an error item given as an argument is that error (ADR-093)
+        assert!(matches!(
+            Value::Error(crate::core::array_calculator::evaluator::EvalError::new("#N/A")).argument_flag(),
+            Err(e) if e.message == "#N/A"
+        ));
+        // the text TRUE or FALSE as a flag reads as before, until Excel is asked
+        h::is_exactly_in("HLOOKUP(5,{1,2,4,7,9},1,\"TRUE\")", &ctx, 4.0);
+        h::fails_in("HLOOKUP(5,{1,2,4,7,9},1,\"false\")", &ctx, "#N/A");
         assert!(Value::Lambda {
             params: Vec::new(),
             body: Box::new(Expr::Number(1.0)),

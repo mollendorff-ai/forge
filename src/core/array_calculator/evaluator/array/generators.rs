@@ -92,7 +92,7 @@ pub fn eval_randarray(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
         1.0
     };
     let whole_number = if args.len() > 4 {
-        evaluate(&args[4], ctx)?.is_truthy()
+        evaluate(&args[4], ctx)?.argument_flag()?
     } else {
         false
     };
