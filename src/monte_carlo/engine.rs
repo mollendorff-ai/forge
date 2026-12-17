@@ -236,12 +236,14 @@ fn drivers(
     if output.is_empty() || !varies(output) {
         return Vec::new();
     }
+    // The output's ranks, once for all of its inputs
+    let output_ranks = super::sensitivity::compute_ranks(output);
     let mut drivers: Vec<Driver> = input_samples
         .iter()
         .filter(|(_, samples)| samples.len() == output.len() && varies(samples))
         .map(|(input, samples)| Driver {
             input: input.clone(),
-            rank_correlation: super::sensitivity::spearman_correlation(samples, output),
+            rank_correlation: super::sensitivity::spearman_with_ranks(samples, &output_ranks),
             correlated_with: pairs
                 .iter()
                 .filter_map(|(a, b, rho)| match input {
@@ -448,12 +450,19 @@ impl MonteCarloEngine {
             .map(|v| (v.clone(), Vec::with_capacity(n)))
             .collect();
 
+        // One map of the inputs for every iteration, its values set in
+        // place: no new names and no new map in each draw
+        let mut inputs: HashMap<String, f64> =
+            input_samples.keys().map(|var| (var.clone(), 0.0)).collect();
+
         // Run iterations
         for i in 0..n {
-            // Collect input values for this iteration
-            let mut inputs: HashMap<String, f64> = HashMap::new();
-            for (var, samples) in &input_samples {
-                inputs.insert(var.clone(), samples[i]);
+            // This iteration's input values
+            for (var, value) in &mut inputs {
+                *value = input_samples[var]
+                    .get(i)
+                    .copied()
+                    .expect("each input has a sample for each iteration");
             }
 
             // Evaluate
