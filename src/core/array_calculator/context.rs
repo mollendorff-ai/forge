@@ -4,6 +4,7 @@
 use super::{column_values, evaluator, ArrayCalculator};
 use crate::types::Table;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// The number of each column of `table`, as the export lays it out: in model
 /// order ([`Table::column_names`]), the first being 1 (column A).
@@ -55,18 +56,24 @@ impl ArrayCalculator {
         // A row formula sets its column; any other formula has none
         ctx.formula_table = table.map(str::to_string);
         ctx.formula_column = None;
-        let table = table.and_then(|name| self.model.tables.get(name));
-        if let Some(table) = table {
+        let table = table.and_then(|name| self.model.tables.get(name).map(|table| (name, table)));
+        if let Some((name, table)) = table {
+            // Each column as a formula reads it, built once until the column
+            // changes (see `ArrayCalculator::laid_columns`)
+            let laid = self.laid_columns.entry(name.to_string()).or_default();
             for (col_name, col) in &table.columns {
+                let values = laid
+                    .entry(col_name.clone())
+                    .or_insert_with(|| Arc::new(column_values(&col.values)));
                 lay(
                     &mut ctx,
                     col_name.clone(),
-                    evaluator::Value::Array(column_values(&col.values).into()),
+                    evaluator::Value::Array(Arc::clone(values).into()),
                 );
             }
         }
         ctx.current_row = None;
-        ctx.row_count = Some(table.map_or(0, Table::row_count));
+        ctx.row_count = Some(table.map_or(0, |(_, table)| table.row_count()));
         LaidContext {
             ctx,
             saved,
@@ -89,5 +96,87 @@ impl ArrayCalculator {
             };
         }
         self.ctx = Some(ctx);
+    }
+
+    /// Each table's column numbers, and the full names of the cells with a
+    /// formula (see [`super::plan::ContextNames`])
+    pub(super) fn context_names(&self) -> super::plan::ContextNames {
+        let column_numbers = self
+            .model
+            .tables
+            .iter()
+            .map(|(name, table)| (name.clone(), column_numbers(table)))
+            .collect();
+        let formula_names = self
+            .model
+            .scalars
+            .iter()
+            .filter(|(_, scalar)| scalar.formula.is_some())
+            .map(|(name, _)| name.clone())
+            .chain(self.model.tables.iter().flat_map(|(table, tbl)| {
+                tbl.row_formulas
+                    .keys()
+                    .map(move |column| format!("{table}.{column}"))
+            }))
+            .collect();
+        (Rc::new(column_numbers), Rc::new(formula_names))
+    }
+
+    /// Drop column `column` of `table` as it was laid over the context: its
+    /// values are changed (see [`Self::laid_columns`]). The table was laid
+    /// for the formula that calculated the column
+    pub(super) fn forget_laid_column(&mut self, table: &str, column: &str) {
+        self.laid_columns
+            .entry(table.to_string())
+            .or_default()
+            .remove(column);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! A column laid over the context for a row formula is built once and
+    //! kept until the column is calculated (E-MONTE-CARLO-SPEED). Expected
+    //! figures by hand.
+
+    use crate::core::array_calculator::ArrayCalculator;
+    use crate::types::{Column, ColumnValue, ParsedModel, Table};
+
+    /// Table `t` with data columns and row formulas, in that order
+    fn model(data: &[(&str, Vec<f64>)], formulas: &[(&str, &str)]) -> ParsedModel {
+        let mut table = Table::new("t".to_string());
+        for (column, values) in data {
+            table.add_column(Column::new(
+                (*column).to_string(),
+                ColumnValue::Number(values.clone()),
+            ));
+        }
+        for (column, formula) in formulas {
+            table.add_row_formula((*column).to_string(), (*formula).to_string());
+        }
+        let mut model = ParsedModel::new();
+        model.add_table(table);
+        model
+    }
+
+    /// The numbers of column `column` of `t`, calculated
+    fn calculated(model: ParsedModel, column: &str) -> ColumnValue {
+        let calculated = ArrayCalculator::new(model).calculate_all().unwrap();
+        calculated.tables["t"].columns[column].values.clone()
+    }
+
+    /// `y` holds 100 from an earlier calculation (a model calculated again)
+    /// and is laid with it for its own formula; `z` then reads the `y` just
+    /// calculated: x * 10 + 1 is 11 and 21, where the old `y` gives 101
+    #[test]
+    fn a_column_calculated_is_laid_with_its_new_values() {
+        let model = model(
+            &[("x", vec![1.0, 2.0]), ("y", vec![100.0, 100.0])],
+            &[("y", "=x * 10"), ("z", "=y + 1")],
+        );
+        assert_eq!(
+            calculated(model, "z"),
+            ColumnValue::Number(vec![11.0, 21.0])
+        );
     }
 }
