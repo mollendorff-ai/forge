@@ -49,6 +49,12 @@ backlog:
     how: "Run the script and set the three rows' Forge figures; the held-by item names no longer apply"
     acceptance: "Rows 56, 57 and 79 agree when the script is run"
     model: "Sonnet 5.5, low: three figures"
+  - id: "AU-KNOWN-RULES-OF-SWARM-2"
+    title: "known.py's ddb-vdb-not-positive and xirr-date-of-zero hold nothing once the engine's fix merges"
+    why: "Filed 2026-12-16 by engine swarm agent 2, which may not edit validation/sweep. E-DDB-VDB-NOT-POSITIVE and E-XIRR-DATE-OF-ZERO are built: DDB with a factor of 0 or below, or a negative cost or salvage, is #NUM!, and XIRR(e.cf, e.ve, 0.1) is #NUM! (an empty date is day 0). Both items' acceptance asks that excelin.py's cases agree and the rules be removed; vdb-factor-zero stays (Excel's 3600). Note for the rule's text: the sweep's XIRR case reads e.ve, days 4, (empty), 9, 2, 7, not the 2024 dates E-XIRR-DATE-OF-ZERO's why: names"
+    how: "Run excelin.py on main after the merge; remove the two rules from known.py's RULES and EXCELIN when their cases agree"
+    acceptance: "excelin.py passes with --fail and without the two rules"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: "AU-ORACLE-COVERAGE"
