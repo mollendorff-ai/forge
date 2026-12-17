@@ -94,6 +94,11 @@ backlog:
     how: "FEATURES.md's paragraph follows the addendum; the guide's page on what it is worth to find out says it where it explains the weather's 0 (which stays 0) and the note on fewer than 5,000 runs; docs/MCP.md, if it lists the decision's keys, names under"
     acceptance: "No page says an input under three standard errors is printed as 0; markdownlint passes"
     model: "Sonnet 5.5, low: a paragraph from the addendum"
+  - id: M-WEEKDAY-BEFORE-MARCH-1900
+    title: "The guide says a weekday before 1900-03-01 is the real calendar's, where Excel's differs"
+    why: "Ruled by the maintainer on 2026-12-17 (engine E-WEEKDAY-BEFORE-MARCH-1900), to be recorded as a documented difference from Excel: before 1900-03-01 Forge answers by the real calendar, as LibreOffice and Google Sheets do, not by Excel's 29 February 1900 that never was. WEEKDAY(0) is 1 in Forge and 7 in Excel; WEEKDAY(60) and EDATE(60, 0) are #NUM! in Forge, 4 and 60 in Excel. No page lists Forge's differences from Excel"
+    how: "A line where the guide or the functions' reference speaks of WEEKDAY and of dates before 1900-03-01, or a short list of differences from Excel that starts with this one"
+    model: "Sonnet 5.5, low: a line"
 
 done:
   - id: M-BOOTSTRAP-REAL-OPTIONS-PAGES

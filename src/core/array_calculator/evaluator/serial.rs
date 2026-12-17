@@ -81,9 +81,11 @@ pub fn date_result(date: chrono::NaiveDate) -> crate::core::array_calculator::ev
 /// the day [`serial_day`] names.
 #[must_use]
 pub fn serial_date_text(serial: f64) -> String {
-    // Whole days on from it; one no calendar holds is shown as its number
-    serial
-        .to_i64()
+    // Whole days on from it; one no calendar holds is shown as its number,
+    // and so is one below day 0, its sign read before its fraction is cut
+    Some(serial)
+        .filter(|serial| *serial >= 0.0)
+        .and_then(|serial| serial.to_i64())
         .and_then(serial_day)
         .map_or_else(|| serial.to_string(), |d| d.format("%Y-%m-%d").to_string())
 }
@@ -102,13 +104,14 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
         Value::Number(n) => {
             // Excel's serial, its fraction cut: the day DATE gives it (day 1
             // is 1900-01-01). A negative serial is no date, nor is 60, the
-            // 29 February 1900 Excel counts and the calendar never had.
-            let days = n.to_i64().filter(|days| *days >= 0);
+            // 29 February 1900 Excel counts and the calendar never had. The
+            // sign is read before the fraction is cut: -0.5 is no day 0.
+            let days = Some(*n).filter(|n| *n >= 0.0).and_then(|n| n.to_i64());
             days.and_then(serial_day).ok_or_else(|| {
                 EvalError::new(if days == Some(60) {
                     format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
                 } else {
-                    format!("Invalid Excel date serial: {n}")
+                    format!("#NUM!: Invalid Excel date serial: {n}")
                 })
             })
         },
@@ -132,8 +135,11 @@ mod tests {
         assert_eq!(serial_date_text(1.0), "1900-01-01");
         assert_eq!(serial_date_text(59.0), "1900-02-28");
         assert_eq!(serial_date_text(61.0), "1900-03-01");
-        assert_eq!(serial_date_text(-0.5), "1899-12-31");
-        assert_eq!(serial_date_text(-1.0), "1899-12-30");
+        // Excel has no day before day 0 (its DATE page), so a serial below 0
+        // is shown as its number, -0.5 as -1 is
+        assert_eq!(serial_date_text(-0.5), "-0.5");
+        assert_eq!(serial_date_text(-1.0), "-1");
+        assert_eq!(serial_date_text(0.0), "1899-12-31");
         // Excel's 29 February 1900 is no day of the calendar
         assert_eq!(serial_date_text(60.0), "60");
         assert_eq!(serial_date_text(1e300), 1e300.to_string());
@@ -164,5 +170,114 @@ mod tests {
             date_result(day(1900, 3, 1)),
             Value::Text("1900-03-01".to_string())
         );
+    }
+
+    /// A serial below 0, a fraction of a day before day 0 included, is no
+    /// date: Excel's day 1 is 1900-01-01 (its DATE page), so day 0 is
+    /// 1900-01-00 and nothing is before it, and its date functions give
+    /// #NUM!. -0.5 was cut to 0 before its sign was read, and taken for day 0
+    #[test]
+    fn a_serial_below_zero_is_no_date() {
+        use crate::core::array_calculator::evaluator::tests::{fails_with, is_exactly};
+        for formula in [
+            "YEAR(-0.5)",
+            "MONTH(-0.5)",
+            "DAY(-0.5)",
+            "EDATE(-0.5, 0)",
+            "YEAR(-1E-9)",
+        ] {
+            fails_with(formula, "Invalid Excel date serial");
+        }
+        fails_with("YEAR(-1)", "Invalid Excel date serial");
+        assert!(parse_date_value(&super::super::Value::Number(-0.5)).is_err());
+        // Day 0 is 1900-01-00, as before (PR 874)
+        is_exactly("YEAR(0)", 1900.0);
+        is_exactly("EDATE(0, 0)", 0.0);
+    }
+
+    /// Blind cases of E-NEGATIVE-FRACTION-SERIAL, written as they were by a
+    /// fresh agent on Sonnet 5.5 from Excel's date system and pages alone
+    /// (2026-12-16): day 1 is 1900-01-01, day 0 1900-01-00, nothing before
+    /// it (#NUM!), a 29 February 1900 at 60, 9999-12-31 at 2958465, and a
+    /// fraction cut to its day. Each source is the agent's. Three were
+    /// Excel's weekday by its serial; the maintainer ruled the real
+    /// calendar on 2026-12-17, so they hold Forge's figure and say what the
+    /// agent wrote (see `weekdays_before_march_1900_follow_the_real_calendar`)
+    #[test]
+    fn blind_cases_of_serials_below_zero_and_at_the_ends() {
+        use crate::core::array_calculator::evaluator::tests::{eval, fails_with};
+        use crate::core::array_calculator::evaluator::{EvalContext, Value};
+        let cases: [(&str, Result<f64, &str>, &str); 36] = [
+            ("YEAR(-0.5)", Err("#NUM!"), "Excel date system: serials below 0 give #NUM! in date functions (the reported case)"),
+            ("MONTH(-0.5)", Err("#NUM!"), "same"),
+            ("DAY(-0.5)", Err("#NUM!"), "same"),
+            ("WEEKDAY(-0.5)", Err("#NUM!"), "same"),
+            ("EDATE(-0.5, 0)", Err("#NUM!"), "same (the reported case)"),
+            ("YEAR(-0.0001)", Err("#NUM!"), "smallest fraction below 0 is still below 0"),
+            ("YEAR(-1)", Err("#NUM!"), "below 0"),
+            ("EDATE(-1, 1)", Err("#NUM!"), "start date below 0"),
+            ("YEAR(0)", Ok(1900.0), "day 0 is 1900-01-00"),
+            ("MONTH(0)", Ok(1.0), "day 0 is January 1900"),
+            ("DAY(0)", Ok(0.0), "day 0 is 1900-01-00"),
+            ("WEEKDAY(0)", Ok(1.0), "RULED by the maintainer 2026-12-17 (E-WEEKDAY-BEFORE-MARCH-1900): the real calendar, not Excel's; the agent wrote7: day 1 (1900-01-01) is Sunday = 1, so day 0 is Saturday = 7 (WEEKDAY(0) is documented as 7)"),
+            ("YEAR(0.99999)", Ok(1900.0), "fraction cut to whole day 0"),
+            ("DAY(0.99999)", Ok(0.0), "fraction cut to whole day 0"),
+            ("DAY(1.9)", Ok(1.0), "fraction cut: 1.9 is day 1"),
+            ("DAY(2.9)", Ok(2.0), "fraction cut (not rounded up): day 2"),
+            ("EDATE(0, 0)", Ok(0.0), "day 0 plus 0 months is 0. UNSURE: Excel accepts 0 as a start; I believe 0 comes back"),
+            ("EDATE(1, 1)", Ok(32.0), "1900-01-01 plus one month is 1900-02-01; 31 days of January + 1 = 32"),
+            ("EDATE(40, -1)", Ok(9.0), "serial 40 is 1900-02-09; minus one month is 1900-01-09 = serial 9"),
+            ("EDATE(1, -1)", Err("#NUM!"), "the result would be December 1899, before day 0"),
+            ("EDATE(59, 0)", Ok(59.0), "serial 59 is 1900-02-28"),
+            ("YEAR(59)", Ok(1900.0), "serial 59 is 1900-02-28"),
+            ("DAY(59)", Ok(28.0), "serial 59 is 1900-02-28"),
+            ("MONTH(60)", Ok(2.0), "Excel's phantom 1900-02-29"),
+            ("DAY(60)", Ok(29.0), "Excel's phantom 1900-02-29"),
+            ("MONTH(61)", Ok(3.0), "serial 61 is 1900-03-01"),
+            ("DAY(61)", Ok(1.0), "serial 61 is 1900-03-01"),
+            ("WEEKDAY(60)", Err("#NUM!"), "RULED by the maintainer 2026-12-17 (E-WEEKDAY-BEFORE-MARCH-1900): the real calendar, not Excel's; the agent wrote4: (60 - 1) mod 7 = 3 days after Sunday = Wednesday = 4 (Excel's own weekday for serial 60 is Wednesday)"),
+            ("EDATE(60, 0)", Err("#NUM!"), "RULED by the maintainer 2026-12-17 (E-WEEKDAY-BEFORE-MARCH-1900): the real calendar, not Excel's; the agent wrote60: UNSURE: phantom date, I believe it comes back as 60"),
+            ("YEAR(2958465)", Ok(9999.0), "largest serial is 9999-12-31"),
+            ("MONTH(2958465)", Ok(12.0), "same"),
+            ("DAY(2958465)", Ok(31.0), "same"),
+            ("EDATE(2958465, 0)", Ok(2_958_465.0), "largest serial plus 0 months"),
+            ("EDATE(2958465, 1)", Err("#NUM!"), "past 9999-12-31"),
+            ("YEAR(2958466)", Err("#NUM!"), "one past the largest serial"),
+            ("YEAR(N(\"2024-01-15\"))", Ok(1900.0), "N gives 0, and YEAR(0) is 1900"),
+        ];
+        for (formula, expected, source) in cases {
+            match expected {
+                // a date from 1900-03-01 on is its text: its serial is read
+                Ok(serial) => {
+                    let got = match eval(formula, &EvalContext::new()) {
+                        Ok(Value::Text(text)) => date_serial(&text),
+                        other => other.ok().and_then(|value| value.as_number()),
+                    };
+                    assert!(
+                        got.is_some_and(|got| (got - serial).abs() < 1e-9),
+                        "{formula}: {got:?}, expected {serial} ({source})"
+                    );
+                },
+                Err(code) => fails_with(formula, code),
+            }
+        }
+    }
+
+    /// E-WEEKDAY-BEFORE-MARCH-1900, ruled by the maintainer on 2026-12-17:
+    /// before 1900-03-01 Forge answers by the real calendar, as `LibreOffice`
+    /// and Google Sheets do, not by Excel's 29 February 1900 that never was
+    /// (correctness first, Excel second). A documented difference from
+    /// Excel, which takes 1900-01-01 for a Sunday and gives WEEKDAY(0) 7,
+    /// WEEKDAY(60) 4 and EDATE(60, 0) 60. Day 0 is 1899-12-31, a Sunday in
+    /// the calendar (1900-01-01 was a Monday, ISO 8601), so WEEKDAY 1; day
+    /// 60 names no day of the calendar, so #NUM!
+    #[test]
+    fn weekdays_before_march_1900_follow_the_real_calendar() {
+        use crate::core::array_calculator::evaluator::tests::{fails_with, is_exactly};
+        is_exactly("WEEKDAY(0)", 1.0);
+        is_exactly("WEEKDAY(1)", 2.0);
+        is_exactly("WEEKDAY(0, 2)", 7.0);
+        fails_with("WEEKDAY(60)", "#NUM!");
+        fails_with("EDATE(60, 0)", "#NUM!");
     }
 }

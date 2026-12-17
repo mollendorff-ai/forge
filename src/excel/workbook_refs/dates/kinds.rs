@@ -118,6 +118,28 @@ pub(super) const READ_NUMBERS: [&str; 54] = [
     "ABS",
 ];
 
+/// The functions of [`READ_NUMBERS`] that read a range and leave its text
+/// out, numeric text included, in Forge as in Excel (E-RANGE-NUMERIC-TEXT),
+/// at every argument or at the one position given.
+pub(super) const LEAVE_TEXT_OUT: [(&str, Option<usize>); 16] = [
+    ("SUM", None),
+    ("AVERAGE", None),
+    ("AVG", None),
+    ("MIN", None),
+    ("MAX", None),
+    ("COUNT", None),
+    ("MEDIAN", None),
+    ("PRODUCT", None),
+    ("VAR.S", None),
+    ("VARP", None),
+    ("STDEV.S", None),
+    ("STDEVP", None),
+    ("LARGE", Some(0)),
+    ("SMALL", Some(0)),
+    ("PERCENTILE", Some(0)),
+    ("QUARTILE", Some(0)),
+];
+
 /// Functions that read a date as the number it is in Excel, and text typed
 /// in the formula as text, in Forge as in Excel: `N(d)` is the day number,
 /// `N("2024-01-15")` 0, `ISNUMBER(d)` TRUE (the maintainer's Excel,
