@@ -70,8 +70,9 @@ pub struct Scalar {
 pub enum TableColumn {
     /// Column of numeric values; `None` is an empty cell (model format 5.3.0).
     Numbers(Vec<Option<f64>>),
-    /// Column of logical values (`[true, false]`).
-    Booleans(Vec<bool>),
+    /// Column of logical values (`[true, false]`); `None` is an empty cell
+    /// (model format 5.7.0).
+    Booleans(Vec<Option<bool>>),
     /// Column of string values; `None` is an empty cell (model format 5.7.0).
     Strings(Vec<Option<String>>),
     /// Column defined by a formula.
@@ -222,7 +223,10 @@ pub fn extract_table_data_yaml(spec: &TestSpec) -> String {
                         let _ = writeln!(yaml, "  {col_name}: [{}]", nums_str.join(", "));
                     },
                     TableColumn::Booleans(truths) => {
-                        let truths: Vec<String> = truths.iter().map(ToString::to_string).collect();
+                        let truths: Vec<String> = truths
+                            .iter()
+                            .map(|t| t.map_or_else(|| "null".to_string(), |t| t.to_string()))
+                            .collect();
                         let _ = writeln!(yaml, "  {col_name}: [{}]", truths.join(", "));
                     },
                     TableColumn::Strings(strs) => {
@@ -362,7 +366,7 @@ assumptions:
 
     /// A table's columns come out in the order of the file: `COLUMN` numbers
     /// them, and a name sorted or hashed would give another number. An empty
-    /// cell stays null, among numbers and among text.
+    /// cell stays null, among numbers, text and logical values.
     #[test]
     fn a_tables_columns_keep_the_order_of_the_file() {
         let spec = spec(
@@ -373,12 +377,12 @@ t:
   alpha: "=zeta * \"a\\b\""
   mid: ["b", null, "a"]
   omega: [3, 4]
-  flag: [true, false]
+  flag: [true, null, false]
 "#,
         );
         assert_eq!(
             extract_table_data_yaml(&spec),
-            "t:\n  zeta: [1, null]\n  alpha: \"=zeta * \\\"a\\\\b\\\"\"\n  mid: [\"b\", null, \"a\"]\n  omega: [3, 4]\n  flag: [true, false]\n"
+            "t:\n  zeta: [1, null]\n  alpha: \"=zeta * \\\"a\\\\b\\\"\"\n  mid: [\"b\", null, \"a\"]\n  omega: [3, 4]\n  flag: [true, null, false]\n"
         );
     }
 
