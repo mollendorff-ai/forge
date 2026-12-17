@@ -10,6 +10,487 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.51'></a>
+## [10.0.0-rc.51] - 2026-12-16
+
+This candidate fixes wrong answers: a function of one value given an array now works on each item and an error in one item no longer spoils the rest (ADR-094), ACCRINT takes its eighth argument `calc_method` and gives Excel's figure, an imported column may mix numbers, text and true/false, and an imported date is its day number. `forge simulate` is faster and measured against NumPy. The two weeks of `docs/STABILITY.md` start again at this candidate.
+
+### Added
+
+- **A ninth post, `docs/posts/how-forge-is-built.md`, records how Forge is built:** the first long session, the gap, the lanes and the orchestrator, from the repository's own history. It lives in `docs/posts/`, listed apart from the eight questions.
+
+- **A name that names nothing under IFERROR, IFNA, TYPE or an IS function
+  is named.** `=IFERROR(nothing_here, 7)` is still 7, as in Excel (the
+  name is the error `#NAME?`, which IFERROR replaces), but `forge
+  calculate` and `forge validate` now warn that `nothing_here` names
+  nothing, so a misspelt name under `IFERROR(..., 0)` is no longer a silent
+  0. calculate's JSON gives the warnings in `warnings`.
+- **ISNONTEXT**, TRUE for anything that is not text: a number, a date, a
+  logical value, an empty cell or an error, as Excel's ISNONTEXT page says.
+  It reads each value of an array, as ISTEXT does. Forge has 206 functions.
+
+- **`scripts/metrics.py` and `docs/METRICS.md`: numbers about how Forge is built.** The script measures, from git history, the roadmaps and the validation folders alone, the merged pull requests per week and lane, the roadmap items done and in backlog per lane, the wrong answers filed and fixed, the files that check against outside oracles and the releases with their dates; the page prints them with the commit they were measured at, says how each is counted and lists what is not measured yet (cost, tokens, CI run counts) and the limits (one maintainer, a hobby project, parts done by hand).
+
+- **The blog posts of `docs/posts/` are published under `/blog/` of Forge Studio's site.** `scripts/posts-site.sh` builds an index, a page for each post and a sitemap with pandoc; `pages.yml` adds them to Studio's deployment (a second Pages deployment would have replaced Studio), and `posts.yml` publishes the site again, with the latest release's Studio, when a post changes on `main`. `validation/repo` builds the real posts in every run and reads each link and the sitemap as a crawler does.
+
+- **CI runs the Excel input sweep.** `validation/sweep/excelin.py` (4,446 cases, every function on booleans, numeric text, dates with a time of day, each optional argument) runs after the generated cases in the Formulas vs Gnumeric job and fails on a difference `known.py` does not name.
+
+- **ISERR**, TRUE for an error other than #N/A, as Excel's IS functions
+  page says. Forge has 207 functions.
+
+- **Forge Studio and any browser caller can run `elasticity`.** `forge_elasticity`
+  was an MCP tool but missing from forge-wasm, so the browser answered "unknown
+  tool". It ranks an output's inputs by the % the output moves per 1% more of each.
+
+- **A column of data may hold numbers, text and true/false together, each
+  cell as its kind, as a sheet column does: `v: ['n/a', 100, 200]`.** It
+  was refused ("Expected Text, found Number"). `SUM` of it is 300, `COUNT`
+  2 and `COUNTA` 3, as in Excel; `null` among them is an empty cell. Model
+  format 5.7.0 reads it (ADR-095), an earlier format is told so, and
+  `forge upgrade --to 5.7.0` gives a file that has one the format it needs.
+
+### Changed
+
+- **Where INDEX gives a reference (in ROW, COLUMN or OFFSET), a row of 0 is
+  the whole column**, as Microsoft's INDEX page says:
+  `MAX(ROW(INDEX(d.a, 0)))` is the column's last row. INDEX's value of row 0
+  stays refused, since a scalar formula holds one value. A name LET binds to
+  a column is that column, as Excel's LET binds a reference:
+  `LET(r, d.b, COLUMN(r))` is 2.
+- **`forge export` writes OFFSET of a table column as Excel's own formula**,
+  `OFFSET('d'!$A$2:$A$6, 1, 0)`, where it wrote OFFSET's value.
+
+- **`forge import` reads an Excel table's structured references and a whole column of a table's sheet.**
+  A sheet `Sales` holding the table `SalesTbl` (A1:D4) and a Summary sheet with
+  `=SUM(SalesTbl[revenue])` was imported with the total as a value, 165, listed
+  as `unsupported name 'SalesTbl'`, so the model stopped following its inputs.
+  It is now `=SUM(sales.revenue)`. `Table[column]`, `Table[[#Data],[column]]`
+  and, in a row of the table, `Table[[#This Row],[column]]` and `Table[@column]`
+  are read; so is a whole column (`Sales!D:D`, `D:D` on the table's own sheet)
+  inside `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT` and `MEDIAN`, which
+  leave out the header's text. `COUNTA(Sales!A:A)` counts the header too, so it
+  stays a value with its warning, as do `[#All]`, `[#Headers]` and `[#Totals]`.
+
+- **The pages name `MC.Exponential(mean)` and `VARIANCE_STATUS`'s `"revenue"`.** `docs/FEATURES.md`, `docs/MCP.md`, `docs/FPA-PREDICTION-METHODS.md`, the guide's page on how likely and the skill's reference list the exponential distribution, whose argument is the mean, not R's rate (`rexp(n, 0.1)` is `MC.Exponential(10)`). `docs/FEATURES.md`'s `VARIANCE_STATUS` bullet names its three choices (a threshold, `"cost"` or `"revenue"`) and the error for other text, with cases that `validation/repo` calculates.
+
+- **The Homebrew formula reaches `main` as a pull request, not a push.** The release's `homebrew` job opens it with the token of a GitHub App, queues it, and ends when it has merged; `install` then installs from `main` as a user does. `main`'s ruleset takes no push from a job. `Formula/forge.rb` alone counts as pages for what a change holds (`scripts/hook_changes.sh`), so the formula's pull request runs the light checks.
+
+- **The job that writes `docs/FUNCTIONS.md` after a merge no longer pushes to `main`.** It fails when the page on `main` differs from what `forge functions --json` gives, so a pull request carries the page it changes (`functions_md_is_what_ci_writes` already checks that before the merge); `main`'s ruleset takes no push from a job.
+
+- ADR-092 has an addendum: the Gnumeric, R and games checks of `validation.yml` gate `main` through `CI passed`, by `ci.yml` calling that workflow.
+
+- The architecture pages name the root finder's files and the search's steps (page 09), `forge elasticity` beside the other analyses, and 25 MCP tools (page 06); page 14 says forge-wasm's tool list lacks `forge_elasticity`.
+
+- **`forge export` writes `<`, `>`, `<=` and `>=` on plain text as
+  formulas, where it wrote their values with a warning.** Forge orders text
+  as Excel does since E-NUMERIC-TEXT-ORDERED-AS-A-NUMBER, so a column of
+  words or of codes kept as text (`"02139"`), and text written in the
+  formula, compare the same in the workbook when each text is ASCII letters,
+  digits and spaces. Other text is still written as a value: a date written
+  as text, text the formula makes or chooses, and letters beyond plain
+  ASCII, which Excel orders by its collation.
+
+- **The function catalog no longer calls `CONCATENATE` an alias for `CONCAT`.** `forge functions` and `docs/FUNCTIONS.md` say it joins its texts, each item of an array alone, where `CONCAT` joins a range into one text, as Excel does.
+
+- **The Excel lesson and `docs/FEATURES.md` say what `forge import` reads of an Excel table.** `docs/guide/excel.md` has a section on a workbook with tables: the structured references and whole columns read as formulas of the model, and the ones that stay a value with a warning (`[#All]`, `[#Headers]`, `[#Totals]`, `COUNTA` of a column, a bare column, a totals row). Both pages say it needs the release after 10.0.0-rc.50.
+
+- **`docs/FEATURES.md`'s Results and `forge simulate --help` say what each printed statistic is.** The standard deviation is the sample's (n - 1: Excel's `STDEV.S`, R's `sd()`), the percentiles are Excel's `PERCENTILE.INC` (R's `quantile` type 7) with P0 and P100 the minimum and the maximum, a threshold's probability is the share of draws that meet it, the drivers are Spearman's rank correlation with tied ranks averaged, and the workbook's `Output_Samples` lets a reader check a figure in Excel.
+
+- **A run that a newer push cancels no longer ends with a red `CI passed`.** The gate and the mutants jobs ran under `always()`, so in a cancelled run they still started, saw their needs cancelled and failed, which mailed a failure for a head nobody waits for. They run under `!cancelled()` now: a failed or skipped job in a live run still fails the gate.
+
+- ADR-020 has an addendum: what a `real_options:` section refuses, and the tree centred on the forward where its probability would leave 0 to 1. Page 13's rows say the two keys are refused.
+
+- ADR-054 has an addendum: Forge orders text as Excel does, and the export writes ordered text live where it is plain.
+
+- **CodeQL, the diagram check and the expected-values check run in the merge queue, and `docs/SESSIONS.md` says how to queue a pull request.** The page drops the rule on what is new on `main` since a pull request's run: the queue builds on the newest `main`.
+
+- **`docs/SESSIONS.md` says when a lane session clears:** at about 200,000 tokens of context, never past 300,000, with its handoff as its last message.
+
+- **`forge simulate` is faster: 1.7 times on the examples, 1.2 times on a
+  model of 1,000 rows**, with every figure it prints and writes the same,
+  draw for draw. A model with no game and no network no longer reads every
+  formula's words again in each draw, looking for a game's or a network's
+  result. `validation/bench/monte_carlo.py` times it against NumPy.
+
+- **`forge audit` on a file of a model format before 5.6.0 says that `expect:` needs 5.6.0.**
+  The line "No expect: in this file; forge validate cannot say the results are the
+  ones you meant" sent a user to write an `expect:` that, before 5.6.0, is only a
+  group named expect. It now says `expect: needs model format 5.6.0 (forge upgrade --to 5.6.0)`;
+  the audit's JSON has `expect_needs_upgrade: true` there.
+
+- **`forge --help` and `forge schema --list` say that format 5.7.0 takes an empty cell (`null`) among text in a column:** both listed only `decision:` for 5.7.0. <!-- test: the_list_says_5_7_0_takes_an_empty_cell_among_text -->
+
+- **The MCP server's instructions point to the forge-modelling skill:** an agent that has the skill among its skills is told to read it before the first tool, since it says what a question needs and what an answer ends with. <!-- test: the_instructions_point_to_the_forge_modelling_skill -->
+
+- **The JSON schemas take only `steps: 2` in a tornado, as `forge tornado` does:** an editor now flags `steps: 3`, which Forge refuses, in every format from 5.0.0 and in the VS Code extension's copies. <!-- test: the_schema_takes_only_two_steps_in_a_tornado -->
+
+- **Forge Studio shows a name under `IFERROR` that the model does not hold as a warning.**
+  `=IFERROR(nothing_here, 0)` is 0, as in Excel, and `forge calculate` warns that
+  `nothing_here` names nothing; Studio showed the 0 and no warning, so a typo stayed
+  a silent fallback. The status now says "1 warning" and the sheet names it.
+
+- **The Bootstrap section of `docs/FEATURES.md` describes what `forge bootstrap` does.** It needs 2 observations, not 30; has no `--statistic` or `--compare` and no `BOOTSTRAP.Mean()`; and shows the keys `-o` writes and the figures of a run.
+
+- **`docs/FEATURES.md` says format 5.7.0 lets a column of text hold an empty cell.** `null` among text is an empty cell, as among numbers since 5.3.0; a column of dates or of true and false still refuses it.
+
+- **The Real Options section of `docs/FEATURES.md` names the inputs each option needs.** A table gives defer, expand, contract and abandon their inputs and bounds, the example has a contract option, `monte_carlo_iterations` is said to be refused, and an abandon's rule of thumb is its salvage value. The checks are in the release after `10.0.0-rc.50`.
+
+- **The skill says every figure of an answer comes from a command, an aside included.** A fresh agent had typed a break-even of 288 grooms a month from its own sum, where `forge break-even` gives it.
+
+- **The skill's reference and the decision-tree example write out the first line of the answer to "what is a test worth at most"** (the tree's value with the test free, less the best choice without it) and say not to work out a test that is never wrong unless asked. Fresh agents had led with the 1,000,000 ceiling.
+
+- **`docs/posts/waiting.md` explains the abandon rule of thumb.** The 110,000 is the salvage itself: selling pays only below what the sale brings.
+
+- **`docs/SESSIONS.md` says the engine lane archives each swarm coder session** once its pull request has merged and its result is reported, at the end of every swarm.
+
+- **`docs/SESSIONS.md` has a section on working as a swarm:** children clear at about 200,000 tokens, each gets its item's own model and effort, briefs are short, and the coordinator names each child "Forge swarm agent N: workstream".
+
+- **A lane session loads less when it starts.** The checks CI runs moved from `docs/SESSIONS.md` to `docs/SESSIONS-CI.md`, read when a check fails and before the first push of a change to code, and `docs/SESSIONS.md` says to read a roadmap item by its id and never the whole file.
+
+### Fixed
+
+- **A function of one text given an array works on each item, as in
+  Excel.** `LEN`, `UPPER`, `LEFT`, `MID`, `FIND`, `TEXT` and the other
+  functions of one text read an array as one text, its printed form: with a
+  column of eight one-letter texts, `SUM(LEN(d.t))` was 24, the length of
+  `[b, A, a, B, c, b, C, a]`, and is 8; `SUMPRODUCT(--(UPPER(d.t) = "B"))`
+  was 0 and is 3; `LEN({"hello"})` was 7 and is 5.
+- **A function of one number given an array works on each item, as in
+  Excel.** `MOD`, `ABS`, `ROUND`, `INT`, `SQRT`, `SIN` and the other
+  functions of one number refused an array: `SUM(MOD({1;2;3}, 2))` was
+  "MOD requires numbers" and is 2, and
+  `FILTER(SEQUENCE(10), MOD(SEQUENCE(10), 2) = 0)` keeps the even numbers.
+  Two arrays pair up item by item, and a single value goes with each item.
+  `CONCATENATE`, a function of one value in Excel, gives one text per item
+  of an array where it joined them all as `CONCAT` does.
+  An item whose result is an error still fails the whole formula, naming
+  the item, as Forge cannot yet keep an error inside one item. So that no
+  answer is wrong in silence, `ISNUMBER`, `ISERROR`, `IFERROR` and the other
+  functions that read an error as an answer refuse such an item's error
+  until then (roadmap E-ERROR-IN-AN-ITEM):
+  `SUMPRODUCT(--ISNUMBER(FIND("B", UPPER(d.t))))` (Excel 3) and
+  `SUM(IFERROR(SQRT({4;-1}), 0))` (Excel 2) are refused.
+
+- **`COUNTUNIQUE` keeps a number and the same digits as text apart:** `COUNTUNIQUE({1;"1"})` is 2, as Excel's `ROWS(UNIQUE({1;"1"}))`. <!-- test: countunique_keeps_a_number_and_its_text_apart -->
+- **`ISFORMULA` of a name that `LET` binds answers for what it is bound to:** `LET(calc, 5, ISFORMULA(calc))` is `#VALUE!` and `LET(r, inputs.calc, ISFORMULA(r))` is TRUE, not the cell spelt like the name. <!-- test: a_let_name_bound_to_a_value_is_no_cell_with_a_formula -->
+- **`IF`, `IFS`, `CHOOSE` and `SWITCH` read a volatile condition once:** a `TRUE` typed in is counted whichever way `RAND()` fell. <!-- test: a_volatile_choice_is_read_once_and_types_the_value_by_it -->
+- **`UNIQUE` and `COUNTUNIQUE` take "a" and "A" as one value, as Excel does:** `COUNTUNIQUE({"a";"A"})` is 1, and `UNIQUE` keeps the first spelling. Excel gives `ROWS(UNIQUE({"a";"A"}))` 1 (maintainer's Excel on iOS, 2026-12-12). `forge export` writes `COUNTUNIQUE` of a text column as `ROWS(UNIQUE(..))`, without `EXACT`. <!-- test: unique_ignores_the_case_of_text_and_keeps_the_first -->
+
+- **OFFSET gives the block its height and width name, moved down and across
+  the table's columns as `forge export` lays them out.** It gave one value,
+  the reference's at the row offset, and read its columns, height and width
+  for nothing: `SUM(OFFSET(d.a, 0, 1))` was 10 where Excel gives 15,
+  `SUM(OFFSET(d.a, 1, 0))` 20 where Excel gives 140 (the empty cell below
+  the table), and a height or width of 0 or a move left of column A was
+  read as 10 where Excel gives #REF!. A negative height counts up and a
+  negative width left, as the maintainer's Excel does. A block wider than
+  one column is refused, since Forge has no two-dimensional values
+  (ADR-064), but ROWS and COLUMNS of it are answered. A formula column OFFSET reaches before it is
+  calculated is refused, never read as empty.
+- **ROW and COLUMN read the reference INDEX and OFFSET give.**
+  `ROW(INDEX(d.a, 3))` and `COLUMN(OFFSET(d.a, 0, 2, 1, 1))` were refused
+  with "ROW needs a table column"; they are 3 (Excel's 4, less the header
+  row) and 3.
+- **INDIRECT reads a formula column or scalar.** `SUM(INDIRECT("d.k"))` of
+  a formula column was refused with "cannot resolve 'd.k'": the formula was
+  calculated before the column its text names. The text given to INDIRECT is
+  now a name the formula reads, and a scalar whose OFFSET moves across a
+  table, or whose INDIRECT builds its text, is calculated after the formula
+  cells it may reach (but those that read it back).
+
+- **`forge goal-seek` and `forge break-even` answer the input itself when
+  its output is already at the target, and take `--min` equal to `--max`
+  when that value is the answer.** y = x - 5 at its input 5 answered
+  5.0000283 after 19 steps, and `--min 5 --max 5` was refused.
+- **`forge goal-seek` and `forge break-even` find a root past a pole, and
+  are not stopped by a value where the model does not calculate.**
+  1 / (x - 5) = 2 from the input 3 is 5.5 (it said No solution found);
+  SQRT(x) - 1 = 0 with `--min -100` is 1 (it stopped with SQRT of a
+  negative number at -100); 1 / (x - 5) = 0 on 0 to 10 is No solution
+  found, naming the pole near 5 (it stopped with a division by zero at the
+  midpoint). A crossing where the model does not calculate is refused
+  naming the value. <!-- test: a_root_past_a_pole_is_found -->
+- **`forge decision-tree --vary` gives a tie region's two ends where the
+  choices' values meet, to 15 digits.** They were where the values came
+  within the engine's tie tolerance: 3.8e-10 off, and 7.7e-6 off with
+  every value of the tree a millionth as large.
+- **`forge goal-seek` and `forge_goal_seek` refuse a tolerance below 0.**
+  `--tolerance=-1` was taken, and an exact answer printed
+  "Error: 3.5e-14 (tolerance: -1)".
+
+- **XMATCH and XLOOKUP's next smaller and next larger no longer read TRUE and FALSE as 1 and 0:** `XMATCH(1.5, {TRUE, 0.5}, -1)` is now 2 and `XLOOKUP(1.5, {TRUE, 0.5}, {10, 20}, -9, -1)` 20, as in Excel. <!-- test: a_logical_is_not_a_number_for_the_closest -->
+- **XMATCH and XLOOKUP find the next smaller or larger text:** `XMATCH("bb", {"a", "c", "b"}, -1)` is now 3, comparing text without regard to case, as Excel does. <!-- test: blind_cases_of_the_closest_text -->
+- **XMATCH and XLOOKUP over an empty array give `#CALC!`:** `XMATCH(1, FILTER({1, 2}, {FALSE, FALSE}), -1)` was `#N/A` and is now `#CALC!`, as Excel for iOS gives. <!-- test: an_empty_lookup_array_is_calc_error -->
+
+- **Mutants on the diff ran no shard on a pull request, so it failed every pull request that has a mutant.** The shard job sat downstream of `queue-mutants`, which a pull request skips, and GitHub skipped the shards with it. The shards now run whenever the plan found a mutant.
+
+- **`forge simulate`'s Std Dev (and the same figure in `-o`, the workbook's
+  Summary sheet and `forge_simulate`) is the sample standard deviation,
+  n - 1, as Excel's STDEV.S and R's `sd()` give it.** It divided by n: two
+  draws 2162.3353543389 and 5131.1820183991 gave 1484.42, and STDEV.S gives
+  2099.29 (the gap over the square root of 2). One draw has no standard
+  deviation and prints as not a number, where it printed 0.
+- **`forge break-even`, `forge goal-seek` and their MCP tools no longer say
+  "Solution found" for an output that jumps over the target.** A machine of
+  1,000 for each 300 units makes the profit +200 at 300 units and -800 just
+  above it: the command printed a break-even of 300 and exited 0. It now says
+  the output jumps from 200.00 to -800.00 near 300, and exits 1; the tools
+  answer `converged: false` with the input and output on each side
+  (`sides`). <!-- test: an_if_that_steps_over_zero_has_no_break_even -->
+- **`forge decision-tree` refuses a probability outside 0 to 1, and a branch
+  with both `value:` and `next:`, and names an unnamed node by its id.**
+  Probabilities of -0.4 and 1.4 sum to 1 and were rolled back to 140; a
+  branch with a value and a next dropped its subtree; an unnamed node was
+  printed as nothing.
+- **`forge sensitivity` and `forge tornado` refuse one input named twice,
+  and `--vary2` without `--range2` (or the other way round).** `--vary x
+  --vary2 inp.x` printed a grid whose rows were equal, and a tornado of `x`
+  and `inp.x` drew two bars for one input.
+
+- **An array keeps its rows and columns.** A row constant `{1,2,3}` is one
+  row of three, `SEQUENCE(2, 3)` and `RANDARRAY(3, 2)` are tables of rows
+  and columns, and a row stays a row after an operator or a `LET` name:
+  `ROWS({1,2,3})` is 1 (it was 3), `COLUMNS({1,2,3})` 3 (it was 1),
+  `ROWS(SEQUENCE(2, 3))` 2 (it was 6), `COLUMNS(SEQUENCE(1, 4))` 4 (it was 1)
+  and `ROWS(RANDARRAY(3, 2))` 3 (it was 6), as in Excel.
+- **`SEQUENCE` fills its first row first: `INDEX(SEQUENCE(2, 3), 2, 1)` is 4
+  and `INDEX(SEQUENCE(2, 3), 1, 3)` 3, as in Excel.** They were 2 and 1.
+- **`INDEX(array, row, column)` reads the column of a row however it arrives:
+  `INDEX({1,2,3} * 2, 1, 3)` is 6, `INDEX(-{1,2,3}, 1, 2)` -2 and
+  `LET(x, {1,2,3}, INDEX(x, 1, 3))` 3, as in Excel.** They were #REF!.
+  Given one number, `INDEX` of a table of more rows and columns gives its
+  whole row, as Excel's INDEX page says.
+- **`UNIQUE` and `SORT` work by rows, as in Excel: `SUM(UNIQUE({1,2,1}))` is
+  4 and `INDEX(SORT({3,1,2}), 1)` 3, since a row constant is one row.** They
+  were 3 and 1. `SORT`'s `sort_index` picks the column the rows are sorted
+  by, and one past the array's columns is #VALUE!.
+- **`FILTER` with an include as wide as the array keeps its columns:
+  `COLUMNS(FILTER({1,2,3,4}, {1,0,1,0}))` is 2, as in Excel.** It was 1. An
+  include that is neither a column of the array's rows nor a row of its
+  columns is #VALUE!, as in Excel, where Forge paired the items it could.
+- **`SUMPRODUCT({1,2,3}, {1;2;3})` is #VALUE!, as in Excel: its arrays must
+  have the same rows and columns.** It was 14.
+- **`SORT` sorts text, logical values and empty cells, and keeps every
+  row: numbers first, then text without regard to case, then FALSE and
+  TRUE, then empty cells, as measured in Excel.**
+  `SORT({"b";2;TRUE;1;"a";FALSE})` is 1, 2, a, b, FALSE, TRUE (it was 0, 1,
+  1, 2), `ROWS(SORT(t))` of the text b, a, B, c is 4 (it was 0) and of 1,
+  empty, 3, empty 4 (it was 2).
+- **`UNIQUE` gives an empty cell back as 0: `COUNTA(UNIQUE(t.v))` of 1,
+  empty, 1, 2 is 3, as in Excel, where a formula never gives an empty
+  cell.** It was 2.
+- **Two arrays of as many items in other shapes do not pair up:
+  `SUM(SEQUENCE(2, 3) * SEQUENCE(3, 2))` is #N/A, as in Excel.** It was 91.
+  An array of one row (or column) is repeated along a table of as many
+  columns (or rows), as in Excel: `SUM(SEQUENCE(2, 3) * {1,0,1})` is 14.
+- **A row and a column make a table under an operator, as in Excel:
+  `SUM({1,2,3} + {10;20;30})` is 198 (11 12 13 / 21 22 23 / 31 32 33).** It
+  was 66: Forge paired them item by item.
+
+- **`<`, `>`, `<=` and `>=` put a logical value above every number, as
+  Excel does: `TRUE > 100` and `FALSE > 1E300` are TRUE.** Both were FALSE,
+  as Forge read TRUE as 1 and FALSE as 0; the exported workbook said TRUE.
+- **`<`, `>`, `<=` and `>=` keep text as text, as Excel does: `"2" > 2` is
+  TRUE, `"10" < "9"` is TRUE and `"a" < "B"` is TRUE.** Text that spelled a
+  number was ordered as that number, so a column of codes kept as text
+  (`"02139"`, `"10001"`, `"9"`) gave `zip > "1"` TRUE for all three where
+  Excel gives FALSE, TRUE, TRUE; other text was refused. Every number is
+  below every text, every text below FALSE, and FALSE below TRUE; two texts
+  compare by their letters without case; a date is still its day number,
+  and an empty cell is 0 beside a number, "" beside text and FALSE beside a
+  logical value. <!-- test: a_column_of_codes_kept_as_text -->
+
+- **AND, OR and XOR read a date in a range as its day number, which is
+  TRUE, as Excel reads a date cell.** `AND(g.d)` over a column of dates
+  was `#VALUE!` (the dates were read as text and left out); it is TRUE, and
+  `XOR(g.d)` over two dates FALSE.
+- **`forge export` writes a date read as a condition as the date cell.**
+  `IF(d, 1, 2)`, `IFS`, `AND`, `OR`, `XOR` and `NOT` of a date were written
+  over the date's text, `IF(TEXT(YEAR(A2)*10000+..., "0000-00-00"), 1, 2)`,
+  which is `#VALUE!` in Excel where Forge gives 1; they are `IF(A2, 1, 2)`,
+  and a whole date column given to `AND` is its range.
+- **`forge export` writes a `DATE` before 1900-03-01 as the number it is
+  in Forge.** `ISNUMBER(DATE(1900, 1, 1))` is TRUE in Forge and was FALSE
+  in the workbook, which read the date's text.
+- **`forge export` writes `SWITCH` of a date against plain text live.**
+  `SWITCH(d, "x", 1, 2)` was written as its values; it is 2 in Forge and
+  in the workbook.
+- **`DATE` before 1900-03-01 gives Excel's serial, and YEAR, MONTH and DAY
+  read a serial below 61 as Excel does.** `DATE(1900, 1, 1)` was 2 and is
+  1 (Excel's day 1 is 1900-01-01), `DATE(1900, 2, 28)` 59, `DATE(1900, 2,
+  29)` 60 (the 29 February 1900 Excel counts) and `DATE(1900, 1, -1)`
+  `#NUM!`; `DAY(1)` was 31 and is 1, `DAY(60)` 29, `YEAR(0)` 1900.
+
+- **`forge export` writes an included file with uncertain inputs at plan.**
+  An included file with an `MC.*` input was written uncalculated: a value it
+  read from a file it includes was left empty, and each of its formulas was
+  cached as 0. `examples/bagel/bagel_simulate.yaml`'s workbook, recalculated
+  by LibreOffice, gave a year's profit of 68,978.97 where
+  `forge calculate --plan` gives 786.32; it now gives 786.32, and
+  `costs.Scalars` holds the four prices of `costs.yaml`.
+- **A formula of an included file that reads a file it includes is written as
+  its value and says why.** The list said "unknown name '@base.…'" and the
+  cell was left empty; the cell holds the value, and the list says the
+  workbook has sheets for the model's own includes only.
+
+- **An empty cell inside a column of text is imported as an empty cell,
+  not as the text "".** On a sheet column a, (empty), b,
+  `ISBLANK(INDEX(t.name, 2))` was FALSE and `COUNTIF(t.name, "<>")` and
+  `COUNTIF(t.name, "*")` were 3, where Excel gives TRUE, 2 and 2, and
+  `forge export` wrote the cell back as text. A column of text may now hold
+  `null`, an empty cell, in model format 5.7.0, as a column of numbers can
+  from 5.3.0 (ADR-059); `forge import` writes 5.7.0 for one, and an earlier
+  format is told which one has it.
+
+- **ISNUMBER, ISTEXT, ISLOGICAL, ISBLANK and N read each value of an
+  array, as Excel does.** `SUMPRODUCT(--ISNUMBER({1,"a",3}))` is 2 and
+  `SUM(N({1,2}))` 3; each read the array as one value and gave 0 and 1.
+  `INDEX(ISNUMBER({1,2}), 1)` is TRUE and `INDEX(N({1,2}), 1)` 1, as a cell
+  of the maintainer's Excel shows. TYPE still reads an array whole (64).
+- **N of a date is its day number.** `N(DATE(2024,1,15))` is 45306, and so
+  is N of a date input or of a date column's cell; it was 0. `forge export`
+  writes it over the date cell, so the workbook gives 45306 too. Text
+  typed in the formula is still text: `N("2024-01-15")` is 0, as in Excel.
+- **ISFORMULA of a LET or LAMBDA name bound to an IF or CHOOSE reads the
+  choice once.** With a volatile condition,
+  `LET(a, IF(RAND() < 0.5, inputs.calc, inputs.price), ISFORMULA(a))` drew
+  the condition a second time, so half the time it answered for the
+  other cell.
+- **A date is a number to ISNUMBER, ISTEXT and TYPE, as in Excel.**
+  `ISNUMBER(DATE(2024,1,15))` is TRUE, `ISTEXT` FALSE and `TYPE` 1, as the
+  maintainer's Excel gives them, and the same for a date input and a date
+  column's cell; they were FALSE, TRUE and 2. `forge export` writes each
+  over the date cell. Text typed in the formula, or made by `&` or a text
+  function, is still text (`ISTEXT(DATE(2024,1,15) & "")` is TRUE).
+- **ISFORMULA of a value written in the formula is refused.** Excel refuses
+  `=ISFORMULA(5)` as a formula (the maintainer's Excel for iPhone): it needs
+  a reference. Forge gave FALSE; it now stops with `#VALUE!: ISFORMULA
+  needs a reference`. A name, a cell or a LET name bound to one work as
+  before.
+
+- **`MODE` and `MODE.SNGL` read a value typed into them as Excel does.** `=MODE("a", 1, 1)` is `#VALUE!` (it was 1), `=MODE("2", 1, 2)` is 2 and `=MODE(TRUE, 1, 2)` is 1 (both were `#N/A`). A reference's text and logical values stay left out.
+- **`XNPV` with text typed among its values or dates is `#NUM!`, as Excel gives.** `=XNPV(0.1,{-1000,"600"},{45000,45182})` was -427.85; a date column of a model is read as before.
+- **`MODE` leaves numeric text inside an array out, as Excel's page says.** `=MODE({"2","2",1,1})` is 1 (it was 2). A date column still counts as its day numbers.
+- **`XNPV` and `XIRR` give `#VALUE!` for a date that is not valid, as Excel's pages say.** `=XNPV(0,{1,2},{40000,2958466})` was 3; day 0 to 2958465 (9999-12-31) are dates. The length-mismatch message of `XNPV` now carries `#NUM!`.
+
+- **`forge real-options`' binomial tree values an option at a low volatility,
+  a high rate or few steps.** Where the Cox-Ross-Rubinstein probability of an
+  up move left 0 to 1, the tree gave 0, 5.57E101 or inf: a defer of 10 years
+  at a volatility of 1% gave 0.0 where it is worth 39.35 (100 - 100 e^(-0.5)),
+  a contract at a volatility of 0.01% gave 5.57E101 where it is 10.07, and a
+  defer at a rate of 100% on 2 steps gave 90.99 where it is 63.21. There the
+  tree is now centred on the forward, whose probability is always in 0 to 1;
+  where Cox-Ross-Rubinstein's is in 0 to 1, the tree is as before.
+- **A defer of no wait (`max_deferral: 0`) by Black-Scholes is the payoff of
+  investing now, not NaN.**
+- **An option's impossible or missing input is refused, naming the option and
+  the field, where it was valued in silence:** an `expansion_factor` below 1,
+  a `contraction_factor` outside 0 to 1, a negative `exercise_cost`,
+  `salvage_value` or `max_deferral`, a defer with no `exercise_cost` or
+  `max_deferral`, an expand or a contract with no `exercise_cost`, an abandon
+  with no `salvage_value`, and two options of one name (one was dropped).
+- **An abandon option's rule of thumb no longer abandons a project worth more
+  than its salvage.** It said to exercise below 1.2 times the salvage (`value <
+  $120` for a salvage of 100); an American put is exercised only below its
+  strike, so the rule is now below the salvage.
+- **Real options' `monte_carlo_iterations`, which did nothing, is refused,
+  saying why:** `method: monte_carlo` is a tree of 200 steps.
+- **A tornado's `steps` other than 2, which did nothing, is refused, saying
+  why:** a tornado calculates each input at its low and its high.
+
+- **A scalar whose formula gives TRUE, FALSE or a number in quotes keeps
+  it, as a cell of Excel does.** With `hit: =sales > 100`, `=IF(hit = TRUE,
+  1, 0)` is 1, `SUM(hit, 10)` is 10, `COUNT(hit)` is 0 and `ISLOGICAL(hit)`
+  TRUE; with `code: ="5"`, `code = "5"` and `ISTEXT(code)` are TRUE. Forge
+  held the scalar as 1 or 5 and gave 0, 0, 11, 1, FALSE and FALSE, where the
+  exported workbook gave Excel's answers. Arithmetic still reads TRUE as 1
+  and "5" as 5. `forge calculate` prints TRUE or FALSE and its JSON is
+  `true` or `false` (or the text); the model file keeps 1 or 0, as its
+  format has no logical value. <!-- test: a_scalar_keeps_its_logical_value_and_its_text -->
+- **A scalar that holds TRUE, given as a criterion, meets the TRUE cells:**
+  `COUNTIF(t.b2, want)` with `want: =TRUE` over `[TRUE, 1, FALSE, 0, TRUE]`
+  is 2, as in Excel. It was 1, the number 1 only; SUMIF and the other
+  conditional functions alike.
+- **Text as a condition is read as Excel reads it.** `IF("x", 1, 2)`,
+  `IF("1", 1, 2)`, `IF("", 1, 2)`, `NOT("x")` and `IFS("x", 1, TRUE, 2)`
+  are #VALUE!, and `AND`, `OR` and `XOR` leave out typed text that is not
+  TRUE or FALSE: `AND(TRUE, "x")` is TRUE and `AND("x")` #VALUE!. Forge
+  read such text as FALSE, or "1" as TRUE, with no message. "TRUE" and
+  "FALSE" written as text are still those values.
+- **Text with spaces around a number is that number, as in Excel,
+  Gnumeric and LibreOffice:** `" 5" + 1` is 6 and `VALUE(" 5 ")` 5. Both
+  were refused. <!-- test: text_with_spaces_around_a_number_is_that_number -->
+
+- **`INDEX(range, 0)` is the whole column, and `INDEX(range, row, 0)` is the row's value, as in Excel.** `=SUM(INDEX(d.v, 0))` over 1 to 5 was refused with "row_num 0 must be >= 1"; it is 15.
+
+- **An error in one item of an array stays in its item, as in Excel.**
+  `SUM(IFERROR(1/{1;0}, 0))` is 1 (it was 0: IFERROR read the whole array
+  as one error), `SUM(IFERROR(SQRT({4;-1}), 0))` is 2, and
+  `SUMPRODUCT(--ISNUMBER(FIND("B", UPPER(d.t))))`, the usual way to count
+  the cells that hold a text, counts them, where Forge refused it. The IS
+  functions, IFERROR, IFNA, COUNT, COUNTA, IF, INDEX and ROWS read an
+  item's error there, MATCH of several values keeps each one's #N/A in its
+  item, and CHOOSE, LET, a LAMBDA's call, IFS and SWITCH hand it on; `SUM`, `AVERAGE` and every
+  other function meet it as the formula's error, naming the item (ADR-093).
+- **Text that is no logical value in an array condition is #VALUE! in its
+  item, as in Excel**: `SUM(IF({"x", TRUE}, 1, 0))` is #VALUE!, where Forge
+  read "x" as FALSE and gave 1. <!-- test: an_array_condition_reads_text_by_the_same_rule -->
+- **Arrays given to a function of one value pair up by row and column, as
+  in Excel**: a row with a column makes a table (`MOD({7;8;9}, {2,3})` is
+  three rows of two), and past an array's rows or columns an item is #N/A:
+  `SUM(IFNA(MOD({1;2;3}, {1;2}), 7))` is 7, where Forge refused two lengths.
+
+- **`N(DATE(2023, 12, 31))` is 45291 after `forge export` and `forge import`,
+  as before them and in Excel, and `ISNUMBER` and `TYPE` of a `DATE` stay
+  TRUE and 1.** `forge import` writes the `DATE(...)` call back, not its text
+  `"2023-12-31"`, which these functions read as text (N gave 0).
+
+- **Every function that reads a date reads a serial below 61 as the day
+  `DATE` gives it.** `DATE(1900, 2, 27)` is Excel's serial 58, but DAYS360,
+  DATEDIF, YEARFRAC, EDATE, EOMONTH, WEEKDAY, WEEKNUM, ISOWEEKNUM, WORKDAY,
+  NETWORKDAYS, the securities functions and `TEXT` read it as the days since
+  1899-12-30, a day early: `DAYS360(DATE(2028, 6, 3), DATE(1900, 2, 27),
+  FALSE)` was -46177 and is -46176, as LibreOffice and Gnumeric give, and
+  `TEXT(1, "yyyy-mm-dd")` was 1899-12-31 and is 1900-01-01. Serial 0 is
+  1899-12-31, Excel's 1900-01-00; serial 60, the 29 February 1900 Excel
+  counts, is no day of the calendar and `#NUM!` there but in YEAR, MONTH and
+  DAY. Days between dates and weekdays are the calendar's, as both engines
+  count them (1900-01-01 is a Monday, Excel's Sunday).
+- **EDATE, EOMONTH and WORKDAY give a day before 1900-03-01 as Excel's
+  serial, as `DATE` does.** `EDATE(DATE(1900, 1, 1), 1)` was the text
+  1900-01-31 and is 32 (1900-02-01). A day before 1900-01-00, Excel's day
+  0, is `#NUM!`, as Gnumeric gives: `EDATE(DATE(1900, 8, 27), -8)` is
+  1899-12-27.
+
+- **`ACCRINT` takes its eighth argument, `calc_method`, as Excel does.** `ACCRINT(DATE(2008,4,5), DATE(2008,8,31), DATE(2008,5,1), 0.1, 1000, 2, 0, TRUE)` is 7.222222222 and was the error "requires 6-7 arguments"; FALSE gives the figure of TRUE where Excel was measured (`ACCRINT(DATE(2008,3,1), DATE(2008,9,1), DATE(2009,9,1), 0.1, 1000, 2, 0, FALSE)` is 150 in Excel for iOS, as TRUE is).
+- **`ACCRINT` on basis 1 (actual/actual) measures a last, part period against the period before it, as Excel does.** `ACCRINT(DATE(2008,3,1), DATE(2008,9,1), DATE(2008,10,1), 0.1, 1000, 2, 1)` is 58.15217 in Excel for iOS; it was 58.28729.
+
+- **The schema's description of a game's `payoffs:` is whole:** it stopped at "with three or more players it must" and now ends "use the count form, and the table form there is refused" (ADR-073), in the 5.5.0, 5.6.0 and 5.7.0 schemas and their copies for the VS Code extension. <!-- test: the_payoffs_description_ends_with_the_rule_for_three_players -->
+
+- **`forge import` keeps each cell of a sheet column of more than one kind
+  as its kind.** A note among numbers (100, n/a, 200) was imported as 0,
+  so `COUNT` was 3 and `AVERAGE` 100, where Excel gives 2 and 150; the
+  numbers of a column that starts with text were imported as the text
+  "100" and "200", and those of one that starts with TRUE as FALSE. The
+  column is now mixed, in model format 5.7.0, and `forge export` writes each
+  cell back as its kind. A cell that holds an error is its text, with a
+  warning that names it.
+
+- **`forge import` keeps an empty cell among logical values empty.** A
+  sheet column TRUE, (empty), FALSE was imported as TRUE, FALSE, FALSE, so
+  `ISBLANK` of the empty cell was FALSE, `COUNTA` 3 and
+  `COUNTIF(..., FALSE)` 2, where Excel gives TRUE, 2 and 1, and
+  `forge export` wrote the cell back as FALSE. The column is now mixed, its
+  empty cell null, in model format 5.7.0, which reads `[true, null, false]`
+  (ADR-095's addendum); an earlier format is told so.
+- **`forge export` writes an uncertain column of an included table as its
+  plan values with its formula in a note and a line in the export's list.**
+  It was written as plain numbers with neither, so a reader took it for
+  fixed inputs; and when the main model did not calculate, a formula that
+  read the column was cached as 0. A column `s: '=MC.Normal(1, 0.1)'` in an
+  included file is now 1, 1, and `m: '=s * n'` over n 1, 2 is 1, 2, at any
+  depth of include.
+
 <a id='changelog-10.0.0-rc.50'></a>
 ## [10.0.0-rc.50] - 2026-12-11
 
