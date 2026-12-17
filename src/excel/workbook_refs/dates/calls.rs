@@ -333,6 +333,18 @@ mod tests {
         );
     }
 
+    /// The body of a `LET` is written as the reader of the whole reads it,
+    /// not by what it holds: a date joined to text is Forge's text of the
+    /// date (`2024-01-15a`), where `A2 & "a"` would be Excel's day number
+    /// (`45306a`)
+    #[test]
+    fn the_body_of_a_let_is_read_as_the_whole_is() {
+        assert_eq!(
+            export("=LET(x, 1, d) & \"a\"", Holds::Other).unwrap(),
+            "=LET(_xlpm.x_, 1, TEXT(YEAR(A2) * 10000 + MONTH(A2) * 100 + DAY(A2), \"0000-00-00\")) & \"a\""
+        );
+    }
+
     #[test]
     fn a_criterion_with_a_date_is_written_as_the_day_number() {
         assert_eq!(
