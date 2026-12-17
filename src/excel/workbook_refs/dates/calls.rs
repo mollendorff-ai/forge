@@ -337,6 +337,21 @@ mod tests {
     /// not by what it holds: a date joined to text is Forge's text of the
     /// date (`2024-01-15a`), where `A2 & "a"` would be Excel's day number
     /// (`45306a`)
+    /// The range of `SUMIF` and `SUMIFS` is handed on as it is, not read
+    /// as numbers: a column of dates in some rows and text in others,
+    /// matched against plain text, is written as its range, not refused
+    #[test]
+    fn a_criterion_range_is_written_as_it_holds() {
+        assert_eq!(
+            export("=SUMIF(m, \"x\", v)", Holds::Numbers).unwrap(),
+            "=SUMIF($E$2:$E$5, \"x\", $C$2:$C$5)"
+        );
+        assert_eq!(
+            export("=SUMIFS(v, m, \"x\")", Holds::Numbers).unwrap(),
+            "=SUMIFS($C$2:$C$5, $E$2:$E$5, \"x\")"
+        );
+    }
+
     #[test]
     fn the_body_of_a_let_is_read_as_the_whole_is() {
         assert_eq!(
