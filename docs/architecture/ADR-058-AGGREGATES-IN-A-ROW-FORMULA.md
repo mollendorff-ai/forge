@@ -17,7 +17,7 @@ quarters:
   revenue: "=SUMIFS(months.revenue, months.fiscal_quarter, quarter)"
 ```
 
-```
+```text
 Table 'quarters': Column 'revenue' uses aggregation formula - aggregations should be in scalars section
 ```
 
@@ -63,14 +63,14 @@ The evaluator clears the row by **copying the whole context**, every scalar and 
 
 ## Consequences
 
-**What gets better**
+### What gets better
 
 - A table of quarters or years is a table, not one scalar per period by hand. The rolling forecast's four quarter scalars become a table of four rows, and the same table can roll up next year without new formulas.
 - A share of the total, a running rank (`=COUNTIF(revenue, ">" & revenue) + 1`) and a percentile table each become one row formula.
 - One list instead of three that must agree. The export of a lookup and the export of an aggregate cannot drift apart.
 - Row lookups no longer copy the model on every call.
 
-**What it costs**
+### What it costs
 
 - A row formula's meaning depends on the position of a name, not only on the name. `SUMIFS(months.revenue, months.fiscal_quarter, quarter)` reads `months.revenue` whole and `quarter` in the row. That is what Excel does with a range and a cell, but a reader of the YAML has to know the table. The docs (03-FORMULA-EVALUATION, FEATURES, the `forge functions` help for each function in the table) say so, with the quarters example.
 - `MAX(0, months.revenue)` and `MAX(months.revenue)` mean different things in a row formula, as they do today in a scalar. Decision 2 keeps the old rule instead of following Excel, because following Excel would change every model with `=MAX(0, ebit)`.
@@ -84,7 +84,7 @@ The evaluator clears the row by **copying the whole context**, every scalar and 
 - Each error in decisions 2 and 3 has a test with its message.
 - The 5,000 × 5,000 test passes in under 1 s, and the 4,000-row `XLOOKUP` takes less than half of today's 0.79 s.
 
-**Not decided here**
+Not decided here (the first is decided by the addendum of 2026-12-17):
 
 - Whether `NPV`, `IRR`, `XNPV`, `XIRR` and `MIRR` read a whole column in a row formula (decision 7).
 - A criteria index for large tables.
