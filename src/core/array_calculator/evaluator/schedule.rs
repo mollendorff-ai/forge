@@ -309,10 +309,7 @@ fn vdb(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<f64, EvalError> {
         2.0
     };
     let no_switch = if args.len() > 6 {
-        match evaluate(&args[6], ctx)? {
-            Value::Boolean(b) => b,
-            other => other.as_number().is_some_and(|n| n != 0.0),
-        }
+        evaluate(&args[6], ctx)?.argument_flag()?
     } else {
         false
     };
@@ -521,6 +518,19 @@ mod tests {
             assert!(h::error_in("VDB(2400, 300, 10, 0, 11)", &ctx).contains("#NUM!"));
             assert!(h::error_in("VDB(2400, 300, 10, 5, 4)", &ctx).contains("#NUM!"));
             assert!(h::error_in("VDB(-1, 300, 10, 0, 1)", &ctx).contains("#NUM!"));
+        }
+
+        /// Text that is no number as `no_switch` is #VALUE!, not FALSE (Excel's
+        /// rule for text where a flag is taken, E-TEXT-ARGUMENT-READ-AS-ZERO;
+        /// `LibreOffice` and Gnumeric give an error too); numeric text is its number
+        #[test]
+        fn vdb_no_switch_of_text_that_is_no_number_is_value_error() {
+            let ctx = EvalContext::new();
+            assert!(h::error_in("VDB(10000, 1000, 5, 1, 3, 2, \"x\")", &ctx).contains("#VALUE!"));
+            assert!(h::near(
+                h::number_in("VDB(10000, 1000, 5, 1, 3, 2, \"0\")", &ctx),
+                h::number_in("VDB(10000, 1000, 5, 1, 3, 2, FALSE)", &ctx)
+            ));
         }
     }
 
