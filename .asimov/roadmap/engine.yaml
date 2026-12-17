@@ -252,13 +252,6 @@ backlog:
     why: "Found 2026-12-08 by the features lane (F-REST-FAILURES-LOOK-LIKE-SUCCESS): src/api/export.rs's test failed once at its assert_eq!(tool[\"byte_count\"], data[\"byte_count\"]) and passed on the next three runs, with no change to export. It exports the same model twice, by REST and by forge_export, a moment apart; a workbook holds the time it was made, so its compressed size can change between the two"
     acceptance: "The test compares what does not depend on the time (the counts, the sheets), or both exports are made at one fixed time; it passes in 20 runs in a row"
     model: "Sonnet 5.5, low: one test"
-  - id: E-R-SPECS-THAT-RUN-NOTHING
-    title: "The R comparison's scenarios, variance and break-even specs run no test"
-    kind: "A check that holds nothing: a wrong answer in these commands passes the Validation workflow in silence"
-    why: "Found 2026-12-08 by the audit lane (AU-AUDIT-MAP). validation/r/tests/analytics/scenarios.yaml, variance.yaml and breakeven.yaml have no tests: key; the runner reads only tests: (load_analytics_tests in validation/r/src/types.rs), so it loads 0 tests from each and reports no failure. scenarios.yaml holds placeholders (scenarios_placeholder_one: =1+1, expected 2) and points to forge predict, a command that no longer exists. Three commands with four open wrong answers between them (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD, E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, E-BREAK-EVEN-TOLERANCE, E-SCENARIO-PROBABILITIES-NORMALISED) are thereby compared with R by nothing"
-    how: "The runner fails a spec file that yields 0 tests (a test of load_tests on a made-up file with assumptions: and no tests:). Then real specs: forge scenarios' weighted mean against a hand derivation; forge variance's percentages and alert threshold; forge break-even against R's uniroot on a linear and a non-monotonic output"
-    acceptance: "A file with no test fails validation/r; each of the three files runs cases whose figures come from R or a derivation written in the spec"
-    model: "Sonnet 5.5, medium"
   - id: E-ADDRESS-SHEET-NAME-MUTANT
     title: "A test of ADDRESS with an unquoted sheet name (reference.rs:128 mutant)"
     why: "Split 2026-12-12 from E-LOOKUP-TESTS-MUTANTS-SURVIVE (7): reference.rs:128, || turned to && in the sheet name's test: ADDRESS(1, 1, 1, TRUE, \"my_sheet\") is my_sheet!$A$1 (LibreOffice 24.2 and Gnumeric 1.12); the mutant quotes it"
@@ -381,13 +374,6 @@ backlog:
     model: "Sonnet 5.5, low: a message and a description"
     progress: "2026-12-13, in #824 (workstream A, at the coordinator's word): the rule half is done. The abandon's rule of thumb is value < salvage, not 1.2 times it (src/real_options/engine.rs, determine_trigger; test the_rules_of_thumb_of_a_defer_an_expand_and_an_abandon, its figure from Hull ch. 13: an American put is exercised only below its strike); docs/posts/waiting.md and validation/repo/src/posts.rs follow ($132,000 became $110,000). Left: the forge_real_options MCP tool's description promises exercise probabilities (src/mcp/server/uncertainty_tools.rs)"
 
-  - id: E-BOOTSTRAP-PERCENTILE-ENDS
-    title: "forge bootstrap takes percentile_value 0 and 100, and says when percentile_value is missing or not used"
-    kind: "A refusal of a valid input, and a message"
-    why: "Found 2026-12-13 by the audit lane (AU-MAP-OTHER-ANALYSES, the released 10.0.0-rc.50; validation/sweep/boot.py). bootstrap: {data: [1, 2, 4, 9], statistic: percentile, percentile_value: 0, iterations: 2000, seed: 1} is refused with 'Percentile 0 must be between 0 and 100', which says 0 is allowed; percentile_value 100 is refused the same way. Both are valid: PERCENTILE.INC(data, 0) is the minimum, 1, and PERCENTILE.INC(data, 1) the maximum, 9 (Excel's page; R's quantile(type = 7) at 0 and 1), and forge simulate takes P0 and P100. statistic: percentile with no percentile_value gives the median (3) in silence, and percentile_value: 90 with statistic: mean is not used, also in silence. The rest of the bootstrap agrees exactly (boot.py, 933 checks): each statistic's estimate, the mean, standard error and bias of the run's own resamples, its percentile, basic and BCa intervals as boot.ci defines them, and the resamples drawn as the exact bootstrap distribution, enumerated."
-    how: "Accept 0 and 100; refuse statistic: percentile without percentile_value (or say the 50 it takes, in --help and the output), and refuse or warn on percentile_value with another statistic"
-    acceptance: "Tests written first and seen to fail: percentile_value 0 and 100 give 1 and 9 on [1, 2, 4, 9]; validation/sweep/boot.py's rows held by this item agree"
-    model: "Sonnet 5.5, low: a bound and two messages"
   - id: E-SCALAR-KIND-IN-EXPORT-AND-COMPARE
     title: "forge export caches a logical or text scalar's result as TRUE, FALSE or its text, and forge compare, the write-up's receipts and the MCP and Studio structure show it so"
     kind: "A message: a value shown as 1 or 0 where the model's value is TRUE or FALSE"
@@ -572,12 +558,6 @@ backlog:
     how: "In sampling.yaml: MC.Exponential in the every-distribution specs (KS against pexp); for the output, threshold shares (> and >=, a threshold on a drawn value and between draws) and expected shortfall at 5% and 10%, each computed by R on the draws Forge wrote (--draws), exact to 1e-12, as simulate.py does by hand"
     acceptance: "The cases in sampling.yaml, run in validation/r's CI job; each fails when Forge's figure is moved by one draw"
     model: "Sonnet 5.5, medium"
-  - id: "E-GAMES-GENERATED-UP-TO-TEN"
-    title: "validation/games draws two-player games up to ten strategies a side, as Forge solves"
-    why: "Found 2026-12-15 by the audit lane, asked by the maintainer whether Forge has enough cases against its outside oracles (AU-ORACLE-COVERAGE, main at 196b6fe2). forge game finds every mixed equilibrium of a two-player game with at most ten strategies each (src/cli/commands/game.rs), but generated.py draws 2 to 6 a side (rng.randint(2, 6)), so 7 to 10 have no case against Gambit's enummixed_solve: a support enumeration whose larger supports go wrong would give a plausible list of mixes in silence. In a game Forge reports degenerate its list may be incomplete by design (ADR-068), and only the flag is judged"
-    how: "generated.py: on Mondays (or a share of each run) draw sizes up to 10 a side, and some games with ties above 6; keep a pull request's run within its time"
-    acceptance: "The weekly run judges games of 7 to 10 strategies a side against Gambit and passes; the README says the sizes"
-    model: "Sonnet 5.5, low"
   - id: "E-TOURNAMENT-PAYOFFS-AND-SETTINGS"
     title: "validation/games judges tournaments at other payoffs and settings than the default"
     why: "Found 2026-12-15 by the audit lane, asked by the maintainer whether Forge has enough cases against its outside oracles (AU-ORACLE-COVERAGE, main at 196b6fe2). tournaments.py compares about 400 figures with axelrod 4.14.0, all at the default payoff matrix and in three settings (200 rounds with noise 0.05, continuation 0.9 with noise 0.02, 200 rounds without noise), with the generous and random strategies at their default parameters; a user's own T, R, P and S, a continuation near 1, high noise, one round, or another forgiveness has no outside case. The ranking and the collectively stable list are derived again from Forge's own match table, not from axelrod"
@@ -592,6 +572,29 @@ backlog:
     model: "Sonnet 5.5, low"
 
 done:
+  - id: E-R-SPECS-THAT-RUN-NOTHING
+    title: "The R comparison's scenarios, variance and break-even specs run no test"
+    kind: "A check that holds nothing: a wrong answer in these commands passes the Validation workflow in silence"
+    why: "Found 2026-12-08 by the audit lane (AU-AUDIT-MAP). validation/r/tests/analytics/scenarios.yaml, variance.yaml and breakeven.yaml have no tests: key; the runner reads only tests: (load_analytics_tests in validation/r/src/types.rs), so it loads 0 tests from each and reports no failure. scenarios.yaml holds placeholders (scenarios_placeholder_one: =1+1, expected 2) and points to forge predict, a command that no longer exists. Three commands with four open wrong answers between them (E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD, E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE, E-BREAK-EVEN-TOLERANCE, E-SCENARIO-PROBABILITIES-NORMALISED) are thereby compared with R by nothing"
+    how: "The runner fails a spec file that yields 0 tests (a test of load_tests on a made-up file with assumptions: and no tests:). Then real specs: forge scenarios' weighted mean against a hand derivation; forge variance's percentages and alert threshold; forge break-even against R's uniroot on a linear and a non-monotonic output"
+    acceptance: "A file with no test fails validation/r; each of the three files runs cases whose figures come from R or a derivation written in the spec"
+    model: "Sonnet 5.5, medium"
+    built: "2026-12-16: validation/r fails a spec file that loads no test (load_tests, cli.rs: a_spec_file_that_loads_no_test_is_an_error). scenarios.yaml (4 specs), variance.yaml (4) and breakeven.yaml (4) now run, through a new runner (src/analytics/commands.rs) and validators/r/commands_validator.R: forge scenarios against R's sum(p * x), sum(p * (x > 0)) and range, forge variance against (actual - budget) / |budget| and the threshold, forge break-even against uniroot() on a linear and a hump output (both roots). 106 specs load, 101 compared with R. A figure exactly on the variance threshold is left out (binary noise decides: E-VARIANCE-SMALL-BUDGETS-AND-THRESHOLD)"
+  - id: E-BOOTSTRAP-PERCENTILE-ENDS
+    title: "forge bootstrap takes percentile_value 0 and 100, and says when percentile_value is missing or not used"
+    kind: "A refusal of a valid input, and a message"
+    why: "Found 2026-12-13 by the audit lane (AU-MAP-OTHER-ANALYSES, the released 10.0.0-rc.50; validation/sweep/boot.py). bootstrap: {data: [1, 2, 4, 9], statistic: percentile, percentile_value: 0, iterations: 2000, seed: 1} is refused with 'Percentile 0 must be between 0 and 100', which says 0 is allowed; percentile_value 100 is refused the same way. Both are valid: PERCENTILE.INC(data, 0) is the minimum, 1, and PERCENTILE.INC(data, 1) the maximum, 9 (Excel's page; R's quantile(type = 7) at 0 and 1), and forge simulate takes P0 and P100. statistic: percentile with no percentile_value gives the median (3) in silence, and percentile_value: 90 with statistic: mean is not used, also in silence. The rest of the bootstrap agrees exactly (boot.py, 933 checks): each statistic's estimate, the mean, standard error and bias of the run's own resamples, its percentile, basic and BCa intervals as boot.ci defines them, and the resamples drawn as the exact bootstrap distribution, enumerated."
+    how: "Accept 0 and 100; refuse statistic: percentile without percentile_value (or say the 50 it takes, in --help and the output), and refuse or warn on percentile_value with another statistic"
+    acceptance: "Tests written first and seen to fail: percentile_value 0 and 100 give 1 and 9 on [1, 2, 4, 9]; validation/sweep/boot.py's rows held by this item agree"
+    model: "Sonnet 5.5, low: a bound and two messages"
+    built: "2026-12-16: percentile_value 0 and 100 are valid (1 and 9 on [1, 2, 4, 9]); statistic: percentile without percentile_value, and percentile_value with another statistic, are refused with a message (BootstrapConfig::percentile_value is an Option). Tests in src/cli/commands/prediction/bootstrap.rs, among them 14 blind cases a fresh agent wrote from R; validation/sweep/boot.py agrees on all 937 checks, none held; --help and docs/cli/README.md say it"
+  - id: "E-GAMES-GENERATED-UP-TO-TEN"
+    title: "validation/games draws two-player games up to ten strategies a side, as Forge solves"
+    why: "Found 2026-12-15 by the audit lane, asked by the maintainer whether Forge has enough cases against its outside oracles (AU-ORACLE-COVERAGE, main at 196b6fe2). forge game finds every mixed equilibrium of a two-player game with at most ten strategies each (src/cli/commands/game.rs), but generated.py draws 2 to 6 a side (rng.randint(2, 6)), so 7 to 10 have no case against Gambit's enummixed_solve: a support enumeration whose larger supports go wrong would give a plausible list of mixes in silence. In a game Forge reports degenerate its list may be incomplete by design (ADR-068), and only the flag is judged"
+    how: "generated.py: on Mondays (or a share of each run) draw sizes up to 10 a side, and some games with ties above 6; keep a pull request's run within its time"
+    acceptance: "The weekly run judges games of 7 to 10 strategies a side against Gambit and passes; the README says the sizes"
+    model: "Sonnet 5.5, low"
+    built: "2026-12-16: generated.py draws 7 to 10 strategies a side from a stream of its own (--large N, beside --games, which no other game feels); the Monday and on-demand run adds 100 (about 4 minutes), a pull request none. 140 such games checked against Gambit in this change, 0 failed; the README says the sizes"
   - id: E-IMPORTED-BLANK-BOOLEAN-CELL
     title: "An empty cell inside a column of logical values of a workbook is imported as FALSE, not as an empty cell"
     kind: "A wrong answer given in silence"

@@ -1,3 +1,0 @@
-### Added
-
-- **`scripts/metrics.py` and `docs/METRICS.md`: numbers about how Forge is built.** The script measures, from git history, the roadmaps and the validation folders alone, the merged pull requests per week and lane, the roadmap items done and in backlog per lane, the wrong answers filed and fixed, the files that check against outside oracles and the releases with their dates; the page prints them with the commit they were measured at, says how each is counted and lists what is not measured yet (cost, tokens, CI run counts) and the limits (one maintainer, a hobby project, parts done by hand).

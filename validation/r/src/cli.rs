@@ -139,7 +139,8 @@ fn run(
 /// # Errors
 ///
 /// Returns an error if `dir` is not there or a file cannot be read. A file
-/// that cannot be parsed is warned about, on `err`, and left out.
+/// that cannot be parsed is warned about, on `err`, and left out; one that
+/// loads no test is an error, for a check that holds nothing passes in silence.
 fn load_tests(dir: &Path, err: &mut dyn Write) -> anyhow::Result<Vec<AnalyticsTestSpec>> {
     if !dir.exists() {
         anyhow::bail!("Tests directory not found: {}", dir.display());
@@ -148,6 +149,12 @@ fn load_tests(dir: &Path, err: &mut dyn Write) -> anyhow::Result<Vec<AnalyticsTe
     for path in fs::read_dir(dir)?.flatten().map(|entry| entry.path()) {
         if path.extension().is_some_and(|e| e == "yaml") {
             match load_analytics_tests(&fs::read_to_string(&path)?) {
+                Ok(specs) if specs.is_empty() => {
+                    anyhow::bail!(
+                        "{} loads no test: it has no `tests:` to run",
+                        path.display()
+                    );
+                },
                 Ok(specs) => tests.extend(specs),
                 Err(e) => {
                     let _ = writeln!(err, "Warning: Failed to parse {}: {e}", path.display());
@@ -502,6 +509,23 @@ mod tests {
             err.starts_with(&format!("Warning: Failed to parse {bad}: ")),
             "{err}"
         );
+    }
+
+    #[test]
+    fn a_spec_file_that_loads_no_test_is_an_error() {
+        let _serial = serial();
+        let setup = Setup::new(&[
+            ("a.yaml", NORMAL),
+            (
+                "assumptions.yaml",
+                "assumptions:\n  x:\n    formula: \"=1+1\"\n    expected: 2\n",
+            ),
+        ]);
+        let (code, out, err) = setup.run(&["--all"]);
+        let file = setup.path("tests/assumptions.yaml");
+        assert_eq!(code, 1, "{out}{err}");
+        assert!(err.contains(&format!("{file} loads no test")), "{err}");
+        assert!(!out.contains("Running tests"), "{out}");
     }
 
     #[test]

@@ -85,11 +85,11 @@ def run_specs(work):
     return failures
 
 
-def run_generated(work, seed, count):
+def run_generated(work, seed, count, large=0):
     failures = []
     totals = {"equilibria": 0, "degenerate": 0, "missed": 0, "extra": 0}
     kinds = {}
-    drawn = generated.cases(seed, count)
+    drawn = generated.cases(seed, count, large)
     for start in range(0, len(drawn), BATCH):
         batch = drawn[start:start + BATCH]
         path = write(work, f"gen{seed}_{start}.yaml", generated.model_of(batch))
@@ -102,12 +102,12 @@ def run_generated(work, seed, count):
             if bad:
                 failures.append(f"{name} ({kind}, {len(a)} x {len(a[0])}): " + "; ".join(bad)
                                 + "\n" + generated.show(a, b))
-    print(f"generated: seed {seed}, {count} games ({', '.join(f'{n} {k}' for k, n in sorted(kinds.items()))}), "
+    print(f"generated: seed {seed}, {count} games and {large} of 7 to 10 strategies a side ({', '.join(f'{n} {k}' for k, n in sorted(kinds.items()))}), "
           f"{totals['equilibria']} equilibria, {totals['degenerate']} games reported as degenerate "
           f"(where Gambit finds {totals['missed']} that Forge does not, and Forge {totals['extra']} that Gambit does not, "
           f"all in games reported as degenerate), {len(failures)} failed")
     if failures:
-        print(f"replay: python3 -I run.py --only generated --seed {seed} --games {count}")
+        print(f"replay: python3 -I run.py --only generated --seed {seed} --games {count} --large {large}")
     return failures
 
 
@@ -262,6 +262,7 @@ def main():
                                                  "dynamics"])
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--games", type=int, default=300, help="generated games")
+    p.add_argument("--large", type=int, default=0, help="generated games of 7 to 10 strategies a side, beside --games")
     p.add_argument("--runs", type=int, default=200, help="seeded axelrod matches of each pair")
     p.add_argument("--work", default="work")
     p.add_argument("--fail", action="store_true", help="exit 1 when anything fails (CI)")
@@ -272,7 +273,7 @@ def main():
     if "specs" in parts:
         failures += run_specs(a.work)
     if "generated" in parts:
-        failures += run_generated(a.work, a.seed, a.games)
+        failures += run_generated(a.work, a.seed, a.games, a.large)
     if "counted" in parts:
         failures += run_counted(a.work, a.seed, max(a.games // 10, 10))
     if "symmetric" in parts:
