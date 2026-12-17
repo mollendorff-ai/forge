@@ -641,6 +641,24 @@ mod tests {
         h::fails("\"   \" + 1");
     }
 
+    /// Only an array of one item is read as its item: an empty array and an
+    /// array of two have no one number, so they are no value (`None`), as
+    /// the doc of `argument_number` says; a mutant that read the first item
+    /// of any array survived the review's tests (Mutants, shard 0)
+    #[test]
+    fn an_array_of_no_item_or_of_several_is_no_number() {
+        let array = |items: Vec<Value>| Value::Array(items.into());
+        assert_eq!(array(vec![]).argument_number(), Ok(None));
+        assert_eq!(
+            array(vec![Value::Number(1.0), Value::Number(2.0)]).argument_number(),
+            Ok(None)
+        );
+        assert_eq!(
+            array(vec![Value::Number(7.0)]).argument_number(),
+            Ok(Some(7.0))
+        );
+    }
+
     /// E-TEXT-ARGUMENT-READ-AS-ZERO: text that is no number, where a number
     /// or a flag is taken, is #VALUE! in Excel (its `="x"*1` and
     /// `="TRUE"*1`, and its financial pages: a nonnumeric argument is
