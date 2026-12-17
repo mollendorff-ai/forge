@@ -33,36 +33,90 @@ one thought to write, 4,446 cases) on every event: it fails on a difference
 `known.py` does not name, and prints the case with its replay
 (`python3 -I excelin.py --only FN`).
 
-## Grids, by hand
+## The standing sweeps, each with --fail (AU-SWEEPS-FAIL-ON-NEW)
 
-The grids below run by hand and report candidates for a person to judge.
+Each script below prints what it finds, and with `--fail` exits 1 when Forge
+differs from the outside figure in a case nothing holds; it then prints that
+case (`NEW`) with its formula or its check. What holds a case:
+
+- **The grids** (`dates`, `fin`, `vdb`, `stats`, `mathf`, `lookup`, `text`,
+  `numtext`, through `harness.report`): a case where Forge stands alone
+  against both engines, or all three differ, or that Forge refuses as a model,
+  fails unless a rule of `known.py` (the formula split into its function and
+  arguments, as `generate.py` draws them) or the grid's own `HELD`
+  (`harness.Held`) covers it. The engines split against each other is
+  reported, not failed. A refused case is taken out and the grid calculated
+  again, so one refusal no longer stops a grid (`lookup.py` stopped at
+  `INDEX(lk.pr,0)` from 2026-12-13 to 2026-12-17 and judged nothing).
+- **The scripts with Excel's figure, a derivation, R or QuantLib**: a
+  difference fails unless their `HELD` names the roadmap item that holds it
+  (or `JUDGED` the reason it is not filed).
+- **`excel_asked.py`**: a row Forge answered as Excel does and no longer does.
+
+Times on a cloud container (4 cores), the release build of main at 51631708,
+LibreOffice 26.2.5, Gnumeric 1.12.56, R 4.3.3 with mgcv, QuantLib 1.44, each
+script run alone with `--fail`.
+
+| Script | Cases | Needs | Time |
+| --- | ---: | --- | ---: |
+| `generate.py --seed 1 --per-function 20` | about 3,500 | LibreOffice, Gnumeric | 2 s |
+| `excelin.py` | 4,446 | LibreOffice, Gnumeric, openpyxl | 8 s |
+| `dates.py` | 5,201 | LibreOffice, Gnumeric | 2 s |
+| `fin.py` | 2,758 | LibreOffice, Gnumeric | 1 s |
+| `finedge.py` | 199 | LibreOffice, Gnumeric | 2 s |
+| `vdb.py` | 1,368 | LibreOffice, Gnumeric | 1 s |
+| `stats.py` | 1,234 | LibreOffice, Gnumeric | 1 s |
+| `mathf.py` | 1,009 | LibreOffice, Gnumeric | 1 s |
+| `lookup.py` | 846 | LibreOffice, Gnumeric | 1 s |
+| `text.py` | 2,823 | LibreOffice, Gnumeric | 4 s |
+| `numtext.py` | 71 | LibreOffice, Gnumeric | 1 s |
+| `arrayf.py` | 159 | LibreOffice 26, openpyxl | 1 s |
+| `refs.py` | 79 | LibreOffice 26, openpyxl | 1 s |
+| `mixedcol.py` | 87 | LibreOffice, Gnumeric, openpyxl | 1 s |
+| `rc50.py` | 267 | LibreOffice, Gnumeric, openpyxl | 3 s |
+| `native.py` | 124 | LibreOffice, Gnumeric | 1 s |
+| `operators.py` | 2,267 | LibreOffice 26, openpyxl | 7 s |
+| `excel_asked.py` | 72 | none | 1 s |
+| `aliases.py` | 223 | LibreOffice, Gnumeric | 2 s |
+| `analyses.py` | 269 | PyYAML, openpyxl | 2 s |
+| `simulate.py` | 383 | R with jsonlite and mgcv | 7 s |
+| `trees.py` | 267 | PyYAML | 1 s |
+| `realopt.py` | 952 | QuantLib, PyYAML | 15 s |
+| `oneway.py` | 2,204 | PyYAML | 1 s |
+| `workbooks.py` | 20 workbooks | LibreOffice, Gnumeric, openpyxl | 9 s |
+| `modelchangers.py` | 713 changes | PyYAML | 29 s |
+| `waysin.py` | 243 cases, 56 reports | none | 105 s |
+| `boot.py` | 937 | PyYAML | 113 s |
+
+All of them take about 5 minutes and 25 seconds, one after the other; all but
+the last three, about 1 minute and 15 seconds.
 
 ```bash
 cargo build --release
 cd validation/sweep
-FORGE=../../target/release/forge python3 -I dates.py   # 5,201 date cases
-FORGE=../../target/release/forge python3 -I fin.py     # 2,758 financial cases
-FORGE=../../target/release/forge python3 -I finedge.py # 192 financial cases at the edges (dated flows, two roots, type 1, each basis), each with its figure from Excel's page or a derivation
-FORGE=../../target/release/forge python3 -I vdb.py     # 1,368 VDB cases
-FORGE=../../target/release/forge python3 -I stats.py   # 1,234 statistical and conditional cases
-FORGE=../../target/release/forge python3 -I mathf.py   # 1,009 math cases
-FORGE=../../target/release/forge python3 -I lookup.py  # 846 lookup cases
-FORGE=../../target/release/forge python3 -I text.py    # 2,823 text cases
-FORGE=../../target/release/forge python3 -I numtext.py # 71 cases of a number read as text
-FORGE=../../target/release/forge python3 -I arrayf.py  # 159 array function cases, each with Excel's figure
-FORGE=../../target/release/forge python3 -I refs.py    # 79 cases of OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS and ADDRESS, each with Excel's figure
-FORGE=../../target/release/forge python3 -I mixedcol.py # 87 cases of row formulas whose rows give different kinds of value (text, TRUE, a date, an error), each with Excel's figure
-FORGE=../../target/release/forge python3 -I rc50.py    # 193 cases of what 10.0.0-rc.50 changed in formulas (the + sign, typed text, AND over text, "" in criteria, ISREF, LET names, NaN as a word), each with Excel's figure, and 74 checks of forge elasticity, MC.Exponential and goal-seek's new edges
-FORGE=../../target/release/forge python3 -I native.py  # 124 cases of Forge's own functions, PREV, SCENARIO, LET and LAMBDA, each with its figure derived from the definition
-FORGE=../../target/release/forge python3 -I analyses.py # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
-FORGE=../../target/release/forge python3 -I simulate.py # 383 checks of forge simulate's figures (statistics, percentiles, thresholds, expected shortfall, drivers, the decision, --seek), exactly against R on the run's own draws (needs r-cran-jsonlite and r-cran-mgcv)
-FORGE=../../target/release/forge python3 -I trees.py   # 267 checks of forge decision-tree (trees solved by hand, --vary's switches by algebra) and forge bayesian (networks enumerated exactly in fractions)
-FORGE=../../target/release/forge python3 -I realopt.py   # 952 checks of forge real-options: each kind by black_scholes against Merton's formula and QuantLib, by binomial and monte_carlo against a textbook tree of the same steps, at the edges (needs QuantLib: pip install QuantLib)
-FORGE=../../target/release/forge python3 -I boot.py      # 937 checks of forge bootstrap on samples small enough to enumerate every resample: each figure exactly on the run's own resamples, the intervals as boot.ci defines them, the resamples against the exact distribution
-FORGE=../../target/release/forge python3 -I oneway.py    # 2,204 checks of forge tornado and forge sensitivity against hand figures (linear, an interaction, a table column, --plan, ranges as R's seq())
-FORGE=../../target/release/forge python3 -I excelin.py  # 4,446 cases: every function, one argument at a time given TRUE, numeric text, text, an empty cell, a date with a time of day, a row, a column and a 2-D constant, and each optional argument left out; judged by both engines and, for the aggregates, by Excel's own rule (--fail as CI would run it)
-FORGE=../../target/release/forge python3 -I operators.py # 2,267 cases of the operators, every pair, against Excel's operator table
-FORGE=../../target/release/forge python3 -I excel_asked.py  # 55 cases only Excel could judge, against the maintainer's Excel (answered 2026-12-09 and 2026-12-12)
+FORGE=../../target/release/forge python3 -I dates.py --fail # 5,201 date cases
+FORGE=../../target/release/forge python3 -I fin.py --fail # 2,758 financial cases
+FORGE=../../target/release/forge python3 -I finedge.py --fail # 199 financial cases at the edges (dated flows, two roots, type 1, each basis), each with its figure from Excel's page or a derivation
+FORGE=../../target/release/forge python3 -I vdb.py --fail # 1,368 VDB cases
+FORGE=../../target/release/forge python3 -I stats.py --fail # 1,234 statistical and conditional cases
+FORGE=../../target/release/forge python3 -I mathf.py --fail # 1,009 math cases
+FORGE=../../target/release/forge python3 -I lookup.py --fail # 846 lookup cases
+FORGE=../../target/release/forge python3 -I text.py --fail # 2,823 text cases
+FORGE=../../target/release/forge python3 -I numtext.py --fail # 71 cases of a number read as text
+FORGE=../../target/release/forge python3 -I arrayf.py --fail # 159 array function cases, each with Excel's figure
+FORGE=../../target/release/forge python3 -I refs.py --fail # 79 cases of OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS and ADDRESS, each with Excel's figure
+FORGE=../../target/release/forge python3 -I mixedcol.py --fail # 87 cases of row formulas whose rows give different kinds of value (text, TRUE, a date, an error), each with Excel's figure
+FORGE=../../target/release/forge python3 -I rc50.py --fail # 193 cases of what 10.0.0-rc.50 changed in formulas (the + sign, typed text, AND over text, "" in criteria, ISREF, LET names, NaN as a word), each with Excel's figure, and 74 checks of forge elasticity, MC.Exponential and goal-seek's new edges
+FORGE=../../target/release/forge python3 -I native.py --fail # 124 cases of Forge's own functions, PREV, SCENARIO, LET and LAMBDA, each with its figure derived from the definition
+FORGE=../../target/release/forge python3 -I analyses.py --fail # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
+FORGE=../../target/release/forge python3 -I simulate.py --fail # 383 checks of forge simulate's figures (statistics, percentiles, thresholds, expected shortfall, drivers, the decision, --seek), exactly against R on the run's own draws (needs r-cran-jsonlite and r-cran-mgcv)
+FORGE=../../target/release/forge python3 -I trees.py --fail # 267 checks of forge decision-tree (trees solved by hand, --vary's switches by algebra) and forge bayesian (networks enumerated exactly in fractions)
+FORGE=../../target/release/forge python3 -I realopt.py --fail # 952 checks of forge real-options: each kind by black_scholes against Merton's formula and QuantLib, by binomial and monte_carlo against a textbook tree of the same steps, at the edges (needs QuantLib: pip install QuantLib)
+FORGE=../../target/release/forge python3 -I boot.py --fail # 937 checks of forge bootstrap on samples small enough to enumerate every resample: each figure exactly on the run's own resamples, the intervals as boot.ci defines them, the resamples against the exact distribution
+FORGE=../../target/release/forge python3 -I oneway.py --fail # 2,204 checks of forge tornado and forge sensitivity against hand figures (linear, an interaction, a table column, --plan, ranges as R's seq())
+FORGE=../../target/release/forge python3 -I excelin.py --fail # 4,446 cases: every function, one argument at a time given TRUE, numeric text, text, an empty cell, a date with a time of day, a row, a column and a 2-D constant, and each optional argument left out; judged by both engines and, for the aggregates, by Excel's own rule (as CI runs it)
+FORGE=../../target/release/forge python3 -I operators.py --fail # 2,267 cases of the operators, every pair, against Excel's operator table
+FORGE=../../target/release/forge python3 -I excel_asked.py --fail # 72 cases only Excel could judge, against the maintainer's Excel (answered 2026-12-09 and 2026-12-12)
 python3 -I summarize.py work/dates_result.json         # counts by function
 python3 -I samples.py work/dates_result.json 5         # examples of each kind
 ```
@@ -142,6 +196,8 @@ neither `generate.py`'s catalogue nor its own list.
 
 ```bash
 FORGE=../../target/release/forge python3 -I aliases.py --fail
+```
+
 ## The model changers (AU-MAP-MODEL-CHANGERS)
 
 `modelchangers.py` upgrades a copy of every example and Gnumeric spec to each
@@ -152,6 +208,8 @@ before and after: only what the change asked for may move (each moved value's
 
 ```bash
 FORGE=../../target/release/forge python3 -I modelchangers.py --fail
+```
+
 ## The ways in (AU-MAP-WAYS-IN)
 
 `waysin.py` runs each analysis as the command, as the MCP tool and as the REST
@@ -162,6 +220,8 @@ against `forge calculate` the same way.
 
 ```bash
 FORGE=../../target/release/forge python3 -I waysin.py --fail
+```
+
 ## Workbooks Forge did not write (AU-MAP-IMPORT-EXPORT)
 
 `workbooks.py` makes 20 workbooks with openpyxl (merged cells, a 1904 date

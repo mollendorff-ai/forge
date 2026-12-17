@@ -1,5 +1,5 @@
 import sys; sys.path.insert(0, ".")
-from harness import report
+from harness import finish, report
 cases = []
 def add(p, f): cases.append((f"{p}{len(cases)}", f))
 V = [2.5, -2.5, 1.005, 0.285, 2.675, 1234.5678, -1234.5678, 0.5, -0.5, 1.5, 0, 1e-12, 123456789.123, 0.1+0.2, 4.35, 1.45, 5.015, -0.049999]
@@ -27,3 +27,4 @@ for v in (2, 3, 2.5, -2.5, -3, 0, 3.9, -3.9):
     add("iseven", f"=IF(ISEVEN({v}),1,0)"); add("isodd", f"=IF(ISODD({v}),1,0)")
 print(len(cases))
 report("math", cases, "work")
+finish()

@@ -39,20 +39,52 @@ def to_num(s):
     try: return float(s)
     except ValueError: return s
 
-def run(name, cases, workdir, extra=""):
+def refusals(output, table, ids):
+    """The cases of a model Forge refused, by id, with Forge's message: the
+    lines that name a formula of the table (t.<id>, or <table>.<id> row 1)."""
+    found = {}
+    for m in re.finditer(rf"\b{table}\.(\w+)(?: row \d+)?: (.*)", output):
+        if m.group(1) in ids:
+            found[m.group(1)] = m.group(2).strip()
+    return found
+
+
+def calculate(y, cases, write, table, parse, refused):
+    """Forge's values of the cases, writing the model with write(cases). Given
+    a dict, refused gets each case whose formula makes Forge refuse the whole
+    model, with its message, and the model is calculated again without it; the
+    cases left are returned with the values."""
+    cases = list(cases)
+    while True:
+        write(cases)
+        out = subprocess.run([FORGE, "calculate", y, "--dry-run"], capture_output=True, text=True)
+        forge = parse(out.stdout)
+        if forge or refused is None:
+            return cases, forge, out
+        got = refusals(out.stdout + out.stderr, table, {cid for cid, _ in cases})
+        if not got:
+            return cases, forge, out
+        refused.update(got)
+        cases = [c for c in cases if c[0] not in got]
+
+
+def run(name, cases, workdir, extra="", refused=None):
     os.makedirs(workdir, exist_ok=True)
     y = os.path.join(workdir, f"{name}.yaml")
-    with open(y, "w") as f:
-        f.write('_forge_version: "5.4.0"\nt:\n')
-        for cid, formula in cases:
-            body = formula.lstrip("=")
-            f.write(f'  {cid}: {{formula: {json.dumps("=IFERROR(" + body + ", -999999)")}}}\n')
-        f.write(extra)
-    out = subprocess.run([FORGE, "calculate", y, "--dry-run"], capture_output=True, text=True)
-    forge = {}
-    for line in out.stdout.splitlines():
-        m = re.match(r"\s+t\.(\w+) = (.*)$", line)
-        if m: forge[m.group(1)] = to_num(m.group(2))
+    def write(cases):
+        with open(y, "w") as f:
+            f.write('_forge_version: "5.4.0"\nt:\n')
+            for cid, formula in cases:
+                body = formula.lstrip("=")
+                f.write(f'  {cid}: {{formula: {json.dumps("=IFERROR(" + body + ", -999999)")}}}\n')
+            f.write(extra)
+    def parse(stdout):
+        forge = {}
+        for line in stdout.splitlines():
+            m = re.match(r"\s+t\.(\w+) = (.*)$", line)
+            if m: forge[m.group(1)] = to_num(m.group(2))
+        return forge
+    cases, forge, out = calculate(y, cases, write, "t", parse, refused)
     if not forge:
         print(out.stdout[-2000:], out.stderr[-2000:]); raise SystemExit("forge failed")
     x = os.path.join(workdir, f"{name}.xlsx")
@@ -104,35 +136,34 @@ def classify(res, formulas):
         else: out["all_differ"].append((n, formulas[n], f, lo, gn))
     return out
 
-def report(name, cases, workdir, extra=""):
-    formulas = dict(cases)
-    res = run(name, cases, workdir, extra)
-    c = classify(res, formulas)
-    print(f"== {name}: {len(res)} cases; all agree {len(c['all_agree'])}; Forge vs both engines {len(c['forge_vs_both'])}; "
-          f"engines differ (Forge=LO) {len(c['engines_differ_forge_lo'])}, (Forge=Gnumeric) {len(c['engines_differ_forge_gn'])}; all differ {len(c['all_differ'])}")
-    json.dump(c, open(os.path.join(workdir, f"{name}_result.json"), "w"), indent=1, default=str)
-    return c
+def report(name, cases, workdir, extra="", held=()):
+    return _report(run, name, cases, workdir, extra, held)
 
-def run_text(name, cases, workdir, extra=""):
+
+def run_text(name, cases, workdir, extra="", refused=None):
     """Like run, for formulas that can give text: each case is a column of a
     one-row table s, =IFERROR(formula, "#ERR"), so an error on either side is
     the text #ERR. Values are compared as text, or as numbers when both read
     as numbers."""
     os.makedirs(workdir, exist_ok=True)
     y = os.path.join(workdir, f"{name}.yaml")
-    with open(y, "w") as f:
-        f.write('_forge_version: "5.4.0"\ns:\n  k: [1]\n')
-        for cid, formula in cases:
-            body = formula.lstrip("=")
-            f.write(f'  {cid}: {json.dumps("=IFERROR(" + body + ", \"#ERR\")")}\n')
-        f.write(extra)
-    out = subprocess.run([FORGE, "calculate", y, "--dry-run"], capture_output=True, text=True)
-    forge = {}
-    for line in out.stdout.splitlines():
-        m = re.match(r"\s+(\w+) = \[(.*)\]$", line)
-        if m and m.group(1) in dict(cases):
-            v = m.group(2)
-            forge[m.group(1)] = json.loads(v) if v.startswith('"') else to_num(v)
+    ids = {cid for cid, _ in cases}
+    def write(cases):
+        with open(y, "w") as f:
+            f.write('_forge_version: "5.4.0"\ns:\n  k: [1]\n')
+            for cid, formula in cases:
+                body = formula.lstrip("=")
+                f.write(f'  {cid}: {json.dumps("=IFERROR(" + body + ", \"#ERR\")")}\n')
+            f.write(extra)
+    def parse(stdout):
+        forge = {}
+        for line in stdout.splitlines():
+            m = re.match(r"\s+(\w+) = \[(.*)\]$", line)
+            if m and m.group(1) in ids:
+                v = m.group(2)
+                forge[m.group(1)] = json.loads(v) if v.startswith('"') else to_num(v)
+        return forge
+    cases, forge, out = calculate(y, cases, write, "s", parse, refused)
     if not forge:
         print(out.stdout[-3000:], out.stderr[-3000:]); raise SystemExit("forge failed")
     x = os.path.join(workdir, f"{name}.xlsx")
@@ -168,11 +199,105 @@ def run_text(name, cases, workdir, extra=""):
         res.append((cid, f, val(lo.get(cid)), val(gn.get(cid))))
     return res
 
-def report_text(name, cases, workdir, extra=""):
+def report_text(name, cases, workdir, extra="", held=()):
+    return _report(run_text, name, cases, workdir, extra, held)
+
+
+# --fail: exit 1 when a case where Forge stands alone (against both engines,
+# or all three different) or a case Forge refuses as a model is held by no
+# rule of known.py and none of the grid's own (AU-SWEEPS-FAIL-ON-NEW)
+FAIL = "--fail" in sys.argv[1:]
+NEW = []
+USED = {}
+
+
+def call(formula):
+    """The function and the argument texts of a formula that is one call,
+    split at the top level: =DATEDIF(DATE(2024,2,29),DATE(2025,1,1),"YD") is
+    DATEDIF and its three arguments. (None, []) for any other formula."""
+    m = re.fullmatch(r"=?([A-Z][A-Z0-9.]*)\((.*)\)", formula.strip(), re.S)
+    if not m:
+        return None, []
+    fn, body = m.groups()
+    args, depth, cur, quoted = [], 0, "", False
+    for ch in body:
+        if ch == '"':
+            quoted = not quoted
+        if not quoted and ch in "({":
+            depth += 1
+        if not quoted and ch in ")}":
+            depth -= 1
+        if depth < 0:
+            return None, []
+        if ch == "," and depth == 0 and not quoted:
+            args.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    args.append(cur.strip())
+    return fn, args
+
+
+class Held:
+    """A difference of a grid that known.py's rules cannot name (an
+    expression, a refusal): its id, a test on the case, the reason and where it
+    is tracked. The case is a dict: id, formula, fn, args, forge, lo, gn and
+    refused (Forge's message when it refused the model, else None)."""
+    def __init__(self, rid, test, reason, tracked):
+        self.id, self.test, self.reason, self.tracked = rid, test, reason, tracked
+
+
+def holding(case, held):
+    """The rule that holds the case, known.py's first, or None."""
+    import known
+    for rule in list(known.RULES) + list(held):
+        try:
+            if isinstance(rule, Held) and rule.test(case):
+                return rule
+            if not isinstance(rule, Held) and rule.covers(case):
+                return rule
+        except (IndexError, KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return None
+
+
+def _report(runner, name, cases, workdir, extra, held):
     formulas = dict(cases)
-    res = run_text(name, cases, workdir, extra)
+    refused = {}
+    res = runner(name, cases, workdir, extra, refused)
     c = classify(res, formulas)
-    print(f"== {name}: {len(res)} cases; all agree {len(c['all_agree'])}; Forge vs both engines {len(c['forge_vs_both'])}; "
-          f"engines differ (Forge=LO) {len(c['engines_differ_forge_lo'])}, (Forge=Gnumeric) {len(c['engines_differ_forge_gn'])}; all differ {len(c['all_differ'])}")
+    c["refused"] = sorted(refused.items())
+    print(f"== {name}: {len(cases)} cases; all agree {len(c['all_agree'])}; Forge vs both engines {len(c['forge_vs_both'])}; "
+          f"engines differ (Forge=LO) {len(c['engines_differ_forge_lo'])}, (Forge=Gnumeric) {len(c['engines_differ_forge_gn'])}; "
+          f"all differ {len(c['all_differ'])}; refused by Forge as a model {len(refused)}")
     json.dump(c, open(os.path.join(workdir, f"{name}_result.json"), "w"), indent=1, default=str)
+    alone = [(n, f, lo, lo) for n, _, f, lo in c["forge_vs_both"]] + [(n, f, lo, gn) for n, _, f, lo, gn in c["all_differ"]]
+    alone += [(n, ERR, None, None) for n in refused]
+    used, new = {}, 0
+    for n, f, lo, gn in alone:
+        fn, args = call(formulas[n])
+        case = {"id": n, "formula": formulas[n], "fn": fn, "args": args, "raw": args, "forge": f, "lo": lo, "gn": gn,
+                "refused": refused.get(n)}
+        rule = holding(case, held)
+        if rule:
+            used[rule.id] = used.get(rule.id, 0) + 1
+            continue
+        new += 1
+        why = f"refused: {refused[n]}" if n in refused else f"Forge {f}, LibreOffice {lo}, Gnumeric {gn}"
+        NEW.append(f"{name} {n}: {formulas[n]}: {why}")
+    for rid, k in sorted(used.items()):
+        print(f"  held {rid}: {k}")
+    stale = [h.id for h in held if h.id not in used]
+    if stale:
+        print(f"  held by this grid and matched nothing this run: {', '.join(stale)}")
+    print(f"  {len(alone) - new} where Forge stands alone are held, {new} by nothing")
+    USED.update(used)
     return c
+
+
+def finish():
+    """Print each case held by nothing, and exit 1 on one under --fail."""
+    for line in NEW:
+        print("NEW  " + line)
+    print(f"== {len(NEW)} where Forge stands alone, held by nothing" + (" (--fail)" if FAIL else ""))
+    sys.exit(1 if FAIL and NEW else 0)

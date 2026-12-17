@@ -1,5 +1,5 @@
 import sys, itertools; sys.path.insert(0, ".")
-from harness import report
+from harness import finish, report
 cases = []
 def add(p, f): cases.append((f"{p}{len(cases)}", f))
 rates = [0, 0.05/12, 0.08, -0.01, 0.5]
@@ -50,3 +50,4 @@ for r in (0.09, 0, -0.5):
     add("xnpv", f"=XNPV({r}, flows.f, flows.dates)")
 add("xirr", "=XIRR(flows.f, flows.dates)"); add("xirr", "=XIRR(flows.f, flows.dates, 0.5)")
 report("fin", cases, "work", extra)
+finish()

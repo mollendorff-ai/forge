@@ -623,14 +623,16 @@ def exported(workdir):
     cases = [(cid, f) for cid, f, _ in CASES if cid in EXPORTED]
     want = {cid: (ERR if isinstance(w, str) else float(w)) for cid, _, w in CASES if cid in EXPORTED}
     extra = DATA.split("\n", 1)[1]
-    off = 0
+    off = forge_off = 0
     for cid, f, lo, gn in run("rc50_export", cases, workdir, extra):
         sides = [(n, v) for n, v in (("Forge", f), ("LibreOffice", lo), ("Gnumeric", gn))
                  if not (isinstance(v, float) and abs(v - want[cid]) <= 1e-9 * max(1, abs(want[cid])))]
         if sides:
             off += 1
+            forge_off += sides[0][0] == "Forge"
             print(f"exported {cid:24} Excel {want[cid]:<10g} " + ", ".join(f"{n} {v}" for n, v in sides))
-    print(f"== rc50 exported: {len(cases)} cases, {off} where a side is off Excel's figure")
+    print(f"== rc50 exported: {len(cases)} cases, {off} where a side is off Excel's figure, Forge in {forge_off}")
+    return forge_off
 
 
 def main():
@@ -663,9 +665,9 @@ def main():
             print(f"{cid:26} {formula:46} Excel {str(want):8} Forge {str(got):8} LibreOffice {str(lx):8}{note}")
     print(f"== rc50: {len(CASES)} cases, {agree} agree with Excel's figure, {held} held by an item, "
           f"{new} Forge differences held by no item; LibreOffice judged {lo_judged}, off Excel's figure in {lo_off}")
-    exported(workdir)
-    commands(workdir)
+    return new + exported(workdir) + commands(workdir)
 
 
 if __name__ == "__main__":
-    main()
+    # --fail: exit 1 when a difference of Forge's is held by no item
+    sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)

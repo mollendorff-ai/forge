@@ -210,13 +210,17 @@ def accrint_(issue, first, settle, rate, par, freq, basis, from_issue=True):
     quasi-coupon periods from issue (or first_interest, calc_method FALSE) to
     settlement, of the days accrued in each over the period's normal length:
     360 / frequency on 30/360 and actual/360, 365 / frequency on actual/365,
-    the period's actual days on actual/actual."""
+    the period's actual days on actual/actual, but for a last period that
+    settlement cuts short, which actual/actual measures against the length of
+    the period before it (Excel for iOS, 2026-12-16: 58.15217 for issue
+    2008-03-01, first_interest 2008-09-01, settlement 2008-10-01, frequency 2,
+    basis 1, which is 50 * (184/184 + 30/184))."""
     step = 12 // freq
     start = issue if from_issue else first
     # the quasi-coupon dates around start, from first_interest
     k = 0
     while add_months(first, k * step) > start: k -= 1
-    total = 0.0
+    total, before = 0.0, None
     while True:
         lo, hi = add_months(first, k * step), add_months(first, (k + 1) * step)
         a, b = max(lo, start), min(hi, settle)
@@ -225,11 +229,13 @@ def accrint_(issue, first, settle, rate, par, freq, basis, from_issue=True):
                 days = days360_us(a, b) if basis == 0 else days360_eu(a, b)
                 normal = 360 / freq
             elif basis == 1:
-                days, normal = (b - a).days, (hi - lo).days
+                days = (b - a).days
+                normal = before if hi > settle and before else (hi - lo).days
             else:
                 days, normal = (b - a).days, (360 if basis == 2 else 365) / freq
             total += days / normal
         if hi >= settle: break
+        before = (hi - lo).days
         k += 1
     return par * rate / freq * total
 
@@ -527,6 +533,8 @@ not_a_judge("LibreOffice", "LibreOffice 26.2's ACCRINT takes no calc_method, its
             "accrint_page_false", "accrint_false_after_first", "accrint_true_after_first")
 not_a_judge("LibreOffice", "LibreOffice refuses it; Excel, measured (excel_asked.py rows 49 and 53), calculates it",
             "xnpv_one_value", "xirr_numeric_text_value")
+not_a_judge("LibreOffice Gnumeric", "both read past a text value; Excel, measured (excel_asked.py rows 50 and 52), "
+            "gives #NUM! (E-XNPV-TEXT-IS-NUM-ERROR, built)", "xnpv_numeric_text_value", "xnpv_text_value")
 
 # Differences judged and not filed, with the reason
 JUDGED = {}
@@ -596,4 +604,5 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(1 if main() else 0)
+    # --fail: exit 1 when a difference of Forge's is held by no item
+    sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)

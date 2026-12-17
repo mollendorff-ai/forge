@@ -1,5 +1,5 @@
 import sys, json; sys.path.insert(0, ".")
-from harness import report_text
+from harness import Held, finish, report_text
 q = lambda s: json.dumps(s, ensure_ascii=False)  # no quotes inside the texts, so no "" escaping
 S = ["hello", "", " a  b ", "Hello World", "αβγ", "straße", "x", "ABCdef123", "a*b?c", "1,234.5"]
 cases = []
@@ -44,4 +44,22 @@ for v in ("inf", "nan", ".5", "5.", "1e", "-$5", "$-5", "1,2,3", "1,234,567.25",
           "123", "1,234.5", " 12 ", "1e3", "50%", "$1,000", "abc", "", "-5", "(5)", "2024-01-15", "12:30", "1.2.3", "0x10", "TRUE"):
     add("value", f"=VALUE({q(v)})")
 print(len(cases))
-report_text("text", cases, "work", "d:\n  s: [\"a\", \"\", \"b\", \"c\"]\n")
+HELD = [
+    Held("text-time-or-fraction-format",
+         lambda c: c["fn"] == "TEXT" and c["forge"] == "#ERR" and c["args"][1].strip('"') in ("hh:mm", "h:mm AM/PM", "hh:mm:ss", "?/?", "# ?/?"),
+         "TEXT with a time or a fraction format: Forge refuses it with a message (Forge has dates only); left as it "
+         "is on 2026-11-14 (README, the second run)",
+         "validation/sweep/README.md (the second run, 2026-11-14)"),
+    Held("text-format-of-unquoted-letters",
+         lambda c: c["fn"] == "TEXT" and c["forge"] == "#ERR" and c["args"][1] == '"0.00;-0.00;zero"',
+         "TEXT whose third section is the unquoted word zero: Forge refuses it; LibreOffice and Gnumeric each read "
+         "some of its letters as codes (z6605660o, z1899ro); Excel not asked",
+         "AU-SWEEPS-FAIL-ON-NEW (judged, 2026-12-17)"),
+    Held("join-of-another-tables-column",
+         lambda c: c["id"].startswith(("tjcol", "concol")) and c["forge"] == "#ERR",
+         "TEXTJOIN and CONCAT of another table's column, in a row formula: Forge refuses it (row count mismatch) "
+         "where SUM, COUNT and MIN read the whole column; both engines read row 1 alone",
+         "F-ROW-FORMULA-RANGE-ARGUMENTS (features)"),
+]
+report_text("text", cases, "work", "d:\n  s: [\"a\", \"\", \"b\", \"c\"]\n", HELD)
+finish()

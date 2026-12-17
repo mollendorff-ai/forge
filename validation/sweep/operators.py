@@ -567,4 +567,5 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(1 if main() else 0)
+    # --fail: exit 1 when a difference is held by no item, or a scalar answers otherwise than its column
+    sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)

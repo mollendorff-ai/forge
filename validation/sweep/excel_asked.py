@@ -9,6 +9,7 @@ keeps each round's answers with the Forge release they were asked about.
     python3 -I excel_asked.py --write questions.xlsx   # the workbook to send
     python3 -I excel_asked.py --write lookup.xlsx lookup   # a later round's
     FORGE=../../target/release/forge python3 -I excel_asked.py   # Forge against Excel's answers
+    FORGE=../../target/release/forge python3 -I excel_asked.py --fail   # exit 1 when a row Forge got right no longer is
 
 A text answer is written as it is shown ("a"); a logical value as TRUE or
 FALSE; an error by its name. Rows a release fixes stop being printed.
@@ -274,7 +275,7 @@ def main():
         return
     forge = os.environ.get("FORGE", "forge")
     os.makedirs("work", exist_ok=True)
-    asked = differ = 0
+    asked = differ = new = 0
     for name, cases in ROUNDS.items():
         for row, formula, excel, _, held in cases:
             if excel is None or row in ELSEWHERE:
@@ -283,13 +284,19 @@ def main():
             got = forge_answer(forge, formula, "work")
             if not agrees(got, excel, formula):
                 differ += 1
-                print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}")
-    print(f"== {asked} answered cases; {differ} where Forge is not Excel; rows {', '.join(map(str, ELSEWHERE))} judged on Forge's names elsewhere")
+                # a row Forge answered as Excel does that it no longer does is new
+                again = held.startswith("Forge agrees")
+                new += again
+                print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}" + ("  <- NEW: Forge agreed" if again else ""))
+    print(f"== {asked} answered cases; {differ} where Forge is not Excel, {new} of them rows where it agreed; "
+          f"rows {', '.join(map(str, ELSEWHERE))} judged on Forge's names elsewhere")
     for name, cases in ROUNDS.items():
         waiting = [row for row, _, excel, _, _ in cases if excel is None]
         if waiting:
             print(f"== round {name}: {len(waiting)} asked, not yet answered (rows {waiting[0]} to {waiting[-1]})")
+    return new
 
 
 if __name__ == "__main__":
-    main()
+    # --fail: exit 1 when a row Forge answered as Excel does no longer is
+    sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)
