@@ -16,6 +16,10 @@ use std::collections::HashSet;
 /// Which arguments of a function are whole columns, by what they mean.
 #[derive(Clone, Copy)]
 enum Whole {
+    /// The argument, when it is the only one and a bare name: `=AND(flags)`
+    /// reads the column, `=AND(n > 1)` tests the row, as it did (the
+    /// maintainer's ruling of 2026-12-17)
+    AloneName,
     /// The argument after this many leading ones, when it is the only one
     /// left: with several, `=MAX(0, ebit)` works row by row, and so do
     /// `=PRODUCT(price, units)` and `=NPV(rate, a, b)`
@@ -35,6 +39,7 @@ impl Whole {
     fn holds(self, arg_count: usize, position: usize) -> bool {
         match self {
             Self::Alone(lead) => arg_count == lead + 1 && position == lead,
+            Self::AloneName => arg_count == 1,
             Self::Every => true,
             Self::At(positions) => positions.contains(&position),
             Self::FirstAndRanges => position == 0 || !position.is_multiple_of(2),
@@ -61,13 +66,10 @@ const TABLE: &[(&[&str], Whole)] = &[
             // F-ROW-FORMULA-RANGE-ARGUMENTS (ADR-058's addendum of 2026-12-17)
             "COUNTA",
             "PRODUCT",
-            "AND",
-            "OR",
-            "XOR",
-            "CONCAT",
         ],
         Whole::Alone(0),
     ),
+    (&["AND", "OR", "XOR", "CONCAT"], Whole::AloneName),
     // rate, then the values; delimiter, ignore_empty, then the text
     (&["NPV"], Whole::Alone(1)),
     (&["TEXTJOIN"], Whole::Alone(2)),
@@ -144,6 +146,22 @@ pub fn is_whole_column(function: &str, arg_count: usize, position: usize) -> boo
     whole(function).is_some_and(|whole| whole.holds(arg_count, position))
 }
 
+/// Whether a whole column at that position must be a bare name, as in
+/// `AND`, `OR`, `XOR` and `CONCAT`: an expression there is the row's value.
+#[must_use]
+pub fn needs_a_name(function: &str) -> bool {
+    matches!(whole(function), Some(Whole::AloneName))
+}
+
+/// Whether argument `position` of a call of `function` (upper case) with
+/// `args` is read as a whole column in a row formula: [`is_whole_column`],
+/// and a bare name where [`needs_a_name`].
+#[must_use]
+pub fn is_whole_argument(function: &str, args: &[Expr], position: usize) -> bool {
+    is_whole_column(function, args.len(), position)
+        && (!needs_a_name(function) || matches!(args.get(position), Some(Expr::Reference(_))))
+}
+
 /// Whether some argument of `function` is a whole column with `arg_count` arguments.
 #[must_use]
 pub fn has_whole_column(function: &str, arg_count: usize) -> bool {
@@ -168,7 +186,7 @@ pub fn whole_column_names(ast: &Expr) -> HashSet<String> {
             Expr::FunctionCall { name, args } => {
                 let upper = name.to_uppercase();
                 for (position, arg) in args.iter().enumerate() {
-                    let inside = whole || is_whole_column(&upper, args.len(), position);
+                    let inside = whole || is_whole_argument(&upper, args, position);
                     walk(arg, inside, names);
                 }
             },
@@ -609,7 +627,12 @@ d:
   npv: "=NPV(0.1, n)"
   irr: "=IRR(c)"
   joined: "=TEXTJOIN(\"-\", TRUE, t)"
-  all_above_one: "=AND(n > 1)"
+  above_one: "=AND(n > 1)"
+  any_above_three: "=OR(n > 3)"
+  odd_above_two: "=XOR(n > 2)"
+  shouted: "=CONCAT(t & \"!\")"
+  flags: [true, true, false, true]
+  all_flags: "=AND(flags)"
   compounded: "=PRODUCT(1 + n / 10)"
   per_row_product: "=PRODUCT(n, 2)"
   per_row_concat: "=CONCAT(t, \"!\")"
@@ -669,9 +692,28 @@ s:
             close(&d["npv"], &[NPV; 4], "npv");
             close(&d["irr"], &[IRR; 4], "irr");
             assert_eq!(d["joined"], vec![json!("a-b-c-d"); 4]);
-            // A lone expression is read whole too, as SUM(revenue * q) is:
-            // n > 1 is not so in the first row; 1.1 * 1.2 * 1.3 * 1.4
-            assert_eq!(d["all_above_one"], vec![json!(false); 4]);
+            // The maintainer's ruling (2026-12-17): in AND, OR, XOR and CONCAT
+            // only a bare name is the whole column; an expression stays the
+            // row's, as it was, so =AND(n > 1) tests each row
+            assert_eq!(
+                d["above_one"],
+                [json!(false), json!(true), json!(true), json!(true)]
+            );
+            assert_eq!(
+                d["any_above_three"],
+                [json!(false), json!(false), json!(false), json!(true)]
+            );
+            assert_eq!(
+                d["odd_above_two"],
+                [json!(false), json!(false), json!(true), json!(true)]
+            );
+            assert_eq!(
+                d["shouted"],
+                [json!("a!"), json!("b!"), json!("c!"), json!("d!")]
+            );
+            // A bare name is the column: one FALSE among the flags
+            assert_eq!(d["all_flags"], vec![json!(false); 4]);
+            // PRODUCT, as SUM(revenue * q), reads a lone expression whole
             close(&d["compounded"], &[1.1 * 1.2 * 1.3 * 1.4; 4], "compounded");
         }
 

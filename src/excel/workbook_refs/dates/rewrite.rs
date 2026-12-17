@@ -10,7 +10,7 @@ use super::kinds::{
     GIVE_TEXT, READ_CONDITIONS, READ_DATES, READ_NUMBERS,
 };
 use crate::core::array_calculator::parser::{Expr, Reference};
-use crate::core::array_calculator::whole_column::is_whole_column;
+use crate::core::array_calculator::whole_column::is_whole_argument;
 
 pub(super) struct Dates<'a> {
     pub(super) refs: &'a WorkbookRefs,
@@ -495,7 +495,7 @@ impl Dates<'_> {
     ) -> Result<Expr, String> {
         let upper = name.to_uppercase();
         let upper = upper.as_str();
-        let whole_arg = |i: usize| whole || is_whole_column(upper, args.len(), i);
+        let whole_arg = |i: usize| whole || is_whole_argument(upper, args, i);
         let kind = self.kind_of_call(upper, args);
 
         // IF and its like pass a value on: every value is written the way the
@@ -721,7 +721,7 @@ impl Dates<'_> {
         args: &[Expr],
         whole: bool,
     ) -> Result<Vec<Expr>, String> {
-        let whole_arg = |i: usize| whole || is_whole_column(upper, args.len(), i);
+        let whole_arg = |i: usize| whole || is_whole_argument(upper, args, i);
         let mut written = Vec::with_capacity(args.len());
         let first = CRITERIA
             .iter()
@@ -786,7 +786,7 @@ impl Dates<'_> {
         whole: bool,
         kind: Kind,
     ) -> Result<Expr, String> {
-        let whole_arg = |i: usize| whole || is_whole_column(upper, args.len(), i);
+        let whole_arg = |i: usize| whole || is_whole_argument(upper, args, i);
         let mut written = Vec::with_capacity(args.len());
         for (i, arg) in args.iter().enumerate() {
             let read = if i == 0 {
@@ -814,7 +814,7 @@ impl Dates<'_> {
         whole: bool,
         kind: Kind,
     ) -> Result<Expr, String> {
-        let whole_arg = |i: usize| whole || is_whole_column(upper, args.len(), i);
+        let whole_arg = |i: usize| whole || is_whole_argument(upper, args, i);
         let mut written = Vec::with_capacity(args.len());
         let [value, array, ..] = args else {
             return Err(format!("{upper} needs a value and an array"));
@@ -1174,11 +1174,10 @@ mod tests {
             // formula makes too
             ("=IF(name = \"x\", 1, 2)", "=IF(D2 = \"x\", 1, 2)"),
             ("=IF(LEFT(name, 4), 1, 2)", "=IF(LEFT(D2, 4), 1, 2)"),
-            // AND's one argument is the whole column (F-ROW-FORMULA-RANGE-ARGUMENTS)
-            (
-                "=IF(AND(name & \"\"), 1, 2)",
-                "=IF(AND($D$2:$D$5 & \"\"), 1, 2)",
-            ),
+            // An expression in AND is the row's (the maintainer's ruling of
+            // 2026-12-17); a bare name is the whole column
+            ("=IF(AND(name & \"\"), 1, 2)", "=IF(AND(D2 & \"\"), 1, 2)"),
+            ("=IF(AND(v), 1, 0)", "=IF(AND($C$2:$C$5), 1, 0)"),
             (
                 "=IF(LEFT(d, 4), 1, 2)",
                 "=IF(LEFT(TEXT(YEAR(A2) * 10000 + MONTH(A2) * 100 + DAY(A2), \"0000-00-00\"), 4), 1, 2)",

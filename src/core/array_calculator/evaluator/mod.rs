@@ -302,9 +302,7 @@ fn evaluate_call(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
     ctx.whole_args.borrow_mut().extend(
         args.iter()
             .enumerate()
-            .filter(|(position, _)| {
-                super::whole_column::is_whole_column(&upper, args.len(), *position)
-            })
+            .filter(|(position, _)| super::whole_column::is_whole_argument(&upper, args, *position))
             .map(|(_, arg)| std::ptr::from_ref(arg) as usize),
     );
     let result = evaluate_function(name, args, ctx);

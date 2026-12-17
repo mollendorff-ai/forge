@@ -679,7 +679,7 @@ impl WorkbookRefs {
                     out.push_str(&self.table_range(word));
                 },
                 Token::Identifier(word) => {
-                    let whole_column = Self::in_whole_column_call(&calls);
+                    let whole_column = Self::in_whole_column_call(&calls, bare(tokens, i));
                     out.push_str(&self.reference(word, ctx, whole_column, has_range)?);
                 },
                 Token::Operator(op) => {
@@ -829,13 +829,27 @@ impl WorkbookRefs {
     }
 
     /// Whether a name here is a range argument (ADR-058), or inside one.
-    fn in_whole_column_call(calls: &[Call]) -> bool {
-        calls.iter().any(|(name, arg, count)| {
+    /// `bare`: the name is the whole of the innermost call's argument, which
+    /// `AND`, `OR`, `XOR` and `CONCAT` need (an expression there is the
+    /// row's value).
+    fn in_whole_column_call(calls: &[Call], bare: bool) -> bool {
+        use crate::core::array_calculator::whole_column::{is_whole_column, needs_a_name};
+        let innermost = calls.len().saturating_sub(1);
+        calls.iter().enumerate().any(|(depth, (name, arg, count))| {
             name.as_deref().is_some_and(|n| {
-                crate::core::array_calculator::whole_column::is_whole_column(n, *count, *arg)
+                is_whole_column(n, *count, *arg)
+                    && (!needs_a_name(n) || (bare && depth == innermost))
             })
         })
     }
+}
+
+/// Whether the name at `i` is the whole of an argument: right after a `(` or
+/// a comma, and before a `)` or a comma.
+fn bare(tokens: &[Token], i: usize) -> bool {
+    i.checked_sub(1)
+        .is_some_and(|p| matches!(tokens[p], Token::OpenParen | Token::Comma))
+        && matches!(tokens.get(i + 1), Some(Token::CloseParen | Token::Comma))
 }
 
 /// Forge's own functions that are written to Excel as an expression.
