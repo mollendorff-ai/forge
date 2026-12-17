@@ -625,6 +625,26 @@ mod tests {
         (options(&[("open", &open), ("closed", &closed)]), w, q)
     }
 
+    /// One option best in every draw: knowing any input changes nothing, so
+    /// each is worth 0 exactly, with no bound, and equals go by name
+    #[test]
+    fn inputs_worth_0_exactly_are_in_name_order() {
+        let list = options(&[("a", &[2.0, 3.0, 2.0, 3.0]), ("b", &[1.0, 1.0, 1.0, 1.0])]);
+        let d = decide(
+            "x",
+            false,
+            &list,
+            &[("v", &[1.0, 2.0, 3.0, 4.0]), ("u", &[4.0, 3.0, 2.0, 1.0])],
+        )
+        .unwrap();
+        let names: Vec<(&str, Option<f64>)> = d
+            .inputs
+            .iter()
+            .map(|i| (i.input.as_str(), i.under()))
+            .collect();
+        assert_eq!(names, [("u", None), ("v", None)]);
+    }
+
     /// The weather takes two values, so its draws are grouped by value: in a
     /// bad summer both halves choose closed, which gains 3,000 on open, and
     /// in a good one open, which gains nothing. Its estimate is EVPI's
