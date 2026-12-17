@@ -138,7 +138,7 @@ impl Dates<'_> {
         let has_values = !upper.starts_with("COUNT");
         for (i, arg) in args.iter().enumerate() {
             // Ranges are at first, first + 2, ...; a criterion follows each
-            let is_criterion = i > first && (i - first) % 2 == 1;
+            let is_criterion = i.checked_sub(first).is_some_and(|k| k % 2 == 1);
             let read = if is_criterion {
                 let range = self.kind(&args[i - 1]);
                 if range == Kind::Mixed
