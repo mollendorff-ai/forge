@@ -17,10 +17,11 @@ fn about(x: f64) -> String {
     let digits = 2.0 - x.abs().log10().floor();
     let step = 10_f64.powf(-digits);
     let rounded = (x / step).round() * step;
-    // Below 1 the report's numbers keep 6 decimals at most, and a bound of
-    // 3e-7 would read as 0: write as many as the three digits need
+    // The report's numbers keep 6 decimals at most, and a bound of 3e-7
+    // would read as 0: below 1,000 write as many as the three digits need;
+    // from 1,000 the report's form, which separates the thousands
     let shown = num_traits::cast::<f64, usize>(digits)
-        .filter(|_| rounded.abs() < 1.0)
+        .filter(|_| rounded.abs() < 1000.0)
         .map_or_else(
             || display_number(rounded),
             |places| format!("{rounded:.places$}"),
