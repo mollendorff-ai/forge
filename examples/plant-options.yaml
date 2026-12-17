@@ -1,0 +1,55 @@
+# A plant built in stages, and the right to change its fuel
+# ==========================================================
+# Run in the examples folder: forge real-options plant-options.yaml
+#
+# A power plant whose cash flows are worth 40M today, as built and run on
+# coal. Built at once it costs 38M: an NPV of 2M, and a yes or no today.
+# Two kinds of flexibility are worth more than that:
+#
+#   1. STAGES: a 3M pilot, run by the end of year 1, opens the right to build
+#      the plant for 35M by the end of year 4. If the pilot or the market
+#      disappoints, only the pilot is lost.
+#   2. A SWITCH of fuel: the same plant run on gas is worth 38M today, moves
+#      with the coal plant's value only in part (correlation 0.5), and costs
+#      2M to convert. Converting back to coal costs 1.5M, so the plant can
+#      follow whichever fuel pays, a third option compares it with a
+#      conversion made once and for all.
+#
+# Every figure forge real-options prints for this file is checked by a tree
+# written outside Forge, in src/cli/commands/examples/ (its plant test).
+
+_forge_version: "5.1.0"
+
+real_options:
+  name: "Coal plant: stages and a switch of fuel"
+  method: binomial      # each stage and each switch can be made at any step
+
+  underlying:
+    current_value: 40000000   # PV of the plant's cash flows on coal
+    volatility: 0.35          # Annual std dev of that value
+    risk_free_rate: 0.04
+    time_horizon: 4           # Years the decisions stay open
+    dividend_yield: 0.03      # Cash the plant pays out each year, as a share of its value
+
+  binomial_steps: 200
+
+  # Build it all now: 40M - 38M
+  traditional_npv: 2000000
+
+  options:
+    - type: compound
+      name: "Pilot by year 1, then the plant by year 4"
+      stages:
+        - {cost: 3000000, at: 1}    # the pilot
+        - {cost: 35000000, at: 4}   # the plant
+
+    - type: switch
+      name: "Convert to gas, and back if coal pays again"
+      switch_to: {current_value: 38000000, volatility: 0.40, correlation: 0.5, dividend_yield: 0.035}
+      exercise_cost: 2000000        # coal to gas
+      switch_back_cost: 1500000     # gas to coal
+
+    - type: switch
+      name: "Convert to gas once and for all"
+      switch_to: {current_value: 38000000, volatility: 0.40, correlation: 0.5, dividend_yield: 0.035}
+      exercise_cost: 2000000

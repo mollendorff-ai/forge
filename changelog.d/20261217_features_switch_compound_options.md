@@ -13,3 +13,5 @@
   formula and a single free switch at the horizon by Margrabe's. Since
   10.0.0-rc.44 both kinds were refused; the old single-cost forms still
   are, with a message that says what to write.
+  `examples/plant-options.yaml` values a coal plant built in two stages and
+  its conversion to gas, once or back and forth.

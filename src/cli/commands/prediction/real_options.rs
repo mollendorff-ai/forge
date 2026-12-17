@@ -934,4 +934,62 @@ mod tests {
         let json = serde_json::to_value(&result).unwrap();
         assert_eq!(json["method"], "binomial");
     }
+
+    /// examples/plant-options.yaml: a staged plant and a switch of fuel,
+    /// each figure from trees written outside Forge in Python (numpy), from
+    /// ADR-096's rules (200 steps over each tree's last date):
+    /// ```python
+    /// # compound: CRR, u = exp(.35 sqrt(dt)), p = (exp((r - q) dt) - d) / (u - d);
+    /// # backwards, last stage first: v = max(wait, next stage's v - cost)
+    /// # while the step is at or before the stage's date, else 0
+    /// compound([(3e6, 1), (35e6, 4)])            # 9609327.966619287
+    /// # switch: Rubinstein's four branches of 1/4; log drift (r - q) dt less
+    /// # log cosh of each move; each mode pays (1 - exp(-q dt)) of its value
+    /// # a step; here = max(c1, c2 - 2M), there = max(c2, c1 - back)
+    /// switch(38e6, .40, .5, .035, 2e6, 1.5e6)    # 8715034.099909738
+    /// switch(38e6, .40, .5, .035, 2e6, None)     # 8556345.158005916
+    /// ```
+    /// `QuantLib` 1.44 agrees: the once-and-for-all switch, an American
+    /// spread call max(gas - coal - 2M, 0) by `Fd2dBlackScholesVanillaEngine`
+    /// (400 by 400 by 400), is 8,558,718.77; the stages each started exactly
+    /// at their dates (Geske, `AnalyticCompoundOptionEngine`) are worth
+    /// 9,258,425.09, below the tree's, where the pilot and the plant may
+    /// start early.
+    #[test]
+    fn the_plant_example_is_pythons_trees_to_the_cent() {
+        let result =
+            super::real_options_core(std::path::Path::new("examples/plant-options.yaml")).unwrap();
+        let cent = |name: &str, project: f64, added: f64| {
+            let option = &result.options[name];
+            let (p, a) = (option.project_value.unwrap(), option.value_added.unwrap());
+            assert!((p - project).abs() < 0.01, "{name}: {p}");
+            assert!((a - added).abs() < 0.01, "{name}: {a}");
+        };
+        // The compound is the project bought in stages: it adds its value
+        // less the traditional NPV of 2M
+        cent(
+            "Pilot by year 1, then the plant by year 4",
+            9_609_327.97,
+            7_609_327.97,
+        );
+        // A switch is held on top of the project: 2M plus its value
+        cent(
+            "Convert to gas, and back if coal pays again",
+            10_715_034.10,
+            8_715_034.10,
+        );
+        cent(
+            "Convert to gas once and for all",
+            10_556_345.16,
+            8_556_345.16,
+        );
+        let once = result.options["Convert to gas once and for all"]
+            .value_added
+            .unwrap();
+        assert!((once - 8_558_718.77).abs() / 8_558_718.77 < 1e-3, "{once}");
+        assert_eq!(
+            result.best_option.as_deref(),
+            Some("Convert to gas, and back if coal pays again")
+        );
+    }
 }
