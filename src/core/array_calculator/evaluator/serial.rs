@@ -199,7 +199,10 @@ mod tests {
     /// fresh agent on Sonnet 5.5 from Excel's date system and pages alone
     /// (2026-12-16): day 1 is 1900-01-01, day 0 1900-01-00, nothing before
     /// it (#NUM!), a 29 February 1900 at 60, 9999-12-31 at 2958465, and a
-    /// fraction cut to its day. Each source is the agent's
+    /// fraction cut to its day. Each source is the agent's. Three were
+    /// Excel's weekday by its serial; the maintainer ruled the real
+    /// calendar on 2026-12-17, so they hold Forge's figure and say what the
+    /// agent wrote (see `weekdays_before_march_1900_follow_the_real_calendar`)
     #[test]
     fn blind_cases_of_serials_below_zero_and_at_the_ends() {
         use crate::core::array_calculator::evaluator::tests::eval;
@@ -216,7 +219,7 @@ mod tests {
             ("YEAR(0)", Ok(1900.0), "day 0 is 1900-01-00"),
             ("MONTH(0)", Ok(1.0), "day 0 is January 1900"),
             ("DAY(0)", Ok(0.0), "day 0 is 1900-01-00"),
-            ("WEEKDAY(0)", Ok(7.0), "day 1 (1900-01-01) is Sunday = 1, so day 0 is Saturday = 7 (WEEKDAY(0) is documented as 7)"),
+            ("WEEKDAY(0)", Ok(1.0), "RULED by the maintainer 2026-12-17 (E-WEEKDAY-BEFORE-MARCH-1900): the real calendar, not Excel's; the agent wrote7: day 1 (1900-01-01) is Sunday = 1, so day 0 is Saturday = 7 (WEEKDAY(0) is documented as 7)"),
             ("YEAR(0.99999)", Ok(1900.0), "fraction cut to whole day 0"),
             ("DAY(0.99999)", Ok(0.0), "fraction cut to whole day 0"),
             ("DAY(1.9)", Ok(1.0), "fraction cut: 1.9 is day 1"),
@@ -232,8 +235,8 @@ mod tests {
             ("DAY(60)", Ok(29.0), "Excel's phantom 1900-02-29"),
             ("MONTH(61)", Ok(3.0), "serial 61 is 1900-03-01"),
             ("DAY(61)", Ok(1.0), "serial 61 is 1900-03-01"),
-            ("WEEKDAY(60)", Ok(4.0), "(60 - 1) mod 7 = 3 days after Sunday = Wednesday = 4 (Excel's own weekday for serial 60 is Wednesday)"),
-            ("EDATE(60, 0)", Ok(60.0), "UNSURE: phantom date, I believe it comes back as 60"),
+            ("WEEKDAY(60)", Err("#NUM!"), "RULED by the maintainer 2026-12-17 (E-WEEKDAY-BEFORE-MARCH-1900): the real calendar, not Excel's; the agent wrote4: (60 - 1) mod 7 = 3 days after Sunday = Wednesday = 4 (Excel's own weekday for serial 60 is Wednesday)"),
+            ("EDATE(60, 0)", Err("#NUM!"), "RULED by the maintainer 2026-12-17 (E-WEEKDAY-BEFORE-MARCH-1900): the real calendar, not Excel's; the agent wrote60: UNSURE: phantom date, I believe it comes back as 60"),
             ("YEAR(2958465)", Ok(9999.0), "largest serial is 9999-12-31"),
             ("MONTH(2958465)", Ok(12.0), "same"),
             ("DAY(2958465)", Ok(31.0), "same"),
@@ -259,5 +262,23 @@ mod tests {
             })
             .collect();
         assert!(failed.is_empty(), "{}", failed.join("\n"));
+    }
+
+    /// E-WEEKDAY-BEFORE-MARCH-1900, ruled by the maintainer on 2026-12-17:
+    /// before 1900-03-01 Forge answers by the real calendar, as `LibreOffice`
+    /// and Google Sheets do, not by Excel's 29 February 1900 that never was
+    /// (correctness first, Excel second). A documented difference from
+    /// Excel, which takes 1900-01-01 for a Sunday and gives WEEKDAY(0) 7,
+    /// WEEKDAY(60) 4 and EDATE(60, 0) 60. Day 0 is 1899-12-31, a Sunday in
+    /// the calendar (1900-01-01 was a Monday, ISO 8601), so WEEKDAY 1; day
+    /// 60 names no day of the calendar, so #NUM!
+    #[test]
+    fn weekdays_before_march_1900_follow_the_real_calendar() {
+        use crate::core::array_calculator::evaluator::tests::{fails_with, is_exactly};
+        is_exactly("WEEKDAY(0)", 1.0);
+        is_exactly("WEEKDAY(1)", 2.0);
+        is_exactly("WEEKDAY(0, 2)", 7.0);
+        fails_with("WEEKDAY(60)", "#NUM!");
+        fails_with("EDATE(60, 0)", "#NUM!");
     }
 }
