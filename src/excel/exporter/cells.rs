@@ -875,7 +875,7 @@ r:
         }
         assert_eq!(
             ExcelExporter::mixed_columns(&table).collect::<Vec<_>>(),
-            ["coded"]
+            ["coded", "dated", "both"]
         );
         assert_eq!(
             ExcelExporter::undated_mixed_columns(&table).collect::<Vec<_>>(),

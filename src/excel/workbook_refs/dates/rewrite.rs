@@ -984,6 +984,26 @@ mod tests {
             export("=LET(u, v, SUM(u))").as_deref(),
             Ok("=LET(_xlpm.u_, B2, SUM(_xlpm.u_))")
         );
+        // A `LET` name other than u leaves the column u what it was
+        assert_eq!(
+            export("=LET(w, v, SUM(u))").as_deref(),
+            Ok("=LET(_xlpm.w, B2, SUM($A$2:$A$5))")
+        );
+    }
+
+    /// A date column read as text inside a function that reads numbers, which
+    /// is itself inside an aggregate's range, is the whole column and is
+    /// refused; written for one row, it is that row's date (E-RANGE-NUMERIC-TEXT)
+    #[test]
+    fn a_date_read_as_text_in_a_number_function_inside_an_aggregate_is_refused() {
+        assert_eq!(
+            export("=ROUND(LEN(d), 0)", Holds::Other).map(|f| f.starts_with("=ROUND(LEN(TEXT(")),
+            Ok(true)
+        );
+        assert_eq!(
+            refused("=SUM(ROUND(LEN(d), 0))", Holds::Other),
+            "the dates of d are read as text, a whole column at once"
+        );
     }
 
     #[test]
