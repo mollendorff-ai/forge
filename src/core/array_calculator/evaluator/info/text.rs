@@ -443,22 +443,13 @@ mod tests {
     /// TRUE and FALSE are read as 1 and 0. Each source is the agent's
     #[test]
     fn blind_cases_of_text_and_dates() {
-        use crate::core::array_calculator::evaluator::tests::eval;
-        use crate::core::array_calculator::evaluator::{EvalContext, Value};
-        let failed: Vec<String> = BLIND_TEXT_AND_DATES
-            .iter()
-            .filter_map(|(formula, expected, source)| {
-                let got = eval(formula, &EvalContext::new());
-                let number = match &got {
-                    Ok(Value::Boolean(b)) => Some(f64::from(u8::from(*b))),
-                    Ok(Value::Text(t)) => crate::core::array_calculator::evaluator::date_serial(t),
-                    Ok(other) => other.as_number(),
-                    Err(_) => None,
-                };
-                (!number.is_some_and(|n| (n - expected).abs() < 1e-9))
-                    .then(|| format!("{formula}: {got:?}, expected {expected} ({source})"))
-            })
-            .collect();
-        assert!(failed.is_empty(), "{}", failed.join("\n"));
+        // An IS function's answer is a logical value, TRUE read as 1
+        for (formula, expected, source) in BLIND_TEXT_AND_DATES {
+            if formula.starts_with("IS") {
+                assert_eq!(h::truth(formula), expected > 0.5, "{formula} ({source})");
+            } else {
+                h::is_exactly(formula, expected);
+            }
+        }
     }
 }

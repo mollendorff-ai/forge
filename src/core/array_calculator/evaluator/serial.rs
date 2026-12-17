@@ -205,7 +205,7 @@ mod tests {
     /// agent wrote (see `weekdays_before_march_1900_follow_the_real_calendar`)
     #[test]
     fn blind_cases_of_serials_below_zero_and_at_the_ends() {
-        use crate::core::array_calculator::evaluator::tests::eval;
+        use crate::core::array_calculator::evaluator::tests::{eval, fails_with};
         use crate::core::array_calculator::evaluator::{EvalContext, Value};
         let cases: [(&str, Result<f64, &str>, &str); 36] = [
             ("YEAR(-0.5)", Err("#NUM!"), "Excel date system: serials below 0 give #NUM! in date functions (the reported case)"),
@@ -245,23 +245,22 @@ mod tests {
             ("YEAR(2958466)", Err("#NUM!"), "one past the largest serial"),
             ("YEAR(N(\"2024-01-15\"))", Ok(1900.0), "N gives 0, and YEAR(0) is 1900"),
         ];
-        let failed: Vec<String> = cases
-            .iter()
-            .filter_map(|(formula, expected, source)| {
-                let got = eval(formula, &EvalContext::new());
-                let serial = |v: &Value| match v {
-                    Value::Text(t) => date_serial(t),
-                    other => other.as_number(),
-                };
-                let right = match (expected, &got) {
-                    (Ok(n), Ok(v)) => serial(v).is_some_and(|x| (x - n).abs() < 1e-9),
-                    (Err(code), Err(e)) => e.message.contains(code),
-                    _ => false,
-                };
-                (!right).then(|| format!("{formula}: {got:?}, expected {expected:?} ({source})"))
-            })
-            .collect();
-        assert!(failed.is_empty(), "{}", failed.join("\n"));
+        for (formula, expected, source) in cases {
+            match expected {
+                // a date from 1900-03-01 on is its text: its serial is read
+                Ok(serial) => {
+                    let got = match eval(formula, &EvalContext::new()) {
+                        Ok(Value::Text(text)) => date_serial(&text),
+                        other => other.ok().and_then(|value| value.as_number()),
+                    };
+                    assert!(
+                        got.is_some_and(|got| (got - serial).abs() < 1e-9),
+                        "{formula}: {got:?}, expected {serial} ({source})"
+                    );
+                },
+                Err(code) => fails_with(formula, code),
+            }
+        }
     }
 
     /// E-WEEKDAY-BEFORE-MARCH-1900, ruled by the maintainer on 2026-12-17:
