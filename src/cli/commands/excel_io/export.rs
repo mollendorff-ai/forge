@@ -46,21 +46,9 @@ fn load_for_export(input: &Path) -> ForgeResult<(crate::types::ParsedModel, Opti
                     let _ = calculated.override_scalar(name, Some(*value), formula.clone());
                 }
                 // An uncertain column keeps its formula beside its plan values,
-                // so the workbook writes the values with the formula in a note
-                for (table_name, t) in &mut calculated.tables {
-                    let source = &model.tables[table_name];
-                    for (column, formula) in &source.row_formulas {
-                        if crate::monte_carlo::is_distribution(formula) {
-                            t.row_formulas.insert(column.clone(), formula.clone());
-                            t.formula_metadata.extend(
-                                source
-                                    .formula_metadata
-                                    .get(column)
-                                    .map(|meta| (column.clone(), meta.clone())),
-                            );
-                        }
-                    }
-                }
+                // so the workbook writes the values with the formula in a note,
+                // in the main model and in the files it includes
+                crate::excel::keep_uncertain_columns(&mut calculated, &model);
                 (calculated, ragged)
             },
             Err(error) => (

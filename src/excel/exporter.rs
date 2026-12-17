@@ -2,6 +2,7 @@
 
 mod cells;
 mod includes;
+pub use includes::keep_uncertain_columns;
 mod layout;
 mod limits;
 mod scalars;
