@@ -510,6 +510,13 @@ backlog:
     acceptance: "Gnumeric spec cases, judged by LibreOffice: =LET(x, \"2024-01-15\", N(x)) 0, =N(INDEX({\"2024-01-15\",\"x\"}, 1)) 0 and =N(CHOOSE(1, \"2024-01-15\")) 0 (the maintainer's Excel, 2026-12-16, and Excel's N page), each written live"
     model: "Sonnet 5.5, medium: the exporter's copy of one rule"
 
+  - id: E-QUANTLIB-SWITCH-COMPOUND-SPECS
+    title: "The Validation workflow checks forge real-options' switch and compound against QuantLib"
+    why: "Filed 2026-12-17 by the features lane (F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS, ADR-096), whose acceptance asks for QuantLib specs in the Validation workflow; validation/ is this lane's. The figures are held today in the code's own tests (src/real_options/compound.rs, switch.rs, config.rs, engine.rs), taken from QuantLib 1.44 and mpmath by hand. validation/sweep/realopt.py (the audit lane's) judges the four older kinds against QuantLib but is run by hand, and no job installs QuantLib"
+    how: "A spec runner or script (pip install QuantLib) that runs forge real-options on drawn inputs and compares: a two-stage compound under black_scholes with Geske's formula (QuantLib's AnalyticCompoundOptionEngine is good to about 1E-7 of the project, its bivariate normal being Drezner's of 1978: use a tolerance of that size, or scipy's or mpmath's bivariate normal); a compound on the tree with no dividend yield with the same, within the tree's error; a switch made once on the tree with QuantLib's BasketOption of a SpreadBasketPayoff (call, struck at the cost to switch) under Fd2dBlackScholesVanillaEngine, American; a free switch under black_scholes with AnalyticEuropeanMargrabeEngine. Use Actual365Fixed and 365 days a year, and whole or 365-day dates: 0.5 years rounds to 183 days. A job in validation.yml runs it (the release lane's file, if that lane must add the job)"
+    acceptance: "The job runs the cases and passes; a wrong figure fails it"
+    model: "Sonnet 5.5, medium"
+
 done:
   - id: E-OFFSET-OF-A-BOUND-ROW
     title: "OFFSET, ROWS and COLUMNS of a LET name bound to a row read it as a row"
