@@ -384,7 +384,14 @@ impl Dates<'_> {
         [">=", "<=", ">", "<"]
             .iter()
             .find_map(|op| text.strip_prefix(op))
-            .is_some_and(|rest| rest.trim().parse::<f64>().is_ok())
+            .is_some_and(|rest| {
+                let rest = rest.trim();
+                // `parse` also takes "inf" and "nan", which Excel compares as text
+                rest.bytes()
+                    .next()
+                    .is_some_and(|b| b.is_ascii_digit() || b == b'-' || b == b'.')
+                    && rest.parse::<f64>().is_ok()
+            })
     }
 
     /// Whether `expr` is plain text, ASCII letters, digits and spaces,
@@ -1179,6 +1186,33 @@ mod tests {
         ] {
             assert_eq!(refused(formula, Holds::Other), range, "{formula}");
         }
+    }
+
+    /// Excel compares text such as "inf" or "nan" as text, not as a number
+    /// (a hand reading of the COUNTIF page: only a number is compared as one)
+    #[test]
+    fn a_criterion_is_numeric_only_for_a_number_written_as_one() {
+        use super::Dates;
+        use crate::core::array_calculator::parser::Expr;
+        let text = |t: &str| Expr::Text(t.to_string());
+        for (criterion, numeric) in [
+            (">3", true),
+            (">=1.5", true),
+            ("<=-2", true),
+            ("< .5", true),
+            (">inf", false),
+            (">nan", false),
+            ("<infinity", false),
+            (">x", false),
+            ("3", false),
+        ] {
+            assert_eq!(
+                Dates::compared_with_a_number(&text(criterion)),
+                numeric,
+                "{criterion}"
+            );
+        }
+        assert!(!Dates::compared_with_a_number(&Expr::Number(3.0)));
     }
 
     #[test]
