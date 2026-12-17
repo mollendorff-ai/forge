@@ -90,6 +90,19 @@ pub struct InputValue {
     pub groups: usize,
 }
 
+impl InputValue {
+    /// The most the input may be worth when the runs cannot tell its value
+    /// from 0 (F-VALUE-OF-INFORMATION-UNSURE-ZERO, ADR-083's addendum of
+    /// 2026-12-17): its estimate, or 0 below 0, plus three standard errors.
+    /// `None` when the value is reported, and when no draw gains anything
+    /// over another (a standard error of 0), where 0 is the value exactly
+    #[must_use]
+    pub fn under(&self) -> Option<f64> {
+        (self.value == 0.0 && self.standard_error > 0.0)
+            .then(|| STANDARD_ERRORS.mul_add(self.standard_error, self.estimate.max(0.0)))
+    }
+}
+
 /// A decision made on a simulation's draws
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DecisionFigures {
@@ -109,7 +122,8 @@ pub struct DecisionFigures {
     pub evpi_standard_error: f64,
     /// The number of draws
     pub runs: usize,
-    /// Each uncertain input's value, largest first (by name between equals)
+    /// Each uncertain input's value, largest first; among those reported as
+    /// 0, the largest [`InputValue::under`] first; by name between equals
     pub inputs: Vec<InputValue>,
     /// The uncertain inputs worth 0 without an estimate: the objective reads
     /// none of them, and no correlation joins one to an input it reads
@@ -150,6 +164,7 @@ impl DecisionFigures {
                 "values": self.inputs.iter().map(|i| json!({
                     "input": i.input,
                     "value": i.value,
+                    "under": i.under(),
                     "estimate": i.estimate,
                     "standard_error": i.standard_error,
                     "grouped_by": if i.by_value { "value" } else { "rank" },
@@ -383,9 +398,16 @@ pub fn decide(
         .iter()
         .map(|(name, draws)| value_of(name, draws, count, &better, best))
         .collect();
+    // The values reported, largest first; then those the runs cannot tell
+    // from 0, by the most each may be worth; then those worth 0
     values.sort_by(|a, b| {
         b.value
             .total_cmp(&a.value)
+            .then_with(|| {
+                b.under()
+                    .unwrap_or(0.0)
+                    .total_cmp(&a.under().unwrap_or(0.0))
+            })
             .then_with(|| a.input.cmp(&b.input))
     });
     Ok(DecisionFigures {

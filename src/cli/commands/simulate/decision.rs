@@ -224,6 +224,149 @@ pub(super) mod tests {
         assert_eq!((d.not_read.len(), d.not_checked.len()), (0, 0));
     }
 
+    /// F-VALUE-OF-INFORMATION-UNSURE-ZERO: at 5,000 runs an input worth
+    /// little is not told from 0, and its line says so rather than 0. Going
+    /// earns 0.02 + x + 0.05 y, x and y standard normals, against 0 for
+    /// stopping. Knowing y first, one goes when 0.02 + 0.05 y > 0, so y is
+    /// worth E[max(0.02 + 0.05 Z, 0)] less 0.02, which is 0.02 Phi(0.4) +
+    /// 0.05 phi(0.4) less 0.02 = 0.02 * 0.655422 + 0.05 * 0.368270 less
+    /// 0.02 = 0.0115219, by hand (scipy.stats.norm gives the same). z is
+    /// read by nothing: 0.
+    #[test]
+    fn an_input_the_runs_cannot_tell_from_0_is_not_printed_as_0() {
+        let text = "_forge_version: \"5.7.0\"\nplan:\n  go: 1\n  x:\n    value: 0\n    \
+                    formula: \"=MC.Normal(0, 1)\"\n  y:\n    value: 0\n    formula: \
+                    \"=MC.Normal(0, 1)\"\n  z:\n    value: 0\n    formula: \"=MC.Normal(0, \
+                    1)\"\nresult:\n  profit: {formula: \"=plan.go * (0.02 + plan.x + 0.05 * \
+                    plan.y)\"}\nmonte_carlo:\n  iterations: 5000\n  seed: 5\n  sampling: \
+                    latin_hypercube\n  outputs:\n    - variable: result.profit\ndecision:\n  \
+                    maximize: result.profit\n  options:\n    go: {}\n    stop: {scalars: \
+                    {plan.go: 0}}\n";
+        let d = figures(text);
+        let y = d.inputs.iter().find(|i| i.input == "plan.y").unwrap();
+        assert_eq!(y.value.to_bits(), 0.0_f64.to_bits(), "{y:?}");
+        let under = y.under().unwrap();
+        assert!(under > 0.011_521_9, "{y:?}");
+        let lines = super::super::decision_print::decision_lines(&d);
+        let line = lines.iter().find(|l| l.contains("plan.y")).unwrap();
+        assert!(
+            line.contains("under about ") && line.ends_with("which 5,000 runs cannot tell from 0"),
+            "{line}"
+        );
+        assert!(
+            lines.contains(&"Not read by result.profit, worth 0: plan.z".to_string()),
+            "{lines:?}"
+        );
+    }
+
+    /// The blind cases' models (ADR-090), written by a fresh agent from
+    /// ADR-083's addendum alone: going earns `profit` against 0 for
+    /// stopping, at 5,000 runs, with `inputs` the extra lines of plan
+    fn blind(inputs: &str, profit: &str, seed: u64, goal: &str) -> DecisionFigures {
+        figures(&format!(
+            "_forge_version: \"5.7.0\"\nplan:\n  go: 1\n  x: {{value: 0, formula: \"=MC.Normal(0, \
+             1)\"}}\n{inputs}result:\n  profit: {{formula: \"={profit}\"}}\nmonte_carlo:\n  \
+             iterations: 5000\n  seed: {seed}\n  sampling: latin_hypercube\n  outputs:\n    - \
+             variable: result.profit\ndecision:\n  {goal}: result.profit\n  options:\n    go: \
+             {{}}\n    stop: {{scalars: {{plan.go: 0}}}}\n"
+        ))
+    }
+
+    fn input<'a>(
+        d: &'a DecisionFigures,
+        name: &str,
+    ) -> &'a crate::monte_carlo::decision::InputValue {
+        d.inputs.iter().find(|i| i.input == name).unwrap()
+    }
+
+    /// A value is told within 4 standard errors of the truth, or bounded
+    /// at or above it
+    fn covers(i: &crate::monte_carlo::decision::InputValue, truth: f64) -> bool {
+        i.under().map_or_else(
+            || (i.value - truth).abs() <= 4.0 * i.standard_error,
+            |b| b >= truth,
+        )
+    }
+
+    /// Model A: 0.02 + x. EVPPI(x) = 0.02 Phi(0.02) + phi(0.02) - 0.02 =
+    /// 0.389022 (scipy). Never printed as 0; told or bounded in 48 seeds of 50
+    #[test]
+    fn blind_model_a_one_input() {
+        let mut held = 0;
+        for seed in 1..=50 {
+            let d = blind("", "plan.go * (0.02 + plan.x)", seed, "maximize");
+            assert_eq!(d.best, "go");
+            let x = input(&d, "plan.x");
+            assert!(x.value > 0.0 || x.under().is_some(), "{x:?}");
+            held += usize::from(covers(x, 0.389_022));
+        }
+        assert!(held >= 48, "{held}");
+    }
+
+    /// Model B: 10 + u, u uniform on 0 to 1, never below stopping's 0, so
+    /// u's value is exactly 0: never printed as a positive value told
+    /// apart; the same when minimizing the cost
+    #[test]
+    fn blind_model_b_an_input_that_never_changes_the_choice() {
+        let u = "  u: {value: 0.5, formula: \"=MC.Uniform(0, 1)\"}\n";
+        for (profit, goal) in [
+            ("plan.go * (10 + plan.u)", "maximize"),
+            ("-plan.go * (10 + plan.u)", "minimize"),
+        ] {
+            let d = blind(u, profit, 5, goal);
+            let u = input(&d, "plan.u");
+            assert_eq!(u.value.to_bits(), 0.0_f64.to_bits(), "{u:?}");
+        }
+        let max = blind(u, "plan.go * (10 + plan.u)", 5, "maximize");
+        let min = blind(u, "-plan.go * (10 + plan.u)", 5, "minimize");
+        assert_eq!(input(&max, "plan.u").under(), input(&min, "plan.u").under());
+    }
+
+    /// Model C: z read by nothing is listed as not read; read as 0 * z it
+    /// is valued, and is 0 or bounded, never a positive value
+    #[test]
+    fn blind_model_c_an_input_read_and_one_not() {
+        let z = "  z: {value: 0, formula: \"=MC.Normal(0, 1)\"}\n";
+        let d = blind(z, "plan.go * (0.02 + plan.x)", 5, "maximize");
+        assert_eq!(d.not_read, ["plan.z"]);
+        assert!(d.inputs.iter().all(|i| i.input != "plan.z"));
+        assert!(covers(input(&d, "plan.x"), 0.389_022));
+        let read = blind(z, "plan.go * (0.02 + plan.x + 0 * plan.z)", 5, "maximize");
+        assert!(read.not_read.is_empty(), "{:?}", read.not_read);
+        assert_eq!(input(&read, "plan.z").value.to_bits(), 0.0_f64.to_bits());
+    }
+
+    /// Model D: 0.02 + x + 0.1 w. EVPPI(x) 0.389022, and EVPPI(w) is 0.1
+    /// times (phi(0.2) plus 0.2 Phi(0.2)) less 0.02 = 0.030689 (scipy). x
+    /// first; w told or bounded at or above its value in 48 seeds of 50
+    #[test]
+    fn blind_model_d_a_large_and_a_small_input() {
+        let w = "  w: {value: 0, formula: \"=MC.Normal(0, 1)\"}\n";
+        let mut held = 0;
+        for seed in 1..=50 {
+            let d = blind(
+                w,
+                "plan.go * (0.02 + plan.x + 0.1 * plan.w)",
+                seed,
+                "maximize",
+            );
+            assert_eq!(d.inputs[0].input, "plan.x", "{seed}");
+            assert!(covers(input(&d, "plan.x"), 0.389_022), "{seed}");
+            held += usize::from(covers(input(&d, "plan.w"), 0.030_689));
+        }
+        assert!(held >= 48, "{held}");
+    }
+
+    /// Model E: 0.5 + x + 0.1 w. EVPPI(x) = 0.197797, EVPPI(w) = 5.3e-9
+    /// (scipy): w is 0 or bounded, never a value told apart
+    #[test]
+    fn blind_model_e_a_tiny_value() {
+        let w = "  w: {value: 0, formula: \"=MC.Normal(0, 1)\"}\n";
+        let d = blind(w, "plan.go * (0.5 + plan.x + 0.1 * plan.w)", 5, "maximize");
+        assert!(covers(input(&d, "plan.x"), 0.197_797));
+        assert_eq!(input(&d, "plan.w").value.to_bits(), 0.0_f64.to_bits());
+    }
+
     /// Four inputs and a column. Demand decides whether to go; a survey the
     /// profit does not read is correlated 0.8 with demand, so knowing it
     /// tells about demand and is worth something, less than demand; the

@@ -88,6 +88,12 @@ backlog:
     why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN, ADR-095). A column of data may now be ['n/a', 100, 200] in model format 5.7.0, each cell as its kind (SUM 300, COUNT 2, COUNTA 3), null among them an empty cell, and forge import keeps a sheet column of more than one kind that way, where it made a note among numbers 0 and numbers among text text. docs/FEATURES.md's paragraph on _forge_version names 5.7.0 for decision: and an empty cell among text only, and its section on columns says a column holds one kind"
     how: "Name it in the paragraph on _forge_version and in the section on columns, with the example; and in the guide's page on forge import, if it says a column takes the kind of its first cell"
     model: "Sonnet 5.5, low: a paragraph"
+  - id: M-VOI-UNDER-PAGES
+    title: "The pages say an input's value the runs cannot tell from 0 is printed as the most it may be worth"
+    why: "Filed 2026-12-17 by the features lane (F-VALUE-OF-INFORMATION-UNSURE-ZERO, ADR-083's addendum of 2026-12-17). forge simulate printed an input's value under three standard errors as 0; it now prints 'under about 512, which 5,000 runs cannot tell from 0' (the estimate, floored at 0, plus three standard errors), and the JSON gives it as under. 0 stays for an input the objective does not read and for one whose standard error is 0 (one that never changes the choice, as the food truck's weather). docs/FEATURES.md line 623 still says 'a value under three standard errors is printed as 0'"
+    how: "FEATURES.md's paragraph follows the addendum; the guide's page on what it is worth to find out says it where it explains the weather's 0 (which stays 0) and the note on fewer than 5,000 runs; docs/MCP.md, if it lists the decision's keys, names under"
+    acceptance: "No page says an input under three standard errors is printed as 0; markdownlint passes"
+    model: "Sonnet 5.5, low: a paragraph from the addendum"
 
 done:
   - id: M-BOOTSTRAP-REAL-OPTIONS-PAGES
