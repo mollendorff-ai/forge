@@ -1075,6 +1075,12 @@ mod tests {
             &crate::core::array_calculator::evaluator::EvalContext::new(),
             "no two-dimensional values",
         );
+        // A bound row of three columns is no place of one column
+        h::fails_in(
+            "LET(x, {1,2,3}, OFFSET(x, 0, 0, 1, 1))",
+            &crate::core::array_calculator::evaluator::EvalContext::new(),
+            "neighbours Forge does not know",
+        );
         h::fails_in(
             "LET(x, {1,2,3}, OFFSET(x, 0, 0, 1, -3))",
             &crate::core::array_calculator::evaluator::EvalContext::new(),

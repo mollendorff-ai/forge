@@ -881,4 +881,22 @@ mod tests {
         h::is_exactly("XLOOKUP(5,{1,2,4,7,9},{4,1,9,2,7},0,1)", 2.0);
         h::is_exactly("XLOOKUP(1,{1},{5})", 5.0);
     }
+
+    /// Arrays of different lengths are refused for their length, whatever
+    /// their direction: a single item is no row and no column, and a row or
+    /// a column against two-dimensional arrays is a shape mismatch (a
+    /// hand count: the lengths are 1 and 2 or 3, and 2 and 3)
+    /// (E-XLOOKUP-ROW-AGAINST-COLUMN)
+    #[test]
+    fn a_single_item_is_no_row_and_no_column() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        let length = "must have same length";
+        h::fails_in("XLOOKUP(1,{1},{5;6})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1},{5,6})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1;2},{5})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1,2},{5})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1;2;3},{5;6})", &ctx, length);
+        h::fails_in("XLOOKUP(1,{1,2,3},{5,6})", &ctx, length);
+    }
 }
