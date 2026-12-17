@@ -641,6 +641,32 @@ mod tests {
         h::fails("\"   \" + 1");
     }
 
+    /// Text an operator reads as a number is read as VALUE reads it, as in
+    /// Excel, whose VALUE page takes a percentage, a currency sign and
+    /// thousands separators: `"50%"+1` is 1.5 (blind case B23 of
+    /// E-RANGE-NUMERIC-TEXT), `"$5"+1` 6, `"1,000"+1` 1001
+    #[test]
+    fn an_operator_reads_text_as_value_does() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("\"50%\" + 1", 1.5);
+        h::is_exactly("\"$5\" + 1", 6.0);
+        h::is_exactly("\"1,000\" + 1", 1001.0);
+        h::is_exactly("\"1,000\" * 2", 2000.0);
+        h::fails("\"x\" + 1");
+        // a tab or a no-break space is not a space around the number
+        h::fails("(\"5\" & CHAR(160)) + 1");
+        h::fails("(CHAR(9) & \"5\") - 1");
+        // spaces around a form only VALUE reads are no bar, any other
+        // whitespace is: 1.5 and 1001 by hand
+        h::is_exactly("\" 50% \" + 1", 1.5);
+        h::is_exactly("\" 1,000\" + 1", 1001.0);
+        h::fails("(CHAR(9) & \"50%\") + 1");
+        h::fails("(\"1,000\" & CHAR(160)) + 1");
+        h::fails("(\"$5\" & CHAR(10)) + 1");
+        // what is not an operator keeps the narrower reading
+        assert_eq!(Value::Text("50%".to_string()).as_number(), None);
+    }
+
     /// Only an array of one item is read as its item: an empty array and an
     /// array of two have no one number, so they are no value (`None`), as
     /// the doc of `argument_number` says; a mutant that read the first item

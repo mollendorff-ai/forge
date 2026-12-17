@@ -201,10 +201,6 @@ RULES = [
          lambda c: "a row constant" in c.get("label", ""),
          "XLOOKUP of a row against a column's values: 9 in Forge, #VALUE! in Excel and LibreOffice (a lookup across a row returns a column of return_array, which a column has one of). ROWS, COLUMNS and SUMPRODUCT tell a row from a column since E-ROW-AND-COLUMN-SHAPE (2026-12-13)",
          "E-XLOOKUP-ROW-AGAINST-COLUMN (engine)"),
-    Rule("range-numeric-text", ["*"],
-         lambda c: "numeric text in a cell of the range" in c.get("label", ""),
-         "Numeric text (\"5\") in a cell of a range: Forge reads it as 5 in SUM, COUNT, STDEV, VAR, PERCENTILE, QUARTILE, CORREL, SLOPE, FORECAST, COVARIANCE, GEOMEAN and NPV; Excel leaves text in a reference out (its SUM, COUNT and AVERAGE pages), as LibreOffice does; Gnumeric reads it in some",
-         "E-RANGE-NUMERIC-TEXT (engine)"),
     Rule("criteria-range-not-a-reference", ["COUNTIF", "COUNTIFS", "SUMIF", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "COUNTBLANK"],
          lambda c: any(k in c.get("label", "") for k in ("a row constant", "a column constant", "one number typed", "TRUE typed",
                                                           "numeric text typed")),
@@ -284,7 +280,7 @@ RULES = [
 
 # The rules of excelin.py, which read a case's label: each sweep lists, as
 # matching nothing, only the rules of its own
-EXCELIN = {"two-dimensional-constant", "row-and-column-shape", "range-numeric-text", "criteria-range-not-a-reference",
+EXCELIN = {"two-dimensional-constant", "row-and-column-shape", "criteria-range-not-a-reference",
            "logical-kept-logical", "text-is-not-a-number-in-a-match", "typed-numeric-text-counted", "geomean-typed-zero",
            "value-of-a-logical-cell", "type-of-a-cell", "day-before-march-1900", "text-true-is-not-a-number",
            "xlookup-text-match-mode", "vdb-negative-salvage", "text-format-asked", "forecast-row-against-column",

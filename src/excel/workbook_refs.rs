@@ -125,6 +125,11 @@ pub struct WorkbookRefs {
     /// Forge reads its day number where a number is read; Excel reads text
     /// (ADR-054)
     pub mixed_columns: std::collections::HashSet<String>,
+    /// The columns of `mixed_columns` whose text holds no date: a number
+    /// written as text, `n/a` among numbers. An aggregate leaves their text
+    /// out in Forge as in Excel (E-RANGE-NUMERIC-TEXT), so it is written
+    /// live. Only the export knows a column's values
+    pub undated_mixed_columns: std::collections::HashSet<String>,
     /// The text columns whose every text is plain, ASCII letters, digits and
     /// spaces (`"02139"`, `"north"`): Forge orders them as Excel does, so `<`
     /// and `>` on one are written live. A date is never plain. Only the
@@ -292,6 +297,19 @@ impl WorkbookRefs {
     ) {
         for column in columns {
             self.mixed_columns.insert(format!("{table}.{column}"));
+        }
+    }
+
+    /// Record the mixed columns of a table whose text holds no date (`table`
+    /// is `@ns.t` for a table of an include)
+    pub fn add_undated_mixed_columns<'a>(
+        &mut self,
+        table: &str,
+        columns: impl IntoIterator<Item = &'a str>,
+    ) {
+        for column in columns {
+            self.undated_mixed_columns
+                .insert(format!("{table}.{column}"));
         }
     }
 
