@@ -50,12 +50,11 @@ pub(super) fn eval_ddb(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<V
     // with a life under 1 that first period takes all down to the salvage
     // (Forge gave 63053.12 for DDB(944326.664492, 910840.7, 21, 0.8, 3),
     // reading 0.8 as it is; Gnumeric gives 33485.96)
-    if period < 1.0 {
-        if life < 1.0 {
-            return Ok(Value::Number((cost - salvage).max(0.0)));
-        }
-        period = 1.0;
+    // (a life under 1 means a period under 1: the period is at most the life)
+    if life < 1.0 {
+        return Ok(Value::Number((cost - salvage).max(0.0)));
     }
+    period = period.max(1.0);
 
     // The closed form VDB uses, as both engines do: a fractional
     // period is read as it is, and once the value is down to the
