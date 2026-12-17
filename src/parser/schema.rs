@@ -347,7 +347,8 @@ fn check_date_scalars(yaml: &Value, version: &str) -> ForgeResult<()> {
 
 /// An empty cell (null in a column of data) in a model of an earlier format:
 /// say which format has it, 5.3.0 among numbers (ADR-059) and 5.7.0 among
-/// text (E-IMPORTED-BLANK-TEXT-CELL).
+/// text (E-IMPORTED-BLANK-TEXT-CELL) or logical values
+/// (E-IMPORTED-BLANK-BOOLEAN-CELL).
 fn check_empty_cells(yaml: &Value, version: &str) -> ForgeResult<()> {
     if format_at_least(version, "5.7.0") {
         return Ok(());
@@ -356,16 +357,22 @@ fn check_empty_cells(yaml: &Value, version: &str) -> ForgeResult<()> {
         let Some(row) = values.iter().position(Value::is_null) else {
             continue;
         };
-        let text = values.iter().find(|v| !v.is_null()).is_some_and(|v| {
-            v.as_str()
-                .is_some_and(|t| !super::arrays::is_valid_date_format(t))
-        });
-        if text {
+        let among = match values.iter().find(|v| !v.is_null()) {
+            Some(Value::String(t)) if !super::arrays::is_valid_date_format(t) => Some((
+                "text",
+                "or write \"\" if the cell holds the text of length 0",
+            )),
+            Some(Value::Bool(_)) => {
+                Some(("logical values", "or write false if the cell holds FALSE"))
+            },
+            _ => None,
+        };
+        if let Some((kind, or)) = among {
             return Err(ForgeError::Validation(format!(
-                "'{table}.{name}' row {} is empty (null), and an empty cell among text is \
+                "'{table}.{name}' row {} is empty (null), and an empty cell among {kind} is \
                      in model format 5.7.0: TRUE to ISBLANK and not counted by COUNTA, as \
                      in Excel (ADR-059). Set `_forge_version: \"5.7.0\"` (this file says \
-                     {version}), or write \"\" if the cell holds the text of length 0",
+                     {version}), {or}",
                 row + 1
             )));
         }
@@ -870,6 +877,13 @@ price:
         };
         assert_eq!(refused(&text("5.6.0", "[a, null, b]")), among_text("5.6.0"));
         assert_eq!(
+            refused(&text("5.6.0", "[true, null, false]")),
+            "Validation error: 't.name' row 2 is empty (null), and an empty cell among logical \
+             values is in model format 5.7.0: TRUE to ISBLANK and not counted by COUNTA, as in \
+             Excel (ADR-059). Set `_forge_version: \"5.7.0\"` (this file says 5.6.0), or write \
+             false if the cell holds FALSE"
+        );
+        assert_eq!(
             refused(&text("5.2.0", "{value: [a, null]}")),
             among_text("5.2.0")
         );
@@ -880,7 +894,11 @@ price:
              (ADR-059). Set `_forge_version: \"5.3.0\"` (this file says 5.2.0), or write 0 if \
              the value is 0"
         );
-        for model in [text("5.7.0", "[a, null, b]"), text("5.6.0", "[1, null]")] {
+        for model in [
+            text("5.7.0", "[a, null, b]"),
+            text("5.7.0", "[true, null, false]"),
+            text("5.6.0", "[1, null]"),
+        ] {
             let yaml: Value = yaml_serde::from_str(&model).unwrap();
             validate_against_schema(&yaml).unwrap();
         }

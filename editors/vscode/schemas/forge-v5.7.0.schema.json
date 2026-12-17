@@ -396,7 +396,7 @@
     },
     "MixedArray": {
       "title": "Mixed Array",
-      "description": "Array of numbers, strings and booleans together (5.7.0, ADR-095), each cell kept as its kind, as in Excel: ['n/a', 100, 200] sums to 300, COUNT 2, COUNTA 3. null is an empty cell.",
+      "description": "Array of numbers, strings and booleans together, or booleans with an empty cell (5.7.0, ADR-095), each cell kept as its kind, as in Excel: ['n/a', 100, 200] sums to 300, COUNT 2, COUNTA 3. null is an empty cell: [true, null, false] has COUNTA 2.",
       "type": "array",
       "items": {
         "oneOf": [

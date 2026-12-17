@@ -184,6 +184,15 @@ mod tests {
         assert_eq!(eval(formula, &ctx).unwrap(), Value::Boolean(true));
     }
 
+    /// Text that is no number as `whole_number` is #VALUE!, not FALSE (Excel's
+    /// rule for text where a flag is taken, E-TEXT-ARGUMENT-READ-AS-ZERO)
+    #[test]
+    fn randarray_whole_number_of_text_that_is_no_number_is_value_error() {
+        let ctx = EvalContext::new();
+        let err = eval("RANDARRAY(1, 1, 0, 1, \"x\")", &ctx).unwrap_err();
+        assert!(err.to_string().contains("#VALUE!"), "{err}");
+    }
+
     #[test]
     fn test_randarray_with_range() {
         // RANDARRAY(3, 1, 1, 10, TRUE()) = 3 whole numbers from 1 to 10
