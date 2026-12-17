@@ -548,8 +548,9 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("m.yaml");
             std::fs::write(&path, format!("_forge_version: \"5.1.0\"\n{section}")).unwrap();
-            let result = real_options_core(&path).unwrap_or_else(|e| panic!("{e}\n{section}"));
-            result.options.values().next().unwrap().value
+            let result = real_options_core(&path);
+            assert!(result.is_ok(), "{result:?}\n{section}");
+            result.unwrap().options.values().next().unwrap().value
         }
 
         /// What refusing the section says
