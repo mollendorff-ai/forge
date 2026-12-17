@@ -106,14 +106,14 @@ fn critical_value(u: &UnderlyingConfig, k1: f64, k2: f64, tau: f64) -> f64 {
     }
     let mut low = 0.0;
     for _ in 0..200 {
-        let middle = 0.5 * (low + high);
+        let middle = f64::midpoint(low, high);
         if call(u, middle, k2, tau) < k1 {
             low = middle;
         } else {
             high = middle;
         }
     }
-    0.5 * (low + high)
+    f64::midpoint(low, high)
 }
 
 /// Geske's value of two stages, each started exactly at its date

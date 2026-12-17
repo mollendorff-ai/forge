@@ -1005,8 +1005,7 @@ mod config_tests {
         assert_exact!(contract.contraction(), 0.8);
         contract.contraction_factor = None;
         assert_exact!(contract.contraction(), 0.5);
-        assert!(OptionDefinition::defer("d", 1.0, 1.0)
-            .stage_list()
-            .is_empty());
+        let none: &[Stage] = &[];
+        assert_eq!(OptionDefinition::defer("d", 1.0, 1.0).stage_list(), none);
     }
 }
