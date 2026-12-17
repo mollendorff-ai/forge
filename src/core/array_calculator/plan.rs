@@ -14,7 +14,7 @@ use super::parser::Expr;
 use crate::types::ParsedModel;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::hash::{Hash, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::rc::Rc;
 
 /// Every formula cell in calculation order, with the formula cells it reads.
@@ -27,7 +27,7 @@ pub(super) struct Structure {
     pub order: Option<Order>,
     /// For a section (`None` for row formulas): each short name and the full
     /// name it resolves to there
-    pub short_names: HashMap<Option<String>, Rc<ShortNames>>,
+    pub short_names: BySection<Rc<ShortNames>>,
     /// (formula, section, table) whose names were checked and are not ambiguous
     pub unambiguous: HashSet<(String, Option<String>, Option<String>)>,
     /// What each cell of `order` worked out, by position
@@ -35,6 +35,41 @@ pub(super) struct Structure {
     /// The context's names that depend on the structure alone: each table's
     /// column numbers, and the full names of the cells with a formula
     pub context_names: Option<ContextNames>,
+}
+
+/// What is kept for each section, and for the formulas of no section (row
+/// formulas): read by a section's name without making a key of it, as each
+/// formula of each calculation does.
+#[derive(Debug)]
+pub(super) struct BySection<V> {
+    none: Option<V>,
+    sections: super::evaluator::NameMap<V>,
+}
+
+impl<V> Default for BySection<V> {
+    fn default() -> Self {
+        Self {
+            none: None,
+            sections: super::evaluator::NameMap::default(),
+        }
+    }
+}
+
+impl<V> BySection<V> {
+    /// What is kept for `section`, or for no section.
+    pub(super) fn get(&self, section: Option<&str>) -> Option<&V> {
+        section.map_or(self.none.as_ref(), |section| self.sections.get(section))
+    }
+
+    /// Keep `value` for `section`, or for no section.
+    pub(super) fn insert(&mut self, section: Option<&str>, value: V) {
+        match section {
+            Some(section) => {
+                self.sections.insert(section.to_string(), value);
+            },
+            None => self.none = Some(value),
+        }
+    }
 }
 
 /// Each table's column numbers ([`super::evaluator::EvalContext::column_numbers`])
@@ -123,7 +158,9 @@ impl CalcPlan {
 /// A table's columns are taken in their order, which its column numbers
 /// depend on ([`Structure::context_names`]), and only that.
 pub(super) fn fingerprint(model: &ParsedModel) -> u64 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    // foldhash's quality hasher, of fixed seed: every name and formula of
+    // the model is hashed in each calculation, each draw of a simulation
+    let mut hasher = foldhash::quality::FixedState::default().build_hasher();
     for (name, var) in &model.scalars {
         name.hash(&mut hasher);
         var.formula.hash(&mut hasher);

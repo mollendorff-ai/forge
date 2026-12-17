@@ -80,7 +80,7 @@
   },
   "real_options": {
     "title": "Real options",
-    "text": "The right, not the duty, to wait, expand, contract or abandon has a value of its own when the future is uncertain. Forge values each option on the project and compares it with deciding now.",
+    "text": "The right, not the duty, to wait, expand, contract, abandon, switch to another mode or invest in stages has a value of its own when the future is uncertain. Forge values each option on the project and compares it with deciding now.",
     "doc": "docs/FEATURES.md#real-options"
   },
   "bootstrap": {
