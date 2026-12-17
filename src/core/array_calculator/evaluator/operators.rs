@@ -151,7 +151,7 @@ fn finite(result: f64) -> Result<Value, EvalError> {
 /// tab or a no-break space is no number).
 fn operand(value: &Value) -> Option<f64> {
     match value {
-        Value::Text(text) if !text.chars().any(|c| c.is_whitespace() && c != ' ') => value
+        Value::Text(text) => value
             .as_number()
             .or_else(|| super::text::convert::read_number(text.trim_matches(' '))),
         other => other.as_number(),

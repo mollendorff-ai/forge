@@ -601,6 +601,13 @@ mod tests {
         // a tab or a no-break space is not a space around the number
         h::fails("(\"5\" & CHAR(160)) + 1");
         h::fails("(CHAR(9) & \"5\") - 1");
+        // spaces around a form only VALUE reads are no bar, any other
+        // whitespace is: 1.5 and 1001 by hand
+        h::is_exactly("\" 50% \" + 1", 1.5);
+        h::is_exactly("\" 1,000\" + 1", 1001.0);
+        h::fails("(CHAR(9) & \"50%\") + 1");
+        h::fails("(\"1,000\" & CHAR(160)) + 1");
+        h::fails("(\"$5\" & CHAR(10)) + 1");
         // what is not an operator keeps the narrower reading
         assert_eq!(Value::Text("50%".to_string()).as_number(), None);
     }
