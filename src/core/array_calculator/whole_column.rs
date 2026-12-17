@@ -731,8 +731,11 @@ s:
         //! the function's Excel page applied by hand, or Python (IRR, XIRR, XNPV
         //! and MIRR by bisection), given to as many decimals as the agent gave
         //! it. Where Excel's page gives an error, Forge refuses the model and
-        //! names the column. "UNSURE" marks where the agent did not know Excel's
-        //! answer.
+        //! names the column. Two were held as questions and settled by the
+        //! maintainer's Excel (iOS, 2026-12-17): C05b, RANK(z, z, 1) of 0
+        //! among 0, -2, 3, -2, is 3 (the agent wrote 2), as Forge gives; C46,
+        //! NPV(0.1, t) over a column of text, is 0 (the agent was unsure
+        //! between 0 and #VALUE!), as Forge gives.
 
         use crate::cli::calculate_core;
 
@@ -752,7 +755,7 @@ s:
             ("C03b", "d", "_forge_version: \"5.1.0\"\nd:\n  m: [5, 3, 5, 1]\n  out: \"=RANK(m, m, 1)\"\n", Want::Numbers(&["3", "2", "3", "1"])),
             ("C04", "d", "_forge_version: \"5.1.0\"\nd:\n  m: [7]\n  out: \"=RANK(m, m)\"\n", Want::Numbers(&["1"])),
             ("C05a", "d", "_forge_version: \"5.1.0\"\nd:\n  z: [0, -2, 3, -2]\n  out: \"=RANK(z, z)\"\n", Want::Numbers(&["2", "3", "1", "3"])),
-            ("C05b", "d", "_forge_version: \"5.1.0\"\nd:\n  z: [0, -2, 3, -2]\n  out: \"=RANK(z, z, 1)\"\n", Want::Numbers(&["2", "1", "4", "1"])),
+            ("C05b", "d", "_forge_version: \"5.1.0\"\nd:\n  z: [0, -2, 3, -2]\n  out: \"=RANK(z, z, 1)\"\n", Want::Numbers(&["3", "1", "4", "1"])),
             ("C06", "d", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\n  out: \"=RANK(n + 10, n)\"\n", Want::Refused("#N/A")),
             ("C07", "d", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\n  out: \"=RANK.EQ(n, n)\"\n", Want::Numbers(&["4", "3", "2", "1"])),
             ("C08", "s", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\ns:\n  k: [3]\n  out: \"=RANK(k, d.n)\"\n", Want::Numbers(&["2"])),
@@ -814,7 +817,7 @@ s:
             ("C43", "d", "_forge_version: \"5.1.0\"\nd:\n  z: [0, 0]\n  out: \"=NPV(0.1, z)\"\n", Want::Numbers(&["0", "0"])),
             ("C44", "d", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\n  out: \"=NPV(0.1, n, n)\"\n", Want::Numbers(&["1.7355", "3.4711", "5.2066", "6.9421"])),
             ("C45", "s", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\ns:\n  k: [1]\n  out: \"=NPV(0.1, d.n)\"\n", Want::Numbers(&["7.5480"])),
-            ("C46", "d", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\n  out: \"=NPV(0.1, t)\"\n", Want::Refused("0 or #VALUE! (UNSURE)")),
+            ("C46", "d", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\n  out: \"=NPV(0.1, t)\"\n", Want::Numbers(&["0", "0", "0", "0"])),
             ("C47", "d", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\n  out: \"=IRR(c)\"\n", Want::Numbers(&["0.088963", "0.088963", "0.088963", "0.088963"])),
             ("C48", "d", "_forge_version: \"5.1.0\"\nd:\n  n: [1, 2, 3, 4]\n  t: [\"a\", \"b\", \"c\", \"d\"]\n  c: [-10, 3, 4, 5]\n  out: \"=IRR(n)\"\n", Want::Refused("#NUM!")),
             ("C49", "d", "_forge_version: \"5.1.0\"\nd:\n  m: [-10]\n  out: \"=IRR(m)\"\n", Want::Refused("#NUM!")),
@@ -888,38 +891,21 @@ s:
             }
         }
 
-        /// The cases Forge does not answer as written, kept as written and
-        /// checked to differ still, so the change that answers one must take
-        /// it out of this list. Each is a question for the maintainer's Excel.
-        const HELD: &[&str] = &[
-            // RANK(z, z, 1) of 0 among 0, -2, 3, -2: Forge gives 3, one more
-            // than the two values below it (-2, -2), as Excel's RANK page
-            // defines an ascending rank; the agent wrote 2
-            "C05b",
-            // NPV over a column of text: Forge gives 0 (text in a range left
-            // out, as SUM does); the agent did not know Excel's answer
-            "C46",
-        ];
-
-        /// Each case that does not agree, or a held one that now does
-        fn disagreements(cases: &[(&str, &str, &str, Want)], held: &[&str]) -> Vec<String> {
+        /// Each case that does not agree, said with its id
+        fn disagreements(cases: &[(&str, &str, &str, Want)]) -> Vec<String> {
             cases
                 .iter()
                 .filter_map(|(case, table, yaml, want)| {
-                    let why = check(table, yaml, want).err();
-                    (why.is_some() != held.contains(case)).then(|| {
-                        format!(
-                            "{case}: {}",
-                            why.unwrap_or_else(|| "agrees, but held".into())
-                        )
-                    })
+                    check(table, yaml, want)
+                        .err()
+                        .map(|why| format!("{case}: {why}"))
                 })
                 .collect()
         }
 
         #[test]
-        fn every_blind_case_agrees_but_the_held_ones() {
-            assert_eq!(disagreements(CASES, HELD), Vec::<String>::new());
+        fn every_blind_case_agrees() {
+            assert_eq!(disagreements(CASES), Vec::<String>::new());
         }
 
         /// How a disagreement is said, for each kind of case
@@ -937,8 +923,8 @@ s:
                 ("f", "d", OK, Want::Numbers(&["1", "2"])),
                 ("g", "d", BAD, Want::Numbers(&["1", "2"])),
             ];
-            let said = disagreements(&cases, &["f"]);
-            assert_eq!(said.len(), 7, "{said:?}");
+            let said = disagreements(&cases);
+            assert_eq!(said.len(), 6, "{said:?}");
             assert!(
                 said[0].starts_with("a: got [Number(1.0), Number(2.0)]"),
                 "{}",
@@ -956,9 +942,8 @@ s:
                 "{}",
                 said[4]
             );
-            assert_eq!(said[5], "f: agrees, but held");
             assert!(!holds(&Want::Refused("#N/A"), &[]));
-            assert!(said[6].contains("d.bad"), "{}", said[6]);
+            assert!(said[5].contains("d.bad"), "{}", said[5]);
         }
     }
 }
