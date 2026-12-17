@@ -643,9 +643,9 @@ s:
         fn close(got: &[Value], expected: &[f64], what: &str) {
             assert_eq!(got.len(), expected.len(), "{what}: {got:?}");
             for (g, e) in got.iter().zip(expected) {
-                let g = g.as_f64().unwrap_or_else(|| panic!("{what}: {got:?}"));
                 assert!(
-                    (g - e).abs() <= 1e-9 * e.abs().max(1.0),
+                    g.as_f64()
+                        .is_some_and(|g| (g - e).abs() <= 1e-9 * e.abs().max(1.0)),
                     "{what}: {got:?}, expected {expected:?}"
                 );
             }
@@ -860,7 +860,17 @@ s:
             }
             let result = result.map_err(|e| e.to_string())?;
             let got = &result.tables[table].values["out"];
-            let ok = match want {
+            if holds(want, got) {
+                Ok(())
+            } else {
+                Err(format!("got {got:?}"))
+            }
+        }
+
+        /// Whether a calculated column is what a case wants; a refusal is
+        /// never a column
+        fn holds(want: &Want, got: &[serde_json::Value]) -> bool {
+            match want {
                 Want::Numbers(n) => {
                     got.len() == n.len()
                         && got
@@ -874,12 +884,7 @@ s:
                 Want::Flags(b) => {
                     got.len() == b.len() && got.iter().zip(*b).all(|(g, w)| g.as_bool() == Some(*w))
                 },
-                Want::Refused(_) => unreachable!(),
-            };
-            if ok {
-                Ok(())
-            } else {
-                Err(format!("got {got:?}"))
+                Want::Refused(_) => false,
             }
         }
 
@@ -952,6 +957,7 @@ s:
                 said[4]
             );
             assert_eq!(said[5], "f: agrees, but held");
+            assert!(!holds(&Want::Refused("#N/A"), &[]));
             assert!(said[6].contains("d.bad"), "{}", said[6]);
         }
     }
