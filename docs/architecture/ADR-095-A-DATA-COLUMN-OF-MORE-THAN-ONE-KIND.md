@@ -46,3 +46,12 @@ A formula column of more than one kind already exists: `ColumnValue::Mixed(Vec<C
 - `forge import` of a column with a note among numbers now gives COUNT and AVERAGE as Excel does, where it gave a 0 for the note.
 - A model with a mixed column needs 5.7.0, which reads a top-level `decision:` as a choice (ADR-083): the importer warns of a sheet named Decision, as it does for an empty cell among text.
 - What reads a column as numbers alone (the analytics commands, a Monte Carlo input) treats a mixed data column as it treats a mixed formula column.
+
+## Addendum (2026-12-16): an empty cell among logical values
+
+**For:** roadmap E-IMPORTED-BLANK-BOOLEAN-CELL (engine). Decision 3 left a column of logical values with an empty cell refused, so `forge import` made the empty cell of a sheet column TRUE, (empty), FALSE a FALSE: `ISBLANK` of it FALSE, `COUNTA` 3 and `COUNTIF(..., FALSE)` 2, where Excel gives TRUE, 2 and 1.
+
+- **From model format 5.7.0, `[true, null, false]` is a mixed column**: `ColumnValue::Mixed` of `Boolean(true)`, `Empty`, `Boolean(false)`, read, exported and shown as decision 6 says (the empty cell left empty). A column of logical values has no empty cell of its own; a column of one kind with a nullable cell, as `TextBlanks` is for text, was not added, since every reader of a column would need its arm and `Mixed` already holds the empty cell (the alternative `Mixed(Vec<Option<CellValue>>)` was rejected for the same reason).
+- **No new format number**, by decision 2's precedent: 5.7.0 now reads a file it refused, and no file it read changes. The schema's `MixedArray` already allows it. An earlier format is told that 5.7.0 has an empty cell among logical values, as it is told for text.
+- **`forge import` makes a sheet column of logical values with an empty cell a mixed column**, its empty cell null, and the model 5.7.0. `forge edit` refuses the column, as it does any mixed column.
+- A column of dates with an empty cell stays refused in YAML; `forge import` already makes such a sheet column a column of day numbers with an empty cell (ADR-059), whose `ISBLANK` and `COUNTA` are Excel's.
