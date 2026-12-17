@@ -661,7 +661,9 @@ mod tests {
     /// (2026-12-16), as it wrote them: text where a function takes a number
     /// or a flag is read as its number when it is one and is #VALUE! when it
     /// is none ("", " ", "x", "TRUE"). It marked T5, T10, T71, T76 and T90
-    /// unsure.
+    /// unsure. T77 to T80 and T84, of a two-dimensional array constant that
+    /// Forge refuses (ADR-064), are taken out by the maintainer's ruling
+    /// (2026-12-17) and recorded in the item.
     const BLIND_CASES: &[(&str, &str, f64)] = &[
         // Excel ROUND: num_digits non-numeric text is #VALUE!
         ("T1", "=IFERROR(ROUND(2.345,\"x\"),-1)", -1.0),
@@ -831,30 +833,12 @@ mod tests {
         ),
         // "1" read as TRUE approximate (unsure)
         ("T76", "=HLOOKUP(5,{1,2,4,7,9},1,\"1\")", 4.0),
-        // #VALUE!
-        (
-            "T77",
-            "=IFERROR(VLOOKUP(4,{1,10;2,20;4,40},2,\"x\"),-1)",
-            -1.0,
-        ),
-        // "2" read as column 2
-        ("T78", "=VLOOKUP(4,{1,10;2,20;4,40},\"2\",0)", 40.0),
-        // approximate match
-        ("T79", "=VLOOKUP(3,{1,10;2,20;4,40},2,TRUE)", 20.0),
-        // "" is text
-        (
-            "T80",
-            "=IFERROR(VLOOKUP(4,{1,10;2,20;4,40},2,\"\"),-1)",
-            -1.0,
-        ),
         // column_num text #VALUE!
         ("T81", "=IFERROR(INDEX({1,2,4,7,9},1,\"x\"),-1)", -1.0),
         // "3" read as 3
         ("T82", "=INDEX({1,2,4,7,9},1,\"3\")", 4.0),
         // "" is text
         ("T83", "=IFERROR(INDEX({1,2,4,7,9},1,\"\"),-1)", -1.0),
-        // row_num text #VALUE!
-        ("T84", "=IFERROR(INDEX({1,2;3,4},\"x\",1),-1)", -1.0),
         // a1 text #VALUE!
         ("T85", "=IFERROR(ADDRESS(3,2,1,\"x\"),-1)", -1.0),
         // abs_num text #VALUE!
