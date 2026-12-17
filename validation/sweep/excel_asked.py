@@ -9,7 +9,7 @@ keeps each round's answers with the Forge release they were asked about.
     python3 -I excel_asked.py --write questions.xlsx   # the workbook to send
     python3 -I excel_asked.py --write lookup.xlsx lookup   # a later round's
     FORGE=../../target/release/forge python3 -I excel_asked.py   # Forge against Excel's answers
-    FORGE=../../target/release/forge python3 -I excel_asked.py --fail   # exit 1 when a row Forge got right no longer is
+    FORGE=../../target/release/forge python3 -I excel_asked.py --fail   # exit 1 when a row Forge got right, or whose item is built, differs
 
 A text answer is written as it is shown ("a"); a logical value as TRUE or
 FALSE; an error by its name. Rows a release fixes stop being printed.
@@ -247,6 +247,14 @@ def forge_answer(forge, formula, workdir):
         f.write(f'_forge_version: "5.1.0"\nt:\n  c: {{formula: {json.dumps(formula)}}}\n')
     out = subprocess.run([forge, "calculate", y, "--dry-run"], capture_output=True, text=True)
     m = re.search(r"t\.c = (.*)", out.stdout)
+    if not m and "t.c: result is not a number" in out.stdout + out.stderr:
+        # a scalar holds no text: a column of a one-row table does
+        with open(y, "w") as f:
+            f.write(f'_forge_version: "5.1.0"\ns:\n  k: [1]\n  c: {json.dumps(formula)}\n')
+        col = subprocess.run([forge, "calculate", y, "--dry-run"], capture_output=True, text=True)
+        t = re.search(r"\bc = \[(.*)\]", col.stdout)
+        if t:
+            return json.loads(t.group(1)) if t.group(1).startswith('"') else t.group(1)
     if not m:
         err = re.search(r"t\.c: (#(?:VALUE!|NUM!|DIV/0!|N/A|REF!|NAME\?|CALC!))", out.stdout + out.stderr)
         return err.group(1) if err else "refused"
@@ -254,6 +262,21 @@ def forge_answer(forge, formula, workdir):
     if re.fullmatch(r"=(TRUE|FALSE)[<>].*", formula):
         return {"1": "TRUE", "0": "FALSE"}.get(v, v)  # Forge prints a comparison as TRUE or FALSE since E-LOGICAL-ABOVE-NUMBERS
     return v
+
+
+def built():
+    """The ids of every lane's done items, from the roadmaps."""
+    import glob, yaml
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".asimov")
+    ids = set()
+    for path in glob.glob(os.path.join(root, "roadmap", "*.yaml")) + [os.path.join(root, "roadmap.yaml")]:
+        for item in (yaml.safe_load(open(path)) or {}).get("done") or []:
+            if isinstance(item, dict) and item.get("id"):
+                ids.add(str(item["id"]))
+    return ids
+
+
+BUILT = built()
 
 
 def agrees(got, excel, formula):
@@ -284,11 +307,13 @@ def main():
             got = forge_answer(forge, formula, "work")
             if not agrees(got, excel, formula):
                 differ += 1
-                # a row Forge answered as Excel does that it no longer does is new
-                again = held.startswith("Forge agrees")
+                # new: a row Forge answered as Excel does, or whose item is
+                # built, unless its note says why it still differs (", built: ")
+                again = held.startswith("Forge agrees") or (
+                    any(i in BUILT for i in re.findall(r"\b[A-Z]{1,2}-[A-Z0-9-]*[A-Z0-9]\b", held)) and ", built: " not in held)
                 new += again
-                print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}" + ("  <- NEW: Forge agreed" if again else ""))
-    print(f"== {asked} answered cases; {differ} where Forge is not Excel, {new} of them rows where it agreed; "
+                print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}" + ("  <- NEW: Forge agreed, or its item is built" if again else ""))
+    print(f"== {asked} answered cases; {differ} where Forge is not Excel, {new} of them rows it agreed on or whose item is built; "
           f"rows {', '.join(map(str, ELSEWHERE))} judged on Forge's names elsewhere")
     for name, cases in ROUNDS.items():
         waiting = [row for row, _, excel, _, _ in cases if excel is None]
@@ -298,5 +323,5 @@ def main():
 
 
 if __name__ == "__main__":
-    # --fail: exit 1 when a row Forge answered as Excel does no longer is
+    # --fail: exit 1 when a row Forge answered as Excel does, or whose item is built, differs
     sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)

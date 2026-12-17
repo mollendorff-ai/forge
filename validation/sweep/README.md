@@ -49,9 +49,14 @@ case (`NEW`) with its formula or its check. What holds a case:
   again, so one refusal no longer stops a grid (`lookup.py` stopped at
   `INDEX(lk.pr,0)` from 2026-12-13 to 2026-12-17 and judged nothing).
 - **The scripts with Excel's figure, a derivation, R or QuantLib**: a
-  difference fails unless their `HELD` names the roadmap item that holds it
-  (or `JUDGED` the reason it is not filed).
-- **`excel_asked.py`**: a row Forge answered as Excel does and no longer does.
+  difference of Forge's fails unless their `HELD` names the roadmap item that
+  holds it (or `JUDGED` the reason it is not filed). An engine alone off
+  Excel's figure (`finedge.py`, `operators.py`) is printed for a person to
+  judge, and does not fail: a new LibreOffice does not fail the check of Forge.
+- **`excel_asked.py`**: a row where Forge is not Excel, whose note says Forge
+  agrees or names an item in a lane's `done:` (unless the note says why it
+  still differs, `, built: ...`). A text answer, which a scalar cannot hold,
+  is read from a one-row table.
 
 Times on a cloud container (4 cores), the release build of main at 51631708,
 LibreOffice 26.2.5, Gnumeric 1.12.56, R 4.3.3 with mgcv, QuantLib 1.44, each
@@ -180,10 +185,10 @@ workbook written with openpyxl. Gnumeric 1.12 is no judge here: it groups `^`
 right to left. Each case runs alone through Forge, as a column so its answer
 keeps its kind, and again as a scalar. Each difference from Excel is matched
 to the roadmap item that holds it, and checked to be that item's reading
-(the script works out Forge's answer under it); it exits 1 when a difference
-is held by no item, a difference of LibreOffice's is not what its own
-reading gives (TRUE as 1, 0^0 as 1), or a scalar answers otherwise than its
-column.
+(the script works out Forge's answer under it); with `--fail` it exits 1
+when a difference is held by no item or a scalar answers otherwise than its
+column. A difference of LibreOffice's that is not what its own reading gives
+(TRUE as 1, 0^0 as 1) is printed to judge.
 
 ## Aliases, constants, the clock (AU-MAP-SWEPT-FAMILIES)
 

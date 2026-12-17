@@ -79,6 +79,11 @@ def match_unsorted(case):
     return kind != 0 and order != (1 if kind > 0 else -1)
 
 
+def a_position(case):
+    """Forge's answer is a position in the six-item column, or not found."""
+    return case["forge"] == -999999.0 or case["forge"] in {1.0, 2.0, 3.0, 4.0, 5.0, 6.0}
+
+
 HELD = [
     Held("xmatch-binary-descending",
          lambda c: c["fn"] == "XMATCH" and c["args"][1] == "lk.ld" and int(c["args"][3]) == -2
@@ -87,9 +92,10 @@ HELD = [
          "defines (worked here); LibreOffice 26.2 gives #N/A, and Gnumeric 1.12 has no XMATCH",
          "Excel's XMATCH page; generate.py JUDGES (Gnumeric has no XMATCH)"),
     Held("binary-search-on-unsorted-data",
-         lambda c: (c["fn"] == "XMATCH" and abs(int(c["args"][3])) == 2
-                    and (c["args"][1] == "lk.lu" or (c["args"][1] == "lk.ld" and int(c["args"][3]) == 2)))
-         or (c["fn"] == "MATCH" and match_unsorted(c)),
+         lambda c: a_position(c) and (
+             (c["fn"] == "XMATCH" and abs(int(c["args"][3])) == 2
+              and (c["args"][1] == "lk.lu" or (c["args"][1] == "lk.ld" and int(c["args"][3]) == 2)))
+             or (c["fn"] == "MATCH" and match_unsorted(c))),
          "An approximate MATCH, or a binary XMATCH, on values not sorted the way it needs: Excel's answer "
          "comes from its binary search; left as it is on 2026-11-14 (README, the second run)",
          "validation/sweep/README.md (the second run, 2026-11-14)"),

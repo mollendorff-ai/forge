@@ -272,7 +272,8 @@ def _report(runner, name, cases, workdir, extra, held):
           f"all differ {len(c['all_differ'])}; refused by Forge as a model {len(refused)}")
     json.dump(c, open(os.path.join(workdir, f"{name}_result.json"), "w"), indent=1, default=str)
     alone = [(n, f, lo, lo) for n, _, f, lo in c["forge_vs_both"]] + [(n, f, lo, gn) for n, _, f, lo, gn in c["all_differ"]]
-    alone += [(n, ERR, None, None) for n in refused]
+    # a refused case is an error, written as each runner writes one
+    alone += [(n, ERR if runner is run else "#ERR", None, None) for n in refused]
     used, new = {}, 0
     for n, f, lo, gn in alone:
         fn, args = call(formulas[n])

@@ -575,7 +575,7 @@ def main():
     res = {n: (f, lo, gn) for n, f, lo, gn in run("finedge", batch, "work")}
     for cid in refused:
         res[cid] = (E, None, None)
-    agree = held = judged = new = 0
+    agree = held = judged = new = engines = 0
     print(f"== finedge: {len(CASES)} cases with a figure, {len(ASK)} asked of Excel; {len(refused)} refused by Forge as a model")
     for cid, formula, want, tol, why in CASES:
         f, lo, gn = res[cid]
@@ -591,10 +591,11 @@ def main():
         note = "NEW"
         if cid in HELD: held += 1; note = "held by " + HELD[cid]
         elif cid in JUDGED: judged += 1; note = "judged: " + JUDGED[cid]
+        elif off[0][0] != "Forge": engines += 1; note = "an engine alone is off the figure: to judge, not failed"
         else: new += 1
         extra = f" -- refused: {refused[cid]}" if cid in refused else ""
         print(f"  {cid}: {formula} ({why}); figure {want}; " + ", ".join(f"{who} {x}" for who, x in off) + f"{extra}  [{note}]")
-    print(f"agree {agree}, held {held}, judged {judged}, new {new}")
+    print(f"agree {agree}, held {held}, judged {judged}, new {new}, an engine alone off {engines}")
     if ASK:
         print("== asked of Excel, waiting (excel_asked.py):")
     for cid, (formula, why) in ASK.items():

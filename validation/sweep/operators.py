@@ -563,9 +563,11 @@ def main():
     print(f"== As a scalar: {n_scalar} cases; {len(scalar)} answer otherwise than as a column")
     for cid, formula, col, sc in scalar[:show_n]:
         print(f"  ={formula:<22} column {col:<8} scalar {sc[:90]}")
-    return len(new) + len(lo_new) + len(scalar)
+    # LibreOffice's own new differences are printed for a person to judge; an
+    # upgrade of LibreOffice does not fail the check of Forge
+    return len(new) + len(scalar)
 
 
 if __name__ == "__main__":
-    # --fail: exit 1 when a difference is held by no item, or a scalar answers otherwise than its column
+    # --fail: exit 1 when a difference of Forge's is held by no item, or a scalar answers otherwise than its column
     sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)
