@@ -34,3 +34,14 @@ The wrong answers came silently, from the first step of a formula that builds an
 - `SUM(LEN(d.t))` and the others are right; each case's figure comes from Gnumeric 1.12, LibreOffice 26.2 (where Gnumeric gives an array constant's first item only) or a hand calculation, in `functions_of_an_array.yaml` and in `validation/sweep/arrayf.py` for the functions `forge export` writes as values.
 - A new function of one value is added to `of_one_value`, and nowhere else.
 - Until an item can hold an error, a formula that reads an error item as an answer is refused with a message, not answered.
+
+---
+
+## Addendum (2026-12-17): an item can hold an error
+
+**Status:** Accepted with ADR-093 (2026-12-15); written for roadmap A-ERROR-IN-AN-ITEM-PAGES by Claude Sonnet 5.5.
+
+ADR-093 removes the limit of decision 5. An item of an array holds its error (`Value::Error`), so `SQRT({4;-1})` is `{2;#NUM!}` and no longer fails the whole formula. The IS functions, `IFERROR`, `IFNA`, `TYPE`, `COUNT`, `COUNTA`, `IF`, `INDEX`, `ROWS` and `MATCH` read it there, and `evaluate` turns an array that holds one into the formula's error for every other reader. `each_item::refused` is gone.
+
+Decisions 2 and 6 change with it: arrays given to a function of one value pair up by row and column, as the operators pair them, an array of one row or column is repeated along the other's, and past an array's rows or columns an item is `#N/A`, as in Excel. Two lengths are no longer refused, and a row and a column make a table (ADR-064's addendum). Decisions 1, 3 and 4 hold.
+
