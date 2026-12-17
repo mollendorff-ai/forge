@@ -16,7 +16,7 @@
 #      conversion made once and for all.
 #
 # Every figure forge real-options prints for this file is checked by a tree
-# written outside Forge, in src/cli/commands/examples/ (its plant test).
+# written outside Forge, in a test of Forge (the_plant_example_is_pythons_trees_to_the_cent).
 
 _forge_version: "5.1.0"
 
