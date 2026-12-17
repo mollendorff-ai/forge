@@ -115,6 +115,27 @@ mod tests {
         is_exactly("DDB(100, 200, 0.5, 0.25)", 0.0);
     }
 
+    /// The edges the checks above leave open, each figure by hand from the
+    /// DDB page's rule (a period's depreciation is the book value times
+    /// factor over life, at most down to the salvage): a cost or a salvage
+    /// of exactly 0 is allowed, and a life of exactly 1 reads a period
+    /// under 1 as the first, by the factor and not all down to the salvage
+    #[test]
+    fn ddb_takes_a_cost_or_salvage_of_zero_and_a_life_of_one() {
+        use super::super::super::tests::is_exactly;
+        // 1000 * 2 / 5
+        is_exactly("DDB(1000, 0, 5, 1)", 400.0);
+        // nothing to depreciate
+        is_exactly("DDB(0, 0, 5, 1)", 0.0);
+        // life 1, factor 0.5: 1000 * 0.5 = 500, under the 900 above the
+        // salvage (a life under 1 would take all 900)
+        is_exactly("DDB(1000, 100, 1, 0.5, 0.5)", 500.0);
+        // a life under 1 takes all down to the salvage
+        is_exactly("DDB(1000, 100, 0.8, 0.5, 0.5)", 900.0);
+        // a period of exactly 1 is the first period
+        is_exactly("DDB(1000, 100, 10, 1)", 200.0);
+    }
+
     /// Excel's DDB page: all five arguments must be positive numbers, and
     /// the maintainer's Excel gives #NUM! for DDB(10000,1000,5,2,0)
     /// (`excel_asked.py` row 71, 2026-12-13); a factor of FALSE or an empty
