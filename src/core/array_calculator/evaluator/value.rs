@@ -217,9 +217,8 @@ impl Value {
                 if let Ok(n) = crate::core::precision::read_typed(s) {
                     return Some(n);
                 }
-                // Then a date (YYYY-MM-DD), as its day number, or what VALUE
-                // reads (`"50%"`, `"$5"`, `"1,000"`), as Excel's operators do
-                date_serial(s).or_else(|| super::text::convert::read_number(s))
+                // Then a date (YYYY-MM-DD), as its day number
+                date_serial(s)
             },
             Self::Boolean(b) => Some(if *b { 1.0 } else { 0.0 }),
             // A one-element array is its element. A longer array has no single
@@ -597,6 +596,12 @@ mod tests {
         h::is_exactly("\"50%\" + 1", 1.5);
         h::is_exactly("\"$5\" + 1", 6.0);
         h::is_exactly("\"1,000\" + 1", 1001.0);
+        h::is_exactly("\"1,000\" * 2", 2000.0);
         h::fails("\"x\" + 1");
+        // a tab or a no-break space is not a space around the number
+        h::fails("(\"5\" & CHAR(160)) + 1");
+        h::fails("(CHAR(9) & \"5\") - 1");
+        // what is not an operator keeps the narrower reading
+        assert_eq!(Value::Text("50%".to_string()).as_number(), None);
     }
 }

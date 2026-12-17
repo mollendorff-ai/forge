@@ -17,6 +17,7 @@
   and the like, and `COUNTIF` with a comparison to a number), now that
   Forge and Excel both leave that text out; it was written as Forge's value.
   <!-- test: validation/gnumeric/tests/functions/range_values.yaml -->
-- **An operator reads text as `VALUE` does: `"50%"+1` is 1.5, `"$5"+1` 6
-  and `"1,000"+1` 1001, as in Excel.** They were refused.
+- **Arithmetic reads text as `VALUE` does: `"50%"+1` is 1.5, `"$5"+1` 6
+  and `"1,000"+1` 1001, as in Excel.** They were refused. A tab or a
+  no-break space around the number is still no number.
   <!-- test: an_operator_reads_text_as_value_does -->
