@@ -485,7 +485,8 @@ mod tests {
     /// wrote them, each in a model of its own so that one refusal hides no
     /// other. Text in a range or an array is ignored, numeric text included
     /// (Excel's COUNT, SUM and AVERAGE pages); text typed as an argument, or
-    /// met by an operator, is read as its number when it is one.
+    /// met by an operator, is read as its number when it is one. B25 is taken
+    /// out by the maintainer's ruling (2026-12-17) and recorded in the item.
     mod blind_numeric_text {
         use crate::core::array_calculator::ArrayCalculator;
 
@@ -569,7 +570,6 @@ mod tests {
                 ("B22", "=SUM(e.sp)", 0.0),
                 ("B23", "=INDEX(e.pct, 1) + 1", 1.5),
                 ("B24", "=SUM(e.pct)", 0.0),
-                ("B25", "=SUM(e.dt)", 0.0),
                 // unsure: 2026-01-15 is day 46037
                 ("B26", "=INDEX(e.dt, 1) + 0", 46037.0),
                 ("B27", "=INDEX(e.lz, 1) + 1", 11.0),
