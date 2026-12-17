@@ -88,6 +88,11 @@ backlog:
     why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN, ADR-095). A column of data may now be ['n/a', 100, 200] in model format 5.7.0, each cell as its kind (SUM 300, COUNT 2, COUNTA 3), null among them an empty cell, and forge import keeps a sheet column of more than one kind that way, where it made a note among numbers 0 and numbers among text text. docs/FEATURES.md's paragraph on _forge_version names 5.7.0 for decision: and an empty cell among text only, and its section on columns says a column holds one kind"
     how: "Name it in the paragraph on _forge_version and in the section on columns, with the example; and in the guide's page on forge import, if it says a column takes the kind of its first cell"
     model: "Sonnet 5.5, low: a paragraph"
+  - id: M-WEEKDAY-BEFORE-MARCH-1900
+    title: "The guide says a weekday before 1900-03-01 is the real calendar's, where Excel's differs"
+    why: "Ruled by the maintainer on 2026-12-17 (engine E-WEEKDAY-BEFORE-MARCH-1900), to be recorded as a documented difference from Excel: before 1900-03-01 Forge answers by the real calendar, as LibreOffice and Google Sheets do, not by Excel's 29 February 1900 that never was. WEEKDAY(0) is 1 in Forge and 7 in Excel; WEEKDAY(60) and EDATE(60, 0) are #NUM! in Forge, 4 and 60 in Excel. No page lists Forge's differences from Excel"
+    how: "A line where the guide or the functions' reference speaks of WEEKDAY and of dates before 1900-03-01, or a short list of differences from Excel that starts with this one"
+    model: "Sonnet 5.5, low: a line"
 
   - id: M-ROW-FORMULA-RANGE-ARGUMENTS
     title: "docs/EXAMPLES.md and docs/FEATURES.md say a row formula reads a whole column wherever Excel reads a range, not only in an aggregate"

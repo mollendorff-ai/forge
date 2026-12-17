@@ -13,7 +13,7 @@
 use super::index::from_zero;
 use crate::core::array_calculator::evaluator::{
     evaluate, evaluate_without_row, number_or, require_args_range, EvalContext, EvalError, Expr,
-    Value,
+    Grid, Value,
 };
 use crate::core::array_calculator::parser::Reference;
 use num_traits::ToPrimitive;
@@ -62,6 +62,17 @@ impl Place {
         }
     }
 
+    /// A list a name of LET stands for, or any array that is no column of a
+    /// table: the whole of it, with the rows and columns it has
+    fn list(values: &Grid) -> Self {
+        Self {
+            within: Within::List(Arc::clone(values.items())),
+            row: 0,
+            height: i64::try_from(values.rows()).unwrap_or(i64::MAX),
+            width: i64::try_from(values.columns()).unwrap_or(i64::MAX),
+        }
+    }
+
     /// The number of rows
     pub fn height(&self) -> usize {
         usize::try_from(self.height).unwrap_or_default()
@@ -101,6 +112,15 @@ impl Place {
     /// The cells: one value for one cell, else a column of them
     pub fn cells(&self, ctx: &EvalContext) -> Result<Value, EvalError> {
         if self.width > 1 {
+            // The whole of a list of one row or of several columns is its
+            // items, as it was read before it had a width
+            if let Within::List(values) = &self.within {
+                let all = i64::try_from(values.len()).unwrap_or(i64::MAX);
+                if self.row == 0 && self.height * self.width == all {
+                    let columns = usize::try_from(self.width).unwrap_or(1);
+                    return Ok(Value::Array(Grid::new(Arc::clone(values), columns)));
+                }
+            }
             return Err(self.too_wide());
         }
         let (values, header) = match &self.within {
@@ -243,13 +263,13 @@ pub fn refer(expr: &Expr, ctx: &EvalContext) -> Result<Referred, EvalError> {
             // A name LET or LAMBDA binds to a column is that column, as
             // Excel's LET binds a reference: the list is the column's own
             let column = column.or_else(|| bound_column(values.items(), ctx));
-            let within = column.map_or_else(
-                || Within::List(Arc::clone(values.items())),
-                |(table, number)| Within::Table {
-                    table,
-                    number: i64::try_from(number).unwrap_or(i64::MAX),
-                },
-            );
+            let Some((table, number)) = column else {
+                return Ok(Referred::Place(Place::list(&values)));
+            };
+            let within = Within::Table {
+                table,
+                number: i64::try_from(number).unwrap_or(i64::MAX),
+            };
             Ok(Referred::Place(Place::column(within, &values)))
         },
         Expr::FunctionCall { name, args } if name == "OFFSET" => moved(args, ctx),
@@ -339,6 +359,8 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
     require_args_range("OFFSET", args, 3, 5)?;
     let base = match refer(&args[0], ctx)? {
         Referred::Place(place) => place,
+        // An array that is no reference (a constant, a function's result) is
+        // read as a column, as it always was
         Referred::Value(Value::Array(values)) => {
             Place::column(Within::List(Arc::clone(values.items())), &values)
         },
@@ -375,13 +397,19 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
             (Within::Table { table, number }, width)
         },
         Within::List(values) => {
-            if cols != 0.0 || width.abs() > 1 || row < 0 {
+            // Beside nothing, and the whole width of an array of more than
+            // one column or a column's own
+            if cols != 0.0
+                || (width != base.width && width.abs() != 1)
+                || (base.width > 1 && width != base.width)
+                || row < 0
+            {
                 return Err(EvalError::new(
                     "OFFSET moves out of a list whose neighbours Forge does not know: only a \
                      column of a table of the model has cells beside and above it",
                 ));
             }
-            (Within::List(values), 1)
+            (Within::List(values), width.abs())
         },
     };
     Ok(Referred::Place(Place {
@@ -768,6 +796,17 @@ mod tests {
         is_on_d("=SUM(INDEX(d.a, 0))", 150.0);
     }
 
+    /// Where INDEX gives a reference, text that is no number as its row or
+    /// column is #VALUE! (Excel's `="x"*1` is #VALUE!, E-TEXT-ARGUMENT-READ-AS-ZERO),
+    /// and so is a LAMBDA, which is no number at all
+    #[test]
+    fn index_as_a_reference_refuses_a_row_or_column_that_is_no_number() {
+        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "#VALUE!");
+        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "#VALUE!");
+        fails_on_d("=ROW(INDEX(d.a, LAMBDA(x, x)))", "must be a number");
+        fails_on_d("=ROW(INDEX(d.a, 1, LAMBDA(x, x)))", "must be a number");
+    }
+
     /// ROW, COLUMN, ROWS and COLUMNS of what INDIRECT, INDEX and OFFSET give:
     /// Excel's ROW(A2:A6) is rows 2 to 6 (1 to 5 by Forge's count, SUM 15),
     /// COLUMN(C2:C6) 3, COLUMN(A2:B2) {1, 2} (SUM 3), ROWS(A2:B6) 5,
@@ -800,8 +839,8 @@ mod tests {
         // INDEX past its column, as INDEX alone refuses it
         fails_on_d("=ROW(INDEX(d.a, 6))", "#REF!: INDEX row 6 out of bounds");
         fails_on_d("=ROW(INDEX(d.a, 2, 2))", "#REF!: INDEX column 2 is past");
-        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "row_num must be a number");
-        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "col_num must be a number");
+        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "#VALUE!");
+        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "#VALUE!");
         fails_on_d("=ROW(INDEX(d.a))", "INDEX requires");
         fails_on_d("=ROW(OFFSET(d.a))", "OFFSET requires");
         fails_on_d(
@@ -1025,5 +1064,53 @@ mod tests {
             h::eval("OFFSET(t.v, 1, 0, 1, 1)", &ctx).ok(),
             Some(Value::Number(20.0))
         );
+    }
+
+    /// A name LET binds to a row is a place of one row and as many columns:
+    /// OFFSET of it by 0 rows and 0 columns is the same 1-by-3 reference, by
+    /// Excel's OFFSET page (E-OFFSET-OF-A-BOUND-ROW)
+    #[test]
+    fn a_bound_row_keeps_its_columns() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("LET(x, {1,2,3}, ROWS(OFFSET(x, 0, 0)))", 1.0);
+        h::is_exactly("LET(x, {1,2,3}, COLUMNS(OFFSET(x, 0, 0)))", 3.0);
+        h::is_exactly("LET(x, {1;2;3}, ROWS(OFFSET(x, 0, 0)))", 3.0);
+        h::is_exactly("LET(x, {1;2;3}, COLUMNS(OFFSET(x, 0, 0)))", 1.0);
+        h::is_exactly("LET(x, {1;2;3}, OFFSET(x, 1, 0, 1, 1))", 2.0);
+        // A bound row still reads as its items, and a negative width of it
+        // is refused, not turned into a rightward block
+        h::is_exactly("LET(x, {1,2,3}, SUM(OFFSET(x, 0, 0)))", 6.0);
+        // A part of a table-shaped list is still refused as too wide
+        h::fails_in(
+            "LET(x, SEQUENCE(2, 3), SUM(OFFSET(x, 0, 0, 1, 3)))",
+            &crate::core::array_calculator::evaluator::EvalContext::new(),
+            "no two-dimensional values",
+        );
+        // A bound row of three columns is no place of one column
+        h::fails_in(
+            "LET(x, {1,2,3}, OFFSET(x, 0, 0, 1, 1))",
+            &crate::core::array_calculator::evaluator::EvalContext::new(),
+            "neighbours Forge does not know",
+        );
+        h::fails_in(
+            "LET(x, {1,2,3}, OFFSET(x, 0, 0, 1, -3))",
+            &crate::core::array_calculator::evaluator::EvalContext::new(),
+            "neighbours Forge does not know",
+        );
+    }
+
+    /// Blind cases (ADR-090) of the shape of a bound array's OFFSET; its 3-by-2 array is SEQUENCE(3,2), as Forge has no 2-D constants (ADR-064)
+    #[test]
+    fn blind_cases_of_a_bound_array() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, figure) in [
+            ("LET(x,SEQUENCE(3,2),ROWS(OFFSET(x,0,0)))", 3.0),
+            ("LET(x,SEQUENCE(3,2),COLUMNS(OFFSET(x,0,0)))", 2.0),
+            ("LET(x,{1,2,3},ROWS(x))", 1.0),
+            ("LET(x,{1;2;3},COLUMNS(x))", 1.0),
+            ("LET(x,5,ROWS(OFFSET(x,0,0)))", 1.0),
+        ] {
+            h::is_exactly(formula, figure);
+        }
     }
 }

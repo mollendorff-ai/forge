@@ -2,6 +2,7 @@
 //! PPMT, IPMT, EFFECT, NOMINAL, PRICEDISC, YIELDDISC, ACCRINT
 
 mod dated;
+mod ddb;
 mod securities;
 
 use super::{collect_numeric_values, evaluate, require_args, require_args_range};
@@ -21,7 +22,7 @@ pub(super) fn require_sign_change(name: &str, values: &[f64]) -> Result<(), Eval
         Ok(())
     } else {
         Err(EvalError::new(format!(
-            "{name} needs at least one positive and one negative cash flow"
+            "#NUM!: {name} needs at least one positive and one negative cash flow"
         )))
     }
 }
@@ -121,7 +122,7 @@ pub(super) fn solve_rate(
     }
 
     Err(EvalError::new(format!(
-        "{name} did not converge: no rate found where NPV is zero"
+        "#NUM!: {name} did not converge: no rate found where NPV is zero"
     )))
 }
 
@@ -230,7 +231,7 @@ pub fn try_evaluate(
         "RATE" => eval_rate(name, args, ctx)?,
         "SLN" => eval_sln(name, args, ctx)?,
         "DB" => eval_db(name, args, ctx)?,
-        "DDB" => eval_ddb(name, args, ctx)?,
+        "DDB" => ddb::eval_ddb(name, args, ctx)?,
         "MIRR" => eval_mirr(name, args, ctx)?,
         "PPMT" => eval_ppmt(name, args, ctx)?,
         "IPMT" => eval_ipmt(name, args, ctx)?,
@@ -516,59 +517,6 @@ fn eval_db(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalEr
     }
 
     Ok(Value::Number(depreciation))
-}
-
-/// Evaluate `DDB`.
-fn eval_ddb(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    require_args_range(name, args, 4, 5)?;
-    let cost = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires cost"))?;
-    let salvage = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires salvage"))?;
-    let life = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires life"))?;
-    let mut period = evaluate(&args[3], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires period"))?;
-    let factor = if args.len() > 4 {
-        number_or(&args[4], ctx, 2.0)?
-    } else {
-        2.0
-    };
-
-    if life == 0.0 {
-        return Err(EvalError::new("DDB: life cannot be zero"));
-    }
-    // Excel: a period before the first or after the life is #NUM!
-    if period <= 0.0 || period > life {
-        return Err(EvalError::new(format!(
-            "#NUM!: DDB period must be above 0 and at most the life ({life}), got {period}"
-        )));
-    }
-
-    // A period after 0 but before 1 is the first period, as Gnumeric's
-    // `gnumeric_ddb` reads it (LibreOffice's `ScDDB` gives an error), and
-    // with a life under 1 that first period takes all down to the salvage
-    // (Forge gave 63053.12 for DDB(944326.664492, 910840.7, 21, 0.8, 3),
-    // reading 0.8 as it is; Gnumeric gives 33485.96)
-    if period < 1.0 {
-        if life < 1.0 {
-            return Ok(Value::Number((cost - salvage).max(0.0)));
-        }
-        period = 1.0;
-    }
-
-    // The closed form VDB uses, as both engines do: a fractional
-    // period is read as it is, and once the value is down to the
-    // salvage there is nothing more to take (the loop over whole
-    // periods gave 1.10 for DDB(202.845, 35.9, 21, 18.7), where both
-    // engines give 0)
-    Ok(Value::Number(super::schedule::declining(
-        cost, salvage, life, period, factor,
-    )))
 }
 
 /// Evaluate `MIRR`.
@@ -940,49 +888,6 @@ mod tests {
         // DB last period (life + 1)
         let result = eval("DB(10000, 1000, 5, 6, 6)", &ctx).unwrap();
         assert!(matches!(result, Value::Number(n) if n >= 0.0));
-    }
-
-    #[test]
-    fn test_ddb_zero_life() {
-        let ctx = EvalContext::new();
-        let result = eval("DDB(10000, 1000, 0, 1)", &ctx);
-        assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("zero"));
-    }
-
-    #[test]
-    fn test_ddb_with_factor() {
-        let ctx = EvalContext::new();
-        // DDB with custom factor
-        let result = eval("DDB(10000, 1000, 5, 1, 1.5)", &ctx).unwrap();
-        assert!(matches!(result, Value::Number(n) if n > 0.0));
-    }
-
-    #[test]
-    fn test_ddb_below_salvage() {
-        let ctx = EvalContext::new();
-        // DDB where depreciation would go below salvage
-        // High salvage relative to cost
-        let result = eval("DDB(10000, 9000, 5, 5)", &ctx).unwrap();
-        assert!(matches!(result, Value::Number(n) if n >= 0.0));
-    }
-
-    /// A period after 0 and before 1 is the first period, as in Gnumeric's
-    /// `gnumeric_ddb` (by hand from its steps: the first period takes cost
-    /// times factor over life, at most down to the salvage), and with a life
-    /// under 1 it takes all down to the salvage
-    #[test]
-    fn ddb_reads_a_period_under_one_as_the_first() {
-        use super::super::tests::{is_exactly, near, number};
-        // 944326.664492 / 7 is more than the 33485.964492 above the salvage
-        assert!(near(
-            number("DDB(944326.664492, 910840.7, 21, 0.8, 3)"),
-            33_485.964_492
-        ));
-        // 1000 * 2 / 10
-        is_exactly("DDB(1000, 100, 10, 0.5)", 200.0);
-        is_exactly("DDB(1000, 100, 0.5, 0.25)", 900.0);
-        is_exactly("DDB(100, 200, 0.5, 0.25)", 0.0);
     }
 
     #[test]

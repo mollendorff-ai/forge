@@ -26,25 +26,36 @@ impl ArrayCalculator {
     /// calculated first, with its own includes, so a value or column an
     /// included file defines by formula is available. Namespaces are taken in
     /// name order, so an error is the same on every run.
-    pub(super) fn included_values(&self) -> ForgeResult<Included> {
-        let mut namespaces: Vec<&String> = self.model.resolved_includes.keys().collect();
+    pub(super) fn included_values(&mut self) -> ForgeResult<Included> {
+        let mut namespaces: Vec<String> = self.model.resolved_includes.keys().cloned().collect();
         namespaces.sort();
         let mut values = Vec::new();
         let mut tables = Vec::new();
-        for namespace in namespaces {
-            let resolved = &self.model.resolved_includes[namespace];
-            let calculated = Self::with_plan(resolved.model.clone(), self.plan.include(namespace))
-                .calculate_all()
-                .map_err(|e| {
-                    let reason = match e {
-                        ForgeError::Eval(msg) => msg,
-                        other => other.to_string(),
-                    };
-                    ForgeError::Eval(format!(
-                        "included file '{}' (as {namespace}): {reason}",
-                        resolved.include.file
-                    ))
-                })?;
+        for namespace in &namespaces {
+            let resolved = self
+                .model
+                .resolved_includes
+                .get_mut(namespace)
+                .expect(super::KEPT);
+            // Copied, unless the caller does not read the included models
+            // back (see `ArrayCalculator::leaving_included_models`)
+            let model = if self.keeps_included_models {
+                resolved.model.clone()
+            } else {
+                std::mem::take(&mut resolved.model)
+            };
+            let mut calculator = Self::with_plan(model, self.plan.include(namespace));
+            calculator.keeps_included_models = self.keeps_included_models;
+            let calculated = calculator.calculate_all().map_err(|e| {
+                let reason = match e {
+                    ForgeError::Eval(msg) => msg,
+                    other => other.to_string(),
+                };
+                ForgeError::Eval(format!(
+                    "included file '{}' (as {namespace}): {reason}",
+                    resolved.include.file
+                ))
+            })?;
             for (path, var) in &calculated.scalars {
                 if let Some(value) = scalar_value(var) {
                     values.push((format!("@{namespace}.{path}"), value));
@@ -155,6 +166,35 @@ fx:
         format!(
             "_forge_version: \"5.0.0\"\n_includes:\n  - file: rates.yaml\n    as: rates\n{body}"
         )
+    }
+
+    /// E-MONTE-CARLO-SPEED: a calculator that leaves the included models
+    /// out gives the same scalars and tables; the model it gives back holds
+    /// an empty model for the included file, where the other keeps it
+    #[test]
+    fn leaving_the_included_models_gives_the_same_results() {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::write(dir.path().join("rates.yaml"), RATES).unwrap();
+        let main =
+            main_with("s:\n  eur:\n    value: null\n    formula: \"=1000 * @rates.fx.eur_usd\"\n");
+        std::fs::write(dir.path().join("main.yaml"), main).unwrap();
+        let model = crate::parser::parse_model(&dir.path().join("main.yaml")).unwrap();
+        let kept = super::ArrayCalculator::new(model.clone())
+            .calculate_all()
+            .unwrap();
+        let left = super::ArrayCalculator::new(model)
+            .leaving_included_models()
+            .calculate_all()
+            .unwrap();
+        // 1000 / 0.92, by hand
+        let eur = left.scalars["s.eur"].value.unwrap();
+        assert!((eur - 1000.0 / 0.92).abs() < 1e-9, "{eur}");
+        assert_eq!(
+            format!("{:?} {:?}", left.scalars, left.tables),
+            format!("{:?} {:?}", kept.scalars, kept.tables)
+        );
+        assert!(left.resolved_includes["rates"].model.scalars.is_empty());
+        assert_eq!(kept.resolved_includes["rates"].model.scalars.len(), 2);
     }
 
     #[test]

@@ -145,14 +145,23 @@ fn finite(result: f64) -> Result<Value, EvalError> {
     }
 }
 
+/// An operand of arithmetic as a number: text as VALUE reads it, as Excel's
+/// operators do (`"50%"`, `"$5"`, `"1,000"`; blind case B23 of
+/// E-RANGE-NUMERIC-TEXT), with spaces around it but no other whitespace (a
+/// tab or a no-break space is no number).
+fn operand(value: &Value) -> Option<f64> {
+    match value {
+        Value::Text(text) => value
+            .as_number()
+            .or_else(|| super::text::convert::read_number(text.trim_matches(' '))),
+        other => other.as_number(),
+    }
+}
+
 /// Both operands as numbers, or an error naming the side that is not one.
 fn numbers(left: &Value, right: &Value) -> Result<(f64, f64), EvalError> {
-    let l = left
-        .as_number()
-        .ok_or_else(|| EvalError::new("Left operand must be a number"))?;
-    let r = right
-        .as_number()
-        .ok_or_else(|| EvalError::new("Right operand must be a number"))?;
+    let l = operand(left).ok_or_else(|| EvalError::new("Left operand must be a number"))?;
+    let r = operand(right).ok_or_else(|| EvalError::new("Right operand must be a number"))?;
     Ok((l, r))
 }
 
@@ -198,7 +207,7 @@ fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Va
         // `+` adds, as in Excel: a date is its day number and "5" is 5.
         // Text that is neither is #VALUE!; `&` joins text (ADR-054).
         "+" => {
-            let (Some(l), Some(r)) = (left.as_number(), right.as_number()) else {
+            let (Some(l), Some(r)) = (operand(left), operand(right)) else {
                 return Err(EvalError::new(
                     "#VALUE!: + adds numbers; use & or CONCAT to join text",
                 ));
