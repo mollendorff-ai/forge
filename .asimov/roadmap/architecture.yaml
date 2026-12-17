@@ -35,6 +35,12 @@ backlog:
     why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN). ADR-095: ColumnValue::Mixed, which was a formula column's only, is also a column of data in model format 5.7.0 (['n/a', 100, 200]), with CellValue::Empty for null among its values. The features lane added ADR-095's row to docs/architecture/README.md, as a new ADR needs; page 02 (the data model) still says a column of data holds one kind"
     how: "Page 02's sentence on ColumnValue and its class diagram name Mixed for data and CellValue::Empty"
     model: "Sonnet 5.5, low: a sentence and a diagram"
+  - id: AR-VOI-UNDER-RISK
+    title: "16-RISKS.md and 09-ANALYSIS-ENGINES.md follow ADR-083's addendum of 2026-12-17"
+    why: "Filed 2026-12-17 by the features lane (F-VALUE-OF-INFORMATION-UNSURE-ZERO). 16-RISKS.md's row 'The value of information prints an input the runs cannot tell from zero as 0, and gives Latin hypercube plain Monte Carlo's standard error' names two items: the features half is done (such an input prints 'under about 512, which 5,000 runs cannot tell from 0', InputValue::under in src/monte_carlo/decision.rs, under in the JSON); the engine half, E-VOI-SE-LATIN-HYPERCUBE, is not"
+    how: "Narrow the row to the standard error, dropping F-VALUE-OF-INFORMATION-UNSURE-ZERO from it (which then moves to done in features.yaml), until E-VOI-SE-LATIN-HYPERCUBE is done, then move it to Closed; 09-ANALYSIS-ENGINES.md's value of information section names under and the order (reported values, then those not told from 0 by their bound, then 0)"
+    acceptance: "The row and the page say what is built; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: the addendum says what to write"
   - id: A-ADR-054-TEXT-HANDED-ON
     title: "ADR-054's addendum says text handed on from typed text is text to N and the IS functions"
     why: "Filed 2026-12-16 by the engine lane (E-N-OF-TEXT-SHAPED-AS-A-DATE, decided by the maintainer the same day: follow Excel). Decision 2 of the addendum of 2026-12-13 names text typed in the formula and text made by & or a text function; it now also covers such text handed on by a LET name, IF, CHOOSE, IFS, SWITCH, INDEX, VLOOKUP, HLOOKUP, XLOOKUP, SORT, UNIQUE, FILTER and a LAMBDA parameter (src/core/array_calculator/evaluator/info/text.rs, typed_text): LET(x, \"2024-01-15\", N(x)) and N(INDEX({\"2024-01-15\",\"x\"}, 1)) are 0, as the maintainer's Excel gives. A date-shaped value held in the model is still a date (decision 3, ruled 2026-12-14)"

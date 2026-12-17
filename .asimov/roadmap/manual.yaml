@@ -78,6 +78,12 @@ backlog:
     model: "Sonnet 5.5, low: a sentence and a test, then a run"
     built_so_far: "2026-12-15. SKILL.md, after the paragraph on a link (where each typed figure names its command), says it holds for every figure of the answer, an aside included: one with no command that printed it is run first, a break-even with forge break-even, never from your own sum, even where the question did not ask for it. Held by one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs. Left: I3 again on a fresh Sonnet 5.5 session once a release carries it, the audit lane's (ADR-090); this item closes when its result is recorded"
 
+  - id: M-VOI-UNDER-PAGES
+    title: "The pages say an input's value the runs cannot tell from 0 is printed as the most it may be worth"
+    why: "Filed 2026-12-17 by the features lane (F-VALUE-OF-INFORMATION-UNSURE-ZERO, ADR-083's addendum of 2026-12-17). forge simulate printed an input's value under three standard errors as 0; it now prints 'under about 512, which 5,000 runs cannot tell from 0' (the estimate, floored at 0, plus three standard errors), and the JSON gives it as under. 0 stays for an input the objective does not read and for one whose standard error is 0 (one that never changes the choice, as the food truck's weather). docs/FEATURES.md line 623 still says 'a value under three standard errors is printed as 0'"
+    how: "FEATURES.md's paragraph follows the addendum; the guide's page on what it is worth to find out says it where it explains the weather's 0 (which stays 0) and the note on fewer than 5,000 runs; docs/MCP.md, if it lists the decision's keys, names under"
+    acceptance: "No page says an input under three standard errors is printed as 0; markdownlint passes"
+    model: "Sonnet 5.5, low: a paragraph from the addendum"
   - id: M-WEEKDAY-BEFORE-MARCH-1900
     title: "The guide says a weekday before 1900-03-01 is the real calendar's, where Excel's differs"
     why: "Ruled by the maintainer on 2026-12-17 (engine E-WEEKDAY-BEFORE-MARCH-1900), to be recorded as a documented difference from Excel: before 1900-03-01 Forge answers by the real calendar, as LibreOffice and Google Sheets do, not by Excel's 29 February 1900 that never was. WEEKDAY(0) is 1 in Forge and 7 in Excel; WEEKDAY(60) and EDATE(60, 0) are #NUM! in Forge, 4 and 60 in Excel. No page lists Forge's differences from Excel"
