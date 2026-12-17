@@ -25,8 +25,11 @@ pub(super) fn evaluate_iteration(
         iter_model.set_input(var_name, value)?;
     }
 
-    // Every iteration has the same formulas, so they are parsed and ordered once
-    let calculator = ArrayCalculator::with_plan(iter_model, std::rc::Rc::clone(plan));
+    // Every iteration has the same formulas, so they are parsed and ordered
+    // once; only the outputs are read back, so the included files' models are
+    // calculated without a copy of each
+    let calculator =
+        ArrayCalculator::with_plan(iter_model, std::rc::Rc::clone(plan)).leaving_included_models();
     let calculated = if only_outputs {
         // A search over many simulations: a formula no output uses may fail
         // at an input's end of the range without failing the answer

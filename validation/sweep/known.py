@@ -238,10 +238,14 @@ RULES = [
          lambda c: any(v is not None and v < 61 for v in c.get("date_args", [])),
          "A date given as a day number before 61 (TRUE, FALSE, an empty cell, 0, -1): before 1900-03-01, where Forge has no dates (ADR-054); Excel counts its 29 February 1900 there, and a negative day is #NUM! in Excel and a date in both engines",
          "ADR-054 (decided)"),
-    Rule("text-true-is-not-a-number", ["CUMIPMT", "CUMPRINC", "NORM.DIST"],
+    Rule("text-true-is-not-a-number", ["*"],
          lambda c: '"TRUE" typed' in c.get("label", ""),
-         "The text \"TRUE\" typed where a number or a flag is taken: #VALUE! in Excel, which converts no text but a number's (its = \"TRUE\"*1 is #VALUE!), as Forge gives here; both engines read it as TRUE",
-         "Excel's conversion of text; the engines, not Forge"),
+         "The text \"TRUE\" typed where a number or a flag is taken: #VALUE! in Forge, which converts no text but a number's; Excel gives #VALUE! where a number is taken (its = \"TRUE\"*1 and PMT(0.05,12,1000,100,\"TRUE\") are #VALUE!, the maintainer's Excel 2026-12-13, excel_asked.py row 68); for a flag (range_lookup, a1, ignore_empty) the item E-TEXT-ARGUMENT-READ-AS-ZERO decides the same, not measured in Excel; both engines read it as TRUE",
+         "Excel's conversion of text (excel_asked.py row 68); the engines, not Forge"),
+    Rule("xlookup-text-match-mode", ["XLOOKUP"],
+         lambda c: c.get("label", "").startswith("argument 5") and any(k in c.get("label", "") for k in ("text typed", '"" typed')),
+         "XLOOKUP with text that is no number as match_mode (\"x\", \"\"): #VALUE! in Forge, as for any text where a number is taken (E-TEXT-ARGUMENT-READ-AS-ZERO); LibreOffice 26.2 ignores it and matches",
+         "E-TEXT-ARGUMENT-READ-AS-ZERO (engine); LibreOffice, not Forge"),
     Rule("vdb-negative-salvage", ["VDB"],
          lambda c: "argument 2: negative" in c.get("label", ""),
          "VDB with a negative salvage: #NUM! (Excel's VDB page: all arguments but no_switch must be positive), as Forge gives; both engines depreciate past the cost",
@@ -254,11 +258,6 @@ RULES = [
          lambda c: "a row constant" in c.get("label", ""),
          "FORECAST.LINEAR of a row constant against a table column of as many values: Forge pairs them; LibreOffice refuses the shapes; Excel pairs them as Forge does (5.210526, the maintainer's Excel 2026-12-13, row 67)",
          "excel_asked.py round inputs (row 67): no finding"),
-    Rule("text-read-as-zero", ["*"],
-         lambda c: any(c.get("label", "").endswith(t) for t in ("text typed", '"" typed', '"x" typed', '"TRUE" typed'))
-             and c["forge"] not in (ERR, "#ERR"),
-         "Text typed where a number or a flag is taken (\"x\", \"\", \"TRUE\"): Forge reads it as 0 or FALSE and answers (ROUND(2.345,\"x\") 2, PMT(\"x\",12,1000) -83.33); Excel gives #VALUE!, as both engines do but for \"TRUE\", which they read as TRUE",
-         "E-TEXT-ARGUMENT-READ-AS-ZERO (engine)"),
     Rule("empty-cell-time-and-flag", ["HOUR", "MINUTE", "SECOND", "NORM.DIST"],
          lambda c: "empty cell" in c.get("label", ""),
          "An empty cell given to HOUR, MINUTE or SECOND, or as NORM.DIST's flag: an error in Forge; 0 and FALSE in Excel, as in both engines",
@@ -284,7 +283,7 @@ RULES = [
 EXCELIN = {"two-dimensional-constant", "row-and-column-shape", "criteria-range-not-a-reference",
            "logical-kept-logical", "text-is-not-a-number-in-a-match", "typed-numeric-text-counted", "geomean-typed-zero",
            "value-of-a-logical-cell", "type-of-a-cell", "day-before-march-1900", "text-true-is-not-a-number",
-           "vdb-negative-salvage", "text-format-asked", "forecast-row-against-column", "text-read-as-zero",
+           "xlookup-text-match-mode", "vdb-negative-salvage", "text-format-asked", "forecast-row-against-column",
            "empty-cell-time-and-flag", "ddb-vdb-not-positive", "vdb-factor-zero", "xirr-date-of-zero"}
 assert EXCELIN <= {r.id for r in RULES}
 

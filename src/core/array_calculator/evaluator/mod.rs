@@ -687,10 +687,9 @@ pub(crate) fn number_or(arg: &Expr, ctx: &EvalContext, default: f64) -> Result<f
             )));
         }
     }
-    if matches!(value, Value::Null) {
-        return Ok(0.0); // an empty cell given for an argument is 0 (ADR-059)
-    }
-    Ok(value.as_number().unwrap_or(default))
+    // An empty cell is 0 (ADR-059), and text that is no number #VALUE!
+    // (E-TEXT-ARGUMENT-READ-AS-ZERO)
+    Ok(value.argument_number()?.unwrap_or(default))
 }
 
 /// Collect all numeric values from arguments (handles arrays)

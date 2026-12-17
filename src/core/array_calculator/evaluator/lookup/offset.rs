@@ -768,6 +768,17 @@ mod tests {
         is_on_d("=SUM(INDEX(d.a, 0))", 150.0);
     }
 
+    /// Where INDEX gives a reference, text that is no number as its row or
+    /// column is #VALUE! (Excel's `="x"*1` is #VALUE!, E-TEXT-ARGUMENT-READ-AS-ZERO),
+    /// and so is a LAMBDA, which is no number at all
+    #[test]
+    fn index_as_a_reference_refuses_a_row_or_column_that_is_no_number() {
+        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "#VALUE!");
+        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "#VALUE!");
+        fails_on_d("=ROW(INDEX(d.a, LAMBDA(x, x)))", "must be a number");
+        fails_on_d("=ROW(INDEX(d.a, 1, LAMBDA(x, x)))", "must be a number");
+    }
+
     /// ROW, COLUMN, ROWS and COLUMNS of what INDIRECT, INDEX and OFFSET give:
     /// Excel's ROW(A2:A6) is rows 2 to 6 (1 to 5 by Forge's count, SUM 15),
     /// COLUMN(C2:C6) 3, COLUMN(A2:B2) {1, 2} (SUM 3), ROWS(A2:B6) 5,
@@ -800,8 +811,8 @@ mod tests {
         // INDEX past its column, as INDEX alone refuses it
         fails_on_d("=ROW(INDEX(d.a, 6))", "#REF!: INDEX row 6 out of bounds");
         fails_on_d("=ROW(INDEX(d.a, 2, 2))", "#REF!: INDEX column 2 is past");
-        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "row_num must be a number");
-        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "col_num must be a number");
+        fails_on_d("=ROW(INDEX(d.a, \"x\"))", "#VALUE!");
+        fails_on_d("=ROW(INDEX(d.a, 1, \"x\"))", "#VALUE!");
         fails_on_d("=ROW(INDEX(d.a))", "INDEX requires");
         fails_on_d("=ROW(OFFSET(d.a))", "OFFSET requires");
         fails_on_d(

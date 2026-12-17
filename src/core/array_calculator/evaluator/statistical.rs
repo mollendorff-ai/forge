@@ -86,7 +86,9 @@ fn eval_stdev_p_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 
 /// The numbers `MODE` counts. Excel's page: text and logical values of an
 /// array or reference are ignored (a date is its day number); typed into the
-/// list, a logical value or numeric text counts and other text is `#VALUE!`.
+/// list, numeric text counts and other text is `#VALUE!`. A logical value is
+/// left out wherever it is: the maintainer's Excel gives #N/A for
+/// MODE(TRUE,TRUE,2) (roadmap E-MODE-XNPV-TYPED-LOGICAL).
 fn mode_values(args: &[Expr], ctx: &EvalContext) -> Result<Vec<f64>, EvalError> {
     let mut values = Vec::new();
     for arg in args {
@@ -110,9 +112,6 @@ fn mode_values(args: &[Expr], ctx: &EvalContext) -> Result<Vec<f64>, EvalError> 
                         "#VALUE!: \"{text}\" typed into the list is not a number"
                     ))
                 })?);
-            },
-            Value::Boolean(_) if typed::is_typed(arg, ctx) => {
-                values.extend(typed::typed_number(&value));
             },
             _ => {},
         }
@@ -538,11 +537,29 @@ mod tests {
             );
         }
         assert_eq!(eval("MODE(\"2\", 1, 2)", &ctx).unwrap(), Value::Number(2.0));
-        assert_eq!(eval("MODE(TRUE, 1, 2)", &ctx).unwrap(), Value::Number(1.0));
-        assert_eq!(
-            eval("MODE.SNGL(TRUE, 1, 2)", &ctx).unwrap(),
-            Value::Number(1.0)
-        );
+    }
+
+    /// The maintainer's Excel for iPhone, 2026-12-16: MODE(TRUE,TRUE,2) is
+    /// #N/A, so a logical value typed into the list is not counted (Forge
+    /// gave 1, reading TRUE as 1). With TRUE left out, MODE(TRUE,1,2) has no
+    /// value twice, #N/A, and MODE(TRUE,2,2) is 2. Roadmap
+    /// E-MODE-XNPV-TYPED-LOGICAL
+    #[test]
+    fn mode_leaves_a_typed_logical_value_out() {
+        let ctx = EvalContext::new();
+        for f in [
+            "MODE(TRUE,TRUE,2)",
+            "MODE.SNGL(TRUE,TRUE,2)",
+            "MODE(TRUE, 1, 2)",
+            "MODE(FALSE, 0, 2)",
+        ] {
+            let got = eval(f, &ctx);
+            assert!(
+                matches!(&got, Err(e) if e.to_string().contains("#N/A")),
+                "{f}: {got:?}"
+            );
+        }
+        assert_eq!(eval("MODE(TRUE, 2, 2)", &ctx).unwrap(), Value::Number(2.0));
     }
 
     #[test]
@@ -1015,5 +1032,74 @@ mod tests {
             matches!(&got, Err(e) if e.to_string().contains("is not written in a Forge formula")),
             "{got:?}"
         );
+    }
+
+    /// Blind cases written by a fresh agent (another model) from the roadmap items, Excel's documented rules and the maintainer's measurements, never the diff, as it wrote them, each with its source (roadmap E-XIRR-DATE-OF-ZERO, E-XNPV-LOGICAL-IS-NUM-ERROR, E-DDB-VDB-NOT-POSITIVE, E-MODE-XNPV-TYPED-LOGICAL)
+    #[test]
+    fn blind_cases_of_mode_and_logical_values() {
+        let ctx = EvalContext::new();
+        let cases: Vec<(&str, Result<f64, &str>, &str)> = vec![
+            ("MODE({1,2,2,3})", Ok(2.0), "definition"),
+            ("MODE(1,2,3)", Err("#N/A"), "rule 4: no repeated number"),
+            (
+                "MODE(3,1,1,3)",
+                Ok(3.0),
+                "rule 4: tie goes to the first met (3 is met first)",
+            ),
+            (
+                "MODE.SNGL(-1,-1,0)",
+                Ok(-1.0),
+                "definition, negative numbers",
+            ),
+            (
+                "MODE(TRUE,TRUE,2)",
+                Err("#N/A"),
+                "Excel measured: typed logicals not counted",
+            ),
+            (
+                "MODE(TRUE,1,1)",
+                Ok(1.0),
+                "rule 4: the logical is ignored, 1 repeats",
+            ),
+            (
+                "MODE(\"2\",2,3)",
+                Ok(2.0),
+                "rule 4: typed numeric text counts as 2",
+            ),
+            (
+                "MODE(\"a\",1,1)",
+                Err("#VALUE!"),
+                "rule 4: typed non-numeric text",
+            ),
+            (
+                "MODE({TRUE,TRUE,2})",
+                Err("#N/A"),
+                "rule 4: logicals in an array constant ignored",
+            ),
+            (
+                "MODE({\"a\",\"a\",1,1})",
+                Ok(1.0),
+                "rule 4: text in an array constant ignored",
+            ),
+            ("MODE(5,5,5)", Ok(5.0), "definition, one value repeated"),
+        ];
+        for (formula, want, source) in cases {
+            let got = eval(formula, &ctx)
+                .map(|v| v.as_number())
+                .map_err(|e| e.to_string());
+            match want {
+                Ok(w) => assert!(
+                    got.clone()
+                        .ok()
+                        .flatten()
+                        .is_some_and(|g| (g - w).abs() <= w.abs().max(1.0) * 1e-9),
+                    "{formula} ({source}): {got:?} want {w}"
+                ),
+                Err(code) => assert!(
+                    got.as_ref().err().is_some_and(|e| e.contains(code)),
+                    "{formula} ({source}): {got:?} want {code}"
+                ),
+            }
+        }
     }
 }
