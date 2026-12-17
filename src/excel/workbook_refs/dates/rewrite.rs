@@ -989,6 +989,30 @@ mod tests {
         }
     }
 
+    /// A date column read as text is refused where it is the whole column
+    /// (Excel's TEXT of a range is no plain text), whether the argument is
+    /// whole by its place (CONCAT's lone name, XMATCH's array) or inside a
+    /// reader of whole columns (SUMPRODUCT's, INDEX's array: a value MATCH
+    /// looks up in text is that text), and written
+    /// row by row as its text where it is the row's
+    #[test]
+    fn a_date_column_read_as_text_whole_is_refused() {
+        let whole = "the dates of d are read as text, a whole column at once";
+        for formula in [
+            "=CONCAT(d)",
+            "=XMATCH(\"x\", d)",
+            "=SUMPRODUCT(MATCH(d, name, 0))",
+            "=SUMPRODUCT(COUNTIF(name, d))",
+            "=INDEX(IF(v > 1, name, d), 1)",
+        ] {
+            assert_eq!(refused(formula, Holds::Other), whole, "{formula}");
+        }
+        assert_eq!(
+            export("=CONCAT(d, \"x\")", Holds::Other).unwrap(),
+            "=CONCAT(TEXT(YEAR(A2) * 10000 + MONTH(A2) * 100 + DAY(A2), \"0000-00-00\"), \"x\")"
+        );
+    }
+
     #[test]
     fn an_array_constant_of_numbers_is_kept_as_it_is() {
         assert_eq!(
