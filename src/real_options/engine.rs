@@ -910,6 +910,22 @@ mod engine_tests {
         assert_eq!(trigger("Sell assets"), "value < $3,000,000");
     }
 
+    /// A contract option is taken when the project falls below what it is
+    /// worth once contracted: 0.6 x 10,000,000 = 6,000,000 by hand
+    #[test]
+    fn a_contract_is_taken_below_the_contracted_value() {
+        let config = create_test_config().with_option(OptionDefinition::contract(
+            "Scale back",
+            0.6,
+            1_000_000.0,
+        ));
+        let result = RealOptionsEngine::new(config).map(|e| e.analyze());
+        assert_eq!(
+            result.map(|r| r.options["Scale back"].optimal_trigger.clone()),
+            Ok("value < $6,000,000".to_string())
+        );
+    }
+
     mod blind_cases {
         //! Blind cases of E-REAL-OPTIONS-TREE-PROBABILITY,
         //! E-REAL-OPTIONS-NONSENSE-VALUED and E-UNUSED-ANALYSIS-KEYS (2026-12-13),
