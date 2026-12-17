@@ -12,8 +12,13 @@ use num_traits::ToPrimitive;
 /// (E-ARRAY-FUNCTIONS-ON-A-ROW). Every row is kept, in Excel's order:
 /// numbers, then text without regard to case, then FALSE and TRUE, then
 /// empty cells (E-UNIQUE-SORT-TEXT); rows that tie keep their order.
+/// `order`, the third argument, is 1 (ascending, when it is not given) or -1
+/// (descending: that order turned round, empty cells still last and rows
+/// that tie still in their order), alone or as an array of one value; any
+/// other value is #VALUE!, as in `LibreOffice` 26.2
+/// (F-FILTER-SORT-UNIQUE-ARGUMENTS).
 pub fn eval_sort(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
-    require_args_range("SORT", args, 1, 2)?;
+    require_args_range("SORT", args, 1, 3)?;
     let grid = evaluate(&args[0], ctx)?.into_grid();
     let columns = grid.columns();
     // sort_index is from 1 to the array's columns, cut to a whole number
@@ -30,9 +35,40 @@ pub fn eval_sort(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
             "#VALUE!: SORT: sort_index {index} must be from 1 to the array's columns, {columns}"
         )));
     };
+    let descending = match args.get(2) {
+        Some(arg) => descending(&evaluate(arg, ctx)?)?,
+        None => false,
+    };
     let mut rows: Vec<&[Value]> = grid.chunks(columns).collect();
-    rows.sort_by(|a, b| sort_order(&a[by - 1], &b[by - 1]));
+    let empty = |value: &Value| matches!(value, Value::Null);
+    rows.sort_by(|a, b| {
+        let (a, b) = (&a[by - 1], &b[by - 1]);
+        // Empty cells go last either way, as Excel's default sort orders
+        // and LibreOffice 26.2 put them
+        let order = sort_order(a, b);
+        empty(a)
+            .cmp(&empty(b))
+            .then(if descending { order.reverse() } else { order })
+    });
     Ok(Value::Array(Grid::new(rows.concat(), columns)))
+}
+
+/// Whether SORT's `order` asks for descending: 1 (or TRUE) is ascending and
+/// -1 descending, and anything else, text included, is #VALUE!
+fn descending(order: &Value) -> Result<bool, EvalError> {
+    let order = match order {
+        Value::Array(items) if items.len() == 1 => &items[0],
+        other => other,
+    };
+    match order {
+        Value::Number(n) if n.to_bits() == 1.0_f64.to_bits() => Ok(false),
+        Value::Number(n) if n.to_bits() == (-1.0_f64).to_bits() => Ok(true),
+        Value::Boolean(true) => Ok(false),
+        other => Err(EvalError::new(format!(
+            "#VALUE!: SORT: order must be 1 (ascending) or -1 (descending), not {}",
+            other.as_text()
+        ))),
+    }
 }
 
 #[cfg(test)]
@@ -134,6 +170,96 @@ mod tests {
         fails_with("SUM(SORT({3;1;2}, -1))", "#VALUE!");
     }
 
+    // F-FILTER-SORT-UNIQUE-ARGUMENTS: SORT takes order, its third argument,
+    // as forge functions lists it: -1 sorts descending. INDEX(SORT(d.a, 1,
+    // -1), 1) for a 1 to 4 is 4 in Excel (the item; by hand, the largest),
+    // where Forge said "SORT requires 1-2 arguments, got 3". The
+    // maintainer's Excel (iOS, 2026-12-09; validation/sweep/excel_asked.py
+    // rows 13 to 18): SORT({"b";2;TRUE;1;"a";FALSE}, 1, -1) is TRUE, FALSE,
+    // b, a, 2, 1, the ascending order turned round.
+    #[test]
+    fn sort_takes_its_order() {
+        use super::super::super::tests::{is_exactly_in, numbers, table};
+        let d = table(&[("a", numbers(&[1.0, 2.0, 3.0, 4.0]))]);
+        is_exactly_in("INDEX(SORT(t.a, 1, -1), 1)", &d, 4.0);
+        is_exactly_in("INDEX(SORT(t.a, 1, 1), 1)", &d, 1.0);
+        let text = |s: &str| Value::Text(s.to_string());
+        assert_eq!(
+            eval(
+                "SORT({\"b\";2;TRUE;1;\"a\";FALSE}, 1, -1)",
+                &EvalContext::new()
+            ),
+            Ok(Value::Array(
+                vec![
+                    Value::Boolean(true),
+                    Value::Boolean(false),
+                    text("b"),
+                    text("a"),
+                    Value::Number(2.0),
+                    Value::Number(1.0),
+                ]
+                .into()
+            ))
+        );
+    }
+
+    // SORT's order is 1 or -1 alone: LibreOffice 26.2 (recalculating a
+    // workbook written with openpyxl, as validation/sweep/arrayf.py does,
+    // 2026-12-16) gives Err:504, its #VALUE!, for 0, 2, -2, 1.5, -1.5, -0.9
+    // and "x", and reads TRUE as 1. Rows that tie keep their order when it
+    // is -1 too: SORT({"b";"B";"a"}, 1, -1) is b, B, a.
+    #[test]
+    fn sort_order_is_one_or_minus_one() {
+        use super::super::super::tests::{fails_with, is_exactly, text};
+        for order in ["0", "2", "-2", "1.5", "-1.5", "-0.9", "\"x\"", "FALSE"] {
+            fails_with(
+                &format!("INDEX(SORT({{3;1;2;4}}, 1, {order}), 1)"),
+                "#VALUE!: SORT: order must be 1 (ascending) or -1",
+            );
+        }
+        is_exactly("INDEX(SORT({3;1;2;4}, 1, TRUE), 1)", 1.0);
+        fails_with("INDEX(SORT({3;1;2;4}, 1, 1/0), 1)", "Division by zero");
+        // An array of one value is that value: {-1} sorts descending, and
+        // {-1;1} is #VALUE! (LibreOffice 26.2: 3 and Err:504)
+        is_exactly("INDEX(SORT({3;1;2}, 1, {-1}), 1)", 3.0);
+        fails_with(
+            "INDEX(SORT({3;1;2}, 1, {-1;1}), 1)",
+            "#VALUE!: SORT: order must be 1",
+        );
+        assert_eq!(text("INDEX(SORT({\"b\";\"B\";\"a\"}, 1, -1), 1)"), "b");
+        assert_eq!(text("INDEX(SORT({\"b\";\"B\";\"a\"}, 1, -1), 2)"), "B");
+    }
+
+    // Empty cells go last in a descending sort too (Excel's default sort
+    // orders: blanks are always last, ascending or descending; LibreOffice
+    // 26.2 sorts a range 1, empty, 3, empty with -1 to 3, 1, then the empty
+    // cells). Found by the review: the order turned round put them first.
+    #[test]
+    fn empty_cells_go_last_either_way() {
+        use super::super::super::tests::table;
+        let n = table(&[(
+            "n",
+            vec![
+                Value::Number(1.0),
+                Value::Null,
+                Value::Number(3.0),
+                Value::Null,
+            ],
+        )]);
+        assert_eq!(
+            eval("SORT(t.n, 1, -1)", &n),
+            Ok(Value::Array(
+                vec![
+                    Value::Number(3.0),
+                    Value::Number(1.0),
+                    Value::Null,
+                    Value::Null
+                ]
+                .into()
+            ))
+        );
+    }
+
     // Blind cases of a fresh agent (ADR-090), figures from Excel's rules or by
     // hand as it wrote them: sort_index 1 of one column sorts ascending.
     #[test]
@@ -182,7 +308,14 @@ mod tests {
 
     #[test]
     fn an_error_in_any_argument_is_the_sorts_error() {
-        super::super::super::tests::each_argument("SORT", &[("1", None), ("1", None)]);
+        super::super::super::tests::each_argument(
+            "SORT",
+            &[
+                ("1", None),
+                ("1", None),
+                ("-1", Some("#VALUE!: SORT: order must be 1")),
+            ],
+        );
     }
 }
 

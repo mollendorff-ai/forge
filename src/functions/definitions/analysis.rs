@@ -510,7 +510,7 @@ pub static ANALYSIS_FUNCTIONS: &[FunctionDef] = &[
         name: "SCENARIO",
         category: Category::Advanced,
         description: "Scenario lookup",
-        syntax: "=SCENARIO(name)",
+        syntax: "=SCENARIO(scenario, variable)",
         scalar: true,
     },
     // ══════════════════════════════════════════════════════════════════════════
