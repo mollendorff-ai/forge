@@ -276,7 +276,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends r-base-core r-cran-jsonlite
       # A pull request and a push: seed 1 and 300 games, 200 seeded runs of each
       # match. On Mondays, and on demand, the week's seed (year and ISO week),
-      # 3,000 games and 1,000 runs, to find what nobody wrote a case for. A
+      # 3,000 games, 100 more of 7 to 10 strategies a side and 1,000 runs, to find what nobody wrote a case for. A
       # failure prints the command that replays it.
       - name: Games
         working-directory: validation/games
@@ -288,10 +288,12 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             seed="${SEED_INPUT:-$(date -u +%G%V)}"
             games="${GAMES_INPUT:-3000}"
+            large=100
             runs=1000
           else
             seed=1
             games=300
+            large=0
             runs=200
           fi
-          python3 -I run.py --seed "$seed" --games "$games" --runs "$runs" --fail
+          python3 -I run.py --seed "$seed" --games "$games" --large "$large" --runs "$runs" --fail
