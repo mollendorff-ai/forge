@@ -849,6 +849,40 @@ r:
         );
     }
 
+    /// E-RANGE-NUMERIC-TEXT: a column of mixed kinds counts as text with a
+    /// digit only for a text cell that has one, and as undated only when none
+    /// of its texts reads as a date
+    #[test]
+    fn a_mixed_column_is_judged_by_its_text_cells() {
+        use crate::types::CellValue::{Boolean, Empty, Number, Text};
+        let mixed = |cells| ColumnValue::Mixed(cells);
+        let mut table = crate::types::Table::new("t".to_string());
+        let columns = [
+            ("coded", mixed(vec![Number(5.0), Text("x3".to_string())])),
+            ("words", mixed(vec![Number(5.0), Text("x".to_string())])),
+            ("numbers", mixed(vec![Number(5.0), Boolean(true), Empty])),
+            (
+                "dated",
+                mixed(vec![Number(5.0), Text("2026-01-15".to_string())]),
+            ),
+            (
+                "both",
+                mixed(vec![Text("x3".to_string()), Text("2026-01-15".to_string())]),
+            ),
+        ];
+        for (name, values) in columns {
+            table.add_column(Column::new(name.to_string(), values));
+        }
+        assert_eq!(
+            ExcelExporter::mixed_columns(&table).collect::<Vec<_>>(),
+            ["coded"]
+        );
+        assert_eq!(
+            ExcelExporter::undated_mixed_columns(&table).collect::<Vec<_>>(),
+            ["coded"]
+        );
+    }
+
     /// The cells of a sheet that `fill` wrote, read back from the saved workbook
     fn read_back(fill: impl FnOnce(&mut Worksheet)) -> calamine::Range<calamine::Data> {
         use calamine::Reader;
