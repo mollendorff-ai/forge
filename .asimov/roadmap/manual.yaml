@@ -102,6 +102,13 @@ backlog:
     acceptance: "No page says switch or compound is refused; each kind's inputs are named where the other four's are; markdownlint passes"
     model: "Sonnet 5.5, low: pages from the ADR and --help"
 
+  - id: M-ROADMAP-DONE-LOG-MOVE
+    title: "High priority: this lane's done: list moves to .asimov/done/manual.yaml (ADR-098), once the mechanism is built"
+    why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits: manual.yaml is 230 KB, 206 KB of it done:. Held until R-ROADMAP-DONE-LOG (release) builds the log file, the script and the checks that read it"
+    how: "Run the release lane's archive script on manual.yaml, keep done: for the items finished since the last release, check cargo test -p mollendorff-forge-repo -- lanes risks passes, and that git grep -n 'id: <ID>' .asimov finds a moved item"
+    acceptance: "manual.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
+    model: "Sonnet 5.5, low: a script and a check"
+
 done:
   - id: M-UNKNOWN-NAME-WARNING
     title: "The warning for a name that names nothing under IFERROR, IFNA, TYPE or an IS function, in docs/FEATURES.md"
