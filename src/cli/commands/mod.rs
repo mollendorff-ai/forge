@@ -283,7 +283,7 @@ pub(super) fn calculated(
             formatted.insert(name.clone(), text);
         }
         if var.date_text().is_some() {
-            dates.insert(name.clone());
+            dates.insert(name);
         }
     }
 
