@@ -59,6 +59,13 @@ backlog:
     acceptance: "No architecture page says switch or compound is refused; architecture_docs.rs passes"
     model: "Sonnet 5.5, low: three rows"
 
+  - id: A-MONTE-CARLO-THREADS
+    title: "ADR-017 is superseded: forge simulate calculates its draws on several threads, with the same figures"
+    why: "Filed 2026-12-18 by the engine lane (E-MONTE-CARLO-SPEED, step 5). ADR-017 (Accepted) decided that Monte Carlo runs one draw after another on one thread, for bit-for-bit reproducibility, and ADR-016 lists single-threaded (v1) with parallel simulation as future work. Step 5 shares the draws among the machine's threads (src/monte_carlo/parallel.rs, evaluate_shared; MonteCarloEngine::run_in_parallel), and keeps the reproducibility ADR-017 asked for by another means than one thread: every input is still sampled by one generator before the first draw is calculated, each thread calculates a run of neighbouring draws and only reads what it shares (the compiler holds that: the model is shared as Sync, each thread makes its own evaluator and plan), and each output's values are put back in the order of the draws before any statistic is taken, so every figure is the same whatever the threads (34 runs byte for byte against the single-threaded binary; what_simulate_writes_is_mains_draw_for_draw). ADR-017's other premise, that 100,000 iterations in about 1 s is enough, was answered by the maintainer on 2026-12-13 (speed is a real bottleneck). A run of fewer than 128 draws and the browser use one thread"
+    how: "A new ADR that supersedes ADR-017 (or an addendum to it, as the index's practice decides): the decision, the reason reproducibility holds (sampling before evaluation, runs in order, nothing mutable shared, the first failing draw's error), the measured speed-up (in E-MONTE-CARLO-SPEED's step 5), and the rejected alternatives of ADR-017 (per-chunk seeding) answered; ADR-017's status line and the index row; ADR-016's neutral item 4; page 09's Monte Carlo section if it says one thread"
+    acceptance: "No architecture page says forge simulate runs on one thread; the index names the new decision; architecture_docs.rs passes"
+    model: "Sonnet 5.5, medium: the decision is made and measured, the writing is the work"
+
 done:
   - id: AR-POSTS-SITE-PAGES
     title: "Page 07's diagram, page 11 and MAINTAINING.md say the blog posts are published with Studio"

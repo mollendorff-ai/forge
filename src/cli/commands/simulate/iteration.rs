@@ -1,7 +1,54 @@
-//! One iteration of a simulation: the model calculated with the draws.
+//! The iterations of a simulation: the model calculated with each draw.
 
-use crate::core::array_calculator::ArrayCalculator;
+use crate::core::array_calculator::{ArrayCalculator, CalcPlan};
+use crate::error::{ForgeError, ForgeResult};
+use crate::monte_carlo::engine::Evaluator;
+use crate::monte_carlo::{parallel, MonteCarloConfig, MonteCarloEngine, SimulationResult};
 use std::collections::HashMap;
+use std::rc::Rc;
+
+/// Simulate `model`: the same configuration and seed give the same samples,
+/// so two runs that differ in one input see the same draws.
+///
+/// # Errors
+///
+/// Returns an error if a distribution cannot be parsed or an iteration fails.
+pub(in crate::cli::commands) fn run_model(
+    config: &MonteCarloConfig,
+    model: &crate::types::ParsedModel,
+    plan: &Rc<CalcPlan>,
+    only_outputs: bool,
+) -> ForgeResult<SimulationResult> {
+    let mut engine = MonteCarloEngine::new(config.clone()).map_err(ForgeError::Validation)?;
+    engine
+        .parse_distributions_from_model(model)
+        .map_err(ForgeError::Validation)?;
+
+    let output_vars: Vec<(String, Option<(String, usize)>)> = config
+        .outputs
+        .iter()
+        .map(|o| (o.variable.clone(), o.row.clone()))
+        .collect();
+
+    // The draws on every thread the machine runs: this one with `plan`, each
+    // other with a plan of its own, which parses the formulas again
+    let outputs = &output_vars;
+    let make = || -> Box<Evaluator<'_>> {
+        let plan = CalcPlan::new();
+        Box::new(move |inputs: &HashMap<String, f64>| {
+            evaluate_iteration(model, &plan, outputs, inputs, only_outputs)
+        })
+    };
+    engine
+        .run_in_parallel(
+            &mut |inputs: &HashMap<String, f64>| {
+                evaluate_iteration(model, plan, outputs, inputs, only_outputs)
+            },
+            &make,
+            parallel::threads(),
+        )
+        .map_err(ForgeError::Eval)
+}
 
 /// Calculate the model once with the sampled `inputs` and read the outputs.
 ///
@@ -13,7 +60,7 @@ use std::collections::HashMap;
 /// calculated value. Callers must not turn either into a 0 sample.
 pub(super) fn evaluate_iteration(
     model: &crate::types::ParsedModel,
-    plan: &std::rc::Rc<crate::core::array_calculator::CalcPlan>,
+    plan: &Rc<CalcPlan>,
     output_vars: &[(String, Option<(String, usize)>)],
     inputs: &HashMap<String, f64>,
     only_outputs: bool,
@@ -29,7 +76,7 @@ pub(super) fn evaluate_iteration(
     // once; only the outputs are read back, so the included files' models are
     // calculated without a copy of each
     let calculator =
-        ArrayCalculator::with_plan(iter_model, std::rc::Rc::clone(plan)).leaving_included_models();
+        ArrayCalculator::with_plan(iter_model, Rc::clone(plan)).leaving_included_models();
     let calculated = if only_outputs {
         // A search over many simulations: a formula no output uses may fail
         // at an input's end of the range without failing the answer
