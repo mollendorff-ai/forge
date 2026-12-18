@@ -133,6 +133,8 @@ pub fn spearman_with_ranks(x: &[f64], y_ranks: &[f64]) -> f64 {
 ///
 /// An infinity ranks as the number it is, and a NaN (R's NA) after every
 /// number, each NaN its own rank in the order of `values` (`na.last = TRUE`).
+/// Unlike R, which ties equal values only, a number within 1e-10 of the
+/// first of a group of ties is tied with it.
 #[must_use]
 pub fn compute_ranks(values: &[f64]) -> Vec<f64> {
     let n = values.len();
