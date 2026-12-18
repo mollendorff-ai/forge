@@ -125,6 +125,13 @@ backlog:
     how: "Say the list is empty in the first bullet and delete the second"
     acceptance: "SESSIONS-CI.md names no equivalent mutant; cargo test -p mollendorff-forge-repo passes"
     model: "Haiku 5.5, low: two lines"
+  - id: R-RC51-NOTES-ERROR-IN-AN-ITEM
+    title: "rc.51's notes say an error in one item still fails the formula, which rc.51 does not do"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, the released rc.51). CHANGELOG.md's rc.51 Fixed entry on functions of one value says an item whose result is an error fails the whole formula and that SUMPRODUCT(--ISNUMBER(FIND(\"B\", UPPER(d.t)))) and SUM(IFERROR(SQRT({4;-1}), 0)) are refused (E-ERROR-IN-AN-ITEM). The rc.51 binary gives 3 and 2, Excel's figures, and its own summary says an error in one item no longer spoils the rest: the fragment predates E-ERROR-IN-AN-ITEM's merge"
+    how: "Say so in the next release's notes (CHANGELOG.md stays as released)"
+    acceptance: "The next release's notes correct the sentence"
+    model: "Sonnet 5.5, low: one sentence"
 
 done:
   - id: R-SESSIONS-SWARM-LESSONS

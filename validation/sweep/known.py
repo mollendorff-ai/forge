@@ -197,10 +197,6 @@ RULES = [
          lambda c: "a 2-D constant" in c.get("label", "") and "refused" in c,
          "A two-dimensional array constant ({4,1;9,2}): Forge has no two-dimensional values and refuses it, naming the row and column forms to write instead; Excel and both engines read it",
          "ADR-064 (decided)"),
-    Rule("row-and-column-shape", ["XLOOKUP"],
-         lambda c: "a row constant" in c.get("label", ""),
-         "XLOOKUP of a row against a column's values: 9 in Forge, #VALUE! in Excel and LibreOffice (a lookup across a row returns a column of return_array, which a column has one of). ROWS, COLUMNS and SUMPRODUCT tell a row from a column since E-ROW-AND-COLUMN-SHAPE (2026-12-13)",
-         "E-XLOOKUP-ROW-AGAINST-COLUMN (engine)"),
     Rule("criteria-range-not-a-reference", ["COUNTIF", "COUNTIFS", "SUMIF", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "COUNTBLANK"],
          lambda c: any(k in c.get("label", "") for k in ("a row constant", "a column constant", "one number typed", "TRUE typed",
                                                           "numeric text typed")),
@@ -262,29 +258,20 @@ RULES = [
          lambda c: "empty cell" in c.get("label", ""),
          "An empty cell given to HOUR, MINUTE or SECOND, or as NORM.DIST's flag: an error in Forge; 0 and FALSE in Excel, as in both engines",
          "E-EMPTY-CELL-TIME-AND-FLAG (engine)"),
-    Rule("ddb-vdb-not-positive", ["DDB", "VDB"],
-         lambda c: any(k in c.get("label", "") for k in ("zero", "negative", "FALSE typed", "empty cell"))
-             and not (c["fn"] == "VDB" and c["label"].startswith("argument 6")),
-         "DDB with a cost, salvage or factor of 0 or below, and VDB with a negative figure: Forge gives a figure; #NUM! in Excel (its DDB and VDB pages: the arguments must be positive), as in both engines. Not VDB's factor of 0, which Excel takes: VDB(10000,1000,5,1,3,0,FALSE) is 3600, as Forge gives (the maintainer's Excel 2026-12-13, row 72)",
-         "E-DDB-VDB-NOT-POSITIVE (engine)"),
     Rule("vdb-factor-zero", ["VDB"],
          lambda c: c.get("label", "").startswith("argument 6") and any(k in c.get("label", "") for k in ("zero", "FALSE typed", "empty cell")),
          "VDB with a factor of 0 (or FALSE, or an empty cell): Forge gives 3600 for VDB(10000,1000,5,1,3,0,FALSE), as Excel does (the maintainer's Excel 2026-12-13, excel_asked.py row 72); LibreOffice 26.2 and Gnumeric 1.12 give an error",
          "Excel, excel_asked.py round inputs (row 72)"),
-    Rule("xirr-date-of-zero", ["XIRR"],
-         lambda c: "an empty cell in the range" in c.get("label", ""),
-         "XIRR with an empty cell among its dates: Forge gives 2.58E+16, which is no root (the function is positive at every rate, worked in the item); Excel and both engines give #NUM!",
-         "E-XIRR-DATE-OF-ZERO (engine)"),
 ]
 
 
 # The rules of excelin.py, which read a case's label: each sweep lists, as
 # matching nothing, only the rules of its own
-EXCELIN = {"two-dimensional-constant", "row-and-column-shape", "criteria-range-not-a-reference",
+EXCELIN = {"two-dimensional-constant", "criteria-range-not-a-reference",
            "logical-kept-logical", "text-is-not-a-number-in-a-match", "typed-numeric-text-counted", "geomean-typed-zero",
            "value-of-a-logical-cell", "type-of-a-cell", "day-before-march-1900", "text-true-is-not-a-number",
            "xlookup-text-match-mode", "vdb-negative-salvage", "text-format-asked", "forecast-row-against-column",
-           "empty-cell-time-and-flag", "ddb-vdb-not-positive", "vdb-factor-zero", "xirr-date-of-zero"}
+           "empty-cell-time-and-flag", "vdb-factor-zero"}
 assert EXCELIN <= {r.id for r in RULES}
 
 
