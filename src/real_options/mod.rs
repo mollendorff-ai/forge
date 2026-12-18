@@ -5,8 +5,8 @@
 //! - Expand option (scale up if successful)
 //! - Contract option (scale down if weak)
 //! - Abandon option (exit and recover salvage)
-//! - Switch and compound options are refused, not valued: they need inputs
-//!   a real option does not have yet (roadmap F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS)
+//! - Switch option (run the project in another mode, once or back and forth)
+//! - Compound option (invest in stages, a pilot before the plant)
 //! - Black-Scholes and Binomial Tree methods
 //! - Unit tests check prices against `QuantLib` reference values
 //!
@@ -34,21 +34,25 @@
 //!       salvage_value: 3000000
 //! ```
 //!
-//! See ADR-020 for architecture decisions.
+//! See ADR-020 for architecture decisions, and ADR-096 for the switch and
+//! compound options.
 
 pub mod binomial;
 pub mod black_scholes;
+pub mod compound;
 pub mod config;
 pub mod engine;
+pub mod switch;
 
 // Re-exports
 pub use binomial::BinomialTree;
 pub use black_scholes::BlackScholes;
+pub use compound::Stage;
 pub use config::{
     OptionDefinition, OptionType, RealOptionsConfig, UnderlyingConfig, ValuationMethod,
-    COMPOUND_REFUSED, SWITCH_REFUSED,
 };
 pub use engine::{OptionsResult, RealOptionsEngine};
+pub use switch::SwitchTo;
 
 #[cfg(test)]
 mod tests {

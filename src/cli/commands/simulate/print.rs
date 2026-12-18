@@ -369,7 +369,9 @@ monte_carlo:
         );
         assert!(out.contains("(EVPI) is worth about 1,5"), "{out}");
         let weather = out.find("stall.weather  about 1,5").unwrap_or(0);
-        let cost = out.find("stall.cost     0").unwrap_or(0);
+        // The cost never changes the choice, but 1,000 runs cannot tell it
+        // from 0 (F-VALUE-OF-INFORMATION-UNSURE-ZERO)
+        let cost = out.find("stall.cost     under about ").unwrap_or(0);
         assert!(0 < weather && weather < cost, "{out}");
         assert!(out.contains("With fewer than 5,000 runs"), "{out}");
     }

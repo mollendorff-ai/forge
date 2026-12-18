@@ -23,6 +23,30 @@ backlog:
     how: "Add warnings to that list, once a release has it"
     model: "Sonnet 5.5, low: one line"
 
+  - id: AR-VOI-UNDER-RISK
+    title: "16-RISKS.md and 09-ANALYSIS-ENGINES.md follow ADR-083's addendum of 2026-12-17"
+    why: "Filed 2026-12-17 by the features lane (F-VALUE-OF-INFORMATION-UNSURE-ZERO). 16-RISKS.md's row 'The value of information prints an input the runs cannot tell from zero as 0, and gives Latin hypercube plain Monte Carlo's standard error' names two items: the features half is done (such an input prints 'under about 512, which 5,000 runs cannot tell from 0', InputValue::under in src/monte_carlo/decision.rs, under in the JSON); the engine half, E-VOI-SE-LATIN-HYPERCUBE, is not"
+    how: "Narrow the row to the standard error, dropping F-VALUE-OF-INFORMATION-UNSURE-ZERO from it (which then moves to done in features.yaml), until E-VOI-SE-LATIN-HYPERCUBE is done, then move it to Closed; 09-ANALYSIS-ENGINES.md's value of information section names under and the order (reported values, then those not told from 0 by their bound, then 0)"
+    acceptance: "The row and the page say what is built; architecture_docs.rs passes"
+    model: "Haiku 5.5, low: the addendum says what to write"
+  - id: A-ADR-054-TEXT-HANDED-ON
+    title: "ADR-054's addendum says text handed on from typed text is text to N and the IS functions"
+    why: "Filed 2026-12-16 by the engine lane (E-N-OF-TEXT-SHAPED-AS-A-DATE, decided by the maintainer the same day: follow Excel). Decision 2 of the addendum of 2026-12-13 names text typed in the formula and text made by & or a text function; it now also covers such text handed on by a LET name, IF, CHOOSE, IFS, SWITCH, INDEX, VLOOKUP, HLOOKUP, XLOOKUP, SORT, UNIQUE, FILTER and a LAMBDA parameter (src/core/array_calculator/evaluator/info/text.rs, typed_text): LET(x, \"2024-01-15\", N(x)) and N(INDEX({\"2024-01-15\",\"x\"}, 1)) are 0, as the maintainer's Excel gives. A date-shaped value held in the model is still a date (decision 3, ruled 2026-12-14)"
+    how: "A sentence in decision 2, naming the test n_of_text_shaped_as_a_date_is_the_maintainers_excel"
+    model: "Sonnet 5.5, low: a sentence"
+  - id: A-ADR-054-WEEKDAY-BEFORE-MARCH-1900
+    title: "ADR-054 records that a weekday before 1900-03-01 is the real calendar's, a difference from Excel"
+    why: "Ruled by the maintainer on 2026-12-17 (engine E-WEEKDAY-BEFORE-MARCH-1900): before 1900-03-01 Forge answers by the real calendar, as LibreOffice and Google Sheets do, not by Excel's 29 February 1900 that never was (correctness first, Excel compatibility second). WEEKDAY(0) is 1 (day 0 is 1899-12-31, a Sunday) where Excel gives 7, and WEEKDAY(60) and EDATE(60, 0) are #NUM! (day 60 names no day of the calendar) where Excel gives 4 and 60. ADR-054's decision 3 says how a serial below 61 is read, not this"
+    how: "A sentence in ADR-054's decision 3, a documented difference from Excel, naming the test weekdays_before_march_1900_follow_the_real_calendar"
+    model: "Sonnet 5.5, low: a sentence"
+
+  - id: A-SWITCH-COMPOUND-OPTIONS
+    title: "Pages 01, 09 and 16 say a switch and a compound option are valued (ADR-096)"
+    why: "Filed 2026-12-17 by the features lane (F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS). ADR-096 values a compound (stages: [{cost, at}], on the tree and by Geske's formula) and a switch (switch_to: and its costs, on Rubinstein's two-value tree and by Margrabe's formula) in src/real_options/compound.rs and switch.rs. The features lane added ADR-096's row to docs/architecture/README.md and its number to The analyses, and noted it in ADR-020. Page 01's component table (line 235) and page 09's analysis table (line 185) still say switch and compound are refused, and page 16's risk 'Switch and compound real options are refused' is open"
+    how: "Pages 01 and 09 name the six kinds and ADR-096 and the two new modules; page 16's row moves to Closed with the date the item closes (it stays open until the engine's QuantLib specs run, E-QUANTLIB-SWITCH-COMPOUND-SPECS)"
+    acceptance: "No architecture page says switch or compound is refused; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: three rows"
+
 done:
   - id: A-MIXED-DATA-COLUMN
     title: "Page 02 says a column of data may be Mixed, and its ADR-095 is in the index"

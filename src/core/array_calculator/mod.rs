@@ -23,7 +23,6 @@ use crate::types::{Column, ColumnValue, ParsedModel, Table};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use context::column_numbers;
 use errors::{failure_report, locate_error};
 use includes::IncludedTable;
 use names::Sections;
@@ -50,6 +49,18 @@ pub struct ArrayCalculator {
     /// values, tables, scenarios), kept up to date as cells are calculated,
     /// so it is not rebuilt for each formula (see [`ArrayCalculator::evaluate_in_context`]).
     ctx: Option<evaluator::EvalContext>,
+    /// Each column of a table of the model as its row formulas read it by its
+    /// own name ([`column_values`]), built when a formula of the table is
+    /// first evaluated and dropped when the column is calculated, so that it
+    /// is not built again for every formula of the table. Never the list the
+    /// shared context holds under `table.column`: OFFSET finds the table
+    /// column a name is bound to by that list's identity, and a bare name was
+    /// never that list (E-MONTE-CARLO-SPEED)
+    laid_columns: evaluator::NameMap<Rc<evaluator::LaidColumns>>,
+    /// Whether the models of the included files are left in the model as
+    /// given: false for a caller that reads only the model's own scalars and
+    /// tables once it is calculated ([`Self::leaving_included_models`])
+    keeps_included_models: bool,
     /// Parsed formulas, order and name resolution, shared with other
     /// calculations of models with the same formulas
     plan: Rc<CalcPlan>,
@@ -101,7 +112,7 @@ impl ArrayCalculator {
     /// calculation order, name resolution) is not worked out again. Results
     /// are the same as with [`ArrayCalculator::new`].
     #[must_use]
-    pub const fn with_plan(model: ParsedModel, plan: Rc<CalcPlan>) -> Self {
+    pub fn with_plan(model: ParsedModel, plan: Rc<CalcPlan>) -> Self {
         Self {
             model,
             included: Vec::new(),
@@ -109,6 +120,8 @@ impl ArrayCalculator {
             by_last_part: std::cell::OnceCell::new(),
             sections: std::cell::OnceCell::new(),
             ctx: None,
+            laid_columns: evaluator::NameMap::default(),
+            keeps_included_models: true,
             plan,
             fingerprint: 0,
             step: None,
@@ -116,6 +129,17 @@ impl ArrayCalculator {
             game_tables: std::collections::BTreeMap::new(),
             worked_network: None,
         }
+    }
+
+    /// The calculator for a caller that reads only the model's own scalars
+    /// and tables once it is calculated, as each draw of `forge simulate`
+    /// does: each included file's model is calculated where it is, not
+    /// copied, and the model given back holds an empty model in its place
+    /// (E-MONTE-CARLO-SPEED). The results are the same.
+    #[must_use]
+    pub const fn leaving_included_models(mut self) -> Self {
+        self.keeps_included_models = false;
+        self
     }
 
     /// Calculate all formulas in the model
@@ -295,6 +319,7 @@ impl ArrayCalculator {
             .entry(table_name.to_string())
             .or_default()
             .insert(col_name.to_string(), column_values(&result).into());
+        self.forget_laid_column(table_name, col_name);
         let stored = self.model.tables.get_mut(table_name).expect(KEPT);
         stored.add_column(Column::new(col_name.to_string(), result));
         Ok(())
@@ -353,26 +378,13 @@ impl ArrayCalculator {
                     .collect(),
             );
         }
-        ctx.column_numbers = std::rc::Rc::new(
-            self.model
-                .tables
-                .iter()
-                .map(|(name, table)| (name.clone(), column_numbers(table)))
-                .collect(),
-        );
-        ctx.formula_names = std::rc::Rc::new(
-            self.model
-                .scalars
-                .iter()
-                .filter(|(_, scalar)| scalar.formula.is_some())
-                .map(|(name, _)| name.clone())
-                .chain(self.model.tables.iter().flat_map(|(table, tbl)| {
-                    tbl.row_formulas
-                        .keys()
-                        .map(move |column| format!("{table}.{column}"))
-                }))
-                .collect(),
-        );
+        // They depend on the structure alone, so a calculation of a model of
+        // the same structure finds them worked out
+        (ctx.column_numbers, ctx.formula_names) = self.plan.structure(self.fingerprint, |s| {
+            s.context_names
+                .get_or_insert_with(|| self.context_names())
+                .clone()
+        });
         for (table_name, tbl) in &self.model.tables {
             let columns = tbl
                 .columns
@@ -405,10 +417,12 @@ impl ArrayCalculator {
     /// section `section` (scalar formulas) sees: every value by its full name,
     /// then the short names (`price` for `summary.price`) that resolve to
     /// exactly one scalar from that section, then the columns of `table` by
-    /// their own names. The columns, and the few short names that hide a name
-    /// of their own, are laid over the shared context for this formula only
-    /// and removed afterwards; the other short names are read through
-    /// `aliases`, so a formula does not pay for every name in the model.
+    /// their own names. The few short names that hide a name of their own
+    /// are laid among the shared context's scalars for this formula only and
+    /// removed afterwards; the columns are laid beside them, shared with the
+    /// table's other formulas (`EvalContext::columns`), and the other short
+    /// names are read through `aliases`, so a formula does not pay for every
+    /// name in the model.
     fn evaluate_in_context<R>(
         &mut self,
         table: Option<&str>,

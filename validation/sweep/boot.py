@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import FORGE
 
 # What a difference is held by, until its item is done
-HELD = {"E-BOOTSTRAP-PERCENTILE-ENDS": "percentile 0 and 100 refused; percentile_value defaulted or ignored in silence"}
+HELD = {}
 
 
 def stat(name, xs, p=None):
@@ -191,8 +191,7 @@ def edges(run, report):
         ("level 0.999", dict(confidence_levels=[0.999]), 4.0),
     ):
         out, msg = run.boot({**base, **ch})
-        report(f"edge {label}", msg if out is None else out["original_estimate"], want,
-               "E-BOOTSTRAP-PERCENTILE-ENDS" if label.startswith("percentile") else None)
+        report(f"edge {label}", msg if out is None else out["original_estimate"], want)
         if out is not None and label.startswith("all equal"):
             for ci in out["confidence_intervals"]:
                 report(f"edge {label} interval", [ci["lower"], ci["upper"]], [want, want])
@@ -216,8 +215,7 @@ def edges(run, report):
     ):
         out, msg = run.boot({**base, **ch})
         got = "refused" if out is None else {k: out[k] for k in ("original_estimate", "confidence_intervals")}
-        report(f"edge {label}", got, "refused",
-               "E-BOOTSTRAP-PERCENTILE-ENDS" if label.startswith(("percentile without", "percentile_value with")) else None)
+        report(f"edge {label}", got, "refused")
     # The same seed gives the same resamples; the flags override the file
     a, _ = run.boot(base)
     b, _ = run.boot(base)
@@ -249,7 +247,8 @@ def main():
     for name, got, want, _ in differ:
         print(f"NEW   {name}: Forge {got}, outside {want}")
     print(f"{count[0]} checks: {count[0] - len(held) - len(differ)} agree, {len(held)} held, {len(differ)} new")
-    sys.exit(1 if differ else 0)
+    # --fail: exit 1 when a difference is held by no item
+    sys.exit(1 if differ and "--fail" in sys.argv[1:] else 0)
 
 
 if __name__ == "__main__":

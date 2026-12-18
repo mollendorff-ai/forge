@@ -118,15 +118,25 @@ enum Kind<'v> {
 }
 
 impl Kind<'_> {
-    /// How two values of one kind compare: numbers as numbers, logicals with
-    /// FALSE below TRUE, texts ignoring case (an empty text below every other);
-    /// any other pair is not comparable
+    /// How two values compare in a closest match, by Excel's order of types:
+    /// numbers, then texts (ignoring case, an empty text below every other),
+    /// then FALSE, then TRUE; a value of no kind (a blank) is not comparable
     fn compare(&self, other: &Self) -> Option<Ordering> {
         match (self, other) {
             (Self::Number(a), Self::Number(b)) => a.partial_cmp(b),
             (Self::Boolean(a), Self::Boolean(b)) => Some(a.cmp(b)),
             (Self::Text(a), Self::Text(b)) => Some(a.to_lowercase().cmp(&b.to_lowercase())),
-            _ => None,
+            (Self::Other, _) | (_, Self::Other) => None,
+            _ => Some(self.rank().cmp(&other.rank())),
+        }
+    }
+
+    /// The place of a kind in Excel's order of types
+    const fn rank(&self) -> u8 {
+        match self {
+            Self::Number(_) | Self::Other => 0,
+            Self::Text(_) => 1,
+            Self::Boolean(_) => 2,
         }
     }
 }
@@ -247,10 +257,10 @@ pub(super) fn xmatch_index(
         };
         let wanted = Kind::of(single);
         if !matches!(wanted, Kind::Other) {
-            // The closest value of the lookup value's kind on the chosen
-            // side (numbers, a date as its day number, as MATCH takes them;
-            // logicals, FALSE below TRUE; or texts, ignoring case; never one
-            // for another); the first met wins a tie
+            // The closest value on the chosen side, in Excel's order of
+            // types (numbers, a date as its day number, as MATCH takes them;
+            // then texts, ignoring case; then FALSE, then TRUE); the first
+            // met wins a tie
             let side = if match_mode == -1 {
                 Ordering::Less
             } else {
@@ -1042,11 +1052,15 @@ mod tests {
     /// types); 33 is #N/A if a blank is skipped (2 if it counts as 0); 42, an
     /// empty array from FILTER, is #CALC! (Excel for iOS, 2026-12-12: answered, and Forge gives #N/A, a wrong answer held by E-EXCEL-ERRORS-FILTER-SORT-TYPES)
     #[test]
-    fn blind_cases_awaiting_excel() {
+    fn closest_match_takes_every_type_in_excels_order() {
         use crate::core::array_calculator::evaluator::tests as h;
         let ctx = EvalContext::new();
-        h::fails_in("XMATCH(10, {1, \"z\", TRUE}, 1)", &ctx, "#N/A");
-        h::fails_in("XMATCH(FALSE, {1, \"a\", TRUE}, -1)", &ctx, "#N/A");
+        // Excel for iPhone, 2026-12-13 (excel_asked.py rows 56 and 57): a
+        // closest match takes every item in Excel's order of types
+        h::is_exactly("XMATCH(10, {1, \"z\", TRUE}, 1)", 2.0);
+        h::is_exactly("XMATCH(FALSE, {1, \"a\", TRUE}, -1)", 2.0);
+        h::is_exactly("XLOOKUP(10, {1, \"z\", TRUE}, {7, 8, 9}, 0, 1)", 8.0);
+        h::is_exactly("XLOOKUP(FALSE, {1, \"a\", TRUE}, {7, 8, 9}, 0, -1)", 8.0);
         let blanks = h::table(&[(
             "v",
             vec![
@@ -1152,5 +1166,60 @@ mod tests {
         ] {
             h::fails_in(formula, &ctx, "#CALC!");
         }
+    }
+
+    /// Blind cases (ADR-090) of the closest match across types, by a fresh
+    /// agent from Excel's order of types alone; each figure is its hand
+    /// derivation or the maintainer's Excel (`excel_asked.py` rows 56, 57)
+    #[test]
+    fn blind_cases_of_the_closest_match_across_types() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = EvalContext::new();
+        for (formula, position) in [
+            ("XMATCH(10,{1,\"z\",TRUE},-1)", 1.0),
+            ("XMATCH(10,{TRUE,\"z\",1},1)", 2.0),
+            ("XMATCH(0,{\"a\",FALSE,TRUE},1)", 1.0),
+            ("XMATCH(\"m\",{1,5,\"a\",\"z\",TRUE},-1)", 3.0),
+            ("XMATCH(\"m\",{1,5,\"a\",\"z\",TRUE},1)", 4.0),
+            ("XMATCH(\"M\",{\"a\",\"m\",\"z\"},-1)", 2.0),
+            ("XMATCH(\"B\",{\"a\",\"c\"},1)", 2.0),
+            ("XMATCH(\"b\",{\"A\",\"C\"},-1)", 1.0),
+            ("XMATCH(FALSE,{0,\"FALSE\",TRUE},-1)", 2.0),
+            ("XMATCH(FALSE,{0,\"FALSE\",TRUE},1)", 3.0),
+            ("XMATCH(TRUE,{1,\"TRUE\",FALSE},-1)", 3.0),
+            ("XMATCH(1,{TRUE,\"1\",0},-1)", 3.0),
+            ("XMATCH(1,{TRUE,\"1\",0},1)", 2.0),
+            ("XMATCH(-5,{-10,-3,0},-1)", 1.0),
+            ("XMATCH(-5,{-10,-3,0},1)", 2.0),
+            ("XMATCH(5,{5},1)", 1.0),
+            ("XMATCH(4,{3,7,3},-1)", 1.0),
+            ("XMATCH(4,{3,7,3},-1,-1)", 3.0),
+            ("XMATCH(9.99999999999999E+307,{1,\"a\"},1)", 2.0),
+            ("XLOOKUP(10,{1,\"z\",TRUE},{5,6,7},0,1)", 6.0),
+            ("XLOOKUP(10,{1,\"z\",TRUE},{5,6,7},0,-1)", 5.0),
+            ("XLOOKUP(FALSE,{1,\"x\",TRUE},{10,20,30},0,-1)", 20.0),
+        ] {
+            h::is_exactly(formula, position);
+        }
+        for formula in [
+            "XMATCH(0,{\"a\",FALSE,TRUE},-1)",
+            "XMATCH(TRUE,{1,\"TRUE\",FALSE},1)",
+            "XMATCH(1,{TRUE,\"1\",0},0)",
+            "XMATCH(6,{5},1)",
+        ] {
+            h::fails_in(formula, &ctx, "#N/A");
+        }
+        let blanks = h::table(&[(
+            "v",
+            vec![Value::Number(1.0), Value::Null, Value::Number(5.0)],
+        )]);
+        h::is_exactly_in("XMATCH(2, t.v, 1)", &blanks, 3.0);
+        h::fails_in("XMATCH(0, t.v, -1)", &blanks, "#N/A");
+        // A blank is no number, text or logical value, so it is below no text
+        // and above no logical value: nothing is smaller than "a" or TRUE here
+        let text_and_blank = h::table(&[("v", vec![Value::Null, Value::Text("b".into())])]);
+        h::fails_in("XMATCH(\"a\", t.v, -1)", &text_and_blank, "#N/A");
+        let only_blank = h::table(&[("v", vec![Value::Null])]);
+        h::fails_in("XMATCH(TRUE, t.v, -1)", &only_blank, "#N/A");
     }
 }
