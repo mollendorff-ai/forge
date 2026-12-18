@@ -138,9 +138,9 @@ impl ArrayCalculator {
     /// values are changed (see [`Self::laid_columns`]). The table was laid
     /// for the formula that calculated the column
     pub(super) fn forget_laid_column(&mut self, table: &str, column: &str) {
-        if let Some(laid) = self.laid_columns.get_mut(table) {
-            Rc::make_mut(laid).by_name.remove(column);
-        }
+        // The formula's evaluation laid the table, and nothing removed it
+        let laid = self.laid_columns.get_mut(table).expect(super::KEPT);
+        Rc::make_mut(laid).by_name.remove(column);
     }
 }
 
@@ -269,6 +269,32 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("COLUMN needs a table column"), "{err}");
+    }
+
+    /// A short name of a section that hides a top-level scalar not yet
+    /// calculated is laid for the section's formula and taken out after it:
+    /// `x` in `s` is `s.x`, 3, so `s.y` is 3 * 2 = 6; the top-level `x`,
+    /// calculated after `s.y`, is 6 + 1 = 7, and `z` reads it, 7 * 10 = 70
+    #[test]
+    fn a_short_name_over_a_scalar_not_yet_calculated_is_taken_out_after() {
+        use crate::types::Variable;
+        let mut model = ParsedModel::new();
+        let scalar = |name: &str, value: Option<f64>, formula: Option<&str>| {
+            Variable::new(name.to_string(), value, formula.map(str::to_string))
+        };
+        for variable in [
+            scalar("s.x", Some(3.0), None),
+            scalar("s.y", None, Some("=x * 2")),
+            scalar("x", None, Some("=s.y + 1")),
+            scalar("z", None, Some("=x * 10")),
+        ] {
+            model.add_scalar(variable.path.clone(), variable);
+        }
+        let calculated = ArrayCalculator::new(model).calculate_all().unwrap();
+        let value = |name: &str| calculated.scalars[name].value;
+        assert_eq!(value("s.y"), Some(6.0));
+        assert_eq!(value("x"), Some(7.0));
+        assert_eq!(value("z"), Some(70.0));
     }
 
     /// A column a row formula misspells is named among the names it may
