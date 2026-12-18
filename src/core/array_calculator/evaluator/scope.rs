@@ -1,6 +1,6 @@
-//! What a formula sees besides the context's own names: the short names of
-//! its section (T1-SCALAR-SCALING), and a row hidden while a table argument
-//! is read as a whole column.
+//! What a formula sees besides the context's own names: the columns of its
+//! table laid over them, the short names of its section (T1-SCALAR-SCALING),
+//! and a row hidden while a table argument is read as a whole column.
 
 use super::{evaluate_expr, EvalContext, EvalError, NameMap, Value};
 use crate::core::array_calculator::parser::Expr;
@@ -28,6 +28,44 @@ impl Aliases {
     /// Every short name
     pub fn keys(&self) -> impl Iterator<Item = &String> {
         self.own.keys().chain(self.unique.keys())
+    }
+}
+
+impl EvalContext {
+    /// The value of a name a formula reads without a table: the laid
+    /// column's of that name, else the scalar's, else that of the full name
+    /// it is a short name for
+    #[must_use]
+    pub fn get_scalar(&self, name: &str) -> Option<&Value> {
+        if let Some(column) = self.columns.as_ref().and_then(|columns| columns.get(name)) {
+            return Some(column);
+        }
+        self.scalars.get(name).or_else(|| {
+            let full = self.aliases.as_ref()?.get(name)?;
+            self.scalars.get(full)
+        })
+    }
+
+    /// Take `name` out of the columns laid over the context, for a name
+    /// bound over them that must hide the column (see [`EvalContext::columns`]).
+    /// The columns are copied only when they hold the name.
+    pub fn unlay(&mut self, name: &str) {
+        if let Some(columns) = self.columns.as_mut() {
+            if columns.contains_key(name) {
+                std::rc::Rc::make_mut(columns).remove(name);
+            }
+        }
+    }
+
+    /// The names a formula reads without a table: the laid columns', the
+    /// scalars' and the short names'.
+    pub(super) fn names(&self) -> impl Iterator<Item = &str> {
+        self.columns
+            .iter()
+            .flat_map(|columns| columns.keys())
+            .chain(self.scalars.keys())
+            .chain(self.aliases.iter().flat_map(|a| a.keys()))
+            .map(String::as_str)
     }
 }
 

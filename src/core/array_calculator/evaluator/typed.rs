@@ -92,6 +92,7 @@ impl EvalContext {
                 }
             },
         );
+        self.unlay(&name);
         self.scalars.insert(name, value);
     }
 }

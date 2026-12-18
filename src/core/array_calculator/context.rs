@@ -57,26 +57,30 @@ impl ArrayCalculator {
         ctx.formula_table = table.map(str::to_string);
         ctx.formula_column = None;
         let table = table.and_then(|name| self.model.tables.get(name).map(|table| (name, table)));
-        if let Some((name, table)) = table {
+        ctx.columns = table.map(|(name, table)| {
             // Each column as a formula reads it, built once until the column
-            // changes (see `ArrayCalculator::laid_columns`)
+            // changes (see `ArrayCalculator::laid_columns`), and laid by
+            // sharing it: nothing is put in the scalars or taken out again.
             // Found by its name, a key made only the first time
             if !self.laid_columns.contains_key(name) {
-                self.laid_columns
-                    .insert(name.to_string(), evaluator::NameMap::default());
+                self.laid_columns.insert(name.to_string(), Rc::default());
             }
             let laid = self.laid_columns.get_mut(name).expect("just laid");
-            for (col_name, col) in &table.columns {
-                let values = laid
-                    .entry(col_name.clone())
-                    .or_insert_with(|| Arc::new(column_values(&col.values)));
-                lay(
-                    &mut ctx,
-                    col_name.clone(),
-                    evaluator::Value::Array(Arc::clone(values).into()),
-                );
+            // A column is only ever added to the table, and dropped from what
+            // is laid when it is calculated: the same count is the same columns
+            if laid.len() != table.columns.len() {
+                let columns = Rc::make_mut(laid);
+                for (col_name, col) in &table.columns {
+                    if !columns.contains_key(col_name) {
+                        columns.insert(
+                            col_name.clone(),
+                            evaluator::Value::Array(Arc::new(column_values(&col.values)).into()),
+                        );
+                    }
+                }
             }
-        }
+            Rc::clone(laid)
+        });
         ctx.current_row = None;
         ctx.row_count = Some(table.map_or(0, |(_, table)| table.row_count()));
         LaidContext {
@@ -94,6 +98,9 @@ impl ArrayCalculator {
             aliases,
         } = laid;
         ctx.aliases = aliases;
+        // What is laid is shared again only with the kept columns, which a
+        // column calculated next then changes without a copy
+        ctx.columns = None;
         for (name, previous) in saved.into_iter().rev() {
             match previous {
                 Some(value) => ctx.scalars.insert(name, value),
@@ -131,10 +138,9 @@ impl ArrayCalculator {
     /// values are changed (see [`Self::laid_columns`]). The table was laid
     /// for the formula that calculated the column
     pub(super) fn forget_laid_column(&mut self, table: &str, column: &str) {
-        self.laid_columns
-            .entry(table.to_string())
-            .or_default()
-            .remove(column);
+        if let Some(laid) = self.laid_columns.get_mut(table) {
+            Rc::make_mut(laid).remove(column);
+        }
     }
 }
 
@@ -183,5 +189,42 @@ mod tests {
             calculated(model, "z"),
             ColumnValue::Number(vec![11.0, 21.0])
         );
+    }
+
+    /// A LET name and a LAMBDA parameter hide the column of their name in
+    /// their own formula only, though the columns are shared from formula to
+    /// formula. `x` is 1 and 2, the names 10 and 5. By hand: `y` is
+    /// 10 + 1 = 11 in each row, `w` is 5 * 2 = 10, `z` reads the column
+    /// again, 1 + 1 and 2 + 1, and `v` binds a name the table does not have,
+    /// 10 + 1 and 10 + 2
+    #[test]
+    fn a_name_bound_over_a_column_hides_it_in_its_own_formula_only() {
+        let model = model(
+            &[("x", vec![1.0, 2.0])],
+            &[
+                ("y", "=LET(x, 10, x + 1)"),
+                ("w", "=LAMBDA(x, x * 2)(5)"),
+                ("z", "=x + 1"),
+                ("v", "=LET(a, 10, a + x)"),
+            ],
+        );
+        let calculated = ArrayCalculator::new(model).calculate_all().unwrap();
+        let column = |name: &str| calculated.tables["t"].columns[name].values.clone();
+        assert_eq!(column("y"), ColumnValue::Number(vec![11.0, 11.0]));
+        assert_eq!(column("w"), ColumnValue::Number(vec![10.0, 10.0]));
+        assert_eq!(column("z"), ColumnValue::Number(vec![2.0, 3.0]));
+        assert_eq!(column("v"), ColumnValue::Number(vec![11.0, 12.0]));
+    }
+
+    /// A column a row formula misspells is named among the names it may
+    /// mean, though the columns are not among the scalars
+    #[test]
+    fn a_misspelled_column_names_the_column() {
+        let model = model(&[("amount", vec![1.0])], &[("y", "=amont * 2")]);
+        let err = ArrayCalculator::new(model)
+            .calculate_all()
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("Did you mean 'amount'?"), "{err}");
     }
 }
