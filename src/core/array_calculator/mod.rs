@@ -56,7 +56,7 @@ pub struct ArrayCalculator {
     /// shared context holds under `table.column`: OFFSET finds the table
     /// column a name is bound to by that list's identity, and a bare name was
     /// never that list (E-MONTE-CARLO-SPEED)
-    laid_columns: evaluator::NameMap<Rc<evaluator::NameMap<evaluator::Value>>>,
+    laid_columns: evaluator::NameMap<Rc<evaluator::LaidColumns>>,
     /// Whether the models of the included files are left in the model as
     /// given: false for a caller that reads only the model's own scalars and
     /// tables once it is calculated ([`Self::leaving_included_models`])
@@ -417,10 +417,12 @@ impl ArrayCalculator {
     /// section `section` (scalar formulas) sees: every value by its full name,
     /// then the short names (`price` for `summary.price`) that resolve to
     /// exactly one scalar from that section, then the columns of `table` by
-    /// their own names. The columns, and the few short names that hide a name
-    /// of their own, are laid over the shared context for this formula only
-    /// and removed afterwards; the other short names are read through
-    /// `aliases`, so a formula does not pay for every name in the model.
+    /// their own names. The few short names that hide a name of their own
+    /// are laid among the shared context's scalars for this formula only and
+    /// removed afterwards; the columns are laid beside them, shared with the
+    /// table's other formulas (`EvalContext::columns`), and the other short
+    /// names are read through `aliases`, so a formula does not pay for every
+    /// name in the model.
     fn evaluate_in_context<R>(
         &mut self,
         table: Option<&str>,

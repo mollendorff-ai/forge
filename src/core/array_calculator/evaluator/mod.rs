@@ -29,7 +29,7 @@ mod trig;
 mod typed;
 mod values;
 pub(crate) mod wildcard;
-pub use scope::{evaluate_without_row, Aliases};
+pub use scope::{evaluate_without_row, Aliases, LaidColumns};
 pub(crate) use serial::parse_date_value;
 pub use serial::{
     date_result, date_serial, excel_date_serial, excel_serial, serial_date_text, serial_day,
@@ -70,7 +70,7 @@ pub struct EvalContext {
     /// name; a name bound over them (LET, LAMBDA, a column growing row by row
     /// through PREV) is taken out of them ([`EvalContext::unlay`]), so that it
     /// hides the column as it did.
-    pub columns: Option<std::rc::Rc<NameMap<Value>>>,
+    pub columns: Option<std::rc::Rc<LaidColumns>>,
     /// Table data (`table_name` -> `column_name` -> values)
     pub tables: NameMap<NameMap<std::sync::Arc<Vec<Value>>>>,
     /// Scenarios (`scenario_name` -> `variable_name` -> value)
@@ -98,9 +98,9 @@ pub struct EvalContext {
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
-    /// may use, with the full name each stands for. A name in `scalars`
-    /// comes first, so a column or a LAMBDA parameter laid over the context
-    /// hides a short name, as it hid one laid there.
+    /// may use, with the full name each stands for. A laid column and a name
+    /// in `scalars` come first, so a column or a LAMBDA parameter hides a
+    /// short name (see [`EvalContext::get_scalar`]).
     pub aliases: Option<std::rc::Rc<Aliases>>,
     /// Each table's column numbers as `forge export` lays the table out, the
     /// first column being 1 (column A): what COLUMN answers
@@ -471,7 +471,7 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
                 key.push_str(table);
                 key.push('.');
                 key.push_str(column);
-                ctx.scalars.get(key.as_str()).cloned()
+                ctx.named(key.as_str()).cloned()
             });
             if let Some(value) = scalar {
                 return Ok(value);

@@ -68,10 +68,10 @@ impl ArrayCalculator {
             let laid = self.laid_columns.get_mut(name).expect("just laid");
             // A column is only ever added to the table, and dropped from what
             // is laid when it is calculated: the same count is the same columns
-            if laid.len() != table.columns.len() {
+            if laid.by_name.len() != table.columns.len() {
                 let columns = Rc::make_mut(laid);
                 for (col_name, col) in &table.columns {
-                    if !columns.contains_key(col_name) {
+                    if !columns.by_name.contains_key(col_name) {
                         columns.insert(
                             col_name.clone(),
                             evaluator::Value::Array(Arc::new(column_values(&col.values)).into()),
@@ -139,7 +139,7 @@ impl ArrayCalculator {
     /// for the formula that calculated the column
     pub(super) fn forget_laid_column(&mut self, table: &str, column: &str) {
         if let Some(laid) = self.laid_columns.get_mut(table) {
-            Rc::make_mut(laid).remove(column);
+            Rc::make_mut(laid).by_name.remove(column);
         }
     }
 }
@@ -214,6 +214,61 @@ mod tests {
         assert_eq!(column("w"), ColumnValue::Number(vec![10.0, 10.0]));
         assert_eq!(column("z"), ColumnValue::Number(vec![2.0, 3.0]));
         assert_eq!(column("v"), ColumnValue::Number(vec![11.0, 12.0]));
+    }
+
+    /// A column whose name holds a dot is read by that name as it was when
+    /// the columns were laid among the scalars, which a review found the
+    /// change had broken: `a.b` is 1 and 2, so its sum is 3 in each row; a
+    /// column `s.x` hides the scalar `s.x` (7) from its short name `x`, so
+    /// `x * 10` is 10 and 20, not 70; and OFFSET of `a.b` reads it, 3
+    #[test]
+    fn a_column_whose_name_holds_a_dot_is_read_by_that_name() {
+        let mut model = model(
+            &[("a.b", vec![1.0, 2.0]), ("s.x", vec![1.0, 2.0])],
+            &[
+                ("y", "=SUM(a.b)"),
+                ("w", "=x * 10"),
+                ("v", "=SUM(OFFSET(a.b, 0, 0))"),
+            ],
+        );
+        model.add_scalar(
+            "s.x".to_string(),
+            crate::types::Variable::new("s.x".to_string(), Some(7.0), None),
+        );
+        let calculated = ArrayCalculator::new(model).calculate_all().unwrap();
+        let column = |name: &str| calculated.tables["t"].columns[name].values.clone();
+        assert_eq!(column("y"), ColumnValue::Number(vec![3.0, 3.0]));
+        assert_eq!(column("w"), ColumnValue::Number(vec![10.0, 20.0]));
+        assert_eq!(column("v"), ColumnValue::Number(vec![3.0, 3.0]));
+    }
+
+    /// A column of `t` named `u.c` hides column `c` of table `u` from the
+    /// name `u.c`, as main read it: its sum is 1 + 2 = 3, not 5 + 6, and
+    /// COLUMN finds no table column there, so it is refused
+    #[test]
+    fn a_column_named_as_another_tables_column_hides_it() {
+        let mut model = model(&[("u.c", vec![1.0, 2.0])], &[("r", "=SUM(u.c)")]);
+        let mut other = Table::new("u".to_string());
+        other.add_column(Column::new(
+            "c".to_string(),
+            ColumnValue::Number(vec![5.0, 6.0]),
+        ));
+        model.add_table(other);
+        let calculated = ArrayCalculator::new(model.clone()).calculate_all().unwrap();
+        assert_eq!(
+            calculated.tables["t"].columns["r"].values,
+            ColumnValue::Number(vec![3.0, 3.0])
+        );
+        model
+            .tables
+            .get_mut("t")
+            .unwrap()
+            .add_row_formula("k".to_string(), "=COLUMN(u.c)".to_string());
+        let err = ArrayCalculator::new(model)
+            .calculate_all()
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("COLUMN needs a table column"), "{err}");
     }
 
     /// A column a row formula misspells is named among the names it may

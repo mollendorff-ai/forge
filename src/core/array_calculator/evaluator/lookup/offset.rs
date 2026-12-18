@@ -207,7 +207,7 @@ fn table_column(reference: &Reference, ctx: &EvalContext) -> Option<(String, usi
             Some((table.to_string(), ctx.number_of(table, name)?))
         },
         Reference::TableColumn { table, column } => {
-            if ctx.scalars.contains_key(&format!("{table}.{column}")) {
+            if ctx.named(&format!("{table}.{column}")).is_some() {
                 return None;
             }
             Some((table.clone(), ctx.number_of(table, column)?))

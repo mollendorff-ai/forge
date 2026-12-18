@@ -31,19 +31,52 @@ impl Aliases {
     }
 }
 
+/// The columns of a row formula's table, laid over the context by their own
+/// names (see [`EvalContext::columns`]).
+#[derive(Debug, Clone, Default)]
+pub struct LaidColumns {
+    /// Each column's values, as a formula reads them
+    pub by_name: NameMap<Value>,
+    /// Whether a column's name holds a dot (`a.b`): only then can a full
+    /// name (`a.b`, `s.x`) be a column's, so only then is a full name looked
+    /// for among the columns
+    pub dotted: bool,
+}
+
+impl LaidColumns {
+    /// Lay column `name` with `values`
+    pub fn insert(&mut self, name: String, values: Value) {
+        self.dotted |= name.contains('.');
+        self.by_name.insert(name, values);
+    }
+}
+
 impl EvalContext {
     /// The value of a name a formula reads without a table: the laid
     /// column's of that name, else the scalar's, else that of the full name
     /// it is a short name for
     #[must_use]
     pub fn get_scalar(&self, name: &str) -> Option<&Value> {
-        if let Some(column) = self.columns.as_ref().and_then(|columns| columns.get(name)) {
-            return Some(column);
-        }
-        self.scalars.get(name).or_else(|| {
-            let full = self.aliases.as_ref()?.get(name)?;
-            self.scalars.get(full)
-        })
+        self.columns
+            .as_ref()
+            .and_then(|columns| columns.by_name.get(name))
+            .or_else(|| self.scalars.get(name))
+            .or_else(|| {
+                let full = self.aliases.as_ref()?.get(name)?;
+                self.named(full)
+            })
+    }
+
+    /// The value held under the full name `key` (`a.b`) exactly: the laid
+    /// column's of that name, else the scalar's. A column's name may hold a
+    /// dot, and was found by it when the columns were laid among the scalars
+    #[must_use]
+    pub fn named(&self, key: &str) -> Option<&Value> {
+        self.columns
+            .as_ref()
+            .filter(|columns| columns.dotted)
+            .and_then(|columns| columns.by_name.get(key))
+            .or_else(|| self.scalars.get(key))
     }
 
     /// Take `name` out of the columns laid over the context, for a name
@@ -51,8 +84,8 @@ impl EvalContext {
     /// The columns are copied only when they hold the name.
     pub fn unlay(&mut self, name: &str) {
         if let Some(columns) = self.columns.as_mut() {
-            if columns.contains_key(name) {
-                std::rc::Rc::make_mut(columns).remove(name);
+            if columns.by_name.contains_key(name) {
+                std::rc::Rc::make_mut(columns).by_name.remove(name);
             }
         }
     }
@@ -62,7 +95,7 @@ impl EvalContext {
     pub(super) fn names(&self) -> impl Iterator<Item = &str> {
         self.columns
             .iter()
-            .flat_map(|columns| columns.keys())
+            .flat_map(|columns| columns.by_name.keys())
             .chain(self.scalars.keys())
             .chain(self.aliases.iter().flat_map(|a| a.keys()))
             .map(String::as_str)
