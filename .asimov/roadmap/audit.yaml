@@ -42,6 +42,12 @@ backlog:
     acceptance: "excelin.py passes with --fail and without the two rules"
     model: "Sonnet 5.5, low"
 
+  - id: AU-MC-NEW-SAMPLINGS
+    title: "Check each new sampling of forge simulate from outside: its draws, its means, its percentiles and its error band"
+    why: "Filed 2026-12-18 by the architecture lane, held until E-MC-NEW-SAMPLINGS is built. A sampling's draws cannot equal another library's (scrambles differ), so the oracle is statistical and exact: the mean, the percentiles and a probability of a model with a closed form, within an error band computed outside Forge; and the properties of the design itself (the unit-cube points of a Sobol net are balanced in every elementary interval; an LHS design has one point in every stratum of each input)"
+    how: "validation/sweep/ cases on the released binary through forge simulate --draws: models with closed-form figures (a sum of normals, a product of lognormals, a uniform's percentile), the draws CSV read back and each input's strata or net balance counted in Python; R's randtoolbox/qrng (apt r-cran-* if packaged, else scipy.stats.qmc) for the generator; each wrong figure is filed to the engine's backlog as the item asks"
+    acceptance: "The cases run in the sweep and pass; a finding names its kind, input, Forge's answer, the right answer and its source"
+    model: "Sonnet 5.5, medium: cases with closed forms"
   # The audit map (AU-AUDIT-MAP, 2026-12-08). One item per part of Forge, in
   # the order a wrong answer there costs a user and how little is checked
   # today. Each says the source its figures come from, what validation/
