@@ -172,6 +172,13 @@ backlog:
     acceptance: "Unit tests of the figures above, SUMPRODUCT(--EXACT(t.t, \"b\")) 2 over b, A, a, B, c, b, C, a (LibreOffice 26.2 gives 2), and Gnumeric specs; rc51.py's exact_col, unique_first_spelling, unique_first_upper, datevalue_jan1 and datevalue_feb29 leave its HELD"
     model: "Sonnet 5.5, medium: two functions and their specs"
 
+  - id: F-ROADMAP-DONE-LOG-MOVE
+    title: "High priority: this lane's done: list moves to .asimov/done/features.yaml (ADR-098), once the mechanism is built"
+    why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits: features.yaml is 212 KB, 180 KB of it done:. Held until R-ROADMAP-DONE-LOG (release) builds the log file, the script and the checks that read it"
+    how: "Run the release lane's archive script on features.yaml, keep done: for the items finished since the last release, check cargo test -p mollendorff-forge-repo -- lanes risks passes, and that git grep -n 'id: <ID>' .asimov finds a moved item"
+    acceptance: "features.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
+    model: "Sonnet 5.5, low: a script and a check"
+
 done:
   - id: F-MIXED-DATA-COLUMN
     title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"

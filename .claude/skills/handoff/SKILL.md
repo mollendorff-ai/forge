@@ -34,8 +34,17 @@ Give the reason in one or two sentences. Do not hedge between the two.
 
 ## 2. Before writing it: put what lasts where it lasts
 
-A handoff is read once; the repository is read by every session. Before
-writing the prompt, on this session's branch:
+A handoff is read once, by one session, and is written when the session
+leaving it is longest and most tired: never trust it alone. The repository is
+read by every session. Before writing the prompt, on this session's branch:
+
+- **The state of the work** is in the pull request's description (its state,
+  next items, what is not on `main`, what the maintainer decided, dated),
+  updated now. A fresh session with no handoff must be able to carry on from
+  the open pull requests and `git log` alone.
+- **A decision the maintainer made in this session** goes into the file it
+  governs (the rules file, the sessions page, the item, an ADR) now, dated, if
+  it is not there yet. Said aloud and not written down, it is lost at the clear.
 
 - **Findings for this lane** go in its roadmap as backlog items with an
   acceptance, or on the item they belong to.
@@ -46,7 +55,7 @@ writing the prompt, on this session's branch:
   goes in the project's sessions page (`docs/SESSIONS.md` in Forge) or its
   rules file, whichever the rules file names.
 
-## 3. If fresh: write the handoff prompt
+## 3. If fresh: write the handoff prompt (a pointer, not the memory)
 
 Facts only, checked against the repository now (run `git status`, `git log`,
 the CI check for the head commit), never from memory. Put it in one code block

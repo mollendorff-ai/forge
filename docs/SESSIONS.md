@@ -9,6 +9,17 @@ How an agent's session works on Forge: where it starts, how it commits, what CI 
 3. Read `git log origin/main --oneline -15` and the item you start on `main`, by its id, before you start it: an item another session finished has moved to `done:`.
 4. Read what the other lanes have in flight: the open pull requests (`gh api repos/{o}/{r}/pulls`) and, for one that may touch your paths or your roadmap, its files (`pulls/{n}/files`). Open your own pull request early, as a draft (`-F draft=true`, then `pulls/{n}/ccr/ready_for_review` when it is ready), with your lane first in its title (`release: ...`), so the others see yours.
 
+## Keeping context across a clear
+
+A handoff is written by the session that is leaving, when it is longest, and read once. Do not trust it alone (the maintainer, 2026-12-18; [ADR-098](architecture/ADR-098-ROADMAPS-HOLD-WHAT-IS-OPEN.md)). What a session knows lives where the next one will look:
+
+- **The draft pull request is the cursor.** Open it before your first edit, and keep its description to four headings, updated at each push: _State_ (branch, what CI said on the head, what is done), _Next_ (item ids, in order), _Not on main_ (work half done, by file), _Decided_ (what the maintainer said in this session, with the date). A fresh session with a thin handoff, or none, reads the lane's open pull requests (step 4 above) and `git log origin/main`, and carries on from the one that is the lane's.
+- **A finding is filed the turn you make it**, in the backlog of the lane that owns it, never kept for the handoff.
+- **A decision of the maintainer's goes into the file it governs the turn he makes it**, dated (`decided 2026-12-18`): the rule in `AGENTS.md` or this page, the line of the item, the ADR. Said aloud or in a message and not written down, it is lost at the next clear.
+- **The handoff is then a pointer**: the pull request to continue and the one model and effort. The `handoff` skill (`.claude/skills/handoff/SKILL.md`) says the same.
+
+What a session reads at its start, in this order: the handoff if it has one, the lane's open pull requests, `AGENTS.md`, and the items it takes, each by id. What it never reads whole: a roadmap, a `done:` list, `CHANGELOG.md` (607 KB), and [SESSIONS-CI.md](SESSIONS-CI.md) before a check fails. When ADR-098 is built (roadmap R-ROADMAP-DONE-LOG), the finished items of earlier releases are in `.asimov/done/<lane>.yaml` and `scripts/roadmap-ids.sh <lane>` lists a roadmap's open items without reading it.
+
 ## Committing
 
 - The pre-commit hook (`.cargo-husky/hooks/pre-commit`) runs what the change can fail, on the working tree. A change of pages, roadmaps and changelog fragments alone (`*.md`, `.asimov/`, `changelog.d/`, none of them named by a test of the code: `scripts/hook_changes.sh`) gets the Markdown lint and `validation/repo` against the built `forge`: about a minute and a half once `target/` is built (the time of `validation/repo`), a few minutes more the first time in a fresh container. Any other change gets `cargo fmt --all -- --check`, `make lint` and `validation/repo`: 2 to 3 minutes. Run `git commit` in the background with its output in a log, and wait with `until ! pgrep -f hooks/pre-commit >/dev/null; do sleep 10; done` in a command of its own: in the same command as the commit, `pgrep -f` finds that command's own shell and the wait never ends. Or end the background command with `echo EXIT $?` into the log, and wait for that line.
