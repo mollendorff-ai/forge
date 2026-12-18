@@ -142,6 +142,13 @@ backlog:
     how: "Register RANK (Statistical, 'Alias for RANK.EQ'), as AVG and VAR are; the function counts in the docs follow (validation/repo says where); drop the exception in the_table_names_each_registered_function_once"
     model: "Sonnet 5.5, low: one entry and its counts"
 
+  - id: F-SERVER-TESTS-SHARE-A-PORT
+    title: "The REST server's tests take a free port, let it go, and bind it later, so a test running beside them can take it"
+    kind: "A test that fails by chance"
+    why: "Found 2026-12-18 by the engine lane: Test (stable) failed on main's merge commit db4238ca (#919, which touches no part of the server; run 50266789151, job 155038899224) in api::server::tests::the_log_names_the_root_the_token_and_the_origins, panicked at src/api/server.rs:1073 (stop.send(()).unwrap(), Err(())): the server task had ended before the test told it to stop. free_port (src/api/server.rs:907) binds 127.0.0.1:0, reads the port and drops the listener; serve_until binds that port later (tokio::net::TcpListener::bind(addr).await?, line 375). Between the two, another test of the 4,143 running in parallel can bind the same port; serve_until then returns its error, the oneshot's receiver is dropped, and the send fails. In the same window, logged's connect loop can reach another test's server on that port and read its log. Five tests call free_port"
+    how: "Give serve_until a listener already bound, or have it report the address it bound: the tests bind 127.0.0.1:0 themselves and hand the listener over (a serve_on(listener, config, shutdown) under serve_until, which binds config's address and calls it), so no port is let go between choosing it and serving on it. And logged fails with serve_until's own error when the server ends early, rather than at stop.send. The tests then hold their figures as they are; run the module's tests in a loop (for i in $(seq 50); do cargo test -q --lib api::server; done) to see no failure"
+    model: "Sonnet 5.5, medium: a contained change to the server's start and its tests"
+
 done:
   - id: F-MIXED-DATA-COLUMN
     title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"
