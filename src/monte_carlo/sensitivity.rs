@@ -407,4 +407,15 @@ mod tests {
             [1.0, 5.0, 2.5, 2.5, 4.0, 6.0]
         );
     }
+
+    /// A number within 1e-10 of the first of a group is tied with it, and
+    /// one 1e-10 away is not (by hand, from the rule; R ties equal values
+    /// only, so its `rank()` is no judge here): 1 and 1 + 1e-12 share ranks 2
+    /// and 3, 2.5 each, above 0.5; 0 and 1e-10 (exactly 1e-10 apart) are 1
+    /// and 2.
+    #[test]
+    fn a_number_within_a_tenth_of_a_billionth_is_tied() {
+        assert_eq!(compute_ranks(&[1.0, 1.0 + 1e-12, 0.5]), [2.5, 2.5, 1.0]);
+        assert_eq!(compute_ranks(&[1e-10, 0.0]), [2.0, 1.0]);
+    }
 }
