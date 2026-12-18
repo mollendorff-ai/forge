@@ -35,6 +35,7 @@ mod examples;
 mod excel_io;
 mod functions;
 mod game;
+mod included;
 mod insights;
 mod names;
 mod plan;
@@ -264,12 +265,16 @@ pub(super) fn calculated(
         );
     }
 
-    // Build scalar map, in the model's order
+    // Build scalar map, in the model's order, then each included file's
+    // scalars as `@namespace.path`, in the order of `_includes`
+    // (F-STUDIO-INCLUDED-RESULTS)
     let mut scalars = indexmap::IndexMap::new();
     let mut dates = std::collections::BTreeSet::new();
     let mut kinds = std::collections::BTreeMap::new();
     let mut formatted = std::collections::BTreeMap::new();
-    for (name, var) in &result.scalars {
+    let own = result.scalars.iter().map(|(name, var)| (name.clone(), var));
+    let included = included::included_scalars(&result);
+    for (name, var) in own.chain(included) {
         scalars.insert(name.clone(), var.value.map(to_15_digits));
         if var.kind != crate::types::ScalarKind::Number {
             kinds.insert(name.clone(), var.kind.clone());
