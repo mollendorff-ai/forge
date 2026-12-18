@@ -17,12 +17,6 @@ backlog:
     acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Sonnet 5.5, low: a diagram and a status line"
 
-  - id: A-CALCULATE-WARNINGS-FIELD
-    title: "docs/EMBEDDING.md names calculate's new warnings field"
-    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). The result of calculate has a warnings list, beside unit_warnings, when a name under IFERROR, IFNA, TYPE or an IS function names nothing in the model; it is left out of the JSON when empty. docs/EMBEDDING.md, line 71, lists the result's fields: tables, unit_warnings, file_updated and dry_run"
-    how: "Add warnings to that list, once a release has it"
-    model: "Sonnet 5.5, low: one line"
-
   - id: AR-VOI-UNDER-RISK
     title: "16-RISKS.md and 09-ANALYSIS-ENGINES.md follow ADR-083's addendum of 2026-12-17"
     why: "Filed 2026-12-17 by the features lane (F-VALUE-OF-INFORMATION-UNSURE-ZERO). 16-RISKS.md's row 'The value of information prints an input the runs cannot tell from zero as 0, and gives Latin hypercube plain Monte Carlo's standard error' names two items: the features half is done (such an input prints 'under about 512, which 5,000 runs cannot tell from 0', InputValue::under in src/monte_carlo/decision.rs, under in the JSON); the engine half, E-VOI-SE-LATIN-HYPERCUBE, is not"
@@ -48,6 +42,12 @@ backlog:
     model: "Sonnet 5.5, low: three rows"
 
 done:
+  - id: A-CALCULATE-WARNINGS-FIELD
+    title: "docs/EMBEDDING.md names calculate's new warnings field"
+    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). The result of calculate has a warnings list, beside unit_warnings, when a name under IFERROR, IFNA, TYPE or an IS function names nothing in the model; it is left out of the JSON when empty. docs/EMBEDDING.md, line 71, lists the result's fields: tables, unit_warnings, file_updated and dry_run"
+    how: "Add warnings to that list, once a release has it"
+    model: "Sonnet 5.5, low: one line"
+    built: "2026-12-18: docs/EMBEDDING.md's list of the result's fields names warnings, released in 10.0.0-rc.51"
   - id: A-MIXED-DATA-COLUMN
     title: "Page 02 says a column of data may be Mixed, and its ADR-095 is in the index"
     why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN). ADR-095: ColumnValue::Mixed, which was a formula column's only, is also a column of data in model format 5.7.0 (['n/a', 100, 200]), with CellValue::Empty for null among its values. The features lane added ADR-095's row to docs/architecture/README.md, as a new ADR needs; page 02 (the data model) still says a column of data holds one kind"
