@@ -142,6 +142,36 @@ backlog:
     how: "Register RANK (Statistical, 'Alias for RANK.EQ'), as AVG and VAR are; the function counts in the docs follow (validation/repo says where); drop the exception in the_table_names_each_registered_function_once"
     model: "Sonnet 5.5, low: one entry and its counts"
 
+  - id: F-STUDIO-INCLUDED-RESULTS
+    title: "Studio shows the results of an included file, and the year's figures it shows are forge calculate's"
+    kind: "A wrong answer given in silence"
+    why: "Reported 2026-12-18 from Remy's notes on rc.51 (the maintainer's yes the same day, checked by the forge channel). (3) Studio shows a value of an included file blank or as a dash: reproduced on https://forge.mollendorff.ai/?example=bagel (rc.51) and on main 3e27fbd5, where the Model tab's 'from costs.yaml' line opens on @costs.labour.loaded_wage shown as '—', though =wage_per_hour * (1 + payroll_load) is 18.50 * 1.15 = 21.275 by hand and bagel.yaml's labour reads it. The cause: calculate's answer (calculate_core, so the CLI's JSON, MCP's forge_calculate and forge-wasm's calculate alike) carries the main file's scalars only, none of an included file's, so the card finds no number. (2) Studio shows Bagel Lune's year profit as $3,864.66 (1.0%) where the CLI and bagel.yaml give 786.32 on the same revenue 386,827.45 (by hand: 12 months of revenue less flour, sesame, other ingredients, labour 32 h * 30 d * 21.275, rent and maple wood 5,750 and card fees 2.6%; 786.32): not reproduced on 2026-12-18 (Studio from main, the published rc.51 and forge-wasm with all eleven bagel files all show 786.32 and 0.2%); Remy's exact steps were asked of the forge channel"
+    how: "calculate's answer gains the included files' calculated scalars under their @namespace paths (the paths Studio's cards and the model tool already use); Studio's cards and the screen test read them. (2): reproduce from Remy's steps first; if the wrong figure is the engine's (src/core), it goes at the end of the engine lane's backlog"
+    acceptance: "A test, written first and seen to fail, that calculate on examples/bagel answers @costs.labour.loaded_wage 21.275 (hand: 18.50 * 1.15); Studio's screen test checks every included scalar on screen against forge calculate's; (2) reproduced with a failing test whose figure is 786.32 by hand, or closed here with what Remy's steps showed"
+    model: "Opus 5.5, high: a figure Studio shows wrong, through the core's answer"
+
+  - id: F-STUDIO-ANSWER-NOT-CHECKS
+    title: "Studio's answer card is a model's answer, not its last group of checks"
+    kind: "A wrong answer given in silence"
+    why: "Reported 2026-12-18 from Remy's notes on rc.51. studio/answer.js takes a model with no decision and no simulation outputs to be about its main file's last group of results. examples/mortgage ends with check: (three rows that hold the schedule to the closed forms, each 0), so the answer card of the mortgage is check.interest 0, check.last_payment 0 and check.payments 0, and not terms.payment 2,563.69 (=-PMT on 450,000 at 4.79% compounded half-yearly over 25 years) or what the extra 300 a month saves (saved.interest 64,596.88)"
+    how: "A model says what its answer is, or Studio skips a group whose results are all checks; decide which first: a group named check or checks, a result with expect:, or a key in the file (an ADR if the format changes)"
+    acceptance: "A test, written first and seen to fail, that the mortgage's answer card does not show the three check rows and shows the payment or what is saved; the bagel's answer stays year's"
+    model: "Sonnet 5.5, medium: a rule for which group is the answer, and its test"
+
+  - id: F-CALCULATE-QUIET-SUMMARY
+    title: "forge calculate and forge scenarios can print only the results a reader asked for"
+    why: "Reported 2026-12-18 from Remy's notes on rc.51: calculate prints every column of every table and every scalar, and scenarios every output of every scenario, with no quiet or summary mode; on examples/mortgage calculate prints the 300 rows of the schedule's seven columns before the payment"
+    how: "Decide the flag first (--only <path>... and/or --summary, the scalars without the tables' columns), the same for scenarios; JSON unchanged unless asked. The manual lane's M-CALCULATE-QUIET-SUMMARY-PAGES gives its --help and guide page"
+    acceptance: "Tests of each command run in-process: the mortgage with the flag prints terms.payment 2,563.69 and none of the schedule's rows"
+    model: "Sonnet 5.5, medium: a flag on two commands"
+
+  - id: F-STUDIO-EDITING-CHECKS
+    title: "Studio's editing, reproduced: a delete with no undo, simulation ranges late, the Grid sideways in a narrow window"
+    why: "Reported 2026-12-18 from Remy's notes on rc.51, not yet checked: every input has a delete button and a delete cannot be undone; the simulation's ranges appear late; the Grid scrolls sideways in a narrow window"
+    how: "Reproduce each in a headless browser at phone width first; file each that holds with its steps, and fix: an undo or a confirmation for delete, the ranges' wait shown, the Grid's columns at phone width"
+    acceptance: "Each point reproduced or recorded here as not; each fixed with a Studio test that fails before"
+    model: "Sonnet 5.5, medium: reproduce first"
+
 done:
   - id: F-MIXED-DATA-COLUMN
     title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"
