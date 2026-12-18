@@ -3,12 +3,13 @@
 use crate::core::array_calculator::{ArrayCalculator, CalcPlan};
 use crate::error::{ForgeError, ForgeResult};
 use crate::monte_carlo::engine::Evaluator;
-use crate::monte_carlo::{parallel, MonteCarloConfig, MonteCarloEngine, SimulationResult};
+use crate::monte_carlo::{MonteCarloConfig, MonteCarloEngine, SimulationResult};
 use std::collections::HashMap;
 use std::rc::Rc;
 
 /// Simulate `model`: the same configuration and seed give the same samples,
-/// so two runs that differ in one input see the same draws.
+/// so two runs that differ in one input see the same draws. The draws are
+/// shared among at most `threads` threads, which changes no figure.
 ///
 /// # Errors
 ///
@@ -17,7 +18,7 @@ pub(in crate::cli::commands) fn run_model(
     config: &MonteCarloConfig,
     model: &crate::types::ParsedModel,
     plan: &Rc<CalcPlan>,
-    only_outputs: bool,
+    (only_outputs, threads): (bool, usize),
 ) -> ForgeResult<SimulationResult> {
     let mut engine = MonteCarloEngine::new(config.clone()).map_err(ForgeError::Validation)?;
     engine
@@ -45,7 +46,7 @@ pub(in crate::cli::commands) fn run_model(
                 evaluate_iteration(model, plan, outputs, inputs, only_outputs)
             },
             &make,
-            parallel::threads(),
+            threads,
         )
         .map_err(ForgeError::Eval)
 }
@@ -332,6 +333,58 @@ mod tests {
                 .filter(|line| !line.contains("execution_time_ms"))
                 .collect();
             assert_eq!(fnv(&written.join("\n")), held, "{file}");
+        }
+    }
+
+    /// A model with an included file, `IF` and `CHOOSE` gives the same
+    /// figures on one thread and on several, and the same error.
+    #[test]
+    fn one_thread_and_several_give_the_same_figures_and_the_same_error() {
+        use super::run_model;
+        use crate::cli::commands::simulate::{prepare, SimulateOptions};
+        use crate::core::array_calculator::CalcPlan;
+        let written = |file: &std::path::Path, threads: usize| {
+            let (config, model) = prepare(
+                file,
+                SimulateOptions {
+                    iterations: Some(600),
+                    ..SimulateOptions::default()
+                },
+            )
+            .expect("prepares");
+            run_model(&config, &model, &CalcPlan::new(), (false, threads)).map(|result| {
+                result
+                    .to_json()
+                    .lines()
+                    .filter(|line| !line.contains("execution_time_ms"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+        };
+        let bagel = std::path::Path::new("examples/bagel/bagel_simulate.yaml");
+        let one = written(bagel, 1).expect("simulates");
+        assert!(one.contains("\"iterations\": 600"));
+        for threads in [2, 4, 9] {
+            assert_eq!(
+                written(bagel, threads).expect("simulates"),
+                one,
+                "{threads} threads"
+            );
+        }
+
+        // The draws above 0.9 fail: the first of them is the error, however
+        // many threads
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(
+            &path,
+            "_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 600\n  seed: 3\n  outputs:\n    - variable: s.out\ns:\n  x: {formula: \"=MC.Uniform(0, 1)\"}\n  out: {formula: \"=IF(x > 0.9, 1 / 0, CHOOSE(1 + (x > 0.5), x, 2 * x))\"}\n",
+        )
+        .unwrap();
+        let error = written(&path, 1).unwrap_err().to_string();
+        assert!(error.contains("Iteration "), "{error}");
+        for threads in [2, 4, 9] {
+            assert_eq!(written(&path, threads).unwrap_err().to_string(), error);
         }
     }
 }

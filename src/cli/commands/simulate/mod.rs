@@ -66,7 +66,12 @@ pub fn simulate_core(
         deciding,
     )?;
     let plan = crate::core::array_calculator::CalcPlan::new();
-    let mut result = run_model(&config, &model, &plan, false)?;
+    let mut result = run_model(
+        &config,
+        &model,
+        &plan,
+        (false, crate::monte_carlo::parallel::threads()),
+    )?;
     result.warnings = crate::monte_carlo::warnings::lognormal_warnings(&model);
     if let Some(decision) = model.decision.as_ref().filter(|_| options.decision) {
         result.decision = Some(decision::on_draws(&model, decision, &plan, &result)?);
@@ -489,7 +494,7 @@ scenarios:
         let (mut config, model) = prepare(&path, SimulateOptions::default()).unwrap();
         config.iterations = 0;
         let plan = crate::core::array_calculator::CalcPlan::new();
-        let refused = run_model(&config, &model, &plan, false).unwrap_err();
+        let refused = run_model(&config, &model, &plan, (false, 1)).unwrap_err();
         assert!(
             refused.to_string().starts_with("Validation error:"),
             "{refused}"

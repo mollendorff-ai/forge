@@ -251,4 +251,38 @@ mod tests {
         assert_eq!(threads(), available);
         assert!(threads() >= 1);
     }
+
+    #[test]
+    fn a_sampling_that_fails_is_the_error_on_one_thread_or_several() {
+        use crate::monte_carlo::config::{CorrelationConfig, MonteCarloConfig};
+        use crate::monte_carlo::distributions::Distribution;
+        use crate::monte_carlo::MonteCarloEngine;
+        let engine = || {
+            let mut engine = MonteCarloEngine::new(MonteCarloConfig {
+                correlations: vec![CorrelationConfig {
+                    variables: vec!["a".to_string(), "a".to_string()],
+                    coefficient: 0.5,
+                }],
+                ..MonteCarloConfig::default()
+            })
+            .expect("a configuration");
+            engine.add_distribution("a", Distribution::uniform(0.0, 1.0).expect("uniform"));
+            engine
+        };
+        let refused = Err("correlation: 'a' is paired with itself".to_string());
+        let evaluator = || -> Box<Evaluator<'_>> { Box::new(square(&[])) };
+        let make: &MakeEvaluator<'_> = &evaluator;
+        assert_eq!(
+            engine()
+                .run_with_evaluator(&mut square(&[]))
+                .map(|r| r.iterations_completed),
+            refused
+        );
+        assert_eq!(
+            engine()
+                .run_in_parallel(&mut square(&[]), make, 4)
+                .map(|r| r.iterations_completed),
+            refused
+        );
+    }
 }
