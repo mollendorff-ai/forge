@@ -292,7 +292,7 @@ def libreoffice(name, cases, workdir):
 
 def judge(name, cases):
     """Runs cases and prints each where Forge, LibreOffice and Excel's figure
-    do not all agree; returns how many do not."""
+    do not all agree; returns how many of Forge's differences no item holds."""
     lo = libreoffice(name, cases, "work")
     f = forge(name, cases, "work")
     bad = new = 0
@@ -315,7 +315,7 @@ def judge(name, cases):
         print(f"{cid:28} Excel {x:<9g} Forge {str(f.get(cid)):10} LibreOffice {str(lo.get(cid)):10} {'; '.join(why)}")
     print(f"== {name}: {len(cases)} cases; {len(cases) - bad} agree with Excel's figure in both; "
           f"{bad} do not; {new} of Forge's differences held by no item")
-    return bad
+    return new
 
 
 # Where LibreOffice is not Excel's judge: it has no logical type (TRUE is 1),
@@ -361,11 +361,13 @@ for item, ids in {
 
 
 def main():
-    judge("array", CASES)
+    new = judge("array", CASES)
     try:
-        judge("array_left_empty", LEFT_EMPTY)
+        new += judge("array_left_empty", LEFT_EMPTY)
     except Refused:
         print(f"== array_left_empty: {len(LEFT_EMPTY)} cases refused by Forge (E-EMPTY-ARGUMENTS)")
+    return new
 
 if __name__ == "__main__":
-    main()
+    # --fail: exit 1 when a difference of Forge's is held by no item
+    sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)
