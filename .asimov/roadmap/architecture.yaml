@@ -23,18 +23,6 @@ backlog:
     how: "Add warnings to that list, once a release has it"
     model: "Sonnet 5.5, low: one line"
 
-  - id: A-ERROR-IN-AN-ITEM-PAGES
-    title: "The evaluator's page names Value::Error, an error held in one item of an array (ADR-093)"
-    why: "Filed 2026-12-15 by the engine lane (E-ERROR-IN-AN-ITEM): an item of an array can now hold an error, as in Excel (SQRT({4;-1}) is {2;#NUM!}); the IS functions, IFERROR, IFNA, TYPE, COUNT, COUNTA, IF, INDEX, ROWS and MATCH read it there, and evaluate turns an array holding one into the formula's error for every other reader (src/core/array_calculator/evaluator/error_item.rs). ADR-093 is written and indexed by the engine lane. docs/architecture/03-FORMULA-EVALUATION.md does not name the new kind of value, and A-ADR-FUNCTIONS-OF-ONE-VALUE's why states the limit this removes (an item in error fails the whole formula; two lengths are refused, now #N/A past the shorter)"
-    how: "Name Value::Error and the check in evaluate in page 03's account of values; update A-ADR-FUNCTIONS-OF-ONE-VALUE's why before its ADR is written"
-    acceptance: "Page 03 names the error item and ADR-093; architecture_docs.rs passes"
-    model: "Sonnet 5.5, low: a paragraph from the ADR"
-
-  - id: A-MIXED-DATA-COLUMN
-    title: "Page 02 says a column of data may be Mixed, and its ADR-095 is in the index"
-    why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN). ADR-095: ColumnValue::Mixed, which was a formula column's only, is also a column of data in model format 5.7.0 (['n/a', 100, 200]), with CellValue::Empty for null among its values. The features lane added ADR-095's row to docs/architecture/README.md, as a new ADR needs; page 02 (the data model) still says a column of data holds one kind"
-    how: "Page 02's sentence on ColumnValue and its class diagram name Mixed for data and CellValue::Empty"
-    model: "Sonnet 5.5, low: a sentence and a diagram"
   - id: AR-VOI-UNDER-RISK
     title: "16-RISKS.md and 09-ANALYSIS-ENGINES.md follow ADR-083's addendum of 2026-12-17"
     why: "Filed 2026-12-17 by the features lane (F-VALUE-OF-INFORMATION-UNSURE-ZERO). 16-RISKS.md's row 'The value of information prints an input the runs cannot tell from zero as 0, and gives Latin hypercube plain Monte Carlo's standard error' names two items: the features half is done (such an input prints 'under about 512, which 5,000 runs cannot tell from 0', InputValue::under in src/monte_carlo/decision.rs, under in the JSON); the engine half, E-VOI-SE-LATIN-HYPERCUBE, is not"
@@ -60,6 +48,19 @@ backlog:
     model: "Sonnet 5.5, low: three rows"
 
 done:
+  - id: A-MIXED-DATA-COLUMN
+    title: "Page 02 says a column of data may be Mixed, and its ADR-095 is in the index"
+    why: "Filed 2026-12-16 by the features lane (F-MIXED-DATA-COLUMN). ADR-095: ColumnValue::Mixed, which was a formula column's only, is also a column of data in model format 5.7.0 (['n/a', 100, 200]), with CellValue::Empty for null among its values. The features lane added ADR-095's row to docs/architecture/README.md, as a new ADR needs; page 02 (the data model) still says a column of data holds one kind"
+    how: "Page 02's sentence on ColumnValue and its class diagram name Mixed for data and CellValue::Empty"
+    model: "Sonnet 5.5, low: a sentence and a diagram"
+    built: "2026-12-17: page 02's bullet on Mixed says a column of data may be Mixed from 5.7.0 (SUM 300, COUNT 2, COUNTA 3 of [n/a, 100, 200]) and that null in it is CellValue::Empty; its class diagram gives CellValue the Empty variant (ADR-095, already in the index)"
+  - id: A-ERROR-IN-AN-ITEM-PAGES
+    title: "The evaluator's page names Value::Error, an error held in one item of an array (ADR-093)"
+    why: "Filed 2026-12-15 by the engine lane (E-ERROR-IN-AN-ITEM): an item of an array can now hold an error, as in Excel (SQRT({4;-1}) is {2;#NUM!}); the IS functions, IFERROR, IFNA, TYPE, COUNT, COUNTA, IF, INDEX, ROWS and MATCH read it there, and evaluate turns an array holding one into the formula's error for every other reader (src/core/array_calculator/evaluator/error_item.rs). ADR-093 is written and indexed by the engine lane. docs/architecture/03-FORMULA-EVALUATION.md does not name the new kind of value, and A-ADR-FUNCTIONS-OF-ONE-VALUE's why states the limit this removes (an item in error fails the whole formula; two lengths are refused, now #N/A past the shorter)"
+    how: "Name Value::Error and the check in evaluate in page 03's account of values; update A-ADR-FUNCTIONS-OF-ONE-VALUE's why before its ADR is written"
+    acceptance: "Page 03 names the error item and ADR-093; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: a paragraph from the ADR"
+    built: "2026-12-17: page 03's account of values names Value::Error, the items' errors and the check in evaluate (ADR-093), and says Array is a Grid. ADR-094, written 2026-12-15 before ADR-093 landed, has an addendum: the limit of its decision 5 is gone, arrays pair by row and column with #N/A past the shorter, and a row and a column make a table"
   - id: A-MONTE-CARLO-THREADS
     title: "ADR-017 is superseded: forge simulate calculates its draws on several threads, with the same figures"
     why: "Filed 2026-12-18 by the engine lane (E-MONTE-CARLO-SPEED, step 5). ADR-017 decided that Monte Carlo runs one draw after another on one thread, for reproducibility; step 5 (draft PR #921, src/monte_carlo/parallel.rs) shares the draws among the machine's threads and keeps the figures byte for byte the single-threaded binary's (34 runs; what_simulate_writes_is_mains_draw_for_draw). ADR-017's other premise, that speed is sufficient, was answered by the maintainer on 2026-12-13"
