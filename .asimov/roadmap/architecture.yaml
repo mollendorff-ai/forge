@@ -17,12 +17,6 @@ backlog:
     acceptance: "Page 07 and ADR-092 say what the workflows do; cargo test -p mollendorff-forge-repo -- architecture_docs passes"
     model: "Sonnet 5.5, low: a diagram and a status line"
 
-  - id: A-CALCULATE-WARNINGS-FIELD
-    title: "docs/EMBEDDING.md names calculate's new warnings field"
-    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). The result of calculate has a warnings list, beside unit_warnings, when a name under IFERROR, IFNA, TYPE or an IS function names nothing in the model; it is left out of the JSON when empty. docs/EMBEDDING.md, line 71, lists the result's fields: tables, unit_warnings, file_updated and dry_run"
-    how: "Add warnings to that list, once a release has it"
-    model: "Sonnet 5.5, low: one line"
-
   - id: A-ERROR-IN-AN-ITEM-PAGES
     title: "The evaluator's page names Value::Error, an error held in one item of an array (ADR-093)"
     why: "Filed 2026-12-15 by the engine lane (E-ERROR-IN-AN-ITEM): an item of an array can now hold an error, as in Excel (SQRT({4;-1}) is {2;#NUM!}); the IS functions, IFERROR, IFNA, TYPE, COUNT, COUNTA, IF, INDEX, ROWS and MATCH read it there, and evaluate turns an array holding one into the formula's error for every other reader (src/core/array_calculator/evaluator/error_item.rs). ADR-093 is written and indexed by the engine lane. docs/architecture/03-FORMULA-EVALUATION.md does not name the new kind of value, and A-ADR-FUNCTIONS-OF-ONE-VALUE's why states the limit this removes (an item in error fails the whole formula; two lengths are refused, now #N/A past the shorter)"
@@ -60,6 +54,12 @@ backlog:
     model: "Sonnet 5.5, low: three rows"
 
 done:
+  - id: A-CALCULATE-WARNINGS-FIELD
+    title: "docs/EMBEDDING.md names calculate's new warnings field"
+    why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). The result of calculate has a warnings list, beside unit_warnings, when a name under IFERROR, IFNA, TYPE or an IS function names nothing in the model; it is left out of the JSON when empty. docs/EMBEDDING.md, line 71, lists the result's fields: tables, unit_warnings, file_updated and dry_run"
+    how: "Add warnings to that list, once a release has it"
+    model: "Sonnet 5.5, low: one line"
+    built: "2026-12-18: docs/EMBEDDING.md's list of the result's fields names warnings, released in 10.0.0-rc.51"
   - id: AR-POSTS-SITE-PAGES
     title: "Page 07's diagram, page 11 and MAINTAINING.md say the blog posts are published with Studio"
     why: "Filed 2026-12-13 by the release lane (R-POSTS-SITE): docs/posts/ is built by scripts/posts-site.sh into /blog/ of Forge Studio's Pages site. pages.yml builds it beside Studio (one deployment, which a second would replace) and posts.yml starts pages.yml with the latest release when a post changes on main. Neither workflow is on page 07's diagram (its table has a row for posts_site.rs) or in page 11's distribution table, and MAINTAINING.md says nothing of re-publishing the site between releases"
