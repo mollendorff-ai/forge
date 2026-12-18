@@ -17,6 +17,13 @@ backlog:
     acceptance: "architecture.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
     model: "Sonnet 5.5, low: a script and a check"
 
+  - id: A-LANES-AUTOMATION-ADR
+    title: "An ADR on running the lanes with less of the maintainer's hand: what is automated, and what stays his"
+    why: "Asked 2026-12-18 by the maintainer (by the coordinator, after ADR-098): the way of working is sound on quality but too manual. Every clear, model switch and approval card goes through his phone, and he is the bottleneck. Fixed by him and not open: FP&A-grade quality, a test for every wrong answer, no check weakened; releases and publishing, loosening a Forge rule, Excel answers from his phone, GitHub settings and spending beyond his weekly credit stay his. He has not decided to give any agent GitHub admin rights"
+    how: "Weigh, from the current Claude Code documentation (the claude-code-guide agent or the docs pages) and not from memory: agent teams (a lead session, a shared task list, messages between sessions); a git worktree for each session; scheduled and headless runs (create_trigger, a session started for each firing); a clear at the size limit that the next session resumes from the draft pull request's record (ADR-098, decision 7) rather than from a handoff typed through the phone; fewer or merged lanes (manual and release are often idle; audit could run on a schedule); the model and effort set per item rather than per lane. The coordinator's list is leads to check, none of it decided. The ADR says what is automated, what each automation may not do (the fixed list above), what it costs in tokens against what it saves, and what is measured before the next step"
+    acceptance: "The ADR in the index; M-POST-METHOD-CHANGE can be written from it; architecture_docs.rs passes"
+    model: "Opus 5.5, high: a design choice over how every lane works, with research"
+
   - id: A-QUEUE-PAGES
     title: "The pages that say how work lands, once the merge queue is on (ADR-092)"
     why: "Filed 2026-12-11 with ADR-092. When R-MERGE-QUEUE (release) is built, 07-TESTING-ARCHITECTURE.md's diagram of which workflow runs what (a merge_group event, the CI passed gate, the post-merge jobs and the bypass) and ADR-092's status line (built) are out of date"
