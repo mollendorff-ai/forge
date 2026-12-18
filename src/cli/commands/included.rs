@@ -282,18 +282,22 @@ mod tests {
         );
     }
 
-    /// Blind case 7: booleans and text of an included file are answered as
-    /// the model's own are (the agent's question: whichever way the model's
-    /// own go, the included ones go the same). TRUE is 1 with its kind;
-    /// 150 > 100 is TRUE; IF(TRUE, "on", "off") is "on".
+    /// Blind case 7: booleans of an included file are answered as the
+    /// model's own are (the agent's question: whichever way the model's own
+    /// go, the included ones go the same). 150 > 100 is TRUE. Format 5.7.0
+    /// takes no `true` input, so `active` is 1, as the maintainer agreed on
+    /// 2026-12-18; it has no text scalar either (`="Standard"` is "result is
+    /// not a number"), and the agent made its text figures ("Standard",
+    /// "on", "Standard-on") hang on the format taking one, so they are not
+    /// held here. The model reads the size: 150.
     #[test]
-    fn blind_an_included_files_booleans_and_text_as_the_models_own() {
-        let flags = "flags:\n  active: true\n  label: \"Standard\"\n  big:\n    formula: \"=size > 100\"\n  size: 150\n  verdict:\n    formula: '=IF(active, \"on\", \"off\")'\n";
+    fn blind_an_included_files_booleans_as_the_models_own() {
+        let flags = "flags:\n  active: 1\n  big:\n    formula: \"=size > 100\"\n  size: 150\n";
         let answer = calculated(
             &[
                 (
                     "main.yaml",
-                    "_forge_version: \"5.7.0\"\n_includes:\n  - file: inc.yaml\n    as: inc\nout:\n  text:\n    formula: '=@inc.flags.label & \"-\" & @inc.flags.verdict'\n",
+                    "_forge_version: \"5.7.0\"\n_includes:\n  - file: inc.yaml\n    as: inc\nout:\n  size:\n    formula: \"=@inc.flags.size\"\n",
                 ),
                 ("inc.yaml", &format!("_forge_version: \"5.7.0\"\n{flags}")),
             ],
@@ -306,12 +310,13 @@ mod tests {
         holds(
             &answer,
             &[
+                ("out.size", 150.0),
                 ("@inc.flags.size", 150.0),
                 ("@inc.flags.active", 1.0),
                 ("@inc.flags.big", 1.0),
             ],
         );
-        for name in ["active", "label", "big", "size", "verdict"] {
+        for name in ["active", "big", "size"] {
             let (path, inc) = (format!("flags.{name}"), format!("@inc.flags.{name}"));
             assert_eq!(answer.scalars.get(&inc), own.scalars.get(&path), "{name}");
             assert_eq!(answer.kinds.get(&inc), own.kinds.get(&path), "{name}");
@@ -321,14 +326,15 @@ mod tests {
     /// Blind case 8: an include inside an include. The model lists its own
     /// includes' scalars, and not the third file's, which it cannot name
     /// (the agent's expectation, written as its question). 0.25 * 4 = 1;
-    /// 1 + 7 = 8.
+    /// 1 + 7 = 8. `value` is a reserved key, so the maintainer agreed on
+    /// 2026-12-18 to name the result `total`, its figure unchanged.
     #[test]
     fn blind_an_include_inside_an_include() {
         let answer = calculated(
             &[
                 (
                     "main.yaml",
-                    "_forge_version: \"5.7.0\"\n_includes:\n  - file: mid.yaml\n    as: mid\ntop:\n  value:\n    formula: \"=@mid.mid.scaled + @mid.mid.plain\"\n",
+                    "_forge_version: \"5.7.0\"\n_includes:\n  - file: mid.yaml\n    as: mid\ntop:\n  total:\n    formula: \"=@mid.mid.scaled + @mid.mid.plain\"\n",
                 ),
                 (
                     "mid.yaml",
@@ -341,7 +347,7 @@ mod tests {
         holds(
             &answer,
             &[
-                ("top.value", 8.0),
+                ("top.total", 8.0),
                 ("@mid.mid.scaled", 1.0),
                 ("@mid.mid.plain", 7.0),
             ],
@@ -353,9 +359,13 @@ mod tests {
         );
     }
 
+    const INCLUDED_PRICES: &str = "_forge_version: \"5.7.0\"\nfee:\n  flat: 5\nprices:\n  per_kg: [2, 3, 4]\n  total:\n    formula: \"=per_kg * 2\"\n  grand:\n    formula: \"=SUM(total)\"\n";
+
     /// Blind case 9: an included table's columns are not scalars, as the
     /// model's own are not (the agent's expectation, written as its
     /// question); its scalars are. 2 * 2 + 3 * 2 + 4 * 2 = 18; 18 + 5 = 23.
+    /// `grand` inside the table is a column, 18 in each row (the agent's
+    /// fallback, agreed by the maintainer on 2026-12-18).
     #[test]
     fn blind_an_included_table_is_not_in_the_scalars() {
         let answer = calculated(
@@ -366,24 +376,20 @@ mod tests {
                 ),
                 (
                     "inc.yaml",
-                    "_forge_version: \"5.7.0\"\nfee:\n  flat: 5\nprices:\n  per_kg: [2, 3, 4]\n  total:\n    formula: \"=per_kg * 2\"\n  grand:\n    formula: \"=SUM(total)\"\n",
+                    INCLUDED_PRICES,
                 ),
             ],
             None,
         );
-        holds(
-            &answer,
-            &[
-                ("sum.all", 23.0),
-                ("@inc.fee.flat", 5.0),
-                ("@inc.prices.grand", 18.0),
-            ],
-        );
+        holds(&answer, &[("sum.all", 23.0), ("@inc.fee.flat", 5.0)]);
         assert!(
             !answer.scalars.keys().any(|k| k.starts_with("@inc.prices")),
             "{:?}",
             answer.scalars
         );
+        let alone = calculated(&[("inc.yaml", INCLUDED_PRICES)], None);
+        let grand = &alone.tables["prices"].values["grand"];
+        assert_eq!(grand, &vec![serde_json::json!(18.0); 3]);
     }
 
     /// Blind case 10: a scenario moves an included input the model does not

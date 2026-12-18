@@ -524,6 +524,14 @@ backlog:
     acceptance: "The job runs the cases and passes; a wrong figure fails it"
     model: "Sonnet 5.5, medium"
 
+  - id: E-SCALAR-SHAPE-MESSAGES
+    title: "A scalar the format refuses is told what the format takes: no text, no true, and value a reserved key"
+    kind: "A message"
+    why: "Found 2026-12-18 by the features lane, from the blind cases of F-STUDIO-INCLUDED-RESULTS (src/cli/commands/included.rs, cases 7 and 8), on main 3e27fbd5. In a model of format 5.7.0: (1) flags: {label: \"Standard\"} is refused with \"'flags.label' must be a date (YYYY-MM-DD), not the text \\\"Standard\\\"\", though the writer meant text, not a date; (2) flags: {active: true} with \"'flags.active' must be a number or text, not true\", which offers text, which the format has no scalar of (a scalar formula =\"Standard\" fails with 'result is not a number'); (3) top: {value: {formula: \"=a + b\"}}, a result named value, with \"'top.value' must be a number, empty or text, not a mapping\", which neither says that value is a reserved key nor that text is refused. A writer cannot tell from any of the three what to write instead"
+    how: "Each message says what a scalar may be in that format (a number, a date, a formula of a number) and what to write: 1 or 0, or a comparison in a formula, for a boolean; a table's column for text; another name than value, which is the key of a scalar's figure"
+    acceptance: "Tests of the three inputs above, each message naming what to write, written first and seen to fail"
+    model: "Sonnet 5.5, low: three messages"
+
 done:
   - id: E-OFFSET-OF-A-BOUND-ROW
     title: "OFFSET, ROWS and COLUMNS of a LET name bound to a row read it as a row"
