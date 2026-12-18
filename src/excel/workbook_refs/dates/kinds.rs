@@ -61,7 +61,7 @@ pub(super) const GIVE_TEXT: [&str; 13] = [
 /// Functions that read every argument as a number, a date as its day number,
 /// in Forge as in Excel. Each is checked on a date column in both engines of
 /// forge-e2e-gnumeric (`edge_real_dates.yaml`).
-pub(super) const READ_NUMBERS: [&str; 54] = [
+pub(super) const READ_NUMBERS: [&str; 55] = [
     "ACCRINT",
     "PRICEDISC",
     "YIELDDISC",
@@ -87,6 +87,7 @@ pub(super) const READ_NUMBERS: [&str; 54] = [
     "PRODUCT",
     "LARGE",
     "SMALL",
+    "RANK",
     "RANK.EQ",
     "PERCENTILE",
     "QUARTILE",

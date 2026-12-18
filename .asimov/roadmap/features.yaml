@@ -135,6 +135,13 @@ backlog:
     how: "If ever taken up: an ADR on how a model says a value is text (quotes, a type, a format), what the parser keeps (ScalarKind::Text), what forge export writes and forge import reads, and every function that reads a date"
     model: "Opus 5.5, high, if taken up: ADR-054 and the parser"
 
+  - id: F-RANK-IN-THE-CATALOG
+    title: "forge functions lists RANK, which the evaluator takes as RANK.EQ"
+    kind: "A message"
+    why: "Found 2026-12-17 by the features lane (F-ROW-FORMULA-RANGE-ARGUMENTS). =RANK(n, n) calculates (src/core/array_calculator/evaluator/statistical.rs takes RANK and RANK.EQ alike), but src/functions/definitions.rs registers only RANK.EQ, so forge functions, its --json and the MCP catalog do not list RANK, Excel's older and more written name; whole_column.rs's test of registered names allows it by name"
+    how: "Register RANK (Statistical, 'Alias for RANK.EQ'), as AVG and VAR are; the function counts in the docs follow (validation/repo says where); drop the exception in the_table_names_each_registered_function_once"
+    model: "Sonnet 5.5, low: one entry and its counts"
+
 done:
   - id: F-MIXED-DATA-COLUMN
     title: "A data column may hold text and numbers together (['n/a', 100, 200]), read as one mixed column"

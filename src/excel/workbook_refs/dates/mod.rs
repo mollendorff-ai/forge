@@ -21,6 +21,7 @@
 //! A place this module has no rule for is an error, and the caller writes the
 //! formula's values: a date read the wrong way would be a wrong answer.
 
+mod calls;
 mod forms;
 mod kinds;
 mod print;
