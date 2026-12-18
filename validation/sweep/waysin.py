@@ -133,7 +133,9 @@ class Rig:
 
 
 # Lines of a command's text that are not an answer: counts of its own work, echoes of its arguments, timings, a sentence's arithmetic
-NOT_AN_ANSWER = re.compile(r"^\s*Best:|about [\d,]+|With fewer than|iterations:|Inputs to vary|Tolerance|Vary2?:|Nodes:|Execution time|The mean is|[└├]─|Evidence:|Query")
+# Lines that carry no answer: labels, counts of the run, advice (forge audit's
+# "No expect: ... needs model format 5.6.0" names a format, not a figure)
+NOT_AN_ANSWER = re.compile(r"^\s*Best:|about [\d,]+|With fewer than|iterations:|Inputs to vary|Tolerance|Vary2?:|Nodes:|Execution time|The mean is|[└├]─|Evidence:|Query|No expect:")
 # A figure the command prints and a way in does not carry, each with the item that files it
 KNOWN = [(re.compile(r"mean=.* min=.* max="), "E-SIMULATE-INPUT-RANGE-IN-TOOLS")]
 

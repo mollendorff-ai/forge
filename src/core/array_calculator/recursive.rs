@@ -147,6 +147,8 @@ fn rows_together(
                 .entry(table_name.to_string())
                 .or_default()
                 .insert(column.clone(), Vec::with_capacity(row_count).into());
+            // The growing column hides the one laid for the formulas
+            ctx.unlay(column);
             ctx.scalars.insert(
                 column.clone(),
                 Value::Array(Vec::with_capacity(row_count).into()),

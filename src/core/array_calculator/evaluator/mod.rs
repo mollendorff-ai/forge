@@ -29,7 +29,7 @@ mod trig;
 mod typed;
 mod values;
 pub(crate) mod wildcard;
-pub use scope::{evaluate_without_row, Aliases};
+pub use scope::{evaluate_without_row, Aliases, LaidColumns};
 pub(crate) use serial::parse_date_value;
 pub use serial::{
     date_result, date_serial, excel_date_serial, excel_serial, serial_date_text, serial_day,
@@ -63,6 +63,14 @@ pub type NameMap<V> = HashMap<String, V, foldhash::fast::FixedState>;
 pub struct EvalContext {
     /// Scalar variables (name -> value)
     pub scalars: NameMap<Value>,
+    /// The columns of a row formula's table by their own names, laid over
+    /// the context for that formula (`ArrayCalculator::lay_context`) and
+    /// shared, not copied, from one formula of the table to the next. Read
+    /// before `scalars`, as a column laid among them hid a scalar of its
+    /// name; a name bound over them (LET, LAMBDA, a column growing row by row
+    /// through PREV) is taken out of them ([`EvalContext::unlay`]), so that it
+    /// hides the column as it did.
+    pub columns: Option<std::rc::Rc<LaidColumns>>,
     /// Table data (`table_name` -> `column_name` -> values)
     pub tables: NameMap<NameMap<std::sync::Arc<Vec<Value>>>>,
     /// Scenarios (`scenario_name` -> `variable_name` -> value)
@@ -90,9 +98,9 @@ pub struct EvalContext {
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
-    /// may use, with the full name each stands for. A name in `scalars`
-    /// comes first, so a column or a LAMBDA parameter laid over the context
-    /// hides a short name, as it hid one laid there.
+    /// may use, with the full name each stands for. A laid column and a name
+    /// in `scalars` come first, so a column or a LAMBDA parameter hides a
+    /// short name (see [`EvalContext::get_scalar`]).
     pub aliases: Option<std::rc::Rc<Aliases>>,
     /// Each table's column numbers as `forge export` lays the table out, the
     /// first column being 1 (column A): what COLUMN answers
@@ -114,6 +122,7 @@ impl EvalContext {
     pub fn new() -> Self {
         Self {
             scalars: NameMap::default(),
+            columns: None,
             tables: NameMap::default(),
             scenarios: HashMap::new(),
             current_row: None,
@@ -150,15 +159,6 @@ impl EvalContext {
         }
         self.current_row
             .map(|row| row.saturating_sub(self.lag.get()))
-    }
-
-    /// Get a scalar value by name
-    #[must_use]
-    pub fn get_scalar(&self, name: &str) -> Option<&Value> {
-        self.scalars.get(name).or_else(|| {
-            let full = self.aliases.as_ref()?.get(name)?;
-            self.scalars.get(full)
-        })
     }
 
     /// Get a table column
@@ -415,12 +415,7 @@ thread_local! {
 /// ` Did you mean 'x'?` when a scalar, by its full name or by the short name a
 /// formula may use, is close to `wanted`; nothing when none is
 fn name_hint(wanted: &str, ctx: &EvalContext) -> String {
-    let names: Vec<&str> = ctx
-        .scalars
-        .keys()
-        .chain(ctx.aliases.iter().flat_map(|a| a.keys()))
-        .map(String::as_str)
-        .collect();
+    let names: Vec<&str> = ctx.names().collect();
     crate::error::closest(wanted, &names)
         .map(|c| format!(" Did you mean '{c}'?"))
         .unwrap_or_default()
@@ -437,10 +432,7 @@ fn column_hint(wanted: &str, ctx: &EvalContext) -> String {
         .flat_map(|(table, columns)| columns.keys().map(move |c| format!("{table}.{c}")))
         .collect();
     let names: Vec<&str> = ctx
-        .scalars
-        .keys()
-        .chain(ctx.aliases.iter().flat_map(|a| a.keys()))
-        .map(String::as_str)
+        .names()
         .chain(columns.iter().map(String::as_str))
         .collect();
     crate::error::closest(wanted, &names)
@@ -479,7 +471,7 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
                 key.push_str(table);
                 key.push('.');
                 key.push_str(column);
-                ctx.scalars.get(key.as_str()).cloned()
+                ctx.named(key.as_str()).cloned()
             });
             if let Some(value) = scalar {
                 return Ok(value);
