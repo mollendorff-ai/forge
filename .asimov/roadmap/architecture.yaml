@@ -60,6 +60,13 @@ backlog:
     model: "Sonnet 5.5, low: three rows"
 
 done:
+  - id: A-MONTE-CARLO-THREADS
+    title: "ADR-017 is superseded: forge simulate calculates its draws on several threads, with the same figures"
+    why: "Filed 2026-12-18 by the engine lane (E-MONTE-CARLO-SPEED, step 5). ADR-017 decided that Monte Carlo runs one draw after another on one thread, for reproducibility; step 5 (draft PR #921, src/monte_carlo/parallel.rs) shares the draws among the machine's threads and keeps the figures byte for byte the single-threaded binary's (34 runs; what_simulate_writes_is_mains_draw_for_draw). ADR-017's other premise, that speed is sufficient, was answered by the maintainer on 2026-12-13"
+    how: "A new ADR that supersedes ADR-017, with the five rules that keep the figures the same, the measured speed-up and the rejected alternatives answered; ADR-017's status line and the index; ADR-016's neutral item 4; pages 01, 09, 13 and 14"
+    acceptance: "No architecture page says forge simulate runs on one thread; the index names the new decision; architecture_docs.rs passes"
+    model: "Sonnet 5.5, medium: the decision is made and measured, the writing is the work"
+    built: "2026-12-18: ADR-097 (Monte Carlo draws on several threads) supersedes ADR-017: sampling before the first draw, no draw reading another, runs of neighbours, outputs put back in the order of the draws, the first failing draw's error; 2.9 to 4.0 times faster at 100,000 draws on 4 cores. ADR-017's status and the index (the superseded list, the analyses group, by number) say so; ADR-016's neutral item 4 points to it; page 09's determinism line, page 13's simulate row and page 14's simulations row no longer say one thread; pages 01 and 14 cite ADR-097 in place of ADR-017. PR #921 adds this item to the backlog: it drops that hunk when it merges main in"
   - id: AR-POSTS-SITE-PAGES
     title: "Page 07's diagram, page 11 and MAINTAINING.md say the blog posts are published with Studio"
     why: "Filed 2026-12-13 by the release lane (R-POSTS-SITE): docs/posts/ is built by scripts/posts-site.sh into /blog/ of Forge Studio's Pages site. pages.yml builds it beside Studio (one deployment, which a second would replace) and posts.yml starts pages.yml with the latest release when a post changes on main. Neither workflow is on page 07's diagram (its table has a row for posts_site.rs) or in page 11's distribution table, and MAINTAINING.md says nothing of re-publishing the site between releases"

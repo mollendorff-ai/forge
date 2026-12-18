@@ -45,7 +45,7 @@ The calculation order is found with stacks of its own, not recursion (`src/core/
 
 | Analysis | Limit | Where the code holds it | What it costs |
 | --- | --- | --- | --- |
-| `forge simulate` | 1 to 1,000,000 draws; `iterations must be <= 1,000,000` past it | `MonteCarloConfig::validate` in `src/monte_carlo/config.rs` | the draws times the model, run one after another (ADR-017): 1,000,000 draws of `examples/monte-carlo.yaml` took 18.9 s and 73 MB, of `examples/bagel/bagel_simulate.yaml` 109 s |
+| `forge simulate` | 1 to 1,000,000 draws; `iterations must be <= 1,000,000` past it | `MonteCarloConfig::validate` in `src/monte_carlo/config.rs` | the draws times the model, shared among the machine's threads (ADR-097); measured on one thread, before that: 1,000,000 draws of `examples/monte-carlo.yaml` took 18.9 s and 73 MB, of `examples/bagel/bagel_simulate.yaml` 109 s |
 | `forge bootstrap` | at least one draw, no ceiling | `BootstrapConfig::validate` in `src/bootstrap/config.rs` | it resamples the data, not the model: 100,000,000 draws of `examples/bootstrap.yaml` took 10.5 s |
 | `forge real-options` | a binomial tree of 1 to 65,535 steps (a `u16`) | `src/real_options/config.rs` | the square of the steps: on `examples/real-options.yaml`, 1,000 steps 0.14 s, 4,000 2.0 s, 16,000 40 s; 65,535 had not ended after 2 minutes. `monte_carlo_iterations` is refused, saying why: the Monte Carlo method is a tree of 200 steps (`src/real_options/engine.rs`) that no number of iterations changes |
 | `forge tornado` | `steps` other than 2 is refused, saying why: each input is calculated at its low and its high (`forge sensitivity --range` gives points between) | `src/tornado/config.rs` | two calculations an input |
