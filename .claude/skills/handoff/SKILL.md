@@ -60,8 +60,8 @@ the user can paste after `/clear`, with these parts in this order:
 3. **In flight:** only what is not on `main` yet: work half done, by file; a
    decision the maintainer has not made yet; a check still running.
 4. **Next:** the roadmap item ids to take, in order, each with the model and
-   effort to run it with and why. The acceptance is in the roadmap: do not
-   copy it.
+   effort it needs and why (information only: step 5 gives the one setting).
+   The acceptance is in the roadmap: do not copy it.
 5. **New lessons:** only those not yet in the sessions page and not for it
    (true of this work alone). Usually none.
 
@@ -81,4 +81,4 @@ End your reply with one line: **the model and effort to run the handoff prompt w
 - **Sonnet, medium**: a contained change with tests to write.
 - **Opus, medium or high**: judging results against reference figures, designing prompts or experiments, or work where a wrong answer is costly (an engine answer, a large gate).
 
-If the first step is a lookup and a later one is heavy, say so: start light and name the step that needs more. Do not repeat the per-item models of "Next": this line is for the session as a whole.
+The line gives **one** model and effort for the whole session, the highest any step in the batch needs, because the maintainer sets one per lane when he clears it and a session cannot change its own: a light first step then runs at that level too. Do not repeat the per-item models of "Next": this line is for the session as a whole.
