@@ -79,6 +79,7 @@ script run alone with `--fail`.
 | `refs.py` | 79 | LibreOffice 26, openpyxl | 1 s |
 | `mixedcol.py` | 87 | LibreOffice, Gnumeric, openpyxl | 1 s |
 | `rc50.py` | 267 | LibreOffice, Gnumeric, openpyxl | 3 s |
+| `rc51.py` | 330 | LibreOffice, openpyxl | 2 s |
 | `native.py` | 124 | LibreOffice, Gnumeric | 1 s |
 | `operators.py` | 2,267 | LibreOffice 26, openpyxl | 7 s |
 | `excel_asked.py` | 72 | none | 1 s |
@@ -112,6 +113,7 @@ FORGE=../../target/release/forge python3 -I arrayf.py --fail # 159 array functio
 FORGE=../../target/release/forge python3 -I refs.py --fail # 79 cases of OFFSET, INDIRECT, ROW, COLUMN, ROWS, COLUMNS and ADDRESS, each with Excel's figure
 FORGE=../../target/release/forge python3 -I mixedcol.py --fail # 87 cases of row formulas whose rows give different kinds of value (text, TRUE, a date, an error), each with Excel's figure
 FORGE=../../target/release/forge python3 -I rc50.py --fail # 193 cases of what 10.0.0-rc.50 changed in formulas (the + sign, typed text, AND over text, "" in criteria, ISREF, LET names, NaN as a word), each with Excel's figure, and 74 checks of forge elasticity, MC.Exponential and goal-seek's new edges
+FORGE=../../target/release/forge python3 -I rc51.py --fail # 330 cases of what 10.0.0-rc.51 changed in formulas (a function of one value over an array, ISNONTEXT and ISERR, INDEX row 0 and OFFSET as references, ACCRINT's calc_method, array shapes, the order of types, dates before 1900-03-01, XMATCH's closest matches), each with Excel's figure
 FORGE=../../target/release/forge python3 -I native.py --fail # 124 cases of Forge's own functions, PREV, SCENARIO, LET and LAMBDA, each with its figure derived from the definition
 FORGE=../../target/release/forge python3 -I analyses.py --fail # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I simulate.py --fail # 383 checks of forge simulate's figures (statistics, percentiles, thresholds, expected shortfall, drivers, the decision, --seek), exactly against R on the run's own draws (needs r-cran-jsonlite and r-cran-mgcv)

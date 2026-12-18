@@ -157,6 +157,20 @@ backlog:
     acceptance: "Each case above, written first and seen to fail, with the hand figure above, in a unit test inline in whole_column.rs or the evaluator, and an end-to-end case in validation/gnumeric (an own-table PRODUCT share and RANK; NPV over another table's column); validation/sweep/text.py's held rule join-of-another-tables-column matches nothing"
     model: "Opus 5.5, high: an ADR's open decision, and answers that change"
     progress: "Built by the features lane in PR 912 (merged 2026-12-18, ADR-058's addendum of 2026-12-17) before this item reached main with the audit lane's PR 909; filed here so it has an entry: the features lane moves it to done: with its built: line"
+  - id: F-IMPORT-TABLE-WARNING-NAMES-THE-CAUSE
+    title: "forge import's warning for a table reference it keeps as a value names a cause that is not the one"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a). A workbook written by openpyxl: sheet Sales holding the table SalesTbl, and a Summary sheet with =COUNTA(Sales!A:A) and =SUM(SalesTbl[#All]). forge import warns 'imported as a value (unsupported name 'A')' and 'imported as a value (unsupported name 'SalesTbl')', though SalesTbl is a table it reads elsewhere in the same workbook. The values kept are right (rc.51's changelog and docs/guide/excel.md say both stay a value), but the reason sends a user looking for a missing name"
+    how: "Say why each stays a value: COUNTA of a whole column counts the header, and [#All], [#Headers] and [#Totals] are not read"
+    acceptance: "An in-process import test of both formulas, whose warnings name those reasons"
+    model: "Sonnet 5.5, low: two messages"
+  - id: F-EXACT-AND-DATEVALUE
+    title: "EXACT and DATEVALUE, which Excel models use and Forge does not know"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, rc.51 and main at ed1d423a): 'Unknown function: EXACT' and 'Unknown function: DATEVALUE'. EXACT is how Excel compares text with case (UNIQUE and the comparison operators ignore it), and rc.51's changelog itself names ROWS(UNIQUE(..)) without EXACT; DATEVALUE turns date text into its serial. F-MORE-EXCEL-FUNCTIONS' list names neither. Excel's pages: EXACT(\"a\",\"A\") FALSE, EXACT(\"b\",\"b\") TRUE; DATEVALUE(\"2024-01-15\") 45306, DATEVALUE(\"1900-01-01\") 1, DATEVALUE(\"1900-02-29\") 60 (Excel counts the day; Forge's decision on it, E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE, applies)"
+    how: "Add both, EXACT reading each item of an array (ADR-094), DATEVALUE through the reading of date text (with E-DATE-TEXT-BEFORE-MARCH-1900); forge export writes them as themselves"
+    acceptance: "Unit tests of the figures above, SUMPRODUCT(--EXACT(t.t, \"b\")) 2 over b, A, a, B, c, b, C, a (LibreOffice 26.2 gives 2), and Gnumeric specs; rc51.py's exact_col, unique_first_spelling, unique_first_upper, datevalue_jan1 and datevalue_feb29 leave its HELD"
+    model: "Sonnet 5.5, medium: two functions and their specs"
 
 done:
   - id: F-MIXED-DATA-COLUMN

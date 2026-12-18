@@ -101,6 +101,13 @@ backlog:
     how: "FEATURES.md's real options list names the six kinds and each one's inputs, as --help does; VALIDATION.md drops the limit; MCP.md's paragraph follows the tool's description; the guide's page on real options (FPA-PREDICTION-METHODS.md or the guide's own) gets a staged plant and a switch of fuel, with the methods that value each"
     acceptance: "No page says switch or compound is refused; each kind's inputs are named where the other four's are; markdownlint passes"
     model: "Sonnet 5.5, low: pages from the ADR and --help"
+  - id: M-IMPORT-HELP-FORMAT-5-7-0
+    title: "forge import --help names the formats it writes up to 5.4.0; it writes 5.7.0 too"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a): forge import --help says 'Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0 with empty cells, 5.4.0 with dates or formats)', but a sheet column of text with an empty cell, or one mixing numbers, text and true/false, is imported as _forge_version: \"5.7.0\" (ADR-095)"
+    how: "Name 5.7.0 and what brings it in the help text"
+    acceptance: "The help names 5.7.0; a test of the help text holds it"
+    model: "Sonnet 5.5, low: one sentence"
 
 done:
   - id: M-UNKNOWN-NAME-WARNING
