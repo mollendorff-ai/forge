@@ -55,11 +55,6 @@ HELD = [
          "TEXT whose third section is the unquoted word zero: Forge refuses it; LibreOffice and Gnumeric each read "
          "some of its letters as codes (z6605660o, z1899ro); Excel not asked",
          "AU-SWEEPS-FAIL-ON-NEW (judged, 2026-12-17)"),
-    Held("join-of-another-tables-column",
-         lambda c: c["id"].startswith(("tjcol", "concol")) and c["forge"] == "#ERR",
-         "TEXTJOIN and CONCAT of another table's column, in a row formula: Forge refuses it (row count mismatch) "
-         "where SUM, COUNT and MIN read the whole column; both engines read row 1 alone",
-         "F-ROW-FORMULA-RANGE-ARGUMENTS (features)"),
 ]
 report_text("text", cases, "work", "d:\n  s: [\"a\", \"\", \"b\", \"c\"]\n", HELD)
 finish()

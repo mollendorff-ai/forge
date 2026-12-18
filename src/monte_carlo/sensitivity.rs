@@ -115,21 +115,30 @@ pub fn spearman_correlation(x: &[f64], y: &[f64]) -> f64 {
         return 0.0;
     }
 
-    // Compute ranks
-    let x_ranks = compute_ranks(x);
-    let y_ranks = compute_ranks(y);
+    spearman_with_ranks(x, &compute_ranks(y))
+}
 
-    // Compute Pearson correlation of ranks
-    pearson_correlation(&x_ranks, &y_ranks)
+/// [`spearman_correlation`] of `x` and a `y` already ranked by
+/// [`compute_ranks`]: an output's ranks, worked out once for all of its
+/// inputs. The same figure, bit for bit, as from `y` itself.
+#[must_use]
+pub fn spearman_with_ranks(x: &[f64], y_ranks: &[f64]) -> f64 {
+    if x.len() != y_ranks.len() || x.is_empty() {
+        return 0.0;
+    }
+    pearson_correlation(&compute_ranks(x), y_ranks)
 }
 
 /// Compute ranks with tie handling (average ranks for ties)
-fn compute_ranks(values: &[f64]) -> Vec<f64> {
+#[must_use]
+pub fn compute_ranks(values: &[f64]) -> Vec<f64> {
     let n = values.len();
 
-    // Create index-value pairs and sort
+    // Create index-value pairs and sort. Two pairs the order calls equal
+    // hold the same bits, which take the same average rank, so the order of
+    // equal pairs (the stability of the sort) changes no rank
     let mut indexed: Vec<(usize, f64)> = values.iter().copied().enumerate().collect();
-    indexed.sort_by(|a, b| a.1.total_cmp(&b.1));
+    indexed.sort_unstable_by(|a, b| a.1.total_cmp(&b.1));
 
     let mut ranks = vec![0.0; n];
 
@@ -223,6 +232,31 @@ mod tests {
 
         let rho = spearman_correlation(&x, &y);
         assert!(rho > 0.9, "Expected high positive correlation, got {rho}");
+    }
+
+    /// E-MONTE-CARLO-SPEED: an output ranked once gives each input the
+    /// figure ranking it again would, bit for bit. By hand: x ranks 1, 2.5,
+    /// 2.5, 4, 5 against y's 1 to 5 (both of mean 3), so the sum of products
+    /// of deviations is 9.5, the sums of squares 9.5 and 10, and rho is
+    /// 9.5 / sqrt(95) = 0.974679434480896
+    #[test]
+    fn an_output_ranked_once_gives_the_same_rho() {
+        let x = [1.0, 2.0, 2.0, 4.0, 5.0];
+        let y = [10.0, 20.0, 25.0, 40.0, 50.0];
+        let once = spearman_with_ranks(&x, &compute_ranks(&y));
+        assert_eq!(once.to_bits(), spearman_correlation(&x, &y).to_bits());
+        assert!((once - 0.974_679_434_480_896).abs() < 1e-15, "{once}");
+        assert!(spearman_with_ranks(&[1.0, 2.0], &[1.0]).abs() < 1e-15);
+        assert!(spearman_with_ranks(&[], &[]).abs() < 1e-15);
+    }
+
+    /// Values the order calls equal take one average rank, and -0 and 0,
+    /// which it tells apart, are tied as the same number: 0, -0, 0 and 7
+    /// rank 2, 2, 2 and 4 whatever the sort does with the equal ones
+    #[test]
+    fn equal_values_share_their_rank_whatever_their_order() {
+        assert_eq!(compute_ranks(&[0.0, -0.0, 0.0, 7.0]), [2.0, 2.0, 2.0, 4.0]);
+        assert_eq!(compute_ranks(&[7.0, 0.0, 0.0, -0.0]), [4.0, 2.0, 2.0, 2.0]);
     }
 
     #[test]

@@ -144,7 +144,9 @@ CASES = [
     ("stdev_s_text", '=STDEV.S("a", 1, 2)', "#VALUE!"),
     ("stdevp_old_text", '=STDEVP("a", 1, 2)', "#VALUE!"),
     ("avg_text", '=AVG("a", 1)', "#VALUE!"),         # Forge's AVERAGE under another name
-    ("mode_logical", "=MODE(TRUE, 1, 2)", 1),        # a typed TRUE is 1, as SUM's page says of typed values
+    # the maintainer's Excel, 2026-12-16: MODE(TRUE,TRUE,2) is #N/A, a typed
+    # TRUE left out (E-MODE-XNPV-TYPED-LOGICAL), so 1 and 2 occur once each
+    ("mode_logical", "=MODE(TRUE, 1, 2)", "#N/A"),
     ("sumproduct_text", '=SUMPRODUCT("a", 1)', 0),  # its page: non-numeric entries as 0 (LibreOffice 0)
     ("count_text", '=COUNT("a", 1)', 1),            # COUNT ignores it
     ("count_numtext", '=COUNT("3", 1)', 2),         # and counts numeric text typed in
