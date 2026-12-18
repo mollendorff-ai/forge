@@ -269,19 +269,17 @@ mod tests {
             engine.add_distribution("a", Distribution::uniform(0.0, 1.0).expect("uniform"));
             engine
         };
-        let refused = Err("correlation: 'a' is paired with itself".to_string());
+        let refused = Some("correlation: 'a' is paired with itself".to_string());
         let evaluator = || -> Box<Evaluator<'_>> { Box::new(square(&[])) };
         let make: &MakeEvaluator<'_> = &evaluator;
+        // What it makes is an evaluator, which the refused run never calls
         assert_eq!(
-            engine()
-                .run_with_evaluator(&mut square(&[]))
-                .map(|r| r.iterations_completed),
-            refused
+            make()(&HashMap::from([("x".to_string(), 2.0)])),
+            Ok(HashMap::from([("y".to_string(), 5.0)]))
         );
+        assert_eq!(engine().run_with_evaluator(&mut square(&[])).err(), refused);
         assert_eq!(
-            engine()
-                .run_in_parallel(&mut square(&[]), make, 4)
-                .map(|r| r.iterations_completed),
+            engine().run_in_parallel(&mut square(&[]), make, 4).err(),
             refused
         );
     }
