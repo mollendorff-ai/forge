@@ -48,3 +48,5 @@ Whenever you propose what to do next, give each step the model and the effort le
 | Fix the parser's nesting limit | Sonnet 5.5 | medium | A contained change with a clear test |
 
 Choose for the work, not the default: a wrong answer in the engine or a large gate deserves a stronger model or more effort than a mechanical change.
+
+A handoff ends with one model and one effort for the whole session: the highest any step in its batch needs (decided 2026-12-17). The maintainer sets one model and effort for a lane when he clears it, and a session cannot change its own, so the cheaper steps run at that level too. The per-step choices stay as information, and the single setting is what he uses.
