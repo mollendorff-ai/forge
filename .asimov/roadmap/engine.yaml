@@ -543,6 +543,18 @@ backlog:
     how: "Read date text into a serial through the same rule as DATE (serial.rs, excel_serial), below 1900-03-01 too"
     acceptance: "Tests written first and seen to fail: the three cases above, 1, 1 and 59 (Excel's DATE page; DATE in the same model); rc51.py's datetext_jan1, datetext_feb28 and value_datetext_jan1 agree and leave its HELD"
     model: "Sonnet 5.5, medium: one more reading of a serial, a wrong answer"
+  - id: E-MC-VARIANCE-MEASURE
+    title: "Measure what antithetic and scrambled Sobol sampling would gain on Forge's own examples, outside Forge"
+    why: "Filed 2026-12-18 by the architecture lane for A-MC-VARIANCE-REDUCTION-ADR (the maintainer asked what else speeds up simulations after ADR-097). The gain of a sampling depends on the model: antithetic helps the mean of a monotone response and can hurt a percentile; Sobol helps smooth models of few inputs. No figure of it is measured for Forge's examples, and the ADR must not rest on a textbook claim"
+    how: "A script in validation/bench/ (beside monte_carlo.py), using numpy and scipy.stats.qmc (Sobol with scramble=True, LatinHypercube) and no Forge code: for the examples' structures (examples/monte-carlo.yaml, examples/bagel/bagel_simulate.yaml's inputs and formulas rewritten in numpy, and models with a closed-form mean, percentile and probability, such as a sum of normals and a product of lognormals), the root-mean-square error of the mean, the P10 and P90 and one probability against the number of draws (2^8 to 2^17 and 10,000), over at least 200 seeds, for monte_carlo, latin_hypercube, antithetic (on monte_carlo and, as a mirrored pair of designs, on latin_hypercube) and scrambled Sobol, with inputs counts of 3, 10 and 40. It prints the draws each needs for the error latin_hypercube has at 10,000, and says where a sampling is worse"
+    acceptance: "The script runs in CI's Python or by hand and its table is in the item's progress; the architecture lane reads it before writing the ADR"
+    model: "Sonnet 5.5, medium: a benchmark with known answers"
+  - id: E-MC-NEW-SAMPLINGS
+    title: "forge simulate takes the samplings that A-MC-VARIANCE-REDUCTION-ADR decides on, if it adds any"
+    why: "Filed 2026-12-18 by the architecture lane, held until A-MC-VARIANCE-REDUCTION-ADR is accepted: a new value of sampling: (randomized Sobol and/or antithetic) is code in src/monte_carlo/sampler.rs. It is opt-in, so no existing seed changes its figures, and it samples every input before the first draw, so ADR-097's threads give the same figures"
+    how: "As the ADR says: a SamplingMethod variant, a library or the ADR's reason for code of our own, the error band the ADR asks for, the help text, the schema's enum and the examples' list of samplings; tests whose figures come from a closed form or scipy.stats.qmc, a blind-cases agent (ADR-090) and byte-for-byte equality on 1 and several threads. A wrong answer in the engine"
+    acceptance: "As the ADR; coverage 100%; the audit item AU-MC-NEW-SAMPLINGS passes"
+    model: "Opus 5.5, high: a new sampling is what every figure of a simulation rests on"
 
 done:
   - id: E-RANKS-OF-A-NON-FINITE-SAMPLE
