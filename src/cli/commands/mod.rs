@@ -374,7 +374,7 @@ fn print_table_results(
 ) {
     for (table_name, table) in &result.tables {
         let shown = |name: &str| only.shows(&format!("{table_name}.{name}"));
-        if !table.values.keys().any(|name| shown(name)) {
+        if !only.shows(table_name) && !table.values.keys().any(|name| shown(name)) {
             continue;
         }
         outln!(c, "   📊 Table: {}", table_name.bright_blue().bold());
@@ -432,12 +432,13 @@ fn print_scalar_results(
     }
 }
 
-/// Every result calculate prints: each table's columns, then the scalars
+/// Every result calculate prints: each table and its columns, then the
+/// scalars
 fn result_paths(result: &results::CalculationResult) -> Vec<String> {
-    let columns = result
-        .tables
-        .iter()
-        .flat_map(|(table, t)| t.values.keys().map(move |name| format!("{table}.{name}")));
+    let columns = result.tables.iter().flat_map(|(table, t)| {
+        std::iter::once(table.clone())
+            .chain(t.values.keys().map(move |name| format!("{table}.{name}")))
+    });
     columns.chain(result.scalars.keys().cloned()).collect()
 }
 
@@ -564,6 +565,13 @@ pub fn calculate(
     if verbose {
         outln!(c, "{}", "📖 Parsing YAML file...".cyan());
     }
+    let only = only::Only(only);
+    // A name --only gives that is no result refuses the run before the file
+    // is written: a dry run first, for its names, when this run writes
+    if !only.0.is_empty() && !plan && !dry_run && scenario.is_none() {
+        let names = calculate_core(file, true, None).map_err(|e| name_the_file(e, file))?;
+        only.check(result_paths(&names).iter().map(String::as_str))?;
+    }
     let result = if plan {
         calculate_plan_core(file, scenario)?
     } else {
@@ -592,8 +600,7 @@ pub fn calculate(
     }
 
     // Display results: a name --only gives that is no result refuses the
-    // run before anything is printed or written
-    let only = only::Only(only);
+    // run before anything is printed
     only.check(result_paths(&result).iter().map(String::as_str))?;
     outln!(c, "{}", "✅ Calculation Results:".bold().green());
     print_table_results(c, &result, &only);

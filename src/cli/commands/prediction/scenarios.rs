@@ -151,13 +151,15 @@ pub fn scenarios(
         }
     }
     let results = scenarios_core(file, scenario_filter, plan)?;
-    // --only: the results asked for, each a result a scenario printed
+    // --only: the results asked for, each a result a scenario printed or
+    // an expected value, which covers every scenario under --scenario too
     let only = crate::cli::commands::only::Only(only);
     only.check(
         results
             .scenarios
             .iter()
-            .flat_map(|r| r.outputs.keys().map(String::as_str)),
+            .flat_map(|r| r.outputs.keys().map(String::as_str))
+            .chain(results.ranges.keys().map(String::as_str)),
     )?;
     // A number with a `format:` is printed as the format shows it (ADR-061)
     let shown = |var: &str, value: f64| {

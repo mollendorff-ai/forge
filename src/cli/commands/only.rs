@@ -355,6 +355,23 @@ mod tests {
             assert!(!written.contains("value: 99"), "{written}");
         }
 
+        /// Found by the code review: the file was written before the name
+        /// was refused, so a mistyped --only rewrote a stale file
+        #[test]
+        fn a_refused_name_leaves_the_file_as_it_was() {
+            let stale = A.replace("value: 12", "value: 99");
+            let dir = tempfile::tempdir().unwrap();
+            let path = file(&dir, "m.yaml", &stale);
+            let ran = forge(&["calculate", path.to_str().unwrap(), "--only", "nope"]);
+            assert!(!ran.success(), "{}", ran.both());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), stale);
+            // A model that cannot be read is named as it is without --only
+            let missing = dir.path().join("absent.yaml");
+            let ran = forge(&["calculate", missing.to_str().unwrap(), "--only", "terms"]);
+            assert!(!ran.success());
+            assert!(ran.err.contains("absent.yaml"), "{}", ran.err);
+        }
+
         // hypothèses.coût_unitaire = 4 * 2 = 8; hypotheses.other = 1 + 2 = 3
         #[test]
         fn case_12_a_unicode_group_is_matched_whole() {
