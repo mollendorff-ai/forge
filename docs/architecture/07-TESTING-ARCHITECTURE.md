@@ -122,6 +122,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |
 | `wasm_tools.rs` | `forge-wasm/README.md` has a row for each tool of the WebAssembly module (`TOOLS` in `forge-wasm/src/lib.rs`) |
 | `risks.rs` | The register of known risks ([16](16-RISKS.md)): each roadmap item an open risk names is in a roadmap, and is not done unless the row is marked accepted |
+| `roadmap_log.rs` | The logs of finished items (`.asimov/done/<lane>.yaml`, ADR-098) are lists, an item id is in one place across roadmaps and logs, and `scripts/roadmap-archive.py` moves items word for word |
 | `no_skipping.rs` | The budgets above |
 
 ## WebAssembly and Studio
