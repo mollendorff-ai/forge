@@ -3,7 +3,7 @@
 //! and its like, the conditions, `INDEX`, and `MATCH` and the lookups.
 
 use super::forms::{as_text, call};
-use super::kinds::{switch_results, Kind, Read, CRITERIA, READ_DATES};
+use super::kinds::{switch_results, Kind, Read, CRITERIA};
 use super::rewrite::Dates;
 use crate::core::array_calculator::parser::Expr;
 use crate::core::array_calculator::whole_column::is_whole_argument;
@@ -12,17 +12,6 @@ impl Dates<'_> {
     /// How a condition is written: a value that may be a date, or text that
     /// may hold one, as its day number, as Forge reads it; anything else as
     /// before, so text the formula makes is not taken for a number
-    /// How `upper`, one of `READ_CONDITIONS` or `READ_DATES`, reads `arg`: a
-    /// date as its day number, and a date typed in the formula as text to
-    /// N and the IS functions, as in Excel (`N("2024-01-15")` is 0)
-    pub(super) fn read_of(&self, upper: &str, arg: &Expr) -> Read {
-        if READ_DATES.contains(&upper) && self.kind(arg) == Kind::Written {
-            Read::Text
-        } else {
-            self.condition_read(arg)
-        }
-    }
-
     pub(super) fn condition_read(&self, arg: &Expr) -> Read {
         if self.kind(arg).may_be_read_as_a_date() || self.may_be_a_date(arg) {
             Read::Number
@@ -110,7 +99,8 @@ impl Dates<'_> {
                     } else {
                         value_kind
                     };
-                    self.locals.push((Self::word(bound), kind));
+                    let typed = self.typed_value(arg);
+                    self.locals.push((Self::word(bound), kind, typed));
                 }
             } else {
                 written.push(self.write(arg, read, whole)?);

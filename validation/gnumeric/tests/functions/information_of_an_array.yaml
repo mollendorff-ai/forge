@@ -120,6 +120,33 @@ assumptions:
     formula: =N("2024-01-15")
     expected: 0
     libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
+  # Text typed in the formula and handed on by LET, INDEX, CHOOSE or IF is
+  # still text, 0 to N (the maintainer's Excel for iPhone, 2026-12-16, and
+  # Excel's N page), and forge export writes it live as text
+  # (E-EXPORT-DATE-TEXT-HANDED-ON: it wrote the first and the last two as
+  # DATE(2024, 1, 15), which LibreOffice recalculates to 45306, and the
+  # second as a value)
+  test_info_n_of_date_text_bound_by_let:
+    value: 0
+    formula: =LET(x, "2024-01-15", N(x))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 has no LET"
+  test_info_n_of_date_text_from_index:
+    value: 0
+    formula: =N(INDEX({"2024-01-15","x"}, 1))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
+  test_info_n_of_date_text_chosen:
+    value: 0
+    formula: =N(CHOOSE(1, "2024-01-15"))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
+  test_info_n_of_date_text_from_if:
+    # both results are text typed in the formula
+    value: 0
+    formula: =N(IF(1 > 0, "2024-01-15", "x"))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
   # ISNONTEXT: TRUE for anything that is not text (Excel's ISNONTEXT page),
   # a date and an empty cell included, each value of a column read
   test_info_isnontext_of_texts:
