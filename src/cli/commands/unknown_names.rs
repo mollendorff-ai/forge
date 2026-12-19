@@ -349,7 +349,7 @@ mod tests {
         assert!(written.is_ok());
         let said = "out.x: 'nothing_here' names nothing in the model. IFERROR reads it as an error";
         let (result, captured) = crate::cli::console::capture(|c| {
-            super::super::calculate(c, &path, false, false, None, false)
+            super::super::calculate(c, &path, false, false, None, false, &[])
         });
         assert!(result.is_ok(), "{}", captured.err);
         assert!(captured.out.contains(said), "{}", captured.out);

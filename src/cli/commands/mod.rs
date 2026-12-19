@@ -38,6 +38,7 @@ mod game;
 mod included;
 mod insights;
 mod names;
+mod only;
 mod plan;
 #[cfg(feature = "cli")]
 pub(crate) use names::expected_name;
@@ -366,12 +367,21 @@ fn print_unit_warnings(c: &mut Console<'_>, unit_warnings: &[String]) {
 
 /// Print each table's columns, in the order of the file, which is the same on
 /// every run.
-fn print_table_results(c: &mut Console<'_>, result: &results::CalculationResult) {
+fn print_table_results(
+    c: &mut Console<'_>,
+    result: &results::CalculationResult,
+    only: &only::Only<'_>,
+) {
     for (table_name, table) in &result.tables {
+        let shown = |name: &str| only.shows(&format!("{table_name}.{name}"));
+        if !table.values.keys().any(|name| shown(name)) {
+            continue;
+        }
         outln!(c, "   📊 Table: {}", table_name.bright_blue().bold());
         let calculated = table
             .columns
             .iter()
+            .filter(|name| shown(name))
             .filter_map(|name| table.values.get(name).map(|values| (name, values)));
         for (col_name, values) in calculated {
             let raw = format_column_values(values);
@@ -396,10 +406,14 @@ fn print_table_results(c: &mut Console<'_>, result: &results::CalculationResult)
 }
 
 /// Print each scalar's value, with the formatted one beside it where it differs.
-fn print_scalar_results(c: &mut Console<'_>, result: &results::CalculationResult) {
-    if !result.scalars.is_empty() {
+fn print_scalar_results(
+    c: &mut Console<'_>,
+    result: &results::CalculationResult,
+    only: &only::Only<'_>,
+) {
+    if result.scalars.keys().any(|name| only.shows(name)) {
         outln!(c, "\n   📐 Scalars:");
-        for name in result.scalars.keys() {
+        for name in result.scalars.keys().filter(|name| only.shows(name)) {
             if let Some(full) = result.shown(name) {
                 // With a format (ADR-061): as it shows the value, then the
                 // full value when the two differ
@@ -416,6 +430,15 @@ fn print_scalar_results(c: &mut Console<'_>, result: &results::CalculationResult
             }
         }
     }
+}
+
+/// Every result calculate prints: each table's columns, then the scalars
+fn result_paths(result: &results::CalculationResult) -> Vec<String> {
+    let columns = result
+        .tables
+        .iter()
+        .flat_map(|(table, t)| t.values.keys().map(move |name| format!("{table}.{name}")));
+    columns.chain(result.scalars.keys().cloned()).collect()
 }
 
 /// What the run wrote into the file, or that a dry run wrote nothing.
@@ -500,12 +523,14 @@ fn name_the_file(error: ForgeError, file: &Path) -> ForgeError {
 }
 
 /// Execute the calculate command: [`calculate_core`], or
-/// [`calculate_plan_core`] with `plan`, and its result on the console.
+/// [`calculate_plan_core`] with `plan`, and its result on the console, the
+/// results named in `only` alone when it names any (`--only`).
 ///
 /// # Errors
 ///
 /// Returns an error if the file cannot be parsed, calculation fails,
-/// or results cannot be written back to the file.
+/// results cannot be written back to the file, or a name in `only` is no
+/// result of the model.
 pub fn calculate(
     c: &mut Console<'_>,
     file: &Path,
@@ -513,6 +538,7 @@ pub fn calculate(
     verbose: bool,
     scenario: Option<&str>,
     plan: bool,
+    only: &[String],
 ) -> ForgeResult<()> {
     #[cfg(feature = "cli")]
     if validate::is_write_up(file) {
@@ -565,10 +591,13 @@ pub fn calculate(
         outln!(c, "{}", "🧮 Calculating tables and scalars...".cyan());
     }
 
-    // Display results
+    // Display results: a name --only gives that is no result refuses the
+    // run before anything is printed or written
+    let only = only::Only(only);
+    only.check(result_paths(&result).iter().map(String::as_str))?;
     outln!(c, "{}", "✅ Calculation Results:".bold().green());
-    print_table_results(c, &result);
-    print_scalar_results(c, &result);
+    print_table_results(c, &result, &only);
+    print_scalar_results(c, &result, &only);
     outln!(c);
 
     // At plan, or under a scenario, the results are not the file's: writing
@@ -677,7 +706,7 @@ mod calculate_tests {
             "_forge_version: \"5.0.0\"\nassumptions:\n  growth:\n    value: null\n    formula: \"=MC.Normal(0.15, 0.05)\"\n  doubled:\n    value: null\n    formula: \"=assumptions.growth * 2\"\n"
         )
         .unwrap();
-        let err = capture(|c| calculate(c, file.path(), true, false, None, false))
+        let err = capture(|c| calculate(c, file.path(), true, false, None, false, &[]))
             .0
             .unwrap_err()
             .to_string();
@@ -753,7 +782,7 @@ mod calculate_tests {
         )
         .unwrap();
         let result = calculate_core(file.path(), false, None).unwrap();
-        let ((), printed) = capture(|c| print_scalar_results(c, &result));
+        let ((), printed) = capture(|c| print_scalar_results(c, &result, &only::Only(&[])));
         assert!(printed.out.contains("s.hit = TRUE"), "{printed:?}");
         assert!(printed.out.contains("s.code = 5"), "{printed:?}");
         let json = serde_json::to_value(&result).unwrap();
@@ -844,12 +873,12 @@ mod tests {
                 .unwrap()
             };
             let some = result(serde_json::json!({"s.x": 2, "s.gap": null}));
-            let ((), printed) = capture(|c| print_scalar_results(c, &some));
+            let ((), printed) = capture(|c| print_scalar_results(c, &some, &only::Only(&[])));
             assert!(printed.out.contains("s.x = 2"), "{printed:?}");
             assert!(!printed.out.contains("s.gap"), "{printed:?}");
             // And none at all prints nothing
             let none = result(serde_json::json!({}));
-            let ((), printed) = capture(|c| print_scalar_results(c, &none));
+            let ((), printed) = capture(|c| print_scalar_results(c, &none, &only::Only(&[])));
             assert_eq!(printed.out, "");
         }
 
@@ -1175,7 +1204,8 @@ mod command_output {
             "m.yaml",
             "_forge_version: \"5.1.0\"\nrate: 2\ndouble: {formula: \"=rate * 2\"}\nscenarios:\n  high:\n    probability: 1\n    scalars:\n      rate: 5\n",
         );
-        let (result, captured) = capture(|c| calculate(c, &file, true, true, Some("high"), false));
+        let (result, captured) =
+            capture(|c| calculate(c, &file, true, true, Some("high"), false, &[]));
         result.unwrap();
         for line in [
             "Scenario: high",
@@ -1188,14 +1218,15 @@ mod command_output {
         ] {
             assert!(captured.out.contains(line), "{line} in {}", captured.out);
         }
-        let (result, captured) = capture(|c| calculate(c, &file, true, false, Some("high"), false));
+        let (result, captured) =
+            capture(|c| calculate(c, &file, true, false, Some("high"), false, &[]));
         result.unwrap();
         assert!(
             !captured.out.contains("Applied scenario"),
             "{}",
             captured.out
         );
-        let (result, _) = capture(|c| calculate(c, &file, true, false, Some("absent"), false));
+        let (result, _) = capture(|c| calculate(c, &file, true, false, Some("absent"), false, &[]));
         assert!(result.unwrap_err().to_string().contains("not found"));
     }
 
@@ -1208,7 +1239,7 @@ mod command_output {
             "m.yaml",
             "_forge_version: \"5.1.0\"\nrate: 2\nscenarios:\n  zeta:\n    scalars:\n      rate: 1\n  alpha:\n    scalars:\n      rate: 3\n  mid:\n    scalars:\n      rate: 4\n  beta:\n    scalars:\n      rate: 5\n",
         );
-        let (result, captured) = capture(|c| calculate(c, &file, true, true, None, false));
+        let (result, captured) = capture(|c| calculate(c, &file, true, true, None, false, &[]));
         result.unwrap();
         assert!(
             captured
@@ -1229,7 +1260,7 @@ mod command_output {
                     value: 1.2\nscenarios:\n  short:\n    scalars: {w: 0.4}\n";
         let file = model(dir.path(), "m.yaml", text);
         let (result, captured) =
-            capture(|c| calculate(c, &file, false, false, Some("short"), false));
+            capture(|c| calculate(c, &file, false, false, Some("short"), false, &[]));
         result.unwrap();
         assert!(captured.out.contains("out.twice = 0.8"), "{}", captured.out);
         assert!(
@@ -1321,10 +1352,10 @@ mod command_output {
             "m.yaml",
             &GOOD.replace("value: 4", "value: null"),
         );
-        let (result, captured) = capture(|c| calculate(c, &file, false, false, None, false));
+        let (result, captured) = capture(|c| calculate(c, &file, false, false, None, false, &[]));
         result.unwrap();
         assert!(captured.out.contains("1 value updated"), "{}", captured.out);
-        let (result, captured) = capture(|c| calculate(c, &file, false, false, None, false));
+        let (result, captured) = capture(|c| calculate(c, &file, false, false, None, false, &[]));
         result.unwrap();
         assert!(captured.out.contains("is up to date"), "{}", captured.out);
         let two = model(
@@ -1333,7 +1364,7 @@ mod command_output {
             &format!("{GOOD}  c:\n    value: null\n    formula: \"=a * 3\"\n")
                 .replace("value: 4", "value: null"),
         );
-        let (result, captured) = capture(|c| calculate(c, &two, false, false, None, false));
+        let (result, captured) = capture(|c| calculate(c, &two, false, false, None, false, &[]));
         result.unwrap();
         let out = &captured.out;
         assert!(out.contains("💾 2 values updated in"), "{out}");
@@ -1352,7 +1383,7 @@ mod command_output {
             "t.yaml",
             "_forge_version: \"5.1.0\"\nt:\n  n: [1, 2]\n  label: '=IF(n > 1, \"big\", \"small\")'\nempty: {value: null, formula: null}\n",
         );
-        let (result, captured) = capture(|c| calculate(c, &file, true, true, None, false));
+        let (result, captured) = capture(|c| calculate(c, &file, true, true, None, false, &[]));
         result.unwrap();
         assert!(
             captured.out.contains("label = [\"small\", \"big\"]"),
@@ -1376,7 +1407,7 @@ mod command_output {
         );
         // A folder where the backup goes
         fs::create_dir(dir.path().join("m.yaml.bak")).unwrap();
-        let (result, _) = capture(|c| calculate(c, &file, false, false, None, false));
+        let (result, _) = capture(|c| calculate(c, &file, false, false, None, false, &[]));
         assert!(result.is_err());
         assert!(calculate_core(&file, false, None).is_err());
         assert!(fs::read_to_string(&file).unwrap().contains("value: null"));

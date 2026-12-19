@@ -181,13 +181,6 @@ backlog:
     model: "Opus 5.5, high: a figure Studio shows wrong, through the core's answer"
     built_so_far: "2026-12-18. (3) fixed: the calculator gives back each included file's model calculated (src/core/array_calculator/includes.rs), and calculate's answer lists its scalars after the model's own as @namespace.path, in the order of _includes (src/cli/commands/included.rs), so the CLI, forge_calculate, REST and Studio answer @costs.labour.loaded_wage 21.275; a scenario's included input is the scenario's (flour_shock's 1.70). Studio's included cards carry data-scalar, so tests/screen.mjs checks them against forge calculate (bagel: 26 scalars on screen, 19 before). Held by an_included_files_results_are_in_the_answer and the twelve blind cases beside it (ADR-090); cases 7 and 8 rewritten where format 5.7.0 refuses their inputs and case 9 holds grand as a column, agreed by the maintainer the same day; the messages filed as E-SCALAR-SHAPE-MESSAGES (engine). Left: (2), not reproduced; Remy's steps asked of the forge channel. The item moves to done once (2) is reproduced and fixed, or closed with what his steps showed"
 
-  - id: F-CALCULATE-QUIET-SUMMARY
-    title: "forge calculate and forge scenarios can print only the results a reader asked for"
-    why: "Reported 2026-12-18 from Remy's notes on rc.51: calculate prints every column of every table and every scalar, and scenarios every output of every scenario, with no quiet or summary mode; on examples/mortgage calculate prints the 300 rows of the schedule's seven columns before the payment"
-    how: "Decide the flag first (--only <path>... and/or --summary, the scalars without the tables' columns), the same for scenarios; JSON unchanged unless asked. The manual lane's M-CALCULATE-QUIET-SUMMARY-PAGES gives its --help and guide page"
-    acceptance: "Tests of each command run in-process: the mortgage with the flag prints terms.payment 2,563.69 and none of the schedule's rows"
-    model: "Sonnet 5.5, medium: a flag on two commands"
-
   - id: F-STUDIO-EDITING-CHECKS
     title: "Studio's editing, reproduced: a delete with no undo, simulation ranges late, the Grid sideways in a narrow window"
     why: "Reported 2026-12-18 from Remy's notes on rc.51, not yet checked: every input has a delete button and a delete cannot be undone; the simulation's ranges appear late; the Grid scrolls sideways in a narrow window"
@@ -196,6 +189,13 @@ backlog:
     model: "Sonnet 5.5, medium: reproduce first"
 
 done:
+  - id: F-CALCULATE-QUIET-SUMMARY
+    title: "forge calculate and forge scenarios can print only the results a reader asked for"
+    why: "Reported 2026-12-18 from Remy's notes on rc.51: calculate prints every column of every table and every scalar, and scenarios every output of every scenario, with no quiet or summary mode; on examples/mortgage calculate prints the 300 rows of the schedule's seven columns before the payment"
+    how: "Decide the flag first (--only <path>... and/or --summary, the scalars without the tables' columns), the same for scenarios; JSON unchanged unless asked. The manual lane's M-CALCULATE-QUIET-SUMMARY-PAGES gives its --help and guide page"
+    acceptance: "Tests of each command run in-process: the mortgage with the flag prints terms.payment 2,563.69 and none of the schedule's rows"
+    model: "Sonnet 5.5, medium: a flag on two commands"
+    built: "2026-12-19. --only NAME on forge calculate and forge scenarios (src/cli/commands/only.rs), repeated or comma-separated: a scalar, a group, a table or a column for calculate; a result or a group of them for scenarios, in each scenario and the expected values. A name must match whole at a dot (year is not year_one), and one that is empty, ends in a dot or matches nothing is refused with the groups and tables there are, before anything is printed; the file and scenarios -o are written as without it; a write-up (.md) refuses it. Chosen over --summary: one flag covers both commands and a column too. JSON and MCP unchanged. Held by the twelve blind cases in only.rs (ADR-090), the mortgage among them (terms.payment 2563.69 by hand, none of the schedule); two transcription slips of mine fixed, no figure changed. The --help and guide page are the manual lane's M-CALCULATE-QUIET-SUMMARY-PAGES"
   - id: F-STUDIO-ANSWER-NOT-CHECKS
     title: "Studio's answer card is a model's answer, not its last group of checks"
     kind: "A wrong answer given in silence"
