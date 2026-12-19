@@ -60,6 +60,10 @@ Other documents this folder relies on: [AGENTS.md](../../AGENTS.md) (the rules),
 
 The diagrams are [Mermaid](https://mermaid.js.org/), which GitHub draws in place; the C4 diagrams are flowcharts in C4's shapes, with the legend in [00](00-OVERVIEW.md#reading-the-diagrams) (ADR-087). Edit them as text, like the code.
 
+## Research notes
+
+Research done for a decision is kept in [research/](research/README.md), signed and with its sources: it informs an ADR and decides nothing.
+
 ## Architecture Decision Records
 
 Each ADR records one decision: the context, the options, what was decided and why, and what was built. An ADR is a record at its date; when the code moves on, a dated note is added at its top rather than the decision rewritten. [10](10-EXTENDING-FORGE.md#write-an-adr) says how to write one.
