@@ -473,8 +473,6 @@ HELD = {
     "exact_col": "F-EXACT-AND-DATEVALUE", "unique_first_spelling": "F-EXACT-AND-DATEVALUE",
     "unique_first_upper": "F-EXACT-AND-DATEVALUE", "datevalue_feb29": "F-EXACT-AND-DATEVALUE",
     "datevalue_jan1": "F-EXACT-AND-DATEVALUE",
-    "datetext_jan1": "E-DATE-TEXT-BEFORE-MARCH-1900", "datetext_feb28": "E-DATE-TEXT-BEFORE-MARCH-1900",
-    "value_datetext_jan1": "E-DATE-TEXT-BEFORE-MARCH-1900",
 }
 
 # A difference from Excel's figure that a done item decided on purpose: not held,
