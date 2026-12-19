@@ -10,6 +10,20 @@ current: {}
 previous: {}
 
 backlog:
+  - id: A-ROADMAP-DONE-LOG-MOVE
+    title: "High priority: this lane's done: list moves to .asimov/done/architecture.yaml (ADR-098), once the mechanism is built"
+    why: "Filed 2026-12-18 with ADR-098, on the maintainer's call that reading roadmaps costs his limits: architecture.yaml is 135 KB, 133 KB of it done:. Held until R-ROADMAP-DONE-LOG (release) builds the log file, the script and the checks that read it"
+    how: "Run the release lane's archive script on architecture.yaml, keep done: for the items finished since the last release, check cargo test -p mollendorff-forge-repo -- lanes risks passes, and that git grep -n 'id: <ID>' .asimov finds a moved item"
+    acceptance: "architecture.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
+    model: "Sonnet 5.5, low: a script and a check"
+
+  - id: A-LANES-AUTOMATION-ADR
+    title: "An ADR on running the lanes with less of the maintainer's hand: what is automated, and what stays his"
+    why: "Asked 2026-12-18 by the maintainer (by the coordinator, after ADR-098): the way of working is sound on quality but too manual. Every clear, model switch and approval card goes through his phone, and he is the bottleneck. Fixed by him and not open: FP&A-grade quality, a test for every wrong answer, no check weakened; releases and publishing, loosening a Forge rule, Excel answers from his phone, GitHub settings and spending beyond his weekly credit stay his. He has not decided to give any agent GitHub admin rights"
+    how: "Weigh, from the current Claude Code documentation (the claude-code-guide agent or the docs pages) and not from memory: agent teams (a lead session, a shared task list, messages between sessions); a git worktree for each session; scheduled and headless runs (create_trigger, a session started for each firing); a clear at the size limit that the next session resumes from the draft pull request's record (ADR-098, decision 7) rather than from a handoff typed through the phone; fewer or merged lanes (manual and release are often idle; audit could run on a schedule); the model and effort set per item rather than per lane. The coordinator's list is leads to check, none of it decided. The ADR says what is automated, what each automation may not do (the fixed list above), what it costs in tokens against what it saves, and what is measured before the next step"
+    acceptance: "The ADR in the index; M-POST-METHOD-CHANGE can be written from it; architecture_docs.rs passes"
+    model: "Opus 5.5, high: a design choice over how every lane works, with research"
+
   - id: A-QUEUE-PAGES
     title: "The pages that say how work lands, once the merge queue is on (ADR-092)"
     why: "Filed 2026-12-11 with ADR-092. When R-MERGE-QUEUE (release) is built, 07-TESTING-ARCHITECTURE.md's diagram of which workflow runs what (a merge_group event, the CI passed gate, the post-merge jobs and the bypass) and ADR-092's status line (built) are out of date"
@@ -48,6 +62,13 @@ backlog:
     model: "Opus 5.5, high: a statistical design choice that changes what a user is told about accuracy"
 
 done:
+  - id: A-ROADMAP-DONE-LOG
+    title: "ADR-098: a roadmap holds what is open, and a session's state lives in the repository"
+    why: "Asked 2026-12-18 by the maintainer (by the coordinator, high priority, ahead of A-MC-VARIANCE-REDUCTION-ADR): the roadmaps are 1.23 MB, 1.0 MB of it done:, and sessions pay for them in tokens and his limits; and context must not live only in handoffs"
+    how: "An ADR that weighs ADR-092 step 2, changelog.d/ and asimov's one file for each lane, and says what a session reads and never reads; SESSIONS.md and the handoff skill say where a session's state lives; the one-time moves and the mechanism are items for each lane"
+    acceptance: "ADR-098 in the index; SESSIONS.md has Keeping context across a clear; the handoff skill says never to trust the handoff alone; the items are filed; architecture_docs.rs passes"
+    model: "Sonnet 5.5, medium: a design with the sizes measured"
+    built: "2026-12-18: ADR-098 (done items leave the roadmap for .asimov/done/<lane>.yaml at each release, moved by the release lane word for word; the log is not the changelog; never read a roadmap whole; a pull request's description is the session's cursor), docs/SESSIONS.md's Keeping context across a clear and what a session reads and never reads, and the handoff skill's step 2 (the pull request carries the state, a decision is written the turn it is made). Filed: R-ROADMAP-DONE-LOG and R-SESSIONS-SPLIT-BY-NEED (release), E-, M-, F-, AU- and A-ROADMAP-DONE-LOG-MOVE, one for each lane. The app's own handoff skill is not in the repository: the maintainer updates it from .claude/skills/handoff/SKILL.md"
   - id: A-CALCULATE-WARNINGS-FIELD
     title: "docs/EMBEDDING.md names calculate's new warnings field"
     why: "Filed 2026-12-13 by the engine lane (E-UNKNOWN-NAME-UNDER-IFERROR, PR 834). The result of calculate has a warnings list, beside unit_warnings, when a name under IFERROR, IFNA, TYPE or an IS function names nothing in the model; it is left out of the JSON when empty. docs/EMBEDDING.md, line 71, lists the result's fields: tables, unit_warnings, file_updated and dry_run"

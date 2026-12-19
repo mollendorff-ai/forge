@@ -366,7 +366,7 @@ backlog:
     how: "Write the abandon's rule below the salvage (or print the tree's own boundary at time 0), and drop 'exercise probabilities' from the tool's description or give them"
     acceptance: "The abandon's rule names a value at or below the salvage, held by a test; validation/sweep/realopt.py's row held by this item agrees; the tool's description names only what it gives"
     model: "Sonnet 5.5, low: a message and a description"
-    progress: "2026-12-13, in #824 (workstream A, at the coordinator's word): the rule half is done. The abandon's rule of thumb is value < salvage, not 1.2 times it (src/real_options/engine.rs, determine_trigger; test the_rules_of_thumb_of_a_defer_an_expand_and_an_abandon, its figure from Hull ch. 13: an American put is exercised only below its strike); docs/posts/waiting.md and validation/repo/src/posts.rs follow ($132,000 became $110,000). Left: the forge_real_options MCP tool's description promises exercise probabilities (src/mcp/server/uncertainty_tools.rs)"
+    progress: "2026-12-13, in #824 (workstream A, at the coordinator's word): the rule half is done. The abandon's rule of thumb is value < salvage, not 1.2 times it (src/real_options/engine.rs, determine_trigger; test the_rules_of_thumb_of_a_defer_an_expand_and_an_abandon, its figure from Hull ch. 13: an American put is exercised only below its strike); docs/posts/waiting.md and validation/repo/src/posts.rs follow ($132,000 became $110,000). Left: the forge_real_options MCP tool's description promises exercise probabilities (src/mcp/server/uncertainty_tools.rs) 2026-12-18, the audit lane, on main at ed1d423a: the other half holds too. The tool's description is now 'Values the right to defer, expand, contract, abandon, switch or invest in stages, and the project with it.' (since 2ec05c7d, ADR-096), with no word of exercise probabilities, and realopt.py --fail passes with the abandon's rule value < salvage; the engine lane moves the item to done:"
 
   - id: E-SCALAR-KIND-IN-EXPORT-AND-COMPARE
     title: "forge export caches a logical or text scalar's result as TRUE, FALSE or its text, and forge compare, the write-up's receipts and the MCP and Studio structure show it so"
@@ -515,6 +515,34 @@ backlog:
     how: "A spec runner or script (pip install QuantLib) that runs forge real-options on drawn inputs and compares: a two-stage compound under black_scholes with Geske's formula (QuantLib's AnalyticCompoundOptionEngine is good to about 1E-7 of the project, its bivariate normal being Drezner's of 1978: use a tolerance of that size, or scipy's or mpmath's bivariate normal); a compound on the tree with no dividend yield with the same, within the tree's error; a switch made once on the tree with QuantLib's BasketOption of a SpreadBasketPayoff (call, struck at the cost to switch) under Fd2dBlackScholesVanillaEngine, American; a free switch under black_scholes with AnalyticEuropeanMargrabeEngine. Use Actual365Fixed and 365 days a year, and whole or 365-day dates: 0.5 years rounds to 183 days. A job in validation.yml runs it (the release lane's file, if that lane must add the job)"
     acceptance: "The job runs the cases and passes; a wrong figure fails it"
     model: "Sonnet 5.5, medium"
+  - id: E-GOAL-SEEK-JUMP-PAST-A-TARGET
+    title: "goal-seek says an output that jumps past a target other than 0 does not cross it, and the MCP tool answers an error where it answers converged: false at 0"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.51, and main at ed1d423a, release build). Model: inp units 100, price 10, unit_cost 6, machine 1000, capacity 300; out.machines =ROUNDUP(inp.units / inp.capacity, 0), out.profit =inp.units * (inp.price - inp.unit_cost) - machines * inp.machine + 2000. forge goal-seek m.yaml --target profit --value 1700 --vary units --min 260 --max 400 prints 'out.profit is 2040 at 260 and 1600 at 400, and does not cross the target value 1700. The output changes sign between the ends without crossing 1700: it jumps from 2,200.00 to 1,200.00 near 300'. 2040 and 1600 lie either side of 1700 (hand: 260 x 4 - 1000 + 2000 = 2040; 400 x 4 - 2000 + 2000 = 1600), so the ends do cross it, by a jump, and no value changes sign. Without the + 2000, forge_goal_seek with value 0 answers converged: false with sides (as rc.51's changelog says the tools do), but with value -100 (40 at 260, -400 at 400) it answers isError with the same 'does not cross' text"
+    how: "Say the output passes the target by a jump (its value either side), not that it does not cross it or changes sign; give the MCP tool the same converged: false answer with sides for any target the jump passes"
+    acceptance: "In-process tests of both cases above: the command's message names the jump past 1700 and no change of sign; forge_goal_seek with value -100 and 1700 answers converged: false with two sides"
+    model: "Sonnet 5.5, low: a message and the tool's branch"
+  - id: E-TREE-VARY-STEP-NAMES-THE-WRONG-CHOICES
+    title: "decision-tree --vary prints a tie region's step either side against a choice that is best on neither side"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a). Tree: root decision Pick with a -> k1, b -> d, z -> c, safe value 130; c chance success 0.4 value 300, failure 0.6 value -7; k1 chance heads 0.5 -> c, tails 0.5 value 200; d decision Later with go -> k1, stop value 120. forge decision-tree t.yaml --vary c.success prints at root 'choose safe up to 21.82%, a or b (worth the same) up to 67.43%, z above', each end right (hand, p = c.success: c = 307p - 7, a = 0.5c + 100, a = 130 at p = 67/307, a = z at p = 207/307), but its lines either side compare the wrong choices: 'at 21.72%: safe $130.00, z $59.69' (the choice that takes over there is a or b, $129.84) and 'at 67.53%: safe $130.00, z $200.31' (the choice z takes over from is a or b, $200.15; safe is best on neither side)"
+    how: "At each end print the choice best below it against the choice best above it, a tie named as its tied choices"
+    acceptance: "An in-process test of this tree: the line at 21.72% names safe and a or b, the line at 67.53% names a or b and z, with the hand figures above"
+    model: "Sonnet 5.5, low: which two choices a line names"
+  - id: E-SIMULATE-WORKBOOK-NAN-STD-DEV
+    title: "forge simulate -o writes a one-draw Std Dev in the workbook's Summary as the text NAN"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a): forge simulate m.yaml -n 1 -o one.xlsx, the Summary sheet's Std Dev cell holds the text 'NAN' (openpyxl reads a str), beside numbers in every other column. E-SIMULATE-YAML-NAN-STD-DEV holds the same in the YAML output only. Excel's STDEV.S of one value is #DIV/0!, and a cell of text breaks a formula that reads the column"
+    how: "Write the cell empty, or as Excel's #DIV/0! error, as the JSON gives null; one fix with E-SIMULATE-YAML-NAN-STD-DEV"
+    acceptance: "An in-process test that the one-draw workbook's Std Dev cell is no text"
+    model: "Sonnet 5.5, low"
+  - id: E-DATE-TEXT-BEFORE-MARCH-1900
+    title: "A date written as text before 1900-03-01 is read a day after the day DATE gives it"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, the released 10.0.0-rc.51 and main at ed1d423a, release build). =\"1900-01-01\"+0 is 2, =VALUE(\"1900-01-01\") 2 and =\"1900-02-28\"+0 60, while DATE(1900,1,1) is 1 and DATE(1900,2,28) 59 in the same model; from 1900-03-01 on they agree (=\"1900-03-01\"+0 61, =\"2024-01-15\"+0 45306). Excel's DATE page makes day 1 1900-01-01, so the text gives 1 and 59 in Excel. E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE gave every reading of a serial one rule; the reading of date text into a serial was left out. (=\"1900-02-29\"+0, #VALUE!, is that item's decision: the calendar has no such day)"
+    how: "Read date text into a serial through the same rule as DATE (serial.rs, excel_serial), below 1900-03-01 too"
+    acceptance: "Tests written first and seen to fail: the three cases above, 1, 1 and 59 (Excel's DATE page; DATE in the same model); rc51.py's datetext_jan1, datetext_feb28 and value_datetext_jan1 agree and leave its HELD"
+    model: "Sonnet 5.5, medium: one more reading of a serial, a wrong answer"
   - id: E-MC-VARIANCE-MEASURE
     title: "Measure what antithetic and scrambled Sobol sampling would gain on Forge's own examples, outside Forge"
     why: "Filed 2026-12-18 by the architecture lane for A-MC-VARIANCE-REDUCTION-ADR (the maintainer asked what else speeds up simulations after ADR-097). The gain of a sampling depends on the model: antithetic helps the mean of a monotone response and can hurt a percentile; Sobol helps smooth models of few inputs. No figure of it is measured for Forge's examples, and the ADR must not rest on a textbook claim"
@@ -535,6 +563,13 @@ backlog:
     how: "Each message says what a scalar may be in that format (a number, a date, a formula of a number) and what to write: 1 or 0, or a comparison in a formula, for a boolean; a table's column for text; another name than value, which is the key of a scalar's figure"
     acceptance: "Tests of the three inputs above, each message naming what to write, written first and seen to fail"
     model: "Sonnet 5.5, low: three messages"
+
+  - id: E-ROADMAP-DONE-LOG-MOVE
+    title: "High priority: this lane's done: list moves to .asimov/done/engine.yaml (ADR-098), once the mechanism is built"
+    why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits: engine.yaml is 445 KB, 337 KB of it done:. Held until R-ROADMAP-DONE-LOG (release) builds the log file, the script and the checks that read it"
+    how: "Run the release lane's archive script on engine.yaml, keep done: for the items finished since the last release, check cargo test -p mollendorff-forge-repo -- lanes risks passes, and that git grep -n 'id: <ID>' .asimov finds a moved item; and trim an open item's progress: to its last step where it is over 2,000 bytes (E-MONTE-CARLO-SPEED's is about 20 KB): the older steps are in git, as ADR-098 says"
+    acceptance: "engine.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
+    model: "Sonnet 5.5, low: a script and a check"
 
 done:
   - id: E-RANKS-OF-A-NON-FINITE-SAMPLE

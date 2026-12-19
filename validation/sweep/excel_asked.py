@@ -130,8 +130,8 @@ ROUND_FINANCIAL = [
 # ISNUMBER(DATE(2024,1,15)) TRUE and ISTEXT of it FALSE, with TYPE 1 (row
 # 47), held by E-DATE-TYPE-AND-ISNUMBER.
 ROUND_CLOSEST = [
-    (56, '=XMATCH(10,{1,"z",TRUE},1)', "2", "#N/A", "E-XMATCH-CLOSEST-ORDER-OF-TYPES"),
-    (57, '=XMATCH(FALSE,{1,"a",TRUE},-1)', "2", "#N/A", "E-XMATCH-CLOSEST-ORDER-OF-TYPES"),
+    (56, '=XMATCH(10,{1,"z",TRUE},1)', "2", "#N/A", "Forge agrees: E-XMATCH-CLOSEST-ORDER-OF-TYPES, built"),
+    (57, '=XMATCH(FALSE,{1,"a",TRUE},-1)', "2", "#N/A", "Forge agrees: E-XMATCH-CLOSEST-ORDER-OF-TYPES, built"),
     (58, "=XMATCH(0.5,$F$3:$F$6,-1)", "#N/A", "#N/A", "Forge agrees (an empty cell is skipped)"),
     (59, "=ISBLANK($F$4)", "TRUE", "TRUE", "the check of row 58"),
     (60, "=XMATCH(1,FILTER({1,2},{FALSE,FALSE}),-1)", "#CALC!", "#N/A", "blind_cases_awaiting_excel, case 42"),
@@ -180,7 +180,7 @@ ROUND_INPUTS = [
     (76, "=XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})", "#NUM!", "-59.7", "E-XNPV-LOGICAL-IS-NUM-ERROR"),
     (77, "=DAYS(45651.75,45366)", "285", "285", "a time of day in DAYS: cut (Forge, Gnumeric) or kept (LibreOffice, 285.75)?"),
     (78, "=SMALL({4,1,9,2,7},2.7)", "2", "2", "a fractional k: cut (Forge, LibreOffice, 2) or rounded up (Gnumeric, 4)?"),
-    (79, "=XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7})", "#VALUE!", "9", "E-XLOOKUP-ROW-AGAINST-COLUMN"),
+    (79, "=XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7})", "#VALUE!", "9", "Forge agrees: E-XLOOKUP-ROW-AGAINST-COLUMN, built"),
 ]
 # What F3:F6 hold for the rows that read them
 CELLS_F3_F6 = [1, None, 3, None]

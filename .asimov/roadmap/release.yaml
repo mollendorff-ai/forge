@@ -125,6 +125,27 @@ backlog:
     how: "Say the list is empty in the first bullet and delete the second"
     acceptance: "SESSIONS-CI.md names no equivalent mutant; cargo test -p mollendorff-forge-repo passes"
     model: "Haiku 5.5, low: two lines"
+  - id: R-RC51-NOTES-ERROR-IN-AN-ITEM
+    title: "rc.51's notes say an error in one item still fails the formula, which rc.51 does not do"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, the released rc.51). CHANGELOG.md's rc.51 Fixed entry on functions of one value says an item whose result is an error fails the whole formula and that SUMPRODUCT(--ISNUMBER(FIND(\"B\", UPPER(d.t)))) and SUM(IFERROR(SQRT({4;-1}), 0)) are refused (E-ERROR-IN-AN-ITEM). The rc.51 binary gives 3 and 2, Excel's figures, and its own summary says an error in one item no longer spoils the rest: the fragment predates E-ERROR-IN-AN-ITEM's merge"
+    how: "Say so in the next release's notes (CHANGELOG.md stays as released)"
+    acceptance: "The next release's notes correct the sentence"
+    model: "Sonnet 5.5, low: one sentence"
+
+  - id: R-ROADMAP-DONE-LOG
+    title: "High priority: the log of done items, its script and the checks that read it (ADR-098)"
+    why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits (the roadmaps are 1.23 MB, 1.0 MB of it done:) and that context must not live only in handoffs. ADR-098 decides: a roadmap holds what is open; a finished item stays in its done: until a release and then moves word for word to .asimov/done/<lane>.yaml, by the release lane, for every lane in the release pull request; asimov reads current, previous and backlog only, so it needs no change. Every lane's own one-time move waits for this (E-, M-, F-, AU- and A-ROADMAP-DONE-LOG-MOVE)"
+    how: "(1) A script, with its tests inline if it is Rust in validation/repo (AGENTS.md: no tests outside the file they test), that moves a lane's done: items to .asimov/done/<lane>.yaml without changing a word and prints the ids moved. (2) lanes.rs counts an id once across roadmaps and logs, and requires a log to be a list; risks.rs finds a done item in a log, so a Closed row of 16-RISKS.md still names it. (3) scripts/roadmap-ids.sh <lane> prints the id, title and model of each open item, a few KB. (4) The release steps of docs/MAINTAINING.md run (1) for every lane in the release pull request. (5) AGENTS.md's line on a finished item, SESSIONS.md's step 3 and its note on two pull requests that each move items to done: say where an item is, now and after a release. (6) git grep -n 'id: <ID>' .asimov finds an item in a roadmap or a log"
+    acceptance: "The ids of all roadmaps and logs are the same set before and after a move; the lanes and risks checks pass on a log; 100% coverage and every lint hold; the lanes' own moves (E-, M-, F-, AU-, A-ROADMAP-DONE-LOG-MOVE) can run"
+    model: "Sonnet 5.5, medium: a contained change to two checks, with its tests"
+
+  - id: R-SESSIONS-SPLIT-BY-NEED
+    title: "SESSIONS.md and AGENTS.md load into every session; what only some lanes use is read on demand (ADR-098)"
+    why: "Filed 2026-12-18 by the architecture lane. CLAUDE.md imports AGENTS.md (8 KB) and docs/SESSIONS.md (24 KB, with the page above) into every session before its first word, every turn, whichever lane it is. Auditing, Working as a swarm and Tools and sources are used by the audit lane, a coordinator and the sessions that meet that tool; docs/SESSIONS-CI.md (16 KB) already shows the pattern: read when a check fails"
+    how: "Split the sections that one lane or one occasion uses into docs/SESSIONS-AUDIT.md, docs/SESSIONS-SWARM.md and docs/SESSIONS-TOOLS.md, each linked from SESSIONS.md with the sentence that says when to read it, as SESSIONS-CI.md is; keep Starting, Keeping context across a clear, Committing, Pull requests and Handing off in SESSIONS.md; fix every link and check the pages that name a section (validation/repo links check)"
+    acceptance: "CLAUDE.md's imports are shorter by the sections moved, and no rule is lost or changed (the sentences move word for word); the Markdown lint and validation/repo pass"
+    model: "Sonnet 5.5, medium: moving sections, and the checks that name them"
 
 done:
   - id: R-SESSIONS-SWARM-LESSONS
