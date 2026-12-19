@@ -407,6 +407,32 @@ mod tests {
     }
 
     /// The evaluator's rule, part by part (`info/text.rs`, `text_in`)
+    /// A date column read as text is refused inside an argument that reads
+    /// the whole column (here SUMPRODUCT's), as elsewhere in the rewrite,
+    /// through N's argument and INDEX's row too; INDEX's row alone is the
+    /// row's cell (the mutants of E-EXPORT-DATE-TEXT-HANDED-ON)
+    #[test]
+    fn a_whole_column_reaches_through_n_and_index() {
+        let whole = "the dates of d are read as text, a whole column at once";
+        for formula in [
+            "=SUMPRODUCT(--ISTEXT(LEFT(d, 4)))",
+            "=SUMPRODUCT(N(INDEX({\"2024-01-15\",\"x\"}, IF(ISTEXT(LEFT(d, 4)), 1, 2))))",
+        ] {
+            assert_eq!(export(formula).unwrap_err(), whole, "{formula}");
+        }
+        let text = "TEXT(YEAR(A2) * 10000 + MONTH(A2) * 100 + DAY(A2), \"0000-00-00\")";
+        assert_eq!(
+            export("=ISTEXT(LEFT(d, 4))"),
+            Ok(format!("=ISTEXT(LEFT({text}, 4))"))
+        );
+        assert_eq!(
+            export("=N(INDEX({\"2024-01-15\",\"x\"}, IF(ISTEXT(LEFT(d, 4)), 1, 2)))"),
+            Ok(format!(
+                "=N(INDEX({{\"2024-01-15\",\"x\"}}, IF(ISTEXT(LEFT({text}, 4)), 1, 2)))"
+            ))
+        );
+    }
+
     #[test]
     fn what_each_part_gives() {
         for (formula, all, date) in [
