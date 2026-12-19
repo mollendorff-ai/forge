@@ -133,13 +133,6 @@ backlog:
     acceptance: "The next release's notes correct the sentence"
     model: "Sonnet 5.5, low: one sentence"
 
-  - id: R-SESSIONS-SPLIT-BY-NEED
-    title: "SESSIONS.md and AGENTS.md load into every session; what only some lanes use is read on demand (ADR-098)"
-    why: "Filed 2026-12-18 by the architecture lane. CLAUDE.md imports AGENTS.md (8 KB) and docs/SESSIONS.md (24 KB, with the page above) into every session before its first word, every turn, whichever lane it is. Auditing, Working as a swarm and Tools and sources are used by the audit lane, a coordinator and the sessions that meet that tool; docs/SESSIONS-CI.md (16 KB) already shows the pattern: read when a check fails"
-    how: "Split the sections that one lane or one occasion uses into docs/SESSIONS-AUDIT.md, docs/SESSIONS-SWARM.md and docs/SESSIONS-TOOLS.md, each linked from SESSIONS.md with the sentence that says when to read it, as SESSIONS-CI.md is; keep Starting, Keeping context across a clear, Committing, Pull requests and Handing off in SESSIONS.md; fix every link and check the pages that name a section (validation/repo links check)"
-    acceptance: "CLAUDE.md's imports are shorter by the sections moved, and no rule is lost or changed (the sentences move word for word); the Markdown lint and validation/repo pass"
-    model: "Sonnet 5.5, medium: moving sections, and the checks that name them"
-
   - id: R-APPROVAL-CARDS-MEASURED
     title: "Count a week of the approval cards that reach the maintainer, by cause, and allow the routine ones (ADR-099, step 1)"
     why: "Filed 2026-12-19 by the architecture lane with ADR-099 (accepted by the maintainer 2026-12-19). Which cards reach his phone and why is written down nowhere, and every card goes through his hand"
@@ -162,6 +155,13 @@ backlog:
     model: "Sonnet 5.5, medium: two tasks and a step of the release"
 
 done:
+  - id: R-SESSIONS-SPLIT-BY-NEED
+    title: "SESSIONS.md and AGENTS.md load into every session; what only some lanes use is read on demand (ADR-098)"
+    why: "Filed 2026-12-18 by the architecture lane. CLAUDE.md imports AGENTS.md (8 KB) and docs/SESSIONS.md (24 KB, with the page above) into every session before its first word, every turn, whichever lane it is. Auditing, Working as a swarm and Tools and sources are used by the audit lane, a coordinator and the sessions that meet that tool; docs/SESSIONS-CI.md (16 KB) already shows the pattern: read when a check fails"
+    how: "Split the sections that one lane or one occasion uses into docs/SESSIONS-AUDIT.md, docs/SESSIONS-SWARM.md and docs/SESSIONS-TOOLS.md, each linked from SESSIONS.md with the sentence that says when to read it, as SESSIONS-CI.md is; keep Starting, Keeping context across a clear, Committing, Pull requests and Handing off in SESSIONS.md; fix every link and check the pages that name a section (validation/repo links check)"
+    acceptance: "CLAUDE.md's imports are shorter by the sections moved, and no rule is lost or changed (the sentences move word for word); the Markdown lint and validation/repo pass"
+    model: "Sonnet 5.5, medium: moving sections, and the checks that name them"
+    built: "2026-12-19: Auditing, Working as a swarm and Tools and sources moved word for word to docs/SESSIONS-AUDIT.md, -SWARM.md and -TOOLS.md, each linked from SESSIONS.md with when to read it; SESSIONS.md fell from 26,326 to 16,410 bytes; docs/README.md, AGENTS.md and context7.json name the pages"
   - id: R-ROADMAP-DONE-LOG
     title: "High priority: the log of done items, its script and the checks that read it (ADR-098)"
     why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits (the roadmaps are 1.23 MB, 1.0 MB of it done:) and that context must not live only in handoffs. ADR-098 decides: a roadmap holds what is open; a finished item stays in its done: until a release and then moves word for word to .asimov/done/<lane>.yaml, by the release lane, for every lane in the release pull request; asimov reads current, previous and backlog only, so it needs no change. Every lane's own one-time move waits for this (E-, M-, F-, AU- and A-ROADMAP-DONE-LOG-MOVE)"

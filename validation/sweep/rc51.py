@@ -259,7 +259,7 @@ CASES = [
     # 2026-12-16, recorded in features.yaml F-ACCRINT-CALC-METHOD's built: line) that FALSE
     # gives TRUE's figure in five cases past first_interest (150 both ways two periods past;
     # 58.15217 for issue 2008-03-01, first_interest 2008-09-01, settlement 2008-10-01, basis 1),
-    # and a measurement decides over the page (docs/SESSIONS.md, Auditing).
+    # and a measurement decides over the page (docs/SESSIONS-AUDIT.md).
     # issue 2008-03-01, first_interest 2008-09-01, settlement 2008-10-01: 30/360 days 180 + 30
     ("accrint_false_after", "=ACCRINT(DATE(2008,3,1), DATE(2008,9,1), DATE(2008,10,1), 0.1, 1000, 2, 0, FALSE)", 50 * 210 / 180),
     ("accrint_true_after", "=ACCRINT(DATE(2008,3,1), DATE(2008,9,1), DATE(2008,10,1), 0.1, 1000, 2, 0, TRUE)", 50 * 210 / 180),
