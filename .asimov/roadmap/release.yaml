@@ -147,6 +147,14 @@ backlog:
     acceptance: "CLAUDE.md's imports are shorter by the sections moved, and no rule is lost or changed (the sentences move word for word); the Markdown lint and validation/repo pass"
     model: "Sonnet 5.5, medium: moving sections, and the checks that name them"
 
+  - id: R-HOMEBREW-WAIT-FIELD
+    title: "Release's homebrew job waits 140 minutes for a merge it cannot see: gh pr view has no isInMergeQueue field"
+    kind: "A message"
+    why: "Found 2026-12-19 releasing rc.51 (run 50126956098). The formula's pull request #914 merged on 2026-12-17 at 19:12, but the step 'Wait until the formula is on main' of .github/workflows/release.yml asks gh pr view for --json state,autoMergeRequest,isInMergeQueue; the gh on the runner answers 'Unknown JSON field: isInMergeQueue', the state stays UNKNOWN, and the job fails after 140 minutes with 'did not merge in 140 minutes', which skips Install check. The release itself was out (GitHub release, crates.io, Studio, MCP Registry, and the formula on main)"
+    how: "Read the pull request with gh api repos/$GITHUB_REPOSITORY/pulls/$NUMBER (state, merged, auto_merge) instead of gh pr view, so a merge is seen on the next minute; keep the CLOSED and left-the-queue exits; a validation/repo check that the --json fields the workflows name exist in gh's list"
+    acceptance: "A release whose formula pull request merges ends the homebrew job on its merge and runs Install check; the check fails on a field gh does not know"
+    model: "Sonnet 5.5, medium: a workflow step and a check"
+
 done:
   - id: R-SESSIONS-SWARM-LESSONS
     title: "docs/SESSIONS.md gains what the engine lane's first swarm (2026-12-10) learnt about sessions run by a coordinator"
