@@ -118,24 +118,23 @@ impl Dates<'_> {
         if read == Read::Text && self.typed_value(arg).all {
             if let Expr::FunctionCall { name, args } = arg {
                 if name.eq_ignore_ascii_case("INDEX") {
-                    if let Some((array, at)) = args.split_first() {
-                        // INDEX of a text that is no array constant:
-                        // LibreOffice 26.2 gives #REF!, and Excel's answer
-                        // is not known here
-                        if !matches!(array, Expr::Array { .. }) {
+                    // INDEX of a text that is no array constant: LibreOffice
+                    // 26.2 gives #REF!, and Excel's answer is not known here
+                    let mut written = Vec::with_capacity(args.len());
+                    for (i, item) in args.iter().enumerate() {
+                        if i > 0 {
+                            let whole = whole || is_whole_argument("INDEX", args, i);
+                            written.push(self.write(item, Read::Number, whole)?);
+                        } else if matches!(item, Expr::Array { .. }) {
+                            written.push(item.clone());
+                        } else {
                             return Err(
                                 "INDEX of text that is no array constant, which spreadsheets read their own way"
                                     .to_string(),
                             );
                         }
-                        let array = array.clone();
-                        let mut written = vec![array];
-                        for (i, arg) in at.iter().enumerate() {
-                            let whole = whole || is_whole_argument("INDEX", args, i + 1);
-                            written.push(self.write(arg, Read::Number, whole)?);
-                        }
-                        return Ok(call(name, written));
                     }
+                    return Ok(call(name, written));
                 }
             }
         }
