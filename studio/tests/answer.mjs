@@ -6,6 +6,9 @@
 // - the answer is the main file's last group of results (the bagel's year),
 //   the outputs the simulation asks about that are scalars, or the scalar
 //   decision: chooses by first, as Forge's `model` names them;
+// - a group named check or checks is not the answer: the mortgage's is
+//   paid_off, not the three zeros that hold its schedule to the closed forms
+//   (F-STUDIO-ANSWER-NOT-CHECKS);
 // - moving an input calculates it again, and a row taps through to its card;
 // - an uncertain model's row carries the simulation's P5 to P95.
 //
@@ -75,6 +78,28 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     if (!(await onScreen(page, '[data-scalar="year.worst_month_profit"]'))) fail("a tap on year.worst_month_profit does not bring its card on screen");
   }
   await context.close();
+}
+
+// A model whose last group is its checks: the mortgage ends with check:,
+// three zeros that hold the schedule to the closed forms, and its answer is
+// the group above it, paid_off. The figures are the schedule's by hand
+// (Python, month by month): 450,000 at 4.79% compounded half-yearly is
+// 0.39524% a month, and a payment of 2,563.69 plus 300 pays it off in 247
+// months, the last of 42.25, from December 2026 to June 2047
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on("pageerror", (e) => fail(`page error: ${e.message}`));
+  await page.goto(`${base}/?example=mortgage`);
+  await ready(page);
+  const shown = await paths(page);
+  const PAID_OFF = ["paid_off.payments", "paid_off.last_payment", "paid_off.year", "paid_off.month_of_year"];
+  if (shown.some((p) => p.startsWith("check."))) fail(`the mortgage's answer shows its checks: ${shown.join(", ")}`);
+  if (JSON.stringify(shown) !== JSON.stringify(PAID_OFF)) fail(`the mortgage's answer is ${shown.join(", ")}, not paid_off's results`);
+  else {
+    if ((await answerValue(page, "paid_off.payments")) !== "247") fail(`the mortgage's answer has paid_off.payments ${await answerValue(page, "paid_off.payments")}, not 247`);
+    if ((await answerValue(page, "paid_off.year")) !== "2047") fail(`the mortgage's answer has paid_off.year ${await answerValue(page, "paid_off.year")}, not 2047`);
+  }
+  await page.close();
 }
 
 // An uncertain model: the outputs the simulation asks about that are

@@ -158,6 +158,12 @@ backlog:
     how: "A line in each such example's README on what it leaves out and how to add it"
     model: "Sonnet 5.5, low"
 
+  - id: M-MORTGAGE-ANSWER-GROUP
+    title: "The mortgage's answer card shows the payment, or what the extra 300 saves"
+    why: "Filed 2026-12-19 by the features lane (F-STUDIO-ANSWER-NOT-CHECKS). Studio's answer card for a model with no decision and no simulation is its main file's last group of results that is not named check or checks. examples/mortgage/mortgage.yaml's is now paid_off (247 payments, the last 42.25, June 2047); Remy's note asked for terms.payment 2,563.69 or what the extra saves (saved.interest 64,596.88)"
+    how: "Move saved: (or a group that holds the payment and what is saved) to be the last group before check:, if the example reads as well that way; studio/tests/answer.mjs's mortgage case then expects that group's rows, in the same change"
+    model: "Sonnet 5.5, low: an example's order and one test's expected rows"
+
 done:
   - id: M-UNKNOWN-NAME-WARNING
     title: "The warning for a name that names nothing under IFERROR, IFNA, TYPE or an IS function, in docs/FEATURES.md"
