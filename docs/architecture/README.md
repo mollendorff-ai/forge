@@ -201,7 +201,7 @@ Each ADR superseded, partly superseded or extended by a later decision, and what
 | [ADR-096](ADR-096-COMPOUND-AND-SWITCH-REAL-OPTIONS.md) | Compound and Switch Real Options | Accepted (2026-12-17) by the features lane; the maintainer may revise it. Built: a compound's `stages:` valued on the tree and by Geske's formula, a switch's `switch_to:` and costs valued on a two-value tree and by Margrabe's formula (roadmap F-REAL-OPTIONS-SWITCH-COMPOUND-INPUTS) |
 | [ADR-097](ADR-097-MONTE-CARLO-DRAWS-ON-SEVERAL-THREADS.md) | Monte Carlo Draws on Several Threads | Accepted (2026-12-18) by the architecture lane; the maintainer may revise it. Supersedes ADR-017 |
 | [ADR-098](ADR-098-ROADMAPS-HOLD-WHAT-IS-OPEN.md) | A Roadmap Holds What Is Open, and a Session's State Lives in the Repository | Accepted (2026-12-18) by the architecture lane, on the maintainer's call; the maintainer may revise it. Not built: A-ROADMAP-DONE-LOG-MOVE and R-ROADMAP-DONE-LOG. Extends ADR-092 |
-| [ADR-099](ADR-099-LANES-WITH-LESS-OF-THE-MAINTAINERS-HAND.md) | Lanes Run with Less of the Maintainer's Hand | Proposed (2026-12-19) by the architecture lane; the maintainer decides each step. Nothing built: R-APPROVAL-CARDS-MEASURED, R-LANE-RESTART-BY-COORDINATOR, R-AUDIT-FIRED-BY-RELEASE and AU-AUDIT-FIRED-BY-RELEASE. Builds on ADR-098 |
+| [ADR-099](ADR-099-LANES-WITH-LESS-OF-THE-MAINTAINERS-HAND.md) | Lanes Run with Less of the Maintainer's Hand | Accepted (2026-12-19) by the maintainer, as proposed. Nothing built: R-APPROVAL-CARDS-MEASURED, R-LANE-RESTART-BY-COORDINATOR, R-AUDIT-FIRED-BY-RELEASE and AU-AUDIT-FIRED-BY-RELEASE. Builds on ADR-098 |
 
 ### Numbers not in the list
 

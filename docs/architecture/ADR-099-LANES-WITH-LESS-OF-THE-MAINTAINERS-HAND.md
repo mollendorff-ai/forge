@@ -1,6 +1,6 @@
 # ADR-099: Lanes Run with Less of the Maintainer's Hand
 
-**Status:** Proposed (2026-12-19) by the architecture lane; the maintainer decides each step. Nothing built: the steps are roadmap R-LANE-RESTART-BY-COORDINATOR, R-APPROVAL-CARDS-MEASURED, R-AUDIT-FIRED-BY-RELEASE and AU-AUDIT-FIRED-BY-RELEASE
+**Status:** Accepted (2026-12-19) by the maintainer, as proposed, on a voice call relayed by the coordinator. Nothing built: the steps are roadmap R-LANE-RESTART-BY-COORDINATOR, R-APPROVAL-CARDS-MEASURED, R-AUDIT-FIRED-BY-RELEASE and AU-AUDIT-FIRED-BY-RELEASE
 **Date:** 2026-12-19
 **For:** roadmap A-LANES-AUTOMATION-ADR. It builds on ADR-098 (a session's state lives in its pull request) and ADR-092 (the merge queue), and changes neither
 **Written by:** Claude Opus 5.5 (architecture lane), from the Claude Code documentation read on 2026-12-19 (pages below), the descriptions of the session tools this session holds, the pull requests merged on `main` from 2026-12-10 to 2026-12-18, the roadmaps on `main`, and `docs/SESSIONS.md`
@@ -71,7 +71,7 @@ The `claude-code-guide` agent read the pages and gave each fact its page; what t
 3. Decision 3 in `AGENTS.md`'s Proposing the next step (release, with step 2).
 4. R-AUDIT-FIRED-BY-RELEASE (release) and AU-AUDIT-FIRED-BY-RELEASE (audit): the two scheduled tasks, their prompts written in the items, and `docs/MAINTAINING.md`'s After a release names the firing.
 
-Each waits for the maintainer to accept this ADR, and each for a week's measure of the one before it.
+The maintainer accepted the ADR on 2026-12-19; each step waits for a week's measure of the one before it.
 
 ## Consequences
 
