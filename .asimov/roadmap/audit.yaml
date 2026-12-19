@@ -49,6 +49,14 @@ backlog:
   # that wrote its own cases; never is never. Counts of 2026-12-08, on main at
   # ee42f85: Gnumeric cases are the formula:/expected: pairs of
   # validation/gnumeric/tests/ that call a function of the family.
+
+  - id: AU-AUDIT-FIRED-BY-RELEASE
+    title: "The prompt of the audit that a release fires, and the weekly one (ADR-099, step 4)"
+    why: "Filed 2026-12-19 by the architecture lane with ADR-099 (proposed). Held until the maintainer accepts it. The release lane fires a fresh audit session after each release (R-AUDIT-FIRED-BY-RELEASE); the prompt is this lane's to write, since it knows what an audit of a release checks"
+    how: "Write the prompt into this item word for word: the released binary (docs/SESSIONS.md, Auditing), the changes since the last release (AU-SINCE-LAST-RELEASE), the findings filed in the owners' backlogs with their kind, input, Forge's answer, the right answer and its source, the model and effort. Nothing in it lets the run change code or a page"
+    acceptance: "The prompt is in this item, and the release lane's task uses it word for word"
+    model: "Sonnet 5.5, medium: a prompt from the lane's own method"
+
 done:
   - id: "AU-EXCEL-ASKED-ROWS-FIXED"
     title: "excel_asked.py rows 56, 57 and 79: Forge's column is now Excel's"

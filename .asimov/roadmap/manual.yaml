@@ -137,7 +137,7 @@ backlog:
 
   - id: M-POST-METHOD-CHANGE
     title: "A post on how Forge's way of working changes: roadmaps that hold what is open, state kept in the repository, lanes run with less of the maintainer's hand"
-    why: "Asked 2026-12-18 by the maintainer: keep the posts and the public profile up to date with what we do, because the method is changing. ADR-098 (roadmaps hold what is open; a session's state lives in its pull request, not only in a handoff) and the ADR of A-LANES-AUTOMATION-ADR say what changed and why. Held until that ADR is on main"
+    why: "Asked 2026-12-18 by the maintainer: keep the posts and the public profile up to date with what we do, because the method is changing. ADR-098 (roadmaps hold what is open; a session's state lives in its pull request, not only in a handoff) and ADR-099 (A-LANES-AUTOMATION-ADR, on main from 2026-12-19, proposed: the maintainer decides each step) say what changed and why. The post says which of ADR-099's steps he has accepted and which are built, and nothing more"
     how: "A post in docs/posts/ as the others are, written from the two ADRs and the measures they cite (the 1.23 MB of roadmaps, 1.0 MB of it done items; what the automation saves); figures from the ADRs, nothing invented; publishing stays the maintainer's"
     acceptance: "The post builds with the site (validation/repo/src/posts_site.rs); its figures are the ADRs'"
     model: "Sonnet 5.5, medium: writing from two ADRs"
