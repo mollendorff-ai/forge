@@ -9,14 +9,16 @@ use super::kinds::{
     join, passed_on, switch_results, Kind, Read, ANY_VALUES, CONDITIONS_OF, CRITERIA, GIVE_A_DATE,
     GIVE_TEXT, LEAVE_TEXT_OUT, READ_CONDITIONS, READ_DATES, READ_NUMBERS,
 };
+use super::typed::Typed;
 use crate::core::array_calculator::parser::{Expr, Reference};
 use crate::core::array_calculator::whole_column::is_whole_argument;
 
 pub(super) struct Dates<'a> {
     pub(super) refs: &'a WorkbookRefs,
     pub(super) ctx: Context<'a>,
-    /// Names of an enclosing LET, innermost last
-    pub(super) locals: Vec<(String, Kind)>,
+    /// Names of an enclosing LET, innermost last: what each holds, and
+    /// whether it is text typed in the formula
+    pub(super) locals: Vec<(String, Kind, Typed)>,
 }
 
 impl Dates<'_> {
@@ -64,7 +66,7 @@ impl Dates<'_> {
     }
 
     pub(super) fn kind_of_name(&self, word: &str) -> Kind {
-        if let Some((_, kind)) = self.locals.iter().rev().find(|(name, _)| name == word) {
+        if let Some((_, kind, _)) = self.locals.iter().rev().find(|(name, ..)| name == word) {
             return *kind;
         }
         match self.column_of(word) {
@@ -160,7 +162,8 @@ impl Dates<'_> {
                 for pair in args[..args.len().saturating_sub(1)].chunks(2) {
                     if let [Expr::Reference(name), value] = pair {
                         let kind = inner.kind(value);
-                        inner.locals.push((Self::word(name), kind));
+                        let typed = inner.typed_value(value);
+                        inner.locals.push((Self::word(name), kind, typed));
                     }
                 }
                 args.last().map_or(Kind::Unknown, |body| inner.kind(body))
@@ -368,7 +371,7 @@ impl Dates<'_> {
             return false;
         };
         let word = Self::word(reference);
-        !self.locals.iter().any(|(name, _)| *name == word)
+        !self.locals.iter().any(|(name, ..)| *name == word)
             && self
                 .column_of(&word)
                 .is_some_and(|column| self.refs.undated_mixed_columns.contains(&column))
@@ -402,7 +405,7 @@ impl Dates<'_> {
             Expr::Text(text) => text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' '),
             Expr::Reference(reference) => {
                 let word = Self::word(reference);
-                !self.locals.iter().any(|(name, _)| *name == word)
+                !self.locals.iter().any(|(name, ..)| *name == word)
                     && self
                         .column_of(&word)
                         .is_some_and(|column| self.refs.plain_text_columns.contains(&column))
@@ -609,10 +612,7 @@ impl Dates<'_> {
                 written = self.write_criteria(upper, args, whole)?;
             },
             _ if READ_CONDITIONS.contains(&upper) || READ_DATES.contains(&upper) => {
-                for (i, arg) in args.iter().enumerate() {
-                    let read = self.read_of(upper, arg);
-                    written.push(self.write(arg, read, whole_arg(i))?);
-                }
+                written = self.write_reads(upper, args, whole)?;
             },
             _ if READ_NUMBERS.contains(&upper) => {
                 written = self.write_numbers(upper, args, whole)?;
