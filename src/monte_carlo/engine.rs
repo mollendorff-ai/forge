@@ -425,59 +425,64 @@ impl MonteCarloEngine {
     /// Returns an error if sampling fails, if the evaluator fails for any
     /// iteration, or if it returns no value for a configured output. A failed
     /// iteration is never recorded as 0.
-    ///
-    /// # Panics
-    ///
-    /// Panics if an output variable configured in config is missing from `output_samples`.
     pub fn run_with_evaluator(
         &mut self,
         evaluator: &mut Evaluator<'_>,
     ) -> Result<SimulationResult, String> {
         let start = stopwatch();
         let n = self.config.iterations;
-
         let (input_samples, pairs) = self.sample_inputs(n)?;
+        let output_samples =
+            super::parallel::evaluate_run(&input_samples, &self.output_names(), 0..n, evaluator)?;
+        Ok(self.finish(start, (input_samples, pairs), output_samples, evaluator))
+    }
 
-        // Initialize output sample storage
-        let output_vars: Vec<String> = self
-            .config
+    /// [`Self::run_with_evaluator`], the draws shared among at most
+    /// `threads` threads: the first run of them calculated by `evaluator`,
+    /// each other by an evaluator `make` gives on its own thread. The
+    /// result is the same, draw for draw, whatever the threads.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run_with_evaluator`], the error of the first failing draw.
+    pub fn run_in_parallel(
+        &mut self,
+        evaluator: &mut Evaluator<'_>,
+        make: &super::parallel::MakeEvaluator<'_>,
+        threads: usize,
+    ) -> Result<SimulationResult, String> {
+        let start = stopwatch();
+        let n = self.config.iterations;
+        let (input_samples, pairs) = self.sample_inputs(n)?;
+        let output_samples = super::parallel::evaluate_shared(
+            &input_samples,
+            &self.output_names(),
+            n,
+            (evaluator, make),
+            threads,
+        )?;
+        Ok(self.finish(start, (input_samples, pairs), output_samples, evaluator))
+    }
+
+    /// The outputs' names, in the order of the configuration
+    fn output_names(&self) -> Vec<String> {
+        self.config
             .outputs
             .iter()
             .map(|o| o.variable.clone())
-            .collect();
-        let mut output_samples: HashMap<String, Vec<f64>> = output_vars
-            .iter()
-            .map(|v| (v.clone(), Vec::with_capacity(n)))
-            .collect();
+            .collect()
+    }
 
-        // One map of the inputs for every iteration, its values set in
-        // place: no new names and no new map in each draw
-        let mut inputs: HashMap<String, f64> =
-            input_samples.keys().map(|var| (var.clone(), 0.0)).collect();
-
-        // Run iterations
-        for i in 0..n {
-            // This iteration's input values
-            for (var, value) in &mut inputs {
-                *value = input_samples[var]
-                    .get(i)
-                    .copied()
-                    .expect("each input has a sample for each iteration");
-            }
-
-            // Evaluate
-            let outputs = evaluator(&inputs).map_err(|e| format!("Iteration {}: {e}", i + 1))?;
-
-            // Store output values
-            for var in &output_vars {
-                let value = outputs
-                    .get(var)
-                    .copied()
-                    .ok_or_else(|| format!("Iteration {}: no value for output '{var}'", i + 1))?;
-                output_samples.get_mut(var).unwrap().push(value);
-            }
-        }
-
+    /// The result of the draws: each output summarized, and its value with
+    /// every uncertain input at its plan value.
+    fn finish(
+        &self,
+        start: Option<Instant>,
+        (input_samples, pairs): (InputSamples, Vec<CorrelatedPair>),
+        mut output_samples: HashMap<String, Vec<f64>>,
+        evaluator: &mut Evaluator<'_>,
+    ) -> SimulationResult {
+        let n = self.config.iterations;
         // The model once more, with every uncertain input at its plan value.
         // The draws are already made, so this changes no other number; a
         // model that cannot be calculated there has no value at plan.
@@ -499,7 +504,7 @@ impl MonteCarloEngine {
 
         let execution_time_ms = elapsed_ms(start);
 
-        Ok(SimulationResult {
+        SimulationResult {
             config: self.config.clone(),
             iterations_completed: n,
             execution_time_ms,
@@ -509,7 +514,7 @@ impl MonteCarloEngine {
             correlations: pairs,
             decision: None,
             warnings: Vec::new(),
-        })
+        }
     }
 
     /// Draw `n` samples for every distribution.
