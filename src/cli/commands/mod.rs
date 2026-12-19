@@ -174,6 +174,17 @@ pub fn calculate_core_with(
     scenario: Option<&str>,
     backup: writer::Backup,
 ) -> ForgeResult<results::CalculationResult> {
+    calculate_core_showing(file, (dry_run, backup), scenario, &only::Only(&[]))
+}
+
+/// [`calculate_core_with`], refused before the file is written when a name
+/// in `only` is no result of the model (`--only`).
+fn calculate_core_showing(
+    file: &Path,
+    (dry_run, backup): (bool, writer::Backup),
+    scenario: Option<&str>,
+    only: &only::Only<'_>,
+) -> ForgeResult<results::CalculationResult> {
     let mut model = parser::parse_model(file)?;
     let read = model_read(&model);
     // The scenario first: an uncertain input it sets is no longer uncertain
@@ -182,7 +193,14 @@ pub fn calculate_core_with(
     }
     reject_distributions(&model).map_err(|e| plan::left_by(e, scenario))?;
     let at_plan = std::collections::BTreeMap::new();
-    calculated(file, model, (dry_run, backup), scenario, read, at_plan)
+    calculated(
+        file,
+        model,
+        (dry_run, backup),
+        scenario,
+        (read, at_plan),
+        only,
+    )
 }
 
 /// What `model` holds as read from its file, before a scenario or the plan
@@ -206,14 +224,15 @@ fn unit_warnings(model: &ParsedModel) -> Vec<String> {
 
 /// `model` calculated, as [`calculate_core`] answers it, `write` its dry run
 /// and backup: `read` is the file as read, and `at_plan` the plan figures it
-/// was set to, if any.
+/// was set to, if any. A name in `only` that is no result refuses it before
+/// the file is written.
 pub(super) fn calculated(
     file: &Path,
     model: crate::types::ParsedModel,
     (dry_run, backup): (bool, writer::Backup),
     scenario: Option<&str>,
-    read: results::ModelRead,
-    at_plan: std::collections::BTreeMap<String, f64>,
+    (read, at_plan): (results::ModelRead, std::collections::BTreeMap<String, f64>),
+    only: &only::Only<'_>,
 ) -> ForgeResult<results::CalculationResult> {
     let unit_warnings = unit_warnings(&model);
     let warnings = unknown_names::warnings(&model);
@@ -287,6 +306,8 @@ pub(super) fn calculated(
             dates.insert(name);
         }
     }
+
+    only.check(result_paths(&tables, &scalars).iter().map(String::as_str))?;
 
     // Write results if not dry run, and never a scenario's (ADR-074)
     let values_updated = if dry_run || scenario.is_some() {
@@ -434,12 +455,15 @@ fn print_scalar_results(
 
 /// Every result calculate prints: each table and its columns, then the
 /// scalars
-fn result_paths(result: &results::CalculationResult) -> Vec<String> {
-    let columns = result.tables.iter().flat_map(|(table, t)| {
+fn result_paths(
+    tables: &indexmap::IndexMap<String, results::TableSummary>,
+    scalars: &indexmap::IndexMap<String, Option<f64>>,
+) -> Vec<String> {
+    let columns = tables.iter().flat_map(|(table, t)| {
         std::iter::once(table.clone())
             .chain(t.values.keys().map(move |name| format!("{table}.{name}")))
     });
-    columns.chain(result.scalars.keys().cloned()).collect()
+    columns.chain(scalars.keys().cloned()).collect()
 }
 
 /// What the run wrote into the file, or that a dry run wrote nothing.
@@ -565,17 +589,14 @@ pub fn calculate(
     if verbose {
         outln!(c, "{}", "📖 Parsing YAML file...".cyan());
     }
-    let only = only::Only(only);
     // A name --only gives that is no result refuses the run before the file
-    // is written: a dry run first, for its names, when this run writes
-    if !only.0.is_empty() && !plan && !dry_run && scenario.is_none() {
-        let names = calculate_core(file, true, None).map_err(|e| name_the_file(e, file))?;
-        only.check(result_paths(&names).iter().map(String::as_str))?;
-    }
+    // is written
+    let only = only::Only(only);
     let result = if plan {
         calculate_plan_core(file, scenario)?
     } else {
-        calculate_core(file, dry_run, scenario).map_err(|e| name_the_file(e, file))?
+        calculate_core_showing(file, (dry_run, writer::Backup::Kept), scenario, &only)
+            .map_err(|e| name_the_file(e, file))?
     };
 
     if verbose {
@@ -599,9 +620,13 @@ pub fn calculate(
         outln!(c, "{}", "🧮 Calculating tables and scalars...".cyan());
     }
 
-    // Display results: a name --only gives that is no result refuses the
-    // run before anything is printed
-    only.check(result_paths(&result).iter().map(String::as_str))?;
+    // At plan, nothing is written: a name --only gives that is no result
+    // refuses the run before anything is printed
+    only.check(
+        result_paths(&result.tables, &result.scalars)
+            .iter()
+            .map(String::as_str),
+    )?;
     outln!(c, "{}", "✅ Calculation Results:".bold().green());
     print_table_results(c, &result, &only);
     print_scalar_results(c, &result, &only);

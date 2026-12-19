@@ -33,7 +33,14 @@ pub fn calculate_plan_core(file: &Path, scenario: Option<&str>) -> ForgeResult<C
         apply_scenario(&mut model, scenario_name)?;
     }
     let at_plan = set_at_plan(&mut model)?;
-    calculated(file, model, (true, Backup::Kept), scenario, read, at_plan)
+    calculated(
+        file,
+        model,
+        (true, Backup::Kept),
+        scenario,
+        (read, at_plan),
+        &super::only::Only(&[]),
+    )
 }
 
 /// Each uncertain input of `model` and of its included files
