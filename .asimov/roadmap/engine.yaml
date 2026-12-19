@@ -536,13 +536,6 @@ backlog:
     how: "Write the cell empty, or as Excel's #DIV/0! error, as the JSON gives null; one fix with E-SIMULATE-YAML-NAN-STD-DEV"
     acceptance: "An in-process test that the one-draw workbook's Std Dev cell is no text"
     model: "Sonnet 5.5, low"
-  - id: E-DATE-TEXT-BEFORE-MARCH-1900
-    title: "A date written as text before 1900-03-01 is read a day after the day DATE gives it"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, the released 10.0.0-rc.51 and main at ed1d423a, release build). =\"1900-01-01\"+0 is 2, =VALUE(\"1900-01-01\") 2 and =\"1900-02-28\"+0 60, while DATE(1900,1,1) is 1 and DATE(1900,2,28) 59 in the same model; from 1900-03-01 on they agree (=\"1900-03-01\"+0 61, =\"2024-01-15\"+0 45306). Excel's DATE page makes day 1 1900-01-01, so the text gives 1 and 59 in Excel. E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE gave every reading of a serial one rule; the reading of date text into a serial was left out. (=\"1900-02-29\"+0, #VALUE!, is that item's decision: the calendar has no such day)"
-    how: "Read date text into a serial through the same rule as DATE (serial.rs, excel_serial), below 1900-03-01 too"
-    acceptance: "Tests written first and seen to fail: the three cases above, 1, 1 and 59 (Excel's DATE page; DATE in the same model); rc51.py's datetext_jan1, datetext_feb28 and value_datetext_jan1 agree and leave its HELD"
-    model: "Sonnet 5.5, medium: one more reading of a serial, a wrong answer"
   - id: E-MC-VARIANCE-MEASURE
     title: "Measure what antithetic and scrambled Sobol sampling would gain on Forge's own examples, outside Forge"
     why: "Filed 2026-12-18 by the architecture lane for A-MC-VARIANCE-REDUCTION-ADR (the maintainer asked what else speeds up simulations after ADR-097). The gain of a sampling depends on the model: antithetic helps the mean of a monotone response and can hurt a percentile; Sobol helps smooth models of few inputs. No figure of it is measured for Forge's examples, and the ADR must not rest on a textbook claim"
@@ -571,7 +564,23 @@ backlog:
     acceptance: "engine.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
     model: "Sonnet 5.5, low: a script and a check"
 
+  - id: E-CALCULATE-LESS-PER-POINT
+    title: "A simulation or an analysis calculates once what its draws or points cannot change, and the one-point-at-a-time analyses use every core"
+    kind: "Speed"
+    why: "Filed 2026-12-19 from a profile of 2026-12-18 (the maintainer asked where the time of the simulations goes; callgrind on the release build of #921's head with symbols, 4 cores, all threads). bagel_simulate.yaml at 2,000 draws, 1.40 G instructions: calculate_cells 72% (inside it malloc, free and realloc about 20 to 25% of the whole, EvalContext::get_scalar's hash lookups 3.6%, the context's build and drop about 3%), ParsedModel::clone 8.1%, set_input 2.5%, the rest of a draw's set-up and read-back about 5%, compute_ranks 3.6%, sampling 0.7%, statistics 0.5%, parsing 0.4%. The 1,000-row model of validation/bench/monte_carlo.py at 200 draws: calculate_cells 94%, evaluate_expr 80%, about 1,900 instructions a cell. The analyses that calculate the model again (sensitivity, goal-seek, break-even, elasticity, tornado, scenarios, insights, simulate --seek) do so once a point, on one thread (user time equals real time): about 0.4 ms a calculation at 1,000 rows and 4 to 5 ms at 10,000 (a 21 by 21 sensitivity grid on 10,000 rows, 2.04 s). Caching the sampling, the statistics or the parse would gain under 2%"
+    how: "Each keeps every figure byte for byte (ADR-097), so no outside figure moves: (1) the cells that no uncertain input or varied input reaches are calculated once and shared by every draw or point; (2) a variable is read by its slot, not by its name in a hash map, with fewer copies of values (the lookups and much of the allocation), the ground of E-MONTE-CARLO-SPEED's vector step; (3) a changed input recalculates only the cells it reaches, for sensitivity, tornado, goal-seek, break-even and elasticity; (4) the points of a sensitivity grid, a tornado, elasticity and scenarios on several threads, as src/monte_carlo/parallel.rs shares the draws (goal-seek's search stays one step after another). Measure each with callgrind before and after"
+    acceptance: "Each part's speed-up measured on bagel_simulate.yaml, the 1,000-row model and a 10,000-row sensitivity grid; every output byte for byte against main's release binary, as step 5 of E-MONTE-CARLO-SPEED compared"
+    model: "Opus 5.5, high: the engine's core, every figure kept"
+
 done:
+  - id: E-DATE-TEXT-BEFORE-MARCH-1900
+    title: "A date written as text before 1900-03-01 is read a day after the day DATE gives it"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, the released 10.0.0-rc.51 and main at ed1d423a, release build). =\"1900-01-01\"+0 is 2, =VALUE(\"1900-01-01\") 2 and =\"1900-02-28\"+0 60, while DATE(1900,1,1) is 1 and DATE(1900,2,28) 59 in the same model; from 1900-03-01 on they agree (=\"1900-03-01\"+0 61, =\"2024-01-15\"+0 45306). Excel's DATE page makes day 1 1900-01-01, so the text gives 1 and 59 in Excel. E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE gave every reading of a serial one rule; the reading of date text into a serial was left out. (=\"1900-02-29\"+0, #VALUE!, is that item's decision: the calendar has no such day)"
+    how: "Read date text into a serial through the same rule as DATE (serial.rs, excel_serial), below 1900-03-01 too"
+    acceptance: "Tests written first and seen to fail: the three cases above, 1, 1 and 59 (Excel's DATE page; DATE in the same model); rc51.py's datetext_jan1, datetext_feb28 and value_datetext_jan1 agree and leave its HELD"
+    model: "Sonnet 5.5, medium: one more reading of a serial, a wrong answer"
+    built: "2026-12-19: date_serial (src/core/array_calculator/evaluator/serial.rs), through which every reading of date text into a serial goes, now gives excel_serial, the rule DATE uses: the days since 1899-12-30 from 1900-03-01 on and a day less before. Held by date_text_before_march_1900_is_the_day_date_gives (serial.rs: =\"1900-01-01\"+0 and VALUE(\"1900-01-01\") 1, =\"1900-02-28\"+0 59, the text less DATE(1900,2,28) 0, Excel's DATE page; seen to fail with 2 first) and three cases in validation/gnumeric/tests/functions/dates_before_march_1900.yaml, which Gnumeric 1.12 gives as 1, 1 and 59. early_date_text_is_a_plain_number held Forge's own figure: MAX(\"1900-01-05\", \"1900-01-03\") is now 5, not 6. rc51.py's datetext_jan1, datetext_feb28 and value_datetext_jan1 leave its HELD"
   - id: E-RANKS-OF-A-NON-FINITE-SAMPLE
     title: "The drivers' ranks end when a sample is NaN or infinite"
     kind: "A hang"

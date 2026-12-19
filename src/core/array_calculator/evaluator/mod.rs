@@ -1412,13 +1412,14 @@ mod tests {
         is_exactly_in("PMT(blank, 10, -1000)", &empty_cells(), 100.0);
     }
 
-    /// Date text before 1900-03-01, a date Excel does not hold, is read as a
-    /// plain number, so the answer is one too
+    /// Date text before 1900-03-01 is read as a plain number, so the answer
+    /// is one too: 5, as Excel's DATE page makes 1900-01-05 day 5 (it was 6,
+    /// a day late, E-DATE-TEXT-BEFORE-MARCH-1900)
     #[test]
     fn early_date_text_is_a_plain_number() {
         assert_eq!(
             eval("MAX(\"1900-01-05\", \"1900-01-03\")", &EvalContext::new()),
-            Ok(Value::Number(6.0))
+            Ok(Value::Number(5.0))
         );
     }
 

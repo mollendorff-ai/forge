@@ -3,17 +3,14 @@
 use crate::core::precision;
 use num_traits::ToPrimitive;
 
-/// The day number of a date written `YYYY-MM-DD`: the days since 1899-12-30,
-/// which is Excel's serial number for every date from 1900-03-01 on.
+/// The day number of a date written `YYYY-MM-DD`, the day `DATE` gives it.
 ///
-/// # Panics
-///
-/// Never: 1899-12-30 is a date.
+/// Excel's serial ([`excel_serial`]): the days since 1899-12-30 from
+/// 1900-03-01 on, and a day less before, as Excel's day 1 is 1900-01-01.
 #[must_use]
 pub fn date_serial(text: &str) -> Option<f64> {
     let date = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok()?;
-    let base = chrono::NaiveDate::from_ymd_opt(1899, 12, 30).expect("1899-12-30 is a date");
-    Some(precision::whole((date - base).num_days()))
+    Some(precision::whole(excel_serial(date)))
 }
 
 /// The day number of a date Excel holds, written `YYYY-MM-DD`.
@@ -144,6 +141,25 @@ mod tests {
         assert_eq!(serial_date_text(60.0), "60");
         assert_eq!(serial_date_text(1e300), 1e300.to_string());
         assert_eq!(serial_date_text(1e15), "1000000000000000");
+    }
+
+    /// E-DATE-TEXT-BEFORE-MARCH-1900, a wrong answer given in silence: date
+    /// text before 1900-03-01 was read as the days since 1899-12-30, a day
+    /// after the day DATE gives. Excel's DATE page makes day 1 1900-01-01 and
+    /// day 59 1900-02-28 (31 days of January, 28 of February), and its
+    /// 29 February 1900, day 60, puts 1900-03-01 at 61, where both readings
+    /// already agreed
+    #[test]
+    fn date_text_before_march_1900_is_the_day_date_gives() {
+        use crate::core::array_calculator::evaluator::tests::is_exactly;
+        is_exactly("\"1900-01-01\" + 0", 1.0);
+        is_exactly("VALUE(\"1900-01-01\")", 1.0);
+        is_exactly("\"1900-02-28\" + 0", 59.0);
+        is_exactly("\"1900-02-28\" - DATE(1900, 2, 28)", 0.0);
+        is_exactly("\"1900-03-01\" + 0", 61.0);
+        is_exactly("\"2024-01-15\" + 0", 45306.0);
+        // 1899-12-31 is Excel's day 0, the 1900-01-00 it shows
+        assert_eq!(date_serial("1899-12-31"), Some(0.0));
     }
 
     /// Excel's serials both ways, by hand: 1900-01-01 is 1, 1900-02-28 59,

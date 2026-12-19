@@ -32,3 +32,19 @@ assumptions:
     value: 1
     formula: "=MONTH(DATE(1900,2,27))"
     expected: 2
+  # Date text before 1900-03-01 is the day DATE gives it (roadmap
+  # E-DATE-TEXT-BEFORE-MARCH-1900): Excel's DATE page makes 1900-01-01 day 1
+  # and 1900-02-28 day 59 (31 + 28). Forge read the text as the days since
+  # 1899-12-30, a day late: 2, 2 and 60
+  test_date_text_of_new_years_day_1900:
+    value: 1
+    formula: "=\"1900-01-01\" + 0"
+    expected: 1
+  test_value_of_date_text_of_new_years_day_1900:
+    value: 1
+    formula: "=VALUE(\"1900-01-01\")"
+    expected: 1
+  test_date_text_of_28_february_1900:
+    value: 1
+    formula: "=\"1900-02-28\" + 0"
+    expected: 59
