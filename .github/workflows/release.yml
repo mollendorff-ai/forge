@@ -429,8 +429,10 @@ jobs:
         run: |
           idle=0
           for attempt in $(seq 1 140); do
-            state=$(gh pr view "$NUMBER" --json state,autoMergeRequest,isInMergeQueue \
-              --jq '[.state, (.autoMergeRequest != null), .isInMergeQueue] | @tsv') || state="UNKNOWN"
+            # gh api, not gh pr view: gh's JSON fields have no merge-queue
+            # field, and an unknown one made every read UNKNOWN (rc.51)
+            state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" \
+              --jq 'if .merged then "MERGED" elif .state == "closed" then "CLOSED" else "OPEN\t\(.auto_merge != null)" end') || state="UNKNOWN"
             echo "pull request #$NUMBER: $state"
             case "$state" in
               MERGED*) exit 0 ;;
@@ -438,8 +440,8 @@ jobs:
                 echo "The formula's pull request was closed without merging"
                 exit 1
                 ;;
-              "OPEN	false	false")
-                # not queued and no auto-merge: the queue let it go
+              "OPEN	false")
+                # no auto-merge left: the queue let it go
                 idle=$((idle + 1))
                 if [ "$idle" -ge 5 ]; then
                   echo "The formula's pull request left the queue and is not queued again"

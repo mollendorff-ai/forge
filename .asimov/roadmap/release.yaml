@@ -147,14 +147,6 @@ backlog:
     acceptance: "CLAUDE.md's imports are shorter by the sections moved, and no rule is lost or changed (the sentences move word for word); the Markdown lint and validation/repo pass"
     model: "Sonnet 5.5, medium: moving sections, and the checks that name them"
 
-  - id: R-HOMEBREW-WAIT-FIELD
-    title: "Release's homebrew job waits 140 minutes for a merge it cannot see: gh pr view has no isInMergeQueue field"
-    kind: "A message"
-    why: "Found 2026-12-19 releasing rc.51 (run 50126956098). The formula's pull request #914 merged on 2026-12-17 at 19:12, but the step 'Wait until the formula is on main' of .github/workflows/release.yml asks gh pr view for --json state,autoMergeRequest,isInMergeQueue; the gh on the runner answers 'Unknown JSON field: isInMergeQueue', the state stays UNKNOWN, and the job fails after 140 minutes with 'did not merge in 140 minutes', which skips Install check. The release itself was out (GitHub release, crates.io, Studio, MCP Registry, and the formula on main)"
-    how: "Read the pull request with gh api repos/$GITHUB_REPOSITORY/pulls/$NUMBER (state, merged, auto_merge) instead of gh pr view, so a merge is seen on the next minute; keep the CLOSED and left-the-queue exits; a validation/repo check that the --json fields the workflows name exist in gh's list"
-    acceptance: "A release whose formula pull request merges ends the homebrew job on its merge and runs Install check; the check fails on a field gh does not know"
-    model: "Sonnet 5.5, medium: a workflow step and a check"
-
   - id: R-APPROVAL-CARDS-MEASURED
     title: "Count a week of the approval cards that reach the maintainer, by cause, and allow the routine ones (ADR-099, step 1)"
     why: "Filed 2026-12-19 by the architecture lane with ADR-099 (accepted by the maintainer 2026-12-19). Which cards reach his phone and why is written down nowhere, and every card goes through his hand"
@@ -177,6 +169,14 @@ backlog:
     model: "Sonnet 5.5, medium: two tasks and a step of the release"
 
 done:
+  - id: R-HOMEBREW-WAIT-FIELD
+    title: "Release's homebrew job waits 140 minutes for a merge it cannot see: gh pr view has no isInMergeQueue field"
+    kind: "A message"
+    why: "Found 2026-12-19 releasing rc.51 (run 50126956098). The formula's pull request #914 merged on 2026-12-17 at 19:12, but the step 'Wait until the formula is on main' of .github/workflows/release.yml asks gh pr view for --json state,autoMergeRequest,isInMergeQueue; the gh on the runner answers 'Unknown JSON field: isInMergeQueue', the state stays UNKNOWN, and the job fails after 140 minutes with 'did not merge in 140 minutes', which skips Install check. The release itself was out (GitHub release, crates.io, Studio, MCP Registry, and the formula on main)"
+    how: "Read the pull request with gh api repos/$GITHUB_REPOSITORY/pulls/$NUMBER (state, merged, auto_merge) instead of gh pr view, so a merge is seen on the next minute; keep the CLOSED and left-the-queue exits; a validation/repo check that the --json fields the workflows name exist in gh's list"
+    acceptance: "A release whose formula pull request merges ends the homebrew job on its merge and runs Install check; the check fails on a field gh does not know"
+    model: "Sonnet 5.5, medium: a workflow step and a check"
+    built: "2026-12-19: the wait step of release.yml reads the pull request with gh api repos/$GITHUB_REPOSITORY/pulls/$NUMBER (merged, state, auto_merge), so a merge is seen on the next minute; validation/repo/src/gh_fields.rs fails on a --json field of gh pr view that gh does not list, isInMergeQueue the first"
   - id: R-SESSIONS-SWARM-LESSONS
     title: "docs/SESSIONS.md gains what the engine lane's first swarm (2026-12-10) learnt about sessions run by a coordinator"
     why: "Filed 2026-12-12 by the engine lane's coordinator. Five child sessions and one coordinator merged #774, #775, #778, #780, #788 and #789; these held for every one of them and are in no page: (1) a child session's auto mode refuses an approval the coordinator relays (taking a failing blind case out): only the maintainer's own message in that child's session works, so ask him early; (2) a blind case can fail in another workstream's code (SUM(UNIQUE({2;\"2\";2;3}))): it stays failing, is recorded in the owning item, and the coordinator orders the merges; (3) the Gnumeric case count in README.md, VALIDATION.md and validation/gnumeric/README.md conflicts at every merge, and each pull request sets it from the merged suite; (4) a child's send_message to the coordinator can fail silently: the coordinator reads list_sessions' post_turn_summary at each check; (5) an Excel question goes to the maintainer as a phone-sized workbook (openpyxl, one sheet, three columns, and a check row showing that A2 holds \"\" and not an empty cell). Added 2026-12-12 by the second swarm: (6) a child's auto mode also refuses, on the coordinator's word, an edit of another lane's file that a check requires (moving a done item's row of docs/architecture/16-RISKS.md to Closed): the child leaves the item open, and the coordinator makes that edit on the child's branch; (7) gh api -X PUT repos/{o}/{r}/pulls/{n}/ccr/auto_merge -f merge_method=merge enqueues (shown on #802, 2026-12-12: the queue's branch gh-readonly-queue/main/pr-802-... and its merge_group runs started at once, and it merged six minutes later), though the pull request's auto_merge field still reads null: the queue's branches and merge_group runs show what is queued"
