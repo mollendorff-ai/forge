@@ -197,4 +197,25 @@ mod tests {
             "X-A\tSonnet 5.5, low: x\ta title\nX-B\t\tb\n"
         );
     }
+
+    fn log_with(bytes: &[u8]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join(".asimov/done")).unwrap();
+        fs::write(dir.path().join(".asimov/done/x.yaml"), bytes).unwrap();
+        dir
+    }
+
+    #[test]
+    #[should_panic(expected = "x.yaml: stream did not contain valid UTF-8")]
+    fn a_log_that_cannot_be_read_is_named_in_the_panic() {
+        let dir = log_with(&[0xff, 0xfe]);
+        let _ = log_of(dir.path(), "x");
+    }
+
+    #[test]
+    #[should_panic(expected = "x.yaml: ")]
+    fn a_log_that_is_not_yaml_is_named_in_the_panic() {
+        let dir = log_with(b"done: [\n");
+        let _ = log_of(dir.path(), "x");
+    }
 }
