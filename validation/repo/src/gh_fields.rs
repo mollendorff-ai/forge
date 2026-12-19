@@ -86,11 +86,26 @@ mod tests {
 
     #[test]
     fn known_fields_other_commands_and_a_bare_flag_pass() {
-        assert!(unknown_pr_view_fields("gh pr view 1 --json state,mergedAt").is_empty());
-        assert!(unknown_pr_view_fields("gh pr list --json nope").is_empty());
-        assert!(unknown_pr_view_fields("gh pr view 1 --web").is_empty());
-        assert!(unknown_pr_view_fields("gh pr view 1 --json ,").is_empty());
-        assert!(unknown_pr_view_fields("gh pr view 1 --json ").is_empty());
+        assert_eq!(
+            unknown_pr_view_fields("gh pr view 1 --json state,mergedAt"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unknown_pr_view_fields("gh pr list --json nope"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unknown_pr_view_fields("gh pr view 1 --web"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unknown_pr_view_fields("gh pr view 1 --json ,"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unknown_pr_view_fields("gh pr view 1 --json "),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
