@@ -72,6 +72,11 @@ impl ArrayCalculator {
                         .collect(),
                 });
             }
+            // The model given back holds the included file calculated, so
+            // that a caller reads its results (F-STUDIO-INCLUDED-RESULTS)
+            if self.keeps_included_models {
+                resolved.model = calculated;
+            }
         }
         Ok((values, tables))
     }
