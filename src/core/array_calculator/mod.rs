@@ -57,8 +57,8 @@ pub struct ArrayCalculator {
     /// column a name is bound to by that list's identity, and a bare name was
     /// never that list (E-MONTE-CARLO-SPEED)
     laid_columns: evaluator::NameMap<Rc<evaluator::LaidColumns>>,
-    /// Whether the models of the included files are left in the model as
-    /// given: false for a caller that reads only the model's own scalars and
+    /// Whether the models of the included files are left in the model given
+    /// back, calculated: false for a caller that reads only the model's own scalars and
     /// tables once it is calculated ([`Self::leaving_included_models`])
     keeps_included_models: bool,
     /// Parsed formulas, order and name resolution, shared with other

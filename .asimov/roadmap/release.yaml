@@ -155,6 +155,27 @@ backlog:
     acceptance: "A release whose formula pull request merges ends the homebrew job on its merge and runs Install check; the check fails on a field gh does not know"
     model: "Sonnet 5.5, medium: a workflow step and a check"
 
+  - id: R-APPROVAL-CARDS-MEASURED
+    title: "Count a week of the approval cards that reach the maintainer, by cause, and allow the routine ones (ADR-099, step 1)"
+    why: "Filed 2026-12-19 by the architecture lane with ADR-099 (accepted by the maintainer 2026-12-19). Which cards reach his phone and why is written down nowhere, and every card goes through his hand"
+    how: "For seven days, count the cards of the six lane sessions and the swarms from their transcripts (list_events, kinds other: permission requests and responses), by cause: a refusal of auto mode, a tool asking each time, a card only the maintainer may answer (ADR-099, decision 1). A routine and safe cause (a read-only gh api, a cargo command) goes into the allow list of .claude/settings.json; a cause on decision 1's list stays a card. The counts are written in this item"
+    acceptance: "The week's counts by cause are in this item; the allow list holds only the routine causes; the next week's count is lower"
+    model: "Sonnet 5.5, medium: counting transcripts, and a short allow list"
+
+  - id: R-LANE-RESTART-BY-COORDINATOR
+    title: "A lane session at its limit hands on through its pull request, and the coordinator starts the next at the batch's model (ADR-099, steps 2 and 3)"
+    why: "Filed 2026-12-19 by the architecture lane with ADR-099 (accepted by the maintainer 2026-12-19). Held until R-APPROVAL-CARDS-MEASURED has its week. Today the maintainer types /clear and pastes a handoff, and sets one model and effort for a whole lane (2026-12-17); the documentation gives a session no way to clear itself or change its own model, but create_session takes a model and an effort"
+    how: "docs/SESSIONS.md, Handing off and Working as a swarm: a lane session at about 200,000 tokens finishes its item, writes its pull request's description (ADR-098, decision 7) and ends; the coordinator, at its check (list_sessions, get_session's context_usage), starts a fresh session titled as the lane's, whose prompt is the lane, the pull request and the next item ids, at the model and effort of that batch (the items' model: lines), and archives the old one once the new one has read the pull request. AGENTS.md's Proposing the next step says a batch's level is set by the coordinator when it starts the session. The handoff skill says the same. Measure for a week (ADR-099, decision 6): the maintainer's messages and cards a day, and usage.cost_usd for each pull request merged; whether setting effort is a card, and if it costs more than it saves, set the model alone"
+    acceptance: "SESSIONS.md, AGENTS.md and the handoff skill say it; a week's measures are written here, against R-APPROVAL-CARDS-MEASURED's"
+    model: "Opus 5.5, medium: the rules every session works by"
+
+  - id: R-AUDIT-FIRED-BY-RELEASE
+    title: "After a release, fire the audit's and the manual's scheduled tasks (ADR-099, step 4)"
+    why: "Filed 2026-12-19 by the architecture lane with ADR-099 (accepted by the maintainer 2026-12-19). Held until R-LANE-RESTART-BY-COORDINATOR has its week. Much of the manual's and the audit's work waits for a release: a page names only what the newest release has, and the audit audits the released binary"
+    how: "Two scheduled tasks, each a fresh session for each firing (create_trigger, create_new_session_on_fire), their prompts written in this item word for word: the audit of the newest release (AU-AUDIT-FIRED-BY-RELEASE writes its prompt), weekly from its schedule as well; and the manual's items held for that release. The model of each is set on its task (Sonnet 5.5 unless the batch needs more), the effort by the maintainer on the task's page. docs/MAINTAINING.md's After a release names the fire_trigger call. Each run ends after its batch and changes only its lane's paths"
+    acceptance: "The two tasks exist, their prompts are in this item, MAINTAINING.md names the firing; one release has fired both and their pull requests merged"
+    model: "Sonnet 5.5, medium: two tasks and a step of the release"
+
 done:
   - id: R-SESSIONS-SWARM-LESSONS
     title: "docs/SESSIONS.md gains what the engine lane's first swarm (2026-12-10) learnt about sessions run by a coordinator"
