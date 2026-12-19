@@ -365,6 +365,14 @@ mod tests {
             let ran = forge(&["calculate", path.to_str().unwrap(), "--only", "nope"]);
             assert!(!ran.success(), "{}", ran.both());
             assert_eq!(std::fs::read_to_string(&path).unwrap(), stale);
+            // A run that writes nothing refuses it too: a dry run, and at plan
+            for extra in [&["--dry-run"][..], &["--plan"]] {
+                let mut args = vec!["calculate", path.to_str().unwrap(), "--only", "nope"];
+                args.extend(extra);
+                let ran = forge(&args);
+                assert!(!ran.success(), "{extra:?}: {}", ran.both());
+                assert!(ran.err.contains("'nope'"), "{extra:?}: {}", ran.err);
+            }
             // A model that cannot be read is named as it is without --only
             let missing = dir.path().join("absent.yaml");
             let ran = forge(&["calculate", missing.to_str().unwrap(), "--only", "terms"]);
