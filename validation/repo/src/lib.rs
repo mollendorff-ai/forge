@@ -36,6 +36,7 @@ pub mod posts;
 pub mod posts_site;
 pub mod readme_commands;
 pub mod risks;
+pub mod roadmap_log;
 pub mod roles;
 pub mod skill;
 pub mod studio_guide;
