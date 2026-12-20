@@ -6,5 +6,6 @@ Each note is `YYYY-MM-DD-<subject>.md`, signed by whoever wrote it (the model, o
 
 | Note | For |
 | --- | --- |
+| [2026-12-20: Crew naming](2026-12-20-crew-naming.md) | Whether a chosen character name with a written background shapes how an agent works: the evidence, Louis's decisions and roster, and the experiment's "before" (10 to 14 December); release backlog R-CREW-NAMES-IN-THE-RULES |
 | [2026-12-18: Forge simulation speed](2026-12-18-simulation-speed.md) | What speeds up `forge simulate` and the other analyses, ranked under Forge's rules; roadmap A-MC-VARIANCE-REDUCTION-ADR and E-MONTE-CARLO-SPEED |
 | [ADR-099's Context](../ADR-099-LANES-WITH-LESS-OF-THE-MAINTAINERS-HAND.md#what-the-documentation-says-read-2026-12-19) (2026-12-19) | What the Claude Code documentation says about agent teams, worktrees, scheduled tasks, context, permissions and cost; kept in the ADR itself |
