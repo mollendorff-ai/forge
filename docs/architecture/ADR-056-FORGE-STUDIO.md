@@ -78,7 +78,7 @@ Decision 8 says what Studio is not: "a spreadsheet with a grid". That stands for
 
 ## Addendum, 2026-11-14: a welcome card on the first visit
 
-**Decided by:** the maintainer, as newcomers start trying Studio from his brother's network (the trigger set when the guided tour was parked on 2026-11-13); the design is Claude's, in a session configured for Opus 5.5.
+**Decided by:** the maintainer, as newcomers start trying Studio (the trigger set when the guided tour was parked on 2026-11-13); the design is Claude's, in a session configured for Opus 5.5.
 
 1. **A card, not a tour.** The first time Studio opens on a device, a card above the model says what the page is (a real model, calculated in the browser, nothing sent anywhere) and gives three tips: change an input, open a formula with Edit, and where the Grid, YAML and Files tabs lead. Got it removes it. A tour with many steps is skipped by most people and has to change with every screen it points at; a card names what to do and stays out of the way.
 2. **Remembered on the device only.** Got it sets one flag in `localStorage` (`forge-studio-welcome-seen`); nothing is sent. Where storage is not allowed (a private window), the card shows on each visit until dismissed. "Show the welcome tips again", on the Files tab, clears the flag.
