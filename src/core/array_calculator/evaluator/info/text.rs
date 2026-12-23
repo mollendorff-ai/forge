@@ -30,7 +30,8 @@ const HAND_ON_THE_FIRST: [&str; 4] = ["INDEX", "SORT", "UNIQUE", "FILTER"];
 /// Whether `arg`, just evaluated in `ctx`, gives text, whatever its value's
 /// shape: text typed in the formula (a text or an array constant), `&` and
 /// the functions that give text, and such text handed on by a name `LET` or
-/// `LAMBDA` bound to it, by `IF`, `CHOOSE`, `IFS` or `SWITCH`, or as an item
+/// `LAMBDA` bound to it, by `IF`, `CHOOSE`, `IFS`, `SWITCH`, `IFERROR` or
+/// `IFNA`, or as an item
 /// of an array by `INDEX`, the lookups, `SORT`, `UNIQUE` and `FILTER`. Its text
 /// stays text, a date's shape or not, as in Excel: `N("2024-01-15")` 0,
 /// `ISTEXT(DATE(2024,1,15) & "")` TRUE (E-DATE-TYPE-AND-ISNUMBER's blind
@@ -71,7 +72,7 @@ fn fallback_not_given(
 /// [`typed_text`], with `text_name` saying which names are bound to text.
 ///
 /// `evaluated` is true when `arg` was just evaluated, so each `IF`, `CHOOSE`,
-/// `IFS` and `SWITCH` in it recorded the argument it gave
+/// `IFS`, `SWITCH`, `IFERROR` and `IFNA` in it recorded the argument it gave
 /// ([`typed::record_given`]); false inside a `LET` or a `LAMBDA` read
 /// without evaluating it, where such a call gives text only when every
 /// result it may give is text.
@@ -90,7 +91,7 @@ fn text_in(arg: &Expr, text_name: &dyn Fn(&str) -> bool, evaluated: bool) -> boo
                 // the return array, and what is given when nothing is found;
                 // a fallback that is no text is read by fallback_not_given
                 "XLOOKUP" => text(args.get(2)) && args.get(3).is_none_or(|arg| text(Some(arg))),
-                "IF" | "CHOOSE" | "IFS" | "SWITCH" => {
+                "IF" | "CHOOSE" | "IFS" | "SWITCH" | "IFERROR" | "IFNA" => {
                     typed::results(&name, args)
                         .iter()
                         .all(|arg| text_in(arg, text_name, false))
@@ -252,6 +253,227 @@ mod tests {
             "LET(x, XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)), N(x))",
             0.0,
         );
+    }
+
+    /// E-IFERROR-HANDS-ON-TYPED-TEXT: IFERROR and IFNA give their value when
+    /// it is no error, and their fallback when it is one (Excel's IFERROR
+    /// and IFNA pages), so the text they hand on is text: 0 to N and TRUE to
+    /// ISTEXT (Excel's N and ISTEXT pages). Forge gave 45306, the day number,
+    /// for the first two. A date given as the fallback keeps its day number,
+    /// 45292 for 2024-01-01 by hand (45306, 2024-01-15, less 14)
+    #[test]
+    fn iferror_and_ifna_hand_on_typed_text() {
+        for formula in [
+            "N(IFERROR(\"2024-01-15\", 0))",
+            "N(IFNA(\"2024-01-15\", 0))",
+            "N(IFERROR(1/0, \"2024-01-15\"))",
+            "N(IFNA(NA(), \"2024-01-15\"))",
+            "LET(x, IFERROR(\"2024-01-15\", 0), N(x))",
+            // read without evaluating, inside the LET: text typed as the
+            // value is never an error, so the value is what it gives
+            "N(LET(x, IFERROR(\"2024-01-15\", 0), x))",
+            "N(LET(x, IFNA({\"2024-01-15\"}, 0), x))",
+        ] {
+            h::is_exactly(formula, 0.0);
+        }
+        assert!(h::truth("ISTEXT(IFERROR(\"2024-01-15\", 0))"));
+        assert!(!h::truth("ISNUMBER(IFNA(\"2024-01-15\", 0))"));
+        h::is_exactly("N(IFERROR(1/0, DATE(2024,1,1)))", 45292.0);
+        h::is_exactly("N(IFNA(NA(), DATE(2024,1,1)))", 45292.0);
+        h::is_exactly("N(IFERROR(DATE(2024,1,1), \"2024-01-15\"))", 45292.0);
+        // An item that is an error gives the fallback, the date, in its item
+        h::is_exactly(
+            "INDEX(N(IFERROR(MID(\"2024-01-15x\", 1, {-1, 10}), DATE(2024,1,1))), 1)",
+            45292.0,
+        );
+    }
+
+    /// Blind cases of E-IFERROR-HANDS-ON-TYPED-TEXT, written as they were by
+    /// a fresh agent on Sonnet from the item and Excel's IFERROR, IFNA, N,
+    /// ISTEXT, ISNUMBER, ISNONTEXT, TYPE and DATE pages (2026-12-23): the
+    /// formula, Excel's answer (a number, TRUE or FALSE, or an error's
+    /// code) and the agent's source
+    const BLIND_IFERROR_AND_IFNA: &[(&str, &str, &str)] = &[
+        // acceptance cases from the item
+        (
+            "N(IFERROR(\"2024-01-15\", 0))",
+            "0",
+            "N page: text gives 0; IFERROR page: returns value when no error",
+        ),
+        (
+            "N(IFNA(\"2024-01-15\", 0))",
+            "0",
+            "N page + IFNA page: value is not #N/A, so text is passed on",
+        ),
+        (
+            "ISTEXT(IFERROR(\"2024-01-15\", 0))",
+            "TRUE",
+            "ISTEXT page: IFERROR hands on the text value",
+        ),
+        (
+            "N(IFERROR(1/0, \"2024-01-15\"))",
+            "0",
+            "IFERROR page: fallback is text; N of text is 0",
+        ),
+        // fallback as date text, with IFNA
+        (
+            "N(IFNA(NA(), \"2024-01-15\"))",
+            "0",
+            "IFNA page: #N/A gives the fallback, text; N gives 0",
+        ),
+        (
+            "ISTEXT(IFNA(NA(), \"2024-01-15\"))",
+            "TRUE",
+            "IFNA page + ISTEXT page",
+        ),
+        (
+            "ISTEXT(IFERROR(1/0, \"2024-01-15\"))",
+            "TRUE",
+            "IFERROR page: fallback is text",
+        ),
+        // other fallbacks
+        (
+            "N(IFERROR(1/0, DATE(2024,1,15)))",
+            "45306",
+            "DATE page: DATE(2024,1,15) = 45306, a number; N keeps it",
+        ),
+        (
+            "ISNUMBER(IFERROR(1/0, DATE(2024,1,15)))",
+            "TRUE",
+            "DATE page: result is a serial number",
+        ),
+        ("N(IFERROR(1/0, 5))", "5", "N page: a number gives itself"),
+        ("N(IFERROR(1/0, TRUE))", "1", "N page: TRUE gives 1"),
+        ("TYPE(IFERROR(1/0, TRUE))", "4", "TYPE page: logical is 4"),
+        (
+            "N(IFERROR(DATE(2024,1,15), 0))",
+            "45306",
+            "IFERROR page: value is a number, passed on",
+        ),
+        // TYPE, ISNUMBER, ISNONTEXT on handed-on text
+        (
+            "TYPE(IFERROR(\"2024-01-15\", 0))",
+            "2",
+            "TYPE page: text is 2",
+        ),
+        ("TYPE(IFNA(\"2024-01-15\", 0))", "2", "TYPE page: text is 2"),
+        (
+            "TYPE(IFERROR(1/0, \"2024-01-15\"))",
+            "2",
+            "TYPE page: text is 2",
+        ),
+        (
+            "ISNUMBER(IFERROR(\"2024-01-15\", 0))",
+            "FALSE",
+            "ISNUMBER page: text is not a number",
+        ),
+        (
+            "ISNONTEXT(IFERROR(\"2024-01-15\", 0))",
+            "FALSE",
+            "ISNONTEXT page: text value gives FALSE",
+        ),
+        (
+            "ISNONTEXT(IFERROR(1/0, 5))",
+            "TRUE",
+            "ISNONTEXT page: a number is non-text",
+        ),
+        (
+            "TYPE(IFERROR(5, \"2024-01-15\"))",
+            "1",
+            "TYPE page: value is a number, fallback unused",
+        ),
+        // arithmetic still coerces date text (contrast with N)
+        (
+            "IFERROR(\"2024-01-15\", 0) + 0",
+            "45306",
+            "Excel coerces date-shaped text in arithmetic: \"2024-01-15\"+0 = 45306",
+        ),
+        // errors that stay errors
+        (
+            "N(IFNA(1/0, \"2024-01-15\"))",
+            "#DIV/0!",
+            "IFNA page: only #N/A is caught; #DIV/0! passes through, N of an error is that error",
+        ),
+        (
+            "ISTEXT(IFNA(1/0, \"x\"))",
+            "FALSE",
+            "IFNA page: result is an error; ISTEXT of an error is FALSE",
+        ),
+        (
+            "N(IFERROR(1/0, 1/0))",
+            "#DIV/0!",
+            "IFERROR page: fallback is itself an error and is returned",
+        ),
+        (
+            "N(IFNA(NA(), NA()))",
+            "#N/A",
+            "IFNA page: fallback is an error and is returned",
+        ),
+        // nesting
+        (
+            "N(IF(TRUE, IFERROR(\"2024-01-15\", 0), 1))",
+            "0",
+            "IF hands on the text; N of text is 0",
+        ),
+        (
+            "N(IFERROR(IF(TRUE, \"2024-01-15\", 1), 0))",
+            "0",
+            "IFERROR page: value is text, not an error, so passed on",
+        ),
+        (
+            "N(IFERROR(IFERROR(1/0, \"2024-01-15\"), 0))",
+            "0",
+            "Inner fallback is text, not an error, so outer passes it on",
+        ),
+        (
+            "N(IFERROR(IFERROR(1/0, 1/0), \"2024-01-15\"))",
+            "0",
+            "Inner gives #DIV/0!, so outer fallback (text) applies",
+        ),
+        // LET
+        (
+            "LET(x, IFERROR(\"2024-01-15\", 0), N(x))",
+            "0",
+            "LET page: x is text, N of text is 0",
+        ),
+        (
+            "LET(x, IFNA(NA(), \"2024-01-15\"), ISTEXT(x))",
+            "TRUE",
+            "LET page + IFNA page: x is text",
+        ),
+        // not date-shaped text, empty text
+        ("N(IFERROR(\"abc\", 0))", "0", "N page: text gives 0"),
+        (
+            "N(IFERROR(\"45306\", 0))",
+            "0",
+            "N page: numeric-looking text is still text, so 0",
+        ),
+        (
+            "ISTEXT(IFERROR(\"\", 5))",
+            "TRUE",
+            "ISTEXT page: \"\" is text; IFERROR does not replace it",
+        ),
+        ("N(IFERROR(\"\", 5))", "0", "N page: \"\" is text, so 0"),
+    ];
+
+    #[test]
+    fn blind_cases_of_iferror_and_ifna() {
+        for (formula, expected, source) in BLIND_IFERROR_AND_IFNA {
+            match *expected {
+                "TRUE" | "FALSE" => {
+                    assert_eq!(
+                        h::truth(formula),
+                        *expected == "TRUE",
+                        "{formula} ({source})"
+                    );
+                },
+                // Forge's "Division by zero" is #DIV/0!, as the blind cases
+                // of error_item.rs read it
+                "#DIV/0!" => h::fails_with(formula, "Division by zero"),
+                code if code.starts_with('#') => h::fails_with(formula, code),
+                number => h::is_exactly(formula, number.parse().unwrap()),
+            }
+        }
     }
 
     /// Shapes no evaluation reaches, as it refuses them first: a LET with no

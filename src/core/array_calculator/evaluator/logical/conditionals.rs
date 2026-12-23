@@ -149,7 +149,11 @@ fn element(branch: &Value, row: usize, rows: usize) -> Result<Value, EvalError> 
 pub fn eval_iferror(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
     // An empty cell is no error: it stays empty, which reads as 0 (ADR-059)
-    evaluate(&args[0], ctx).or_else(|_| evaluate(&args[1], ctx))
+    let value = evaluate(&args[0], ctx);
+    // The call says which argument it gave, as IF does, so the text it
+    // hands on stays text to N (E-IFERROR-HANDS-ON-TYPED-TEXT)
+    typed::record_given(args, Some(usize::from(value.is_err())));
+    value.or_else(|_| evaluate(&args[1], ctx))
 }
 
 /// Evaluate IFNA function - returns fallback value when result is NA (null)
@@ -157,9 +161,14 @@ pub fn eval_ifna(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
     require_args(name, args, 2)?;
     // #N/A (NA() or a lookup that finds nothing) gives the fallback; any
     // other error stays an error, as in Excel
-    match evaluate(&args[0], ctx) {
-        Err(e) if is_na_error(&e) => evaluate(&args[1], ctx),
-        other => other,
+    let value = evaluate(&args[0], ctx);
+    let fallback = matches!(&value, Err(e) if is_na_error(e));
+    // The call says which argument it gave, as IFERROR does
+    typed::record_given(args, Some(usize::from(fallback)));
+    if fallback {
+        evaluate(&args[1], ctx)
+    } else {
+        value
     }
 }
 

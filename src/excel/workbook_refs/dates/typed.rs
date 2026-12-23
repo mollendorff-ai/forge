@@ -186,6 +186,11 @@ impl Dates<'_> {
                             .into_iter()
                             .map(|i| typed(args.get(i))),
                     ),
+                    // the value, or the fallback where it may be an error
+                    "IFERROR" | "IFNA" => match args.first() {
+                        Some(value @ (Expr::Text(_) | Expr::Array { .. })) => typed(Some(value)),
+                        _ => Typed::of_all(args.iter().map(|a| typed(Some(a)))),
+                    },
                     "LET" => self.typed_let(args, bound),
                     _ => Typed::NONE,
                 }
@@ -349,7 +354,6 @@ mod tests {
             "=XMATCH(45306, {\"2024-01-15\"})",
             "=NPV(0.1, {\"2024-01-15\"})",
             "=N(IFERROR(INDEX({\"2024-01-15\", \"x\"}, v), \"q\"))",
-            "=N(IFNA(INDEX({\"2024-01-15\"}, 1), 0))",
             "=N(CHOOSE(1, INDEX({\"2024-01-15\"}, 1)))",
         ] {
             assert_eq!(
@@ -374,6 +378,41 @@ mod tests {
             assert_eq!(
                 export(formula).unwrap_err(),
                 "INDEX of text that is no array constant, which spreadsheets read their own way",
+                "{formula}"
+            );
+        }
+    }
+
+    /// E-IFERROR-HANDS-ON-TYPED-TEXT: IFERROR and IFNA give their value
+    /// when it is no error (Excel's IFERROR and IFNA pages), and text typed
+    /// in the formula is never one, so N reads the text: 0 (Excel's N page;
+    /// `LibreOffice` 26.2 recalculates the live forms to 0,
+    /// `validation/gnumeric/tests/functions/information_of_an_array.yaml`).
+    /// Before, each was written `DATE(2024, 1, 15)`, which gives 45306
+    #[test]
+    fn iferror_and_ifna_hand_on_typed_text() {
+        assert_eq!(
+            export("=N(IFERROR(\"2024-01-15\", 0))").as_deref(),
+            Ok("=N(IFERROR(\"2024-01-15\", 0))")
+        );
+        assert_eq!(
+            export("=N(IFNA(\"2024-01-15\", 0))").as_deref(),
+            Ok("=N(IFNA(\"2024-01-15\", 0))")
+        );
+        assert_eq!(
+            export("=IF(ISTEXT(IFERROR(\"2024-01-15\", v)), 1, 0)").as_deref(),
+            Ok("=IF(ISTEXT(IFERROR(\"2024-01-15\", B2)), 1, 0)")
+        );
+        // a value that may be an error, and a fallback of date text: N gives
+        // 0 or the value's number in Forge, by the row
+        for formula in [
+            "=N(IFERROR(1 / v, \"2024-01-15\"))",
+            "=N(IFNA(INDEX({\"2024-01-15\"}, 1), 0))",
+        ] {
+            assert_eq!(
+                export(formula).unwrap_err(),
+                "N reads text typed in the formula as text, and here it may be given a date or a \
+                 number instead",
                 "{formula}"
             );
         }
@@ -463,6 +502,12 @@ mod tests {
             ("SWITCH(v, 1, \"a\", \"2024-01-15\")", true, true),
             ("SWITCH(v, \"2024-01-15\", 1, 2)", false, false),
             ("SWITCH(v)", false, false),
+            ("IFERROR(\"2024-01-15\", 0)", true, true),
+            ("IFNA({\"a\"}, d)", true, false),
+            ("IFERROR(v, \"2024-01-15\")", false, true),
+            ("IFNA(LEFT(name, 1), \"x\")", true, false),
+            ("IFERROR(d, 1)", false, false),
+            ("IFERROR()", false, false),
             ("LET(x, \"2024-01-15\", x)", true, true),
             ("LET(x, \"2024-01-15\", y, x, y)", true, true),
             ("LET(x, \"2024-01-15\", LET(x, 1, x))", false, false),
