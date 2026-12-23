@@ -147,6 +147,19 @@ assumptions:
     formula: =N(IF(1 > 0, "2024-01-15", "x"))
     expected: 0
     libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
+  # IFERROR and IFNA give their value when it is no error (Excel's IFERROR
+  # and IFNA pages), here the text, 0 to N (E-IFERROR-HANDS-ON-TYPED-TEXT:
+  # Forge gave 45306, and forge export wrote DATE(2024, 1, 15))
+  test_info_n_of_date_text_from_iferror:
+    value: 0
+    formula: =N(IFERROR("2024-01-15", 0))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
+  test_info_n_of_date_text_from_ifna:
+    value: 0
+    formula: =N(IFNA("2024-01-15", 0))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
   # ISNONTEXT: TRUE for anything that is not text (Excel's ISNONTEXT page),
   # a date and an empty cell included, each value of a column read
   test_info_isnontext_of_texts:

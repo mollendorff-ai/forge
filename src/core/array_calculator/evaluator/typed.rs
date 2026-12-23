@@ -177,10 +177,16 @@ pub(super) fn chosen(args: &[Expr]) -> Option<Vec<&Expr>> {
     Some(given.and_then(|at| args.get(at)).into_iter().collect())
 }
 
-/// The arguments of `IF`, `CHOOSE`, `IFS` or `SWITCH` that may be what it
-/// gives: not its condition, index or the values it matches.
+/// The arguments of `IF`, `CHOOSE`, `IFS`, `SWITCH`, `IFERROR` or `IFNA`
+/// that may be what it gives: not its condition, index or the values it
+/// matches. `IFERROR` and `IFNA` give their value, or their fallback when
+/// the value is an error, which text typed in the formula never is.
 pub(super) fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
     match name {
+        "IFERROR" | "IFNA" => match args.first() {
+            Some(value @ (Expr::Text(_) | Expr::Array { .. })) => vec![value],
+            _ => args.iter().collect(),
+        },
         "IFS" => args.iter().skip(1).step_by(2).collect(),
         // a result for each match, and the default when there is one
         "SWITCH" => {
