@@ -572,6 +572,14 @@ backlog:
     acceptance: "Tests written first and seen to fail: the two cases above 0 (Excel's IF, IFERROR, MID and N pages), and their second items 45292 (2024-01-01, DATE's day number by hand: 45306 less 14) and 45292"
     model: "Sonnet 5.5, medium: a choice kept for each item"
 
+  - id: E-LET-CALCULATION-READ-UNEVALUATED
+    title: "N of a LET whose calculation is IF, CHOOSE, IFERROR or IFNA handing on a name bound to date text reads the text as text"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-23 by the code review of E-IFERROR-HANDS-ON-TYPED-TEXT, on its branch: N(LET(x, \"2024-01-15\", IFERROR(x, 0))) 45306, N(LET(x, \"2024-01-15\", IF(TRUE, x, 0))) 45306 and N(LET(x, \"2024-01-15\", CHOOSE(1, x, 0))) 45306, where Excel gives 0 for each: LET gives its calculation, here the text bound to x (Excel's LET page), IF, CHOOSE and IFERROR give it on (their pages), and N of text is 0 (Excel's N page). With N inside the LET, LET(x, \"2024-01-15\", N(IF(TRUE, x, 0))) is 0 already. let_text (src/core/array_calculator/evaluator/info/text.rs) reads the calculation without its calls' recorded choices (evaluated false), so a call is text only when every result it may give is, and 0 is not; the exporter's copy (src/excel/workbook_refs/dates/typed.rs, typed_let) reads it the same way"
+    how: "Read a LET's calculation, evaluated in this pass, with the choices its calls recorded (as text_in reads an argument just evaluated), keeping the reading without them for a LAMBDA's body; in the exporter, refuse or keep as now where the choice is not known without evaluating"
+    acceptance: "Tests written first and seen to fail: the three cases above 0 (Excel's LET, IF, CHOOSE, IFERROR and N pages); N(LET(x, \"2024-01-15\", IF(FALSE, x, DATE(2024,1,1)))) 45292 (2024-01-01's day number by hand, 45306 less 14)"
+    model: "Sonnet 5.5, medium: one reading of a LET"
+
 done:
   - id: E-IFERROR-HANDS-ON-TYPED-TEXT
     title: "N, ISNUMBER, ISTEXT, ISNONTEXT and TYPE read date-shaped text handed on by IFERROR or IFNA as text"
