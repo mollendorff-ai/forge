@@ -129,11 +129,17 @@ impl Commands {
 
 impl CalculateArgs {
     fn run(self, c: &mut Console<'_>) -> ForgeResult<()> {
+        let write_up = self
+            .file
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("md"));
+        if write_up && !self.only.is_empty() {
+            return Err(crate::error::ForgeError::Validation(
+                "--only names a model's results; a write-up (.md) prints each number it links to"
+                    .to_string(),
+            ));
+        }
         if self.studio.studio_link {
-            let write_up = self
-                .file
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("md"));
             if !write_up {
                 return Err(crate::error::ForgeError::Validation(
                     "--studio-link adds links to a write-up (.md); for a model, Forge Studio's \
@@ -156,6 +162,7 @@ impl CalculateArgs {
             self.verbose,
             self.scenario.as_deref(),
             self.plan,
+            &self.only,
         )
     }
 }
@@ -315,6 +322,7 @@ impl ScenariosArgs {
             self.output,
             self.verbose,
             self.plan,
+            &self.only,
         )
     }
 }

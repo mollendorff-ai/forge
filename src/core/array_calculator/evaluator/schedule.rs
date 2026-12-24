@@ -308,11 +308,7 @@ fn vdb(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<f64, EvalError> {
     } else {
         2.0
     };
-    let no_switch = if args.len() > 6 {
-        evaluate(&args[6], ctx)?.argument_flag()?
-    } else {
-        false
-    };
+    let no_switch = args.len() > 6 && evaluate(&args[6], ctx)?.argument_flag()?;
     // A salvage above the cost is #NUM! too, as both engines give
     if cost < 0.0
         || salvage < 0.0
