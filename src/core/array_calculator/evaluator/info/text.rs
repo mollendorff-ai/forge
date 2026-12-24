@@ -78,8 +78,8 @@ fn fallback_not_given(
 /// without evaluating it, where such a call gives text only when every
 /// result it may give is text.
 ///
-/// `item` is the item being read of an array, and how many there are: an
-/// `IF`, `IFERROR` or `IFNA` worked item by item gave each its own argument.
+/// `item` is the row and column of the item being read of an array: an `IF`,
+/// `IFERROR` or `IFNA` worked item by item gave each its own argument.
 fn text_in(
     arg: &Expr,
     text_name: &dyn Fn(&str) -> bool,
@@ -404,6 +404,39 @@ mod tests {
         ] {
             h::is_exactly(formula, expected);
         }
+    }
+
+    /// The items of an array IF gave, repeated along another array's rows or
+    /// columns by IFERROR, are each read as they were handed (Excel's IF,
+    /// IFERROR and N pages; the review's cases). Of a 2 by 2 result, two
+    /// texts are 0 and two dates 45292 each: 90584. Forge gave 181196
+    #[test]
+    fn typed_text_is_read_through_a_broadcast_array() {
+        for formula in [
+            "SUM(N(IFERROR(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), {0;0})))",
+            "SUM(N(IFERROR(IF({TRUE;FALSE}, \"2024-01-15\", DATE(2024,1,1)), {0,0})))",
+            "SUM(N(IFERROR(MID(\"x\", {1;1}, -1), IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)))))",
+        ] {
+            h::is_exactly(formula, 90584.0);
+        }
+        // by row and column: the first row is the text, the second the date
+        let grid = "N(IFERROR(IF({TRUE;FALSE}, \"2024-01-15\", DATE(2024,1,1)), {0,0}))";
+        for (at, expected) in [
+            ("1, 1", 0.0),
+            ("1, 2", 0.0),
+            ("2, 1", 45292.0),
+            ("2, 2", 45292.0),
+        ] {
+            h::is_exactly(&format!("INDEX({grid}, {at})"), expected);
+        }
+        // conditions of two rows and two columns: {TRUE,TRUE} over
+        // {FALSE,FALSE}, the text in the first row, the date in the second
+        let square = "N(IF(SEQUENCE(2, 2) < 3, \"2024-01-15\", DATE(2024,1,1)))";
+        for (at, expected) in [("1, 2", 0.0), ("2, 1", 45292.0), ("2, 2", 45292.0)] {
+            h::is_exactly(&format!("INDEX({square}, {at})"), expected);
+        }
+        // one condition gives no item by item choice: the text is text
+        h::is_exactly("SUM(N(IF(TRUE, {\"2024-01-15\",\"x\"}, 0)))", 0.0);
     }
 
     /// Blind cases of E-IFERROR-HANDS-ON-TYPED-TEXT, written as they were by

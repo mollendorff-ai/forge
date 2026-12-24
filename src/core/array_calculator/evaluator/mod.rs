@@ -95,8 +95,8 @@ pub struct EvalContext {
     pub given: std::cell::RefCell<Vec<(usize, Result<Value, EvalError>)>>,
     /// Set for the one evaluation whose array may keep its items' errors (`error_item.rs`)
     pub holding: std::cell::Cell<bool>,
-    /// The item being worked of an array a function of one value is given,
-    /// and how many there are (`each_item.rs`)
+    /// The row and column of the item being worked of an array a function of
+    /// one value is given (`each_item.rs`)
     pub item: std::cell::Cell<Option<(usize, usize)>>,
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,

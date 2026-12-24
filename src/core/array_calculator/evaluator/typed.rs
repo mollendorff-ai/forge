@@ -137,33 +137,39 @@ thread_local! {
         std::cell::RefCell::default();
 }
 
+/// How many columns an array has, and the argument each of its items was given
+type Items = (usize, Vec<usize>);
+
 thread_local! {
     /// For each call of `IF`, `IFERROR` or `IFNA` last worked item by item,
-    /// the argument each item was given (`None`: none)
-    static GIVEN_ITEMS: std::cell::RefCell<std::collections::HashMap<usize, Vec<Option<usize>>, foldhash::fast::FixedState>> =
+    /// the place of the argument each item was given, past the arguments
+    /// when it was given none
+    static GIVEN_ITEMS: std::cell::RefCell<std::collections::HashMap<usize, Items, foldhash::fast::FixedState>> =
         std::cell::RefCell::default();
 }
 
-/// Record that the call with arguments `args` gave its items the arguments
-/// at `given`, item by item.
-pub(super) fn record_items(args: &[Expr], given: Vec<Option<usize>>) {
-    GIVEN_ITEMS.with(|map| map.borrow_mut().insert(args.as_ptr() as usize, given));
+/// Record that the call with arguments `args` gave an array of `columns`
+/// columns, whose items, row by row, were given the arguments at `given`.
+pub(super) fn record_items(args: &[Expr], columns: usize, given: Vec<usize>) {
+    GIVEN_ITEMS.with(|map| {
+        map.borrow_mut()
+            .insert(args.as_ptr() as usize, (columns, given))
+    });
 }
 
-/// The place in `args` of the argument the call with `args` gave item `item`
-/// of `count`, when it last worked item by item, past them when it gave the
-/// item none: an array of one item is given to every item. `None` when that
-/// cannot be told: it gave no items, or another number.
-pub(super) fn item_given(args: &[Expr], (item, count): (usize, usize)) -> Option<usize> {
+/// The place in `args` of the argument the call with `args` gave the item at
+/// `row` and `column`, when it last worked item by item: its one row or
+/// column is repeated along another array's, as the items pair up
+/// (`each_item.rs`). `None` when it gave no such item.
+pub(super) fn item_given(args: &[Expr], (row, column): (usize, usize)) -> Option<usize> {
     GIVEN_ITEMS.with(|map| {
         let map = map.borrow();
-        let given = map.get(&(args.as_ptr() as usize))?;
-        let of_item = match given.len() {
-            1 => given.first(),
-            len if len == count => given.get(item),
-            _ => None,
-        };
-        of_item.map(|given| given.unwrap_or(args.len()))
+        map.get(&(args.as_ptr() as usize))
+            .and_then(|(columns, given)| {
+                let row = if given.len() == *columns { 0 } else { row };
+                let column = if *columns == 1 { 0 } else { column };
+                given.get(row * columns + column).copied()
+            })
     })
 }
 

@@ -572,13 +572,13 @@ backlog:
     acceptance: "Tests written first and seen to fail: the case above 0, and N(LAMBDA(x, IF(FALSE, x, DATE(2024,1,1)))(\"2024-01-15\")) 45292 (2024-01-01's day number by hand, 45306 less 14)"
     model: "Sonnet 5.5, medium: one reading of a LAMBDA"
 
-  - id: E-TYPED-TEXT-ITEMS-SHAPES-AND-NAMES
-    title: "N reads date text item by item through a broadcast array and a LET name too"
+  - id: E-TYPED-TEXT-ITEMS-THROUGH-A-NAME
+    title: "N reads date text item by item through a LET name too"
     kind: "A wrong answer given in silence"
-    why: "Found 2026-12-24 by the code review of E-TYPED-TEXT-ITEM-BY-ITEM, the same on main: SUM(N(IFERROR(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), {0;0}))) is 181196 where Excel gives 90584 (a 2 by 2 result, two texts 0 and two 45292), and so is SUM(N(IFERROR(MID(\"x\",{1;1},-1), IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1))))); SUM(N(LET(x, IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), x))) is 90598 where Excel gives 45292 (Excel's IF, IFERROR, MID, LET and N pages)"
-    how: "Keep the rows and columns of a call's per-item record (typed.rs, GIVEN_ITEMS) and pair them as each_item.rs pairs arrays; carry a name's typed items with its binding"
-    acceptance: "Tests written first and seen to fail: the three cases above 90584, 90584 and 45292 (2024-01-01's day number by hand is 45292)"
-    model: "Sonnet 5.5, medium: shapes of one record, and a name's"
+    why: "Found 2026-12-24 by the code review of E-TYPED-TEXT-ITEM-BY-ITEM, the same on main: SUM(N(LET(x, IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), x))) is 90598 where Excel gives 45292 (Excel's IF, LET and N pages): a name is text or not as a whole"
+    how: "Carry a name's typed items with its binding"
+    acceptance: "A test written first and seen to fail: the case above 45292 (2024-01-01's day number by hand)"
+    model: "Sonnet 5.5, medium: a name's items"
 
 done:
   - id: E-TYPED-TEXT-ITEM-BY-ITEM
@@ -588,7 +588,7 @@ done:
     how: "Carry, with an array that IF or IFERROR gives item by item, which items are typed text (or have N and the IS functions take the choice of each item), so each item of N's array is read by its own branch"
     acceptance: "Tests written first and seen to fail: the two cases above 0 (Excel's IF, IFERROR, MID and N pages), and their second items 45292 (2024-01-01, DATE's day number by hand: 45306 less 14) and 45292"
     model: "Sonnet 5.5, medium: a choice kept for each item"
-    built: "2026-12-24: IF over an array of conditions, and IFERROR and IFNA worked item by item, record which argument each item was given (typed.rs, record_items; conditionals.rs, each_item.rs), and N, ISNUMBER, ISTEXT and ISNONTEXT read each item by it (info/text.rs, text_in). An array handed on by INDEX, SORT and the like, or bound to a LET name and read from the name, is read as a whole, as before. Held by typed_text_is_read_item_by_item (the item's four cases, seen failing first with 45306) and 22 blind cases by a fresh agent on Haiku (blind_cases_of_typed_text_item_by_item, all passing)"
+    built: "2026-12-24: IF over an array of conditions, and IFERROR and IFNA worked item by item, record which argument each item was given (typed.rs, record_items; conditionals.rs, each_item.rs), and N, ISNUMBER, ISTEXT and ISNONTEXT read each item by it (info/text.rs, text_in). An array handed on by INDEX, SORT and the like, or bound to a LET name and read from the name, is read as a whole, as before. An array repeated along another's rows or columns is paired by row and column (typed_text_is_read_through_a_broadcast_array, the review's cases, seen failing first with 181196). Held by typed_text_is_read_item_by_item (the item's four cases, seen failing first with 45306) and 22 blind cases by a fresh agent on Haiku (blind_cases_of_typed_text_item_by_item, all passing)"
   - id: E-LET-CALCULATION-READ-UNEVALUATED
     title: "N of a LET whose calculation is IF, CHOOSE, IFERROR or IFNA handing on a name bound to date text reads the text as text"
     kind: "A wrong answer given in silence"

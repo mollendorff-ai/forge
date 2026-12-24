@@ -132,8 +132,8 @@ pub(super) fn each_item(
     let outer = ctx.item.get();
     let results = (0..rows * columns)
         .map(|i| {
-            ctx.item.set(Some((i, rows * columns)));
-            let (row, column) = (i / columns, i % columns);
+                        let (row, column) = (i / columns, i % columns);
+            ctx.item.set(Some((row, column)));
             // An item in error is given as its error, and a result in
             // error is kept in its item
             let item = values.iter().map(|value| match value {
@@ -151,7 +151,7 @@ pub(super) fn each_item(
             });
             let result = with_given(args, item.collect(), ctx, &call);
             if matches!(name, "IFERROR" | "IFNA") {
-                given.push(super::typed::given_by(args));
+                given.push(super::typed::given_by(args).unwrap_or(args.len()));
             }
             kept(result.and_then(|result| finite(name, result)))
         })
@@ -160,7 +160,7 @@ pub(super) fn each_item(
     // (IFERROR's choice, typed::record_given)
     super::typed::forget_given(args);
     if matches!(name, "IFERROR" | "IFNA") {
-        super::typed::record_items(args, given);
+        super::typed::record_items(args, columns, given);
     }
     ctx.item.set(outer);
     Ok(Value::Array(Grid::new(results, columns)))
