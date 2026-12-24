@@ -572,6 +572,14 @@ backlog:
     acceptance: "Tests written first and seen to fail: the two cases above 0 (Excel's IF, IFERROR, MID and N pages), and their second items 45292 (2024-01-01, DATE's day number by hand: 45306 less 14) and 45292"
     model: "Sonnet 5.5, medium: a choice kept for each item"
 
+  - id: E-LAMBDA-BODY-READ-UNEVALUATED
+    title: "N of a LAMBDA whose body hands on a parameter bound to date text reads the text as text"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-24 by the code review of E-LET-CALCULATION-READ-UNEVALUATED: N(LET(a, DATE(2024,1,1), LAMBDA(x, IF(TRUE, x, a))(\"2024-01-15\"))) is 45306, where Excel gives 0: the LAMBDA gives its body, IF hands on the text passed to x, and N of text is 0 (Excel's LAMBDA, IF and N pages). called_text (info/text.rs) reads the body without its calls' recorded choices, so IF is text only when both its results are"
+    how: "Read a LAMBDA's body that was evaluated once by this call with the choices it recorded; a body evaluated many times (MAP, BYROW) keeps the reading without them"
+    acceptance: "Tests written first and seen to fail: the case above 0, and N(LAMBDA(x, IF(FALSE, x, DATE(2024,1,1)))(\"2024-01-15\")) 45292 (2024-01-01's day number by hand, 45306 less 14)"
+    model: "Sonnet 5.5, medium: one reading of a LAMBDA"
+
 done:
   - id: E-LET-CALCULATION-READ-UNEVALUATED
     title: "N of a LET whose calculation is IF, CHOOSE, IFERROR or IFNA handing on a name bound to date text reads the text as text"
@@ -580,7 +588,7 @@ done:
     how: "Read a LET's calculation, evaluated in this pass, with the choices its calls recorded (as text_in reads an argument just evaluated), keeping the reading without them for a LAMBDA's body; in the exporter, refuse or keep as now where the choice is not known without evaluating"
     acceptance: "Tests written first and seen to fail: the three cases above 0 (Excel's LET, IF, CHOOSE, IFERROR and N pages); N(LET(x, \"2024-01-15\", IF(FALSE, x, DATE(2024,1,1)))) 45292 (2024-01-01's day number by hand, 45306 less 14)"
     model: "Sonnet 5.5, medium: one reading of a LET"
-    built: "2026-12-24: let_text (info/text.rs) reads a LET that was evaluated with the choices its values' and calculation's calls recorded, and without them only inside a LAMBDA's body. Its blind cases (36 by a fresh agent on Haiku: a_let_calculation_hands_on_typed_text and blind_cases_of_a_let_calculation) found that LET raised an error as it bound a name to it, so N(LET(x, NA(), IFNA(x, \"2024-01-15\"))) was refused where Excel gives 0: a name now holds the error (advanced.rs, error_item::holding, which keeps an array's item errors), held by a_let_name_holds_an_error. The exporter's copy is unchanged: a LET that may give date text or a number is refused there, so its values are written. Three cases in validation/gnumeric/tests/functions/information_of_an_array.yaml, judged by LibreOffice 26.2"
+    built: "2026-12-24: let_text (info/text.rs) reads a LET that was evaluated with the choices its values' and calculation's calls recorded, and without them only inside a LAMBDA's body. Its blind cases (36 by a fresh agent on Haiku: a_let_calculation_hands_on_typed_text and blind_cases_of_a_let_calculation) found that LET raised an error as it bound a name to it, so N(LET(x, NA(), IFNA(x, \"2024-01-15\"))) was refused where Excel gives 0: a name now holds the error (advanced.rs, error_item::holding, which keeps an array's item errors), held by a_let_name_holds_an_error and 23 blind cases by a fresh agent on Haiku (blind_cases_of_a_let_name_holding_an_error, all passing). The exporter's copy is unchanged: a LET that may give date text or a number is refused there, so its values are written. Three cases in validation/gnumeric/tests/functions/information_of_an_array.yaml, judged by LibreOffice 26.2"
   - id: E-IFERROR-HANDS-ON-TYPED-TEXT
     title: "N, ISNUMBER, ISTEXT, ISNONTEXT and TYPE read date-shaped text handed on by IFERROR or IFNA as text"
     kind: "A wrong answer given in silence"

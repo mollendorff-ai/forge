@@ -238,6 +238,134 @@ mod tests {
         h::fails_with("SUM(LET(x, SQRT({4;-1}), x))", "(item 2 of 2)");
     }
 
+    /// Blind cases of a name LET binds to an error, written as they were by
+    /// a fresh agent on Haiku from that rule and Excel's LET, IFERROR, IFNA,
+    /// ISERROR, ISERR, ISNA, ISNUMBER, TYPE, COUNT, SUM, IF and CHOOSE pages
+    /// (2026-12-24): the formula, Excel's answer and the agent's source
+    const BLIND_LET_ERRORS: &[(&str, &str, &str)] = &[
+        (
+            "LET(x, 1/0, 5)",
+            "5",
+            "an errored name that is never read does not put the calculation in error",
+        ),
+        (
+            "LET(x, 1/0, IF(TRUE, 3, x))",
+            "3",
+            "IF evaluates only the branch it takes, so the errored name is not read",
+        ),
+        (
+            "LET(x, 1/0, IF(FALSE, x, 4))",
+            "4",
+            "the unchosen IF branch is not evaluated",
+        ),
+        (
+            "LET(x, 1/0, IFERROR(x, 7))",
+            "7",
+            "the rule's example: IFERROR catches the error the name holds",
+        ),
+        (
+            "LET(x, 1/0, ISERROR(x))",
+            "TRUE",
+            "ISERROR is TRUE for any error value",
+        ),
+        (
+            "LET(x, 1/0, ISERR(x))",
+            "TRUE",
+            "ISERR is TRUE for every error except #N/A",
+        ),
+        ("LET(x, NA(), ISERR(x))", "FALSE", "ISERR is FALSE for #N/A"),
+        ("LET(x, NA(), ISNA(x))", "TRUE", "ISNA is TRUE for #N/A"),
+        ("LET(x, NA(), IFNA(x, 2))", "2", "IFNA replaces #N/A"),
+        (
+            "LET(x, 1/0, IFNA(x, 2))",
+            "#DIV/0!",
+            "IFNA passes other errors through unchanged",
+        ),
+        (
+            "LET(x, 1/0, TYPE(x))",
+            "16",
+            "TYPE returns 16 for an error value",
+        ),
+        (
+            "LET(x, 1/0, ISNUMBER(x))",
+            "FALSE",
+            "an error is not a number",
+        ),
+        (
+            "LET(x, 1/0, x+1)",
+            "#DIV/0!",
+            "arithmetic on an errored name propagates the error",
+        ),
+        (
+            "LET(x, 1/0, SUM(x, 1))",
+            "#DIV/0!",
+            "SUM given an error as a direct argument returns that error",
+        ),
+        (
+            "LET(x, 1/0, y, x, IFERROR(y, 9))",
+            "9",
+            "a name chained from an errored name carries the error",
+        ),
+        (
+            "LET(x, 1/0, LET(x, 2, x*3))",
+            "6",
+            "the inner binding shadows the errored name",
+        ),
+        (
+            "LET(x, 2, LET(x, 1/0, IFERROR(x, 0)) + x)",
+            "2",
+            "the inner error is caught to 0; the outer x is still 2, so 0+2",
+        ),
+        (
+            "LET(x, 1/0, LET(y, 1, IFERROR(x, y)))",
+            "1",
+            "the nested LET reads the errored outer name and IFERROR falls back to y",
+        ),
+        (
+            "LET(x, 1/0, CHOOSE(1, x, 5))",
+            "#DIV/0!",
+            "CHOOSE returns the chosen value, which is the errored one",
+        ),
+        (
+            "LET(x, 1/0, CHOOSE(2, x, 5))",
+            "5",
+            "CHOOSE returns the second value and the errored one is not read",
+        ),
+        (
+            "LET(a, SQRT({4;-1}), SUM(IFERROR(a,0)))",
+            "2",
+            "SQRT gives {2;#NUM!}, IFERROR gives {2;0}, and SUM is 2",
+        ),
+        (
+            "LET(a, SQRT({4;-1}), COUNT(a))",
+            "1",
+            "COUNT counts the numeric item {2;#NUM!} and skips the error",
+        ),
+        (
+            "IFERROR(LET(x, 1/0, x), 7)",
+            "7",
+            "the errored name is returned by LET and caught by IFERROR outside it",
+        ),
+    ];
+
+    #[test]
+    fn blind_cases_of_a_let_name_holding_an_error() {
+        for &(formula, expected, source) in BLIND_LET_ERRORS {
+            match expected {
+                "TRUE" | "FALSE" => {
+                    assert_eq!(
+                        h::truth(formula),
+                        expected == "TRUE",
+                        "{formula} ({source})"
+                    );
+                },
+                // Forge's "Division by zero" is #DIV/0!
+                "#DIV/0!" => h::fails_with(formula, "Division by zero"),
+                number => h::is_exactly(formula, number.parse().unwrap()),
+            }
+        }
+    }
+
     /// Blind cases (ADR-090): written by a fresh agent on Sonnet 5.5 from
     /// the roadmap item E-ERROR-IN-AN-ITEM and Excel's documented rules
     /// alone, never this code, each figure from the derivation in its

@@ -64,7 +64,7 @@ pub fn try_evaluate(
                 // An error is what the name holds, met by what reads it; an
                 // array keeps the errors of its items (ADR-093)
                 let value =
-                    super::error_item::holding(value_expr, &new_ctx).unwrap_or_else(Value::Error);
+                    super::error_item::kept(super::error_item::holding(value_expr, &new_ctx));
                 let typed = super::typed::is_typed(value_expr, &new_ctx);
                 // A name bound to a reference names what that does, for
                 // ISFORMULA, read before the name is bound
