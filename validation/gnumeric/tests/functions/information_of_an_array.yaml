@@ -160,6 +160,26 @@ assumptions:
     formula: =N(IFNA("2024-01-15", 0))
     expected: 0
     libreoffice: "Gnumeric 1.12 reads date-shaped text typed into N as a date (45306)"
+  # LET gives its calculation (Excel's LET page), which IF and CHOOSE hand
+  # on: the text bound to the name, 0 to N
+  # (E-LET-CALCULATION-READ-UNEVALUATED: Forge gave 45306)
+  test_info_n_of_a_let_that_hands_on_by_if:
+    value: 0
+    formula: =N(LET(x, "2024-01-15", IF(1 > 0, x, "a")))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 has no LET"
+  test_info_n_of_a_let_that_hands_on_by_choose:
+    value: 0
+    formula: =N(LET(x, "2024-01-15", CHOOSE(1, x, "a")))
+    expected: 0
+    libreoffice: "Gnumeric 1.12 has no LET"
+  # A name bound to an error holds it, and IFERROR answers for it (Excel's
+  # IFERROR page): Forge refused the formula as it bound the name
+  test_info_iferror_of_a_name_bound_to_an_error:
+    value: 7
+    formula: =LET(x, 1/0, IFERROR(x, 7))
+    expected: 7
+    libreoffice: "Gnumeric 1.12 has no LET"
   # ISNONTEXT: TRUE for anything that is not text (Excel's ISNONTEXT page),
   # a date and an empty cell included, each value of a column read
   test_info_isnontext_of_texts:

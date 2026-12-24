@@ -209,6 +209,35 @@ mod tests {
         }
     }
 
+    /// A name LET binds to an error holds that error, as a cell would: what
+    /// reads it meets it, IFERROR, IFNA and ISNA answer for it, and a
+    /// calculation that never reads it is not in error (Excel's LET, IFERROR,
+    /// IFNA and ISNA pages). Forge refused each as it bound the name. Found
+    /// by a blind case of E-LET-CALCULATION-READ-UNEVALUATED. {2;#NUM!} keeps
+    /// its items: IFERROR gives {2;0}, SUM 2
+    #[test]
+    fn a_let_name_holds_an_error() {
+        for (formula, expected) in [
+            ("LET(x, 1/0, 5)", 5.0),
+            ("LET(x, 1/0, IFERROR(x, 7))", 7.0),
+            ("LET(x, NA(), IFNA(x, 7))", 7.0),
+            ("LET(x, 1/0, y, x, IFERROR(y, 7))", 7.0),
+            ("SUM(IFERROR(LET(x, SQRT({4;-1}), x), 0))", 2.0),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+        assert!(h::truth("LET(x, NA(), ISNA(x))"));
+        for formula in [
+            "LET(x, 1/0, x)",
+            "LET(x, 1/0, x + 1)",
+            "LET(x, 1/0, SUM(x))",
+        ] {
+            h::fails_with(formula, "Division by zero");
+        }
+        h::fails_with("LET(x, NA(), IFNA(1/0, x))", "Division by zero");
+        h::fails_with("SUM(LET(x, SQRT({4;-1}), x))", "(item 2 of 2)");
+    }
+
     /// Blind cases (ADR-090): written by a fresh agent on Sonnet 5.5 from
     /// the roadmap item E-ERROR-IN-AN-ITEM and Excel's documented rules
     /// alone, never this code, each figure from the derivation in its

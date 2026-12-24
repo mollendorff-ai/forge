@@ -73,7 +73,7 @@ fn fallback_not_given(
 ///
 /// `evaluated` is true when `arg` was just evaluated, so each `IF`, `CHOOSE`,
 /// `IFS`, `SWITCH`, `IFERROR` and `IFNA` in it recorded the argument it gave
-/// ([`typed::record_given`]); false inside a `LET` or a `LAMBDA` read
+/// ([`typed::record_given`]); false inside a `LAMBDA`'s body read
 /// without evaluating it, where such a call gives text only when every
 /// result it may give is text.
 fn text_in(arg: &Expr, text_name: &dyn Fn(&str) -> bool, evaluated: bool) -> bool {
@@ -100,7 +100,7 @@ fn text_in(arg: &Expr, text_name: &dyn Fn(&str) -> bool, evaluated: bool) -> boo
                                 given.iter().all(|arg| text_in(arg, text_name, true))
                             })
                 },
-                "LET" => let_text(args, text_name),
+                "LET" => let_text(args, text_name, evaluated),
                 _ => false,
             }
         },
@@ -136,18 +136,24 @@ fn called_text(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> 
 
 /// Whether `LET(name1, value1, ..., calculation)` gives text: its
 /// calculation does, with each name text when its value was, each value
-/// read with the names bound before it.
-fn let_text(args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+/// read with the names bound before it. A `LET` that was evaluated
+/// (`evaluated`) evaluated each value and its calculation, so the choices
+/// their calls recorded are read.
+fn let_text(args: &[Expr], outer: &dyn Fn(&str) -> bool, evaluated: bool) -> bool {
     args.split_last().is_some_and(|(calculation, pairs)| {
         let mut bound: Vec<(&str, bool)> = Vec::new();
         for [bound_name, value] in pairs.as_chunks::<2>().0 {
-            let text = text_in(value, &|name| bound_text(&bound, outer, name), false);
+            let text = text_in(value, &|name| bound_text(&bound, outer, name), evaluated);
             // A name that is no identifier is refused when LET is evaluated
             if let Expr::Reference(Reference::Scalar(name)) = bound_name {
                 bound.push((name, text));
             }
         }
-        text_in(calculation, &|name| bound_text(&bound, outer, name), false)
+        text_in(
+            calculation,
+            &|name| bound_text(&bound, outer, name),
+            evaluated,
+        )
     })
 }
 
@@ -286,6 +292,33 @@ mod tests {
             "INDEX(N(IFERROR(MID(\"2024-01-15x\", 1, {-1, 10}), DATE(2024,1,1))), 1)",
             45292.0,
         );
+    }
+
+    /// E-LET-CALCULATION-READ-UNEVALUATED: LET gives its calculation
+    /// (Excel's LET page), which IF, CHOOSE, IFERROR and IFNA hand on (their
+    /// pages), so the text bound to a name is 0 to N (Excel's N page). Forge
+    /// gave 45306, the day number. A date given keeps its day number, 45292
+    /// for 2024-01-01 by hand (45306, 2024-01-15, less 14)
+    #[test]
+    fn a_let_calculation_hands_on_typed_text() {
+        for formula in [
+            "N(LET(x, \"2024-01-15\", IFERROR(x, 0)))",
+            "N(LET(x, \"2024-01-15\", IFNA(x, 0)))",
+            "N(LET(x, \"2024-01-15\", IF(TRUE, x, 0)))",
+            "N(LET(x, \"2024-01-15\", CHOOSE(1, x, 0)))",
+            "N(LET(x, \"2024-01-15\", IFS(FALSE, 0, TRUE, x)))",
+            "N(LET(x, \"2024-01-15\", SWITCH(1, 1, x, 0)))",
+            // the same call as a name's value, which LET evaluated too
+            "N(LET(x, IF(TRUE, \"2024-01-15\", 0), x))",
+            "N(LET(x, \"2024-01-15\", y, IF(TRUE, x, 0), y))",
+        ] {
+            h::is_exactly(formula, 0.0);
+        }
+        h::is_exactly(
+            "N(LET(x, \"2024-01-15\", IF(FALSE, x, DATE(2024,1,1))))",
+            45292.0,
+        );
+        assert!(h::truth("ISTEXT(LET(x, \"2024-01-15\", IF(TRUE, x, 0)))"));
     }
 
     /// Blind cases of E-IFERROR-HANDS-ON-TYPED-TEXT, written as they were by
@@ -458,7 +491,57 @@ mod tests {
 
     #[test]
     fn blind_cases_of_iferror_and_ifna() {
-        for (formula, expected, source) in BLIND_IFERROR_AND_IFNA {
+        answers_as_blind(BLIND_IFERROR_AND_IFNA);
+    }
+
+    /// Blind cases of E-LET-CALCULATION-READ-UNEVALUATED, written as they
+    /// were by a fresh agent on Haiku from the item and Excel's LET, IF,
+    /// IFS, CHOOSE, SWITCH, IFERROR, IFNA, N, ISTEXT, ISNUMBER, ISNONTEXT
+    /// and DATE pages (2026-12-24): the formula, Excel's answer and the
+    /// agent's source
+    const BLIND_LET_CALCULATION: &[(&str, &str, &str)] = &[
+        ("N(LET(x,\"\",IFERROR(x,0)))", "0", "empty text passes through IFERROR and N of text is 0"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(x,0)))", "0", "the item's own example: LET gives its calculation, IFERROR passes the text on, N of text is 0"),
+        ("ISTEXT(LET(x,\"2024-01-15\",IFERROR(x,1)))", "TRUE", "date-shaped text passes through IFERROR unchanged and stays text"),
+        ("ISNUMBER(LET(x,\"2024-01-15\",IFERROR(x,1)))", "FALSE", "the text is not a number"),
+        ("ISNONTEXT(LET(x,\"2024-01-15\",IFERROR(x,1)))", "FALSE", "ISNONTEXT is the negation of ISTEXT"),
+        ("N(LET(x,DATE(2024,1,1),IFERROR(x,0)))", "45292", "a real date from DATE keeps its serial number"),
+        ("ISTEXT(LET(x,DATE(2024,1,1),IF(TRUE,x,0)))", "FALSE", "a date from DATE is not text"),
+        ("N(LET(x,\"2024-01-15\",IF(TRUE,x,0)))", "0", "IF's TRUE branch hands on the text"),
+        ("N(LET(x,\"2024-01-15\",IF(FALSE,0,x)))", "0", "IF's FALSE branch hands on the text"),
+        ("N(LET(x,\"2024-01-15\",IF(FALSE,x)))", "0", "IF with no else gives FALSE on a FALSE condition, and N(FALSE) is 0"),
+        ("N(LET(x,\"2024-01-15\",CHOOSE(1,x,0)))", "0", "CHOOSE hands on the text from its first choice"),
+        ("N(LET(x,\"2024-01-15\",CHOOSE(2,0,x)))", "0", "CHOOSE hands on the text from its second choice"),
+        ("N(LET(x,\"2024-01-15\",IFS(TRUE,x)))", "0", "IFS gives the text from its first true condition"),
+        ("N(LET(x,\"2024-01-15\",SWITCH(1,1,x,0)))", "0", "SWITCH gives the text from its matching result"),
+        ("N(LET(x,\"2024-01-15\",IFNA(x,0)))", "0", "IFNA passes a non-error value on"),
+        ("N(LET(x,\"2024-01-15\",IFNA(1/0,x)))", "#DIV/0!", "IFNA catches only #N/A, so #DIV/0! passes through and N of an error is that error"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(NA(),x)))", "0", "IFERROR catches #N/A and gives the text, which N reads as 0"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(1/0,x)))", "0", "IFERROR catches #DIV/0! and gives the text, which N reads as 0"),
+        ("N(LET(x,NA(),IFNA(x,\"2024-01-15\")))", "0", "IFNA catches #N/A and gives the text, which N reads as 0"),
+        ("N(LET(x,1/0,IF(TRUE,x,\"2024-01-15\")))", "#DIV/0!", "an error bound to a name passes through IF unchanged"),
+        ("N(LET(x,DATE(2024,1,1),LET(x,\"2024-01-15\",IFERROR(x,0))))", "0", "the inner LET rebinds x to text, so the outer date is shadowed"),
+        ("N(LET(x,\"2024-01-15\",LET(x,DATE(2024,1,1),IFERROR(x,0))))", "45292", "the inner LET shadows x with a date, so the outer text is ignored"),
+        ("N(LET(a,\"2024-01-15\",b,DATE(2024,1,1),IF(FALSE,a,b)))", "45292", "several names: IF picks the date name b"),
+        ("N(LET(a,\"2024-01-15\",b,DATE(2024,1,1),IFERROR(IF(TRUE,a,b),0)))", "0", "several names: IF picks the text name a"),
+        ("N(LET(y,\"2024-01-15\",z,y,IFERROR(z,0)))", "0", "a chained name keeps the text through its binding"),
+        ("N(LET(x,IF(TRUE,\"2024-01-15\"),IFERROR(x,0)))", "0", "a name bound to an IF call that gives text"),
+        ("N(LET(x,IF(TRUE,DATE(2024,1,15)),IFERROR(x,0)))", "45306", "a name bound to an IF call that gives a date: 45292 + 14 = 45306"),
+        ("N(LET(x,IF(FALSE,\"2024-01-15\"),IFERROR(x,0)))", "0", "IF with no else on FALSE gives FALSE, and N(FALSE) is 0"),
+        ("ISTEXT(LET(x,IF(FALSE,\"2024-01-15\"),IFERROR(x,0)))", "FALSE", "the value is boolean FALSE, not text"),
+        ("N(LET(x,TRUE,IFERROR(x,0)))", "1", "a boolean through IFERROR; N(TRUE) is 1"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(x+0,0)))", "45306", "contrast: arithmetic coerces ISO yyyy-mm-dd text to a serial, so x+0 is 45306, not text (source: Excel's text-to-number coercion)"),
+    ];
+
+    #[test]
+    fn blind_cases_of_a_let_calculation() {
+        answers_as_blind(BLIND_LET_CALCULATION);
+    }
+
+    /// Each blind case: a formula, Excel's answer (a number, TRUE or FALSE,
+    /// or an error's code) and its source
+    fn answers_as_blind(cases: &[(&str, &str, &str)]) {
+        for (formula, expected, source) in cases {
             match *expected {
                 "TRUE" | "FALSE" => {
                     assert_eq!(
