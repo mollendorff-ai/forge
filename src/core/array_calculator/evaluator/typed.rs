@@ -137,16 +137,48 @@ thread_local! {
         std::cell::RefCell::default();
 }
 
+thread_local! {
+    /// For each call of `IF`, `IFERROR` or `IFNA` last worked item by item,
+    /// the argument each item was given (`None`: none)
+    static GIVEN_ITEMS: std::cell::RefCell<std::collections::HashMap<usize, Vec<Option<usize>>, foldhash::fast::FixedState>> =
+        std::cell::RefCell::default();
+}
+
+/// Record that the call with arguments `args` gave its items the arguments
+/// at `given`, item by item.
+pub(super) fn record_items(args: &[Expr], given: Vec<Option<usize>>) {
+    GIVEN_ITEMS.with(|map| map.borrow_mut().insert(args.as_ptr() as usize, given));
+}
+
+/// The place in `args` of the argument the call with `args` gave item `item`
+/// of `count`, when it last worked item by item, past them when it gave the
+/// item none: an array of one item is given to every item. `None` when that
+/// cannot be told: it gave no items, or another number.
+pub(super) fn item_given(args: &[Expr], (item, count): (usize, usize)) -> Option<usize> {
+    GIVEN_ITEMS.with(|map| {
+        let map = map.borrow();
+        let given = map.get(&(args.as_ptr() as usize))?;
+        let of_item = match given.len() {
+            1 => given.first(),
+            len if len == count => given.get(item),
+            _ => None,
+        };
+        of_item.map(|given| given.unwrap_or(args.len()))
+    })
+}
+
 /// Record that the call with arguments `args` gave the argument at `given`
 /// (`None`: none), while it was evaluated, so its condition, index or match
 /// values are read once and a volatile one cannot type a value by a branch
 /// the call did not take.
 pub fn record_given(args: &[Expr], given: Option<usize>) {
+    GIVEN_ITEMS.with(|map| map.borrow_mut().remove(&(args.as_ptr() as usize)));
     GIVEN.with(|map| map.borrow_mut().insert(args.as_ptr() as usize, given));
 }
 
 /// Record that the call with arguments `args` gave no single argument.
 pub fn forget_given(args: &[Expr]) {
+    GIVEN_ITEMS.with(|map| map.borrow_mut().remove(&(args.as_ptr() as usize)));
     GIVEN.with(|map| map.borrow_mut().remove(&(args.as_ptr() as usize)));
 }
 
@@ -166,6 +198,7 @@ pub(super) fn given_by(args: &[Expr]) -> Option<usize> {
 /// is read only after its call is evaluated again, and one left by a tree
 /// that is gone (whose address a new tree may take) would otherwise stay.
 pub fn forget_every_choice() {
+    GIVEN_ITEMS.with(|map| map.borrow_mut().clear());
     GIVEN.with(|map| map.borrow_mut().clear());
 }
 

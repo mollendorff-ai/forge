@@ -83,12 +83,20 @@ fn eval_if_array(conditions: &[Value], args: &[Expr], ctx: &EvalContext) -> Valu
     let when_true = holding(&args[1], ctx);
     let when_false = args.get(2).map(|arg| (arg, holding(arg, ctx)));
     let mut by_row = None;
+    // The argument each item is given, so that N reads the item by it
+    let mut given = Vec::with_capacity(rows);
     let items = conditions
         .iter()
         .enumerate()
         .map(|(row, item)| {
             let mut chosen = |arg, whole| chosen_element(arg, whole, row, rows, ctx, &mut by_row);
-            kept(condition("IF", item).and_then(|holds| {
+            let holds = condition("IF", item);
+            given.push(match holds {
+                Ok(true) => Some(1),
+                Ok(false) if args.len() > 2 => Some(2),
+                _ => None,
+            });
+            kept(holds.and_then(|holds| {
                 if holds {
                     chosen(&args[1], &when_true)
                 } else if let Some((arg, whole)) = &when_false {
@@ -99,6 +107,7 @@ fn eval_if_array(conditions: &[Value], args: &[Expr], ctx: &EvalContext) -> Valu
             }))
         })
         .collect::<Vec<_>>();
+    typed::record_items(args, given);
     Value::Array(items.into())
 }
 

@@ -127,8 +127,12 @@ pub(super) fn each_item(
     }
     let rows = grids.iter().map(|grid| grid.rows()).max().unwrap_or(1);
     let columns = grids.iter().map(|grid| grid.columns()).max().unwrap_or(1);
+    // What IFERROR and IFNA give each item, for N to read it by
+    let mut given = Vec::new();
+    let outer = ctx.item.get();
     let results = (0..rows * columns)
         .map(|i| {
+            ctx.item.set(Some((i, rows * columns)));
             let (row, column) = (i / columns, i % columns);
             // An item in error is given as its error, and a result in
             // error is kept in its item
@@ -145,12 +149,20 @@ pub(super) fn each_item(
                 ),
                 other => other.clone(),
             });
-            kept(with_given(args, item.collect(), ctx, &call).and_then(|result| finite(name, result)))
+            let result = with_given(args, item.collect(), ctx, &call);
+            if matches!(name, "IFERROR" | "IFNA") {
+                given.push(super::typed::given_by(args));
+            }
+            kept(result.and_then(|result| finite(name, result)))
         })
         .collect::<Vec<_>>();
     // Each item gave an argument of its own: the call as a whole gave none
     // (IFERROR's choice, typed::record_given)
     super::typed::forget_given(args);
+    if matches!(name, "IFERROR" | "IFNA") {
+        super::typed::record_items(args, given);
+    }
+    ctx.item.set(outer);
     Ok(Value::Array(Grid::new(results, columns)))
 }
 
