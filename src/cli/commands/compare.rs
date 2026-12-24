@@ -418,7 +418,11 @@ pub fn compare(
         .iter()
         // At plan an uncertain input is set, so it is an input
         .filter(|(_, v)| {
-            v.formula.is_none() || plan && v.formula.as_deref().is_some_and(crate::monte_carlo::is_distribution)
+            v.formula.is_none()
+                || plan
+                    && v.formula
+                        .as_deref()
+                        .is_some_and(crate::monte_carlo::is_distribution)
         })
         .map(|(name, _)| name.clone())
         .collect();

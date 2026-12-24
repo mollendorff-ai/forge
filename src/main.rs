@@ -2,6 +2,7 @@
 //! process's own streams and terminal.
 
 use mollendorff_forge::cli::{self, commands::terminal_width, Console};
+use std::io::BufRead;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -10,8 +11,9 @@ fn main() -> ExitCode {
     // `forge functions | head` must end quietly, like other command-line tools.
     // The servers keep Rust's default, so a client that disconnects is an
     // error on that connection, not the end of the process.
+    let server = cli::starts_a_server(&args);
     #[cfg(unix)]
-    if !cli::starts_a_server(&args) {
+    if !server {
         // SAFETY: restoring the default action for SIGPIPE before any output.
         unsafe {
             libc::signal(libc::SIGPIPE, libc::SIG_DFL);
@@ -21,7 +23,12 @@ fn main() -> ExitCode {
     // Not locked for the whole run: `forge mcp` serves on the same streams,
     // and a lock held here would block it. Each write locks, as `println!` does.
     let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
-    let mut input = std::io::BufReader::new(std::io::stdin());
+    // A server reads its stdin itself, which a lock held here would block
+    let mut input: Box<dyn BufRead> = if server {
+        Box::new(std::io::empty())
+    } else {
+        Box::new(std::io::stdin().lock())
+    };
     let mut console = Console::new(&mut out, &mut err, &mut input);
     console.width = terminal_width();
     let colours = |choice| choice == anstream::ColorChoice::Always;
