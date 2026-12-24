@@ -1,5 +1,9 @@
 # Working on Forge
 
+The crew's charter, The Oak, is kept word for word in [docs/The-Oak.md](docs/The-Oak.md); it adds to these rules and does not replace them.
+
+Merges are fully automated from 2026-12-24 at the owner's request: a pull request from any lane's session is queued once its checks are green, with no yes from the owner ([how](docs/SESSIONS.md#pull-requests)).
+
 ## Rules that are not negotiable
 
 No exceptions and no skipping, in every crate (the main crate, `forge-wasm`, `validation/gnumeric`, `validation/r`). Switching a rule off is not fixing the code.
