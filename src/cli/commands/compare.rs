@@ -1078,6 +1078,35 @@ scenarios:
             );
         }
 
+        /// Which scalars are inputs, shown in full where two places would
+        /// round them: one with no formula always, an uncertain one only at
+        /// plan, a result never. 1.23456 is 1.23 to two places
+        #[test]
+        fn an_input_is_shown_in_full_and_an_uncertain_one_only_at_plan() {
+            let model = "_forge_version: \"5.4.0\"\na:\n  rate: 1.23456\n  share: {value: 1.23456, formula: \"=MC.Triangular(1, 1.23456, 2)\"}\n  copy: {formula: \"=rate\"}\nscenarios:\n  base:\n    scalars: {a.share: 1.23456}\n";
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("m.yaml");
+            std::fs::write(&path, model).unwrap();
+            let path = path.to_str().unwrap();
+            let row = |text: &str, name: &str| {
+                text.lines()
+                    .find(|l| l.starts_with(name))
+                    .unwrap_or_default()
+                    .split_whitespace()
+                    .last()
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            let certain = forge(&["compare", path, "-s", "base"]).printed();
+            assert_eq!(row(&certain, "a.rate"), "1.23456", "{certain}");
+            assert_eq!(row(&certain, "a.share"), "1.23", "{certain}");
+            assert_eq!(row(&certain, "a.copy"), "1.23", "{certain}");
+            let at_plan = forge(&["compare", path, "-s", "base", "--plan"]).printed();
+            assert_eq!(row(&at_plan, "a.rate"), "1.23456", "{at_plan}");
+            assert_eq!(row(&at_plan, "a.share"), "1.23456", "{at_plan}");
+            assert_eq!(row(&at_plan, "a.copy"), "1.23", "{at_plan}");
+        }
+
         #[test]
         fn csv_gives_a_date_as_its_text() {
             let (_dir, path) = file();
