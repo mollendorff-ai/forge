@@ -91,11 +91,7 @@ pub fn eval_randarray(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
     } else {
         1.0
     };
-    let whole_number = if args.len() > 4 {
-        evaluate(&args[4], ctx)?.argument_flag()?
-    } else {
-        false
-    };
+    let whole_number = args.len() > 4 && evaluate(&args[4], ctx)?.argument_flag()?;
 
     let (total, columns) = array_size("RANDARRAY", rows, cols)?;
     // Excel: #VALUE! for a minimum above the maximum (or one that is no number)
