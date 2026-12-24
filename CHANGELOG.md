@@ -10,6 +10,212 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.52'></a>
+## [10.0.0-rc.52] - 2026-12-19
+
+This candidate fixes wrong answers: a date typed as text before 1 March 1900 is the day `DATE` gives it, and a row formula takes the ranges it was meant to. `real-options` values a compound and a switch option (ADR-096), and `forge simulate` is faster again. A correction to rc.51's notes: an error in one item of an array does not fail the whole formula, as rc.51's entry on functions of one value said (it gives 3 and 2 for the two examples there, Excel's figures). The Homebrew job of the release now sees the formula's pull request merge, and the roadmaps' finished items move to a log at each release (ADR-098). The two weeks of `docs/STABILITY.md` start again at this candidate.
+
+### Added
+
+- **`forge real-options` values a compound option, an investment in
+  stages, and a switch option, the right to run the project in another
+  mode (ADR-096).** A compound takes `stages:`, each stage's `cost` and the
+  latest year `at` it can start (a 5M pilot by year 1, then 5M for the plant
+  by year 3, is worth 2,654,565.61 under `black_scholes` on a 12M project at
+  30%, by Geske's formula). A switch takes `switch_to:` (the other mode's
+  value, volatility, correlation and yield), `exercise_cost` (the cost to
+  switch) and, to switch back and forth, `switch_back_cost`. `binomial`
+  values both on a tree, a stage starting any time up to its date and a
+  switch made at any step; `black_scholes` values two stages by Geske's
+  formula and a single free switch at the horizon by Margrabe's. Since
+  10.0.0-rc.44 both kinds were refused; the old single-cost forms still
+  are, with a message that says what to write.
+  `examples/plant-options.yaml` values a coal plant built in two stages and
+  its conversion to gas, once or back and forth.
+
+### Changed
+
+- **The R comparison runs the specs of `forge scenarios`, `forge variance` and `forge break-even`, and fails a spec file that loads no test.** Three files held no `tests:` and ran nothing, in silence. The games comparison draws games of 7 to 10 strategies a side against Gambit in the Monday run.
+
+- **`forge simulate` does less work in each draw of a small model** (6%
+  fewer instructions on `examples/monte-carlo.yaml`, 11% on
+  `examples/bagel/bagel_simulate.yaml`), with every figure it prints and
+  writes the same, draw for draw. A row formula's columns are built once
+  until they change, not again for every formula of the table; the column
+  numbers and the names of the formula cells are worked out once for the
+  simulation; and an included file's model is calculated without a copy of
+  it in each draw.
+
+- **`forge simulate` does about a twentieth less work on a small model**
+  (4% fewer instructions on `examples/monte-carlo.yaml`, 4.5% on
+  `examples/bagel/bagel_simulate.yaml`), with every figure it prints and
+  writes the same, draw for draw. An output is ranked once for its drivers,
+  not again for each input; the inputs of a draw are set in one map kept for
+  the whole simulation; and the hash that finds a model's plan, worked out in
+  each draw, is a faster one.
+
+- **`forge simulate` does about a tenth less work on a small model** (9%
+  fewer instructions on `examples/monte-carlo.yaml` and on
+  `examples/bagel/bagel_simulate.yaml`), with every figure it prints and
+  writes the same, draw for draw. A row formula reads its table's columns
+  shared with the table's other formulas, where each formula put every
+  column's name among the model's names and took it out again.
+
+- **`forge simulate` calculates its draws on every core the machine has**,
+  and on 4 cores answers about 3 times sooner (`examples/monte-carlo.yaml`
+  at 100,000 draws in 0.48 s where it took 1.37 s,
+  `examples/bagel/bagel_simulate.yaml` in 2.2 s where it took 6.6 s, a
+  model of 1,000 rows in 11 s where it took 45 s), and `--seek` with it.
+  Every figure it prints and writes is the same, draw for draw: the inputs
+  are all sampled before the first draw is calculated, as before, and each
+  thread calculates a run of neighbouring draws whose outputs are put back
+  in their order. A run of fewer than 128 draws, and Forge Studio in the
+  browser, still use one.
+
+- **`forge calculate`, `forge_calculate` over MCP and REST answer an
+  included file's scalars too**, after the model's own, under their
+  `@namespace` paths (`@costs.labour.loaded_wage = 21.275`).
+
+- **Forge Studio's answer card skips a model's checks.** A model with no
+  decision and no simulation is about its last group of results; a group
+  named `check` or `checks` is no longer taken for it. The mortgage's
+  answer was its three checks, each 0; it is now `paid_off`: 247
+  payments, the last of 42.25, in June 2047.
+
+- **Finished roadmap items have a log.** `scripts/roadmap-archive.py <lane>`
+  moves a lane's `done:` items, word for word, to `.asimov/done/<lane>.yaml`
+  at a release; `scripts/roadmap-ids.sh <lane>` lists the open items in a few
+  lines. The checks that count an item id once, and find a done item behind a
+  risk's row, read the logs too (ADR-098).
+
+- **`docs/SESSIONS.md` is shorter for every session.** Auditing, working as a
+  swarm, and tools and sources moved word for word to `docs/SESSIONS-AUDIT.md`,
+  `docs/SESSIONS-SWARM.md` and `docs/SESSIONS-TOOLS.md`, read by the sessions
+  that need them, as `docs/SESSIONS-CI.md` is.
+
+### Fixed
+
+- **`forge export` keeps date-shaped text handed on by `LET`, `CHOOSE`,
+  `IF` or `INDEX` as text where `N`, `ISNUMBER`, `ISTEXT`, `ISNONTEXT`
+  or `TYPE` reads it.** `=LET(x, "2024-01-15", N(x))` and
+  `=N(CHOOSE(1, "2024-01-15"))` are 0 in Forge, as in Excel, but the
+  workbook held `DATE(2024, 1, 15)` there, which recalculates to 45306;
+  `=N(INDEX({"2024-01-15","x"}, 1))` was written as a value. Each is now
+  written live and gives 0. A call that gives such text in some cases
+  and a date or a number in others (`=N(IF(v > 1, "2024-01-15", d))`)
+  is written as its values.
+- **`XIRR` reads an empty cell among its dates as day 0, as Excel does, and
+  gives `#NUM!` when no rate makes the sum 0.** With flows -100, 30, 40, 50,
+  20 on days 4, (empty), 9, 2, 7 it gave 25753403127471000, the root of the
+  four flows left once the empty date's pair was dropped; with the empty
+  cell as day 0 the sum is above 39 at every rate, and the answer is
+  `#NUM!`, as in Excel, LibreOffice and Gnumeric. `XNPV` reads the empty
+  date the same way. Flows that find no rate, and flows of one sign, now
+  say `#NUM!` in the message, as Excel names them.
+- **`XNPV` gives `#NUM!` for TRUE or FALSE typed among its values or
+  dates**, as the maintainer's Excel does and as it already did for text:
+  `XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})` was -60.72.
+- **`DDB` gives `#NUM!` for a factor of 0 or below (FALSE and an empty cell
+  among them) and for a negative cost or salvage**, as Excel's page says
+  and Excel gives: `DDB(10000,1000,5,2,0)` was 0 and `DDB(10000,-1000,5,2,1.5)`
+  2100. `VDB` still takes a factor of 0, as Excel does (3600).
+- **`MODE` and `MODE.SNGL` leave out TRUE and FALSE typed as an argument**,
+  as Excel does: `MODE(TRUE,TRUE,2)` was 1 and is `#N/A`.
+
+- **XMATCH and XLOOKUP's next smaller and next larger take every item in Excel's order of types.** `XMATCH(10, {1,"z",TRUE}, 1)` is 2 (the next larger is the text "z") and `XMATCH(FALSE, {1,"a",TRUE}, -1)` is 2; both were #N/A, as only items of the lookup value's kind were looked at.
+- **XLOOKUP of a row against a column's values is #VALUE!, as in Excel.** `XLOOKUP(4, {1,2,4,7,9}, {4;1;9;2;7})` paired the third item of a row with the third of a column and gave 9.
+- **ROWS and COLUMNS of `OFFSET` of a LET name bound to a row give its shape.** `LET(x, {1,2,3}, ROWS(OFFSET(x, 0, 0)))` is 1 and its COLUMNS 3; they were 3 and 1.
+
+- **Text handed on stays text to `N`, `ISNUMBER`, `ISTEXT` and `TYPE`, a
+  date's shape or not: `LET(x, "2024-01-15", N(x))` and
+  `N(INDEX({"2024-01-15","x"}, 1))` are 0, as in Excel.** They gave 45306,
+  the day number. Text typed in the formula, or made by `&` or a text
+  function, is now text also when a `LET` name, `IF`, `CHOOSE`, `IFS`,
+  `SWITCH`, `INDEX`, `VLOOKUP`, `HLOOKUP`, `XLOOKUP`, `SORT`, `UNIQUE`,
+  `FILTER` or a `LAMBDA` parameter hands it on. A date from `DATE`, `EDATE`
+  or the model keeps its day number.
+
+- **A serial below 0 is no date, a fraction of a day included: `YEAR(-0.5)`,
+  `MONTH(-0.5)`, `DAY(-0.5)` and `EDATE(-0.5, 0)` are `#NUM!`, as `YEAR(-1)`
+  is.** The fraction was cut before the sign was read, so -0.5 was taken for
+  day 0 and gave 1899, 12, 31 and 0. Excel has no day before day 0,
+  1900-01-00 (its DATE page), and a date shown from a negative serial is now
+  its number. The refusal now names Excel's code, `#NUM!`.
+- **Nothing is after 9999-12-31: `YEAR(2958466)` and `EDATE(2958465, 1)` are
+  `#NUM!`.** They gave 10000 and the text +10000-01-31; Excel's last date is
+  9999-12-31, serial 2,958,465.
+
+- **Text that reads as a number is left out of `SUM`, `COUNT`, `AVERAGE`
+  and the other aggregates, as Excel leaves out any text in a range or an
+  array.** On a column `x, "3", y` `SUM` was 3 and is 0, `COUNT` 1 and 0,
+  `AVERAGE` 3 and #DIV/0!, `MAX` 3 and 0, `COUNTIF(t, ">2")` 1 and 0;
+  `SUM({1,"3",2})` was 6 and is 3, and `SUM(UNIQUE({2;"2";2;3}))` 7 and 5.
+  The conditional functions' sum ranges and comparisons leave it out too.
+  A date written as text is still its day number, and text typed as an
+  argument (`SUM("3", 1)`) or met by an operator (`"3" + 1`) is still read
+  as its number. A column a workbook gives as `n/a, 100, 200` keeps its
+  numbers as numbers since `forge import` writes it as a column of more
+  than one kind (ADR-095), so its sum stays 300.
+- **`forge export` writes an aggregate over a column of text with digits
+  and no date as a live formula** (`SUM`, `COUNT`, `AVERAGE`, `MAX`, `MIN`
+  and the like, and `COUNTIF` with a comparison to a number), now that
+  Forge and Excel both leave that text out; it was written as Forge's value.
+- **Arithmetic reads text as `VALUE` does: `"50%"+1` is 1.5, `"$5"+1` 6
+  and `"1,000"+1` 1001, as in Excel.** They were refused. A tab or a
+  no-break space around the number is still no number.
+
+- **Text that is no number, given where a function takes a number or a
+  flag, is #VALUE!, as in Excel.** `ROUND(2.345,"x")` was 2,
+  `PMT("x",12,1000)` read a rate of 0, `PMT(0.05,12,1000,100,"TRUE")` a type
+  of 0, `LEFT("apple","x")` "a", `HLOOKUP(4,{1,2,4,7,9},1,"x")` 4,
+  `YEARFRAC(...,"")` a basis of 0 and `TEXTJOIN(",","x",...)` ignored its
+  flag; each is #VALUE! now, as is `""`. Numeric text is still its number
+  (`ROUND(2.345,"1")` 2.3). `VDB(10000,1000,5,1,3,2,"x")` read
+  its no_switch as FALSE (3840) and is #VALUE! too, and so is `RANDARRAY`'s whole_number of text.
+
+- **`forge bootstrap` takes `percentile_value: 0` and `100`, and says when it is missing or not used.** `statistic: percentile` with `percentile_value: 0` or `100` was refused as outside 0 to 100, though they are the minimum and the maximum (1 and 9 on 1, 2, 4, 9, as `PERCENTILE.INC` and R's `quantile(type = 7)`); `statistic: percentile` with no `percentile_value` gave the median in silence, and `percentile_value` with another statistic did nothing. Both are now refused with a message.
+
+- **A row formula reads a whole column wherever Excel reads a range: `=RANK(n, n)` ranks the column, and `=NPV(0.1, flows)` discounts it.** In a table's column, `RANK(n, n)` gave 1 in every row, `n / PRODUCT(n)` gave 1, `LARGE(n, 1)` gave each row's own value, and `NPV(0.1, n)` discounted each row on its own, all with no message. The same functions over another table's column (`NPV(0.1, d.n)`, `IRR(d.c)`, `CONCAT(d.t)`, `TEXTJOIN("-", TRUE, d.t)` and `COUNTA`, `PRODUCT`, `LARGE`, `SMALL`, `RANK`, `AND`, `OR`, `XOR`) were refused with a row-count mismatch. A lone argument of `COUNTA`, `PRODUCT`, `AND`, `OR`, `XOR` and `CONCAT`, `NPV`'s values, `TEXTJOIN`'s text, the array of `LARGE`, `SMALL`, `IRR` and `MIRR`, `RANK`'s ref and `XNPV`'s and `XIRR`'s values and dates are now the whole column (ADR-058's addendum of 2026-12-17). With several arguments each is still the row's value: `=PRODUCT(price, units)` and `=AND(a > 0, b > 0)` work row by row, as before. In `AND`, `OR`, `XOR` and `CONCAT` only a bare name is the column: `=AND(n > 1)` still tests each row. `forge export` writes such an argument as the column's range, and writes `IRR` in a row formula as Excel's `IRR` over it, where it wrote the values. Found by the audit lane.
+
+- **`forge simulate` no longer prints an input's value as 0 when its runs
+  cannot tell it from 0.** An input whose estimate was under three standard
+  errors was printed as 0, which reads as "not worth finding out": on a
+  rescue plan at 5,000 runs an input worth about 262 was printed as 0. It
+  now prints the most it may be worth, "under about 512, which 5,000 runs
+  cannot tell from 0" (its estimate plus three standard errors), and the
+  JSON, the MCP tool and Studio give the same as `under`. An input the
+  objective does not read, or one that never changes the choice, is still
+  worth 0 (ADR-083's addendum of 2026-12-17).
+
+- **The drivers' ranks end when a sample is NaN or infinite.** Ranking a
+  sample that held a NaN or an infinity never ended, so a program that
+  embeds Forge's Monte Carlo engine, and gives it an output with such a
+  value, hung. The ranks are now R's `rank()`: an infinity ranks as the
+  number it is, and a NaN after every number. `forge simulate` itself
+  never reached it: Forge refuses a formula or a distribution whose result
+  would overflow.
+
+- **Forge Studio shows the results of an included file.** On the bagel
+  shop, the Model tab's `costs.yaml` line showed the loaded wage as "—";
+  it now shows 21.28 (18.50 × 1.15). A scenario that sets an included
+  input (the bagel's `flour_shock`) now shows its figure on that input's
+  card, 1.70 and not the file's 1.15.
+
+- **Date text before 1900-03-01 is the day `DATE` gives it.** A date
+  written as text before 1900-03-01 was read a day late:
+  `="1900-01-01" + 0` and `=VALUE("1900-01-01")` gave 2, and
+  `="1900-02-28" + 0` gave 60, where `DATE(1900, 1, 1)` is 1 and
+  `DATE(1900, 2, 28)` is 59, as Excel's `DATE` page counts. Text now
+  reads through the same rule as `DATE`; from 1900-03-01 on nothing
+  changes.
+
+- **The release's homebrew job sees the formula's pull request merge.** Its
+  wait step asked `gh pr view` for a field `gh` does not have
+  (`isInMergeQueue`), so it read the state as unknown for 140 minutes and
+  skipped the install check after rc.51. It now reads the pull request with
+  `gh api`, and a check fails on any `--json` field of `gh pr view` that
+  `gh` does not list.
+
 <a id='changelog-10.0.0-rc.51'></a>
 ## [10.0.0-rc.51] - 2026-12-16
 

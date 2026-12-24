@@ -148,6 +148,9 @@ pub(super) fn each_item(
             kept(with_given(args, item.collect(), ctx, &call).and_then(|result| finite(name, result)))
         })
         .collect::<Vec<_>>();
+    // Each item gave an argument of its own: the call as a whole gave none
+    // (IFERROR's choice, typed::record_given)
+    super::typed::forget_given(args);
     Ok(Value::Array(Grid::new(results, columns)))
 }
 

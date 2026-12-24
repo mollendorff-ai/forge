@@ -194,6 +194,9 @@ mod tests {
             let roadmap = yaml(&format!(".asimov/roadmap/{lane}.yaml"));
             known.extend(item_ids(&roadmap));
             done.extend(done_ids(&roadmap));
+            let log = crate::roadmap_log::log_of(crate::root(), &lane);
+            known.extend(item_ids(&log));
+            done.extend(done_ids(&log));
         }
         let rows = open_rows(&read("docs/architecture/16-RISKS.md"));
         assert!(

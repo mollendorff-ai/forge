@@ -26,6 +26,7 @@ mod forms;
 mod kinds;
 mod print;
 mod rewrite;
+mod typed;
 
 use kinds::{Kind, Read};
 
