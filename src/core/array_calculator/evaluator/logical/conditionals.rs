@@ -5,7 +5,8 @@
 use crate::core::array_calculator::evaluator::error_item::{holding, kept, met, AGGREGATE};
 use crate::core::array_calculator::evaluator::typed;
 use crate::core::array_calculator::evaluator::{
-    evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Grid,
+    Value,
 };
 
 /// Text as Excel reads it as a condition: TRUE or FALSE (in any case) is
@@ -78,17 +79,23 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
 /// (text that is no logical value is #VALUE!) or of the branch it chooses,
 /// is kept in its item (ADR-093). A branch that is an error as a whole is
 /// evaluated again for each element that chooses it, at that element's row.
-fn eval_if_array(conditions: &[Value], args: &[Expr], ctx: &EvalContext) -> Value {
+fn eval_if_array(conditions: &Grid, args: &[Expr], ctx: &EvalContext) -> Value {
     let rows = conditions.len();
     let when_true = holding(&args[1], ctx);
     let when_false = args.get(2).map(|arg| (arg, holding(arg, ctx)));
     let mut by_row = None;
+    // The argument each item is given, so that N reads the item by it
+    let mut given = Vec::with_capacity(rows);
     let items = conditions
         .iter()
         .enumerate()
         .map(|(row, item)| {
             let mut chosen = |arg, whole| chosen_element(arg, whole, row, rows, ctx, &mut by_row);
-            kept(condition("IF", item).and_then(|holds| {
+            let holds = condition("IF", item);
+            // With no else the argument at 2 is none; an item whose condition
+            // is in error is never read
+            given.push(if matches!(holds, Ok(true)) { 1 } else { 2 });
+            kept(holds.and_then(|holds| {
                 if holds {
                     chosen(&args[1], &when_true)
                 } else if let Some((arg, whole)) = &when_false {
@@ -99,6 +106,7 @@ fn eval_if_array(conditions: &[Value], args: &[Expr], ctx: &EvalContext) -> Valu
             }))
         })
         .collect::<Vec<_>>();
+    typed::record_items(args, conditions.columns(), given);
     Value::Array(items.into())
 }
 

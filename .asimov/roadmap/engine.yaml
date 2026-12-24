@@ -564,6 +564,23 @@ backlog:
     how: "Each keeps every figure byte for byte (ADR-097), so no outside figure moves: (1) the cells that no uncertain input or varied input reaches are calculated once and shared by every draw or point; (2) a variable is read by its slot, not by its name in a hash map, with fewer copies of values (the lookups and much of the allocation), the ground of E-MONTE-CARLO-SPEED's vector step; (3) a changed input recalculates only the cells it reaches, for sensitivity, tornado, goal-seek, break-even and elasticity; (4) the points of a sensitivity grid, a tornado, elasticity and scenarios on several threads, as src/monte_carlo/parallel.rs shares the draws (goal-seek's search stays one step after another). Measure each with callgrind before and after"
     acceptance: "Each part's speed-up measured on bagel_simulate.yaml, the 1,000-row model and a 10,000-row sensitivity grid; every output byte for byte against main's release binary, as step 5 of E-MONTE-CARLO-SPEED compared"
     model: "Opus 5.5, high: the engine's core, every figure kept"
+  - id: E-LAMBDA-BODY-READ-UNEVALUATED
+    title: "N of a LAMBDA whose body hands on a parameter bound to date text reads the text as text"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-24 by the code review of E-LET-CALCULATION-READ-UNEVALUATED: N(LET(a, DATE(2024,1,1), LAMBDA(x, IF(TRUE, x, a))(\"2024-01-15\"))) is 45306, where Excel gives 0: the LAMBDA gives its body, IF hands on the text passed to x, and N of text is 0 (Excel's LAMBDA, IF and N pages). called_text (info/text.rs) reads the body without its calls' recorded choices, so IF is text only when both its results are"
+    how: "Read a LAMBDA's body that was evaluated once by this call with the choices it recorded; a body evaluated many times (MAP, BYROW) keeps the reading without them"
+    acceptance: "Tests written first and seen to fail: the case above 0, and N(LAMBDA(x, IF(FALSE, x, DATE(2024,1,1)))(\"2024-01-15\")) 45292 (2024-01-01's day number by hand, 45306 less 14)"
+    model: "Sonnet 5.5, medium: one reading of a LAMBDA"
+
+  - id: E-TYPED-TEXT-ITEMS-THROUGH-A-NAME
+    title: "N reads date text item by item through a LET name too"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-24 by the code review of E-TYPED-TEXT-ITEM-BY-ITEM, the same on main: SUM(N(LET(x, IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), x))) is 90598 where Excel gives 45292 (Excel's IF, LET and N pages): a name is text or not as a whole"
+    how: "Carry a name's typed items with its binding"
+    acceptance: "A test written first and seen to fail: the case above 45292 (2024-01-01's day number by hand)"
+    model: "Sonnet 5.5, medium: a name's items"
+
+done:
   - id: E-TYPED-TEXT-ITEM-BY-ITEM
     title: "N and the IS functions read date-shaped text handed on item by item, by IF of an array of conditions or IFERROR of an array, as text"
     kind: "A wrong answer given in silence"
@@ -571,7 +588,7 @@ backlog:
     how: "Carry, with an array that IF or IFERROR gives item by item, which items are typed text (or have N and the IS functions take the choice of each item), so each item of N's array is read by its own branch"
     acceptance: "Tests written first and seen to fail: the two cases above 0 (Excel's IF, IFERROR, MID and N pages), and their second items 45292 (2024-01-01, DATE's day number by hand: 45306 less 14) and 45292"
     model: "Sonnet 5.5, medium: a choice kept for each item"
-
+    built: "2026-12-24: IF over an array of conditions, and IFERROR and IFNA worked item by item, record which argument each item was given (typed.rs, record_items; conditionals.rs, each_item.rs), and N, ISNUMBER, ISTEXT and ISNONTEXT read each item by it (info/text.rs, text_in). An array handed on by INDEX, SORT and the like, or bound to a LET name and read from the name, is read as a whole, as before. An array repeated along another's rows or columns is paired by row and column (typed_text_is_read_through_a_broadcast_array, the review's cases, seen failing first with 181196). Held by typed_text_is_read_item_by_item (the item's four cases, seen failing first with 45306) and 22 blind cases by a fresh agent on Haiku (blind_cases_of_typed_text_item_by_item, all passing)"
   - id: E-LET-CALCULATION-READ-UNEVALUATED
     title: "N of a LET whose calculation is IF, CHOOSE, IFERROR or IFNA handing on a name bound to date text reads the text as text"
     kind: "A wrong answer given in silence"
@@ -579,8 +596,7 @@ backlog:
     how: "Read a LET's calculation, evaluated in this pass, with the choices its calls recorded (as text_in reads an argument just evaluated), keeping the reading without them for a LAMBDA's body; in the exporter, refuse or keep as now where the choice is not known without evaluating"
     acceptance: "Tests written first and seen to fail: the three cases above 0 (Excel's LET, IF, CHOOSE, IFERROR and N pages); N(LET(x, \"2024-01-15\", IF(FALSE, x, DATE(2024,1,1)))) 45292 (2024-01-01's day number by hand, 45306 less 14)"
     model: "Sonnet 5.5, medium: one reading of a LET"
-
-done:
+    built: "2026-12-24: let_text (info/text.rs) reads a LET that was evaluated with the choices its values' and calculation's calls recorded, and without them only inside a LAMBDA's body. Its blind cases (36 by a fresh agent on Haiku: a_let_calculation_hands_on_typed_text and blind_cases_of_a_let_calculation) found that LET raised an error as it bound a name to it, so N(LET(x, NA(), IFNA(x, \"2024-01-15\"))) was refused where Excel gives 0: a name now holds the error (advanced.rs, error_item::holding, which keeps an array's item errors), held by a_let_name_holds_an_error and 23 blind cases by a fresh agent on Haiku (blind_cases_of_a_let_name_holding_an_error, all passing). The exporter's copy is unchanged: a LET that may give date text or a number is refused there, so its values are written. Three cases in validation/gnumeric/tests/functions/information_of_an_array.yaml, judged by LibreOffice 26.2"
   - id: E-IFERROR-HANDS-ON-TYPED-TEXT
     title: "N, ISNUMBER, ISTEXT, ISNONTEXT and TYPE read date-shaped text handed on by IFERROR or IFNA as text"
     kind: "A wrong answer given in silence"

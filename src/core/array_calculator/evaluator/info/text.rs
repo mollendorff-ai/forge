@@ -43,7 +43,8 @@ pub(in crate::core::array_calculator::evaluator) fn typed_text(
     ctx: &EvalContext,
 ) -> bool {
     let text_name = |name: &str| ctx.typed_names.is_text(name);
-    text_in(arg, &text_name, true) || fallback_not_given(arg, value, &text_name, ctx)
+    text_in(arg, &text_name, true, ctx.item.get())
+        || fallback_not_given(arg, value, &text_name, ctx)
 }
 
 /// Whether `arg` is an `XLOOKUP` whose return array is text but whose
@@ -64,7 +65,7 @@ fn fallback_not_given(
         return false;
     }
     let (array, fallback) = (args.get(2), args.get(3));
-    array.is_some_and(|array| text_in(array, text_name, true))
+    array.is_some_and(|array| text_in(array, text_name, true, None))
         && fallback
             .is_some_and(|fallback| evaluate(fallback, ctx).is_ok_and(|given| given != *value))
 }
@@ -73,11 +74,20 @@ fn fallback_not_given(
 ///
 /// `evaluated` is true when `arg` was just evaluated, so each `IF`, `CHOOSE`,
 /// `IFS`, `SWITCH`, `IFERROR` and `IFNA` in it recorded the argument it gave
-/// ([`typed::record_given`]); false inside a `LET` or a `LAMBDA` read
+/// ([`typed::record_given`]); false inside a `LAMBDA`'s body read
 /// without evaluating it, where such a call gives text only when every
 /// result it may give is text.
-fn text_in(arg: &Expr, text_name: &dyn Fn(&str) -> bool, evaluated: bool) -> bool {
-    let text = |arg: Option<&Expr>| arg.is_some_and(|arg| text_in(arg, text_name, evaluated));
+///
+/// `item` is the row and column of the item being read of an array: an `IF`,
+/// `IFERROR` or `IFNA` worked item by item gave each its own argument.
+fn text_in(
+    arg: &Expr,
+    text_name: &dyn Fn(&str) -> bool,
+    evaluated: bool,
+    item: Option<(usize, usize)>,
+) -> bool {
+    // An array handed on by INDEX, SORT and the like may reorder its items
+    let text = |arg: Option<&Expr>| arg.is_some_and(|arg| text_in(arg, text_name, evaluated, None));
     match arg {
         Expr::Text(_) | Expr::Array { .. } => true,
         Expr::BinaryOp { op, .. } => op == "&",
@@ -92,15 +102,21 @@ fn text_in(arg: &Expr, text_name: &dyn Fn(&str) -> bool, evaluated: bool) -> boo
                 // a fallback that is no text is read by fallback_not_given
                 "XLOOKUP" => text(args.get(2)) && args.get(3).is_none_or(|arg| text(Some(arg))),
                 "IF" | "CHOOSE" | "IFS" | "SWITCH" | "IFERROR" | "IFNA" => {
+                    let by_item = item.filter(|_| evaluated);
+                    if let Some(given) = by_item.and_then(|item| typed::item_given(args, item)) {
+                        return args
+                            .get(given)
+                            .is_some_and(|arg| text_in(arg, text_name, true, item));
+                    }
                     typed::results(&name, args)
                         .iter()
-                        .all(|arg| text_in(arg, text_name, false))
+                        .all(|arg| text_in(arg, text_name, false, None))
                         || evaluated
                             && typed::chosen(args).is_some_and(|given| {
-                                given.iter().all(|arg| text_in(arg, text_name, true))
+                                given.iter().all(|arg| text_in(arg, text_name, true, item))
                             })
                 },
-                "LET" => let_text(args, text_name),
+                "LET" => let_text(args, text_name, evaluated, item),
                 _ => false,
             }
         },
@@ -120,13 +136,13 @@ fn called_text(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> 
                     .zip(args)
                     .filter_map(|(param, arg)| match param {
                         Expr::Reference(Reference::Scalar(name)) => {
-                            Some((name.as_str(), text_in(arg, outer, false)))
+                            Some((name.as_str(), text_in(arg, outer, false, None)))
                         },
                         // refused when the LAMBDA is evaluated
                         _ => None,
                     })
                     .collect();
-                text_in(body, &|name| bound_text(&bound, outer, name), false)
+                text_in(body, &|name| bound_text(&bound, outer, name), false, None)
             })
         },
         // the result of what is no LAMBDA written in place
@@ -136,18 +152,35 @@ fn called_text(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> 
 
 /// Whether `LET(name1, value1, ..., calculation)` gives text: its
 /// calculation does, with each name text when its value was, each value
-/// read with the names bound before it.
-fn let_text(args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+/// read with the names bound before it. A `LET` that was evaluated
+/// (`evaluated`) evaluated each value and its calculation, so the choices
+/// their calls recorded are read.
+fn let_text(
+    args: &[Expr],
+    outer: &dyn Fn(&str) -> bool,
+    evaluated: bool,
+    item: Option<(usize, usize)>,
+) -> bool {
     args.split_last().is_some_and(|(calculation, pairs)| {
         let mut bound: Vec<(&str, bool)> = Vec::new();
         for [bound_name, value] in pairs.as_chunks::<2>().0 {
-            let text = text_in(value, &|name| bound_text(&bound, outer, name), false);
+            let text = text_in(
+                value,
+                &|name| bound_text(&bound, outer, name),
+                evaluated,
+                None,
+            );
             // A name that is no identifier is refused when LET is evaluated
             if let Expr::Reference(Reference::Scalar(name)) = bound_name {
                 bound.push((name, text));
             }
         }
-        text_in(calculation, &|name| bound_text(&bound, outer, name), false)
+        text_in(
+            calculation,
+            &|name| bound_text(&bound, outer, name),
+            evaluated,
+            item,
+        )
     })
 }
 
@@ -286,6 +319,124 @@ mod tests {
             "INDEX(N(IFERROR(MID(\"2024-01-15x\", 1, {-1, 10}), DATE(2024,1,1))), 1)",
             45292.0,
         );
+    }
+
+    /// E-LET-CALCULATION-READ-UNEVALUATED: LET gives its calculation
+    /// (Excel's LET page), which IF, CHOOSE, IFERROR and IFNA hand on (their
+    /// pages), so the text bound to a name is 0 to N (Excel's N page). Forge
+    /// gave 45306, the day number. A date given keeps its day number, 45292
+    /// for 2024-01-01 by hand (45306, 2024-01-15, less 14)
+    #[test]
+    fn a_let_calculation_hands_on_typed_text() {
+        for formula in [
+            "N(LET(x, \"2024-01-15\", IFERROR(x, 0)))",
+            "N(LET(x, \"2024-01-15\", IFNA(x, 0)))",
+            "N(LET(x, \"2024-01-15\", IF(TRUE, x, 0)))",
+            "N(LET(x, \"2024-01-15\", CHOOSE(1, x, 0)))",
+            "N(LET(x, \"2024-01-15\", IFS(FALSE, 0, TRUE, x)))",
+            "N(LET(x, \"2024-01-15\", SWITCH(1, 1, x, 0)))",
+            // the same call as a name's value, which LET evaluated too
+            "N(LET(x, IF(TRUE, \"2024-01-15\", 0), x))",
+            "N(LET(x, \"2024-01-15\", y, IF(TRUE, x, 0), y))",
+        ] {
+            h::is_exactly(formula, 0.0);
+        }
+        h::is_exactly(
+            "N(LET(x, \"2024-01-15\", IF(FALSE, x, DATE(2024,1,1))))",
+            45292.0,
+        );
+        assert!(h::truth("ISTEXT(LET(x, \"2024-01-15\", IF(TRUE, x, 0)))"));
+    }
+
+    /// E-TYPED-TEXT-ITEM-BY-ITEM: IF gives each item of an array of
+    /// conditions its own result, and IFERROR its value where it is no error
+    /// (Excel's IF and IFERROR pages), so the text one item is handed is 0 to
+    /// N (Excel's N page) and the date another is handed keeps its day
+    /// number, 45292 for 2024-01-01 by hand (45306 less 14). Forge gave 45306
+    /// for each text item. MID("2024-01-15x", 1, 10) is the text 2024-01-15,
+    /// and a length of -1 is #VALUE! (Excel's MID page)
+    #[test]
+    fn typed_text_is_read_item_by_item() {
+        for (formula, expected) in [
+            (
+                "INDEX(N(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1))), 1)",
+                0.0,
+            ),
+            (
+                "INDEX(N(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1))), 2)",
+                45292.0,
+            ),
+            (
+                "INDEX(N(IFERROR(MID(\"2024-01-15x\", 1, {10,-1}), DATE(2024,1,1))), 1)",
+                0.0,
+            ),
+            (
+                "INDEX(N(IFERROR(MID(\"2024-01-15x\", 1, {10,-1}), DATE(2024,1,1))), 2)",
+                45292.0,
+            ),
+            (
+                "INDEX(N(IFNA(IF({TRUE,FALSE}, NA(), \"2024-01-15\"), DATE(2024,1,1))), 2)",
+                0.0,
+            ),
+            // nested, and through a LET
+            (
+                "SUM(N(IF({TRUE,FALSE}, IF({TRUE,FALSE}, \"2024-01-15\", 1), DATE(2024,1,1))))",
+                45292.0,
+            ),
+            (
+                "SUM(N(LET(x, \"2024-01-15\", IF({TRUE,FALSE}, x, DATE(2024,1,1)))))",
+                45292.0,
+            ),
+            (
+                "SUM(N(IFERROR(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), 0)))",
+                45292.0,
+            ),
+            // no else: FALSE, 0 to N
+            ("SUM(N(IF({TRUE,FALSE}, \"2024-01-15\")))", 0.0),
+            (
+                "SUM(--ISTEXT(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1))))",
+                1.0,
+            ),
+            (
+                "SUM(--ISNUMBER(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1))))",
+                1.0,
+            ),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+    }
+
+    /// The items of an array IF gave, repeated along another array's rows or
+    /// columns by IFERROR, are each read as they were handed (Excel's IF,
+    /// IFERROR and N pages; the review's cases). Of a 2 by 2 result, two
+    /// texts are 0 and two dates 45292 each: 90584. Forge gave 181196
+    #[test]
+    fn typed_text_is_read_through_a_broadcast_array() {
+        for formula in [
+            "SUM(N(IFERROR(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), {0;0})))",
+            "SUM(N(IFERROR(IF({TRUE;FALSE}, \"2024-01-15\", DATE(2024,1,1)), {0,0})))",
+            "SUM(N(IFERROR(MID(\"x\", {1;1}, -1), IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)))))",
+        ] {
+            h::is_exactly(formula, 90584.0);
+        }
+        // by row and column: the first row is the text, the second the date
+        let grid = "N(IFERROR(IF({TRUE;FALSE}, \"2024-01-15\", DATE(2024,1,1)), {0,0}))";
+        for (at, expected) in [
+            ("1, 1", 0.0),
+            ("1, 2", 0.0),
+            ("2, 1", 45292.0),
+            ("2, 2", 45292.0),
+        ] {
+            h::is_exactly(&format!("INDEX({grid}, {at})"), expected);
+        }
+        // conditions of two rows and two columns: {TRUE,TRUE} over
+        // {FALSE,FALSE}, the text in the first row, the date in the second
+        let square = "N(IF(SEQUENCE(2, 2) < 3, \"2024-01-15\", DATE(2024,1,1)))";
+        for (at, expected) in [("1, 2", 0.0), ("2, 1", 45292.0), ("2, 2", 45292.0)] {
+            h::is_exactly(&format!("INDEX({square}, {at})"), expected);
+        }
+        // one condition gives no item by item choice: the text is text
+        h::is_exactly("SUM(N(IF(TRUE, {\"2024-01-15\",\"x\"}, 0)))", 0.0);
     }
 
     /// Blind cases of E-IFERROR-HANDS-ON-TYPED-TEXT, written as they were by
@@ -458,7 +609,91 @@ mod tests {
 
     #[test]
     fn blind_cases_of_iferror_and_ifna() {
-        for (formula, expected, source) in BLIND_IFERROR_AND_IFNA {
+        answers_as_blind(BLIND_IFERROR_AND_IFNA);
+    }
+
+    /// Blind cases of E-LET-CALCULATION-READ-UNEVALUATED, written as they
+    /// were by a fresh agent on Haiku from the item and Excel's LET, IF,
+    /// IFS, CHOOSE, SWITCH, IFERROR, IFNA, N, ISTEXT, ISNUMBER, ISNONTEXT
+    /// and DATE pages (2026-12-24): the formula, Excel's answer and the
+    /// agent's source
+    const BLIND_LET_CALCULATION: &[(&str, &str, &str)] = &[
+        ("N(LET(x,\"\",IFERROR(x,0)))", "0", "empty text passes through IFERROR and N of text is 0"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(x,0)))", "0", "the item's own example: LET gives its calculation, IFERROR passes the text on, N of text is 0"),
+        ("ISTEXT(LET(x,\"2024-01-15\",IFERROR(x,1)))", "TRUE", "date-shaped text passes through IFERROR unchanged and stays text"),
+        ("ISNUMBER(LET(x,\"2024-01-15\",IFERROR(x,1)))", "FALSE", "the text is not a number"),
+        ("ISNONTEXT(LET(x,\"2024-01-15\",IFERROR(x,1)))", "FALSE", "ISNONTEXT is the negation of ISTEXT"),
+        ("N(LET(x,DATE(2024,1,1),IFERROR(x,0)))", "45292", "a real date from DATE keeps its serial number"),
+        ("ISTEXT(LET(x,DATE(2024,1,1),IF(TRUE,x,0)))", "FALSE", "a date from DATE is not text"),
+        ("N(LET(x,\"2024-01-15\",IF(TRUE,x,0)))", "0", "IF's TRUE branch hands on the text"),
+        ("N(LET(x,\"2024-01-15\",IF(FALSE,0,x)))", "0", "IF's FALSE branch hands on the text"),
+        ("N(LET(x,\"2024-01-15\",IF(FALSE,x)))", "0", "IF with no else gives FALSE on a FALSE condition, and N(FALSE) is 0"),
+        ("N(LET(x,\"2024-01-15\",CHOOSE(1,x,0)))", "0", "CHOOSE hands on the text from its first choice"),
+        ("N(LET(x,\"2024-01-15\",CHOOSE(2,0,x)))", "0", "CHOOSE hands on the text from its second choice"),
+        ("N(LET(x,\"2024-01-15\",IFS(TRUE,x)))", "0", "IFS gives the text from its first true condition"),
+        ("N(LET(x,\"2024-01-15\",SWITCH(1,1,x,0)))", "0", "SWITCH gives the text from its matching result"),
+        ("N(LET(x,\"2024-01-15\",IFNA(x,0)))", "0", "IFNA passes a non-error value on"),
+        ("N(LET(x,\"2024-01-15\",IFNA(1/0,x)))", "#DIV/0!", "IFNA catches only #N/A, so #DIV/0! passes through and N of an error is that error"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(NA(),x)))", "0", "IFERROR catches #N/A and gives the text, which N reads as 0"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(1/0,x)))", "0", "IFERROR catches #DIV/0! and gives the text, which N reads as 0"),
+        ("N(LET(x,NA(),IFNA(x,\"2024-01-15\")))", "0", "IFNA catches #N/A and gives the text, which N reads as 0"),
+        ("N(LET(x,1/0,IF(TRUE,x,\"2024-01-15\")))", "#DIV/0!", "an error bound to a name passes through IF unchanged"),
+        ("N(LET(x,DATE(2024,1,1),LET(x,\"2024-01-15\",IFERROR(x,0))))", "0", "the inner LET rebinds x to text, so the outer date is shadowed"),
+        ("N(LET(x,\"2024-01-15\",LET(x,DATE(2024,1,1),IFERROR(x,0))))", "45292", "the inner LET shadows x with a date, so the outer text is ignored"),
+        ("N(LET(a,\"2024-01-15\",b,DATE(2024,1,1),IF(FALSE,a,b)))", "45292", "several names: IF picks the date name b"),
+        ("N(LET(a,\"2024-01-15\",b,DATE(2024,1,1),IFERROR(IF(TRUE,a,b),0)))", "0", "several names: IF picks the text name a"),
+        ("N(LET(y,\"2024-01-15\",z,y,IFERROR(z,0)))", "0", "a chained name keeps the text through its binding"),
+        ("N(LET(x,IF(TRUE,\"2024-01-15\"),IFERROR(x,0)))", "0", "a name bound to an IF call that gives text"),
+        ("N(LET(x,IF(TRUE,DATE(2024,1,15)),IFERROR(x,0)))", "45306", "a name bound to an IF call that gives a date: 45292 + 14 = 45306"),
+        ("N(LET(x,IF(FALSE,\"2024-01-15\"),IFERROR(x,0)))", "0", "IF with no else on FALSE gives FALSE, and N(FALSE) is 0"),
+        ("ISTEXT(LET(x,IF(FALSE,\"2024-01-15\"),IFERROR(x,0)))", "FALSE", "the value is boolean FALSE, not text"),
+        ("N(LET(x,TRUE,IFERROR(x,0)))", "1", "a boolean through IFERROR; N(TRUE) is 1"),
+        ("N(LET(x,\"2024-01-15\",IFERROR(x+0,0)))", "45306", "contrast: arithmetic coerces ISO yyyy-mm-dd text to a serial, so x+0 is 45306, not text (source: Excel's text-to-number coercion)"),
+    ];
+
+    #[test]
+    fn blind_cases_of_a_let_calculation() {
+        answers_as_blind(BLIND_LET_CALCULATION);
+    }
+
+    /// Blind cases of E-TYPED-TEXT-ITEM-BY-ITEM, written as they were by a
+    /// fresh agent on Haiku from the item and Excel's IF, IFERROR, IFNA, N,
+    /// ISTEXT, ISNUMBER, ISNONTEXT, MID, DATE, SUM and INDEX pages
+    /// (2026-12-24): the formula, Excel's answer and the agent's source
+    const BLIND_ITEM_BY_ITEM: &[(&str, &str, &str)] = &[
+        ("SUM(N(IF({TRUE,TRUE},\"2024-01-15\")))", "0", "both items text, N(text)=0 (Excel N doc), sum 0"),
+        ("SUM(--ISTEXT(IF({TRUE,TRUE},\"2024-01-15\")))", "2", "both items are text, ISTEXT TRUE on each, hand count 2"),
+        ("SUM(--ISNUMBER(IF({FALSE,FALSE},DATE(2024,1,1))))", "0", "no else so FALSE items (IF doc), logical FALSE is not a number"),
+        ("SUM(N(IF({TRUE,TRUE,TRUE},DATE(2024,1,1))))", "135876", "three items of DATE(2024,1,1)=45292, 3×45292 by hand"),
+        ("SUM(--ISTEXT(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1))))", "1", "item 1 text, item 2 is DATE serial 45292, one text"),
+        ("SUM(--ISNUMBER(IF({TRUE,FALSE},DATE(2024,1,1))))", "1", "item 1 is 45292 (number), item 2 is FALSE from the omitted else (IF doc)"),
+        ("SUM(--ISNONTEXT(IF({TRUE,FALSE},\"2024-01-15\")))", "1", "item 1 text (not nontext), item 2 FALSE (nontext), count 1"),
+        ("INDEX(N(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1))),2)", "45292", "same array as the brief's example, item 2 is the DATE serial; N keeps numbers (N doc)"),
+        ("INDEX(N(IF({FALSE,TRUE},\"2024-01-15\",DATE(2024,1,15))),1)", "45306", "item 1 takes the else DATE(2024,1,15)=45306, which N keeps"),
+        ("INDEX(N(IF({TRUE,FALSE},DATE(2024,1,15),\"2024-01-15\")),2)", "0", "item 2 takes the text else, N(text)=0"),
+        ("SUM(N(IF({FALSE;TRUE},DATE(2024,1,1),\"2024-01-15\")))", "45292", "column array: item 1 text→0, item 2 DATE serial 45292, sum 45292"),
+        ("SUM(--ISTEXT(IF({TRUE;FALSE;TRUE},\"2024-01-15\",DATE(2024,1,1))))", "2", "column array: items 1 and 3 are text, item 2 is a number, count 2"),
+        ("SUM(N(IF({TRUE,FALSE,TRUE},IF({TRUE,TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),DATE(2024,1,15))))", "90598", "nested IF: items {0, 45306, 45292}, sum 90598 by hand"),
+        ("SUM(--ISTEXT(IF({TRUE,FALSE},IF({FALSE,TRUE},\"a\",DATE(2024,1,1)),\"2024-01-15\")))", "1", "inner item 1 is DATE serial (not text), outer item 2 is text, count 1"),
+        ("SUM(--ISTEXT(IFERROR(1/{1,0},\"2024-01-15\")))", "1", "1/{1,0} = {1,#DIV/0!}, IFERROR (doc) gives {1,\"2024-01-15\"}, one text"),
+        ("SUM(--ISNUMBER(IFERROR(1/{1,0},\"2024-01-15\")))", "1", "same array: item 1 is 1 (number), item 2 text, count 1"),
+        ("INDEX(N(IFERROR(1/{1,0},DATE(2024,1,1))),2)", "45292", "item 2 of 1/{1,0} is an error, so IFERROR gives DATE(2024,1,1)=45292"),
+        ("SUM(N(IFNA(IF({TRUE,FALSE},NA(),DATE(2024,1,15)),\"2024-01-15\")))", "45306", "IF gives {#N/A,45306}; IFNA (doc) gives {\"2024-01-15\",45306}; N sums to 45306"),
+        ("SUM(N(IF({TRUE,FALSE},IFERROR(1/{0,1},\"2024-01-15\"),DATE(2024,1,15))))", "45306", "IFERROR gives {\"2024-01-15\",1}; outer item 1 text→0, item 2 takes 45306"),
+        ("SUM(N(IF({TRUE,FALSE},TRUE,\"2024-01-15\")))", "1", "item 1 is TRUE, N(TRUE)=1 (N doc); item 2 is text→0"),
+        ("SUM(--ISNONTEXT(IF({TRUE,FALSE},TRUE,DATE(2024,1,1))))", "2", "items TRUE and 45292 are both nontext, count 2"),
+        ("SUM(--ISNUMBER(N(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)))))", "2", "N returns {0,45292}, both numbers, count 2"),
+    ];
+
+    #[test]
+    fn blind_cases_of_typed_text_item_by_item() {
+        answers_as_blind(BLIND_ITEM_BY_ITEM);
+    }
+
+    /// Each blind case: a formula, Excel's answer (a number, TRUE or FALSE,
+    /// or an error's code) and its source
+    fn answers_as_blind(cases: &[(&str, &str, &str)]) {
+        for (formula, expected, source) in cases {
             match *expected {
                 "TRUE" | "FALSE" => {
                     assert_eq!(
@@ -487,7 +722,7 @@ mod tests {
         let read = |formula: &str| {
             let tokens = tokenize(formula).unwrap_or_default();
             let expr = parse(tokens).unwrap_or(super::Expr::Number(0.0));
-            text_in(&expr, &|_| false, false)
+            text_in(&expr, &|_| false, false, None)
         };
         assert!(!read("LET()"));
         assert!(!read("INDEX()"));
