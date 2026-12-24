@@ -35,6 +35,14 @@ pub struct CalculateArgs {
     #[arg(long)]
     pub plan: bool,
 
+    /// Print only these results: a scalar (terms.payment), a group of
+    /// scalars (terms), a table (schedule) or one of its columns
+    /// (schedule.payment); give it again, or separate names with commas, for
+    /// more. The file is written as without it. A name that is no result,
+    /// group or table is refused, with the groups and tables there are
+    #[arg(long, value_name = "NAME", value_delimiter = ',')]
+    pub only: Vec<String>,
+
     #[command(flatten)]
     pub studio: StudioLinkArg,
 }
@@ -389,6 +397,13 @@ pub struct ScenariosArgs {
     /// Run an uncertain model at plan
     #[arg(long, help = WHAT_IF_PLAN)]
     pub plan: bool,
+
+    /// Print only these results of each scenario, and their expected values:
+    /// a result (year.profit) or a group of them (year); give it again, or
+    /// separate names with commas, for more. The output file (-o) is written
+    /// as without it. A name that is no result a scenario prints is refused
+    #[arg(long, value_name = "NAME", value_delimiter = ',')]
+    pub only: Vec<String>,
 }
 
 #[derive(Args)]

@@ -56,6 +56,7 @@ Lessons, read in order, on one model: Bagel Lune, a made-up bagel shop.
 - [Contributing](../CONTRIBUTING.md): set-up, and what a change needs
 - [Maintaining Forge](MAINTAINING.md): how a release is made
 - [Working in a session](SESSIONS.md): how an agent's session works on Forge, in its lane
+- [The Oak](The-Oak.md): the crew's charter
 - [What CI checks](SESSIONS-CI.md): the checks CI runs and how to run each first, read when one fails
 - Read on demand: [auditing](SESSIONS-AUDIT.md), [working as a swarm](SESSIONS-SWARM.md), and [tools and sources](SESSIONS-TOOLS.md)
 - [The architecture](architecture/README.md): how Forge is built, and every decision (ADR) behind it

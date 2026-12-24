@@ -74,7 +74,7 @@ mod tests {
         );
         let shock = calculate_core(bagel, true, Some("flour_shock")).unwrap();
         holds(&shock, &[("@costs.ingredients.flour_per_kg", 1.7)]);
-        let (result, captured) = capture(|c| calculate(c, bagel, true, false, None, false));
+        let (result, captured) = capture(|c| calculate(c, bagel, true, false, None, false, &[]));
         result.unwrap();
         let out = captured.out;
         assert!(

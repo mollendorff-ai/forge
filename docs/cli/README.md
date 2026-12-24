@@ -182,6 +182,9 @@ Options:
       --plan
           Calculate an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge simulate` does for its value at plan. Never writes the file
 
+      --only <NAME>
+          Print only these results: a scalar (terms.payment), a group of scalars (terms), a table (schedule) or one of its columns (schedule.payment); give it again, or separate names with commas, for more. The file is written as without it. A name that is no result, group or table is refused, with the groups and tables there are
+
       --studio-link
           For a write-up (.md): add a link that opens each model it names in Forge Studio, the model carried after the # (ADR-080); kept up to date from then on
 
@@ -1294,6 +1297,9 @@ Options:
 
       --plan
           Run an uncertain model at plan: each MC.* input at its plan figure (its value:, or else its distribution's mode for Triangular and PERT, mean for Normal, Lognormal and Exponential, midpoint for Uniform, likeliest value for Discrete), as `forge calculate --plan` sets it; a scenario's own number for an input still wins. Without it, a model with MC.* inputs is refused, unless the scenario sets every one
+
+      --only <NAME>
+          Print only these results of each scenario, and their expected values: a result (year.profit) or a group of them (year); give it again, or separate names with commas, for more. The output file (-o) is written as without it. A name that is no result a scenario prints is refused
 
   -h, --help
           Print help (see a summary with '-h')

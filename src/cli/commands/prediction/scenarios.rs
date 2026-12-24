@@ -137,6 +137,7 @@ pub fn scenarios(
     output_file: Option<PathBuf>,
     verbose: bool,
     plan: bool,
+    only: &[String],
 ) -> ForgeResult<()> {
     outln!(c, "{}", "📊 Forge - Scenario Analysis".bold().green());
     outln!(c, "   File: {}", file.display());
@@ -150,6 +151,16 @@ pub fn scenarios(
         }
     }
     let results = scenarios_core(file, scenario_filter, plan)?;
+    // --only: the results asked for, each a result a scenario printed or
+    // an expected value, which covers every scenario under --scenario too
+    let only = crate::cli::commands::only::Only(only);
+    only.check(
+        results
+            .scenarios
+            .iter()
+            .flat_map(|r| r.outputs.keys().map(String::as_str))
+            .chain(results.ranges.keys().map(String::as_str)),
+    )?;
     // A number with a `format:` is printed as the format shows it (ADR-061)
     let shown = |var: &str, value: f64| {
         results
@@ -170,7 +181,7 @@ pub fn scenarios(
             crate::cli::commands::format_number(result.probability * 100.0),
             result.description
         );
-        for (var, value) in &result.outputs {
+        for (var, value) in result.outputs.iter().filter(|(var, _)| only.shows(var)) {
             outln!(c, "      {}: {}", var.cyan(), shown(var, *value));
         }
         outln!(c);
@@ -194,8 +205,8 @@ pub fn scenarios(
 
     outln!(c, "   {}", "Expected Values (probability-weighted):".bold());
     for (var, ev) in &results.expected_values {
-        if !results.ranges.contains_key(var) {
-            continue; // an input, not a result
+        if !results.ranges.contains_key(var) || !only.shows(var) {
+            continue; // an input, not a result, or one --only leaves out
         }
         let (low, high) = results.ranges[var];
         let positive = results
@@ -341,7 +352,7 @@ scalars:
                 .map(|s| s.name)
                 .collect();
             assert_eq!(names, ["zeta", "alpha", "mid"]);
-            let (result, printed) = capture(|c| scenarios(c, &path, None, None, false, false));
+            let (result, printed) = capture(|c| scenarios(c, &path, None, None, false, false, &[]));
             result.unwrap();
             let at = |name: &str| printed.out.find(&format!("{name} (p=")).unwrap();
             assert!(
@@ -370,7 +381,7 @@ scalars:
             ] {
                 let path = model(&dir, &text);
                 assert_eq!(scenarios_core(&path, None, false).unwrap_err().to_string(), error);
-                let (result, _) = capture(|c| scenarios(c, &path, None, None, false, false));
+                let (result, _) = capture(|c| scenarios(c, &path, None, None, false, false, &[]));
                 assert_eq!(result.unwrap_err().to_string(), error);
             }
         }
@@ -389,7 +400,8 @@ scalars:
         fn verbose_names_the_scenario_or_all_of_them() {
             let dir = tempfile::tempdir().unwrap();
             let path = model(&dir, &format!("{BASE}{TWO}"));
-            let (result, printed) = capture(|c| scenarios(c, &path, Some("a"), None, true, false));
+            let (result, printed) =
+                capture(|c| scenarios(c, &path, Some("a"), None, true, false, &[]));
             result.unwrap();
             assert!(
                 printed.out.contains("🎯 Running scenario: a\n"),
@@ -405,7 +417,7 @@ scalars:
                     .contains("      (expected values cover every scenario)\n"),
                 "{printed:?}"
             );
-            let (result, printed) = capture(|c| scenarios(c, &path, None, None, true, false));
+            let (result, printed) = capture(|c| scenarios(c, &path, None, None, true, false, &[]));
             result.unwrap();
             assert!(
                 printed.out.contains("🔄 Running all scenarios...\n"),
@@ -420,7 +432,7 @@ scalars:
             let path = model(&dir, &format!("{BASE}{TWO}"));
             let json = dir.path().join("o.json");
             let (result, printed) =
-                capture(|c| scenarios(c, &path, None, Some(json.clone()), false, false));
+                capture(|c| scenarios(c, &path, None, Some(json.clone()), false, false, &[]));
             result.unwrap();
             let line = format!("💾 Results written to {}\n", json.display());
             assert!(printed.out.contains(&line), "{printed:?}");
@@ -428,7 +440,8 @@ scalars:
                 serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
             assert_eq!(written["scenarios"].as_array().unwrap().len(), 2);
             let nowhere = dir.path().join("nodir").join("o.json");
-            let (result, _) = capture(|c| scenarios(c, &path, None, Some(nowhere), false, false));
+            let (result, _) =
+                capture(|c| scenarios(c, &path, None, Some(nowhere), false, false, &[]));
             assert_eq!(
                 result.unwrap_err().to_string(),
                 "IO error: No such file or directory (os error 2)"
