@@ -163,6 +163,13 @@ backlog:
     why: "Filed 2026-12-19 by the features lane (F-STUDIO-ANSWER-NOT-CHECKS). Studio's answer card for a model with no decision and no simulation is its main file's last group of results that is not named check or checks. examples/mortgage/mortgage.yaml's is now paid_off (247 payments, the last 42.25, June 2047); Remy's note asked for terms.payment 2,563.69 or what the extra saves (saved.interest 64,596.88)"
     how: "Move saved: (or a group that holds the payment and what is saved) to be the last group before check:, if the example reads as well that way; studio/tests/answer.mjs's mortgage case then expects that group's rows, in the same change"
     model: "Sonnet 5.5, low: an example's order and one test's expected rows"
+  - id: M-METRICS-WHO-RELEASES
+    title: "docs/METRICS.md says the maintainer decides what is released; the release lane does"
+    kind: "A message"
+    why: "Filed 2026-12-26 by the release lane. docs/METRICS.md, Limits, 'Parts are still done by hand', says the maintainer decides what is released and sometimes merges before CI ends. docs/SESSIONS.md, Pull requests, says a session queues its own green pull request without asking and the release lane decides when to release, without asking"
+    how: "Bring the sentence in line with those two bullets of docs/SESSIONS.md; the maintainer still answers what the checks cannot"
+    acceptance: "The page and docs/SESSIONS.md agree on who releases and who merges"
+    model: "Sonnet 5.5, low: one sentence"
 
 done:
   - id: M-UNKNOWN-NAME-WARNING
