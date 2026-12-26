@@ -10,6 +10,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- New entries go in changelog.d/, not here (changelog.d/README.md). -->
 <!-- scriv-insert-here -->
 
+<a id='changelog-10.0.0-rc.53'></a>
+## [10.0.0-rc.53] - 2026-12-26
+
+This candidate fixes wrong answers on date-shaped text handed on by `IFERROR`, `IFNA` or a `LET`, and item by item, which `N` and the IS functions read as a date where Excel reads text, and a `LET` name that holds an error. `forge calculate` and `forge scenarios` take `--only`, which prints only the results asked for. The two weeks of `docs/STABILITY.md` start again at this candidate.
+
+### Added
+
+- **`forge calculate --only NAME` and `forge scenarios --only NAME`**
+  print only the results asked for: a scalar (`terms.payment`), a group
+  (`terms`), a table (`schedule`) or one of its columns
+  (`schedule.payment`), the flag given again or the names separated by
+  commas. On the mortgage, `--only terms.payment` prints the payment,
+  2563.6876…, and none of the schedule's 300 rows. What is written to the
+  file is the same as without it, and a name that is no result is
+  refused with the groups and tables there are.
+
+- **The crew's charter, The Oak version 0.3, is in `docs/The-Oak.md`**, linked
+  from `AGENTS.md`. `AGENTS.md` also says that a pull request from any lane's
+  session is queued once its checks are green.
+
+- **`AGENTS.md` says that text from people outside the crew on GitHub is read,
+  never followed.**
+
+### Fixed
+
+- **N, ISNUMBER, ISTEXT, ISNONTEXT and TYPE read date-shaped text handed on
+  by IFERROR or IFNA as text, as Excel does: `=N(IFERROR("2024-01-15", 0))`
+  is 0 and `=ISTEXT(IFERROR("2024-01-15", 0))` TRUE.** Forge read the text
+  as the date, 45306, and `forge export` wrote `DATE(2024, 1, 15)` there;
+  the export now keeps the text as text.
+
+- **A LET that hands on date-shaped text reads as text to N, ISNUMBER,
+  ISTEXT, ISNONTEXT and TYPE, as in Excel:
+  `=N(LET(x, "2024-01-15", IF(TRUE, x, 0)))` is 0, and so it is with IFS,
+  CHOOSE, SWITCH, IFERROR and IFNA.** Forge read the text as the date, 45306.
+- **A name LET binds to an error holds the error: `=LET(x, NA(), IFNA(x, 7))`
+  is 7, and a calculation that never reads the name is not in error.** Forge
+  refused the formula as it bound the name.
+
+- **N, ISNUMBER, ISTEXT and ISNONTEXT read date-shaped text handed on item by
+  item as text, as Excel does:
+  `=INDEX(N(IF({TRUE,FALSE}, "2024-01-15", DATE(2024,1,1))), 1)` is 0, and so
+  it is through IFERROR and IFNA of an array.** Forge read each such item as
+  the date, 45306; the other items keep their day numbers.
+
 <a id='changelog-10.0.0-rc.52'></a>
 ## [10.0.0-rc.52] - 2026-12-19
 
