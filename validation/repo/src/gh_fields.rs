@@ -164,7 +164,9 @@ mod tests {
 
     /// A `gh` that answers each read of pull request 956 with the next line
     /// of `$FAKE_MOMENTS` (the last one repeats), in the shape of the API
-    /// that was asked, through the `--jq` filter given.
+    /// that was asked, through the `--jq` filter given. It answers only a
+    /// query for these fields, as GitHub's schema names them: GitHub refuses
+    /// an unknown one.
     const FAKE_GH: &str = r#"#!/bin/sh
 n=$(($(cat "$FAKE_MOMENTS.read" 2>/dev/null || echo 0) + 1))
 echo "$n" >"$FAKE_MOMENTS.read"
@@ -189,7 +191,7 @@ case "$call" in
 "api repos/mollendorff-ai/forge/pulls/956 "*)
     [ "$state" = merged ] && state=closed
     json="{\"state\":\"$state\",\"merged\":$merged,\"auto_merge\":$auto}" ;;
-"api graphql "*"owner=mollendorff-ai "*"name=forge "*"number=956 "*)
+"api graphql "*"{ state merged isInMergeQueue autoMergeRequest { enabledAt } }"*"owner=mollendorff-ai "*"name=forge "*"number=956 "*)
     state=$(echo "$state" | tr a-z A-Z)
     json="{\"data\":{\"repository\":{\"pullRequest\":{\"state\":\"$state\",\"merged\":$merged,\"isInMergeQueue\":$queued,\"autoMergeRequest\":$auto}}}}" ;;
 *) exit 1 ;;
