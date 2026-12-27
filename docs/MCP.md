@@ -423,7 +423,7 @@ Analyze decision trees using backward induction. Returns optimal path, expected 
 
 #### `forge_real_options`
 
-Value managerial flexibility (defer/expand/abandon) using real options pricing. Returns option values, exercise probabilities, and project value with options.
+Value managerial flexibility (defer, expand, contract, abandon, switch and compound options) using real options pricing, by Black-Scholes or a binomial tree. Returns each option's value, its rule of thumb and optimal trigger, and the project value with the best option.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

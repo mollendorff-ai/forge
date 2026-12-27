@@ -82,6 +82,6 @@ The last ten are shown.
 ## Limits
 
 - **One maintainer, a hobby project.** There is one person and a set of agent sessions; the figures are those of a small project, not a team's.
-- **Parts are still done by hand.** The maintainer decides what is released, answers the questions the checks cannot (Excel's own answers come from his phone), and sometimes merges before CI ends. The roadmaps are kept by the sessions that work from them.
+- **Parts are still done by hand.** A session queues its own pull request once it is green, and the release lane decides when to release, without asking; the maintainer answers the questions the checks cannot (Excel's own answers come from his phone). The roadmaps are kept by the sessions that work from them.
 - **Counts are not effort.** A pull request can be a typo or a rewrite; a roadmap item a line or a week. Compare figures with themselves over time, not with other projects.
 - **The history is as written.** A lane's name in a branch is the session's own choice, and the roadmaps' `kind:` and `why:` are free text read by the script's rules above.
