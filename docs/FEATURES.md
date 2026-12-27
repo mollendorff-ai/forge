@@ -240,7 +240,7 @@ summary:
 - A name that the included file does not have is an error that names the `_includes` entry it needs.
 - A group in the model can have the same name as a namespace; `@` keeps them apart.
 - `forge tornado`, `goal-seek`, `break-even` and `sensitivity` vary a scalar of the included file named as a scenario names it, `@rates.fx.usd_eur` (or `@rates.usd_eur` when only one of its scalars has that name), and the included file is calculated with each value. An `_includes` entry that is not there is an error that lists the model's entries.
-- `forge export` writes the included file's scalars to a sheet of their own (`rates.Scalars`, names `rates.fx.eur_usd`), and a formula that reads one (`@rates.fx.eur_usd`) as a reference to its cell, so changing the rate in Excel changes every result that uses it. The included file's own formulas are formulas on that sheet. Its tables are written to their own sheets (`rates.prices`), with their formulas, and a formula that reads one of their columns (`@rates.prices.eur`) as a reference to that sheet: the same row in a row formula, the whole column in an aggregate. An include of the included file is not followed: a formula that reads one is written as its value and listed.
+- `forge export` writes the included file's scalars to a sheet of their own (`rates.Scalars`, names `rates.fx.eur_usd`), and a formula that reads one (`@rates.fx.eur_usd`) as a reference to its cell, so changing the rate in Excel changes every result that uses it. The included file's own formulas are formulas on that sheet. Its tables are written to their own sheets (`rates.prices`), with their formulas, and a formula that reads one of their columns (`@rates.prices.eur`) as a reference to that sheet: the same row in a row formula, the whole column where Excel reads a range (an aggregate, `RANK`'s ref, the values of `NPV`). An include of the included file is not followed: a formula that reads one is written as its value and listed.
 - `forge import` turns such sheets back into the included file (`rates.yaml`, beside the imported model, with its scalars and its tables) and their references into `@rates.fx.eur_usd` and `@rates.prices.eur`, with an `_includes` entry. If a file of that name is already there and calculates to the sheets' values (usually the original), it is kept as it is; if it holds other values, the import stops before writing anything.
 - With the MCP server and inline `content`, pass the included files in the `includes` map (see [MCP.md](MCP.md)).
 
@@ -252,6 +252,7 @@ The full list, by category, is in [FUNCTIONS.md](FUNCTIONS.md); `forge functions
 
 - A date is written `2026-01-31`, in a column or in a formula. Wherever a formula reads a number it is its day number, as in Excel: `=e - d` is the days between two dates, `=d + 30` the day number 30 days on, `=IF(d > "2026-06-01", 1, 0)` and `=d = DATE(2026, 1, 31)` compare days, `MIN`, `MAX` and `COUNT` take dates, and `COUNTIF(t.d, ">=2026-02-01")` counts them. Where a formula reads text it is that text: `=LEFT(d, 4)` is `2026`.
 - `DATE(y, m, d)`, `EDATE`, `EOMONTH`, `WORKDAY` and `TODAY` give a date (`DATE` before 1900-03-01 gives its day number); a date plus or minus days gives a day number. `TEXT(d, "mmm d, yyyy")` writes either as you like.
+- **A difference from Excel: before 1900-03-01 the calendar is the real one.** Excel counts a 29 February 1900 that never was; Forge, as LibreOffice and Google Sheets do, does not. `WEEKDAY(0)` is 1 (day 0 is 1899-12-31, a Sunday) where Excel gives 7, and `WEEKDAY(60)` and `EDATE(60, 0)` are `#NUM!` (day 60 names no day of the calendar) where Excel gives 4 and 60. From 1900-03-01 on, every serial is Excel's (ADR-054).
 - **A scalar can be a date** (format 5.4.0, ADR-060): `last_actual: 2026-10-31`, or `value: 2026-10-31`. It is read as a cell of a date column is: `=YEAR(inputs.last_actual)` is 2026, `">" & inputs.last_actual` is a criterion on dates, `=LEFT(inputs.last_actual, 4)` is `2026`. A formula scalar whose value is a date (`=EOMONTH(last_actual, 12)`, `=DATE(2026, 10, 31)`) is a date too. Both print as dates in `calculate`, `report`, `compare`, `audit` and Forge Studio, are text in JSON (`"2026-10-31"`), are written back as dates in a 5.4.0 file (as the day number in an older one), and are date cells in the exported workbook. A date is a full day from 1900-03-01 on and has no `unit:`; a month (`2026-10`) is refused with the form to write. A scenario can give a date input another date. `sensitivity`, `goal-seek`, `break-even`, `tornado` and `probability-seek` do not vary a date input, and `variance` lists a date among the scalars it does not compare.
 - `+` adds: `"5" + 1` is 6, and text that is not a number or a date is `#VALUE!`. `&` joins text: `=name & "-" & d`.
 - `TEXT(value, format)` reads these Excel format codes: digits `0` and `#`, a point, `,` between digits, `%`, `E+00`, text in quotes (and `$ - + ( ) :` and spaces as they are), and for dates `yy yyyy`, `m mm mmm mmmm`, `d dd ddd dddd`, with names in English; and (ADR-061) up to three sections `positive;negative;zero` (the negative one has no minus of its own: `#,##0;(#,##0)`), a colour in brackets (`[Red]`, no text), `_x` (a space), `*x` (nothing) and a run of `,` after the last digit, each dividing by 1,000 (`0.0,,"M"`). Any other code (a fourth section, a condition such as `[>1000]`, a locale tag, times, fractions) is an error that says which part Forge does not read.
@@ -624,7 +625,7 @@ decision:
 
 - **The objective** is one scalar, named as `forge calculate` prints it, and its mean is what the best option maximizes (or minimizes). **The options** are named, two to twenty, each with the inputs it sets in `scalars:`. An option sets plain values only, never an uncertain input: a choice is not knowledge. An option is not a scenario, which is a state of the world with a probability.
 - **Every option is calculated on the simulation's own draws,** after `--scenario` when one is given, so the options are compared on the same futures. It costs one calculation per option per draw, beyond the simulation.
-- **The report** gives each option's mean and the share of runs it is best in; the best choice, and whether the simulation can tell it from the runner-up (it cannot when the difference is under three standard errors); the EVPI; and each uncertain input's value, largest first. The input values and the EVPI are printed as "about": an input's value is estimated by choosing on half of a group of draws and scoring on the other half, and a value under three standard errors is printed as 0. An input the objective does not read is worth 0 and is listed with that reason; an uncertain column is listed as not valued. Below 5,000 runs the values lean low, and the report says so.
+- **The report** gives each option's mean and the share of runs it is best in; the best choice, and whether the simulation can tell it from the runner-up (it cannot when the difference is under three standard errors); the EVPI; and each uncertain input's value, largest first. The input values and the EVPI are printed as "about": an input's value is estimated by choosing on half of a group of draws and scoring on the other half, and a value under three standard errors is printed as the most it may be worth, "under about 512, which 5,000 runs cannot tell from 0" (the estimate, floored at 0, plus three standard errors; `under` in the JSON). An input the objective does not read, and one that never changes the choice, is worth 0 and is listed with that reason; an uncertain column is listed as not valued. Below 5,000 runs the values lean low, and the report says so.
 - **The same figures** are `decision` in the `-o` JSON or YAML, in `forge_simulate` and `POST /api/v1/simulate` (each unless sent `decision: false`) and on Forge Studio's simulate card. `--draws <file.csv>` writes one row per draw, each uncertain input then the objective under each option, for a check of the arithmetic elsewhere.
 - **Before 5.7.0**, a `decision:` with `maximize:` or `minimize:` and `options:` is refused with the format that has it, and a top-level group named `decision` is a group, as it was. `forge upgrade --to 5.7.0` refuses a file with such a group.
 
@@ -928,7 +929,7 @@ Value managerial flexibility using financial options theory.
 
 ### Overview
 
-Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
+Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon, switch, stage). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
 
 **Why Real Options for FP&A:**
 
@@ -940,7 +941,7 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 
 **Key Features:**
 
-- Four option types: Defer, Expand, Contract, Abandon. `switch` and `compound` are refused: they need inputs a real option does not take yet (what the project switches to; each stage's cost and date), so write such a choice as a decision tree
+- Six option types: Defer, Expand, Contract, Abandon, Switch and Compound (ADR-096), each with the inputs named below
 - Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is refused, saying why, as it changes nothing
 - Models volatility and time value explicitly
 - Supports American and European exercise styles
@@ -954,6 +955,8 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 | Expand | Scale up if successful | Build Phase 2 after Phase 1 | Upside capture |
 | Contract | Scale down if weak | Reduce capacity in downturn | Downside protection |
 | Abandon | Exit and recover salvage | Sell assets if project fails | Loss limitation |
+| Switch | Run the project in another mode | Change a plant's fuel, and back | Choosing the better mode |
+| Compound | Invest in stages | A pilot, then the plant | Losing only the pilot if it disappoints |
 
 Each kind needs its own inputs, named in the option:
 
@@ -963,6 +966,8 @@ Each kind needs its own inputs, named in the option:
 | Expand | `exercise_cost`, the cost to expand, and `expansion_factor`, 1 or more (1.5 when left out) |
 | Contract | `exercise_cost`, what contracting saves, and `contraction_factor`, the share kept, 0 to 1 (0.5 when left out) |
 | Abandon | `salvage_value` |
+| Switch | `switch_to`, the other mode (its `current_value`, `volatility`, `correlation` with the underlying and `dividend_yield`, 0 when left out); `exercise_cost`, the cost to switch; and `switch_back_cost`, the cost to switch back (without it the switch is once and for all) |
+| Compound | `stages`, two or more `{cost, at}`: each stage's cost and the latest year it can start, rising to at most `time_horizon`; the last one buys the project |
 
 An input an option needs that is left out, an amount or a wait below 0, a factor outside its bounds and two options of one name are refused, naming the option and the field. The binomial tree is Cox-Ross-Rubinstein's, with `binomial_steps` steps (100 when left out), centred on the forward where its probability would leave 0 to 1.
 
