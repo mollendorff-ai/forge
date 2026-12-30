@@ -80,6 +80,7 @@ script run alone with `--fail`.
 | `mixedcol.py` | 87 | LibreOffice, Gnumeric, openpyxl | 1 s |
 | `rc50.py` | 267 | LibreOffice, Gnumeric, openpyxl | 3 s |
 | `rc51.py` | 330 | LibreOffice, openpyxl | 2 s |
+| `rc53.py` | 462 | LibreOffice | 3 s |
 | `native.py` | 124 | LibreOffice, Gnumeric | 1 s |
 | `operators.py` | 2,267 | LibreOffice 26, openpyxl | 7 s |
 | `excel_asked.py` | 72 | none | 1 s |
@@ -88,6 +89,7 @@ script run alone with `--fail`.
 | `simulate.py` | 383 | R with jsonlite and mgcv | 7 s |
 | `trees.py` | 267 | PyYAML | 1 s |
 | `realopt.py` | 952 | QuantLib, PyYAML | 15 s |
+| `stages.py` | 1,056 | numpy, scipy | 3 s |
 | `oneway.py` | 2,204 | PyYAML | 1 s |
 | `workbooks.py` | 20 workbooks | LibreOffice, Gnumeric, openpyxl | 9 s |
 | `modelchangers.py` | 713 changes | PyYAML | 29 s |
@@ -114,11 +116,13 @@ FORGE=../../target/release/forge python3 -I refs.py --fail # 79 cases of OFFSET,
 FORGE=../../target/release/forge python3 -I mixedcol.py --fail # 87 cases of row formulas whose rows give different kinds of value (text, TRUE, a date, an error), each with Excel's figure
 FORGE=../../target/release/forge python3 -I rc50.py --fail # 193 cases of what 10.0.0-rc.50 changed in formulas (the + sign, typed text, AND over text, "" in criteria, ISREF, LET names, NaN as a word), each with Excel's figure, and 74 checks of forge elasticity, MC.Exponential and goal-seek's new edges
 FORGE=../../target/release/forge python3 -I rc51.py --fail # 330 cases of what 10.0.0-rc.51 changed in formulas (a function of one value over an array, ISNONTEXT and ISERR, INDEX row 0 and OFFSET as references, ACCRINT's calc_method, array shapes, the order of types, dates before 1900-03-01, XMATCH's closest matches), each with Excel's figure
+FORGE=../../target/release/forge python3 -I rc53.py --fail # 450 cases of what 10.0.0-rc.52 and rc.53 changed in formulas (numeric text in ranges, text an operator or an argument reads, date-shaped text handed on, LET names that hold an error, serials past either end, row formulas over whole columns), each with Excel's figure and recalculated from the exported workbook, and 12 values of information as forge simulate prints them
 FORGE=../../target/release/forge python3 -I native.py --fail # 124 cases of Forge's own functions, PREV, SCENARIO, LET and LAMBDA, each with its figure derived from the definition
 FORGE=../../target/release/forge python3 -I analyses.py --fail # 269 cases of scenarios, variance, break-even, goal-seek, simulate --seek, compare, insights and audit, by hand and R
 FORGE=../../target/release/forge python3 -I simulate.py --fail # 383 checks of forge simulate's figures (statistics, percentiles, thresholds, expected shortfall, drivers, the decision, --seek), exactly against R on the run's own draws (needs r-cran-jsonlite and r-cran-mgcv)
 FORGE=../../target/release/forge python3 -I trees.py --fail # 267 checks of forge decision-tree (trees solved by hand, --vary's switches by algebra) and forge bayesian (networks enumerated exactly in fractions)
 FORGE=../../target/release/forge python3 -I realopt.py --fail # 952 checks of forge real-options: each kind by black_scholes against Merton's formula and QuantLib, by binomial and monte_carlo against a textbook tree of the same steps, at the edges (needs QuantLib: pip install QuantLib)
+FORGE=../../target/release/forge python3 -I stages.py --fail # 1,056 checks of forge real-options' compound and switch: Geske's value by direct integration, Margrabe's formula, a tree of stages and Rubinstein's two-value tree
 FORGE=../../target/release/forge python3 -I boot.py --fail # 937 checks of forge bootstrap on samples small enough to enumerate every resample: each figure exactly on the run's own resamples, the intervals as boot.ci defines them, the resamples against the exact distribution
 FORGE=../../target/release/forge python3 -I oneway.py --fail # 2,204 checks of forge tornado and forge sensitivity against hand figures (linear, an interaction, a table column, --plan, ranges as R's seq())
 FORGE=../../target/release/forge python3 -I excelin.py --fail # 4,446 cases: every function, one argument at a time given TRUE, numeric text, text, an empty cell, a date with a time of day, a row, a column and a 2-D constant, and each optional argument left out; judged by both engines and, for the aggregates, by Excel's own rule (as CI runs it)

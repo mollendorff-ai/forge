@@ -109,6 +109,7 @@ backlog:
     why: "Found 2026-12-09 by the engine lane (E-LET-NAME-TYPED, main at 1c34a097): LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) is refused, 'Unknown function: f', and so is any call of a LET-bound LAMBDA by its name. Microsoft's LET page and its LAMBDA page show a LAMBDA named in LET and then called by its name; only a LAMBDA called where it is written, LAMBDA(x, x * 2)(3), works in Forge. A workbook written this way does not calculate, and forge import cannot bring its formulas"
     how: "A call whose name is not a function but a name the context binds to a LAMBDA value calls that LAMBDA (the parser already makes a FunctionCall of f(3)); the unknown-function message stays for a name bound to nothing. An ADR if a name may shadow a function"
     acceptance: "A unit test of LET(f, LAMBDA(x, x * 2), f(3)) 6 and LET(f, LAMBDA(x, SUM(x, 1)), f(TRUE)) 2 (E-LET-NAME-TYPED's rule: the TRUE typed into the call is typed), figures from Microsoft's LET and LAMBDA pages, written first; a free name in the body read where the LAMBDA is written, not where it is called (LET(x, 5, f, LAMBDA(y, x + y), LET(x, 100, f(1))) 6: Forge evaluates a LAMBDA's body in its caller's context, which the review of E-LET-NAME-TYPED found, unreachable until this item); the first in the Gnumeric suite with a libreoffice: key if LibreOffice 26.2 has LAMBDA, else gnumeric_skip with the reason"
+    found: "2026-12-30, the audit lane, rc.53: the refusal becomes a wrong answer under IFERROR, with no message: LET(f, LAMBDA(a, 1/a), IFERROR(f(2), 8)) is 8 where Excel gives 0.5 (1/2 by hand), since IFERROR catches 'Unknown function: f'"
     model: "Sonnet 5.5, medium: a call resolved through the context's names"
   - id: F-SCENARIO-OF-ANY-SCALAR
     title: "SCENARIO(scenario, scalar) gives the scalar's value in that scenario, set or not, or says it reads only what the scenario sets"
@@ -187,5 +188,12 @@ backlog:
     how: "Reproduce each in a headless browser at phone width first; file each that holds with its steps, and fix: an undo or a confirmation for delete, the ranges' wait shown, the Grid's columns at phone width"
     acceptance: "Each point reproduced or recorded here as not; each fixed with a Studio test that fails before"
     model: "Sonnet 5.5, medium: reproduce first"
+  - id: F-SIMULATE-A-DRAW-WITH-NO-ANSWER
+    title: "forge simulate says how many draws have no answer, and what to write, when one stops the run"
+    kind: "A message"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, the released 10.0.0-rc.53). examples/realestate/realestate.yaml with -n 3000 --seed 7 stops at 'Iteration 2484: returns.equity_irr: #NUM!: IRR did not converge: no rate found where NPV is zero', and prints nothing of the other 2,999 draws. Forge is right that the draw has no rate: worked again in Python, the sale leaves the owner -7,014 after the bank, the flows to equity sum below what was put in and the present value is negative at every rate from -99% to 300%. But a draw in which the owner loses everything is a result a reader wants counted (the example's own threshold is equity_irr < 0), and whether the run ends in an answer depends on the seed. The message does not say how many draws are like it, nor that =IFERROR(IRR(...), -1) counts them as a total loss"
+    how: "The maintainer or an ADR decides: the message counts the draws that have no answer and names IFERROR; or the run goes on, the report saying how many draws an output had no answer in and that its figures leave them out (never in silence). The first is the smaller, and right on the safe side"
+    acceptance: "The case above gives a message with the number of draws, the output and what to write; a test holds it on a model whose failing draws are known by hand"
+    model: "Sonnet 5.5, medium: a count over the draws and a message"
 
 done: []
