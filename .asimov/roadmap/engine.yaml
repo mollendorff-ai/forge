@@ -623,7 +623,7 @@ backlog:
     acceptance: "Tests written first and seen to fail: WEEKDAY, WEEKNUM and DAYS of 2958466 #NUM!, the others an error IFERROR catches; 2958465 still answers in each"
     model: "Sonnet 5.5, low: one check in one place"
   - id: E-COUNTUNIQUE-IN-A-ROW-FORMULA
-    title: "=COUNTUNIQUE(k) in a table's column counts the column, not the row's one value"
+    title: "COUNTUNIQUE(k) in a table's column counts the column, not the row's one value"
     kind: "A wrong answer given in silence"
     why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). r: {k: [1, 1, 2], z: '=COUNTUNIQUE(k)'} gives 1 in every row, where the column has 2 distinct values (by hand; the scalar COUNTUNIQUE(r.k) is 2, and ROWS(UNIQUE(k)) in the same column 2). COUNTA(k) had the same fault until rc.52's fix (ADR-058's addendum), whose table of whole-column arguments does not name COUNTUNIQUE. The export writes the row's cell too, so the workbook repeats it"
     how: "Add COUNTUNIQUE's lone argument to whole_column.rs and to ADR-058's table; its export is the column's range"
