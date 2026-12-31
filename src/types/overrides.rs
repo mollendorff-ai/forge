@@ -44,16 +44,14 @@ impl ParsedModel {
         name: &str,
         set: impl Fn(&mut Self, &str) -> Result<(), String>,
     ) -> Result<(), String> {
-        set(self, name)?;
         let (chain, inner) = include_chain(name);
-        if let Some(file) = self.included(&chain).map(|r| r.resolved_path.clone()) {
-            for other in self.include_chains(&file) {
-                if other != chain {
-                    set(self, &format!("@{}.{inner}", other.join(".@")))?;
-                }
-            }
+        let mut places = vec![name.to_string()];
+        if let Some(file) = self.included(&chain) {
+            let mut chains = self.include_chains(&file.resolved_path);
+            chains.retain(|other| *other != chain);
+            places.extend(chains.iter().map(|c| format!("@{}.{inner}", c.join(".@"))));
         }
-        Ok(())
+        places.iter().try_for_each(|place| set(self, place))
     }
 
     /// An error if two names of `values` are one input (`x` and `s.x`, or a
@@ -103,14 +101,13 @@ impl ParsedModel {
     /// reverse, or if two names of one input are given two values.
     pub fn set_scenario_values(&mut self, values: &[(&str, f64, bool)]) -> Result<(), String> {
         self.refuse_two_values(values.iter().copied())?;
-        for (name, value, is_date) in values {
+        values.iter().try_for_each(|(name, value, is_date)| {
             if *is_date {
-                self.override_date(name, *value)?;
+                self.override_date(name, *value)
             } else {
-                self.override_scalar(name, Some(*value), None)?;
+                self.override_scalar(name, Some(*value), None)
             }
-        }
-        Ok(())
+        })
     }
 
     /// An override of `@namespace.name`, made in the included file the
@@ -683,6 +680,22 @@ mod tests {
             is(late.scalars["r.gap"].unwrap(), 1.0);
             let weighed = scenarios_core(&path, None, false).unwrap();
             is(weighed.scenarios[0].scalars["r.gap"], 1.0);
+        }
+
+        /// A date is no value for a rate, whichever command applies it
+        #[test]
+        fn a_date_given_to_a_shared_number_is_refused() {
+            let dir = tempfile::tempdir().unwrap();
+            let scenario = "scenarios:\n  late:\n    probability: 1\n    \
+                            scalars: {\"@rates.fx.usd\": 2024-06-30}\n";
+            let path = write(dir.path(), "2", &format!("{PROFIT}{scenario}"));
+            for err in [
+                calculate_core(&path, true, Some("late")).unwrap_err(),
+                scenarios_core(&path, None, false).unwrap_err(),
+            ] {
+                let err = err.to_string();
+                assert!(err.contains("'fx.usd' is not a date input"), "{err}");
+            }
         }
 
         /// units * (30 * usd - 4 * 10 * usd) + 13, units 1 on average:

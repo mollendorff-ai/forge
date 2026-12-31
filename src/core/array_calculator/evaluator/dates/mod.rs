@@ -8,7 +8,9 @@ mod current;
 mod datedif;
 mod workdays;
 
-use super::{evaluate, parse_date_value, require_args, EvalContext, EvalError, Expr, Value};
+use super::{
+    day_value, evaluate, parse_date_value, require_args, EvalContext, EvalError, Expr, Value,
+};
 use chrono::Datelike;
 
 use super::require_args_range;
@@ -20,10 +22,7 @@ fn date_argument(arg: &Expr, ctx: &EvalContext) -> Result<chrono::NaiveDate, Eva
 
 /// The date `value` is, as [`date_argument`] reads it
 fn date_of(value: &Value) -> Result<chrono::NaiveDate, EvalError> {
-    match value {
-        Value::Null => parse_date_value(&Value::Number(0.0)),
-        date => parse_date_value(date),
-    }
+    parse_date_value(&day_value(value))
 }
 
 /// Try to evaluate a date function. Returns None if function not recognized.

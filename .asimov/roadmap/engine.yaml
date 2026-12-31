@@ -710,6 +710,13 @@ backlog:
     how: "Settle it function by function from Excel or its pages first; date_of (src/core/array_calculator/evaluator/dates/mod.rs) is the one place"
     acceptance: "Tests written first and seen to fail, each function's answer with its source"
     model: "Sonnet 5.5, medium: one place, once Excel's answer is known"
+  - id: E-EXPORT-EARLY-MONTH-END-AS-TEXT
+    title: "An EOMONTH or EDATE before March 1900 read as text is exported as a date's text"
+    kind: "A wrong answer in the workbook"
+    why: "Found 2026-12-31 by the review of E-MONTH-END-OF-DAY-ZERO. d: [45306, null, 45361, 0] and c: =EOMONTH(d, 0) & an empty text: Forge gives the text 31 for the empty row and the 0, and the workbook has TEXT(YEAR(EOMONTH(A3, 0)) * 10000 + ..., 0000-00-00), whose cached value is 31 and which recalculates to 1900-01-31 in Excel (a derivation) and 1899-12-31 in LibreOffice, with no warning. ADR-054's addendum of 2026-12-13, point 3, admits this limit for a DATE of a cell alone. So it was for a 0 before 2026-12-31; the empty cell was refused"
+    how: "Where the calculated column holds a day before 1900-03-01, write the values with the warning, as a column of early and later results already is; or name the limit in the ADR for EDATE and EOMONTH"
+    acceptance: "Written first and seen to fail: the column above gives the same text in the workbook as in Forge, or its values with the warning"
+    model: "Sonnet 5.5, medium: one decision in the export"
 done:
   - id: E-MONTH-END-OF-DAY-ZERO
     title: "EOMONTH of day 0 is 31 January 1900, and an empty cell is day 0 to every date function"
@@ -718,7 +725,7 @@ done:
     how: "EOMONTH reads date_parts, not parse_date_value; then the empty cell, with ADR-054's difference for the weekdays"
     acceptance: "Tests written first and seen to fail: 31 and 59, and an empty cell as 0 in each"
     model: "Opus 5.6, medium: a few functions, with an ADR to read first"
-    built: "2026-12-31: EOMONTH takes day 0 as a day of January 1900, and date_argument (src/core/array_calculator/evaluator/dates/mod.rs) reads an empty cell as day 0 for each date function. Two tests written first and seen to fail, by hand, Gnumeric 1.12 agreeing on the five it answers. TRUE as a date is E-TRUE-AS-A-DATE"
+    built: "2026-12-31: EOMONTH takes day 0 as a day of January 1900, and day_value (src/core/array_calculator/evaluator/serial.rs) reads an empty cell as day 0 for each date function, a day written as text or alone in an array as its number (YEAR(\"0\") was 1899), and leaves 1899-12-31 written as a date in its December. Two tests written first and seen to fail, by hand, Gnumeric 1.12 agreeing on the five it answers. TRUE as a date is E-TRUE-AS-A-DATE"
   - id: E-SCENARIO-MISSES-A-SHARED-INCLUDE
     title: "High priority: a scenario or a decision's option that changes an included value leaves the other files that read it at the old one"
     why: "Found 2026-12-31 by the audit lane on the released 10.0.0-rc.53 (validation/sweep/files.py); rc.51 and rc.52 answer the same. A wrong answer given in silence, and a wrong choice recommended. rates.yaml holds fx: {usd: 2}; costs.yaml includes it, cost.flour = 10 * @rates.fx.usd; the model includes both, r.price = 30 * @rates.fx.usd, r.profit = price - @costs.cost.flour. A scenario sets \"@rates.fx.usd\": 3. By hand 90 - 30 = 60. forge calculate --scenario, forge scenarios and expect: under forge validate give 70: the flour is still bought at 2. forge tornado, sensitivity and goal-seek, and forge edit --set then calculate, give 60 for the same change. A decision: option that sets it is wrong the same way: with d.profit = units * (30 * @rates.fx.usd - 4 * @costs.cost.flour) + 13, units MC.Uniform(0.9, 1.1), the options now (as written) and dear (\"@rates.fx.usd\": 3) are worth -7 and -17, and forge simulate prints dear 23.00, best in 100.0% of runs, Best: dear. When the shared rate is an MC. distribution, simulate --scenario stops with Unknown function: MC.Uniform, though it answers when no other file reads the rate. docs/FEATURES.md says the included file is calculated with the new value, so formulas that read it change too"

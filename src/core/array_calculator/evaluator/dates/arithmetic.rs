@@ -5,8 +5,7 @@ use chrono::{Days, Months, NaiveDate};
 use num_traits::ToPrimitive;
 
 use super::{
-    date_of, evaluate, parse_date_value, require_args, Datelike, EvalContext, EvalError, Expr,
-    Value,
+    date_of, day_value, evaluate, require_args, Datelike, EvalContext, EvalError, Expr, Value,
 };
 
 /// Try to evaluate a date arithmetic function.
@@ -125,9 +124,8 @@ const LAST_SERIAL: i64 = 2_958_465;
 /// serial 0 is 1900-01-00 and 60 the 29 February 1900 that never was. An
 /// empty cell is its 0 (ADR-059)
 fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
-    match value {
-        Value::Null => Ok((1900, 1, 0)),
-        Value::Number(n) if (0.0..61.0).contains(n) => {
+    match day_value(value) {
+        Value::Number(n) if (0.0..61.0).contains(&n) => {
             // Cut to whole days, as Excel cuts a serial
             let whole = n.to_u32().unwrap_or_default();
             Ok(match whole {
@@ -141,7 +139,7 @@ fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
             })
         },
         other => {
-            let date = parse_date_value(other)?;
+            let date = date_of(&other)?;
             Ok((date.year(), date.month(), date.day()))
         },
     }
@@ -174,11 +172,10 @@ fn eval_eomonth(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
 
     // Day 0 is 1900-01-00, a day of January to YEAR and MONTH, and 1899-12-31
     // in the calendar: its month is that of day 1
-    let first_day = NaiveDate::from_ymd_opt(1900, 1, 1).unwrap();
-    let date = match date_of(&start_date)? {
-        day_0 if Some(day_0) == first_day.pred_opt() => first_day,
-        date => date,
-    };
+    let date = match day_value(&start_date) {
+        Value::Number(n) if (0.0..1.0).contains(&n) => date_of(&Value::Number(1.0)),
+        date => date_of(&date),
+    }?;
 
     // The first of the month after, less a day
     let last_day = months
@@ -685,6 +682,20 @@ mod tests {
         h::is_exactly("EOMONTH(0, 1)", 59.0);
         h::is_exactly("EOMONTH(0, -1)", 0.0);
         h::is_exactly("EOMONTH(1, 0)", 31.0);
+        // The same day as text or alone in an array, to YEAR and MONTH too
+        for day_0 in ["0", "\"0\"", "{0}", "{\"0\"}"] {
+            h::is_exactly(&format!("EOMONTH({day_0}, 0)"), 31.0);
+            h::is_exactly(&format!("YEAR({day_0})"), 1900.0);
+            h::is_exactly(&format!("MONTH({day_0})"), 1.0);
+            h::is_exactly(&format!("DAY({day_0})"), 0.0);
+        }
+        // 31 December 1899 written as a date is a day of its December, whose
+        // end is itself, the day before 1 January 1900 (day 1): 0
+        h::is_exactly("EOMONTH(\"1899-12-31\", 0)", 0.0);
+        h::is_exactly("EOMONTH(\"1899-12-30\", 0)", 0.0);
+        h::is_exactly("MONTH(\"1899-12-31\")", 12.0);
+        h::fails_with("EOMONTH(\"soon\", 0)", "soon");
+        h::fails_with("YEAR(\"soon\")", "soon");
     }
 
     /// An empty cell is day 0 to every date function, as Excel reads it as 0.
@@ -714,6 +725,16 @@ mod tests {
             ("DATEDIF(INDEX(t.e, 1), DATE(1901, 1, 30), \"D\")", 395.0),
             ("DATEDIF(INDEX(t.e, 1), DATE(1901, 1, 30), \"M\")", 12.0),
             ("DATEDIF(INDEX(t.e, 1), INDEX(t.e, 1), \"D\")", 0.0),
+            // Alone in an array, as FILTER gives one row of a column
+            ("EOMONTH(FILTER(t.e, t.e = 0), 0)", 31.0),
+            ("EDATE(FILTER(t.e, t.e = 0), 1)", 31.0),
+            ("WEEKNUM(FILTER(t.e, t.e = 0))", 53.0),
+            ("ISOWEEKNUM(FILTER(t.e, t.e = 0))", 52.0),
+            (
+                "YEARFRAC(FILTER(t.e, t.e = 0), DATE(1901, 1, 30))",
+                390.0 / 360.0,
+            ),
+            ("WORKDAY(FILTER(t.e, t.e = 0), 10) * 1", 12.0),
         ] {
             h::is_exactly_in(formula, &ctx, expected);
         }

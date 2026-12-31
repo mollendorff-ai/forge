@@ -728,7 +728,7 @@ mod tests {
                     &[("n", vec![1.0, 2.0, 3.0, 4.0])],
                     &[("sales", "=PREV(stock, 10) + n"), ("stock", &stock)],
                 ))
-                .unwrap_or_else(|e| panic!("{stock}: {e}"));
+                .unwrap();
                 assert_eq!(numbers(&m, "sales"), sales_by_hand, "{stock}");
                 assert_eq!(numbers(&m, "stock"), stock_by_hand, "{stock}");
             }
