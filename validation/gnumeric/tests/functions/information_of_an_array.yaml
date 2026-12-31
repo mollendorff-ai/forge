@@ -219,3 +219,28 @@ assumptions:
     value: 0
     formula: =IF(ISNONTEXT(INDEX(d.t, 1)), 1, 0)
     expected: 0
+  test_info_n_of_a_date_named_then_chosen:
+    # the day number of 2024-01-15 (Excel's DATE and N pages); the workbook
+    # held the date's text, whose N is 0 (E-EXPORT-DATE-THROUGH-A-CHOICE)
+    value: 45306
+    formula: "=N(LET(x, DATE(2024,1,15), IF(TRUE, x, 0)))"
+    expected: 45306
+    libreoffice: "Gnumeric 1.12 has no LET"
+  test_info_n_of_a_date_named_then_kept:
+    # the same through IFERROR
+    value: 45306
+    formula: "=N(LET(x, DATE(2024,1,15), IFERROR(x, 0)))"
+    expected: 45306
+    libreoffice: "Gnumeric 1.12 has no LET"
+  test_info_n_of_a_cell_named_then_chosen:
+    # the same for a cell that holds the date
+    value: 45306
+    formula: "=N(LET(x, INDEX(d.w, 1), CHOOSE(2, 0, x)))"
+    expected: 45306
+    libreoffice: "Gnumeric 1.12 has no LET"
+  test_info_type_of_a_date_named_then_chosen:
+    # a date is a number, 1 (Excel's TYPE page); text is 2
+    value: 1
+    formula: "=TYPE(LET(x, DATE(2024,1,15), IF(TRUE, x, 0)))"
+    expected: 1
+    libreoffice: "Gnumeric 1.12 has no LET"

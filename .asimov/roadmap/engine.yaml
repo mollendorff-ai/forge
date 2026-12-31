@@ -579,13 +579,6 @@ backlog:
     how: "Correct the sentence; check each item's acceptance and move it to done"
     acceptance: "VALIDATION.md agrees with forge real-options, and each item is done or says what is left"
     model: "Sonnet 5.5, low: a sentence and three checks"
-  - id: E-EXPORT-DATE-THROUGH-A-CHOICE
-    title: "forge export turns a LET's date into text where IF, CHOOSE or IFERROR hands it to N or TYPE"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). =N(LET(x, DATE(2024,1,15), IF(TRUE, x, 0))) is 45306 in Forge, as in Excel (its N, IF and LET pages: a date is its serial), but the workbook holds N(LET(x, DATE(2024, 1, 15), IF(TRUE, TEXT(YEAR(x) * 10000 + MONTH(x) * 100 + DAY(x), \"0000-00-00\"), 0))), which recalculates to 0 (LibreOffice 26.2; N of text is 0 in Excel). The same with IFERROR(x, 0), with a date of the model (LET(x, k.d, IF(k.v > 0, x, 0))), and TYPE gives 2 for 1. N(LET(x, DATE(2024,1,15), x)), N(IF(TRUE, DATE(2024,1,15), 0)) and LET(x, DATE(2024,1,15), N(IF(TRUE, x, 0))) are written right. The same in rc.51 and rc.52"
-    how: "The rewrite of a date name as its text knows what reads the LET's result, as it does when N is inside the LET"
-    acceptance: "Tests written first and seen to fail: each formula above exported and recalculated gives Forge's figure, 45306 and 1 (Gnumeric or LibreOffice specs)"
-    model: "Sonnet 5.5, medium: one context passed down in the export's rewrite"
   - id: E-DATES-PAST-9999-ELSEWHERE
     title: "WEEKDAY, WEEKNUM, ISOWEEKNUM, DAYS and the other date functions give #NUM! after 9999-12-31, as YEAR does"
     kind: "A wrong answer given in silence"
@@ -702,6 +695,14 @@ backlog:
     acceptance: "The case of the why, in a scalar and in a row formula, written first and seen to fail, and the same for IF, SWITCH and CHOOSE"
     model: "Sonnet 5.5, medium: one more place for a rule that exists"
 done:
+  - id: E-EXPORT-DATE-THROUGH-A-CHOICE
+    title: "forge export turns a LET's date into text where IF, CHOOSE or IFERROR hands it to N or TYPE"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). =N(LET(x, DATE(2024,1,15), IF(TRUE, x, 0))) is 45306 in Forge, as in Excel (its N, IF and LET pages: a date is its serial), but the workbook holds N(LET(x, DATE(2024, 1, 15), IF(TRUE, TEXT(YEAR(x) * 10000 + MONTH(x) * 100 + DAY(x), \"0000-00-00\"), 0))), which recalculates to 0 (LibreOffice 26.2; N of text is 0 in Excel). The same with IFERROR(x, 0), with a date of the model (LET(x, k.d, IF(k.v > 0, x, 0))), and TYPE gives 2 for 1. N(LET(x, DATE(2024,1,15), x)), N(IF(TRUE, DATE(2024,1,15), 0)) and LET(x, DATE(2024,1,15), N(IF(TRUE, x, 0))) are written right. The same in rc.51 and rc.52"
+    how: "The rewrite of a date name as its text knows what reads the LET's result, as it does when N is inside the LET"
+    acceptance: "Tests written first and seen to fail: each formula above exported and recalculated gives Forge's figure, 45306 and 1 (Gnumeric or LibreOffice specs)"
+    model: "Sonnet 5.5, medium: one context passed down in the export's rewrite"
+    built: "2026-12-31: rewrite.rs, may_be_a_date reads a LET's calculation with the names it binds (inside_let, which kind_of_call shares). Tests: a_date_named_then_chosen_is_a_number_to_n, seen to fail (five calculations, a DATE and a date column, N and TYPE), and four cases for LibreOffice in information_of_an_array.yaml, as Gnumeric 1.12 has no LET"
   - id: E-ROW-IN-A-WHOLE-COLUMN
     title: "ROW() is 1 in every row inside an argument read as a whole column"
     why: "Found 2026-12-31 by the review of c31eb16 (a fresh agent). A wrong answer given in silence, in the results and in the values written to a workbook. t: {n: [3, 1, 2], k: [1, 2, 3]}: =SUM(n * ROW()) gave 6, 6, 6, =SUM(OFFSET(n, 0, 0, ROW())) 3, 3, 3 and =SUM(IF(k <= ROW(), n, 0)) 3, 3, 3; by hand, and in LibreOffice 24.2 from Forge's export, 6, 12, 18, then 3, 4, 6 and 3, 4, 6. docs/FEATURES.md says ROW() is the number of the row, from 1"

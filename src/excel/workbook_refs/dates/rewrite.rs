@@ -152,26 +152,30 @@ impl Dates<'_> {
                     .into_iter()
                     .map(|i| self.kind(&args[i])),
             ),
-            "LET" => {
-                // The kind of the body, with the names bound before it
-                let mut inner = Dates {
-                    refs: self.refs,
-                    ctx: self.ctx,
-                    locals: self.locals.clone(),
-                };
-                for pair in args[..args.len().saturating_sub(1)].chunks(2) {
-                    if let [Expr::Reference(name), value] = pair {
-                        let kind = inner.kind(value);
-                        let typed = inner.typed_value(value);
-                        inner.locals.push((Self::word(name), kind, typed));
-                    }
-                }
-                args.last().map_or(Kind::Unknown, |body| inner.kind(body))
-            },
+            "LET" => args
+                .last()
+                .map_or(Kind::Unknown, |body| self.inside_let(args).kind(body)),
             "LAMBDA" | "NA" | "SCENARIO" | "OFFSET" | "INDIRECT" | "VLOOKUP" | "HLOOKUP"
             | "UNIQUE" | "SORT" | "FILTER" | "SEQUENCE" => Kind::Unknown,
             _ => Kind::Number,
         }
+    }
+
+    /// What the calculation of a `LET` is read with: its names, bound.
+    fn inside_let(&self, args: &[Expr]) -> Self {
+        let mut inner = Dates {
+            refs: self.refs,
+            ctx: self.ctx,
+            locals: self.locals.clone(),
+        };
+        for pair in args[..args.len().saturating_sub(1)].chunks(2) {
+            if let [Expr::Reference(name), value] = pair {
+                let kind = inner.kind(value);
+                let typed = inner.typed_value(value);
+                inner.locals.push((Self::word(name), kind, typed));
+            }
+        }
+        inner
     }
 
     /// A date when every argument is one, a number otherwise.
@@ -193,9 +197,12 @@ impl Dates<'_> {
             return false;
         };
         let upper = name.to_uppercase();
+        if upper == "LET" {
+            let inner = self.inside_let(args);
+            return args.last().is_some_and(|body| inner.may_be_a_date(body));
+        }
         let values: Vec<usize> = match upper.as_str() {
             "PREV" => (0..args.len().min(2)).collect(),
-            "LET" => args.len().checked_sub(1).into_iter().collect(),
             "SWITCH" => switch_results(args.len()),
             other => passed_on(other, args.len()).unwrap_or_default(),
         };
