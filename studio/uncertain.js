@@ -18,9 +18,12 @@ export const uncertainCount = (calc) => (calc && calc.at_plan ? Object.keys(calc
 export const uncertainText = (n) => `uncertain: ${n} input${n === 1 ? " is a range" : "s are ranges"}`;
 
 // The note at the top of the Model view of an uncertain model
-export function uncertainNote(n, band) {
+export function uncertainNote(n, band, running) {
+  // The first ranges take a moment (longer on a phone): later ones stay,
+  // dimmed, while the next are worked out
+  const waiting = !band && running ? "<br><b>Working out the ranges…</b>" : "";
   const failed = band && band.error ? `<br>The ranges could not be worked out: ${esc(band.error)}` : "";
-  return `<b>${esc(uncertainText(n))}.</b> Each card shows the plan, and each result the simulation asks about has its range under it, from simulating the model with its own runs and seed. <a href="#an-sim" data-show="analyze">Analyze</a> runs other outputs and seeds.${failed}`;
+  return `<b>${esc(uncertainText(n))}.</b> Each card shows the plan, and each result the simulation asks about has its range under it, from simulating the model with its own runs and seed. <a href="#an-sim" data-show="analyze">Analyze</a> runs other outputs and seeds.${waiting}${failed}`;
 }
 
 // Forge's reason for not weighing a model's scenarios, said in the page's

@@ -21,7 +21,7 @@ import { bandScheduler, listenDistributions, uncertainCount, uncertainText, unce
 import { scopeOf, namesFor, gameResults, suggest, apply, schemaOf, suggestKeys, formulaContext, suggestInFormula } from "./suggest.js";
 import { $, $$, S, leaf, allScalars, inputs, valueOf, unitAt, formattedAt, fmtAt, shortAt, request, rowLabels, functionList, loadFunctions, templates, loadTemplates, fail, busy } from "./state.js";
 import { groupsOf, scalarCards, addButton, addSlot, tagOf, tableCards, reportCards, pulse, showExpected, gameCards, addGameFold, drawGames } from "./cards.js";
-import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, showName, askDelete, deleteElement, isCard } from "./edit.js";
+import { useEditing, openFormulaEditor, closeFormulaEditor, saveFormula, writeFormula, editModel, openAddForm, setAddKind, closeAddForm, saveAdd, showName, askDelete, deleteElement, isCard, showUndo, undoDelete, dismissUndo } from "./edit.js";
 import { renderGrid, listenGrid } from "./grid.js";
 import { defaults, renderAnalyze, listenAnalyze } from "./analyze.js";
 import { listenChance } from "./chance.js";
@@ -168,6 +168,7 @@ async function recalc() {
 const scheduleBands = bandScheduler(S, () => call("simulate", request({ scenario: S.scenario, decision: false })), () => updateValues());
 function finish() {
   updateStatus();
+  showUndo();
   document.body.dataset.state = S.error ? "error" : "ready";
   document.body.dataset.generation = S.generation;
 }
@@ -293,7 +294,7 @@ function updateValues() {
     problem.textContent = S.error || "";
   }
   const un = $("#model-uncertain"), n = uncertainCount(S.calc);
-  if (un) { un.hidden = !n; un.innerHTML = n ? uncertainNote(n, S.band) : ""; }
+  if (un) { un.hidden = !n; un.innerHTML = n ? uncertainNote(n, S.band, document.body.dataset.band === "running") : ""; }
   const d = $("#scn-desc");
   if (d) {
     const info = S.scenarios && S.scenarios.scenarios.find((s) => s.name === S.scenario);
@@ -560,6 +561,11 @@ $("#view-model").addEventListener("mousedown", (e) => { if (e.target.closest("[d
 // ---------- a formula edited, an element added or deleted (edit.js) ----------
 useEditing({ refreshEditor, save, load, openSheet, redraw: () => { renderModel(); updateValues(); } });
 
+$("#undo").addEventListener("click", (e) => {
+  if (e.target.closest("[data-undo]")) undoDelete();
+  else if (e.target.closest("[data-undoclose]")) dismissUndo();
+});
+
 // ---------- the grid (grid.js) and Analyze (analyze.js) ----------
 listenGrid({ openSheet, show });
 listenAnalyze({ setInput });
@@ -601,7 +607,9 @@ vy.addEventListener("input", (e) => {
   if (e.target.id !== "yaml-editor") return;
   paintYaml();
   showKeySuggestions(e.target);
-  if (!yamlDirty() || !S.wide) return;
+  const dirty = yamlDirty();
+  if (dirty) dismissUndo(); // an undo would write the files over the typed text
+  if (!dirty || !S.wide) return;
   clearTimeout(editing);
   editing = setTimeout(applyEditor, 450);
 });
