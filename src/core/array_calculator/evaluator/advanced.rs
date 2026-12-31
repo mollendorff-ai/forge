@@ -196,21 +196,15 @@ pub(super) fn called(
     args: &[Expr],
     ctx: &EvalContext,
 ) -> Result<(Box<Expr>, Box<EvalContext>), EvalError> {
-    let (params, body, mut new_ctx) = match callable {
-        // Written where it is called: its names are those here
-        Expr::FunctionCall { name, args } if name.eq_ignore_ascii_case("LAMBDA") => {
-            let (params, body) = lambda(args)?;
-            (params, body, Box::new(ctx.clone()))
-        },
-        _ => match evaluate(callable, ctx)? {
-            Value::Lambda {
-                params,
-                body,
-                names,
-            } => (params, body, Box::new(ctx.with_names(&names))),
-            _ => return Err(EvalError::new("Cannot call non-lambda value")),
-        },
+    let Value::Lambda {
+        params,
+        body,
+        names,
+    } = evaluate(callable, ctx)?
+    else {
+        return Err(EvalError::new("Cannot call non-lambda value"));
     };
+    let mut new_ctx = Box::new(ctx.with_names(&names));
     if args.len() != params.len() {
         return Err(EvalError::new(format!(
             "Lambda expects {} arguments, got {}",
