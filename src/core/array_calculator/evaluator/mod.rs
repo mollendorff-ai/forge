@@ -9,6 +9,7 @@ mod aggregation;
 mod criterion;
 mod dates;
 pub(crate) mod day_count;
+mod each_choice;
 mod each_item;
 mod error_item;
 mod financial;
@@ -1123,8 +1124,6 @@ mod tests {
         let ctx = array_ctx();
         // ROUND and TEXT, functions of one value, take each item (each_item.rs)
         let err = eval("PMT(p.a, 10, 1000)", &ctx).unwrap_err();
-        assert!(err.message.contains("single value"), "{}", err.message);
-        let err = eval("IFS(p.a > 1, 1, TRUE(), 2)", &ctx).unwrap_err();
         assert!(err.message.contains("single value"), "{}", err.message);
     }
 

@@ -1,7 +1,10 @@
 //! CHOOSE function implementation
 
+use crate::core::array_calculator::evaluator::each_choice::{each_choice, is_by_item};
+use crate::core::array_calculator::evaluator::error_item::{holding, met, AGGREGATE};
+use crate::core::array_calculator::evaluator::typed;
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args_range, EvalContext, EvalError, Expr, Value,
+    require_args_range, EvalContext, EvalError, Expr, Value,
 };
 use num_traits::ToPrimitive;
 
@@ -10,17 +13,29 @@ use num_traits::ToPrimitive;
 /// Returns a value from a list based on a given index
 pub fn eval_choose(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("CHOOSE", args, 2, 255)?;
-    let index = evaluate(&args[0], ctx)?
+    let index = holding(&args[0], ctx)?;
+    if is_by_item(&index) {
+        let known = vec![(0, Ok(index))];
+        return Ok(each_choice("CHOOSE", args, known, ctx, |item| {
+            chosen(&item(0)?, args.len())
+        }));
+    }
+    let at = chosen(&met(index, AGGREGATE)?, args.len())?;
+    typed::record_given(args, Some(at));
+    // The value chosen is handed on, its items' errors kept (ADR-093)
+    holding(&args[at], ctx)
+}
+
+/// The place of the value `index` chooses among `arguments`, the index
+/// itself counted: from 1 to the number of values, cut to a whole number
+fn chosen(index: &Value, arguments: usize) -> Result<usize, EvalError> {
+    let index = index
         .as_cell_number()
         .ok_or_else(|| EvalError::new("CHOOSE index must be a number"))?;
-
-    // From 1 to the number of values, cut to a whole number
-    let Some(at) = index.to_usize().filter(|&at| (1..args.len()).contains(&at)) else {
-        return Err(EvalError::new(format!("CHOOSE index {index} out of range")));
-    };
-    crate::core::array_calculator::evaluator::typed::record_given(args, Some(at));
-    // The value chosen is handed on, its items' errors kept (ADR-093)
-    crate::core::array_calculator::evaluator::error_item::holding(&args[at], ctx)
+    index
+        .to_usize()
+        .filter(|at| (1..arguments).contains(at))
+        .ok_or_else(|| EvalError::new(format!("CHOOSE index {index} out of range")))
 }
 
 #[cfg(test)]

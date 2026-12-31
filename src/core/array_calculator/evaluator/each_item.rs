@@ -83,6 +83,23 @@ fn at(grid: &Grid, row: usize, column: usize) -> Option<&Value> {
     (row < grid.rows() && column < grid.columns()).then(|| &grid[row * grid.columns() + column])
 }
 
+/// The item of `grid`, an argument of `name`, at `row` and `column` of the
+/// arrays paired up ([`at`]): past its rows or columns it is #N/A
+pub(super) fn paired(
+    name: &str,
+    grid: &Grid,
+    row: usize,
+    column: usize,
+) -> Result<Value, EvalError> {
+    at(grid, row, column).cloned().ok_or_else(|| {
+        EvalError::new(format!(
+            "#N/A: {name}'s arrays pair up only as far as the smaller (row {}, column {} is past one of them)",
+            row + 1,
+            column + 1
+        ))
+    })
+}
+
 /// Call `name`, a function of one value ([`of_one_value`]), by `call`: on
 /// its arguments' values, or on each item when one of them is an array of
 /// more than one item. Arrays pair up by row and column, as the operators
@@ -132,21 +149,12 @@ pub(super) fn each_item(
     let outer = ctx.item.get();
     let results = (0..rows * columns)
         .map(|i| {
-                        let (row, column) = (i / columns, i % columns);
+            let (row, column) = (i / columns, i % columns);
             ctx.item.set(Some((row, column)));
             // An item in error is given as its error, and a result in
             // error is kept in its item
             let item = values.iter().map(|value| match value {
-                Ok(Value::Array(grid)) => at(grid, row, column).cloned().map_or_else(
-                    || {
-                        Err(EvalError::new(format!(
-                            "#N/A: {name}'s arrays pair up only as far as the smaller (row {}, column {} is past one of them)",
-                            row + 1,
-                            column + 1
-                        )))
-                    },
-                    one,
-                ),
+                Ok(Value::Array(grid)) => paired(name, grid, row, column).and_then(one),
                 other => other.clone(),
             });
             let result = with_given(args, item.collect(), ctx, &call);

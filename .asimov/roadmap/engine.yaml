@@ -629,13 +629,6 @@ backlog:
     acceptance: "Tests written first and seen to fail: the figures above, and XLOOKUP(9, {1,2}, {5,6}, NA()) still #N/A"
     progress: "2026-12-31: a LAMBDA's parameter holds an error, so LAMBDA(a, 5)(1/0) is 5 and LAMBDA(a, IFERROR(a, 8))(1/0) 8 (built with E-LAMBDA-BODY-READ-UNEVALUATED, whose blind cases found it too; held by a_lambda_parameter_holds_an_error). Left: XLOOKUP's fallback, COUNT and COUNTA"
     model: "Sonnet 5.5, medium: three call sites, one of them lazy"
-  - id: E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY
-    title: "CHOOSE, SWITCH and IFS work item by item over an array, as IF does"
-    kind: "A refusal of a valid input"
-    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). SUM(CHOOSE({1,2}, 5, 6)) is refused ('CHOOSE index must be a number'), SUM(IFS({TRUE,FALSE}, 5, TRUE, 6)) too, and SUM(SWITCH({1,2}, 1, 5, 2, 6)) is '#N/A: SWITCH: no match found', which IFERROR hides. Each is 11 (5 + 6 by hand; LibreOffice 26.2 as an array formula 11, 11, 11). Excel lifts a function of one value over an array (its 'dynamic array formulas and spilled array behavior' page); ADR-094's list of such functions leaves these three out, and IF({TRUE,FALSE}, ...) already works"
-    how: "Pair the index, the expression or the conditions with the results item by item, as IF does, and add the three to ADR-094. A CHOOSE of two whole columns ({1,2} over columns) makes a table of two columns, which Forge does not have (ADR-064): refused, saying so"
-    acceptance: "Tests written first and seen to fail: the three sums 11; CHOOSE({1,2}, r.a, r.b) refused with a message that names the two-dimensional result"
-    model: "Sonnet 5.5, medium: IF's pairing reused"
   - id: E-LAMBDA-RECURSION-ABORTS
     title: "High priority: a LAMBDA that calls itself some 400 times ends Forge with a stack overflow"
     kind: "A crash"
@@ -658,6 +651,14 @@ backlog:
     acceptance: "Tests written first and seen to fail: the two cases above 1 (Excel's SUM, LET, LAMBDA and IF pages), and with IF(FALSE, ...) 0 where s.flag is TRUE (a reference's logical is left out)"
     model: "Sonnet 5.5, medium: the same reading as two finished items"
 done:
+  - id: E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY
+    title: "CHOOSE, SWITCH and IFS work item by item over an array, as IF does"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). SUM(CHOOSE({1,2}, 5, 6)) is refused ('CHOOSE index must be a number'), SUM(IFS({TRUE,FALSE}, 5, TRUE, 6)) too, and SUM(SWITCH({1,2}, 1, 5, 2, 6)) is '#N/A: SWITCH: no match found', which IFERROR hides. Each is 11 (5 + 6 by hand; LibreOffice 26.2 as an array formula 11, 11, 11). Excel lifts a function of one value over an array (its 'dynamic array formulas and spilled array behavior' page); ADR-094's list of such functions leaves these three out, and IF({TRUE,FALSE}, ...) already works"
+    how: "Pair the index, the expression or the conditions with the results item by item, as IF does, and add the three to ADR-094. A CHOOSE of two whole columns ({1,2} over columns) makes a table of two columns, which Forge does not have (ADR-064): refused, saying so"
+    acceptance: "Tests written first and seen to fail: the three sums 11; CHOOSE({1,2}, r.a, r.b) refused with a message that names the two-dimensional result"
+    model: "Sonnet 5.5, medium: IF's pairing reused"
+    built: "2026-12-31, branch claude/affectionate-darwin-ul517d (PR 963). IF, CHOOSE, IFS and SWITCH choose for each item in one file (evaluator/each_choice.rs), their arrays paired by row and column as each_item.rs pairs them. Two things differ from this item as filed. CHOOSE({1,2}, r.a, r.b) is answered, a table of two columns, not refused: a value has rows and columns since ADR-064's addendum. And IF paired a row with a column by length: SUM(IF({TRUE,FALSE}, 1, {10;11})) was 12 in silence for Excel's 23 (1, 10 / 1, 11), found by the blind cases of E-TYPED-TEXT-ITEMS-THROUGH-A-NAME. Tests: choose_ifs_and_switch_work_item_by_item, if_pairs_a_row_with_a_column, both seen to fail; 45 blind cases by a fresh agent on Sonnet (28 failed before), 42 of them given by LibreOffice 24.2 too; four LibreOffice cases in functions_of_an_array.yaml"
   - id: E-TYPED-TEXT-ITEMS-THROUGH-A-NAME
     title: "N reads date text item by item through a LET name too"
     kind: "A wrong answer given in silence"
@@ -665,7 +666,7 @@ done:
     how: "Carry a name's typed items with its binding"
     acceptance: "A test written first and seen to fail: the case above 45292 (2024-01-01's day number by hand)"
     model: "Sonnet 5.5, medium: a name's items"
-    built: "2026-12-31, branch claude/affectionate-darwin-ul517d (PR 963). A name, a LAMBDA's parameter and what a LAMBDA's call gives each carry which of their items are text (typed.rs, Texts; info::typed_texts), read once a call gave each item its own argument. Test: typed_text_is_read_item_by_item_through_a_name, seen to fail with 90598. A fresh agent on Sonnet wrote 35 blind cases (ADR-090) from this item and ADR-054; two need the two-dimensional array constant Forge refuses (ADR-064)"
+    built: "2026-12-31, branch claude/affectionate-darwin-ul517d (PR 963). A name, a LAMBDA's parameter and what a LAMBDA's call gives each carry which of their items are text (typed.rs, Texts; info::typed_texts), read once a call gave each item its own argument. Test: typed_text_is_read_item_by_item_through_a_name, seen to fail with 90598. A fresh agent on Sonnet wrote 35 blind cases (ADR-090) from this item and ADR-054; two need the two-dimensional array constant Forge refuses (ADR-064) and are left out by the maintainer's ruling of 2026-12-17: LET(x,IF({TRUE,FALSE;FALSE,TRUE},'2024-01-15',DATE(2024,1,1)),SUM(N(x))) 90584, and SUM(--ISNONTEXT(LAMBDA(x,x)(...the same IF...))) 2. Three failed and are fixed by E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY"
   - id: E-LAMBDA-BODY-READ-UNEVALUATED
     title: "N of a LAMBDA whose body hands on a parameter bound to date text reads the text as text"
     kind: "A wrong answer given in silence"

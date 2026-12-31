@@ -1,5 +1,7 @@
 //! Advanced functions: LAMBDA, LET, SWITCH
 
+use super::each_choice::{each_choice, is_by_item};
+use super::error_item::{holding, met, AGGREGATE};
 use super::{error_item, evaluate, values_equal, EvalContext, EvalError, Expr, Reference, Value};
 use num_traits::ToPrimitive;
 
@@ -64,37 +66,64 @@ pub fn try_evaluate(
         },
 
         "SWITCH" => {
-            // SWITCH(expression, value1, result1, [value2, result2], ..., [default])
             // An expression, then a value and its result, as in Excel
             if args.len() < 3 {
                 return Err(EvalError::new("SWITCH requires at least 3 arguments"));
             }
-
-            let expr_val = evaluate(&args[0], ctx)?;
-            let remaining = &args[1..];
-
-            let mut i = 0;
-            while i + 1 < remaining.len() {
-                let check_val = evaluate(&remaining[i], ctx)?;
-                if values_equal(&expr_val, &check_val) {
-                    super::typed::record_given(args, Some(i + 2));
-                    return Ok(Some(super::error_item::holding(&remaining[i + 1], ctx)?));
-                }
-                i += 2;
-            }
-
-            if remaining.len() % 2 == 1 {
-                super::typed::record_given(args, Some(args.len() - 1));
-                super::error_item::holding(&remaining[remaining.len() - 1], ctx)?
-            } else {
-                return Err(EvalError::new("#N/A: SWITCH: no match found"));
-            }
+            switch(args, ctx)?
         },
 
         _ => return Ok(None),
     };
 
     Ok(Some(result))
+}
+
+/// `SWITCH(expression, value1, result1, [value2, result2], ..., [default])`
+fn switch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
+    let (matches, default) = matched_and_default(args.len());
+    let no_match = || EvalError::new("#N/A: SWITCH: no match found");
+    let expression = holding(&args[0], ctx)?;
+    let mut by_item = is_by_item(&expression);
+    let mut known = vec![(0, Ok(expression.clone()))];
+    if !by_item {
+        let expression = met(expression, AGGREGATE)?;
+        for at in matches.clone() {
+            let value = holding(&args[at], ctx)?;
+            by_item = is_by_item(&value);
+            known.push((at, Ok(value.clone())));
+            if by_item {
+                break;
+            }
+            if values_equal(&expression, &met(value, AGGREGATE)?) {
+                super::typed::record_given(args, Some(at + 1));
+                return holding(&args[at + 1], ctx);
+            }
+        }
+    }
+    if by_item {
+        return Ok(each_choice("SWITCH", args, known, ctx, |item| {
+            let expression = item(0)?;
+            for at in matches.clone() {
+                if values_equal(&expression, &item(at)?) {
+                    return Ok(at + 1);
+                }
+            }
+            default.ok_or_else(no_match)
+        }));
+    }
+    let default = default.ok_or_else(no_match)?;
+    super::typed::record_given(args, Some(default));
+    holding(&args[default], ctx)
+}
+
+/// The places of the values `SWITCH` matches among its `arguments`, each
+/// followed by its result, and of its default when it has one
+fn matched_and_default(
+    arguments: usize,
+) -> (std::iter::StepBy<std::ops::Range<usize>>, Option<usize>) {
+    let default = arguments.is_multiple_of(2).then(|| arguments - 1);
+    ((1..arguments - 1).step_by(2), default)
 }
 
 /// The parameters and the body of `LAMBDA(param1, param2, ..., body)`, the

@@ -339,6 +339,55 @@ mod tests {
         }
     }
 
+    /// Blind cases of E-TYPED-TEXT-ITEMS-THROUGH-A-NAME (ADR-090): written by
+    /// a fresh agent on Sonnet from the item and ADR-054 alone (2026-12-31),
+    /// as it wrote them: the formula, Excel's answer and how the agent
+    /// worked it out. Two more, of a constant with rows and columns, which
+    /// Forge refuses (ADR-064), are left out by the maintainer's ruling of
+    /// 2026-12-17 and are in the item
+    const BLIND_ITEMS_OF_A_NAME: &[(&str, f64, &str)] = &[
+        ("SUM(N(LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),x)))", 45292.0, "items {text,45292}; N of text is 0"),
+        ("SUM(N(LAMBDA(x,x)(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)))))", 45292.0, "parameter keeps {text,45292}"),
+        ("SUM(N(LET(x,IF({TRUE},\"2024-01-15\",DATE(2024,1,1)),x)))", 0.0, "single text item, N is 0"),
+        ("SUM(N(LET(x,IF({FALSE},\"2024-01-15\",DATE(2024,1,1)),x)))", 45292.0, "single number item 45292"),
+        ("SUM(N(LET(x,IF({TRUE,TRUE,TRUE},\"2024-01-15\",DATE(2024,1,1)),x)))", 0.0, "all three items text"),
+        ("SUM(N(LAMBDA(x,x)(IF({FALSE,FALSE},\"2024-01-15\",DATE(2024,1,1)))))", 90584.0, "all numbers: 2*45292"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),SUM(x+0))", 90598.0, "arithmetic reads text as 45306; 45306+45292"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),SUM(--ISTEXT(x))*10+SUM(--ISNUMBER(x)))", 11.0, "one text, one number; name used twice"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),y,x,SUM(N(y)))", 45292.0, "name bound to another name"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),SUM(N(x))+SUM(x*1))", 135_890.0, "45292 + (45306+45292)"),
+        ("LET(x,IF({TRUE;FALSE;TRUE},\"2024-01-15\",DATE(2024,1,1)),SUM(N(x))+ROWS(x)*1000000)", 3_045_292.0, "one column of 3; one number 45292, plus 3 rows"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)+{0;1}),SUM(N(x)))", 90585.0, "broadcast 2x2: 45292+45293"),
+        ("LAMBDA(x,SUM(N(x))+SUM(x+0))(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)+{0;1}))", 271_782.0, "N sum 90585 plus x+0 sum 181197"),
+        ("LET(x,IFERROR(IF({TRUE,FALSE},NA(),DATE(2024,1,1)),\"2024-01-15\"),SUM(N(x)))", 45292.0, "error replaced by text for item 1"),
+        ("LET(x,IFNA(IF({FALSE,TRUE,TRUE},NA(),DATE(2024,1,1)),\"2024-01-15\"),SUM(--ISTEXT(x)))", 2.0, "two NA items become text"),
+        ("LAMBDA(x,SUM(N(x)))(IFERROR({1,2}+{0,\"abc\"},\"2024-01-15\"))", 1.0, "items {1, text}; N sum 1"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),LET(x,IF({TRUE,FALSE},DATE(2024,1,1),\"2024-01-15\"),SUM(N(x))+SUM(--ISTEXT(x))))", 45293.0, "inner x {45292,text}: 45292+1"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),LET(x,DATE(2024,1,15),SUM(N(x))))", 45306.0, "shadowed by a real date"),
+        ("LET(x,DATE(2024,1,15),SUM(N(LAMBDA(x,x)(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1))))))", 45292.0, "parameter shadows outer name"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),SUM(N(LAMBDA(x,x)(\"2024-01-15\"))))", 0.0, "parameter bound to scalar text shadows x; N is 0"),
+        ("SUM(N(LAMBDA(a,LAMBDA(b,b)(a))(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)))))", 45292.0, "lambda calls lambda, items carried"),
+        ("LET(f,LAMBDA(y,y),g,LAMBDA(z,CHOOSE(1,f)(z)),SUM(N(CHOOSE(1,g)(IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1))))))", 45292.0, "LET-bound lambdas chained"),
+        ("SUM(N(LAMBDA(c,IF(c,\"2024-01-15\",DATE(2024,1,1)))({TRUE,FALSE})))", 45292.0, "body holds the IF"),
+        ("LET(f,LAMBDA(c,IF(c,\"2024-01-15\",DATE(2024,1,1))),SUM(--ISTEXT(CHOOSE(1,f)({TRUE,FALSE,TRUE}))))", 2.0, "call result has two texts"),
+        ("LET(a,LET(b,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),b),SUM(N(a)))", 45292.0, "LET inside a LET value"),
+        ("LET(x,IF({TRUE,FALSE,FALSE},\"2024-01-15\",IF({FALSE,TRUE,FALSE},\"abc\",DATE(2024,1,1))),SUM(N(x))+SUM(--ISTEXT(x)))", 45294.0, "{date text, abc, 45292}: 45292+2"),
+        ("LET(x,IF({TRUE,FALSE,FALSE},\"\",IF({FALSE,TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1))),SUM(--ISNUMBER(x))*100+SUM(--ISTEXT(x)))", 102.0, "empty and date text are text, one number"),
+        ("LET(x,IF({TRUE,FALSE},\"abc\",\"2024-01-15\"),SUM(N(x))+SUM(IFERROR(x+0,7)))", 45313.0, "N both 0; abc+0 errors to 7, date text is 45306"),
+        ("LET(x,CHOOSE({1,2},\"2024-01-15\",DATE(2024,1,1)),SUM(N(x)))", 45292.0, "CHOOSE array gives {text,45292}"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),SUMPRODUCT(N(x))+COLUMNS(x))", 45294.0, "45292 + 2 columns"),
+        ("LET(x,IF({TRUE,FALSE,TRUE,FALSE,TRUE,FALSE,TRUE,FALSE,TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),SUM(N(x)))", 226_460.0, "5 numbers: 5*45292"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),n,N(x),SUM(n)+SUM(--ISTEXT(n)))", 45292.0, "N result is numbers only, no text"),
+        ("LET(x,IF({TRUE,FALSE},\"2024-01-15\",DATE(2024,1,1)),y,x+0,SUM(N(y)))", 90598.0, "arithmetic result is numbers: 45306+45292"),
+    ];
+
+    #[test]
+    fn blind_cases_of_the_items_of_a_name() {
+        for (formula, expected, _) in BLIND_ITEMS_OF_A_NAME {
+            h::is_exactly(formula, *expected);
+        }
+    }
+
     /// An array is read item by item only once a call gave each item its own
     /// argument: until then one answer holds for them all
     #[test]

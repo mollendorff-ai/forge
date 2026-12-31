@@ -2,11 +2,11 @@
 //!
 //! Functions: IF, IFERROR, IFNA, IFS
 
-use crate::core::array_calculator::evaluator::error_item::{holding, kept, met, AGGREGATE};
+use crate::core::array_calculator::evaluator::each_choice::{each_choice, is_by_item};
+use crate::core::array_calculator::evaluator::error_item::{holding, met, AGGREGATE};
 use crate::core::array_calculator::evaluator::typed;
 use crate::core::array_calculator::evaluator::{
-    evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Grid,
-    Value,
+    evaluate, is_na_error, require_args, require_args_range, EvalContext, EvalError, Expr, Value,
 };
 
 /// Text as Excel reads it as a condition: TRUE or FALSE (in any case) is
@@ -43,11 +43,17 @@ pub(super) fn condition(name: &str, value: &Value) -> Result<bool, EvalError> {
 pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 3)?;
     let condition = holding(&args[0], ctx)?;
-    if let Value::Array(conditions) = &condition {
-        if conditions.len() != 1 {
-            typed::forget_given(args);
-            return Ok(eval_if_array(conditions, args, ctx).shaped_like(conditions));
-        }
+    if is_by_item(&condition) {
+        // With no else an item that is FALSE is left empty, which aggregates
+        // skip: AVERAGE(IF(a > 1, a)) averages only the matching values
+        let known = vec![(0, Ok(condition))];
+        return Ok(each_choice(name, args, known, ctx, |item| {
+            Ok(if self::condition(name, &item(0)?)? {
+                1
+            } else {
+                2
+            })
+        }));
     }
     // IF of an error is that error, in Excel too
     let condition = met(condition, AGGREGATE)?;
@@ -64,91 +70,6 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
         holding(&args[2], ctx)
     } else {
         Ok(Value::Boolean(false))
-    }
-}
-
-/// Evaluate IF with an array condition, choosing a result for each element.
-///
-/// With no else branch a false element becomes Null, which aggregates skip,
-/// so `AVERAGE(IF(a > 1, a))` averages only the matching values.
-///
-/// Excel and `LibreOffice` give each element its own result, so an error in
-/// one element of a branch is an error only where that branch is chosen:
-/// `SUM(IF(a > 0, 10 / a, 0))` with a = 0, 1, 2 is 15, and a branch no
-/// element chooses is never an error. An element's error, of its condition
-/// (text that is no logical value is #VALUE!) or of the branch it chooses,
-/// is kept in its item (ADR-093). A branch that is an error as a whole is
-/// evaluated again for each element that chooses it, at that element's row.
-fn eval_if_array(conditions: &Grid, args: &[Expr], ctx: &EvalContext) -> Value {
-    let rows = conditions.len();
-    let when_true = holding(&args[1], ctx);
-    let when_false = args.get(2).map(|arg| (arg, holding(arg, ctx)));
-    let mut by_row = None;
-    // The argument each item is given, so that N reads the item by it
-    let mut given = Vec::with_capacity(rows);
-    let items = conditions
-        .iter()
-        .enumerate()
-        .map(|(row, item)| {
-            let mut chosen = |arg, whole| chosen_element(arg, whole, row, rows, ctx, &mut by_row);
-            let holds = condition("IF", item);
-            // With no else the argument at 2 is none; an item whose condition
-            // is in error is never read
-            given.push(if matches!(holds, Ok(true)) { 1 } else { 2 });
-            kept(holds.and_then(|holds| {
-                if holds {
-                    chosen(&args[1], &when_true)
-                } else if let Some((arg, whole)) = &when_false {
-                    chosen(arg, whole)
-                } else {
-                    Ok(Value::Null)
-                }
-            }))
-        })
-        .collect::<Vec<_>>();
-    typed::record_items(args, conditions.columns(), given);
-    Value::Array(items.into())
-}
-
-/// The element at `row` of the branch `arg`, whose value as a whole is
-/// `whole`: when that is an error, the branch at that row alone (in a context
-/// made once, in `by_row`), unless a row formula is already at one row
-fn chosen_element(
-    arg: &Expr,
-    whole: &Result<Value, EvalError>,
-    row: usize,
-    rows: usize,
-    ctx: &EvalContext,
-    by_row: &mut Option<EvalContext>,
-) -> Result<Value, EvalError> {
-    match whole {
-        Ok(value) => element(value, row, rows),
-        Err(error) if ctx.row().is_some() => Err(error.clone()),
-        Err(_) => {
-            let row_ctx = by_row.get_or_insert_with(|| {
-                let mut row_ctx = ctx.clone();
-                row_ctx.row_count = Some(rows);
-                row_ctx.hidden_row.set(0);
-                row_ctx.whole_args.borrow_mut().clear();
-                row_ctx
-            });
-            row_ctx.current_row = Some(row);
-            element(&holding(arg, row_ctx)?, row, rows)
-        },
-    }
-}
-
-/// The element at `row` of a branch's value: an array of one value per
-/// condition, one value for all, or a scalar
-fn element(branch: &Value, row: usize, rows: usize) -> Result<Value, EvalError> {
-    match branch {
-        Value::Array(items) if items.len() == rows => Ok(items[row].clone()),
-        Value::Array(items) if items.len() == 1 => Ok(items[0].clone()),
-        Value::Array(items) => Err(EvalError::new(format!(
-            "IF: condition has {rows} values but a result has {}",
-            items.len()
-        ))),
-        scalar => Ok(scalar.clone()),
     }
 }
 
@@ -180,6 +101,11 @@ pub fn eval_ifna(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
     }
 }
 
+/// What IFS gives when none of its conditions holds
+fn no_condition() -> EvalError {
+    EvalError::new("#N/A: IFS: no condition is TRUE (consider adding TRUE as the last condition)")
+}
+
 /// Evaluate IFS function - multiple condition checks
 pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     // IFS(condition1, value1, condition2, value2, ...)
@@ -190,19 +116,26 @@ pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         ));
     }
     for (pair, at) in args.chunks(2).zip((0..).step_by(2)) {
-        let condition = evaluate(&pair[0], ctx)?;
-        if matches!(&condition, Value::Array(items) if items.len() != 1) {
-            return Err(EvalError::new("IFS: a condition must be a single value"));
+        let condition = holding(&pair[0], ctx)?;
+        if is_by_item(&condition) {
+            // The conditions before this one are FALSE for every item
+            let known = vec![(at, Ok(condition))];
+            return Ok(each_choice("IFS", args, known, ctx, |item| {
+                for at in (at..args.len()).step_by(2) {
+                    if self::condition("IFS", &item(at)?)? {
+                        return Ok(at + 1);
+                    }
+                }
+                Err(no_condition())
+            }));
         }
-        if self::condition("IFS", &condition)? {
+        if self::condition("IFS", &met(condition, AGGREGATE)?)? {
             typed::record_given(args, Some(at + 1));
             return holding(&pair[1], ctx);
         }
     }
     typed::forget_given(args);
-    Err(EvalError::new(
-        "#N/A: IFS: no condition is TRUE (consider adding TRUE as the last condition)",
-    ))
+    Err(no_condition())
 }
 
 #[cfg(test)]
@@ -420,8 +353,8 @@ mod tests {
     }
 
     /// With a condition of several values, a one-value result is used for
-    /// each, a result of as many values is taken value by value, and a result
-    /// of another length is an error; an error in a result is the error
+    /// each, a result of as many values is taken value by value, and an item
+    /// past a shorter result is #N/A; an error in a result is the error
     #[test]
     fn array_conditions_and_their_results() {
         use crate::core::array_calculator::evaluator::tests as h;
@@ -437,7 +370,7 @@ mod tests {
         );
         h::fails_with(
             "IF({1, 0, 1}, {1, 2}, 0)",
-            "IF: condition has 3 values but a result has 2",
+            "#N/A: IF's arrays pair up only as far as the smaller (row 1, column 3",
         );
         h::fails_with("IF({1, 0}, 1/0, 2)", "Division by zero");
         h::fails_with("IF({1, 0}, 1, 1/0)", "Division by zero");
