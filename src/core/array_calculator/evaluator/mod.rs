@@ -209,12 +209,26 @@ impl Default for EvalContext {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvalError {
     pub message: String,
+    /// The refusal is Forge's own: Excel may answer, or takes no such
+    /// formula. What reads an error as an answer (IFERROR, IFNA, the IS
+    /// functions, TYPE, COUNT) refuses it too, and does not answer for it.
+    pub refused: bool,
 }
 
 impl EvalError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
+            refused: false,
+        }
+    }
+
+    /// What Forge does not work, where Excel may answer or has no error of
+    /// its own ([`Self::refused`])
+    pub fn refusal(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            refused: true,
         }
     }
 }
@@ -365,7 +379,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     .and_then(|at| arr.get(at))
                     .cloned()
                     .ok_or_else(|| EvalError::new(format!("Array index {idx} out of bounds"))),
-                _ => Err(EvalError::new("Cannot index non-array value")),
+                _ => Err(EvalError::refusal("Cannot index non-array value")),
             }
         },
 
@@ -520,7 +534,7 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
                 if let Some(expected_count) = ctx.row_count {
                     let growing = ctx.growing_table.as_deref() == Some(table.as_str());
                     if col.len() != expected_count && !growing {
-                        return Err(EvalError::new(format!(
+                        return Err(EvalError::refusal(format!(
                             "Row count mismatch: {table}.{column} has {} rows but expected \
                              {expected_count}. A row formula reads the same row of another \
                              table; to read the whole column, give it to an aggregate as its \
@@ -623,7 +637,7 @@ fn dispatch(
         }
     }
 
-    Err(EvalError::new(format!("Unknown function: {name}")))
+    Err(EvalError::refusal(format!("Unknown function: {name}")))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -635,7 +649,7 @@ pub(crate) fn require_args(func: &str, args: &[Expr], count: usize) -> Result<()
     if args.len() == count {
         Ok(())
     } else {
-        Err(EvalError::new(format!(
+        Err(EvalError::refusal(format!(
             "{} requires {} argument(s), got {}",
             func,
             count,
@@ -652,7 +666,7 @@ pub(crate) fn require_args_range(
     max: usize,
 ) -> Result<(), EvalError> {
     if args.len() < min || args.len() > max {
-        Err(EvalError::new(format!(
+        Err(EvalError::refusal(format!(
             "{} requires {}-{} arguments, got {}",
             func,
             min,
@@ -674,7 +688,7 @@ pub(crate) fn number_or(arg: &Expr, ctx: &EvalContext, default: f64) -> Result<f
     let value = evaluate(arg, ctx)?;
     if let Value::Array(items) = &value {
         if items.len() != 1 {
-            return Err(EvalError::new(format!(
+            return Err(EvalError::refusal(format!(
                 "Expected a single value, got an array of {}",
                 items.len()
             )));

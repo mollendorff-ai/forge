@@ -96,18 +96,14 @@ pub fn try_evaluate(
 
         "ISEVEN" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("ISEVEN requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("ISEVEN requires a number")?;
             // The remainder of a float is exact, past 2^63 too
             Value::Boolean(val.trunc() % 2.0 == 0.0)
         },
 
         "ISODD" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("ISODD requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("ISODD requires a number")?;
             Value::Boolean(same((val.trunc() % 2.0).abs(), 1.0))
         },
 

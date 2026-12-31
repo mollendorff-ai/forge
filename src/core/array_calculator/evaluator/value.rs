@@ -2,7 +2,7 @@
 //! array, a lambda or an empty cell, and how each reads as a number or a
 //! text where a formula needs one.
 
-use super::{date_serial, number_text};
+use super::{date_serial, number_text, EvalError};
 use crate::core::array_calculator::parser::Expr;
 
 /// Value type that can be returned from evaluation
@@ -264,6 +264,23 @@ impl Value {
             Self::Array(items) if items.len() == 1 => items[0].as_cell_number(),
             other => other.as_number(),
         }
+    }
+
+    /// [`Value::as_cell_number`], or an error that says `message`: Excel's
+    /// #VALUE! for text that is no number, and a refusal of Forge's own for
+    /// an array of several, which Excel works item by item.
+    ///
+    /// # Errors
+    ///
+    /// When the value is no number.
+    pub fn number_for(&self, message: impl std::fmt::Display) -> Result<f64, EvalError> {
+        self.as_cell_number().ok_or_else(|| {
+            if matches!(self, Self::Array(_)) {
+                EvalError::refusal(message.to_string())
+            } else {
+                EvalError::new(message.to_string())
+            }
+        })
     }
 
     /// A value given where a function takes one number or a flag: a number,

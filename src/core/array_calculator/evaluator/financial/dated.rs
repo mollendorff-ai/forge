@@ -96,9 +96,7 @@ pub(super) fn eval_xirr(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
     }
     require_sign_change("XIRR", &values)?;
     let guess = if args.len() > 2 {
-        evaluate(&args[2], ctx)?
-            .as_cell_number()
-            .ok_or_else(|| EvalError::new("XIRR guess must be a number"))?
+        evaluate(&args[2], ctx)?.number_for("XIRR guess must be a number")?
     } else {
         0.1
     };
@@ -118,9 +116,7 @@ pub(super) fn eval_xirr(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
 /// Evaluate `XNPV`.
 pub(super) fn eval_xnpv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 3)?;
-    let rate = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("XNPV requires rate"))?;
+    let rate = evaluate(&args[0], ctx)?.number_for("XNPV requires rate")?;
     let (values, dates) = dated_cash_flows("XNPV", true, &args[1], &args[2], ctx)?;
     if values.len() != dates.len() || values.is_empty() {
         return Err(EvalError::new(

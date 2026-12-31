@@ -7,18 +7,14 @@ use super::super::{
 /// Evaluate EXP function - returns e raised to power of x
 pub fn eval_exp(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("EXP", args, 1)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("EXP requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("EXP requires a number")?;
     Ok(Value::Number(val.exp()))
 }
 
 /// Evaluate LN function - returns natural logarithm
 pub fn eval_ln(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("LN", args, 1)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("LN requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("LN requires a number")?;
     if val <= 0.0 {
         return Err(EvalError::new("LN of non-positive number"));
     }
@@ -28,9 +24,7 @@ pub fn eval_ln(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 /// Evaluate LOG10 function - returns base-10 logarithm
 pub fn eval_log10(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("LOG10", args, 1)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("LOG10 requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("LOG10 requires a number")?;
     if val <= 0.0 {
         return Err(EvalError::new("LOG10 of non-positive number"));
     }
@@ -40,18 +34,14 @@ pub fn eval_log10(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 /// Evaluate LOG function - logarithm in a base, 10 when there is none, as in Excel
 pub fn eval_log(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("LOG", args, 1, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("LOG requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("LOG requires a number")?;
     if val <= 0.0 {
         return Err(EvalError::new("LOG of non-positive number"));
     }
     if args.len() == 1 {
         return Ok(Value::Number(val.log10()));
     }
-    let base = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("LOG base must be a number"))?;
+    let base = evaluate(&args[1], ctx)?.number_for("LOG base must be a number")?;
     if base <= 0.0 {
         return Err(EvalError::new("LOG base must be positive"));
     }

@@ -100,6 +100,21 @@ pub(super) fn none_after_9999(
     Ok(date)
 }
 
+/// The error of a text that is no date in Forge: Excel's `#VALUE!` when it
+/// has no digit (`"abc"`) or is written as `YYYY-MM-DD` with no such day
+/// (`"2024-13-45"`), else a refusal, as Excel reads dates written in ways
+/// Forge does not (`"1/15/2024"`)
+pub(super) fn no_date(text: &str, message: String) -> super::EvalError {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let parts: Vec<&str> = text.split('-').collect();
+    let iso = parts.len() == 3 && parts[0].len() == 4 && parts.iter().all(|part| digits(part));
+    if iso || !text.bytes().any(|b| b.is_ascii_digit()) {
+        super::EvalError::new(message)
+    } else {
+        super::EvalError::refusal(message)
+    }
+}
+
 /// Parse a Value into a `NaiveDate` (supports YYYY-MM-DD strings and Excel serial numbers)
 pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::EvalError> {
     use super::{EvalError, Value};
@@ -109,7 +124,7 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
         Value::Text(s) => {
             // Try YYYY-MM-DD format
             NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                .map_err(|_| EvalError::new(format!("Invalid date format: '{s}'")))
+                .map_err(|_| no_date(s, format!("Invalid date format: '{s}'")))
                 .and_then(none_after_9999)
         },
         Value::Number(n) => {
@@ -127,7 +142,7 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
             })?;
             none_after_9999(date)
         },
-        _ => Err(EvalError::new("Expected date string or serial number")),
+        _ => Err(EvalError::refusal("Expected date string or serial number")),
     }
 }
 

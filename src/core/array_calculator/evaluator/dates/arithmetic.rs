@@ -52,15 +52,9 @@ fn eval_day(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
 /// Evaluate `DATE`.
 fn eval_date(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 3)?;
-    let year = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DATE: year must be a number"))?;
-    let month = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DATE: month must be a number"))?;
-    let day = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DATE: day must be a number"))?;
+    let year = evaluate(&args[0], ctx)?.number_for("DATE: year must be a number")?;
+    let month = evaluate(&args[1], ctx)?.number_for("DATE: month must be a number")?;
+    let day = evaluate(&args[2], ctx)?.number_for("DATE: day must be a number")?;
 
     // Excel cuts each to a whole number. A year from 0 to 1899 is that
     // many years after 1900 (DATE(99, 1, 1) is 1999-01-01); below 0 or
@@ -156,9 +150,7 @@ fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
 fn eval_edate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
     let start_date = evaluate(&args[0], ctx)?;
-    let months = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("EDATE requires months as number"))?;
+    let months = evaluate(&args[1], ctx)?.number_for("EDATE requires months as number")?;
 
     let date = parse_date_value(&start_date)?;
 
@@ -177,9 +169,7 @@ fn eval_edate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
 fn eval_eomonth(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
     let start_date = evaluate(&args[0], ctx)?;
-    let months = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("EOMONTH requires months as number"))?;
+    let months = evaluate(&args[1], ctx)?.number_for("EOMONTH requires months as number")?;
 
     let date = parse_date_value(&start_date)?;
 

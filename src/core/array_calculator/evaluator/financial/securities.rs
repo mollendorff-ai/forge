@@ -10,8 +10,10 @@ use crate::core::array_calculator::evaluator::{
 
 /// A date argument given as an Excel serial number or a date string
 fn date_arg(arg: &Expr, ctx: &EvalContext, what: &str) -> Result<chrono::NaiveDate, EvalError> {
-    parse_date_value(&evaluate(arg, ctx)?)
-        .map_err(|e| EvalError::new(format!("{what}: {}", e.message)))
+    parse_date_value(&evaluate(arg, ctx)?).map_err(|e| EvalError {
+        message: format!("{what}: {}", e.message),
+        ..e
+    })
 }
 
 fn basis_arg(

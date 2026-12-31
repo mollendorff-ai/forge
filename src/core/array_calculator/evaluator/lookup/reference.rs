@@ -38,7 +38,7 @@ pub fn indirect(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError>
     // A formula column or scalar the context does not hold yet is
     // calculated after this formula
     if ctx.formula_names.contains(ref_str.as_str()) {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "INDIRECT: {ref_str} is a formula not calculated before this formula: Forge \
              orders formulas by the names they read, and a text built here is not one. Name \
              it in the formula too, such as + 0 * COUNT({ref_str})"
@@ -54,12 +54,8 @@ pub fn indirect(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError>
 /// Returns a cell reference as a text string
 pub fn eval_address(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("ADDRESS", args, 2, 5)?;
-    let row_num = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("ADDRESS: row must be a number"))?;
-    let col_num = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("ADDRESS: column must be a number"))?;
+    let row_num = evaluate(&args[0], ctx)?.number_for("ADDRESS: row must be a number")?;
+    let col_num = evaluate(&args[1], ctx)?.number_for("ADDRESS: column must be a number")?;
     let abs_num = if args.len() > 2 {
         number_or(&args[2], ctx, 1.0)?
     } else {

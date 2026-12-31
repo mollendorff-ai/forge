@@ -148,12 +148,8 @@ fn finite(result: f64) -> Result<Value, EvalError> {
 /// Both operands as numbers, text as VALUE reads it (`"50%"`; blind case B23
 /// of E-RANGE-NUMERIC-TEXT), or an error naming the side that is not one.
 fn numbers(left: &Value, right: &Value) -> Result<(f64, f64), EvalError> {
-    let l = left
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("Left operand must be a number"))?;
-    let r = right
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("Right operand must be a number"))?;
+    let l = left.number_for("Left operand must be a number")?;
+    let r = right.number_for("Right operand must be a number")?;
     Ok((l, r))
 }
 
@@ -370,17 +366,13 @@ pub(super) fn evaluate_unary_op(op: &str, operand: &Value) -> Result<Value, Eval
         // -(an empty cell) is 0 (ADR-059), and so is its percent; text is
         // read as VALUE reads it (E-NUMBER-TEXT-IN-ARGUMENTS)
         "-" => {
-            let n = operand
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("Operand must be a number"))?;
+            let n = operand.number_for("Operand must be a number")?;
             // 0 - n, so that -(0) is 0 and not -0, as Excel shows it
             Ok(Value::Number(0.0 - n))
         },
         // Excel's `x%`, a hundredth of x
         "%" => {
-            let n = operand
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("Operand of % must be a number"))?;
+            let n = operand.number_for("Operand of % must be a number")?;
             Ok(Value::Number(n / 100.0))
         },
         _ => Err(EvalError::new(format!("Unknown unary operator: {op}"))),

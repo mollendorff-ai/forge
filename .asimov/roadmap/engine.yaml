@@ -12,13 +12,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: E-IFERROR-ANSWERS-FOR-FORGES-REFUSAL
-    title: "IFERROR, IFNA, the IS functions and TYPE do not answer for a refusal that is Forge's own"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-31 by the code review of E-ERROR-IN-AN-ARGUMENT, which mended the same in COUNT and COUNTA. With v [10, 20, 30, -5], IFERROR(SUM(INDEX(t.v, {1,2})), 0) is 0 where Excel gives 30 (10 + 20): INDEX of a list is what Forge does not work yet, and IFERROR reads the refusal as Excel's error. IFERROR(YEAR(\"1/15/2024\"), 0) is 0 where Excel in English gives 2024, IF(ISERROR(LEFT()), 1, 2) is 1 where Excel takes no such formula, and IFERROR(t.nope, 0), a misspelt column, is 0 (Excel's #NAME? gives 0 too)"
-    how: "error_item.rs's excels(e) is the list of the errors Excel gives; read by IFERROR, IFNA, the IS functions, ERROR.TYPE and TYPE as COUNT reads it, for the whole and for an item. Run every spec first: an error Excel gives whose message has no code must join the list, not be refused. A misspelt name keeps Excel's figure and the warning E-UNKNOWN-NAME-UNDER-IFERROR decided"
-    acceptance: "Tests written first and seen to fail: each input above refused with its own message, and a table of the errors Excel gives, one of each message in src/core/array_calculator/evaluator, still answered"
-    model: "Opus 5.6, high: every error message of the engine is in question"
   - id: E-MONTH-END-OF-DAY-ZERO
     title: "EOMONTH of day 0 is 31 January 1900, and an empty cell is day 0 to every date function"
     kind: "A wrong answer given in silence"
@@ -689,6 +682,14 @@ backlog:
     acceptance: "The case of the why, in a scalar and in a row formula, written first and seen to fail, and the same for IF, SWITCH and CHOOSE"
     model: "Sonnet 5.5, medium: one more place for a rule that exists"
 done:
+  - id: E-IFERROR-ANSWERS-FOR-FORGES-REFUSAL
+    title: "IFERROR, IFNA, the IS functions and TYPE do not answer for a refusal that is Forge's own"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 by the code review of E-ERROR-IN-AN-ARGUMENT, which mended the same in COUNT and COUNTA. With v [10, 20, 30, -5], IFERROR(SUM(INDEX(t.v, {1,2})), 0) is 0 where Excel gives 30 (10 + 20): INDEX of a list is what Forge does not work yet, and IFERROR reads the refusal as Excel's error. IFERROR(YEAR(\"1/15/2024\"), 0) is 0 where Excel in English gives 2024, IF(ISERROR(LEFT()), 1, 2) is 1 where Excel takes no such formula, and IFERROR(t.nope, 0), a misspelt column, is 0 (Excel's #NAME? gives 0 too)"
+    how: "error_item.rs's excels(e) is the list of the errors Excel gives; read by IFERROR, IFNA, the IS functions, ERROR.TYPE and TYPE as COUNT reads it, for the whole and for an item. Run every spec first: an error Excel gives whose message has no code must join the list, not be refused. A misspelt name keeps Excel's figure and the warning E-UNKNOWN-NAME-UNDER-IFERROR decided"
+    acceptance: "Tests written first and seen to fail: each input above refused with its own message, and a table of the errors Excel gives, one of each message in src/core/array_calculator/evaluator, still answered"
+    model: "Opus 5.6, high: every error message of the engine is in question"
+    built: "2026-12-31: EvalError carries refused, set by EvalError::refusal where Forge does not work what Excel may (a list for one value, a wrong count of arguments, an unknown function, a date written another way, a TEXT format, OFFSET's and INDIRECT's limits) and by an item's error met in a reader that may answer; error_item::unread reads the flag and no longer the message, so IFERROR, IFNA, the IS functions, TYPE, COUNT and COUNTA follow one rule. Value::number_for says a number is wanted, a refusal for an array of several. A recursion past 512 calls stays Excel's #NUM!, and a misspelt name its warning. Test, seen to fail: a_refusal_of_forges_own_is_no_error_to_answer_for, 9 refusals each in 6 readers, and 10 of Excel's own errors still answered"
   - id: E-NUMBER-TEXT-IN-ARGUMENTS
     title: "ABS(\"50%\"), ROUND(\"1,000.4\", 0) and -\"50%\" read the text as VALUE does, as \"50%\" + 1 now is"
     kind: "A refusal of a valid input"

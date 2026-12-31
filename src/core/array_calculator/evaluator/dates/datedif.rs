@@ -164,15 +164,9 @@ fn eval_days360(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
 /// Evaluate `TIME`.
 fn eval_time(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 3)?;
-    let hour = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("TIME: hour must be a number"))?;
-    let minute = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("TIME: minute must be a number"))?;
-    let second = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("TIME: second must be a number"))?;
+    let hour = evaluate(&args[0], ctx)?.number_for("TIME: hour must be a number")?;
+    let minute = evaluate(&args[1], ctx)?.number_for("TIME: minute must be a number")?;
+    let second = evaluate(&args[2], ctx)?.number_for("TIME: second must be a number")?;
 
     // A fraction of a day, as Excel gives: each part cut to a whole
     // number, and past 24 hours it starts the day again (TIME(27, 0,

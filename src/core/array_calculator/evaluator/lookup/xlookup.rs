@@ -175,13 +175,10 @@ fn first_line_lookup(
     let lookup_val = evaluate(&args[0], ctx)?;
     let table_array = evaluate(&args[1], ctx)?;
     let index = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| {
-            EvalError::new(format!(
-                "#VALUE!: {}: {} must be a number",
-                o.function, o.index
-            ))
-        })?
+        .number_for(format_args!(
+            "#VALUE!: {}: {} must be a number",
+            o.function, o.index
+        ))?
         .trunc();
     let range_lookup = if args.len() > 3 {
         evaluate(&args[3], ctx)?.argument_flag()?

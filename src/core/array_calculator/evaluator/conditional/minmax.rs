@@ -15,7 +15,7 @@ use super::super::{
 /// Evaluate MAXIFS function
 pub fn eval_maxifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if args.len() < 3 || args.len().is_multiple_of(2) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "MAXIFS requires max_range, criteria_range1, criteria1, ...",
         ));
     }
@@ -45,7 +45,7 @@ pub fn eval_maxifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
 /// Evaluate MINIFS function
 pub fn eval_minifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if args.len() < 3 || args.len().is_multiple_of(2) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "MINIFS requires min_range, criteria_range1, criteria1, ...",
         ));
     }

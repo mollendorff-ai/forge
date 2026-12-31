@@ -29,9 +29,7 @@ pub fn eval_choose(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
 /// The place of the value `index` chooses among `arguments`, the index
 /// itself counted: from 1 to the number of values, cut to a whole number
 fn chosen(index: &Value, arguments: usize) -> Result<usize, EvalError> {
-    let index = index
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("CHOOSE index must be a number"))?;
+    let index = index.number_for("CHOOSE index must be a number")?;
     index
         .to_usize()
         .filter(|at| (1..arguments).contains(at))

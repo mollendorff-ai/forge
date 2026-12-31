@@ -157,7 +157,7 @@ pub(super) fn each_item(
     // An item's error met where Excel may have answered is not read as an
     // answer (error_item::unread)
     if reads_errors(name) {
-        if let Some(Err(e)) = values.iter().find(|v| matches!(v, Err(e) if unread(e))) {
+        if let Some(e) = values.first().and_then(refused_in) {
             return Err(e.clone());
         }
     }
@@ -209,11 +209,21 @@ pub(super) fn each_item(
     ctx.item.set(outer);
     // An error Excel may not give, met in a range given whole, is no item's
     // own, for IFERROR or COUNT to answer for: it is the whole call's
-    let refused = results.iter().find_map(|item| match item {
-        Value::Error(e) if unread(e) => Some(e.clone()),
-        _ => None,
-    });
-    refused.map_or_else(|| Ok(Value::Array(Grid::new(results, columns))), Err)
+    let given = Ok(Value::Array(Grid::new(results, columns)));
+    refused_in(&given).cloned().map_or(given, Err)
+}
+
+/// The error in `given`, or in an item of it, that is not read as an answer
+/// ([`unread`])
+fn refused_in(given: &Result<Value, EvalError>) -> Option<&EvalError> {
+    match given {
+        Err(e) => Some(e).filter(|e| unread(e)),
+        Ok(Value::Array(items)) => items.iter().find_map(|item| match item {
+            Value::Error(e) => Some(e).filter(|e| unread(e)),
+            _ => None,
+        }),
+        Ok(_) => None,
+    }
 }
 
 /// `call` with each argument of `args` given as what it gave in `values`

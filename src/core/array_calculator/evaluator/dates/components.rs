@@ -5,6 +5,7 @@ use super::{
     Expr, Timelike, Value,
 };
 use crate::core::array_calculator::evaluator::number_or;
+use crate::core::array_calculator::evaluator::serial::no_date;
 use num_traits::ToPrimitive;
 
 /// The week of the year, counted from January 1
@@ -110,7 +111,7 @@ pub fn try_evaluate(
                 let total_seconds = seconds_of_day("HOUR", n)?;
                 return Ok(Some(Value::Number(f64::from(total_seconds / 3600))));
             }
-            return Err(EvalError::new("HOUR: Could not parse time"));
+            return Err(no_date(&time_str, "HOUR: Could not parse time".to_string()));
         },
 
         "MINUTE" => {
@@ -129,7 +130,10 @@ pub fn try_evaluate(
                 let total_seconds = seconds_of_day("MINUTE", n)?;
                 return Ok(Some(Value::Number(f64::from((total_seconds / 60) % 60))));
             }
-            return Err(EvalError::new("MINUTE: Could not parse time"));
+            return Err(no_date(
+                &time_str,
+                "MINUTE: Could not parse time".to_string(),
+            ));
         },
 
         "SECOND" => {
@@ -148,7 +152,10 @@ pub fn try_evaluate(
                 let total_seconds = seconds_of_day("SECOND", n)?;
                 return Ok(Some(Value::Number(f64::from(total_seconds % 60))));
             }
-            return Err(EvalError::new("SECOND: Could not parse time"));
+            return Err(no_date(
+                &time_str,
+                "SECOND: Could not parse time".to_string(),
+            ));
         },
 
         _ => return Ok(None),

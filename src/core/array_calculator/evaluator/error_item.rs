@@ -35,14 +35,20 @@ pub(super) fn holding(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError
 
 /// An argument of COUNT and COUNTA: one that is an error is a value among
 /// the others, as an item in error is (E-ERROR-IN-AN-ARGUMENT), when the
-/// error is one Excel gives ([`excels`]). Any other is refused still, of an
-/// item too: a misspelling, or what Forge does not work and Excel may.
+/// error is one Excel gives. Any other is refused still, of an item too: a
+/// name that names nothing, a misspelling, and an error [`unread`].
 pub(super) fn counted(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
-    let value =
-        holding(expr, ctx).or_else(|e| excels(&e).then(|| Value::Error(e.clone())).ok_or(e))?;
+    let uncounted = |e: &EvalError| unread(e) || e.message.starts_with("Unknown ");
+    let value = holding(expr, ctx).or_else(|e| {
+        if uncounted(&e) {
+            Err(e)
+        } else {
+            Ok(Value::Error(e))
+        }
+    })?;
     if let Value::Array(items) = &value {
         let refused = items.iter().find_map(|item| match item {
-            Value::Error(e) if !excels(e) => Some(e.clone()),
+            Value::Error(e) if uncounted(e) => Some(e.clone()),
             _ => None,
         });
         if let Some(e) = refused {
@@ -50,32 +56,6 @@ pub(super) fn counted(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError
         }
     }
     Ok(value)
-}
-
-/// Whether `e` is an error Excel gives for the same formula: its message
-/// has Excel's code, or is one of those written without it.
-///
-/// A list of what may be counted, and not of what may not, so that a refusal
-/// it does not know is refused and never counted in silence.
-fn excels(e: &EvalError) -> bool {
-    const SAID: [&str; 15] = [
-        "#N/A",
-        "#DIV/0!",
-        "#NUM!",
-        "#VALUE!",
-        "#REF!",
-        "#CALC!",
-        "ivision by zero",
-        "of negative number",
-        "of non-positive number",
-        "out of range",
-        "no matching values",
-        "of empty set",
-        "requires at least 2 values",
-        "must be between",
-        "zero variance",
-    ];
-    !unread(e) && SAID.iter().any(|said| e.message.contains(said))
 }
 
 /// What reads the value `evaluate` gives: no function (a cell's formula)
@@ -119,10 +99,11 @@ pub(super) fn reader(name: &str) -> u8 {
 /// reader may answer in Excel, so the error is not read as an answer
 const UNREAD: &str = "met inside a function that does not hand an item's error on yet, so it is not read as an answer";
 
-/// Whether `e` is an item's error met by a reader that may answer in Excel
-/// ([`reader`]): what reads an error as an answer refuses it
-pub(super) fn unread(e: &EvalError) -> bool {
-    e.message.contains(UNREAD)
+/// Whether what reads an error as an answer refuses `e`: a refusal of
+/// Forge's own ([`EvalError::refused`]), an item's error met by a reader that
+/// may answer in Excel ([`reader`]) among them
+pub(super) const fn unread(e: &EvalError) -> bool {
+    e.refused
 }
 
 /// `value`, unless it holds an error: an item's error is the formula's,
@@ -135,17 +116,15 @@ pub(super) fn met(value: Value, reader: u8) -> Result<Value, EvalError> {
             .enumerate()
             .find(|(_, item)| matches!(item, Value::Error(_)))
         {
-            let unread = if reader == OTHER && !unread(e) {
+            let said = if reader == OTHER && !unread(e) {
                 format!("; {UNREAD}")
             } else {
                 String::new()
             };
-            return Err(EvalError::new(format!(
-                "{} (item {} of {}{unread})",
-                e.message,
-                at + 1,
-                grid.len()
-            )));
+            return Err(EvalError {
+                message: format!("{} (item {} of {}{said})", e.message, at + 1, grid.len()),
+                refused: reader == OTHER || unread(e),
+            });
         }
     }
     one(value)
@@ -189,7 +168,7 @@ mod tests {
         let again = Value::Array(vec![Value::Error(unread_error.clone())].into());
         assert_eq!(
             met(again, reader("SORT")),
-            Err(EvalError::new(format!(
+            Err(EvalError::refusal(format!(
                 "{} (item 1 of 1)",
                 unread_error.message
             )))
@@ -661,6 +640,58 @@ mod tests {
             })
             .collect();
         assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    /// IFERROR, IFNA, the IS functions and TYPE do not answer for what only
+    /// Forge refuses: Excel gives 4 for the sum (3 + 1, INDEX of a list),
+    /// 200 for NPV's (110/1.1 + 120/1.2), 2024 for the year and takes no
+    /// `LEFT()`; each was the fallback, or an error, in silence
+    #[test]
+    fn a_refusal_of_forges_own_is_no_error_to_answer_for() {
+        let ctx = blind();
+        for (argument, message) in [
+            ("SUM(INDEX(d.n, {1,2}))", "single value"),
+            ("SUM(NPV({0.1,0.2}, 110))", "NPV rate"),
+            ("YEAR(\"1/15/2024\")", "Invalid date format"),
+            ("HOUR(\"3 PM\")", "Could not parse time"),
+            ("LEFT()", "requires 1-2 arguments"),
+            ("IF(1, 2, 3, 4)", "requires 2-3 arguments"),
+            ("NOSUCH(1)", "Unknown function: NOSUCH"),
+            (
+                "ACCRINT(\"1/15/2024\", 1, 2, 0.1, 1, 2)",
+                "Invalid date format",
+            ),
+            ("TEXT(1, \"[h]:mm\")", "is not one Forge reads"),
+        ] {
+            for formula in [
+                format!("IFERROR({argument}, 0)"),
+                format!("IFNA({argument}, 0)"),
+                format!("ISERROR({argument})"),
+                format!("ISNUMBER({argument})"),
+                format!("TYPE({argument})"),
+                format!("SUM(IFERROR(IF({{TRUE,FALSE}}, {argument}, 1), 0))"),
+            ] {
+                h::fails_in(&formula, &ctx, message);
+            }
+        }
+        // a fallback not taken is not read
+        h::is_exactly_in("IFERROR(5, SUM(INDEX(d.n, {1,2})))", &ctx, 5.0);
+        // Excel's own error is answered for, its message with a code or not:
+        // each is #VALUE!, #DIV/0!, #NUM! or #N/A there, by its page
+        for argument in [
+            "YEAR(\"abc\")",
+            "YEAR(\"2024-13-45\")",
+            "HOUR(\"noon\")",
+            "NPV(\"a\", 110)",
+            "SQRT(\"a\")",
+            "1/0",
+            "LN(0)",
+            "LARGE(d.n, 99)",
+            "MATCH(99, d.n, 0)",
+            "CHOOSE(9, 1, 2)",
+        ] {
+            h::is_exactly_in(&format!("IFERROR({argument}, 7)"), &ctx, 7.0);
+        }
     }
 
     /// COUNT and COUNTA count an error of Excel's own, and refuse what only

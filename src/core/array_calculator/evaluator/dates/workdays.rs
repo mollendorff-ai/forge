@@ -43,9 +43,7 @@ pub fn try_evaluate(
         "WORKDAY" => {
             require_args_range(name, args, 2, 3)?;
             let start = evaluate(&args[0], ctx)?;
-            let days = evaluate(&args[1], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("WORKDAY: days must be a number"))?;
+            let days = evaluate(&args[1], ctx)?.number_for("WORKDAY: days must be a number")?;
 
             let mut current = parse_date_value(&start)?;
             let holidays = holidays(args, ctx)?;

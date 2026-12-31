@@ -111,7 +111,7 @@ pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     // IFS(condition1, value1, condition2, value2, ...)
     // Returns the value corresponding to the first TRUE condition
     if args.is_empty() || !args.len().is_multiple_of(2) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "IFS requires an even number of arguments (condition, value pairs)",
         ));
     }

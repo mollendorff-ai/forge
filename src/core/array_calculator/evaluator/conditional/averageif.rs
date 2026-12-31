@@ -45,7 +45,7 @@ pub fn eval_averageif(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
 /// Evaluate AVERAGEIFS function
 pub fn eval_averageifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if args.len() < 3 || args.len().is_multiple_of(2) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "AVERAGEIFS requires avg_range, criteria_range1, criteria1, ...",
         ));
     }

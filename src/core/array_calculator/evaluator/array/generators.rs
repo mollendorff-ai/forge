@@ -39,9 +39,7 @@ fn array_size(name: &str, rows: f64, cols: f64) -> Result<(usize, usize), EvalEr
 /// SEQUENCE(rows, [columns], [start], [step])
 pub fn eval_sequence(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("SEQUENCE", args, 1, 4)?;
-    let rows = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("SEQUENCE: rows must be a number"))?;
+    let rows = evaluate(&args[0], ctx)?.number_for("SEQUENCE: rows must be a number")?;
     let cols = if args.len() > 1 {
         number_or(&args[1], ctx, 1.0)?
     } else {

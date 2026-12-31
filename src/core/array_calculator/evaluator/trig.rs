@@ -13,33 +13,25 @@ pub fn try_evaluate(
     let result = match name {
         "SIN" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("SIN requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("SIN requires a number")?;
             Value::Number(val.sin())
         },
 
         "COS" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("COS requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("COS requires a number")?;
             Value::Number(val.cos())
         },
 
         "TAN" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("TAN requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("TAN requires a number")?;
             Value::Number(val.tan())
         },
 
         "ASIN" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("ASIN requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("ASIN requires a number")?;
             if !(-1.0..=1.0).contains(&val) {
                 return Err(EvalError::new("ASIN argument must be between -1 and 1"));
             }
@@ -48,9 +40,7 @@ pub fn try_evaluate(
 
         "ACOS" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("ACOS requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("ACOS requires a number")?;
             if !(-1.0..=1.0).contains(&val) {
                 return Err(EvalError::new("ACOS argument must be between -1 and 1"));
             }
@@ -59,9 +49,7 @@ pub fn try_evaluate(
 
         "ATAN" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("ATAN requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("ATAN requires a number")?;
             Value::Number(val.atan())
         },
 
@@ -69,41 +57,31 @@ pub fn try_evaluate(
         // ═══════════════════════════════════════════════════════════════════════════
         "SINH" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("SINH requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("SINH requires a number")?;
             Value::Number(val.sinh())
         },
 
         "COSH" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("COSH requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("COSH requires a number")?;
             Value::Number(val.cosh())
         },
 
         "TANH" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("TANH requires a number"))?;
+            let val = evaluate(&args[0], ctx)?.number_for("TANH requires a number")?;
             Value::Number(val.tanh())
         },
 
         "RADIANS" => {
             require_args(name, args, 1)?;
-            let degrees = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("RADIANS requires a number"))?;
+            let degrees = evaluate(&args[0], ctx)?.number_for("RADIANS requires a number")?;
             Value::Number(degrees.to_radians())
         },
 
         "DEGREES" => {
             require_args(name, args, 1)?;
-            let radians = evaluate(&args[0], ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("DEGREES requires a number"))?;
+            let radians = evaluate(&args[0], ctx)?.number_for("DEGREES requires a number")?;
             Value::Number(radians.to_degrees())
         },
 
