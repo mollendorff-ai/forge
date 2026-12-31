@@ -508,7 +508,7 @@ mod tests {
             assert!((got - expected).abs() < 1e-14, "{text}: {got}");
         }
         for text in [
-            "13:00 PM", "1 1/0", "3 a", "1 1/2%", "é PM", "x 1/2", "1 1/x",
+            "13:00 PM", "1 1/0", "3 a", "1 1/2%", "é PM", "x 1/2", "1 1/x", "1 x/2",
         ] {
             h::fails_with(&format!("VALUE(\"{text}\")"), "is not a number");
         }
