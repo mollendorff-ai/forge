@@ -579,13 +579,6 @@ backlog:
     how: "Correct the sentence; check each item's acceptance and move it to done"
     acceptance: "VALIDATION.md agrees with forge real-options, and each item is done or says what is left"
     model: "Sonnet 5.5, low: a sentence and three checks"
-  - id: E-DATES-PAST-9999-ELSEWHERE
-    title: "WEEKDAY, WEEKNUM, ISOWEEKNUM, DAYS and the other date functions give #NUM! after 9999-12-31, as YEAR does"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). rc.52 made YEAR(2958466) and EDATE(2958465, 1) #NUM! (nothing is after 9999-12-31, serial 2,958,465). Others still answer: WEEKDAY(2958466) 7, WEEKNUM(2958466) 1, ISOWEEKNUM(2958466) 52, DAYS(2958466,2958465) 1, DAYS360(2958466,2958465) 0, YEARFRAC(2958465,2958470) 0.0139, DATEDIF(2958465,2958470,\"d\") 5, NETWORKDAYS(2958465,2958470) 4. Excel's pages of WEEKDAY and WEEKNUM: a serial_number out of range for the date base gives #NUM!; its DAYS page: numbers outside the range of valid dates give #NUM!. Gnumeric 1.12 gives an error for all but DAYS (0); LibreOffice, which has later dates, answers. YEARFRAC, DATEDIF, DAYS360 and NETWORKDAYS are an error by the same rule; which code is not on their pages as we have them (Gnumeric: YEARFRAC #NUM!, the others #VALUE!)"
-    how: "The one check YEAR makes, made where every date function reads a serial"
-    acceptance: "Tests written first and seen to fail: WEEKDAY, WEEKNUM and DAYS of 2958466 #NUM!, the others an error IFERROR catches; 2958465 still answers in each"
-    model: "Sonnet 5.5, low: one check in one place"
   - id: E-COUNTUNIQUE-IN-A-ROW-FORMULA
     title: "COUNTUNIQUE(k) in a table's column counts the column, not the row's one value"
     kind: "A wrong answer given in silence"
@@ -695,6 +688,14 @@ backlog:
     acceptance: "The case of the why, in a scalar and in a row formula, written first and seen to fail, and the same for IF, SWITCH and CHOOSE"
     model: "Sonnet 5.5, medium: one more place for a rule that exists"
 done:
+  - id: E-DATES-PAST-9999-ELSEWHERE
+    title: "WEEKDAY, WEEKNUM, ISOWEEKNUM, DAYS and the other date functions give #NUM! after 9999-12-31, as YEAR does"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). rc.52 made YEAR(2958466) and EDATE(2958465, 1) #NUM! (nothing is after 9999-12-31, serial 2,958,465). Others still answer: WEEKDAY(2958466) 7, WEEKNUM(2958466) 1, ISOWEEKNUM(2958466) 52, DAYS(2958466,2958465) 1, DAYS360(2958466,2958465) 0, YEARFRAC(2958465,2958470) 0.0139, DATEDIF(2958465,2958470,\"d\") 5, NETWORKDAYS(2958465,2958470) 4. Excel's pages of WEEKDAY and WEEKNUM: a serial_number out of range for the date base gives #NUM!; its DAYS page: numbers outside the range of valid dates give #NUM!. Gnumeric 1.12 gives an error for all but DAYS (0); LibreOffice, which has later dates, answers. YEARFRAC, DATEDIF, DAYS360 and NETWORKDAYS are an error by the same rule; which code is not on their pages as we have them (Gnumeric: YEARFRAC #NUM!, the others #VALUE!)"
+    how: "The one check YEAR makes, made where every date function reads a serial"
+    acceptance: "Tests written first and seen to fail: WEEKDAY, WEEKNUM and DAYS of 2958466 #NUM!, the others an error IFERROR catches; 2958465 still answers in each"
+    model: "Sonnet 5.5, low: one check in one place"
+    built: "2026-12-31: the check is in parse_date_value (evaluator/serial.rs, none_after_9999), the one place a date function reads a serial or a date's text, so every one has it, a holiday and a security's dates too. Test, seen to fail with 7: no_date_function_reads_a_day_after_9999 (thirteen formulas past the last day, eight at it, by hand and Python's datetime)"
   - id: E-EXPORT-DATE-THROUGH-A-CHOICE
     title: "forge export turns a LET's date into text where IF, CHOOSE or IFERROR hands it to N or TYPE"
     kind: "A wrong answer given in silence"

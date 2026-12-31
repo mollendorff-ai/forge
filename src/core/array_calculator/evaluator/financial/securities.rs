@@ -117,7 +117,7 @@ pub(super) fn eval_accrint(
         4.0 => 4,
         _ => return Err(EvalError::new("#NUM!: ACCRINT frequency must be 1, 2 or 4")),
     };
-    Ok(Value::Number(day_count::accrued_interest(
+    day_count::accrued_interest(
         issue,
         first_interest,
         settlement,
@@ -125,7 +125,8 @@ pub(super) fn eval_accrint(
         par,
         frequency,
         basis,
-    )?))
+    )
+    .map(Value::Number)
 }
 
 #[cfg(test)]
@@ -455,19 +456,18 @@ mod tests {
         assert!(near(quarter, 12.5), "{quarter}");
     }
 
-    /// A coupon past the last date there is: the schedule cannot be built
+    /// A settlement after 9999-12-31 is no date; one on it, 30 days of a
+    /// year of 360 from its issue at 5%, is 1000 x 0.05 / 12 by hand
     #[test]
     fn accrint_past_the_last_date() {
         use super::super::super::tests::fails_with;
-        let base = chrono::NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
-        let last = (chrono::NaiveDate::MAX - base).num_days();
         fails_with(
-            &format!(
-                "ACCRINT({}, {}, {last}, 0.05, 1000, 1)",
-                last - 400,
-                last - 200
-            ),
-            "ACCRINT: cannot build the coupon schedule",
+            "ACCRINT(2958435, 2958435, 2958466, 0.05, 1000, 1)",
+            "ACCRINT settlement: #NUM!: +10000-01-01 is after 9999-12-31",
+        );
+        assert_close(
+            "ACCRINT(2958434, 2958434, 2958465, 0.05, 1000, 1)",
+            50.0 / 12.0,
         );
     }
 }

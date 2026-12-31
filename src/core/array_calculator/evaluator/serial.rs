@@ -87,6 +87,19 @@ pub fn serial_date_text(serial: f64) -> String {
         .map_or_else(|| serial.to_string(), |d| d.format("%Y-%m-%d").to_string())
 }
 
+/// `date`, or `#NUM!` when it is after 9999-12-31, the last date Excel holds
+/// (its DATE page): `YEAR(2958466)` and `EDATE(2958465, 1)`
+pub(super) fn none_after_9999(
+    date: chrono::NaiveDate,
+) -> Result<chrono::NaiveDate, super::EvalError> {
+    if chrono::NaiveDate::from_ymd_opt(9999, 12, 31).is_some_and(|last| date > last) {
+        return Err(super::EvalError::new(format!(
+            "#NUM!: {date} is after 9999-12-31, the last date Excel holds"
+        )));
+    }
+    Ok(date)
+}
+
 /// Parse a Value into a `NaiveDate` (supports YYYY-MM-DD strings and Excel serial numbers)
 pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::EvalError> {
     use super::{EvalError, Value};
@@ -97,6 +110,7 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
             // Try YYYY-MM-DD format
             NaiveDate::parse_from_str(s, "%Y-%m-%d")
                 .map_err(|_| EvalError::new(format!("Invalid date format: '{s}'")))
+                .and_then(none_after_9999)
         },
         Value::Number(n) => {
             // Excel's serial, its fraction cut: the day DATE gives it (day 1
@@ -104,13 +118,14 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
             // 29 February 1900 Excel counts and the calendar never had. The
             // sign is read before the fraction is cut: -0.5 is no day 0.
             let days = Some(*n).filter(|n| *n >= 0.0).and_then(|n| n.to_i64());
-            days.and_then(serial_day).ok_or_else(|| {
+            let date = days.and_then(serial_day).ok_or_else(|| {
                 EvalError::new(if days == Some(60) {
                     format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
                 } else {
                     format!("#NUM!: Invalid Excel date serial: {n}")
                 })
-            })
+            })?;
+            none_after_9999(date)
         },
         _ => Err(EvalError::new("Expected date string or serial number")),
     }
@@ -276,6 +291,47 @@ mod tests {
                 },
                 Err(code) => fails_with(formula, code),
             }
+        }
+    }
+
+    /// No date is after 9999-12-31, serial 2,958,465 (Excel's DATE page):
+    /// its WEEKDAY, WEEKNUM and DAYS pages give #NUM! for a serial out of
+    /// range, and Gnumeric 1.12 an error for each of the others, which gave
+    /// 7, 1, 52, 1, 0, 0.0139, 5 and 4. The last date itself is one: a
+    /// Friday, day 365, so in week 53 of January 1's weeks and in ISO week
+    /// 52 (9999-12-31's Thursday is the 30th); figures by hand and Python's
+    /// `datetime.date(9999, 12, 31)`
+    #[test]
+    fn no_date_function_reads_a_day_after_9999() {
+        use crate::core::array_calculator::evaluator::tests::{fails_with, is_exactly};
+        for formula in [
+            "WEEKDAY(2958466)",
+            "WEEKNUM(2958466)",
+            "ISOWEEKNUM(2958466)",
+            "DAYS(2958466, 2958465)",
+            "DAYS(2958465, 2958466)",
+            "DAYS360(2958466, 2958465)",
+            "YEARFRAC(2958465, 2958470)",
+            "DATEDIF(2958465, 2958470, \"d\")",
+            "NETWORKDAYS(2958465, 2958470)",
+            "NETWORKDAYS(1, 2, 2958466)",
+            "WORKDAY(2958470, -5)",
+            "EDATE(2958466, -1)",
+            "EOMONTH(2958466, -1)",
+        ] {
+            fails_with(formula, "is after 9999-12-31, the last date Excel holds");
+        }
+        for (formula, expected) in [
+            ("WEEKDAY(2958465)", 6.0),
+            ("WEEKNUM(2958465)", 53.0),
+            ("ISOWEEKNUM(2958465)", 52.0),
+            ("DAYS(2958465, 2958464)", 1.0),
+            ("DAYS360(2958464, 2958465)", 0.0),
+            ("YEARFRAC(2958435, 2958465, 3)", 30.0 / 365.0),
+            ("DATEDIF(2958464, 2958465, \"d\")", 1.0),
+            ("NETWORKDAYS(2958464, 2958465)", 2.0),
+        ] {
+            is_exactly(formula, expected);
         }
     }
 
