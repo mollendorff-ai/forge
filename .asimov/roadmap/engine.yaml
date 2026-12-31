@@ -16,7 +16,7 @@ backlog:
     title: "IFERROR, IFNA, the IS functions and TYPE do not answer for a refusal that is Forge's own"
     kind: "A wrong answer given in silence"
     why: "Found 2026-12-31 by the code review of E-ERROR-IN-AN-ARGUMENT, which mended the same in COUNT and COUNTA. With v [10, 20, 30, -5], IFERROR(SUM(INDEX(t.v, {1,2})), 0) is 0 where Excel gives 30 (10 + 20): INDEX of a list is what Forge does not work yet, and IFERROR reads the refusal as Excel's error. IFERROR(YEAR(\"1/15/2024\"), 0) is 0 where Excel in English gives 2024, IF(ISERROR(LEFT()), 1, 2) is 1 where Excel takes no such formula, and IFERROR(t.nope, 0), a misspelt column, is 0 (Excel's #NAME? gives 0 too)"
-    how: "error_item.rs's excels(e) is the list of the errors Excel gives; read by IFERROR, IFNA, the IS functions, ERROR.TYPE and TYPE as COUNT reads it, for the whole and for an item. Run every spec first: an error Excel gives whose message has no code must join the list, not be refused. A misspelt name is refused, as COUNT refuses it"
+    how: "error_item.rs's excels(e) is the list of the errors Excel gives; read by IFERROR, IFNA, the IS functions, ERROR.TYPE and TYPE as COUNT reads it, for the whole and for an item. Run every spec first: an error Excel gives whose message has no code must join the list, not be refused. A misspelt name keeps Excel's figure and the warning E-UNKNOWN-NAME-UNDER-IFERROR decided"
     acceptance: "Tests written first and seen to fail: each input above refused with its own message, and a table of the errors Excel gives, one of each message in src/core/array_calculator/evaluator, still answered"
     model: "Opus 5.6, high: every error message of the engine is in question"
   - id: E-MONTH-END-OF-DAY-ZERO

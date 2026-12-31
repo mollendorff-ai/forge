@@ -31,7 +31,7 @@ flowchart TB
     code --> browser
 ```
 
-Everything in the code, the claims and the browser runs on every pull request that touches what `ci.yml` lists (the code, `validation/`, the examples, the docs and every Markdown file, the roadmaps, the workflows, and what the checks read or run: `build.rs`, `clippy.toml`, `rustfmt.toml`, the `Makefile`, `scripts/`, `.cargo-husky/`, `test-data/` and the metadata files at the root); the suites against other engines run on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly.
+Every pull request runs `ci.yml`, and so does the merge queue on the commit that will land. Its first job reads the diff: a change of pages, roadmaps and changelog fragments alone (`scripts/hook_changes.sh`) runs the claims, and any other change runs the code and the browser too. The suites against other engines run when the change touches `src/`, `validation/`, the build (`Cargo.toml`, `Cargo.lock`, `build.rs`, `.cargo/`) or `validation.yml`, and every Monday. [Which workflow runs what](#which-workflow-runs-what) has the jobs.
 
 ## Unit tests
 
@@ -85,7 +85,7 @@ flowchart LR
 
 | Suite | Compares | With | Runs |
 | --- | --- | --- | --- |
-| `validation/gnumeric` | Every formula case in its spec files | Gnumeric, LibreOffice | `validation.yml`, on pull requests that touch `src/`, `validation/` or `Cargo.toml`, and weekly |
+| `validation/gnumeric` | Every formula case in its spec files | Gnumeric, LibreOffice | `validation.yml`, called by `ci.yml` when the change touches `src/`, `validation/` or the build, and by itself weekly |
 | `validation/sweep` | Generated arguments, drawn from a seed toward the edges | Gnumeric and LibreOffice | `validation.yml`: a few thousand cases per pull request, many more weekly (ADR-062) |
 | `validation/r` | Math, date and financial functions; the analytics (simulation, bootstrap, tornado, ...). The specs of scenarios, variance and break-even load no test (E-R-SPECS-THAT-RUN-NOTHING) | R | `validation.yml` |
 | `validation/games` | Equilibria, tournaments, dynamics, games of many players | Gambit, axelrod, egttools, R | `validation.yml` |
@@ -142,40 +142,59 @@ CI's `forge-wasm` job lints and tests forge-wasm natively, builds the module, ch
 
 ## Which workflow runs what
 
+A change reaches `main` only through the merge queue ([ADR-092](ADR-092-HOW-WORK-GETS-ONTO-MAIN.md)). `ci.yml` runs three times on it: on the pull request, in the queue on the commit that will land, and on `main` after the merge. The ruleset of `main` requires one check, `CI passed`, and nobody is on its bypass list.
+
 ```mermaid
 flowchart TB
-    pr(["pull request or push"]) --> ci["ci.yml<br/>(the paths it lists)"]
-    pr --> val["validation.yml<br/>(src, validation, Cargo.toml changed)"]
-    pr --> ev["expected-values.yml<br/>(validation changed)"]
-    pr --> cq["codeql.yml<br/>(also on main and weekly)"]
-    pr --> inst["install.yml<br/>(Formula, Cargo.toml changed;<br/>and after each release)"]
-    pr --> dg["diagrams.yml<br/>(a Markdown file changed)"]
-    ci --> j1["test: cargo test"]
-    ci --> jb["build: the release binary"] --> jr["repo-checks: validation/repo<br/>against the binary, and coverage<br/>of the three validation crates"]
-    ci --> j2["lint: fmt, clippy on the crate<br/>and the validation crates"]
-    ci --> j3["msrv: build and clippy<br/>on the oldest Rust"]
-    ci --> j4["core-browser: the core<br/>for wasm32, without default features"]
-    ci --> j5["forge-wasm: module, cases, Studio"]
-    ci --> j6["coverage: llvm-cov against the floors"]
-    ci --> j7["mcp-smoke: a real stdio session"]
-    ci --> j8["vscode"]
-    ci --> j9["mutants: each line a pull request<br/>changes in src/, mutated"]
-    j1 --> push
-    jb --> push
-    jr --> push
-    j2 --> push
-    push(["on a push to main"]) --> ud["update-docs: checks FUNCTIONS.md,<br/>writes nothing to main"]
-    push --> ar["auto-release: tag a new version"]
-    val --> v1["gnumeric and sweep"]
-    val --> v2["r"]
-    val --> v3["games"]
-    week(["weekly"]) --> wk["weekly.yml: cargo audit,<br/>tests on stable and beta,<br/>more property cases"]
-    week --> val
+    pr(["pull request"]) --> ci
+    queue(["merge queue: the pull request<br/>merged into the newest main"]) --> ci
+    push(["push to main:<br/>the queue merged it"]) --> ci
+    subgraph ci["ci.yml"]
+        ch["changes: pages alone, or code?<br/>(on main, always code)"]
+        ch --> always["for every change:<br/>build, repo-checks, vscode"]
+        ch -- "code" --> code["test, lint, msrv, core-browser,<br/>forge-wasm, mcp-smoke, coverage"]
+        ch -- "code, not on main" --> mut["mutants on the diff"]
+        ch --> val["validation: calls validation.yml"]
+        val -- "src, validation or<br/>the build changed" --> suites["gnumeric and sweep, r, games"]
+        always --> gate["ci-passed: each job succeeded,<br/>or was skipped for that reason"]
+        code --> gate
+        mut --> gate
+        val --> gate
+        suites --> gate
+    end
+    gate -- "in the queue" --> merged(["merged into main"])
+    ci -- "on main, once test, lint,<br/>build and repo-checks passed" --> after["update-docs: checks FUNCTIONS.md,<br/>writes nothing to main<br/>auto-release: tags a new version"]
+```
+
+| Job of `ci.yml` | What it does |
+| --- | --- |
+| `build`, `repo-checks` | The release binary; `validation/repo` against it, and the coverage of the three validation crates |
+| `vscode` | The VS Code extension |
+| `test` | `cargo test` |
+| `lint`, `msrv` | Formatting, and clippy on the crate and the validation crates; build and clippy on the oldest supported Rust |
+| `core-browser`, `forge-wasm` | The core for wasm32 without default features; the module, its cases and Studio |
+| `mcp-smoke` | A real stdio session |
+| `coverage` | `cargo llvm-cov` against the floors |
+| `mutants` | Each line the change touches in `src/`, mutated. In the queue it passes without running them when the pull request's run passed and the folders the change touches in `src/` have not moved since (ADR-090) |
+| `validation` | The suites of `validation.yml`, reported as `Validation / <job>`; one that fails fails `CI passed` |
+
+The other workflows are not required by the ruleset. The first three also run in the queue:
+
+```mermaid
+flowchart LR
+    pr(["pull request"]) --> cq["codeql.yml<br/>(also on main and weekly)"]
+    pr --> dg["diagrams.yml<br/>(a Markdown file changed;<br/>also on main)"]
+    pr --> ev["expected-values.yml<br/>(validation changed;<br/>skipped in the queue)"]
+    pr --> inst["install.yml<br/>(Formula, Cargo.toml changed)"]
+    pr --> wk["weekly.yml: cargo audit, weekly<br/>and when Cargo.lock changes<br/>(also on main); weekly, tests<br/>on stable and beta and<br/>more property cases"]
+    week(["weekly"]) --> wk
+    week --> val["validation.yml by itself,<br/>with the week's seed"]
     week --> sc["scorecard.yml<br/>(also on main)"]
-    tag(["release"]) --> rel["release.yml: test, build every target,<br/>publish, Homebrew, Studio"]
+    push(["push to main"]) --> posts["posts.yml: when docs/posts/ changes,<br/>starts pages.yml with the latest release"]
+    tag(["release tag"]) --> rel["release.yml: test, build every target,<br/>publish, Homebrew, Studio"]
     rel --> inst
+    rel --> formula(["the formula's pull request,<br/>through the queue"])
     rel --> pages["pages.yml: Studio on GitHub Pages,<br/>then checks the live page"]
-    push --> posts["posts.yml: when docs/posts/ changes,<br/>starts pages.yml with the latest release"]
     posts --> pages
     pages --> blog["the blog of docs/posts/, built by<br/>scripts/posts-site.sh, under /blog/"]
 ```
