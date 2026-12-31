@@ -1032,6 +1032,10 @@ mod tests {
         // read without evaluating it, IF gives text only when both may
         assert!(read("IF(TRUE, \"a\", \"b\")"));
         assert!(!read("IF(TRUE, \"a\", DATE(2024,1,15))"));
+        // and XLOOKUP when its result and its fallback both are, whatever it
+        // looks up and where
+        assert!(read("XLOOKUP(1, t.k, \"a\", \"b\")"));
+        assert!(!read("XLOOKUP(\"k\", t.k, DATE(2024,1,15), \"b\")"));
         assert!(!read("1 + 2"));
         // a value read with the names bound before it, and a name bound by
         // none read as the outer context says (here: no text)
