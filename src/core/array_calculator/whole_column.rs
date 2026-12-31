@@ -286,6 +286,7 @@ mod tests {
             QUARTILE 0 0 0 0 0 0 0\n\
             QUARTILE.EXC 0 0 0 0 0 0 0\n\
             QUARTILE.INC 0 0 0 0 0 0 0\n\
+            RANK - 1 1 1 1 1 1\n\
             RANK.EQ - 1 1 1 1 1 1\n\
             ROWS 0 0 0 0 0 0 0\n\
             RSQ 0 01 01 01 01 01 01\n\
