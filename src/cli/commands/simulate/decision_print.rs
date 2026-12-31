@@ -26,10 +26,13 @@ fn about(x: f64) -> String {
             || display_number(rounded),
             |places| format!("{rounded:.places$}"),
         );
-    format!(
-        "about {}",
+    // Only the zeros after a decimal point say nothing: 730 is not 73
+    let shown = if shown.contains('.') {
         shown.trim_end_matches('0').trim_end_matches('.')
-    )
+    } else {
+        &shown
+    };
+    format!("about {shown}")
 }
 
 /// One input's value as the report writes it: "about" its value; or, when
@@ -189,6 +192,27 @@ mod tests {
         assert_eq!(about(-1234.5), "about -1,230");
         assert_eq!(about(51.234), "about 51.2");
         assert_eq!(about(0.30631), "about 0.306");
+    }
+
+    /// E-SIMULATE-ABOUT-DROPS-ZEROS: a figure from 100 to 999 has no
+    /// decimals, and its zeros are its own. The food truck's EVPI at 500
+    /// draws and seed 3, 729.97 (its draws summed in Python), was printed as
+    /// "about 73". The others are rounded to three digits by hand
+    #[test]
+    fn a_whole_number_keeps_its_zeros() {
+        for (value, shown) in [
+            (729.97, "about 730"),
+            (100.0, "about 100"),
+            (150.0, "about 150"),
+            (700.0, "about 700"),
+            (-990.0, "about -990"),
+            (99.96, "about 100"),
+            (999.6, "about 1,000"),
+            (20.04, "about 20"),
+            (0.5, "about 0.5"),
+        ] {
+            assert_eq!(about(value), shown, "{value}");
+        }
     }
 
     #[test]

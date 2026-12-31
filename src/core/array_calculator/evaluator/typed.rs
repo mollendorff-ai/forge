@@ -19,15 +19,55 @@ pub enum Binding {
 
 type Names<V> = std::collections::HashMap<String, V, foldhash::fast::FixedState>;
 
+/// The row and column of an item of an array
+pub(super) type Item = (usize, usize);
+
+/// The place of `item` among `items` items in rows of `columns`: one row or
+/// one column is repeated along another array's, as the items pair up
+/// (`each_item.rs`)
+const fn place(columns: usize, items: usize, (row, column): Item) -> usize {
+    let row = if items == columns { 0 } else { row };
+    let column = if columns == 1 { 0 } else { column };
+    row * columns + column
+}
+
+/// Which items of a value are text that is text, a date's shape or not
+/// (`info::typed_texts`): one answer for a value read as a whole.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Texts {
+    columns: usize,
+    items: Vec<bool>,
+}
+
+impl Texts {
+    /// The one answer `text` for every item
+    pub(super) fn whole(text: bool) -> Self {
+        Self::new(1, vec![text])
+    }
+
+    /// An answer for each item, row by row, in rows of `columns`
+    pub(super) const fn new(columns: usize, items: Vec<bool>) -> Self {
+        Self { columns, items }
+    }
+
+    /// Whether the item at `item` is text; every item, with none given.
+    pub(super) fn at(&self, item: Option<Item>) -> bool {
+        item.map_or_else(
+            || self.items.iter().all(|text| *text),
+            |item| self.items.get(place(self.columns, self.items.len(), item)) == Some(&true),
+        )
+    }
+}
+
 /// The names `LET` and `LAMBDA` bound, in a context: which hold a typed
 /// value, and for each what it is to ISFORMULA.
 #[derive(Debug, Clone, Default)]
 pub struct TypedNames {
     typed: std::collections::HashSet<String, foldhash::fast::FixedState>,
     bound: Names<Binding>,
-    /// The names bound to text that is text, a date's shape or not
-    /// (`info::typed_text`)
-    text: std::collections::HashSet<String, foldhash::fast::FixedState>,
+    /// The names bound to text that is text, a date's shape or not, or to an
+    /// array with such items (`info::typed_texts`)
+    text: Names<Texts>,
 }
 
 impl TypedNames {
@@ -36,19 +76,16 @@ impl TypedNames {
         self.typed.contains(name)
     }
 
-    /// Whether `name` is bound to text that is text, a date's shape or not:
-    /// `LET(x, "2024-01-15", N(x))` is 0, as in Excel.
-    pub(super) fn is_text(&self, name: &str) -> bool {
-        self.text.contains(name)
+    /// Whether `name` is bound to text that is text, a date's shape or not
+    /// (`LET(x, "2024-01-15", N(x))` is 0, as in Excel), read at `item` of
+    /// the array it is bound to ([`Texts::at`]).
+    pub(super) fn is_text(&self, name: &str, item: Option<Item>) -> bool {
+        self.text.get(name).is_some_and(|texts| texts.at(item))
     }
 
-    /// Say that `name` is bound to text that is text (`text`) or not.
-    pub(super) fn names_text(&mut self, name: &str, text: bool) {
-        if text {
-            self.text.insert(name.to_string());
-        } else {
-            self.text.remove(name);
-        }
+    /// Say which items of what `name` is bound to are text that is text.
+    pub(super) fn names_text(&mut self, name: &str, texts: Texts) {
+        self.text.insert(name.to_string(), texts);
     }
 
     /// What `name` is to ISFORMULA when `LET` or `LAMBDA` bound it: `None`
@@ -105,9 +142,9 @@ impl EvalContext {
     pub(super) fn bind_arg(&mut self, name: &str, value: Value, arg: &Expr, outer: &Self) {
         let typed = is_typed(arg, outer);
         let holds = !typed && super::info::holds_formula(arg, outer) == Some(true);
-        let text = super::info::typed_text(arg, &value, outer);
+        let texts = super::info::typed_texts(arg, &value, outer);
         self.bind(name.to_string(), value, typed);
-        self.typed_names.names_text(name, text);
+        self.typed_names.names_text(name, texts);
         if !typed {
             self.typed_names.names_formula(name, holds);
         }
@@ -148,9 +185,52 @@ thread_local! {
         std::cell::RefCell::default();
 }
 
+thread_local! {
+    /// For each call of a `LAMBDA` evaluated on this thread (by the address
+    /// of what it calls), which items of what it gave the last time are text
+    /// that is text, a date's shape or not (`info::typed_texts`)
+    static GAVE_TEXT: std::cell::RefCell<std::collections::HashMap<usize, Texts, foldhash::fast::FixedState>> =
+        std::cell::RefCell::default();
+}
+
+thread_local! {
+    /// Whether a call was worked item by item since the formula's evaluation
+    /// started: until one is, the items of an array are all text or none
+    static BY_ITEM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a call of `IF`, `IFERROR` or `IFNA` gave each item of an array its
+/// own argument since the formula's evaluation started.
+pub(super) fn worked_by_item() -> bool {
+    BY_ITEM.get()
+}
+
+/// Record which items of what the call of `callable` gave are text. The body
+/// evaluated is a copy, gone once the call is, so what its calls chose is
+/// read while it is there.
+pub(super) fn record_call(callable: &Expr, texts: Texts) {
+    let address = std::ptr::from_ref(callable) as usize;
+    GAVE_TEXT.with(|map| map.borrow_mut().insert(address, texts));
+}
+
+/// Forget what `callable` gave: a node of a `LAMBDA`'s body may be where one
+/// of its last call was.
+pub(super) fn forget_call(callable: &Expr) {
+    let address = std::ptr::from_ref(callable) as usize;
+    GAVE_TEXT.with(|map| map.borrow_mut().remove(&address));
+}
+
+/// Whether the call of `callable` gave text at `item` ([`Texts::at`]) when it
+/// was last evaluated: `None` when it was not, or ended in an error.
+pub(super) fn call_gave_text(callable: &Expr, item: Option<Item>) -> Option<bool> {
+    let address = std::ptr::from_ref(callable) as usize;
+    GAVE_TEXT.with(|map| map.borrow().get(&address).map(|texts| texts.at(item)))
+}
+
 /// Record that the call with arguments `args` gave an array of `columns`
 /// columns, whose items, row by row, were given the arguments at `given`.
 pub(super) fn record_items(args: &[Expr], columns: usize, given: Vec<usize>) {
+    BY_ITEM.set(true);
     GIVEN_ITEMS.with(|map| {
         map.borrow_mut()
             .insert(args.as_ptr() as usize, (columns, given))
@@ -161,15 +241,11 @@ pub(super) fn record_items(args: &[Expr], columns: usize, given: Vec<usize>) {
 /// `row` and `column`, when it last worked item by item: its one row or
 /// column is repeated along another array's, as the items pair up
 /// (`each_item.rs`). `None` when it gave no such item.
-pub(super) fn item_given(args: &[Expr], (row, column): (usize, usize)) -> Option<usize> {
+pub(super) fn item_given(args: &[Expr], item: Item) -> Option<usize> {
     GIVEN_ITEMS.with(|map| {
         let map = map.borrow();
         map.get(&(args.as_ptr() as usize))
-            .and_then(|(columns, given)| {
-                let row = if given.len() == *columns { 0 } else { row };
-                let column = if *columns == 1 { 0 } else { column };
-                given.get(row * columns + column).copied()
-            })
+            .and_then(|(columns, given)| given.get(place(*columns, given.len(), item)).copied())
     })
 }
 
@@ -206,6 +282,8 @@ pub(super) fn given_by(args: &[Expr]) -> Option<usize> {
 pub fn forget_every_choice() {
     GIVEN_ITEMS.with(|map| map.borrow_mut().clear());
     GIVEN.with(|map| map.borrow_mut().clear());
+    GAVE_TEXT.with(|map| map.borrow_mut().clear());
+    BY_ITEM.set(false);
 }
 
 /// The argument the call with `args` gave when it was last evaluated: none
@@ -216,9 +294,9 @@ pub(super) fn chosen(args: &[Expr]) -> Option<Vec<&Expr>> {
     Some(given.and_then(|at| args.get(at)).into_iter().collect())
 }
 
-/// The arguments of `IF`, `CHOOSE`, `IFS`, `SWITCH`, `IFERROR` or `IFNA`
-/// that may be what it gives: not its condition, index or the values it
-/// matches. `IFERROR` and `IFNA` give their value, or their fallback when
+/// The arguments of `IF`, `CHOOSE`, `IFS`, `SWITCH`, `IFERROR`, `IFNA` or
+/// `XLOOKUP` that may be what it gives, or hold it: not its condition, index
+/// or the values it matches. `IFERROR` and `IFNA` give their value, or their fallback when
 /// the value is an error, which text typed in the formula never is.
 pub(super) fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
     match name {
@@ -227,6 +305,7 @@ pub(super) fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
             _ => args.iter().collect(),
         },
         "IFS" => args.iter().skip(1).step_by(2).collect(),
+        "XLOOKUP" => args.iter().skip(2).take(2).collect(),
         // a result for each match, and the default when there is one
         "SWITCH" => {
             let mut given: Vec<&Expr> = args.iter().skip(2).step_by(2).collect();

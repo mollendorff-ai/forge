@@ -238,6 +238,27 @@ mod tests {
         h::fails_with("SUM(LET(x, SQRT({4;-1}), x))", "(item 2 of 2)");
     }
 
+    /// A LAMBDA's parameter bound to an argument in error holds that error,
+    /// as a LET name does (Excel's LAMBDA, IFERROR, IFNA and ISNA pages).
+    /// Forge refused the call. Found by a blind case of
+    /// E-LAMBDA-BODY-READ-UNEVALUATED
+    #[test]
+    fn a_lambda_parameter_holds_an_error() {
+        for (formula, expected) in [
+            ("LAMBDA(x, 5)(1/0)", 5.0),
+            ("LAMBDA(x, IFERROR(x, 7))(1/0)", 7.0),
+            ("LAMBDA(x, IFNA(x, 7))(NA())", 7.0),
+            ("LAMBDA(x, SUM(IFERROR(x, 0)))(SQRT({4;-1}))", 2.0),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+        assert!(h::truth("LAMBDA(x, ISNA(x))(NA())"));
+        for formula in ["LAMBDA(x, x)(1/0)", "LAMBDA(x, IFNA(x, 7))(1/0)"] {
+            h::fails_with(formula, "Division by zero");
+        }
+        h::fails_with("LAMBDA(x, SUM(x))(SQRT({4;-1}))", "(item 2 of 2)");
+    }
+
     /// Blind cases of a name LET binds to an error, written as they were by
     /// a fresh agent on Haiku from that rule and Excel's LET, IFERROR, IFNA,
     /// ISERROR, ISERR, ISNA, ISNUMBER, TYPE, COUNT, SUM, IF and CHOOSE pages
@@ -350,7 +371,13 @@ mod tests {
 
     #[test]
     fn blind_cases_of_a_let_name_holding_an_error() {
-        for &(formula, expected, source) in BLIND_LET_ERRORS {
+        answers_as_blind(BLIND_LET_ERRORS);
+    }
+
+    /// Each blind case: a formula, Excel's answer (a number, TRUE or FALSE,
+    /// or an error's code) and its source
+    fn answers_as_blind(cases: &[(&str, &str, &str)]) {
+        for &(formula, expected, source) in cases {
             match expected {
                 "TRUE" | "FALSE" => {
                     assert_eq!(
@@ -359,11 +386,60 @@ mod tests {
                         "{formula} ({source})"
                     );
                 },
-                // Forge's "Division by zero" is #DIV/0!
+                // Forge's "Division by zero" is #DIV/0!, and its "SQRT of
+                // negative number" #NUM!
                 "#DIV/0!" => h::fails_with(formula, "Division by zero"),
+                "#NUM!" => h::fails_with(formula, "SQRT of negative number"),
                 number => h::is_exactly(formula, number.parse().unwrap()),
             }
         }
+    }
+
+    /// Blind cases of the names a LAMBDA reads and of a parameter bound to
+    /// an error, written as they were by a fresh agent on Sonnet from the two
+    /// rules and Excel's LAMBDA, LET, IF, CHOOSE, IFERROR, IFNA, ISERROR,
+    /// ISNA, SUM and SEQUENCE pages (2026-12-27): the formula, Excel's answer
+    /// and the agent's source
+    const BLIND_LAMBDA_NAMES: &[(&str, &str, &str)] = &[
+        ("LET(a, 10, f, LAMBDA(x, x*a), LET(a, 3, CHOOSE(1, f)(2)))", "20", "Lexical scope: f reads a=10 where written; 2*10"),
+        ("LET(k, 1, f, LAMBDA(x, x+k), LET(k, 100, g, LAMBDA(y, CHOOSE(1, f)(y)+k), LET(k, 1000, CHOOSE(1, g)(0)+k)))", "1101", "3 levels: f(0)=1, g adds 100, outer expression adds 1000"),
+        ("LAMBDA(x, LAMBDA(x, x*2)(x+1)+x)(5)", "17", "Parameter shadowing: (5+1)*2 + 5"),
+        ("LET(a, 1, f, LAMBDA(x, LET(a, x+a, a*10)), CHOOSE(1, f)(2)+a)", "31", "LET value reads outer a: (2+1)*10, then +1"),
+        ("LAMBDA(n, LET(f, LAMBDA(x, x-n), LAMBDA(n, CHOOSE(1, f)(n))(50)))(8)", "42", "f captured n=8; called with 50"),
+        ("LAMBDA(x, LAMBDA(y, x-y))(10)(3)", "7", "Currying: 10-3"),
+        ("LET(make, LAMBDA(n, LAMBDA(x, x+n)), addone, CHOOSE(1, make)(1), addten, CHOOSE(1, make)(10), CHOOSE(1, addone)(5)*100+CHOOSE(1, addten)(5))", "615", "Two closures, own n: 6*100+15"),
+        ("LET(y, 1000, CHOOSE(1, LET(y, 4, LAMBDA(x, x*y)))(3)+y)", "1012", "Closure returned by LET keeps y=4: 12+1000"),
+        ("LET(k, 2, g, IF(TRUE, LET(k, 7, LAMBDA(x, x+k)), LAMBDA(x, x)), LET(k, 100, CHOOSE(1, g)(1)))", "8", "Closure returned by IF keeps k=7"),
+        ("LET(m, 3, g, CHOOSE(2, LAMBDA(x, x+m), LAMBDA(x, x*m)), LAMBDA(m, CHOOSE(1, g)(m))(5))", "15", "CHOOSE picks x*m with m=3; called with 5"),
+        ("LET(n, 2, f, LAMBDA(x, x*n), LAMBDA(n, g, CHOOSE(1, g)(n))(9, f))", "18", "Closure passed to LAMBDA with same-named parameter: 9*2"),
+        ("LET(comp, LAMBDA(f, g, LAMBDA(x, CHOOSE(1, f)(CHOOSE(1, g)(x)))), inc, LAMBDA(x, x+1), dbl, LAMBDA(x, x*2), CHOOSE(1, comp)(inc, dbl)(5)*100+CHOOSE(1, comp)(dbl, inc)(5))", "1112", "Composition: inc(dbl(5))=11, dbl(inc(5))=12"),
+        ("LAMBDA(a, LAMBDA(b, LAMBDA(d, a*100+b*10+d)))(1)(2)(3)", "123", "Currying three deep"),
+        ("LET(s, \"ab\", f, LAMBDA(t, s&t), LAMBDA(s, CHOOSE(1, f)(s))(\"cd\"))=\"abcd\"", "TRUE", "Captured text s=ab, argument cd"),
+        ("LET(flag, FALSE, f, LAMBDA(x, IF(flag, x, -x)), LET(flag, TRUE, CHOOSE(1, f)(4)))", "-4", "Captured boolean is FALSE"),
+        ("LET(v, {1,2,3}, f, LAMBDA(m, SUM(v*m)), LET(v, {10,20}, CHOOSE(1, f)(2)))", "12", "Captured array: (1+2+3)*2"),
+        ("LET(h, LAMBDA(x, x*3), f, LAMBDA(y, CHOOSE(1, h)(y)+1), LET(h, LAMBDA(x, x*100), CHOOSE(1, f)(2)))", "7", "Captured LAMBDA h is x*3: 6+1"),
+        ("LET(base, 1, fact, LAMBDA(self, n, IF(n<=1, base, n*CHOOSE(1, self)(self, n-1))), LET(base, 999, CHOOSE(1, fact)(fact, 5)))", "120", "5! with captured base case 1"),
+        ("LAMBDA(b, LET(pow, LAMBDA(self, n, IF(n=0, 1, b*CHOOSE(1, self)(self, n-1))), LAMBDA(b, CHOOSE(1, pow)(pow, 3))(10)))(-2)", "-8", "Recursion with captured b=-2: (-2)^3"),
+        ("LET(z, 0, f, LAMBDA(x, x+z), LAMBDA(z, CHOOSE(1, f)(-2.5))(7))", "-2.5", "Captured zero, not the caller's 7"),
+        ("LAMBDA(n, LAMBDA(k, SUM(SEQUENCE(n))+k))(4)(1)", "11", "SUM(SEQUENCE(4))=10, +1"),
+        ("LAMBDA(x, 5)(1/0)", "5", "Unread error argument does not propagate"),
+        ("LAMBDA(x, y, IF(x>0, x, y))(3, 1/0)", "3", "IF does not take the error branch"),
+        ("LAMBDA(x, IFERROR(x, 7))(1/0)", "7", "IFERROR catches the parameter's error"),
+        ("LAMBDA(x, IFNA(x, 3))(1/0)", "#DIV/0!", "IFNA catches only #N/A"),
+        ("LAMBDA(x, ISNA(x))(NA())", "TRUE", "ISNA of a #N/A parameter"),
+        ("LAMBDA(x, ISERROR(x))(SQRT(-1))", "TRUE", "ISERROR of a #NUM! parameter"),
+        ("LAMBDA(x, x*0)(1/0)", "#DIV/0!", "Reading an error parameter yields that error"),
+        ("LAMBDA(x, SUM(IFERROR(x, 10)))(1/{1,0,2})", "11.5", "Item errors kept: 1+10+0.5"),
+        ("LAMBDA(x, SUM(x))(SQRT({4,-1}))", "#NUM!", "SUM over an array with a #NUM! item"),
+        ("LET(e, 1/0, f, LAMBDA(flag, IF(flag, e, 2)), CHOOSE(1, f)(FALSE))", "2", "Captured error in the branch not taken"),
+        ("LET(e, 1/0, f, LAMBDA(flag, IF(flag, e, 2)), CHOOSE(1, f)(TRUE))", "#DIV/0!", "Captured error read by the taken branch"),
+        ("LAMBDA(x, LAMBDA(y, IFERROR(x, y)))(1/0)(9)", "9", "Closure holds the error; IFERROR answers"),
+        ("LAMBDA(x, LAMBDA(y, y*2))(NA())(4)", "8", "Captured #N/A never read"),
+    ];
+
+    #[test]
+    fn blind_cases_of_a_lambdas_names() {
+        answers_as_blind(BLIND_LAMBDA_NAMES);
     }
 
     /// Blind cases (ADR-090): written by a fresh agent on Sonnet 5.5 from

@@ -56,7 +56,7 @@ pub struct ArrayCalculator {
     /// shared context holds under `table.column`: OFFSET finds the table
     /// column a name is bound to by that list's identity, and a bare name was
     /// never that list (E-MONTE-CARLO-SPEED)
-    laid_columns: evaluator::NameMap<Rc<evaluator::LaidColumns>>,
+    laid_columns: evaluator::NameMap<std::sync::Arc<evaluator::LaidColumns>>,
     /// Whether the models of the included files are left in the model given
     /// back, calculated: false for a caller that reads only the model's own scalars and
     /// tables once it is calculated ([`Self::leaving_included_models`])

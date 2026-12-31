@@ -63,13 +63,13 @@ impl ArrayCalculator {
             // sharing it: nothing is put in the scalars or taken out again.
             // Found by its name, a key made only the first time
             if !self.laid_columns.contains_key(name) {
-                self.laid_columns.insert(name.to_string(), Rc::default());
+                self.laid_columns.insert(name.to_string(), Arc::default());
             }
             let laid = self.laid_columns.get_mut(name).expect("just laid");
             // A column is only ever added to the table, and dropped from what
             // is laid when it is calculated: the same count is the same columns
             if laid.by_name.len() != table.columns.len() {
-                let columns = Rc::make_mut(laid);
+                let columns = Arc::make_mut(laid);
                 for (col_name, col) in &table.columns {
                     if !columns.by_name.contains_key(col_name) {
                         columns.insert(
@@ -79,7 +79,7 @@ impl ArrayCalculator {
                     }
                 }
             }
-            Rc::clone(laid)
+            Arc::clone(laid)
         });
         ctx.current_row = None;
         ctx.row_count = Some(table.map_or(0, |(_, table)| table.row_count()));
@@ -140,7 +140,7 @@ impl ArrayCalculator {
     pub(super) fn forget_laid_column(&mut self, table: &str, column: &str) {
         // The formula's evaluation laid the table, and nothing removed it
         let laid = self.laid_columns.get_mut(table).expect(super::KEPT);
-        Rc::make_mut(laid).by_name.remove(column);
+        Arc::make_mut(laid).by_name.remove(column);
     }
 }
 

@@ -18,10 +18,13 @@ pub enum Value {
     /// (E-ROW-AND-COLUMN-SHAPE); its items are shared, not copied
     /// (T1-COLUMN-COPIES)
     Array(Grid),
-    /// A lambda function value (parameter names, body expression)
+    /// A lambda function value (parameter names, body expression, and the
+    /// names of the place it is written in, which its body reads wherever it
+    /// is called)
     Lambda {
         params: Vec<String>,
         body: Box<Expr>,
+        names: std::sync::Arc<super::Names>,
     },
     /// Null/empty value
     Null,
@@ -85,6 +88,12 @@ impl Grid {
     #[must_use]
     pub fn rows(&self) -> usize {
         self.items.len() / self.columns
+    }
+
+    /// Whether it has several rows and several columns
+    #[must_use]
+    pub fn is_table(&self) -> bool {
+        self.columns > 1 && self.items.len() > self.columns
     }
 
     /// The items, shared
@@ -453,10 +462,12 @@ mod tests {
         let lambda1 = Value::Lambda {
             params: vec!["x".to_string()],
             body: Box::new(Expr::Number(1.0)),
+            names: std::sync::Arc::default(),
         };
         let lambda2 = Value::Lambda {
             params: vec!["x".to_string()],
             body: Box::new(Expr::Number(1.0)),
+            names: std::sync::Arc::default(),
         };
         // Lambdas never compare equal
         assert_ne!(lambda1, lambda2);
@@ -480,6 +491,7 @@ mod tests {
         let lambda = Value::Lambda {
             params: vec![],
             body: Box::new(Expr::Number(42.0)),
+            names: std::sync::Arc::default(),
         };
         assert_eq!(lambda.as_number(), None);
     }
@@ -519,6 +531,7 @@ mod tests {
         let lambda = Value::Lambda {
             params: vec!["x".to_string(), "y".to_string()],
             body: Box::new(Expr::Number(1.0)),
+            names: std::sync::Arc::default(),
         };
         let nested = Value::Array(
             vec![
@@ -729,6 +742,7 @@ mod tests {
         assert!(Value::Lambda {
             params: Vec::new(),
             body: Box::new(Expr::Number(1.0)),
+            names: std::sync::Arc::default(),
         }
         .argument_flag()
         .is_err());

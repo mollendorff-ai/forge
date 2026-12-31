@@ -2,11 +2,13 @@
 //!
 //! Functions
 
-use super::match_fn::{approximate_match, exact_match, xmatch_index};
+use super::match_fn::{approximate_match, exact_match, not_one_line, xmatch_index};
+use crate::core::array_calculator::evaluator::typed::record_given;
 use crate::core::array_calculator::evaluator::{
     evaluate, require_args_range, EvalContext, EvalError, Expr, Value,
 };
 use crate::core::array_calculator::evaluator::{evaluate_without_row, number_or};
+use num_traits::ToPrimitive;
 
 /// Evaluate XLOOKUP function
 /// `XLOOKUP(lookup_value`, `lookup_array`, `return_array`, [`if_not_found`], [`match_mode`], [`search_mode`])
@@ -42,6 +44,13 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         return Err(EvalError::new("XLOOKUP return_array must be an array"));
     };
 
+    if lookup_values.is_table() {
+        return Err(EvalError::new(format!(
+            "#VALUE!: XLOOKUP: {}",
+            not_one_line(&lookup_values)
+        )));
+    }
+
     // Across a row it returns a column of the return array and down a column
     // a row, so a row and a column do not pair up, as in Excel and LibreOffice
     let (lookup_row, return_row) = (
@@ -52,13 +61,7 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         lookup_values.columns() == 1 && lookup_values.len() > 1,
         return_values.columns() == 1 && return_values.len() > 1,
     );
-    let two_dimensional = |grid: &crate::core::array_calculator::evaluator::Grid| {
-        grid.rows() > 1 && grid.columns() > 1
-    };
-    let mismatch = (two_dimensional(&lookup_values) || two_dimensional(&return_values))
-        && (lookup_values.rows(), lookup_values.columns())
-            != (return_values.rows(), return_values.columns());
-    if mismatch || (lookup_row && return_column) || (lookup_column && return_row) {
+    if return_values.is_table() || (lookup_row && return_column) || (lookup_column && return_row) {
         return Err(EvalError::new(
             "#VALUE!: XLOOKUP: a row and a column do not pair up, return_array must be laid out as lookup_array",
         ));
@@ -79,6 +82,9 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         match_mode,
         search_mode,
     )?;
+    // The argument given, for N to read it by: the return array or the fallback
+    let given = if idx.is_some() { 2 } else { 3 };
+    record_given(args, Some(given));
     idx.map_or_else(
         || if_not_found.map_or_else(|| Err(EvalError::new("#N/A: XLOOKUP: no match found")), Ok),
         |i| Ok(return_values.get(i).cloned().unwrap_or(Value::Null)),
@@ -118,10 +124,9 @@ const ONE_ROW: Orientation = Orientation {
     line: "row",
 };
 
-/// VLOOKUP and HLOOKUP on a table of one column or one row: Forge has no
-/// two-dimensional values (ADR-064), so a table column, a list or an array
-/// constant is the whole table, and the only column (or row) to return from
-/// is the first. Excel's rules for the index (Microsoft's VLOOKUP page): a
+/// VLOOKUP and HLOOKUP: a table column, a list or an array constant is a
+/// table of one column (or row), the only one to return from, and
+/// `CHOOSE({1,2}, t.key, t.other)` one of two. Excel's rules for the index (Microsoft's VLOOKUP page): a
 /// fraction is cut to a whole number, below 1 is #VALUE!, past the table is
 /// #REF!, both before the search. The approximate search (`range_lookup`
 /// TRUE, the default) is MATCH's with match type 1, the exact one MATCH's
@@ -163,7 +168,24 @@ fn first_line_lookup(
             o.function, o.index
         )));
     }
-    if index > 1.0 {
+    // How far apart the items are along a line and from one line to the
+    // next, how many a line has, and how many lines
+    let (rows, columns) = (lookup_arr.rows(), lookup_arr.columns());
+    let (along, across, length, lines) = if !lookup_arr.is_table() {
+        (1, 0, lookup_arr.len(), 1)
+    } else if o.line == ONE_COLUMN.line {
+        (columns, 1, rows, columns)
+    } else {
+        (1, columns, columns, rows)
+    };
+    let line = index.to_usize().unwrap_or(usize::MAX) - 1;
+    if line >= lines && lines > 1 {
+        return Err(EvalError::new(format!(
+            "#REF!: {}: {} {index} is past the table's {lines} {}s",
+            o.function, o.index, o.line
+        )));
+    }
+    if line >= lines {
         return Err(EvalError::new(format!(
             "#REF!: {f}: {i} {index} is past the table, which has one {l}: \
              Forge has no two-dimensional values. To return a value from \
@@ -175,12 +197,16 @@ fn first_line_lookup(
         )));
     }
 
+    let first: Vec<Value> = lookup_arr
+        .iter()
+        .step_by(along)
+        .take(length)
+        .cloned()
+        .collect();
     let idx = if range_lookup {
-        approximate_match(&lookup_val, &lookup_arr, false)
+        approximate_match(&lookup_val, &first, false)
     } else {
-        lookup_arr
-            .iter()
-            .position(|v| exact_match(&lookup_val, v, true))
+        first.iter().position(|v| exact_match(&lookup_val, v, true))
     };
 
     idx.map_or_else(
@@ -190,7 +216,7 @@ fn first_line_lookup(
                 o.function
             )))
         },
-        |i| Ok(lookup_arr[i].clone()),
+        |i| Ok(lookup_arr[i * along + line * across].clone()),
     )
 }
 
@@ -898,5 +924,97 @@ mod tests {
         h::fails_in("XLOOKUP(1,{1,2},{5})", &ctx, length);
         h::fails_in("XLOOKUP(1,{1;2;3},{5;6})", &ctx, length);
         h::fails_in("XLOOKUP(1,{1,2,3},{5,6})", &ctx, length);
+    }
+
+    /// A table of two columns, `CHOOSE({1,2}, key, value)`, is read as one:
+    /// VLOOKUP looks in its first column and returns from the second
+    /// (Microsoft's VLOOKUP page: `col_index` 1 is the leftmost column, past
+    /// the last is #REF!), and 20, in the second alone, is not found.
+    /// HLOOKUP does so by rows: SEQUENCE(3,4) is 1 to 12 in rows of four, so
+    /// 2 is over 6 and 10. MATCH, XMATCH and XLOOKUP look in one row or one
+    /// column. Found by a code review: each read the table as one list
+    #[test]
+    fn a_table_of_two_columns_is_looked_up_as_a_table() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[
+            ("a", h::numbers(&[1.0, 2.0, 3.0])),
+            ("b", h::numbers(&[10.0, 20.0, 30.0])),
+            ("n", h::texts(&["x", "y", "z"])),
+        ]);
+        for (formula, expected) in [
+            ("VLOOKUP(\"y\", CHOOSE({1,2}, t.n, t.a), 2, FALSE)", 2.0),
+            ("VLOOKUP(2.5, CHOOSE({1,2}, t.a, t.b), 2)", 20.0),
+            ("VLOOKUP(3, CHOOSE({1,2}, t.a, t.b), 1, FALSE)", 3.0),
+            ("HLOOKUP(2, SEQUENCE(3,4), 3, FALSE)", 10.0),
+            ("HLOOKUP(9, SEQUENCE(3,4), 2)", 8.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, expected);
+        }
+        for (formula, error) in [
+            ("VLOOKUP(20, CHOOSE({1,2}, t.a, t.b), 1, FALSE)", "#N/A"),
+            ("VLOOKUP(2, CHOOSE({1,2}, t.a, t.b), 3)", "#REF!: VLOOKUP: col_index 3 is past the table's 2 columns"),
+            ("HLOOKUP(2, SEQUENCE(3,4), 4)", "#REF!: HLOOKUP: row_index 4 is past the table's 3 rows"),
+            // One column is no table: the message says what to write instead
+            ("VLOOKUP(2, t.a, 2)", "#REF!: VLOOKUP: col_index 2 is past the table, which has one column: "),
+            ("MATCH(20, CHOOSE({1,2}, t.a, t.b), 0)", "#N/A: MATCH: lookup_array must be one row or one column, and has 3 rows and 2 columns"),
+            ("XMATCH(20, CHOOSE({1,2}, t.a, t.b))", "#VALUE!: XMATCH: lookup_array must be"),
+            ("XLOOKUP(20, CHOOSE({1,2}, t.a, t.b), t.a)", "#VALUE!: XLOOKUP: lookup_array must be"),
+        ] {
+            h::fails_in(formula, &ctx, error);
+        }
+    }
+
+    /// Blind cases (ADR-090), as an agent that had not seen the code wrote
+    /// them: figures by hand from Microsoft's VLOOKUP, HLOOKUP, MATCH, XMATCH,
+    /// XLOOKUP and SEQUENCE pages. `LibreOffice` 24.2 gave 28 of them with the
+    /// tables as constants; it has no XMATCH, and did not match `ban*`
+    #[test]
+    fn blind_cases_of_a_lookup_over_a_table() {
+        for (formula, expected) in [
+            ("VLOOKUP(1,SEQUENCE(4,3),1,FALSE)", 1.0),
+            ("VLOOKUP(10,SEQUENCE(4,3),3,FALSE)", 12.0),
+            ("IFERROR(VLOOKUP(4,SEQUENCE(4,3),4,FALSE),-1)", -1.0),
+            ("IFERROR(VLOOKUP(4,SEQUENCE(4,3),0,FALSE),-1)", -1.0),
+            ("IFERROR(VLOOKUP(4,SEQUENCE(4,3),-1,FALSE),-1)", -1.0),
+            ("VLOOKUP(4,SEQUENCE(4,3),2.9,FALSE)", 5.0),
+            ("--ISNA(VLOOKUP(5,SEQUENCE(4,3),2,FALSE))", 1.0),
+            ("VLOOKUP(5,SEQUENCE(4,3),2)", 5.0),
+            ("--ISNA(VLOOKUP(0,SEQUENCE(4,3),2,TRUE))", 1.0),
+            ("VLOOKUP(100,SEQUENCE(4,3),3,TRUE)", 12.0),
+            ("VLOOKUP(40,SEQUENCE(4,3)*10,3,FALSE)", 60.0),
+            (
+                r#"VLOOKUP("Y",CHOOSE({1,2},{"x";"y";"z"},{10;20;30}),2,FALSE)"#,
+                20.0,
+            ),
+            (
+                r#"VLOOKUP("ban*",CHOOSE({1,2},{"apple";"banana";"cherry"},{1;2;3}),2,FALSE)"#,
+                2.0,
+            ),
+            (
+                r#"VLOOKUP("a",CHOOSE({1,2},{"a";"b";"a"},{7;8;9}),2,FALSE)"#,
+                7.0,
+            ),
+            (
+                "VLOOKUP(2,CHOOSE({1,2,3},{1;2;3},{10;20;30},{100;200;300}),3,FALSE)",
+                200.0,
+            ),
+            ("HLOOKUP(2,SEQUENCE(3,4),3,FALSE)", 10.0),
+            ("HLOOKUP(4,SEQUENCE(3,4),1,FALSE)", 4.0),
+            ("IFERROR(HLOOKUP(2,SEQUENCE(3,4),4,FALSE),-1)", -1.0),
+            ("IFERROR(HLOOKUP(2,SEQUENCE(3,4),0.9,FALSE),-1)", -1.0),
+            ("HLOOKUP(3.5,SEQUENCE(3,4),2)", 7.0),
+            ("--ISNA(HLOOKUP(5,SEQUENCE(3,4),2,FALSE))", 1.0),
+            ("HLOOKUP(99,SEQUENCE(3,4),2.9,TRUE)", 8.0),
+            ("IFERROR(HLOOKUP(0.5,SEQUENCE(3,4),2),-1)", -1.0),
+            ("HLOOKUP(10,CHOOSE({1,2},{1;2},{10;20}),2,FALSE)", 20.0),
+            ("IFERROR(MATCH(4,SEQUENCE(4,3),0),-1)", -1.0),
+            ("IFERROR(XMATCH(4,SEQUENCE(4,3)),-1)", -1.0),
+            ("IFERROR(XLOOKUP(4,SEQUENCE(4,3),SEQUENCE(4,3)),-1)", -1.0),
+            ("MATCH(3,SEQUENCE(1,4),0)", 3.0),
+            ("MATCH(7,SEQUENCE(4,1)*2,1)", 3.0),
+            ("XMATCH(3,SEQUENCE(4,1))", 3.0),
+        ] {
+            crate::core::array_calculator::evaluator::tests::is_exactly(formula, expected);
+        }
     }
 }

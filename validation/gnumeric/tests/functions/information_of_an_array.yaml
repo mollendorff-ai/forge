@@ -180,6 +180,18 @@ assumptions:
     formula: =LET(x, 1/0, IFERROR(x, 7))
     expected: 7
     libreoffice: "Gnumeric 1.12 has no LET"
+  # A LAMBDA's parameter holds an argument in error, as a LET name does:
+  # Forge refused the call (E-LAMBDA-BODY-READ-UNEVALUATED)
+  test_info_iferror_of_a_parameter_bound_to_an_error:
+    value: 7
+    formula: =LAMBDA(x, IFERROR(x, 7))(1/0)
+    expected: 7
+    libreoffice: "Gnumeric 1.12 cannot read LET (forge export writes a LAMBDA called at once as a LET)"
+  test_info_a_parameter_in_error_never_read:
+    value: 5
+    formula: =LAMBDA(x, y, IF(y > 0, y, x))(1/0, 5)
+    expected: 5
+    libreoffice: "Gnumeric 1.12 cannot read LET (forge export writes a LAMBDA called at once as a LET)"
   # ISNONTEXT: TRUE for anything that is not text (Excel's ISNONTEXT page),
   # a date and an empty cell included, each value of a column read
   test_info_isnontext_of_texts:
