@@ -15,7 +15,7 @@ backlog:
   - id: E-MONTH-END-OF-DAY-ZERO
     title: "EOMONTH of day 0 is 31 January 1900, and an empty cell is day 0 to every date function"
     kind: "A wrong answer given in silence"
-    why: "Found 2026-12-31 by the same review. EOMONTH(0, 0) is 0 in Forge, whose day 0 is 1899-12-31; Excel's is 1900-01-00, in January (YEAR(0) 1900 and MONTH(0) 1 in both), so its month end is 31 and EOMONTH(0, 1) 59: a derivation, not measured in Excel. ADR-054 rules on weekdays before March 1900 and names EDATE(60, 0), and says nothing of EOMONTH. An empty cell given to EOMONTH, EDATE, WEEKDAY, WORKDAY or DAYS is refused (Expected date string or serial number) where Excel reads 0"
+    why: "Found 2026-12-31 by the same review. EOMONTH(0, 0) is 0 in Forge, whose day 0 is 1899-12-31; Excel's is 1900-01-00, in January (YEAR(0) 1900 and MONTH(0) 1 in both), so its month end is 31 and EOMONTH(0, 1) 59: a derivation, not measured in Excel. ADR-054 rules on weekdays before March 1900 and names EDATE(60, 0), and says nothing of EOMONTH. An empty cell given to EOMONTH, EDATE, WEEKDAY, WEEKNUM, ISOWEEKNUM, DAYS, YEARFRAC, DATEDIF or DAYS360 is refused (Expected date string or serial number) where Excel reads 0; WORKDAY and NETWORKDAYS read it as day 0 since 2026-12-31. TRUE as a date is refused by the same functions, and LibreOffice 26.2 and Gnumeric 1.12 read it as 1"
     how: "EOMONTH reads date_parts, not parse_date_value; then the empty cell, with ADR-054's difference for the weekdays"
     acceptance: "Tests written first and seen to fail: 31 and 59, and an empty cell as 0 in each"
     model: "Opus 5.6, medium: a few functions, with an ADR to read first"
@@ -41,9 +41,9 @@ backlog:
     acceptance: "A test for each, its figure from LibreOffice or Excel's page"
     model: "Opus 5.6, medium: one field through the evaluator"
   - id: E-EXCEL-ASKS-LISTS-PAIRED
-    title: "Two questions for the maintainer's Excel: XLOOKUP's list of fallbacks, and OFFSET by ROW() in an array formula"
+    title: "Three questions for the maintainer's Excel: XLOOKUP's list of fallbacks, OFFSET by ROW() in an array formula, and TRUE as a date"
     kind: "A question"
-    why: "Suspected 2026-12-31 by code reviews and not to be checked here (LibreOffice 24.2 has no XLOOKUP). SUM(XLOOKUP({1;9}, {1;2}, {10;20}, {5,6})) is 15 in Forge, which pairs the fallbacks with the values looked up; were if_not_found lifted as any argument of one value, it is the grid 10, 10, 5, 6, so 31. The export writes =SUM(OFFSET($A$2:$A$4,0,0,(ROW()-1))) as an array formula, where ROW() is an array of one and OFFSET may be #VALUE!"
+    why: "Suspected 2026-12-31 by code reviews and not to be checked here (LibreOffice 24.2 has no XLOOKUP). SUM(XLOOKUP({1;9}, {1;2}, {10;20}, {5,6})) is 15 in Forge, which pairs the fallbacks with the values looked up; were if_not_found lifted as any argument of one value, it is the grid 10, 10, 5, 6, so 31. The export writes =SUM(OFFSET($A$2:$A$4,0,0,(ROW()-1))) as an array formula, where ROW() is an array of one and OFFSET may be #VALUE! A third, 2026-12-31: =NETWORKDAYS(TRUE, DATE(2024,3,29)) and =WEEKDAY(TRUE). Forge gives #VALUE! for the first, by its page (any argument that is not a valid date), which does not name a logical value, and refuses the second; LibreOffice 26.2 and Gnumeric 1.12 read TRUE as 1."
     how: "Ask for =SUM(XLOOKUP({1;9},{1;2},{10;20},{5,6})) typed in a cell, and open an exported workbook with the OFFSET"
     acceptance: "Each answer is written in a test; the code follows it"
     model: "Sonnet 5.5, low, once the answers are in"

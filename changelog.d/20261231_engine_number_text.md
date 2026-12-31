@@ -23,3 +23,6 @@
   does: `=HOUR("2024-01-15 1:00:30 PM")` was 1 and is 13. `EDATE` and the other
   date functions take a serial written as text (`"45306"`).
   <!-- test: a_date_with_a_time_is_a_number -->
+- **`WORKDAY` and `NETWORKDAYS` read an empty cell as day 0**, as a date
+  function reads one in LibreOffice, where they refused it.
+  <!-- test: an_empty_cell_is_day_0_and_true_is_no_date -->

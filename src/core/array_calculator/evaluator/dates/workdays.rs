@@ -29,6 +29,19 @@ fn holidays(args: &[Expr], ctx: &EvalContext) -> Result<BTreeSet<NaiveDate>, Eva
     Ok(found)
 }
 
+/// The first or the last day of a count: an empty cell is day 0, and a
+/// logical value is no valid date (#VALUE!, Excel's WORKDAY and NETWORKDAYS
+/// pages)
+fn counted_day(name: &str, value: &Value) -> Result<NaiveDate, EvalError> {
+    match value {
+        Value::Null => parse_date_value(&Value::Number(0.0)),
+        Value::Boolean(_) => Err(EvalError::new(format!(
+            "#VALUE!: {name}: a logical value is no date"
+        ))),
+        date => parse_date_value(date),
+    }
+}
+
 fn is_workday(date: NaiveDate, holidays: &BTreeSet<NaiveDate>) -> bool {
     date.weekday().num_days_from_monday() < 5 && !holidays.contains(&date)
 }
@@ -45,7 +58,7 @@ pub fn try_evaluate(
             let start = evaluate(&args[0], ctx)?;
             let days = evaluate(&args[1], ctx)?.number_for("WORKDAY: days must be a number")?;
 
-            let mut current = parse_date_value(&start)?;
+            let mut current = counted_day(name, &start)?;
             let holidays = holidays(args, ctx)?;
             // Whole days, as Excel cuts them. Counting past 9999-12-31, or
             // back before 1900-01-01, leaves the dates Excel holds (#NUM!, as
@@ -83,8 +96,8 @@ pub fn try_evaluate(
             let start = evaluate(&args[0], ctx)?;
             let end = evaluate(&args[1], ctx)?;
 
-            let start_date = parse_date_value(&start)?;
-            let end_date = parse_date_value(&end)?;
+            let start_date = counted_day(name, &start)?;
+            let end_date = counted_day(name, &end)?;
             let holidays = holidays(args, ctx)?;
 
             // Excel: a start date after the end date counts the same days and
@@ -115,6 +128,33 @@ pub fn try_evaluate(
 mod tests {
     use crate::core::array_calculator::ArrayCalculator;
     use crate::types::{ParsedModel, Variable};
+
+    /// An empty cell is day 0, as `LibreOffice` 26.2 counts from one: 32,415
+    /// workdays to 29 March 2024, the same back, and in Gnumeric 1.12 ten
+    /// workdays on are 12 January 1900, day 12 (`LibreOffice`, whose day 0 is
+    /// a day earlier, has 13). TRUE is no valid date, so #VALUE! by Excel's
+    /// WORKDAY and NETWORKDAYS pages, which IFERROR answers for
+    #[test]
+    fn an_empty_cell_is_day_0_and_true_is_no_date() {
+        use crate::core::array_calculator::evaluator::{tests as h, Value};
+        let ctx = h::table(&[("e", vec![Value::Null, Value::Boolean(true)])]);
+        for (formula, expected) in [
+            ("NETWORKDAYS(INDEX(t.e, 1), DATE(2024, 3, 29))", 32_415.0),
+            ("NETWORKDAYS(DATE(2024, 3, 29), INDEX(t.e, 1))", -32_415.0),
+            ("WORKDAY(INDEX(t.e, 1), 10) * 1", 12.0),
+            (
+                "IFERROR(NETWORKDAYS(TRUE, DATE(2024, 3, 29)), -999)",
+                -999.0,
+            ),
+            (
+                "IFERROR(NETWORKDAYS(DATE(2024, 3, 29), TRUE), -999)",
+                -999.0,
+            ),
+            ("IFERROR(WORKDAY(INDEX(t.e, 2), 10), -999)", -999.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, expected);
+        }
+    }
 
     #[test]
     fn test_workday_function() {

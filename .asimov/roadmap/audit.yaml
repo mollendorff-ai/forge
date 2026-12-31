@@ -75,6 +75,14 @@ backlog:
     acceptance: "aliases.py's coverage() prints no DIFF for RANK on a Forge built from main"
     model: "Haiku 5.5, low: two lines of a script"
 
+  - id: AU-EXCELIN-REFUSED-DATE-COLUMN
+    title: "excelin.py stops with a KeyError on a refused case that reads the date column"
+    kind: "A fault of the sweep's script, no answer of Forge's"
+    why: "Filed 2026-12-31 by the engine lane (#973). engines_only (validation/sweep/excelin.py) lays out the columns k to cf of table e and not d, the holidays of NETWORKDAYS and WORKDAY, so a case Forge refuses that reads e.d stops the sweep with KeyError: 'd' in place of a verdict: NETWORKDAYS(TRUE, DATE(2024,3,29), e.d) did while #973 refused it. No case is refused there now, so the sweep passes; the next one will stop it."
+    how: "The dates of e.d in engines_only's cols, written as dates, or the columns read from the TABLE the script already has"
+    acceptance: "A case that reads e.d and is refused gets a verdict"
+    model: "Sonnet 5.5, low: one column"
+
 done:
   - id: AU-ROADMAP-DONE-LOG-MOVE
     title: "High priority: this lane's done: list moves to .asimov/done/audit.yaml (ADR-098), once the mechanism is built"
