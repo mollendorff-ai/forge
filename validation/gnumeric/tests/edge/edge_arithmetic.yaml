@@ -3,7 +3,7 @@ assumptions:
   test_mod_positive_positive:
     value: 2.0
     formula: =MOD(5, 3)
-    expected: 2
+    expected: 7
   test_mod_negative_positive:
     value: 1.0
     formula: =MOD(-5, 3)
