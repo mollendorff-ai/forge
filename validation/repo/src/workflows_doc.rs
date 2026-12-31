@@ -250,7 +250,8 @@ mod tests {
     /// queue's branch (ADR-092, R-MERGE-QUEUE-ADR-092).
     #[test]
     fn every_workflow_that_runs_on_a_pull_request_runs_in_the_merge_queue() {
-        for name in ["ci", "validation", "codeql", "diagrams", "expected-values"] {
+        // validation.yml runs there as ci.yml's job
+        for name in ["ci", "codeql", "diagrams", "expected-values"] {
             let workflow = read(&format!(".github/workflows/{name}.yml"));
             let triggers = workflow.split("\njobs:").next().unwrap_or_default();
             assert!(
@@ -261,5 +262,125 @@ mod tests {
         // The title and description it reads exist only on a pull request
         let expected = read(".github/workflows/expected-values.yml");
         assert!(expected.contains("if: github.event_name == 'pull_request'"));
+    }
+
+    #[test]
+    fn a_failing_validation_suite_fails_ci_passed() {
+        // ADR-092's addendum of 2026-12-13: CI passed is the one required
+        // check and needs only ci.yml's jobs, so validation.yml is called by
+        // ci.yml, and runs once: it has no trigger of its own for a change
+        let validation = read(".github/workflows/validation.yml");
+        let triggers = validation.split("\njobs:").next().unwrap_or_default();
+        for trigger in ["workflow_call:", "schedule:", "workflow_dispatch:"] {
+            assert!(triggers.contains(&format!("\n  {trigger}")), "{trigger}");
+        }
+        for trigger in ["push:", "pull_request:", "merge_group:"] {
+            assert!(!triggers.contains(&format!("\n  {trigger}")), "{trigger}");
+        }
+        assert!(!triggers.contains("\nconcurrency:"), "the caller's applies");
+        let ci = read(".github/workflows/ci.yml");
+        assert!(ci.contains("\n    uses: ./.github/workflows/validation.yml\n"));
+        let gate = ci.split("\n  ci-passed:\n").nth(1).unwrap_or_default();
+        let gate = gate.split("\n  update-docs:\n").next().unwrap_or_default();
+        assert!(gate.contains("\n      - validation\n"), "the gate needs it");
+        assert!(
+            gate.contains(
+                r#"always = ["changes", "build", "repo-checks", "vscode", "validation"]"#
+            ),
+            "and wants it to succeed on every change"
+        );
+    }
+
+    /// Run the step of validation.yml that says whether the suites run, in a
+    /// repository whose last commit adds `path`, as for `event`. The base is
+    /// the commit before it, or `base`. Gives whether it succeeded and what
+    /// it wrote to `GITHUB_OUTPUT`.
+    fn suites_run(event: &str, path: &str, base: Option<&str>) -> (bool, String) {
+        let parsed: serde_json::Value =
+            yaml_serde::from_str(&read(".github/workflows/validation.yml")).unwrap();
+        let script = parsed["jobs"]["changes"]["steps"][1]["run"]
+            .as_str()
+            .expect("the step that says whether the suites run")
+            .to_string();
+        let dir = tempfile::tempdir().expect("a folder");
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .current_dir(dir.path())
+                // A commit hook hands its own index to what it runs
+                .env_remove("GIT_INDEX_FILE")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+                .args(args)
+                .output()
+                .expect("git runs");
+            assert!(out.status.success(), "git {args:?}: {out:?}");
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        git(&["init", "-q"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "base"]);
+        let first = git(&["rev-parse", "HEAD"]);
+        let file = dir.path().join(path);
+        std::fs::create_dir_all(file.parent().expect("a parent")).expect("its folder");
+        std::fs::write(file, "x").expect("the file");
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "change"]);
+        let base = base.map_or(first, str::to_string);
+        let output = dir.path().join("github_output");
+        let ran = std::process::Command::new("bash")
+            .args(["--noprofile", "--norc", "-e", "-c", &script])
+            .current_dir(dir.path())
+            .env_remove("GIT_INDEX_FILE")
+            .env("GITHUB_OUTPUT", &output)
+            .env("EVENT", event)
+            .env("QUEUE_BASE", &base)
+            .env("QUEUE_HEAD", "HEAD")
+            .env("PUSH_BASE", &base)
+            .output()
+            .expect("bash runs the step");
+        (
+            ran.status.success(),
+            std::fs::read_to_string(output).unwrap_or_default(),
+        )
+    }
+
+    #[test]
+    fn the_suites_run_for_what_they_read_whatever_the_event() {
+        for event in ["pull_request", "merge_group", "push"] {
+            for path in [
+                "src/lib.rs",
+                "validation/r/a.yaml",
+                "Cargo.toml",
+                ".github/workflows/validation.yml",
+            ] {
+                assert_eq!(
+                    suites_run(event, path, None),
+                    (true, "run=true\n".to_string()),
+                    "{event} {path}"
+                );
+            }
+            assert_eq!(
+                suites_run(event, "docs/a.md", None),
+                (true, "run=false\n".to_string()),
+                "{event}: a page"
+            );
+        }
+        for event in ["schedule", "workflow_dispatch"] {
+            assert_eq!(
+                suites_run(event, "docs/a.md", None),
+                (true, "run=true\n".to_string()),
+                "{event}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_diff_that_fails_does_not_skip_the_suites() {
+        // Skipped suites are a success to CI passed: a base git does not
+        // have must fail the step instead
+        for event in ["merge_group", "push"] {
+            let (ok, output) = suites_run(event, "src/lib.rs", Some(&"1".repeat(40)));
+            assert!(!ok, "{event}");
+            assert_eq!(output, "", "{event}");
+        }
     }
 }

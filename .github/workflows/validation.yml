@@ -9,11 +9,14 @@ name: Validation
 #                        axelrod library, 2 x 2 closed forms with R (ADR-068),
 #                        the dynamics with egttools, and games of many
 #                        players and their dynamics again in R (ADR-073)
-# Weekly (which notices a new Gnumeric, LibreOffice or R), on demand, and on
-# the pull requests and merges to main described below.
+# Weekly (which notices a new Gnumeric, LibreOffice or R), on demand, and
+# called by ci.yml on pull requests, in the merge queue and on main, so that
+# a failing suite fails CI passed, the one required check (ADR-092's addendum
+# of 2026-12-13).
 # Runs on Ubuntu 24.04: with the Gnumeric of 22.04, FLOOR and CEILING of a
 # negative number returned #NUM! and six cases failed.
 on:
+  workflow_call:
   schedule:
     - cron: '41 6 * * 1'   # Mondays 06:41 UTC
   workflow_dispatch:
@@ -29,35 +32,6 @@ on:
         description: "Games: how many generated games (the seed above is theirs too)"
         required: false
         default: '3000'
-  # On pull requests and on main after a merge, when they change this file, the
-  # source code, the version or dependencies in Cargo.toml, or a suite: the
-  # result shows on the PR before it is merged, and main is checked with the
-  # suites of the same commit (ADR-057).
-  push:
-    branches: [ main ]
-    paths:
-      - '.github/workflows/validation.yml'
-      - 'Cargo.toml'
-      - 'src/**'
-      - 'validation/**'
-  pull_request:
-    paths:
-      - '.github/workflows/validation.yml'
-      - 'Cargo.toml'
-      - 'src/**'
-      - 'validation/**'
-  # The merge queue's run on the commit that will land (ADR-092). A
-  # merge_group event has no path filter, so the changes job below reads the
-  # paths from the diff and the suites skip when none is one of the above
-  merge_group:
-    types: [checks_requested]
-
-# A pull request's newer push cancels its older run. Every other run (a push
-# to main) has a group of its own, so that one that hangs cannot hold up the
-# ones after it, the release among them.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -66,8 +40,9 @@ permissions:
   contents: read
 
 jobs:
-  # Whether the suites run. Every event but the queue's has been through the
-  # path filter above; the queue's has not, so it reads its own diff
+  # Whether the suites run: when the change touches this file, the source
+  # code, Cargo.toml or a suite (ADR-057), and always on Mondays and on demand.
+  # Called, the event is the caller's
   changes:
     name: Do the suites run
     runs-on: ubuntu-24.04
@@ -79,21 +54,25 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A diff that fails fails the job: skipped suites count as a success
+      # to CI passed
       - name: Does the change touch what the suites read
         id: run
         env:
           EVENT: ${{ github.event_name }}
           QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
           QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BASE: ${{ github.event.before }}
         run: |
-          set -o pipefail
-          run=true
-          if [ "$EVENT" = merge_group ]; then
-            run=false
-            if git diff --name-only "$QUEUE_BASE" "$QUEUE_HEAD" | tee changed.txt |
-                grep -Eq '^(\.github/workflows/validation\.yml|Cargo\.toml|src/|validation/)'; then
-              run=true
-            fi
+          case "$EVENT" in
+            pull_request) git diff --name-only HEAD^1 HEAD > changed.txt ;;
+            merge_group) git diff --name-only "$QUEUE_BASE" "$QUEUE_HEAD" > changed.txt ;;
+            push) git diff --name-only "$PUSH_BASE" HEAD > changed.txt ;;
+            *) echo Cargo.toml > changed.txt ;;
+          esac
+          run=false
+          if grep -Eq '^(\.github/workflows/validation\.yml|Cargo\.toml|src/|validation/)' changed.txt; then
+            run=true
           fi
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
 
