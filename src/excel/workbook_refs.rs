@@ -1279,10 +1279,6 @@ mod tests {
         for f in ["=NOW()", "=ROW(revenue)", "=OFFSET(5, 1, 0)"] {
             assert!(row(f).unwrap_err().contains("no Excel equivalent"), "{f}");
         }
-        // COUNTUNIQUE has an Excel form only in a scalar (local_names)
-        assert!(row("=COUNTUNIQUE(revenue)")
-            .unwrap_err()
-            .contains("row formula"));
     }
 
     /// Forge names Excel spells otherwise, functions Excel stores with a

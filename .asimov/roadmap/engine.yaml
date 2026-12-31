@@ -579,13 +579,6 @@ backlog:
     how: "Correct the sentence; check each item's acceptance and move it to done"
     acceptance: "VALIDATION.md agrees with forge real-options, and each item is done or says what is left"
     model: "Sonnet 5.5, low: a sentence and three checks"
-  - id: E-COUNTUNIQUE-IN-A-ROW-FORMULA
-    title: "COUNTUNIQUE(k) in a table's column counts the column, not the row's one value"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). r: {k: [1, 1, 2], z: '=COUNTUNIQUE(k)'} gives 1 in every row, where the column has 2 distinct values (by hand; the scalar COUNTUNIQUE(r.k) is 2, and ROWS(UNIQUE(k)) in the same column 2). COUNTA(k) had the same fault until rc.52's fix (ADR-058's addendum), whose table of whole-column arguments does not name COUNTUNIQUE. The export writes the row's cell too, so the workbook repeats it"
-    how: "Add COUNTUNIQUE's lone argument to whole_column.rs and to ADR-058's table; its export is the column's range"
-    acceptance: "Tests written first and seen to fail: the case above 2, 2, 2, text t: [a, b, b] 2, and share '=1 / COUNTUNIQUE(k)' 0.5; the export recalculates to the same"
-    model: "Sonnet 5.5, low: one entry of a table, its tests and its page"
   - id: E-NUMBER-TEXT-IN-ARGUMENTS
     title: "ABS(\"50%\"), ROUND(\"1,000.4\", 0) and -\"50%\" read the text as VALUE does, as \"50%\" + 1 now is"
     kind: "A refusal of a valid input"
@@ -688,6 +681,14 @@ backlog:
     acceptance: "The case of the why, in a scalar and in a row formula, written first and seen to fail, and the same for IF, SWITCH and CHOOSE"
     model: "Sonnet 5.5, medium: one more place for a rule that exists"
 done:
+  - id: E-COUNTUNIQUE-IN-A-ROW-FORMULA
+    title: "COUNTUNIQUE(k) in a table's column counts the column, not the row's one value"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). r: {k: [1, 1, 2], z: '=COUNTUNIQUE(k)'} gives 1 in every row, where the column has 2 distinct values (by hand; the scalar COUNTUNIQUE(r.k) is 2, and ROWS(UNIQUE(k)) in the same column 2). COUNTA(k) had the same fault until rc.52's fix (ADR-058's addendum), whose table of whole-column arguments does not name COUNTUNIQUE. The export writes the row's cell too, so the workbook repeats it"
+    how: "Add COUNTUNIQUE's lone argument to whole_column.rs and to ADR-058's table; its export is the column's range"
+    acceptance: "Tests written first and seen to fail: the case above 2, 2, 2, text t: [a, b, b] 2, and share '=1 / COUNTUNIQUE(k)' 0.5; the export recalculates to the same"
+    model: "Sonnet 5.5, low: one entry of a table, its tests and its page"
+    built: "2026-12-31: whole_column.rs's TABLE has COUNTUNIQUE (a lone argument), and four more found with the same fault: VARP and STDEVP, 0 in every row, and the holidays of NETWORKDAYS and WORKDAY, one holiday for the list. Test, seen to fail with 1: a_row_formula_counts_the_column_and_its_holidays, by hand. COUNTUNIQUE of a row formula is exported, ROWS(UNIQUE(range)) in an array formula, and all come back as formulas from an import. Five cases in edge_row_aggregates.yaml; LibreOffice 24.2 agrees with the four it can calculate. ADR-058's table: A-ADR-058-FIVE-MORE-WHOLE-COLUMNS"
   - id: E-DATES-PAST-9999-ELSEWHERE
     title: "WEEKDAY, WEEKNUM, ISOWEEKNUM, DAYS and the other date functions give #NUM! after 9999-12-31, as YEAR does"
     kind: "A wrong answer given in silence"

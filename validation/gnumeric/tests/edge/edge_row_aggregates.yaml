@@ -45,6 +45,21 @@ worked:
   spread: "=STDEV(n * 2)"
   other: "=SUM(months.revenue * months.q)"
 
+# E-COUNTUNIQUE-IN-A-ROW-FORMULA: these read the row's one value. By hand:
+#   1, 1, 2 holds 2 values, mean 4/3, variance 2/9; from Monday 15 January 2024
+#   to Friday 19 the holidays 16, 17 and 18 leave 2 workdays, and the workday
+#   after Monday is that Friday, day 45310
+counted:
+  k: [1, 1, 2]
+  start: [2024-01-15, 2024-01-15, 2024-01-15]
+  end: [2024-01-19, 2024-01-19, 2024-01-19]
+  off: [2024-01-16, 2024-01-17, 2024-01-18]
+  distinct: "=COUNTUNIQUE(k)"
+  varp: "=VARP(k)"
+  stdevp: "=STDEVP(k)"
+  workdays: "=NETWORKDAYS(start, end, off)"
+  next: "=WORKDAY(start, 1, off) - DATE(2024, 1, 1)"
+
 quarters:
   quarter: [1, 2, 3]
   p: [0.25, 0.5, 0.75]
@@ -320,3 +335,24 @@ assumptions:
     value: null
     formula: "=INDEX(worked.other, 2)"
     expected: 320
+  test_counted_distinct_row_1:
+    value: null
+    formula: "=INDEX(counted.distinct, 1)"
+    expected: 2
+    libreoffice: "Gnumeric 1.12 has no UNIQUE"
+  test_counted_varp_row_1:
+    value: null
+    formula: "=INDEX(counted.varp, 1)"
+    expected: 0.2222222222222222  # 2 / 9
+  test_counted_stdevp_row_3:
+    value: null
+    formula: "=INDEX(counted.stdevp, 3)"
+    expected: 0.4714045207910317  # the square root of 2 / 9
+  test_counted_workdays_row_1:
+    value: null
+    formula: "=INDEX(counted.workdays, 1)"
+    expected: 2
+  test_counted_next_row_2:
+    value: null
+    formula: "=INDEX(counted.next, 2)"
+    expected: 18  # January 19 less January 1

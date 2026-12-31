@@ -334,6 +334,15 @@ mod tests {
     /// nothing has none, and an array at one row does not fit in an item
     #[test]
     fn an_argument_with_no_rows_of_its_own_stays_an_error() {
+        // One that reads the column whole has the rows of the others: a loan
+        // of 2 over 9 periods at 1% and at 2%, by the annuity formula
+        let payments = -2.0 * (0.01 / (1.0 - 1.01_f64.powi(-9)) + 0.02 / (1.0 - 1.02_f64.powi(-9)));
+        let rates = h::table(&[("r", h::numbers(&[0.01, 0.02]))]);
+        let got = h::number_in(
+            "SUM(CHOOSE({1,2}, PMT(t.r, 9, COUNTUNIQUE(t.r)), 0))",
+            &rates,
+        );
+        assert!((got - payments).abs() < 1e-12, "{got}");
         let mut ctx = h::table(&[
             ("r", h::numbers(&[0.01, 0.02])),
             ("long", h::numbers(&[1.0, 2.0, 3.0])),
@@ -345,7 +354,7 @@ mod tests {
                 "single value",
             ),
             (
-                "SUM(CHOOSE({1,2}, PMT(t.r, 9, COUNTUNIQUE(t.r)), 0))",
+                "SUM(CHOOSE({1,2}, PMT(t.r, 9, SORT(t.r)), 0))",
                 "single value",
             ),
             ("SUM(CHOOSE({1,2}, PMT(t.r, t.long, 1), 0))", "single value"),
