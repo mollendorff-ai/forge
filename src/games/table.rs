@@ -1,8 +1,8 @@
 //! A game played once, with numbers in its cells: who plays, what each can
 //! play, and what each gets in every cell (ADR-068).
 
-/// Payoffs closer than this, relative to the largest payoff in the table (or
-/// 1 when they are all smaller), are a tie.
+/// A player's payoffs closer than this, relative to their largest in the
+/// table (or 1 when they are all smaller), are a tie.
 pub const TIE: f64 = 1e-9;
 
 /// A payoff table with a number for every player in every cell.
@@ -64,20 +64,20 @@ impl Table {
         }
     }
 
-    /// The largest payoff in absolute value, or 1 when it is smaller: the
-    /// scale against which two payoffs are a tie.
+    /// The largest payoff of `player` in absolute value, or 1 when it is
+    /// smaller: the scale against which two of theirs are a tie. Each player
+    /// has their own unit, so one's millions make no tie of another's ones.
     #[must_use]
-    pub fn scale(&self) -> f64 {
+    pub fn scale(&self, player: usize) -> f64 {
         self.payoffs
             .iter()
-            .flatten()
-            .fold(1.0_f64, |most, p| most.max(p.abs()))
+            .fold(1.0_f64, |most, cell| most.max(cell[player].abs()))
     }
 
-    /// The tolerance for a tie in this table.
+    /// The tolerance for a tie between two payoffs of `player`.
     #[must_use]
-    pub fn tie(&self) -> f64 {
-        TIE * self.scale()
+    pub fn tie(&self, player: usize) -> f64 {
+        TIE * self.scale(player)
     }
 
     /// A profile written with the strategies' names: `stag, hare`.
@@ -140,12 +140,13 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_tie_is_relative_to_the_largest_payoff() {
+    fn a_tie_is_relative_to_the_players_largest_payoff() {
         let small = two(["a", "b"], &["x"], &["y"], &[[0.5, -0.25]]);
-        assert!((small.scale() - 1.0).abs() < f64::EPSILON);
-        assert!((small.tie() - TIE).abs() < f64::EPSILON);
+        assert!((small.scale(0) - 1.0).abs() < f64::EPSILON);
+        assert!((small.tie(0) - TIE).abs() < f64::EPSILON);
         let large = two(["a", "b"], &["x"], &["y"], &[[-2000.0, 10.0]]);
-        assert!((large.scale() - 2000.0).abs() < f64::EPSILON);
+        assert!((large.scale(0) - 2000.0).abs() < f64::EPSILON);
+        assert!((large.scale(1) - 10.0).abs() < f64::EPSILON);
         assert!((large.payoff(&[0, 0], 1) - 10.0).abs() < f64::EPSILON);
     }
 }

@@ -77,7 +77,7 @@ pub fn population(table: &Table) -> Option<Population> {
     };
     let first: Vec<f64> = (0..=others).map(|k| pays(0, k)).collect();
     let advantage: Vec<f64> = (0..=others).map(|k| first[k] - pays(1, k)).collect();
-    let tie = table.tie();
+    let tie = table.tie(0);
     if advantage.iter().all(|d| d.abs() <= tie) {
         return Some(Population {
             first,

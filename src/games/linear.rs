@@ -2,7 +2,7 @@
 //! pivoting: the indifference equations of a mixed equilibrium, and the
 //! expected value of a match that ends at random (ADR-068).
 
-/// A pivot smaller than this, relative to the largest entry of its column,
+/// A pivot smaller than this, relative to the largest entry of the system,
 /// means the system has no single solution.
 const SINGULAR: f64 = 1e-12;
 

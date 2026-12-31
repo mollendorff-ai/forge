@@ -86,16 +86,18 @@ pub fn equilibria(table: &Table) -> Equilibria {
                 .collect()
         })
         .collect();
-    let tie = table.tie();
+    let tie = [table.tie(0), table.tie(1)];
     let mut ties = pure_ties(table, &first, &second, tie);
     let mut list = Vec::new();
     for size in 1..=row_count.min(column_count) {
         for rows in subsets(row_count, size) {
             for columns in subsets(column_count, size) {
-                let Some(column_mix) = indifferent(&rows, &columns, |i, j| first[i][j]) else {
+                let Some(column_mix) = indifferent(&rows, &columns, tie[0], |i, j| first[i][j])
+                else {
                     continue;
                 };
-                let Some(row_mix) = indifferent(&columns, &rows, |j, i| second[i][j]) else {
+                let Some(row_mix) = indifferent(&columns, &rows, tie[1], |j, i| second[i][j])
+                else {
                     continue;
                 };
                 let found = Candidate {
@@ -138,12 +140,12 @@ fn pure(table: &Table, profile: &[usize]) -> Equilibrium {
 
 /// The ties among one player's best replies to a pure strategy of the
 /// other: a strategy (a mix of one) with two best replies.
-fn pure_ties(table: &Table, a: &[Vec<f64>], b: &[Vec<f64>], tie: f64) -> Vec<String> {
+fn pure_ties(table: &Table, a: &[Vec<f64>], b: &[Vec<f64>], tie: [f64; 2]) -> Vec<String> {
     let mut ties = Vec::new();
     let names = &table.strategies;
     for (j, column) in names[1].iter().enumerate() {
         let replies: Vec<f64> = a.iter().map(|row| row[j]).collect();
-        if let Some(best) = tied_best(&replies, tie) {
+        if let Some(best) = tied_best(&replies, tie[0]) {
             ties.push(format!(
                 "against {}'s {column}, {}'s {} pay the same",
                 table.players[1],
@@ -158,7 +160,7 @@ fn pure_ties(table: &Table, a: &[Vec<f64>], b: &[Vec<f64>], tie: f64) -> Vec<Str
         }
     }
     for (i, row) in names[0].iter().enumerate() {
-        if let Some(best) = tied_best(&b[i], tie) {
+        if let Some(best) = tied_best(&b[i], tie[1]) {
             ties.push(format!(
                 "against {}'s {row}, {}'s {} pay the same",
                 table.players[0],
@@ -197,30 +199,37 @@ fn and_list(names: &[&str]) -> String {
 /// The mix over `mixer` (k strategies) that makes every strategy of
 /// `chooser` (k strategies) pay the same, where `pay(c, s)` is what the
 /// chooser's strategy `c` gets against the mixer's `s`. `None` when the
-/// equations have no single solution.
+/// equations have no single solution, as when two of the chooser's
+/// strategies pay the same, within `tie`, against every one.
+///
+/// Each strategy after the first pays what the first does: the differences,
+/// weighted, add up to 0. Each such equation is divided by its largest
+/// difference, so the unit the payoffs are counted in is no part of the
+/// system, which holds the weights' own equation, a row of ones, too.
 fn indifferent(
     chooser: &[usize],
     mixer: &[usize],
+    tie: f64,
     pay: impl Fn(usize, usize) -> f64,
 ) -> Option<Vec<f64>> {
-    let k = mixer.len();
-    // Unknowns: the k weights, then the common payoff
-    let mut rows: Vec<Vec<f64>> = chooser
-        .iter()
-        .map(|&c| {
-            let mut row: Vec<f64> = mixer.iter().map(|&s| pay(c, s)).collect();
-            row.push(-1.0);
-            row
-        })
-        .collect();
-    let mut sum = vec![1.0; k];
-    sum.push(0.0);
-    rows.push(sum);
-    let mut right = vec![0.0; k];
-    right.push(1.0);
-    let mut solution = solve(rows, right)?;
-    solution.truncate(k);
-    Some(solution)
+    let mut rows = vec![vec![1.0; mixer.len()]];
+    for &c in &chooser[1..] {
+        let mut row: Vec<f64> = mixer
+            .iter()
+            .map(|&s| pay(c, s) - pay(chooser[0], s))
+            .collect();
+        let largest = row.iter().fold(0.0_f64, |most, d| most.max(d.abs()));
+        if largest <= tie {
+            return None;
+        }
+        for difference in &mut row {
+            *difference /= largest;
+        }
+        rows.push(row);
+    }
+    let mut right = vec![0.0; mixer.len()];
+    right[0] = 1.0;
+    solve(rows, right)
 }
 
 /// A mix over `support`, spread out over all `n` strategies.
@@ -249,7 +258,7 @@ impl Candidate {
         table: &Table,
         (first, second): (&[Vec<f64>], &[Vec<f64>]),
         size: usize,
-        tie: f64,
+        tie: [f64; 2],
         ties: &mut Vec<String>,
     ) -> Option<Equilibrium> {
         let support = |mix: &[f64]| -> Vec<usize> {
@@ -269,15 +278,18 @@ impl Candidate {
             .collect();
         let row_value: f64 = rows.iter().map(|&i| row_pays[i] * self.x[i]).sum();
         let column_value: f64 = columns.iter().map(|&j| column_pays[j] * self.y[j]).sum();
-        if row_pays.iter().any(|&p| p > row_value + tie)
-            || column_pays.iter().any(|&p| p > column_value + tie)
+        if row_pays.iter().any(|&p| p > row_value + tie[0])
+            || column_pays.iter().any(|&p| p > column_value + tie[1])
         {
             return None;
         }
-        let best_rows = row_pays.iter().filter(|&&p| p >= row_value - tie).count();
+        let best_rows = row_pays
+            .iter()
+            .filter(|&&p| p >= row_value - tie[0])
+            .count();
         let best_columns = column_pays
             .iter()
-            .filter(|&&p| p >= column_value - tie)
+            .filter(|&&p| p >= column_value - tie[1])
             .count();
         let shrunk = rows.len() != size || columns.len() != size;
         if shrunk || best_rows > size || best_columns > size {
@@ -342,6 +354,80 @@ mod tests {
             "{e:?}"
         );
         assert!(close(&e.payoffs, payoffs), "{e:?}");
+    }
+
+    /// E-GAMES-OVER-A-MILLION-HAVE-NO-EQUILIBRIUM: a payoff of a million or
+    /// more made the indifference equations look singular, and the game had
+    /// no equilibrium, not even a pure one, which Nash's theorem rules out.
+    /// By hand. The dilemma: defect pays more against both, 2,000,000 each.
+    /// One payoff of a million: up and left pay more against both. The third:
+    /// 2l - (1 - l) = -l + (1 - l) gives left 2/5, and -3u + (1 - u) =
+    /// u - 2(1 - u) gives up 3/7, worth 0.2 and -5/7 million
+    #[test]
+    fn a_game_of_millions_has_its_equilibria() {
+        let games =
+            |cells: &[[f64; 2]]| equilibria(&two(["me", "you"], &["u", "d"], &["l", "r"], cells));
+        let dilemma = games(&[[6e6, 6e6], [0.0, 1e7], [1e7, 0.0], [2e6, 2e6]]);
+        assert_eq!((dilemma.list.len(), dilemma.ties.len()), (1, 0));
+        assert_mix(&dilemma.list[0], &[0.0, 1.0], &[0.0, 1.0], &[2e6, 2e6]);
+        let one = games(&[[1e6, 1e6], [2.0, 1.0], [1.0, 2.0], [0.0, 0.0]]);
+        assert_eq!((one.list.len(), one.ties.len()), (1, 0));
+        assert_mix(&one.list[0], &[1.0, 0.0], &[1.0, 0.0], &[1e6, 1e6]);
+        let mixed = games(&[[2e6, -3e6], [-1e6, 1e6], [-1e6, 1e6], [1e6, -2e6]]);
+        assert_eq!((mixed.list.len(), mixed.ties.len()), (1, 0));
+        let millions: Vec<f64> = mixed.list[0].payoffs.iter().map(|p| p / 1e6).collect();
+        assert!(close(&millions, &[0.2, -5.0 / 7.0]), "{millions:?}");
+        assert!(close(
+            &mixed.list[0].probabilities.concat(),
+            &[3.0 / 7.0, 4.0 / 7.0, 0.4, 0.6]
+        ));
+    }
+
+    /// The unit a player's payoffs are counted in, and a sum added to them
+    /// all, change nothing in how the game is played: each game's equilibria
+    /// have the same chances and ties whatever each player's unit is
+    #[test]
+    fn a_players_unit_changes_no_equilibrium() {
+        let stag: [[f64; 2]; 4] = [[4.0, 4.0], [0.0, 3.0], [3.0, 0.0], [3.0, 3.0]];
+        let chicken = [[3.0, 3.0], [1.0, 5.0], [5.0, 1.0], [0.0, 0.0]];
+        let dilemma = [[3.0, 3.0], [0.0, 5.0], [5.0, 0.0], [1.0, 1.0]];
+        // against r, both of me's rows pay the same
+        let tied = [[1.0, 0.0], [2.0, 1.0], [0.0, 1.0], [2.0, 0.0]];
+        for (cells, count, degenerate) in [
+            (stag, 3, false),
+            (chicken, 3, false),
+            (dilemma, 1, false),
+            (tied, 1, true),
+        ] {
+            let played = |units: [f64; 2], added: f64| {
+                let cells = cells.map(|c| [c[0].mul_add(units[0], added), c[1] * units[1]]);
+                equilibria(&two(["me", "you"], &["u", "d"], &["l", "r"], &cells))
+            };
+            let plain = played([1.0, 1.0], 0.0);
+            assert_eq!(
+                (plain.list.len(), !plain.ties.is_empty()),
+                (count, degenerate),
+                "{plain:?}"
+            );
+            for (units, added) in [
+                ([1e6, 1e6], 0.0),
+                ([1e12, 1e12], 0.0),
+                ([1e12, 1.0], 0.0),
+                ([1.0, 1e12], 0.0),
+                ([1e-3, 1e9], 0.0),
+                ([1e6, 1.0], 7e6),
+            ] {
+                let scaled = played(units, added);
+                assert_eq!(scaled.ties, plain.ties, "{units:?}");
+                assert_eq!(scaled.list.len(), count, "{units:?}: {scaled:?}");
+                for (got, want) in scaled.list.iter().zip(&plain.list) {
+                    assert!(
+                        close(&got.probabilities.concat(), &want.probabilities.concat()),
+                        "{units:?}: {got:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
