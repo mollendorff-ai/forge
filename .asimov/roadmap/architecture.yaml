@@ -42,6 +42,12 @@ backlog:
     how: "A dated addendum: the four functions, the file, and that every result is evaluated once, one in error as a whole read again at each row that is given it"
     acceptance: "ADR-094 names the four and the file; architecture_docs.rs passes"
     model: "Sonnet 5.5, low: a short addendum"
+  - id: A-ADR-092-VALIDATION-BUILT
+    title: "ADR-092, page 07 and the contributor's pages say the validation suites are jobs of CI"
+    why: "Filed 2026-12-31 by the release lane (R-VALIDATION-IN-CI-PASSED). ci.yml now calls validation.yml, so the suites report as Validation / <job> and CI passed needs them; validation.yml has no pull_request, push or merge_group trigger of its own. ADR-092's status line says nothing of it is built; 07-TESTING-ARCHITECTURE.md's table and diagram, MAINTAINING.md's step 5 and CONTRIBUTING.md's 'Green CI' speak of a Validation workflow that runs by itself on a change"
+    how: "Say in each that ci.yml calls validation.yml on pull requests, in the queue and on main, and that it runs by itself on Mondays and on demand"
+    acceptance: "ADR-092's status line is as built; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: a few sentences"
 
 done:
   - id: AR-VOI-UNDER-RISK

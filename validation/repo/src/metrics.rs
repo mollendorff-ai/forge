@@ -10,11 +10,8 @@ mod tests {
 
     /// Run `git` in `dir` at a given date, giving what it prints.
     fn git(dir: &Path, date: &str, args: &[&str]) -> String {
-        // A commit hook hands its own index to what it runs (`git commit -a`):
-        // the made-up repository must use its own
-        let out = Command::new("git")
+        let out = crate::outside_this_repository(&mut Command::new("git"))
             .current_dir(dir)
-            .env_remove("GIT_INDEX_FILE")
             .env("GIT_COMMITTER_DATE", date)
             .env("GIT_AUTHOR_DATE", date)
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
@@ -103,7 +100,7 @@ mod tests {
 
     /// What `scripts/metrics.py` prints for a repository.
     fn report_of(dir: &Path) -> String {
-        let out = Command::new("python3")
+        let out = crate::outside_this_repository(&mut Command::new("python3"))
             .arg("-I")
             .arg(root().join("scripts/metrics.py"))
             .arg(dir)
