@@ -8,14 +8,14 @@ use super::{evaluate, is_na_error, require_args, EvalContext, EvalError, Expr, V
 use crate::core::precision::same;
 pub(super) use formula::holds_formula;
 use formula::{chosen, formula_in, Choice};
-pub(super) use text::typed_text;
+pub(super) use text::{typed_text, typed_texts};
 
 /// Whether `value`, the value of `arg`, is a date: a date's text that was
 /// not typed in the formula. A date is a number in Excel, so ISNUMBER of it
 /// is TRUE, ISTEXT FALSE and TYPE 1 (the maintainer's Excel, 2026-12-13;
 /// E-DATE-TYPE-AND-ISNUMBER)
 fn is_a_date(value: &Value, arg: &Expr, ctx: &EvalContext) -> bool {
-    !typed_text(arg, value, ctx)
+    !typed_text(arg, ctx)
         && matches!(value, Value::Text(text) if super::excel_date_serial(text).is_some())
 }
 
@@ -179,7 +179,7 @@ pub fn try_evaluate(
             let num = match &val {
                 Value::Number(n) => *n,
                 Value::Boolean(true) => 1.0,
-                Value::Text(text) if !typed_text(&args[0], &val, ctx) => {
+                Value::Text(text) if !typed_text(&args[0], ctx) => {
                     super::excel_date_serial(text).unwrap_or(0.0)
                 },
                 _ => 0.0,

@@ -347,13 +347,6 @@ pub fn values_equal(left: &Value, right: &Value) -> bool {
         (Value::Text(l), Value::Text(r)) => l.to_lowercase() == r.to_lowercase(),
         (Value::Boolean(l), Value::Boolean(r)) => l == r,
         (Value::Null, Value::Null) => true,
-        (Value::Array(l), Value::Array(r)) => {
-            // Arrays are equal if same length and all elements equal
-            if l.len() != r.len() {
-                return false;
-            }
-            l.iter().zip(r.iter()).all(|(a, b)| values_equal(a, b))
-        },
         // Single-element array compared with scalar
         (Value::Array(arr), other) if arr.len() == 1 => values_equal(&arr[0], other),
         (other, Value::Array(arr)) if arr.len() == 1 => values_equal(other, &arr[0]),
@@ -555,6 +548,7 @@ mod tests {
             let lambda = Value::Lambda {
                 params: vec!["x".into()],
                 body: Box::new(Expr::Number(1.0)),
+                names: std::sync::Arc::default(),
             };
             let one = Value::Number(1.0);
             for (l, r) in [(&lambda, &one), (&one, &lambda)] {
@@ -1208,16 +1202,17 @@ mod tests {
         );
     }
 
-    /// SWITCH compares as `=` does: TRUE with TRUE, arrays of the same
-    /// length element by element, and an array of one value as that value
+    /// SWITCH compares as `=` does: TRUE with TRUE, an array of one value as
+    /// that value, and arrays item by item, an item past the shorter one
+    /// #N/A (Excel's array formulas): {1,1} is 2, and {1,2} is 3, by hand
     #[test]
     fn switch_compares_as_equals_does() {
         let ctx = EvalContext::new();
         for (formula, expected) in [
             ("SWITCH(TRUE, TRUE, 1, 2)", 1.0),
-            ("SWITCH({1, 2}, {1, 2}, 1, 2)", 1.0),
-            ("SWITCH({1, 2}, {1, 3}, 1, 2)", 2.0),
-            ("SWITCH({1, 2}, {1, 2, 3}, 1, 2)", 2.0),
+            ("SUM(SWITCH({1, 2}, {1, 2}, 1, 2))", 2.0),
+            ("SUM(SWITCH({1, 2}, {1, 3}, 1, 2))", 3.0),
+            ("SUM(IFERROR(SWITCH({1, 2}, {1, 2, 3}, 1, 2), 9))", 11.0),
             ("SWITCH({1}, 1, 1, 2)", 1.0),
             ("SWITCH(1, {1}, 1, 2)", 1.0),
         ] {

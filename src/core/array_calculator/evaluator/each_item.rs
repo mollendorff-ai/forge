@@ -83,6 +83,15 @@ fn at(grid: &Grid, row: usize, column: usize) -> Option<&Value> {
     (row < grid.rows() && column < grid.columns()).then(|| &grid[row * grid.columns() + column])
 }
 
+/// The error of an item of `name`'s arrays past the rows or columns of one
+pub(super) fn past(name: &str, row: usize, column: usize) -> EvalError {
+    EvalError::new(format!(
+        "#N/A: {name}'s arrays pair up only as far as the smaller (row {}, column {} is past one of them)",
+        row + 1,
+        column + 1
+    ))
+}
+
 /// Call `name`, a function of one value ([`of_one_value`]), by `call`: on
 /// its arguments' values, or on each item when one of them is an array of
 /// more than one item. Arrays pair up by row and column, as the operators
@@ -132,21 +141,14 @@ pub(super) fn each_item(
     let outer = ctx.item.get();
     let results = (0..rows * columns)
         .map(|i| {
-                        let (row, column) = (i / columns, i % columns);
+            let (row, column) = (i / columns, i % columns);
             ctx.item.set(Some((row, column)));
             // An item in error is given as its error, and a result in
             // error is kept in its item
             let item = values.iter().map(|value| match value {
-                Ok(Value::Array(grid)) => at(grid, row, column).cloned().map_or_else(
-                    || {
-                        Err(EvalError::new(format!(
-                            "#N/A: {name}'s arrays pair up only as far as the smaller (row {}, column {} is past one of them)",
-                            row + 1,
-                            column + 1
-                        )))
-                    },
-                    one,
-                ),
+                Ok(Value::Array(grid)) => at(grid, row, column)
+                    .cloned()
+                    .map_or_else(|| Err(past(name, row, column)), one),
                 other => other.clone(),
             });
             let result = with_given(args, item.collect(), ctx, &call);

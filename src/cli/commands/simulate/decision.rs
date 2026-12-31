@@ -191,6 +191,22 @@ pub(super) mod tests {
         )
     }
 
+    /// The stall at 730 / 1,500 of its size: open earns 14,600 x 0.3 - 5,840
+    /// = -1,460 or 14,600 x 0.6 - 5,840 = 2,920, 730 on average, and knowing
+    /// the weather 1,460, so the lead and the EVPI are 730 by hand. Each was
+    /// printed as "about 73" (E-SIMULATE-ABOUT-DROPS-ZEROS)
+    #[test]
+    fn an_evpi_of_730_is_printed_as_730() {
+        let d = figures(&STALL.replace("30000", "14600").replace("12000", "5840"));
+        let lines = super::super::decision_print::decision_lines(&d);
+        for line in [
+            "Best: open, ahead of closed by about 730; the simulation tells the two apart",
+            "Knowing every uncertain input before choosing (EVPI) is worth about 730; a study that costs more is not worth buying",
+        ] {
+            assert!(lines.iter().any(|l| l == line), "{line}: {lines:#?}");
+        }
+    }
+
     #[test]
     fn the_stall_by_hand_on_the_simulations_draws() {
         let d = figures(STALL);

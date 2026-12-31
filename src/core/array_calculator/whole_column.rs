@@ -169,52 +169,117 @@ pub fn has_whole_column(function: &str, arg_count: usize) -> bool {
         .is_some_and(|whole| (0..arg_count).any(|position| whole.holds(arg_count, position)))
 }
 
+/// The functions that read an array as one thing and are not in [`TABLE`].
+///
+/// A row formula gives them its row's value and a formula of no row the
+/// whole column, so worked row by row they would answer something else.
+const OF_AN_ARRAY: [&str; 15] = [
+    "COLUMN",
+    "COLUMNS",
+    "COUNTUNIQUE",
+    "FILTER",
+    "INDIRECT",
+    "ISREF",
+    "NETWORKDAYS",
+    "OFFSET",
+    "ROW",
+    "SORT",
+    "STDEVP",
+    "TYPE",
+    "UNIQUE",
+    "VARP",
+    "WORKDAY",
+];
+
+/// How a row formula reads a name where it stands
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Read {
+    /// At its row
+    ByRow,
+    /// As the whole column
+    Whole,
+    /// At its row, where a formula of no row reads the whole column:
+    /// `SUM(a, b)` is a row's sum, and one figure outside a table
+    Either,
+}
+
+/// How argument `position` of `function` (upper case) with `args` is read,
+/// the call itself being read as `outer`
+fn read(function: &str, args: &[Expr], position: usize, outer: Read) -> Read {
+    if outer == Read::Whole || is_whole_argument(function, args, position) {
+        return Read::Whole;
+    }
+    match whole(function) {
+        Some(Whole::Alone(lead)) if position >= lead => Read::Either,
+        Some(Whole::AloneName) => Read::Either,
+        None if OF_AN_ARRAY.contains(&function) => Read::Either,
+        _ => outer,
+    }
+}
+
+/// Every reference in `expr`, itself read as `how`, with how it is read
+fn references<'e>(expr: &'e Expr, how: Read, found: &mut Vec<(&'e Reference, Read)>) {
+    match expr {
+        Expr::Reference(reference) => found.push((reference, how)),
+        Expr::FunctionCall { name, args } => {
+            let upper = name.to_uppercase();
+            for (position, arg) in args.iter().enumerate() {
+                references(arg, read(&upper, args, position, how), found);
+            }
+        },
+        Expr::CallResult { callable, args } => {
+            references(callable, how, found);
+            for arg in args {
+                references(arg, how, found);
+            }
+        },
+        Expr::ArrayIndex { array, index } => {
+            references(array, how, found);
+            references(index, how, found);
+        },
+        Expr::BinaryOp { left, right, .. } => {
+            references(left, how, found);
+            references(right, how, found);
+        },
+        Expr::Range { start, end } => {
+            references(start, how, found);
+            references(end, how, found);
+        },
+        Expr::UnaryOp { operand, .. } => references(operand, how, found),
+        Expr::Number(_) | Expr::Text(_) | Expr::Boolean(_) | Expr::Array { .. } => {},
+    }
+}
+
 /// The names a formula reads as whole columns: `revenue` and `months.revenue`
 /// as written, inside any argument that [`is_whole_column`].
 #[must_use]
 pub fn whole_column_names(ast: &Expr) -> HashSet<String> {
-    fn walk(expr: &Expr, whole: bool, names: &mut HashSet<String>) {
-        match expr {
-            Expr::Reference(reference) => {
-                if whole {
-                    names.insert(match reference {
-                        Reference::Scalar(name) => name.clone(),
-                        Reference::TableColumn { table, column } => format!("{table}.{column}"),
-                    });
-                }
-            },
-            Expr::FunctionCall { name, args } => {
-                let upper = name.to_uppercase();
-                for (position, arg) in args.iter().enumerate() {
-                    let inside = whole || is_whole_argument(&upper, args, position);
-                    walk(arg, inside, names);
-                }
-            },
-            Expr::CallResult { callable, args } => {
-                walk(callable, whole, names);
-                for arg in args {
-                    walk(arg, whole, names);
-                }
-            },
-            Expr::ArrayIndex { array, index } => {
-                walk(array, whole, names);
-                walk(index, whole, names);
-            },
-            Expr::BinaryOp { left, right, .. } => {
-                walk(left, whole, names);
-                walk(right, whole, names);
-            },
-            Expr::Range { start, end } => {
-                walk(start, whole, names);
-                walk(end, whole, names);
-            },
-            Expr::UnaryOp { operand, .. } => walk(operand, whole, names),
-            Expr::Number(_) | Expr::Text(_) | Expr::Boolean(_) | Expr::Array { .. } => {},
-        }
-    }
-    let mut names = HashSet::new();
-    walk(ast, false, &mut names);
-    names
+    let mut found = Vec::new();
+    references(ast, Read::ByRow, &mut found);
+    found
+        .into_iter()
+        .filter(|(_, how)| *how == Read::Whole)
+        .map(|(reference, _)| match reference {
+            Reference::Scalar(name) => name.clone(),
+            Reference::TableColumn { table, column } => format!("{table}.{column}"),
+        })
+        .collect()
+}
+
+/// The references `ast` reads at a row when it is worked row by row.
+///
+/// `None` when that would change what it means: an aggregate of several arguments
+/// (`SUM(a, b)`), or `COUNTUNIQUE(a)`, reads whole columns outside a table,
+/// and a row's values in one.
+#[must_use]
+pub fn references_by_row(ast: &Expr) -> Option<Vec<&Reference>> {
+    let mut found = Vec::new();
+    references(ast, Read::ByRow, &mut found);
+    found
+        .into_iter()
+        .filter(|(_, how)| *how != Read::Whole)
+        .map(|(reference, how)| (how == Read::ByRow).then_some(reference))
+        .collect()
 }
 
 #[cfg(test)]
@@ -236,6 +301,38 @@ mod tests {
         assert!(!is_whole_column("PERCENTILE.INC", 2, 1));
         assert!(!is_whole_column("FORECAST", 3, 0));
         assert!(is_whole_column("FORECAST", 3, 2));
+    }
+
+    /// What a formula reads at its row, and `None` where a formula of no row
+    /// reads the whole column in the same place (ADR-058)
+    #[test]
+    fn the_references_read_at_a_row() {
+        use crate::core::array_calculator::{parser::parse, tokenizer::tokenize};
+        let by_row = |formula: &str| {
+            let ast = parse(tokenize(formula).unwrap()).unwrap();
+            super::references_by_row(&ast).map(|references| {
+                references
+                    .iter()
+                    .map(|r| format!("{r:?}"))
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(
+            by_row("PMT(rate, -n, SUM(cost)) + f(x)[i]").map(|names| names.len()),
+            Some(4)
+        );
+        assert_eq!(by_row("MATCH(1, t.a, 0)"), Some(Vec::new()));
+        // the rate is the row's, the values after it a whole column
+        assert_eq!(by_row("NPV(rate, cost)").map(|names| names.len()), Some(1));
+        for aggregate in [
+            "SUM(a, b)",
+            "NPV(r, a, b)",
+            "AND(a > 1)",
+            "ISEVEN(OR(a, b))",
+            "PMT(r, 10, COUNTUNIQUE(a))",
+        ] {
+            assert_eq!(by_row(aggregate), None, "{aggregate}");
+        }
     }
 
     /// Every registered function, called with 1 to 7 arguments: the

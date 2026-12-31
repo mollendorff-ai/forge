@@ -76,3 +76,28 @@ assumptions:
     value: 6
     formula: =SUMPRODUCT(--(LEFT(d.n, 1) <> "0"), --(LEFT(d.n, 1) <> "-"))
     expected: 6
+  # CHOOSE, IFS, SWITCH and IF choose for each item (E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY)
+  test_array_choose_of_a_column:
+    # 100 where n > 1 (3, 2, 3, 4, 2: five), else 10 (three)
+    value: 530
+    formula: =SUM(CHOOSE((d.n > 1) + 1, 10, 100))
+    expected: 530
+    libreoffice: "Gnumeric 1.12 was not tried on a choice made item by item"
+  test_array_ifs_of_a_column:
+    # n where n > 2 (3 + 3 + 4), else 100 for the other five
+    value: 510
+    formula: =SUM(IFS(d.n > 2, d.n, TRUE, 100))
+    expected: 510
+    libreoffice: "Gnumeric 1.12 was not tried on a choice made item by item"
+  test_array_switch_of_a_column:
+    # a or A three times, b or B three, and c or C by the default twice
+    value: 312
+    formula: =SUM(SWITCH(d.t, "a", 100, "b", 2, 3))
+    expected: 312
+    libreoffice: "Gnumeric 1.12 was not tried on a choice made item by item"
+  test_array_if_of_a_row_and_a_column:
+    # two rows of two: 1, 10 and 1, 11
+    value: 23
+    formula: =SUM(IF({TRUE,FALSE}, 1, {10;11}))
+    expected: 23
+    libreoffice: "Gnumeric 1.12 was not tried on a choice made item by item"

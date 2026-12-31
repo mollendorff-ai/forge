@@ -85,7 +85,7 @@ impl EvalContext {
     pub fn unlay(&mut self, name: &str) {
         if let Some(columns) = self.columns.as_mut() {
             if columns.by_name.contains_key(name) {
-                std::rc::Rc::make_mut(columns).by_name.remove(name);
+                std::sync::Arc::make_mut(columns).by_name.remove(name);
             }
         }
     }
@@ -99,6 +99,53 @@ impl EvalContext {
             .chain(self.scalars.keys())
             .chain(self.aliases.iter().flat_map(|a| a.keys()))
             .map(String::as_str)
+    }
+}
+
+/// The names a place of a formula reads: what a `LAMBDA` written there reads
+/// wherever it is called.
+#[derive(Debug, Clone, Default)]
+pub struct Names {
+    scalars: NameMap<Value>,
+    columns: Option<std::sync::Arc<LaidColumns>>,
+    typed: super::typed::TypedNames,
+}
+
+impl EvalContext {
+    /// The names read here, kept.
+    pub(super) fn names_here(&self) -> Names {
+        Names {
+            scalars: self.scalars.clone(),
+            columns: self.columns.clone(),
+            typed: self.typed_names.clone(),
+        }
+    }
+
+    /// This context with the names of another place of the formula in the
+    /// stead of its own, which are not copied.
+    pub(super) fn with_names(&self, names: &Names) -> Self {
+        Self {
+            scalars: names.scalars.clone(),
+            columns: names.columns.clone(),
+            tables: self.tables.clone(),
+            scenarios: self.scenarios.clone(),
+            current_row: self.current_row,
+            row_count: self.row_count,
+            lag: self.lag.clone(),
+            growing_table: self.growing_table.clone(),
+            whole_args: self.whole_args.clone(),
+            hidden_row: self.hidden_row.clone(),
+            given: self.given.clone(),
+            holding: self.holding.clone(),
+            item: self.item.clone(),
+            reader: self.reader.clone(),
+            aliases: self.aliases.clone(),
+            column_numbers: self.column_numbers.clone(),
+            formula_table: self.formula_table.clone(),
+            formula_column: self.formula_column,
+            typed_names: names.typed.clone(),
+            formula_names: self.formula_names.clone(),
+        }
     }
 }
 

@@ -1,6 +1,8 @@
 //! Advanced functions: LAMBDA, LET, SWITCH
 
-use super::{evaluate, values_equal, EvalContext, EvalError, Expr, Reference, Value};
+use super::each_choice::{each_choice, is_by_item};
+use super::error_item::{holding, met, AGGREGATE};
+use super::{error_item, evaluate, values_equal, EvalContext, EvalError, Expr, Reference, Value};
 use num_traits::ToPrimitive;
 
 /// Try to evaluate an advanced function. Returns None if function not recognized.
@@ -12,30 +14,11 @@ pub fn try_evaluate(
     let result = match name {
         "LAMBDA" => {
             // LAMBDA(param1, param2, ..., body) - returns a lambda value
-            if args.is_empty() {
-                return Err(EvalError::new("LAMBDA requires at least a body"));
-            }
-
-            let mut params = Vec::new();
-            for i in 0..args.len() - 1 {
-                match &args[i] {
-                    Expr::Reference(Reference::Scalar(name)) => {
-                        params.push(name.clone());
-                    },
-                    _ => {
-                        return Err(EvalError::new(format!(
-                            "LAMBDA parameter {} must be an identifier",
-                            i + 1
-                        )));
-                    },
-                }
-            }
-
-            let body = args.last().unwrap().clone();
-
+            let (params, body) = lambda(args)?;
             Value::Lambda {
                 params,
-                body: Box::new(body),
+                body,
+                names: std::sync::Arc::new(ctx.names_here()),
             }
         },
 
@@ -70,9 +53,9 @@ pub fn try_evaluate(
                 // ISFORMULA, read before the name is bound
                 let holds =
                     !typed && super::info::holds_formula(value_expr, &new_ctx) == Some(true);
-                let text = super::info::typed_text(value_expr, &value, &new_ctx);
+                let texts = super::info::typed_texts(value_expr, &value, &new_ctx);
                 new_ctx.bind(name.clone(), value, typed);
-                new_ctx.typed_names.names_text(&name, text);
+                new_ctx.typed_names.names_text(&name, texts);
                 if !typed {
                     new_ctx.typed_names.names_formula(&name, holds);
                 }
@@ -83,37 +66,84 @@ pub fn try_evaluate(
         },
 
         "SWITCH" => {
-            // SWITCH(expression, value1, result1, [value2, result2], ..., [default])
             // An expression, then a value and its result, as in Excel
             if args.len() < 3 {
                 return Err(EvalError::new("SWITCH requires at least 3 arguments"));
             }
-
-            let expr_val = evaluate(&args[0], ctx)?;
-            let remaining = &args[1..];
-
-            let mut i = 0;
-            while i + 1 < remaining.len() {
-                let check_val = evaluate(&remaining[i], ctx)?;
-                if values_equal(&expr_val, &check_val) {
-                    super::typed::record_given(args, Some(i + 2));
-                    return Ok(Some(super::error_item::holding(&remaining[i + 1], ctx)?));
-                }
-                i += 2;
-            }
-
-            if remaining.len() % 2 == 1 {
-                super::typed::record_given(args, Some(args.len() - 1));
-                super::error_item::holding(&remaining[remaining.len() - 1], ctx)?
-            } else {
-                return Err(EvalError::new("#N/A: SWITCH: no match found"));
-            }
+            switch(args, ctx)?
         },
 
         _ => return Ok(None),
     };
 
     Ok(Some(result))
+}
+
+/// `SWITCH(expression, value1, result1, [value2, result2], ..., [default])`
+fn switch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
+    let (matches, default) = matched_and_default(args.len());
+    let no_match = || EvalError::new("#N/A: SWITCH: no match found");
+    let expression = holding(&args[0], ctx)?;
+    let mut by_item = is_by_item(&expression);
+    let mut known = vec![(0, expression.clone())];
+    if !by_item {
+        let expression = met(expression, AGGREGATE)?;
+        for at in matches.clone() {
+            let value = holding(&args[at], ctx)?;
+            by_item = is_by_item(&value);
+            known.push((at, value.clone()));
+            if by_item {
+                break;
+            }
+            if values_equal(&expression, &met(value, AGGREGATE)?) {
+                super::typed::record_given(args, Some(at + 1));
+                return holding(&args[at + 1], ctx);
+            }
+        }
+    }
+    if by_item {
+        return Ok(each_choice("SWITCH", args, known, ctx, |items| {
+            let expression = items.at(0)?;
+            for at in matches.clone() {
+                if values_equal(expression, items.at(at)?) {
+                    return Ok(at + 1);
+                }
+            }
+            default.ok_or_else(no_match)
+        }));
+    }
+    let default = default.ok_or_else(no_match)?;
+    super::typed::record_given(args, Some(default));
+    holding(&args[default], ctx)
+}
+
+/// The places of the values `SWITCH` matches among its `arguments`, each
+/// followed by its result, and of its default when it has one
+fn matched_and_default(
+    arguments: usize,
+) -> (std::iter::StepBy<std::ops::Range<usize>>, Option<usize>) {
+    let default = arguments.is_multiple_of(2).then(|| arguments - 1);
+    ((1..arguments - 1).step_by(2), default)
+}
+
+/// The parameters and the body of `LAMBDA(param1, param2, ..., body)`, the
+/// body a copy, so each call evaluates nodes of its own
+/// ([`super::typed::record_given`]).
+pub(super) fn lambda(args: &[Expr]) -> Result<(Vec<String>, Box<Expr>), EvalError> {
+    let Some((body, names)) = args.split_last() else {
+        return Err(EvalError::new("LAMBDA requires at least a body"));
+    };
+    let params = names
+        .iter()
+        .zip(1..)
+        .map(|(param, at)| match param {
+            Expr::Reference(Reference::Scalar(name)) => Ok(name.clone()),
+            _ => Err(EvalError::new(format!(
+                "LAMBDA parameter {at} must be an identifier"
+            ))),
+        })
+        .collect::<Result<_, _>>()?;
+    Ok((params, Box::new(body.clone())))
 }
 
 /// `PREV(value, first, [back])`: `value` as it is `back` rows up (1 if not
@@ -156,10 +186,76 @@ fn prev(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     value
 }
 
+/// The body of `callable`, a `LAMBDA`, and the names it reads when it is
+/// called with `args`: its parameters and the names of the place the `LAMBDA`
+/// is written in, as in Excel, never those of the place that calls it.
+///
+/// Both are boxed: a `LAMBDA` that calls itself holds them at each level.
+pub(super) fn called(
+    callable: &Expr,
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<(Box<Expr>, Box<EvalContext>), EvalError> {
+    let Value::Lambda {
+        params,
+        body,
+        names,
+    } = evaluate(callable, ctx)?
+    else {
+        return Err(EvalError::new("Cannot call non-lambda value"));
+    };
+    let mut new_ctx = Box::new(ctx.with_names(&names));
+    if args.len() != params.len() {
+        return Err(EvalError::new(format!(
+            "Lambda expects {} arguments, got {}",
+            params.len(),
+            args.len()
+        )));
+    }
+    for (param, arg) in params.iter().zip(args) {
+        // An error is what the parameter holds, met by what reads it, as a
+        // LET name does (ADR-093)
+        let value = error_item::kept(error_item::holding(arg, ctx));
+        new_ctx.bind_arg(param, value, arg, ctx);
+    }
+    Ok((body, new_ctx))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::eval;
     use super::*;
+
+    /// A LAMBDA reads the names of the place it is written in (Excel's
+    /// LAMBDA and LET pages: a name's scope is the LET or LAMBDA it is
+    /// defined in), not those of its caller. By hand: 0 + 1, 0 + 10, 1 + 2,
+    /// 1 + 2 + 3 and, called with 5, 5 + 1 and 5 + 2. Forge gave 2 for the
+    /// first two, the caller's name, and refused the third
+    #[test]
+    fn a_lambda_reads_the_names_of_where_it_is_written() {
+        use super::super::tests as h;
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("rate".into(), Value::Number(10.0));
+        for (formula, expected) in [
+            (
+                "LET(a, 1, f, LAMBDA(x, x + a), LAMBDA(a, CHOOSE(1, f)(0))(2))",
+                1.0,
+            ),
+            (
+                "LET(f, LAMBDA(x, x + rate), LAMBDA(rate, CHOOSE(1, f)(0))(2))",
+                10.0,
+            ),
+            ("LAMBDA(x, LAMBDA(y, x + y))(1)(2)", 3.0),
+            ("LAMBDA(x, LAMBDA(y, LAMBDA(z, x + y + z)))(1)(2)(3)", 6.0),
+            (
+                "LET(add, LAMBDA(n, LAMBDA(x, x + n)), f, CHOOSE(1, add)(1), g, CHOOSE(1, add)(2), \
+                 CHOOSE(1, f)(5) * 10 + CHOOSE(1, g)(5))",
+                67.0,
+            ),
+        ] {
+            h::is_exactly_in(formula, &ctx, expected);
+        }
+    }
 
     #[test]
     fn test_let() {
@@ -970,6 +1066,10 @@ mod edge_case_tests {
     fn names_errors_and_no_match() {
         use crate::core::array_calculator::evaluator::tests::fails_with;
         fails_with("LAMBDA(1, 2)", "LAMBDA parameter 1 must be an identifier");
+        fails_with(
+            "LAMBDA(1, 2)(3)",
+            "LAMBDA parameter 1 must be an identifier",
+        );
         fails_with("LET(1, 2, 3)", "LET variable name must be an identifier");
         for formula in [
             "LET(x, nope, x)",

@@ -9,6 +9,7 @@ mod aggregation;
 mod criterion;
 mod dates;
 pub(crate) mod day_count;
+mod each_choice;
 mod each_item;
 mod error_item;
 mod financial;
@@ -29,7 +30,7 @@ mod trig;
 mod typed;
 mod values;
 pub(crate) mod wildcard;
-pub use scope::{evaluate_without_row, Aliases, LaidColumns};
+pub use scope::{evaluate_without_row, Aliases, LaidColumns, Names};
 pub(crate) use serial::parse_date_value;
 pub use serial::{
     date_result, date_serial, excel_date_serial, excel_serial, serial_date_text, serial_day,
@@ -70,7 +71,7 @@ pub struct EvalContext {
     /// name; a name bound over them (LET, LAMBDA, a column growing row by row
     /// through PREV) is taken out of them ([`EvalContext::unlay`]), so that it
     /// hides the column as it did.
-    pub columns: Option<std::rc::Rc<LaidColumns>>,
+    pub columns: Option<std::sync::Arc<LaidColumns>>,
     /// Table data (`table_name` -> `column_name` -> values)
     pub tables: NameMap<NameMap<std::sync::Arc<Vec<Value>>>>,
     /// Scenarios (`scenario_name` -> `variable_name` -> value)
@@ -355,33 +356,13 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
         },
 
         Expr::CallResult { callable, args } => {
-            // Evaluate the callable expression
-            let callable_val = evaluate(callable, ctx)?;
-
-            // It must be a Lambda
-            match callable_val {
-                Value::Lambda { params, body } => {
-                    // Create new context with lambda parameters bound to arguments
-                    if args.len() != params.len() {
-                        return Err(EvalError::new(format!(
-                            "Lambda expects {} arguments, got {}",
-                            params.len(),
-                            args.len()
-                        )));
-                    }
-
-                    let mut new_ctx = ctx.clone();
-                    for (param, arg_expr) in params.iter().zip(args.iter()) {
-                        let value = evaluate(arg_expr, ctx)?;
-                        new_ctx.bind_arg(param, value, arg_expr, ctx);
-                    }
-
-                    // Evaluate the body with the new context
-                    // Its result is handed on, its items' errors kept (ADR-093)
-                    error_item::holding(&body, &new_ctx)
-                },
-                _ => Err(EvalError::new("Cannot call non-lambda value")),
-            }
+            let (body, new_ctx) = advanced::called(callable, args, ctx)?;
+            // Its result is handed on, its items' errors kept (ADR-093)
+            let given = error_item::holding(&body, &new_ctx)?;
+            // Which of it is text, for N to read it by, told while the body
+            // and its names are there
+            typed::record_call(callable, info::typed_texts(&body, &given, &new_ctx));
+            Ok(given)
         },
 
         // An item in error stays in its item through an operator (ADR-093)
@@ -1142,8 +1123,6 @@ mod tests {
         let ctx = array_ctx();
         // ROUND and TEXT, functions of one value, take each item (each_item.rs)
         let err = eval("PMT(p.a, 10, 1000)", &ctx).unwrap_err();
-        assert!(err.message.contains("single value"), "{}", err.message);
-        let err = eval("IFS(p.a > 1, 1, TRUE(), 2)", &ctx).unwrap_err();
         assert!(err.message.contains("single value"), "{}", err.message);
     }
 
