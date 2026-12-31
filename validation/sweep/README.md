@@ -96,6 +96,8 @@ script run alone with `--fail`.
 | `webs.py` | 3,000 webs of formulas; 300 workbooks | LibreOffice, with `--books` | 5 s; 25 s |
 | `kept.py` | about 910 | none | 3 s |
 | `files.py` | 5,000 | none | 20 s |
+| `documents.py` | 600 models, about 8,500 checks | PyYAML | 25 s |
+| `filebooks.py` | 200 workbooks, 600 variances, 200 scenarios served | LibreOffice, openpyxl, PyYAML | 30 s |
 | `renames.py` | about 7,000 renames | none | 25 s |
 | `decisions.py` | about 179,000 figures | none | 8 s |
 | `writeups.py` | 2,000 write-ups | none | 22 s |
@@ -106,8 +108,8 @@ script run alone with `--fail`.
 | `waysin.py` | 243 cases, 56 reports | none | 105 s |
 | `boot.py` | 937 | PyYAML | 113 s |
 
-All of them take about 5 minutes and 35 seconds, one after the other; all but
-the last three, about 1 minute and 25 seconds.
+All of them take about 6 minutes and 30 seconds, one after the other; all but
+the last three, about 2 minutes and 20 seconds.
 
 ```bash
 cargo build --release
@@ -139,6 +141,8 @@ FORGE=../../target/release/forge python3 -I scales.py --fail # 568 checks that a
 FORGE=../../target/release/forge python3 webs.py --fail --books # 3,000 random webs of scalars and tables written in any order, every value worked out in Python; 300 of them exported, recalculated by LibreOffice (soffice) and imported back
 FORGE=../../target/release/forge python3 kept.py --fail # one model under 50 awkward names; what calculate stored, validated at every size; the cells of a formula that fails in an exported workbook
 FORGE=../../target/release/forge python3 -I files.py --fail # 1,000 models of two to four files that include one another, one input changed by a scenario, tornado, sensitivity and an edit, each against Python
+FORGE=../../target/release/forge python3 documents.py --fail # 600 of webs.py's models cut into several YAML documents: every value, what is written and every analysis as for one document; and the other ways YAML lets a document start
+FORGE=../../target/release/forge python3 filebooks.py --fail # files.py's models: their workbooks recalculated by LibreOffice, as written and with an input changed, and imported back; forge variance of two of them; a scenario through forge mcp and forge serve
 FORGE=../../target/release/forge python3 renames.py --fail # chains of renames over webs.py's models, whose every value must stay under its new name
 FORGE=../../target/release/forge python3 decisions.py --fail # 600 simulated decisions over several files: each option in every draw, the means, the best choice and the value of perfect information, worked out again in Python
 FORGE=../../target/release/forge python3 writeups.py --fail # 2,000 Markdown write-ups filled in by forge calculate and checked by forge validate, against Python's decimal rounding, every other byte kept
