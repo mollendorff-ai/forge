@@ -232,7 +232,7 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 | `scenarios` | Probability-weighted scenarios and their expected values | `src/scenarios/engine.rs` | ADR-018, ADR-067, ADR-074 |
 | `tornado` | One input at a time between its low and high value | `src/tornado/engine.rs` | ADR-021 |
 | `decision_trees` | Backward induction over decision and chance nodes | `src/decision_trees/engine.rs` | ADR-019 |
-| `real_options` | Black-Scholes and binomial valuation of defer, expand, contract, abandon (switch and compound refused) | `src/real_options/engine.rs` | ADR-020 |
+| `real_options` | Black-Scholes and binomial valuation of defer, expand, contract, abandon; a compound option on the tree and by Geske's formula, a switch on Rubinstein's two-value tree and by Margrabe's formula | `src/real_options/engine.rs`, `compound.rs`, `switch.rs` | ADR-020, ADR-096 |
 | `bootstrap` | Resampling, percentile, basic and BCa intervals | `src/bootstrap/engine.rs` | ADR-022 |
 | `bayesian` | Networks of discrete nodes, inference with evidence; a probability may be a formula over the model's scalars, and named queries give posteriors as scalars (`written.rs`) | `src/bayesian/engine.rs` | ADR-023, ADR-074 |
 | `games` | Games read from `games:`, dominance, pure and mixed equilibria, the count form, dynamics, tournaments | `src/games/model.rs` | ADR-068, ADR-073 |

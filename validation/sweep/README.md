@@ -90,14 +90,19 @@ script run alone with `--fail`.
 | `trees.py` | 267 | PyYAML | 1 s |
 | `realopt.py` | 952 | QuantLib, PyYAML | 15 s |
 | `stages.py` | 1,056 | numpy, scipy | 3 s |
+| `games.py` | 864 | none | 3 s |
+| `prints.py` | about 2,400 printed numbers | none | 1 s |
+| `scales.py` | 568 | none | 4 s |
+| `webs.py` | 3,000 webs of formulas; 300 workbooks | LibreOffice, with `--books` | 5 s; 25 s |
+| `kept.py` | about 910 | none | 3 s |
 | `oneway.py` | 2,204 | PyYAML | 1 s |
 | `workbooks.py` | 20 workbooks | LibreOffice, Gnumeric, openpyxl | 9 s |
 | `modelchangers.py` | 713 changes | PyYAML | 29 s |
 | `waysin.py` | 243 cases, 56 reports | none | 105 s |
 | `boot.py` | 937 | PyYAML | 113 s |
 
-All of them take about 5 minutes and 25 seconds, one after the other; all but
-the last three, about 1 minute and 15 seconds.
+All of them take about 5 minutes and 35 seconds, one after the other; all but
+the last three, about 1 minute and 25 seconds.
 
 ```bash
 cargo build --release
@@ -123,6 +128,11 @@ FORGE=../../target/release/forge python3 -I simulate.py --fail # 383 checks of f
 FORGE=../../target/release/forge python3 -I trees.py --fail # 267 checks of forge decision-tree (trees solved by hand, --vary's switches by algebra) and forge bayesian (networks enumerated exactly in fractions)
 FORGE=../../target/release/forge python3 -I realopt.py --fail # 952 checks of forge real-options: each kind by black_scholes against Merton's formula and QuantLib, by binomial and monte_carlo against a textbook tree of the same steps, at the edges (needs QuantLib: pip install QuantLib)
 FORGE=../../target/release/forge python3 -I stages.py --fail # 1,056 checks of forge real-options' compound and switch: Geske's value by direct integration, Margrabe's formula, a tree of stages and Rubinstein's two-value tree
+FORGE=../../target/release/forge python3 -I games.py --fail # 864 two-player games with payoffs of a hundred to a trillion, their equilibria found exactly in fractions; the strategies in another order; a sum added to every payoff
+FORGE=../../target/release/forge python3 -I prints.py --fail # every number twelve analyses print, on models of twelve sizes, against their own results file, and against the same model at another size; the real options' exercise rules by hand
+FORGE=../../target/release/forge python3 -I scales.py --fail # 568 checks that an answer does not depend on the unit of money: every amount times k, for 50 functions and every analysis
+FORGE=../../target/release/forge python3 webs.py --fail --books # 3,000 random webs of scalars and tables written in any order, every value worked out in Python; 300 of them exported, recalculated by LibreOffice (soffice) and imported back
+FORGE=../../target/release/forge python3 kept.py --fail # one model under 50 awkward names; what calculate stored, validated at every size; the cells of a formula that fails in an exported workbook
 FORGE=../../target/release/forge python3 -I boot.py --fail # 937 checks of forge bootstrap on samples small enough to enumerate every resample: each figure exactly on the run's own resamples, the intervals as boot.ci defines them, the resamples against the exact distribution
 FORGE=../../target/release/forge python3 -I oneway.py --fail # 2,204 checks of forge tornado and forge sensitivity against hand figures (linear, an interaction, a table column, --plan, ranges as R's seq())
 FORGE=../../target/release/forge python3 -I excelin.py --fail # 4,446 cases: every function, one argument at a time given TRUE, numeric text, text, an empty cell, a date with a time of day, a row, a column and a 2-D constant, and each optional argument left out; judged by both engines and, for the aggregates, by Excel's own rule (as CI runs it)
