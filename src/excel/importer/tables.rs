@@ -681,6 +681,45 @@ mod tests {
         never_wrong(&yaml, &warnings, "two", 44.5);
     }
 
+    /// A reference that stays a value says why. Excel's COUNTA counts a
+    /// header's text, so a whole column is not the table's data to it, and a
+    /// table's header and total rows are not read: neither is a missing name.
+    #[test]
+    fn a_table_reference_kept_as_a_value_names_its_cause() {
+        let dir = tempfile::tempdir().unwrap();
+        let xlsx = variant(
+            dir.path(),
+            &BASE,
+            &[
+                ("counta", "COUNTA(Sales!A:A)"),
+                ("all", "SUM(SalesTbl[#All])"),
+                ("headers", "COUNTA(SalesTbl[[#Headers],[revenue]])"),
+                ("totals", "SUM(SalesTbl[#Totals])"),
+                ("looked", "COUNTBLANK(Sales!D:D)"),
+                ("beyond", "SUM(Sales!Z:Z)"),
+            ],
+            &|_| {},
+        );
+        let (_, warnings) = imported(&xlsx);
+        for (cell, reason) in [
+            ("counta", "COUNTA of the whole column A:A counts its header too"),
+            ("all", "a table's [#All], [#Headers] and [#Totals] are not read"),
+            ("headers", "a table's [#All], [#Headers] and [#Totals] are not read"),
+            ("totals", "a table's [#All], [#Headers] and [#Totals] are not read"),
+            (
+                "looked",
+                "the whole column D:D is read only by SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT and MEDIAN",
+            ),
+            ("beyond", "the whole column Z:Z holds more than a table's data"),
+        ] {
+            let want = format!("summary.{cell}: imported as a value ({reason}): ");
+            assert!(
+                warnings.iter().any(|w| w.starts_with(&want)),
+                "{want}\n{warnings:#?}"
+            );
+        }
+    }
+
     /// Case 16: two tables on two sheets in one formula, 105 - 70 = 35.
     #[test]
     fn two_tables_resolve_each_to_its_own_sheet() {

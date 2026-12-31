@@ -151,13 +151,6 @@ backlog:
     how: "Give serve_until a listener already bound, or have it report the address it bound: the tests bind 127.0.0.1:0 themselves and hand the listener over (a serve_on(listener, config, shutdown) under serve_until, which binds config's address and calls it), so no port is let go between choosing it and serving on it. And logged fails with serve_until's own error when the server ends early, rather than at stop.send. The tests then hold their figures as they are; run the module's tests in a loop (for i in $(seq 50); do cargo test -q --lib api::server; done) to see no failure"
     model: "Sonnet 5.5, medium: a contained change to the server's start and its tests"
 
-  - id: F-IMPORT-TABLE-WARNING-NAMES-THE-CAUSE
-    title: "forge import's warning for a table reference it keeps as a value names a cause that is not the one"
-    kind: "A message"
-    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a). A workbook written by openpyxl: sheet Sales holding the table SalesTbl, and a Summary sheet with =COUNTA(Sales!A:A) and =SUM(SalesTbl[#All]). forge import warns 'imported as a value (unsupported name 'A')' and 'imported as a value (unsupported name 'SalesTbl')', though SalesTbl is a table it reads elsewhere in the same workbook. The values kept are right (rc.51's changelog and docs/guide/excel.md say both stay a value), but the reason sends a user looking for a missing name"
-    how: "Say why each stays a value: COUNTA of a whole column counts the header, and [#All], [#Headers] and [#Totals] are not read"
-    acceptance: "An in-process import test of both formulas, whose warnings name those reasons"
-    model: "Sonnet 5.5, low: two messages"
   - id: F-EXACT-AND-DATEVALUE
     title: "EXACT and DATEVALUE, which Excel models use and Forge does not know"
     kind: "A refusal of a valid input"
@@ -198,3 +191,11 @@ done:
     acceptance: "Each point reproduced or recorded here as not; each fixed with a Studio test that fails before"
     model: "Sonnet 5.5, medium: reproduce first"
     built: "2026-12-31. Reproduced at 390 px on main: (1) held in part: Delete already asked first, but a confirmed delete could not be undone; now a bar offers Undo until the next change (tests/elements.mjs). (2) held: 1.2 to 3.6 s on the first load with no range and nothing saying one was coming; the note now says they are being worked out (tests/uncertain.mjs). (3) held: the list of scalars cut off its values (367 px in 356, and more at 320) and formula headings made columns about 200 px wide; both fixed, a wide table still scrolling inside its card (tests/grid.mjs)"
+  - id: F-IMPORT-TABLE-WARNING-NAMES-THE-CAUSE
+    title: "forge import's warning for a table reference it keeps as a value names a cause that is not the one"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a). A workbook written by openpyxl: sheet Sales holding the table SalesTbl, and a Summary sheet with =COUNTA(Sales!A:A) and =SUM(SalesTbl[#All]). forge import warns 'imported as a value (unsupported name 'A')' and 'imported as a value (unsupported name 'SalesTbl')', though SalesTbl is a table it reads elsewhere in the same workbook. The values kept are right (rc.51's changelog and docs/guide/excel.md say both stay a value), but the reason sends a user looking for a missing name"
+    how: "Say why each stays a value: COUNTA of a whole column counts the header, and [#All], [#Headers] and [#Totals] are not read"
+    acceptance: "An in-process import test of both formulas, whose warnings name those reasons"
+    model: "Sonnet 5.5, low: two messages"
+    built: "2026-12-31. A reference left unread says why: COUNTA of a whole column counts its header too; another function or a column beyond a table, its own reason; [#All], [#Headers] and [#Totals] are not read. a_table_reference_kept_as_a_value_names_its_cause, seen to fail with unsupported name 'A' and 'SalesTbl'"

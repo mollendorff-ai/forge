@@ -163,10 +163,17 @@ impl ReverseRefs {
     /// `formula` with each structured reference and whole column it holds
     /// written as the cells it stands for, when it can be: `at` is the sheet
     /// of the formula and its Excel row, where it is a table's. What cannot be
-    /// is left as it is, and the translator refuses it.
-    pub(super) fn expand_columns(&self, formula: &str, at: Option<(&str, u32)>) -> String {
+    /// is left as it is, and the translator refuses it: the second answer is
+    /// why the first such reference was left, where that is known, as the
+    /// translator would only call its first word an unsupported name.
+    pub(super) fn expand_columns(
+        &self,
+        formula: &str,
+        at: Option<(&str, u32)>,
+    ) -> (String, Option<String>) {
         let chars: Vec<char> = formula.chars().collect();
         let mut out = String::new();
+        let mut why = None;
         let mut i = 0;
         while i < chars.len() {
             let c = chars[i];
@@ -192,12 +199,17 @@ impl ReverseRefs {
                         i = end;
                         continue;
                     }
+                    why = why.or_else(|| unread_part(&chars[i..]));
                 }
                 if word_start && chars.get(i) == Some(&':') {
-                    if let Some((text, end)) = self.whole_column(&word, &chars, i, &out, at) {
-                        out.push_str(&text);
-                        i = end;
-                        continue;
+                    match self.whole_column(&word, &chars, i, &out, at) {
+                        Some(Ok((text, end))) => {
+                            out.push_str(&text);
+                            i = end;
+                            continue;
+                        },
+                        Some(Err(reason)) => why = why.or(Some(reason)),
+                        None => {},
                     }
                 }
                 out.push_str(&word);
@@ -206,7 +218,7 @@ impl ReverseRefs {
             out.push(c);
             i += 1;
         }
-        out
+        (out, why)
     }
 
     /// The cells of `Table[...]`, whose `[` is at `chars[open]`, and where it
@@ -268,7 +280,8 @@ impl ReverseRefs {
 
     /// `D:D`, whose second `:` is at `chars[colon]`, as the data rows of the
     /// table of the sheet it is on, where a function that leaves out the
-    /// header's text reads it, and nothing is below the table
+    /// header's text reads it, and nothing is below the table; nothing for
+    /// what is not a whole column, and the reason for one that is left
     fn whole_column(
         &self,
         first: &str,
@@ -276,9 +289,7 @@ impl ReverseRefs {
         colon: usize,
         written: &str,
         at: Option<(&str, u32)>,
-    ) -> Option<(String, usize)> {
-        // Only the table's own column letters pass `covered` below, so what
-        // else these could be (`D:d`, `AAAA:AAAA`, `D:5`) is refused there
+    ) -> Option<Result<(String, usize), String>> {
         let a = first.trim_start_matches('$').to_string();
         let mut end = colon + 1;
         while end < chars.len() && (chars[end] == '$' || chars[end].is_ascii_alphabetic()) {
@@ -293,11 +304,43 @@ impl ReverseRefs {
         {
             return None;
         }
-        let sheet = sheet_before(written).or_else(|| at.map(|(sheet, _)| sheet.to_string()))?;
-        let function = enclosing_function(written)?;
-        if !IGNORING_TEXT.contains(&function.as_str()) {
+        let letters = |column: &str| {
+            (1..=3).contains(&column.len()) && column.chars().all(|c| c.is_ascii_uppercase())
+        };
+        if !letters(&a) || !letters(&b) {
             return None;
         }
+        let function = enclosing_function(written);
+        match function.as_deref() {
+            Some(function) if IGNORING_TEXT.contains(&function) => {},
+            Some("COUNTA") => {
+                return Some(Err(format!(
+                    "COUNTA of the whole column {a}:{b} counts its header too"
+                )));
+            },
+            _ => {
+                return Some(Err(format!(
+                    "the whole column {a}:{b} is read only by SUM, AVERAGE, MIN, MAX, COUNT, \
+                     PRODUCT and MEDIAN"
+                )));
+            },
+        }
+        let data = self.column_data((&a, &b), written, at);
+        Some(
+            data.map(|cells| (cells, end))
+                .ok_or_else(|| format!("the whole column {a}:{b} holds more than a table's data")),
+        )
+    }
+
+    /// The data rows of the table that the columns `a` to `b` of the sheet
+    /// before them hold, where they hold nothing else
+    fn column_data(
+        &self,
+        (a, b): (&str, &str),
+        written: &str,
+        at: Option<(&str, u32)>,
+    ) -> Option<String> {
+        let sheet = sheet_before(written).or_else(|| at.map(|(sheet, _)| sheet.to_string()))?;
         // A table object's headers are text, which these functions leave out,
         // and nothing is above it: on any other sheet the header can be a
         // number or a date, and a cell above the table is in the column too
@@ -308,7 +351,7 @@ impl ReverseRefs {
                     && table.columns.iter().any(|(_, at)| at == letter)
             })
         };
-        if !covered(&a) || !covered(&b) {
+        if !covered(a) || !covered(b) {
             return None;
         }
         let SheetKind::Table {
@@ -318,8 +361,26 @@ impl ReverseRefs {
             return None;
         };
         let (top, bottom) = rows.first().zip(rows.last())?;
-        Some((format!("{a}{top}:{b}{bottom}"), end))
+        Some(format!("{a}{top}:{b}{bottom}"))
     }
+}
+
+/// Why a table's reference that starts `chars` (its `[` first) is not read,
+/// where it names the header row or the total row
+fn unread_part(chars: &[char]) -> Option<String> {
+    let mut depth = 0;
+    let inner: String = chars
+        .iter()
+        .take_while(|&&c| {
+            depth += i32::from(c == '[') - i32::from(c == ']');
+            depth > 0
+        })
+        .collect::<String>()
+        .to_lowercase();
+    ["#all", "#headers", "#totals"]
+        .iter()
+        .any(|part| inner.contains(part))
+        .then(|| "a table's [#All], [#Headers] and [#Totals] are not read".to_string())
 }
 
 #[cfg(test)]
@@ -360,7 +421,7 @@ mod tests {
     }
 
     fn expand(formula: &str, at: Option<(&str, u32)>) -> String {
-        refs().expand_columns(formula, at)
+        refs().expand_columns(formula, at).0
     }
 
     #[test]
@@ -517,7 +578,7 @@ mod tests {
             },
         );
         assert_eq!(
-            empty.expand_columns("=SUM(Sales!D:D)", None),
+            empty.expand_columns("=SUM(Sales!D:D)", None).0,
             "=SUM(Sales!D:D)"
         );
     }
@@ -528,14 +589,14 @@ mod tests {
         let mut plain = refs();
         plain.tables.clear();
         assert_eq!(
-            plain.expand_columns("=SUM(Sales!D:D)", None),
+            plain.expand_columns("=SUM(Sales!D:D)", None).0,
             "=SUM(Sales!D:D)"
         );
         // A table under a title: a cell above it is in the column
         let mut lower = refs();
         lower.tables.get_mut("salestbl").unwrap().rows = (4, 6);
         assert_eq!(
-            lower.expand_columns("=SUM(Sales!D:D)", None),
+            lower.expand_columns("=SUM(Sales!D:D)", None).0,
             "=SUM(Sales!D:D)"
         );
         // A column outside the table
@@ -563,12 +624,21 @@ mod tests {
         );
     }
 
+    /// What only looks like a whole column is left with no reason of its own
+    #[test]
+    fn a_range_that_is_no_whole_column_gives_no_reason() {
+        for formula in ["=SUM(Sales!D:d)", "=SUM(Sales!D:AAAA)", "=SUM(Sales!D:D2)"] {
+            let got = refs().expand_columns(formula, None);
+            assert_eq!(got, (formula.to_string(), None));
+        }
+    }
+
     #[test]
     fn a_header_is_matched_in_any_case_and_script() {
         let mut accented = refs();
         accented.tables.get_mut("salestbl").unwrap().columns[3].0 = "coût".to_string();
         assert_eq!(
-            accented.expand_columns("=SUM(SalesTbl[COÛT])", None),
+            accented.expand_columns("=SUM(SalesTbl[COÛT])", None).0,
             "=SUM(Sales!D2:D4)"
         );
     }
@@ -589,7 +659,7 @@ mod tests {
             },
         );
         assert_eq!(
-            with_total.expand_columns("=SUM(Sales!D:D)", None),
+            with_total.expand_columns("=SUM(Sales!D:D)", None).0,
             "=SUM(Sales!D:D)"
         );
     }
