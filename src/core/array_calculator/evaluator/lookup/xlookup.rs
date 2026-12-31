@@ -954,6 +954,8 @@ mod tests {
             ("VLOOKUP(20, CHOOSE({1,2}, t.a, t.b), 1, FALSE)", "#N/A"),
             ("VLOOKUP(2, CHOOSE({1,2}, t.a, t.b), 3)", "#REF!: VLOOKUP: col_index 3 is past the table's 2 columns"),
             ("HLOOKUP(2, SEQUENCE(3,4), 4)", "#REF!: HLOOKUP: row_index 4 is past the table's 3 rows"),
+            // One column is no table: the message says what to write instead
+            ("VLOOKUP(2, t.a, 2)", "#REF!: VLOOKUP: col_index 2 is past the table, which has one column: "),
             ("MATCH(20, CHOOSE({1,2}, t.a, t.b), 0)", "#N/A: MATCH: lookup_array must be one row or one column, and has 3 rows and 2 columns"),
             ("XMATCH(20, CHOOSE({1,2}, t.a, t.b))", "#VALUE!: XMATCH: lookup_array must be"),
             ("XLOOKUP(20, CHOOSE({1,2}, t.a, t.b), t.a)", "#VALUE!: XLOOKUP: lookup_array must be"),
