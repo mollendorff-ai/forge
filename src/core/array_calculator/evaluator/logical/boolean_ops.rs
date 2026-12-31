@@ -86,10 +86,9 @@ pub fn eval_or(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 /// Evaluate NOT function - returns the logical negation
 pub fn eval_not(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 1)?;
-    // A list's items are each given on their own (each_item.rs)
-    let val = super::super::error_item::holding(&args[0], ctx)?;
-    // NOT of an error is that error, in Excel too
-    let val = super::super::error_item::met(val, super::super::error_item::AGGREGATE)?;
+    // A list's items are each given on their own (each_item.rs), and NOT of
+    // an error is that error, in Excel too
+    let val = evaluate(&args[0], ctx)?;
     Ok(Value::Boolean(!super::conditionals::condition(name, &val)?))
 }
 

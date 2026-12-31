@@ -686,17 +686,15 @@ pub(crate) fn require_args_range(
 /// than one value, which would otherwise be replaced by `default` unnoticed.
 pub(crate) fn number_or(arg: &Expr, ctx: &EvalContext, default: f64) -> Result<f64, EvalError> {
     let value = evaluate(arg, ctx)?;
-    if let Value::Array(items) = &value {
-        if items.len() != 1 {
-            return Err(EvalError::refusal(format!(
-                "Expected a single value, got an array of {}",
-                items.len()
-            )));
-        }
+    match &value {
+        Value::Array(items) if items.len() != 1 => Err(EvalError::refusal(format!(
+            "Expected a single value, got an array of {}",
+            items.len()
+        ))),
+        // An empty cell is 0 (ADR-059), and text that is no number #VALUE!
+        // (E-TEXT-ARGUMENT-READ-AS-ZERO)
+        one => Ok(one.argument_number()?.unwrap_or(default)),
     }
-    // An empty cell is 0 (ADR-059), and text that is no number #VALUE!
-    // (E-TEXT-ARGUMENT-READ-AS-ZERO)
-    Ok(value.argument_number()?.unwrap_or(default))
 }
 
 /// Collect all numeric values from arguments (handles arrays)
