@@ -268,17 +268,19 @@ impl Value {
 
     /// [`Value::as_cell_number`], or an error that says `message`: Excel's
     /// #VALUE! for text that is no number, and a refusal of Forge's own for
-    /// an array of several, which Excel works item by item.
+    /// one Excel may read a date in, and for an array of several, which Excel
+    /// works item by item.
     ///
     /// # Errors
     ///
     /// When the value is no number.
     pub fn number_for(&self, message: impl std::fmt::Display) -> Result<f64, EvalError> {
         self.as_cell_number().ok_or_else(|| {
-            if matches!(self, Self::Array(_)) {
-                EvalError::refusal(message.to_string())
-            } else {
-                EvalError::new(message.to_string())
+            let message = message.to_string();
+            match self {
+                Self::Array(_) => EvalError::refusal(message),
+                Self::Text(text) => super::text::convert::no_number(text, message),
+                _ => EvalError::new(message),
             }
         })
     }
@@ -300,7 +302,8 @@ impl Value {
             Self::Error(error) => Err(error.clone()),
             Self::Array(items) if items.len() == 1 => items[0].argument_number(),
             Self::Text(text) => read_text(text).map(Some).ok_or_else(|| {
-                super::EvalError::new(format!("#VALUE!: \"{text}\" is not a number"))
+                let message = format!("#VALUE!: \"{text}\" is not a number");
+                super::text::convert::no_number(text, message)
             }),
             other => Ok(other.as_number()),
         }

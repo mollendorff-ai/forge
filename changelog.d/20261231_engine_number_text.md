@@ -9,3 +9,8 @@
   where it met the empty cells, and `YEAR`, `MONTH` and `DAY` read an empty cell
   as day 0, where they refused it.
   <!-- test: each_scalar_gives_its_figure -->
+- **`VALUE`, and every argument that takes a number, reads a time of the
+  12-hour clock and a mixed fraction**: `="1:00 PM"+0` is 0.541666666666667
+  and `="1 1/2"*2` is 3, where both were #VALUE!, and `IFERROR` answered for it.
+  Text Excel may read a date in and Forge does not (`"1/15/2024"`) is refused,
+  under `IFERROR` too. <!-- test: value_reads_a_twelve_hour_time_and_a_mixed_fraction -->

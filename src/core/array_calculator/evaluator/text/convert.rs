@@ -20,8 +20,10 @@ pub fn eval_text(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 
 /// VALUE(text) - Converts text to a number, reading what Excel reads in an
 /// English locale: thousands commas, a leading `$`, a trailing `%`, a negative
-/// in parentheses, an exponent, a date `YYYY-MM-DD` and a time `h:mm[:ss]`.
-/// Anything else (`inf`, `nan`, `TRUE`, two decimal points) is #VALUE!.
+/// in parentheses, an exponent, a mixed fraction (`1 1/2`), a date
+/// `YYYY-MM-DD` and a time `h:mm[:ss]`, with AM or PM or without.
+/// Anything else (`inf`, `nan`, `TRUE`, two decimal points) is #VALUE!, or
+/// refused where Excel may read a date in it ([`no_number`]).
 pub fn eval_value(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("VALUE", args, 1)?;
     let value = evaluate(&args[0], ctx)?;
@@ -35,7 +37,50 @@ pub fn eval_value(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
     let text = value.as_text();
     read_number(&text)
         .map(Value::Number)
-        .ok_or_else(|| EvalError::new(format!("#VALUE!: VALUE: '{text}' is not a number")))
+        .ok_or_else(|| no_number(&text, format!("#VALUE!: VALUE: '{text}' is not a number")))
+}
+
+/// The error `message` of a `text` that is no number: Excel's `#VALUE!`, or
+/// a refusal of Forge's own where Excel may read a date or a time in it, in
+/// one of the ways Forge does not (`1/15/2024`, `15 Jan 2024`, `1:00PM`)
+pub fn no_number(text: &str, message: String) -> EvalError {
+    const MONTHS: [&str; 12] = [
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+    ];
+    let text = text.trim().to_lowercase();
+    // A time is in it, or it is a date alone: parts that are each a day, a
+    // month or a year, two or three of them
+    let has_digit = text.contains(|c: char| c.is_ascii_digit());
+    let time = has_digit && text.contains(':');
+    let part = |part: &str| {
+        let month = part.len() >= 3 && MONTHS.iter().any(|m| *m == part || m[..3] == *part);
+        month
+            || part
+                .parse::<u16>()
+                .is_ok_and(|n| (1..=31).contains(&n) || (1900..=9999).contains(&n))
+    };
+    let parts: Vec<&str> = text
+        .split(['/', '-', ' ', ','])
+        .filter(|part| !part.is_empty())
+        .collect();
+    let written = text.contains(['/', '-']) || text.contains(|c: char| c.is_ascii_alphabetic());
+    let date = has_digit && written && matches!(parts.len(), 2 | 3) && parts.into_iter().all(part);
+    if time || date {
+        EvalError::refusal(message)
+    } else {
+        EvalError::new(message)
+    }
 }
 
 /// The number written in `text`, as VALUE reads it
@@ -47,8 +92,8 @@ pub fn read_number(text: &str) -> Option<f64> {
     if let Some(serial) = super::super::date_serial(t) {
         return Some(serial);
     }
-    if let Some(time) = read_time(t) {
-        return Some(time);
+    if let Some(read) = read_time(t).or_else(|| read_fraction(t)) {
+        return Some(read);
     }
     let (negative, t) = t
         .strip_prefix('(')
@@ -129,8 +174,42 @@ fn thousands_ok(whole: &str) -> bool {
             || (1..=3).contains(&groups[0].len()) && groups[1..].iter().all(|g| g.len() == 3))
 }
 
-/// A time `h:mm` or `h:mm:ss` as a fraction of a day
+/// A whole number and a fraction, `1 1/2` or `-1 1/2`; `1/2` alone is a date
+/// to Excel
+fn read_fraction(t: &str) -> Option<f64> {
+    let (sign, t) = leading_sign(t);
+    let (whole, fraction) = t.split_once(' ')?;
+    let (over, under) = fraction.trim_start().split_once('/')?;
+    let digits = |part: &str| {
+        Some(part)
+            .filter(|part| part.chars().all(|c| c.is_ascii_digit()))
+            .and_then(|part| part.parse::<f64>().ok())
+    };
+    let (whole, over, under) = (digits(whole)?, digits(over)?, digits(under)?);
+    Some(sign * (whole + over / under)).filter(|n| n.is_finite())
+}
+
+/// A time as a fraction of a day: `h:mm` or `h:mm:ss`, or of the 12-hour
+/// clock, `1:00 PM` or `3 PM`, whose 12 is 0
 fn read_time(t: &str) -> Option<f64> {
+    let half = |suffix: &str| {
+        let at = t.len().checked_sub(suffix.len())?;
+        t.get(at..)
+            .filter(|end| end.eq_ignore_ascii_case(suffix))
+            .map(|_| t[..at].trim_end())
+    };
+    let (clock, afternoon) = match (half(" am"), half(" pm")) {
+        (Some(clock), _) => (clock, 0.0),
+        (_, Some(clock)) => (clock, 0.5),
+        _ => return read_clock(t),
+    };
+    let minutes = if clock.contains(':') { "" } else { ":00" };
+    let time = read_clock(&format!("{clock}{minutes}")).filter(|time| *time < 13.0 / 24.0)?;
+    Some(time % 0.5 + afternoon)
+}
+
+/// A time `h:mm` or `h:mm:ss` as a fraction of a day
+fn read_clock(t: &str) -> Option<f64> {
     let parts: Vec<&str> = t.split(':').collect();
     if !(2..=3).contains(&parts.len())
         || parts
@@ -403,6 +482,454 @@ mod tests {
                 &format!("VALUE(\"{text}\")"),
                 &format!("#VALUE!: VALUE: '{text}' is not a number"),
             );
+        }
+    }
+
+    /// Times of the 12-hour clock and mixed fractions, as `LibreOffice` 24.2
+    /// reads them (the fractions of a day are hours over 24), which Forge
+    /// refused; the first and the fraction are a blind agent's cases
+    #[test]
+    fn value_reads_a_twelve_hour_time_and_a_mixed_fraction() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (text, expected) in [
+            ("1:00 PM", 13.0 / 24.0),
+            ("12:30 AM", 0.5 / 24.0),
+            ("12:30 PM", 12.5 / 24.0),
+            ("0:30 PM", 12.5 / 24.0),
+            ("3 PM", 15.0 / 24.0),
+            ("1:00:30 pm", 0.542_013_888_888_889),
+            ("1 1/2", 1.5),
+            ("-1 1/2", -1.5),
+            ("0 3/4", 0.75),
+            ("2 5/4", 3.25),
+            ("1  1/2", 1.5),
+        ] {
+            let got = h::number(&format!("VALUE(\"{text}\")"));
+            assert!((got - expected).abs() < 1e-14, "{text}: {got}");
+        }
+        for text in ["13:00 PM", "1 1/0", "3 a", "1 1/2%", "é PM", "x 1/2"] {
+            h::fails_with(&format!("VALUE(\"{text}\")"), "is not a number");
+        }
+    }
+
+    /// Text Excel may read a date or a time in is refused, IFERROR's answer
+    /// or not: Excel in English gives 45306 for `1/15/2024` (15 January
+    /// 2024). What it reads nothing in is `#VALUE!`, which IFERROR answers
+    #[test]
+    fn a_date_forge_does_not_read_is_no_error_to_answer_for() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for text in [
+            "1/15/2024",
+            "15 Jan 2024",
+            "January 15, 2024",
+            "1/2",
+            "3-mar",
+            "1:00PM",
+        ] {
+            for formula in [
+                format!("IFERROR(VALUE(\"{text}\"), 0)"),
+                format!("IFERROR(\"{text}\" + 0, 0)"),
+                format!("IFERROR(\"{text}\" * 1, 0)"),
+                format!("IFERROR(-\"{text}\", 0)"),
+                format!("IFERROR(SQRT(\"{text}\"), 0)"),
+                format!("IFERROR(PMT(\"{text}\", 1, 1), 0)"),
+            ] {
+                let got = h::eval(&formula, &h::table(&[]));
+                assert!(got.is_err(), "{formula}: {got:?}");
+            }
+        }
+        for text in [
+            "abc",
+            "5 apples",
+            "1,00",
+            "2024-13-45",
+            "1/2/3/4",
+            "may",
+            "555-1234",
+            "--5",
+        ] {
+            for formula in ["VALUE(\"_\")", "\"_\" + 0", "\"_\" * 1", "SQRT(\"_\")"] {
+                h::is_exactly(&format!("IFERROR({}, 7)", formula.replace('_', text)), 7.0);
+            }
+        }
+    }
+
+    /// Blind cases (ADR-090) of text that a number is written in and of
+    /// Excel's errors under IFERROR, the IS functions, TYPE and COUNT, as a
+    /// fresh agent of another model wrote them from Excel's documented
+    /// behaviour, by hand, with `LibreOffice` 24.2 a second judge: a formula
+    /// over the columns below, its figure or its error, and why
+    const BLIND: &[(&str, Result<f64, &str>, &str)] = &[
+        ("\"50%\"+0", Ok(0.5), "percent text"),
+        ("\"$16\"*2", Ok(32.0), "currency text"),
+        ("\"1,000\"+1", Ok(1001.0), "thousands separator"),
+        ("\"1,000.4\"-0.4", Ok(1000.0), "thousands and decimals"),
+        ("\"(5)\"+0", Ok(-5.0), "parentheses negative"),
+        ("\" 7 \"*3", Ok(21.0), "surrounding spaces"),
+        ("\"1e3\"/10", Ok(100.0), "scientific text"),
+        ("\"-3\"^2", Ok(9.0), "negative text squared"),
+        ("-\"3\"", Ok(-3.0), "unary minus on text"),
+        ("-\"(5)\"", Ok(5.0), "unary minus on parenthesised text"),
+        ("\"50\"%", Ok(0.5), "percent sign on text"),
+        ("\"50%\"%", Ok(0.005), "percent sign on percent text"),
+        ("\"12:00\"*24", Ok(12.0), "time text is day fraction"),
+        ("\"1:00 PM\"+0", Ok(0.541_666_666_667), "12-hour time text"),
+        ("\"2024-01-01\"+1", Ok(45293.0), "ISO date text is a serial"),
+        ("\"$1,000.50\"*2", Ok(2001.0), "currency with thousands"),
+        ("\"-$5\"+0", Ok(-5.0), "negative currency"),
+        ("\"+4\"+\".5\"", Ok(4.5), "leading plus and leading dot"),
+        (
+            "\"1 1/2\"*2",
+            Ok(3.0),
+            "Excel reads a mixed fraction; LibreOffice agrees",
+        ),
+        ("\"3\"^\"2\"", Ok(9.0), "both operands text"),
+        ("\"abc\"+1", Err("#VALUE!"), "not a number"),
+        ("\"\"+1", Err("#VALUE!"), "empty string is not a number"),
+        ("\"5 apples\"*1", Err("#VALUE!"), "not a number"),
+        ("\"1,00\"+0", Err("#VALUE!"), "bad group size"),
+        ("\"--5\"+0", Err("#VALUE!"), "double sign"),
+        (
+            "\"TRUE\"+0",
+            Err("#VALUE!"),
+            "operators do not read logical text; LibreOffice gives 1",
+        ),
+        ("-\"abc\"", Err("#VALUE!"), "unary minus on non-number"),
+        (
+            "ROUND(\"2.567\",\"2\")",
+            Ok(2.57),
+            "ROUND takes numeric text",
+        ),
+        ("SQRT(\"16\")", Ok(4.0), "SQRT numeric text"),
+        ("MOD(\"10\",\"3\")", Ok(1.0), "MOD numeric text"),
+        ("INT(\"-3.5\")", Ok(-4.0), "INT floors"),
+        ("ABS(\"(5)\")", Ok(5.0), "(5) is -5"),
+        ("POWER(\"200%\",\"3\")", Ok(8.0), "200% is 2"),
+        ("LOG(\"1,000\",\"10\")", Ok(3.0), "thousands text"),
+        ("EXP(\"0\")", Ok(1.0), "EXP of zero text"),
+        (
+            "ROUND(\"\",0)",
+            Err("#VALUE!"),
+            "empty string is not a number",
+        ),
+        ("SQRT(\"5 apples\")", Err("#VALUE!"), "not a number"),
+        ("LEN(LEFT(\"hello\",\"2\"))", Ok(2.0), "count as text"),
+        (
+            "LEN(LEFT(\"hello\",\"50%\"))",
+            Ok(0.0),
+            "0.5 truncates to 0",
+        ),
+        ("LEN(REPT(\"ab\",\"3\"))", Ok(6.0), "repeat count as text"),
+        (
+            "IF(MID(\"abcdef\",\"2\",\"3\")=\"bcd\",1,0)",
+            Ok(1.0),
+            "MID positions as text",
+        ),
+        (
+            "PMT(\"1%\",12,-1000)",
+            Ok(88.848_788_678_3),
+            "rate as percent text",
+        ),
+        ("FV(\"10%\",2,-100)", Ok(210.0), "rate as percent text"),
+        ("NPV(\"10%\",110,121)", Ok(200.0), "rate as percent text"),
+        (
+            "LARGE(t.v,\"2\")",
+            Ok(20.0),
+            "k as text; LibreOffice gives Err:504",
+        ),
+        ("INDEX(t.v,\"2\")", Ok(20.0), "row as text"),
+        (
+            "DATE(\"2024\",\"1\",\"1\")",
+            Ok(45292.0),
+            "date parts as text",
+        ),
+        ("CHOOSE(\"2\",10,20,30)", Ok(20.0), "index as text"),
+        ("IF(\"TRUE\",1,0)", Ok(1.0), "IF reads logical text"),
+        ("IF(\"abc\",1,0)", Err("#VALUE!"), "not logical"),
+        (
+            "NORM.DIST(1,0,1,\"TRUE\")",
+            Ok(0.841_344_746_069),
+            "cumulative flag as text",
+        ),
+        (
+            "NORM.DIST(1,0,1,\"FALSE\")",
+            Ok(0.241_970_724_519),
+            "density flag as text",
+        ),
+        ("IF(\"50%\"=0.5,1,0)", Ok(0.0), "comparison does not coerce"),
+        ("IF(\"7\">100,1,0)", Ok(1.0), "text sorts after numbers"),
+        ("SUM(t.w)", Ok(0.0), "text in range skipped"),
+        ("COUNT(t.w)", Ok(0.0), "text in range not counted"),
+        (
+            "SUM(t.w,\"7\")",
+            Ok(7.0),
+            "typed text counts, range text does not; LibreOffice gives #VALUE!",
+        ),
+        (
+            "SUM(\"7\",1)",
+            Ok(8.0),
+            "typed argument is read; LibreOffice gives #VALUE!",
+        ),
+        (
+            "SUM(\"50%\",\"$16\")",
+            Ok(16.5),
+            "typed numeric text; LibreOffice gives #VALUE!",
+        ),
+        (
+            "COUNT(\"7\",\"abc\")",
+            Ok(1.0),
+            "COUNT reads typed numeric text",
+        ),
+        ("COUNTIF(t.w,\"7\")", Ok(1.0), "text key matches text 7"),
+        ("MATCH(\"7\",t.w,0)", Ok(3.0), "text key"),
+        (
+            "MATCH(7,t.w,0)",
+            Err("#N/A"),
+            "number key does not match text",
+        ),
+        (
+            "XLOOKUP(0.5,t.w,t.v,-1)",
+            Ok(-1.0),
+            "number key does not match '50%'; LibreOffice 24.2 lacks XLOOKUP",
+        ),
+        ("IF(ISNUMBER(\"50%\"),1,0)", Ok(0.0), "IS does not coerce"),
+        ("IF(ISTEXT(\"50%\"),1,0)", Ok(1.0), "still text"),
+        ("N(\"7\")", Ok(0.0), "N of text is 0"),
+        ("TYPE(\"7\")", Ok(2.0), "text type"),
+        ("IFERROR(1/0,7)", Ok(7.0), "div zero is trapped"),
+        ("IFERROR(MOD(1,0),7)", Ok(7.0), "MOD zero is trapped"),
+        ("IFERROR(SQRT(-1),7)", Ok(7.0), "sqrt negative is trapped"),
+        ("IFERROR(LN(0),7)", Ok(7.0), "ln zero is trapped"),
+        ("IFERROR(LOG(-1),7)", Ok(7.0), "log negative is trapped"),
+        ("IFERROR(ACOS(2),7)", Ok(7.0), "acos domain is trapped"),
+        ("IFERROR(LARGE(t.v,5),7)", Ok(7.0), "past end is trapped"),
+        (
+            "IFERROR(MATCH(99,t.v,0),7)",
+            Ok(7.0),
+            "not found is trapped",
+        ),
+        (
+            "IFERROR(CHOOSE(4,1,2,3),7)",
+            Ok(7.0),
+            "index out of range is trapped",
+        ),
+        ("IFERROR(INDEX(t.v,9),7)", Ok(7.0), "past end is trapped"),
+        (
+            "IFERROR(FIND(\"z\",\"abc\"),7)",
+            Ok(7.0),
+            "not found is trapped",
+        ),
+        (
+            "IFERROR(VALUE(\"abc\"),7)",
+            Ok(7.0),
+            "not a number is trapped",
+        ),
+        (
+            "IFERROR(YEAR(\"abc\"),7)",
+            Ok(7.0),
+            "bad date text is trapped",
+        ),
+        ("IFERROR(STDEV(5),7)", Ok(7.0), "one value is trapped"),
+        (
+            "IFERROR(PERCENTILE(t.v,2),7)",
+            Ok(7.0),
+            "k above 1 is trapped",
+        ),
+        ("IFERROR(IRR(t.n),7)", Ok(7.0), "flows one sign is trapped"),
+        ("IFERROR(10^400,7)", Ok(7.0), "overflow is trapped"),
+        ("TYPE(ASIN(-2))", Ok(16.0), "asin domain is an error value"),
+        ("ASIN(-2)", Err("#NUM!"), "asin domain error code"),
+        ("TYPE(SMALL(t.v,0))", Ok(16.0), "k zero is an error value"),
+        (
+            "TYPE(VLOOKUP(99,t.v,1,FALSE))",
+            Ok(16.0),
+            "not found is an error value",
+        ),
+        (
+            "VLOOKUP(99,t.v,1,FALSE)",
+            Err("#N/A"),
+            "not found error code",
+        ),
+        (
+            "TYPE(XLOOKUP(99,t.v,t.k))",
+            Ok(16.0),
+            "not found is an error value",
+        ),
+        (
+            "TYPE(DATE(-1,1,1))",
+            Ok(16.0),
+            "negative year is an error value",
+        ),
+        (
+            "DATE(-1,1,1)",
+            Err("#NUM!"),
+            "negative year error code; LibreOffice gives Err:502",
+        ),
+        (
+            "TYPE(YEAR(-1))",
+            Ok(16.0),
+            "negative serial is an error value; LibreOffice allows negative serials",
+        ),
+        (
+            "TYPE(AVERAGE(t.w))",
+            Ok(16.0),
+            "no numbers is an error value",
+        ),
+        ("AVERAGE(t.w)", Err("#DIV/0!"), "no numbers error code"),
+        (
+            "TYPE(AVERAGEIF(t.v,\">100\"))",
+            Ok(16.0),
+            "no match is an error value",
+        ),
+        ("TYPE(VAR(5))", Ok(16.0), "one value is an error value"),
+        (
+            "TYPE(QUARTILE(t.v,9))",
+            Ok(16.0),
+            "quart 9 is an error value",
+        ),
+        (
+            "TYPE(MEDIAN(t.w))",
+            Ok(16.0),
+            "no numbers is an error value",
+        ),
+        (
+            "MEDIAN(t.w)",
+            Err("#NUM!"),
+            "no numbers error code; LibreOffice gives #VALUE!",
+        ),
+        (
+            "TYPE(CORREL({1,1,1},{1,2,3}))",
+            Ok(16.0),
+            "constant list is an error value",
+        ),
+        (
+            "TYPE(SLOPE({1,2,3},{4,4,4}))",
+            Ok(16.0),
+            "constant x is an error value",
+        ),
+        (
+            "TYPE(MID(\"abc\",0,1))",
+            Ok(16.0),
+            "start 0 is an error value",
+        ),
+        (
+            "TYPE(REPT(\"a\",-1))",
+            Ok(16.0),
+            "negative count is an error value",
+        ),
+        (
+            "REPT(\"a\",-1)",
+            Err("#VALUE!"),
+            "negative count error code; LibreOffice gives Err:502",
+        ),
+        (
+            "TYPE(DATEDIF(DATE(2024,2,1),DATE(2024,1,1),\"d\"))",
+            Ok(16.0),
+            "start after end is an error value",
+        ),
+        (
+            "DATEDIF(DATE(2024,2,1),DATE(2024,1,1),\"d\")",
+            Err("#NUM!"),
+            "start after end error code; LibreOffice gives Err:502",
+        ),
+        (
+            "TYPE(PMT(\"a\",12,100))",
+            Ok(16.0),
+            "text rate is an error value",
+        ),
+        (
+            "TYPE(IFS(FALSE,1))",
+            Ok(16.0),
+            "none true is an error value",
+        ),
+        ("IFS(FALSE,1)", Err("#N/A"), "none true error code"),
+        (
+            "TYPE(SWITCH(3,1,10,2,20))",
+            Ok(16.0),
+            "no match is an error value",
+        ),
+        ("TYPE(SQRT(\"a\"))", Ok(16.0), "text is an error value"),
+        ("TYPE(\"a\"+1)", Ok(16.0), "text operand is an error value"),
+        ("INDEX(t.v,9)", Err("#REF!"), "row past end"),
+        ("IFNA(1/0,7)", Err("#DIV/0!"), "IFNA passes other errors"),
+        ("IFNA(NA(),7)", Ok(7.0), "IFNA traps #N/A"),
+        ("IFNA(MATCH(99,t.v,0),7)", Ok(7.0), "MATCH miss is #N/A"),
+        ("IFNA(INDEX(t.v,9),7)", Err("#REF!"), "#REF! is not #N/A"),
+        ("IF(ISERR(NA()),1,0)", Ok(0.0), "ISERR excludes #N/A"),
+        ("IF(ISERR(SQRT(-1)),1,0)", Ok(1.0), "ISERR true for #NUM!"),
+        (
+            "IF(ISNA(XLOOKUP(99,t.v,t.k)),1,0)",
+            Ok(1.0),
+            "not found is #N/A; LibreOffice 24.2 lacks XLOOKUP",
+        ),
+        (
+            "IF(ISNA(VALUE(\"abc\")),1,0)",
+            Ok(0.0),
+            "#VALUE! is not #N/A",
+        ),
+        ("IF(ISERROR(INDEX(t.v,9)),1,0)", Ok(1.0), "#REF!"),
+        ("IF(ISNUMBER(1/0),1,0)", Ok(0.0), "error is not a number"),
+        (
+            "IF(ISNUMBER(FIND(\"z\",\"abc\")),1,0)",
+            Ok(0.0),
+            "common not-found idiom",
+        ),
+        ("TYPE(NA())", Ok(16.0), "TYPE of error"),
+        ("COUNT(1/0)", Ok(0.0), "COUNT ignores typed error"),
+        ("COUNT(1,SQRT(-1),2)", Ok(2.0), "COUNT skips error"),
+        ("COUNTA(1/0)", Ok(1.0), "COUNTA counts errors"),
+        (
+            "COUNTA(NA(),\"\",SQRT(-1))",
+            Ok(3.0),
+            "COUNTA counts errors and typed empty text",
+        ),
+        ("IFERROR(LET(x,1/0,x+1),7)", Ok(7.0), "error through LET"),
+        ("IFNA(NA()+1/0,7)", Ok(7.0), "left operand's error wins"),
+        (
+            "IFNA(1/0+NA(),7)",
+            Err("#DIV/0!"),
+            "left operand's error wins",
+        ),
+        ("SUM(IFERROR(SQRT({4,-1}),0))", Ok(2.0), "per item"),
+        ("SUM(IFERROR(1/{1,0,2},0))", Ok(1.5), "per item"),
+        ("SUM(IFERROR({1,2}/{1,0},10))", Ok(11.0), "per item"),
+        (
+            "SUM(SQRT({4,-1}))",
+            Err("#NUM!"),
+            "error in one item propagates",
+        ),
+        ("COUNT(SQRT({4,-1,9}))", Ok(2.0), "COUNT skips error item"),
+        ("COUNTA(SQRT({4,-1}))", Ok(2.0), "COUNTA counts error item"),
+        ("SUM(--ISERROR(SQRT({4,-1,-9})))", Ok(2.0), "IS per item"),
+        (
+            "SUM(IFERROR(LARGE(t.v,{1,9}),0))",
+            Ok(30.0),
+            "one k past end",
+        ),
+    ];
+
+    #[test]
+    fn blind_cases_of_number_text_and_of_excels_errors() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[
+            ("k", h::numbers(&[1.0, 1.0, 2.0, 3.0])),
+            ("n", h::numbers(&[3.0, 1.0, 2.0, 0.0])),
+            ("v", h::numbers(&[10.0, 20.0, 30.0, -5.0])),
+            ("w", h::texts(&["a", "50%", "7", ""])),
+        ]);
+        for (formula, expected, why) in BLIND {
+            // a date as its day number, a logical value as 1 or 0
+            let got = h::eval(&format!("({formula}) * 1"), &ctx);
+            let agrees = match expected {
+                Ok(expected) => got.as_ref().is_ok_and(|got| {
+                    (got.as_number().unwrap() - expected).abs() <= 1e-9 * expected.abs().max(1.0)
+                }),
+                // the case's code, where Forge's message has one
+                Err(code) => got.as_ref().is_err_and(|e| {
+                    !e.refused && (e.message.contains(code) || !e.message.contains('#'))
+                }),
+            };
+            assert!(agrees, "{formula}: {got:?}, not {expected:?} ({why})");
         }
     }
 }

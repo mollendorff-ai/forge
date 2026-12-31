@@ -195,12 +195,8 @@ fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Va
         // `+` adds, as in Excel: a date is its day number and "5" is 5.
         // Text that is neither is #VALUE!; `&` joins text (ADR-054).
         "+" => {
-            let (Some(l), Some(r)) = (left.as_cell_number(), right.as_cell_number()) else {
-                return Err(EvalError::new(
-                    "#VALUE!: + adds numbers; use & or CONCAT to join text",
-                ));
-            };
-            finite(l + r)
+            let joins = "#VALUE!: + adds numbers; use & or CONCAT to join text";
+            finite(left.number_for(joins)? + right.number_for(joins)?)
         },
         "-" => {
             let (l, r) = numbers(left, right)?;

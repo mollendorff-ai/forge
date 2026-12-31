@@ -653,7 +653,7 @@ mod tests {
             ("SUM(INDEX(d.n, {1,2}))", "single value"),
             ("SUM(NPV({0.1,0.2}, 110))", "NPV rate"),
             ("YEAR(\"1/15/2024\")", "Invalid date format"),
-            ("HOUR(\"3 PM\")", "Could not parse time"),
+            ("HOUR(\"3PM 5:00\")", "Could not parse time"),
             ("LEFT()", "requires 1-2 arguments"),
             ("IF(1, 2, 3, 4)", "requires 2-3 arguments"),
             ("NOSUCH(1)", "Unknown function: NOSUCH"),
