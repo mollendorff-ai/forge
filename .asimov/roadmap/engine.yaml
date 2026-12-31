@@ -19,13 +19,13 @@ backlog:
     how: "Accept as a table a CHOOSE whose first argument is an array constant across for VLOOKUP and down for HLOOKUP, and whose choices are columns or constants of one length"
     acceptance: "Both formulas exported and recalculated by LibreOffice, 40 each, and the idiom in a row formula; a table that is neither still written as a value"
     model: "Sonnet 5.5, medium: one check in the export, with its cases"
-  - id: E-ERRORS-MADE-OR-MARKED-ELSEWHERE
-    title: "Other places where an error is not Excel's: ISNA of quoted text, the DAYS360 method, IRR and LARGE of an error, IF over a growing SEQUENCE"
-    kind: "Wrong answers given in silence (the first two), and refusals"
-    why: "Found 2026-12-31 by the same review. ISNA(VALUE(\"#N/A\")) is TRUE and IFNA(VALUE(\"#N/A\"), -999) is -999, as is_na_error (evaluator/values.rs) searches the message, which quotes the text; VALUE of a text is #VALUE!, so FALSE and the error (LibreOffice 26.2 gives an error for the VALUE). DAYS360's method given a date text (datedif.rs) is an error IFERROR answers for where the first argument is refused. Suspected, not confirmed: IFERROR(LARGE(1/{1,0}, 1), -999) is refused, and SMALL, IRR, CORREL, MODE, CONCAT and TEXTJOIN the same, where LibreOffice gives #DIV/0!; IFERROR(SUM(IF(t.a>0, SEQUENCE(t.a), 0)), -999) is -999 (each_choice.rs, an array that does not fit in its item), IFERROR(ROW(y), ...) of a scalar and INDIRECT of an A1 reference take the fallback, and WEEKDAY(60) and EDATE(60, 1), a difference ADR-054 writes down, are hidden by IFERROR."
-    how: "Give EvalError its Excel code as a field, set where it is raised, so ISNA reads the code and not the words; then each of the rest"
-    acceptance: "A test for each, its figure from LibreOffice or Excel's page"
-    model: "Opus 5.6, medium: one field through the evaluator"
+  - id: E-RATES-AND-GUESSES-OF-AN-ARRAY
+    title: "FORECAST's x, the rates of NPV, XNPV and MIRR, and a guess take one value, where Excel works each item of an array"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2027-01-01 by a code review. LibreOffice 26.2: SUM(IFERROR(FORECAST(1/{1,0}, {1,2}, {1,2}), 0)) is 1, SUM(FORECAST({1,2}, {1,2}, {1,2})) 3, SUM(IFERROR(NPV(1/{10,0}, 110), 0)) 100, the MIRR of {-100,60,60} at 1/{10,0} 0.122497216032182. Forge refuses each"
+    how: "is_one_value (each_item.rs) lifts FORECAST's 0, NPV's and XNPV's 0 and MIRR's 1 and 2; IRR's guess only when its first argument is an array, as older models pass flows apart; then beside_the_range (error_item.rs) loses them"
+    acceptance: "The figures above, tests written first and seen to fail, and blind cases"
+    model: "Opus 5.6, medium"
   - id: E-LOOKUP-IN-ONE-ROW-READ-AS-A-COLUMN
     title: "VLOOKUP reads a row of several columns as a column, where the row comes from another formula"
     kind: "A wrong answer given in silence"
@@ -718,6 +718,14 @@ backlog:
     acceptance: "Written first and seen to fail: the column above gives the same text in the workbook as in Forge, or its values with the warning"
     model: "Sonnet 5.5, medium: one decision in the export"
 done:
+  - id: E-ERRORS-MADE-OR-MARKED-ELSEWHERE
+    title: "Other places where an error is not Excel's: ISNA of quoted text, the DAYS360 method, IRR and LARGE of an error, IF over a growing SEQUENCE"
+    kind: "Wrong answers given in silence (the first two), and refusals"
+    why: "Found 2026-12-31 by the same review. ISNA(VALUE(\"#N/A\")) is TRUE and IFNA(VALUE(\"#N/A\"), -999) is -999, as is_na_error (evaluator/values.rs) searches the message, which quotes the text; VALUE of a text is #VALUE!, so FALSE and the error (LibreOffice 26.2 gives an error for the VALUE). DAYS360's method given a date text (datedif.rs) is an error IFERROR answers for where the first argument is refused. Suspected, not confirmed: IFERROR(LARGE(1/{1,0}, 1), -999) is refused, and SMALL, IRR, CORREL, MODE, CONCAT and TEXTJOIN the same, where LibreOffice gives #DIV/0!; IFERROR(SUM(IF(t.a>0, SEQUENCE(t.a), 0)), -999) is -999 (each_choice.rs, an array that does not fit in its item), IFERROR(ROW(y), ...) of a scalar and INDIRECT of an A1 reference take the fallback, and WEEKDAY(60) and EDATE(60, 1), a difference ADR-054 writes down, are hidden by IFERROR."
+    how: "Give EvalError its Excel code as a field, set where it is raised, so ISNA reads the code and not the words; then each of the rest"
+    acceptance: "A test for each, its figure from LibreOffice or Excel's page"
+    model: "Opus 5.6, medium: one field through the evaluator"
+    built: "2027-01-01: #N/A is read from the start of the error's message, as every #N/A Forge raises begins with it, so no field was needed (MODE's now does). 27 functions of a whole array are aggregates for error_item.rs; an argument beside their range (a rate, a guess, FORECAST's x) that holds an item in error is refused still, NPV's rate too, as Excel works each item: lifting them is E-RATES-AND-GUESSES-OF-AN-ARRAY; DAYS360's method reads a date; INDIRECT of a cell of a sheet, ROW of a scalar, day 60 and an array that does not fit in its item are refusals. Tests written first and seen to fail, and 70 blind cases by a fresh agent on Sonnet (one refused what Excel answers, as my brief wrongly told it to)"
   - id: E-LOOKUP-IN-A-SINGLE-VALUE
     title: "MATCH, XMATCH, XLOOKUP, VLOOKUP and HLOOKUP take a single cell as the range, and XLOOKUP returns several columns"
     kind: "A refusal of an input that is valid"

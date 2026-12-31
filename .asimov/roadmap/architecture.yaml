@@ -45,6 +45,12 @@ backlog:
     why: "Filed 2026-12-31 by the engine lane (E-COUNTUNIQUE-IN-A-ROW-FORMULA). In a row formula each read the row's one value; they now read the whole column, by ADR-058's own rule (an argument that Excel reads as a range): COUNTUNIQUE of one argument as COUNTA, VARP and STDEVP in every argument as VAR.P and STDEV.P, and the third argument of NETWORKDAYS and WORKDAY. src/core/array_calculator/whole_column.rs, TABLE"
     how: "The five in the ADR's table, with a line of addendum dated 2026-12-31 that names a_row_formula_counts_the_column_and_its_holidays"
     model: "Sonnet 5.5, low: a table's rows"
+  - id: A-ADR-093-ITS-AGGREGATES
+    title: "ADR-093's decision 5 lists the aggregates without the 27 added on 2027-01-01"
+    why: "Found 2027-01-01 by a code review of E-ERRORS-MADE-OR-MARKED-ELSEWHERE. LARGE, SMALL, the percentiles, CORREL, IRR, CONCAT and others give an item's error as their own, and an argument beside the range (FORECAST's x, a rate, a guess) does not (error_item.rs, reader and beside_the_range)"
+    how: "A dated line in the decision, naming the function that holds the list"
+    acceptance: "The page says what reader and beside_the_range do"
+    model: "Sonnet 5.5, low: one line"
 done:
   - id: AR-VOI-UNDER-RISK
     title: "16-RISKS.md and 09-ANALYSIS-ENGINES.md follow ADR-083's addendum of 2026-12-17"

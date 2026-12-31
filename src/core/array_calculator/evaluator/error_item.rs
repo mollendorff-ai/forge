@@ -88,10 +88,64 @@ pub(super) fn reader(name: &str) -> u8 {
             | "OR"
             | "XOR"
             | "NPV"
+            | "LARGE"
+            | "SMALL"
+            | "PERCENTILE"
+            | "PERCENTILE.INC"
+            | "PERCENTILE.EXC"
+            | "QUARTILE"
+            | "QUARTILE.INC"
+            | "QUARTILE.EXC"
+            | "MODE"
+            | "MODE.SNGL"
+            | "GEOMEAN"
+            | "STDEVP"
+            | "VARP"
+            | "CORREL"
+            | "SLOPE"
+            | "INTERCEPT"
+            | "RSQ"
+            | "FORECAST"
+            | "FORECAST.LINEAR"
+            | "COVARIANCE.P"
+            | "COVARIANCE.S"
+            | "IRR"
+            | "MIRR"
+            | "XNPV"
+            | "XIRR"
+            | "CONCAT"
+            | "TEXTJOIN"
     ) {
         AGGREGATE
     } else {
         OTHER
+    }
+}
+
+/// The arguments of `name` (upper case) beside the range it reads whole that
+/// Excel works item by item and Forge does not (FORECAST's x, a rate, a
+/// guess): their addresses in `args`, from the first to past the last. An
+/// item's error there is not the answer of the whole call.
+pub(super) fn beside_the_range(name: &str, args: &[Expr]) -> (usize, usize) {
+    let positions = match name {
+        "FORECAST" | "FORECAST.LINEAR" | "NPV" | "XNPV" => 0..1,
+        "IRR" | "TEXTJOIN" => 1..2,
+        "MIRR" => 1..3,
+        "XIRR" => 2..3,
+        _ => 0..0,
+    };
+    let beside = args.get(positions).unwrap_or_default().as_ptr_range();
+    (beside.start as usize, beside.end as usize)
+}
+
+/// What kind of reader reads `expr`: the function being called, unless `expr`
+/// is an argument beside its range ([`beside_the_range`])
+pub(super) fn reader_of(expr: &Expr, ctx: &EvalContext) -> u8 {
+    let (start, end) = ctx.beside.get();
+    if (start..end).contains(&(std::ptr::from_ref(expr) as usize)) {
+        OTHER
+    } else {
+        ctx.reader.get()
     }
 }
 
@@ -733,6 +787,471 @@ mod tests {
             h::is_exactly_in(&format!("COUNT(1, {argument})"), &ctx, 1.0);
             h::is_exactly_in(&format!("COUNTA(1, {argument})"), &ctx, 2.0);
         }
+    }
+
+    /// Every function that reads the whole of an array gives an item's error,
+    /// so IFERROR answers for it: -9 for each in `LibreOffice` 26.2
+    #[test]
+    fn a_function_of_a_whole_array_gives_its_items_error() {
+        for call in [
+            "LARGE(_, 1)",
+            "SMALL(_, 1)",
+            "PERCENTILE(_, 0.5)",
+            "PERCENTILE.INC(_, 0.5)",
+            "PERCENTILE.EXC(_, 0.5)",
+            "QUARTILE(_, 1)",
+            "QUARTILE.INC(_, 1)",
+            "QUARTILE.EXC(_, 1)",
+            "MODE(_)",
+            "MODE.SNGL(_)",
+            "GEOMEAN(_)",
+            "STDEVP(_)",
+            "VARP(_)",
+            "CORREL(_, {1,2})",
+            "SLOPE(_, {1,2})",
+            "INTERCEPT(_, {1,2})",
+            "RSQ(_, {1,2})",
+            "FORECAST(1, _, {1,2})",
+            "FORECAST.LINEAR(1, _, {1,2})",
+            "COVARIANCE.P(_, {1,2})",
+            "COVARIANCE.S(_, {1,2})",
+            "IRR(_)",
+            "MIRR(_, 0.1, 0.1)",
+            "XNPV(0.1, _, {1,2})",
+            "XIRR(_, {1,2})",
+            "CONCAT(_)",
+            "TEXTJOIN(\",\", TRUE, _)",
+        ] {
+            let call = call.replace('_', "1/{1,0}");
+            h::is_exactly(&format!("IFERROR({call}, -9)"), -9.0);
+        }
+    }
+
+    /// An argument beside the range is worked item by item in Excel
+    /// (`LibreOffice` 26.2: 1, 0.1225, 0.1225, 0.1307, 9.0909, 100 and the
+    /// text of 4 letters), which Forge does not do: refused, not the fallback
+    #[test]
+    fn an_error_beside_the_range_is_not_the_answer_of_the_call() {
+        for call in [
+            "FORECAST(1/{1,0}, {1,2}, {1,2})",
+            "FORECAST(1/{1,0} + 0, {1,2}, {1,2})",
+            "FORECAST.LINEAR(1/{1,0}, {1,2}, {1,2})",
+            "MIRR({-100,60,60}, 1/{10,0}, 0.1)",
+            "MIRR({-100,60,60}, 0.1, 1/{10,0})",
+            "IRR({-100,60,60}, 1/{10,0})",
+            "XNPV(1/{10,0}, {-100,120}, {45000,45365})",
+            "XIRR({-100,120}, {45000,45365}, 1/{10,0})",
+            "NPV(1/{10,0}, 110)",
+            "TEXTJOIN(\",\", 1/{1,0}, \"a\", \"b\")",
+        ] {
+            let got = h::eval(&format!("SUM(IFERROR({call}, 0))"), &EvalContext::new());
+            assert!(got.as_ref().is_err_and(|e| e.refused), "{call}: {got:?}");
+        }
+        // One error there is the call's, and so is one in the range after it
+        h::is_exactly("IFERROR(FORECAST(1/0, {1,2}, {1,2}), -9)", -9.0);
+        h::is_exactly("IFERROR(NPV(0.1, 1/{1,0}), -9)", -9.0);
+        h::is_exactly("IFERROR(MIRR(1/{1,0}, 0.1, 0.1), -9)", -9.0);
+    }
+
+    /// Only the error #N/A is one, not the text that reads so: `LibreOffice`
+    /// 26.2 gives FALSE and an error for VALUE's; MODE of no value twice is
+    /// #N/A by Excel's page
+    #[test]
+    fn a_text_that_reads_na_is_no_na_error() {
+        h::is_exactly("IF(ISNA(VALUE(\"#N/A\")), 1, 0)", 0.0);
+        h::is_exactly("IF(ISERR(VALUE(\"#N/A\")), 1, 0)", 1.0);
+        h::fails_with("IFNA(VALUE(\"#N/A\"), -999)", "#VALUE!");
+        h::is_exactly("IFNA(MODE({1,2}), -999)", -999.0);
+        h::is_exactly("IFNA(NA(), -999)", -999.0);
+    }
+
+    /// What Excel answers and Forge does not is no error to fall back from:
+    /// `LibreOffice` 26.2 gives the row 1 and the cell's 7, and Excel 4 for
+    /// WEEKDAY(60) and a date for EDATE (ADR-054)
+    #[test]
+    fn what_excel_answers_is_not_read_as_an_error() {
+        let mut ctx = h::table(&[("a", h::numbers(&[1.0, 2.0, 3.0]))]);
+        ctx.scalars.insert("s.y".to_string(), Value::Number(7.0));
+        for argument in [
+            "ROW(s.y)",
+            "INDIRECT(\"C1\")",
+            "INDIRECT(\"xfd$1\")",
+            "SUM(INDIRECT(\"A:A\"))",
+            "SUM(INDIRECT(\"$1:1\"))",
+            "ROW(IF(TRUE, s.y))",
+            "LET(x, s.y, ROW(x))",
+            "INDIRECT(\"Sheet1!$C$1:$C$1048576\")",
+            "SUM(IF(t.a > 0, SEQUENCE(t.a), 0))",
+            "WEEKDAY(60)",
+            "EDATE(60, 1)",
+        ] {
+            let got = h::eval(&format!("IFERROR({argument}, -999)"), &ctx);
+            assert!(
+                got.as_ref().is_err_and(|e| e.refused),
+                "{argument}: {got:?}"
+            );
+        }
+        // A SEQUENCE of one number is no such array: 0 + 1 + 1 (`LibreOffice`
+        // 26.2). A blind case had it refused, as its brief wrongly said
+        h::is_exactly_in("IFERROR(SUM(IF(SEQUENCE(3)>1,1,0)),0)", &ctx, 2.0);
+        // Text that names no cell is Excel's #REF!, and a serial below 0 its
+        // #NUM!
+        for argument in [
+            "INDIRECT(\"nothing here\")",
+            "INDIRECT(\"C\")",
+            "INDIRECT(\"C0\")",
+            "INDIRECT(\"C+1\")",
+            "INDIRECT(\"C1048577\")",
+            "INDIRECT(\"ABCD1\")",
+            // past column XFD, as a name that ends in a year is
+            "INDIRECT(\"XFE1\")",
+            "INDIRECT(\"YTD2025\")",
+            "INDIRECT(\"C1$\")",
+            "INDIRECT(\"$$C1\")",
+            "INDIRECT(\"$:$\")",
+            "INDIRECT(\"A:1\")",
+            "INDIRECT(\"A1:B2:C3\")",
+            // a value is no reference
+            "LET(x, 5, ROW(x))",
+            "ROW(IF(TRUE, 5, 6))",
+            "COLUMN(IF(TRUE, 5, 6))",
+            "WEEKDAY(-1)",
+        ] {
+            h::is_exactly_in(&format!("IFERROR({argument}, -999)"), &ctx, -999.0);
+        }
+    }
+
+    /// What a blind case gives
+    enum Gives {
+        Number(f64),
+        Text(&'static str),
+        Error(&'static str),
+        Refused,
+    }
+    use Gives::{Error, Number, Refused, Text};
+
+    /// The blind cases of ADR-090, as a fresh agent on another model wrote
+    /// them, each with where its figure came from. Forge says some of Excel's
+    /// errors in words: those words stand for the code.
+    fn holds_each(cases: &[(&str, Gives, &str)]) {
+        let mut ctx = h::table(&[
+            ("a", h::numbers(&[1.0, 2.0, 3.0])),
+            ("b", h::numbers(&[10.0, 20.0, 30.0])),
+        ]);
+        ctx.scalars.insert("s.y".to_string(), Value::Number(7.0));
+        ctx.scalars.insert("s.e".to_string(), Value::Null);
+        for (formula, gives, from) in cases {
+            let got = h::eval(formula, &ctx);
+            let holds = match gives {
+                Number(expected) => got.as_ref().is_ok_and(|v| *v == Value::Number(*expected)),
+                Text(expected) => got.as_ref().is_ok_and(|v| v.as_text() == *expected),
+                Refused => got.as_ref().is_err_and(|e| e.refused),
+                Error(code) => {
+                    let words = match *code {
+                        "#DIV/0!" => "Division by zero",
+                        "#NUM!" => "SQRT of negative number",
+                        "#REF!" => "INDIRECT: cannot resolve",
+                        code => code,
+                    };
+                    got.as_ref()
+                        .is_err_and(|e| !e.refused && e.message.starts_with(words))
+                },
+            };
+            assert!(holds, "{formula} ({from}): {got:?}");
+        }
+    }
+
+    #[test]
+    fn blind_cases_of_what_is_na() {
+        holds_each(&[
+            ("ISNA(s.e)", Text("FALSE"), "Excel: empty cell is not #N/A (boolean FALSE; adapt to harness boolean form); LibreOffice"),
+            ("IFNA(0,1)", Number(0.0), "Excel IFNA: non-#N/A value passes through"),
+            ("IFNA(\"#N/A\",1)", Text("#N/A"), "Excel: a text is not the error"),
+            ("IFNA(VALUE(\"#N/A\"),1)", Error("#VALUE!"), "Excel: VALUE of non-numeric text is #VALUE!; LibreOffice ISNA of it is FALSE"),
+            ("IF(ISNA(VALUE(\"#N/A\")),1,0)", Number(0.0), "LibreOffice: ISNA(VALUE(\"#N/A\")) is FALSE"),
+            ("IFNA(1/0,5)", Error("#DIV/0!"), "Excel IFNA: only #N/A is replaced"),
+            ("IFNA(NA(),5)", Number(5.0), "Excel NA/IFNA docs"),
+            ("IFNA(MATCH(5,{1,2},0),-1)", Number(-1.0), "Excel MATCH: not found is #N/A"),
+            ("IFNA(XLOOKUP(5,t.a,t.b),-1)", Number(-1.0), "Excel XLOOKUP: not found is #N/A"),
+            ("IFNA(IFS(s.y<0,1),\"none\")", Text("none"), "Excel IFS: no TRUE is #N/A; LibreOffice"),
+            ("IFNA(SWITCH(s.y,1,\"a\"),\"none\")", Text("none"), "Excel SWITCH: no match and no default is #N/A"),
+            ("IFNA(RANK(s.y,t.a),\"none\")", Text("none"), "Excel RANK: number not in ref is #N/A; LibreOffice"),
+            ("IFNA(MODE(t.a),\"none\")", Text("none"), "Excel MODE docs: no repeat is #N/A (LibreOffice says #VALUE!, Excel used)"),
+            ("IFNA(MODE(s.y),\"none\")", Text("none"), "Excel MODE: one value has no repeat, #N/A"),
+        ]);
+    }
+
+    #[test]
+    fn blind_cases_of_an_error_in_an_array() {
+        holds_each(&[
+            (
+                "LARGE(1/s.e,1)",
+                Error("#DIV/0!"),
+                "Excel: 1/empty is 1/0, error propagates",
+            ),
+            (
+                "IFERROR(LARGE(1/{1,0},1),\"err\")",
+                Text("err"),
+                "Excel error propagation; LibreOffice LARGE is #DIV/0!",
+            ),
+            (
+                "COUNT(LARGE(1/{1,0},1))",
+                Number(0.0),
+                "Excel COUNT does not count an error result",
+            ),
+            (
+                "IF(ISERROR(SMALL(1/(t.a-2),1)),1,0)",
+                Number(1.0),
+                "Excel: error in middle item is the function's error",
+            ),
+            (
+                "SMALL(SQRT({4;-1}),1)",
+                Error("#NUM!"),
+                "Excel SQRT of negative is #NUM! (LibreOffice Err:502)",
+            ),
+            (
+                "LARGE(IF({1,0},1/0,NA()),1)",
+                Error("#DIV/0!"),
+                "first error met; LibreOffice",
+            ),
+            (
+                "LARGE(IF({0,1},1/0,NA()),1)",
+                Error("#N/A"),
+                "first error met; LibreOffice",
+            ),
+            (
+                "IFNA(SMALL(IF({1,0},5,NA()),1),\"na\")",
+                Text("na"),
+                "#N/A item stays #N/A",
+            ),
+            (
+                "IFERROR(IFNA(LARGE(1/{1,0},1),\"na\"),\"err\")",
+                Text("err"),
+                "IFNA passes #DIV/0!, IFERROR catches",
+            ),
+            (
+                "LARGE({1,2,3},1/0)",
+                Error("#DIV/0!"),
+                "Excel: error argument k propagates",
+            ),
+            (
+                "IFNA(PERCENTILE({1,2},NA()),\"na\")",
+                Text("na"),
+                "Excel: error argument propagates",
+            ),
+            (
+                "QUARTILE({1,2,3},VALUE(\"#N/A\"))",
+                Error("#VALUE!"),
+                "Excel: VALUE error propagates from quart",
+            ),
+            (
+                "PERCENTILE(IF({1,0},5,NA()),0.5)",
+                Error("#N/A"),
+                "LibreOffice",
+            ),
+            (
+                "IFERROR(PERCENTILE.INC(1/{0,1},0),-1)",
+                Number(-1.0),
+                "Excel: error in first item propagates",
+            ),
+            (
+                "IFERROR(PERCENTILE.EXC(1/{1,1,0},0.5),-1)",
+                Number(-1.0),
+                "Excel: error in last item propagates",
+            ),
+            ("QUARTILE.EXC(1/{1,1,0},2)", Error("#DIV/0!"), "LibreOffice"),
+            (
+                "IFNA(QUARTILE.INC(IF({1,0},5,NA()),1),\"na\")",
+                Text("na"),
+                "#N/A item propagates",
+            ),
+            ("MODE(IF({1,1,0},5,NA()))", Error("#N/A"), "LibreOffice"),
+            (
+                "MODE(1/{1,1,0})",
+                Error("#DIV/0!"),
+                "Excel: error item wins over the repeated value",
+            ),
+            (
+                "GEOMEAN(SQRT({4;-1}))",
+                Error("#NUM!"),
+                "Excel SQRT(-1) is #NUM!, propagates",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn blind_cases_of_an_error_in_a_pair_or_a_list() {
+        holds_each(&[
+            ("STDEVP(1/{1,0})", Error("#DIV/0!"), "LibreOffice"),
+            (
+                "COUNT(VARP(IF({1,0},5,NA())))",
+                Number(0.0),
+                "VARP is #N/A (LibreOffice); COUNT of error is 0",
+            ),
+            (
+                "CORREL(t.a,1/(t.a-2))",
+                Error("#DIV/0!"),
+                "error in second array; LibreOffice",
+            ),
+            (
+                "IFNA(SLOPE({1,2,3},IF({1,0,1},{10,20,30},NA())),\"na\")",
+                Text("na"),
+                "#N/A in second array; LibreOffice",
+            ),
+            (
+                "INTERCEPT(1/{1,0,1},{1,2,3})",
+                Error("#DIV/0!"),
+                "Excel: error item in first array propagates",
+            ),
+            (
+                "IFERROR(RSQ({1,2,3},1/{1,1,0}),-1)",
+                Number(-1.0),
+                "Excel: error item in second array propagates",
+            ),
+            ("FORECAST(1,1/(t.a-1),t.b)", Error("#DIV/0!"), "LibreOffice"),
+            (
+                "IFNA(FORECAST(NA(),t.b,t.a),\"na\")",
+                Text("na"),
+                "Excel: error x propagates",
+            ),
+            (
+                "COVARIANCE.P(1/(t.a-3),t.b)",
+                Error("#DIV/0!"),
+                "LibreOffice",
+            ),
+            (
+                "IFNA(COVARIANCE.S({1,2,3},IF({1,1,0},{1,2,3},NA())),\"na\")",
+                Text("na"),
+                "#N/A in second array propagates",
+            ),
+            (
+                "IRR(IF({1,1,0},{-100,60,0},NA()))",
+                Error("#N/A"),
+                "LibreOffice",
+            ),
+            (
+                "MIRR(IF({1,1,0},{-100,60,0},1/0),0.1,0.1)",
+                Error("#DIV/0!"),
+                "LibreOffice",
+            ),
+            (
+                "XNPV(0.1,IF({1,0},-100,NA()),{45000,45365})",
+                Error("#N/A"),
+                "LibreOffice",
+            ),
+            (
+                "IFNA(XIRR({-100,110},IF({1,0},45000,NA())),\"na\")",
+                Text("na"),
+                "error in dates; LibreOffice #N/A",
+            ),
+            ("CONCAT(IF({1,0},\"a\",NA()))", Error("#N/A"), "LibreOffice"),
+            (
+                "IFERROR(CONCAT(IF({1,0},TRUE,1/0)),\"err\")",
+                Text("err"),
+                "Excel CONCAT: error item is the result",
+            ),
+            (
+                "TEXTJOIN(\",\",TRUE,1/{1,0})",
+                Error("#DIV/0!"),
+                "LibreOffice",
+            ),
+            (
+                "IFNA(TEXTJOIN(NA(),TRUE,\"a\"),\"na\")",
+                Text("na"),
+                "Excel: error delimiter propagates",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn blind_cases_of_a_method_and_of_what_is_refused() {
+        holds_each(&[
+            (
+                "DAYS360(DATE(2021,1,15),DATE(2021,3,31))",
+                Number(76.0),
+                "Excel US rule: end 31 rolls to Apr 1; LibreOffice",
+            ),
+            (
+                "DAYS360(DATE(2021,1,15),DATE(2021,3,31),DATE(2021,1,1))",
+                Number(75.0),
+                "non-zero date = European; LibreOffice",
+            ),
+            (
+                "DAYS360(DATE(2021,1,15),DATE(2021,3,31),s.e)",
+                Number(76.0),
+                "empty = FALSE = US; LibreOffice",
+            ),
+            (
+                "DAYS360(DATE(2021,1,15),DATE(2021,3,31),0)",
+                Number(76.0),
+                "0 = FALSE = US",
+            ),
+            (
+                "DAYS360(DATE(2021,1,15),DATE(2021,3,31),-1)",
+                Number(75.0),
+                "non-zero = TRUE; LibreOffice",
+            ),
+            (
+                "DAYS360(DATE(2021,1,15),DATE(2021,3,31),s.y)",
+                Number(75.0),
+                "7 is non-zero = European, hand",
+            ),
+            (
+                "DAYS360(DATE(2021,3,31),DATE(2021,1,15),TRUE)",
+                Number(-75.0),
+                "European, reversed: hand (1-3)*30+(15-30)",
+            ),
+            (
+                "DAYS360(DATE(2021,1,15),DATE(2021,3,31),\"abc\")",
+                Error("#VALUE!"),
+                "non-numeric text; LibreOffice",
+            ),
+            (
+                "IFNA(DAYS360(DATE(2021,1,15),DATE(2021,3,31),NA()),\"na\")",
+                Text("na"),
+                "Excel: error argument propagates",
+            ),
+            (
+                "IFERROR(INDIRECT(\"zzz\"),5)",
+                Number(5.0),
+                "Excel: text naming nothing is #REF!; LibreOffice",
+            ),
+            (
+                "INDIRECT(\"\")",
+                Error("#REF!"),
+                "Excel INDIRECT: invalid ref_text is #REF!",
+            ),
+            (
+                "IFNA(INDIRECT(\"no such\"),5)",
+                Error("#REF!"),
+                "Excel: #REF!, not #N/A",
+            ),
+            (
+                "IFERROR(INDIRECT(\"A1\"),0)",
+                Refused,
+                "spec: A1 reference unsupported",
+            ),
+            (
+                "IFERROR(ROW(s.y),0)",
+                Refused,
+                "spec: ROW of a single named cell unsupported",
+            ),
+            (
+                "IFERROR(WEEKDAY(60),0)",
+                Refused,
+                "spec: serial 60 unsupported",
+            ),
+            (
+                "IFERROR(EDATE(60,1),0)",
+                Refused,
+                "spec: serial 60 unsupported",
+            ),
+            (
+                "WEEKDAY(61)",
+                Number(5.0),
+                "1 Mar 1900 is a Thursday; LibreOffice",
+            ),
+        ]);
     }
 
     /// What a code review found of a refusal that lost its mark, and of an

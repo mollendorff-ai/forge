@@ -143,11 +143,15 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
             // sign is read before the fraction is cut: -0.5 is no day 0.
             let days = Some(*n).filter(|n| *n >= 0.0).and_then(|n| n.to_i64());
             let date = days.and_then(serial_day).ok_or_else(|| {
-                EvalError::new(if days == Some(60) {
-                    format!("#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had")
+                if days == Some(60) {
+                    // Excel answers for it (ADR-054), so it is no error to
+                    // fall back from
+                    EvalError::refusal(format!(
+                        "#NUM!: day {n} is the 29 February 1900 that Excel counts and the calendar never had"
+                    ))
                 } else {
-                    format!("#NUM!: Invalid Excel date serial: {n}")
-                })
+                    EvalError::new(format!("#NUM!: Invalid Excel date serial: {n}"))
+                }
             })?;
             none_after_9999(date)
         },
