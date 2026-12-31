@@ -125,8 +125,9 @@ pub(super) fn each_choice(
     let columns = grids().map(Grid::columns).max().unwrap_or(1);
     let arguments: Vec<Paired> = values.iter().map(Paired::new).collect();
     // The argument each item is given, so that N reads the item by it
-    let mut given = Vec::with_capacity(rows * columns);
-    let items = (0..rows * columns)
+    let count = rows * columns;
+    let mut given = Vec::with_capacity(count);
+    let items = (0..count)
         .map(|i| {
             let items = Items {
                 name,
@@ -293,6 +294,39 @@ mod tests {
         );
     }
 
+    /// Two columns of one length are read together: PMT(1%, 5, 1000) +
+    /// PMT(2%, 8, 1000) is -342.549599 (the annuity formula, in Python). An
+    /// array of one at a row is that item (`SEQUENCE(1)` is 1, twice), and
+    /// what is no error is not worked by row: 1, 2 / 2, 3 is 8 by hand
+    #[test]
+    fn a_column_is_worked_by_row_only_when_it_is_refused() {
+        let ctx = h::table(&[
+            ("r", h::numbers(&[0.01, 0.02])),
+            ("n", h::numbers(&[5.0, 8.0])),
+            ("one", h::numbers(&[1.0, 1.0])),
+            ("a", h::numbers(&[1.0, 2.0])),
+        ]);
+        let sum = h::number_in("SUM(CHOOSE(t.one, PMT(t.r, t.n, 1000)))", &ctx);
+        assert!(h::near(sum, -342.549_598_749_642_4), "{sum}");
+        h::is_exactly_in("SUM(CHOOSE(t.one, SEQUENCE(t.one)))", &ctx, 2.0);
+        h::is_exactly_in("SUM(IF({TRUE,TRUE}, t.a + {0,1}, 0))", &ctx, 8.0);
+        h::is_exactly("SWITCH(5, 1, 2, 5)", 5.0);
+    }
+
+    /// A LAMBDA called twice reads its choice afresh: of rates 1% and 2%, PMT
+    /// is below -111 at the second alone, so N gives the first's date, 45292
+    /// (2024-01-01 by hand), to each of two items; of 2% alone, text, 0
+    #[test]
+    fn a_choice_worked_again_is_read_afresh() {
+        let ctx = h::table(&[("r", h::numbers(&[0.01, 0.02]))]);
+        h::is_exactly_in(
+            "LET(f, LAMBDA(r, SUM(N(CHOOSE({1,1}, IF(PMT(r, 10, 1000) < -111, \"2024-01-15\", \
+             DATE(2024,1,1)))))), CHOOSE(1, f)(t.r) + CHOOSE(1, f)(0.02))",
+            &ctx,
+            90584.0,
+        );
+    }
+
     /// What cannot be worked row by row stays an error: SUM of two
     /// arguments is one figure outside a table and a row's sum in one,
     /// columns of two lengths have no row in common, a name that names
@@ -307,6 +341,10 @@ mod tests {
         for (formula, error) in [
             (
                 "SUM(CHOOSE({1,2}, SUM(t.r, PMT(t.r, n, 1)), 0))",
+                "single value",
+            ),
+            (
+                "SUM(CHOOSE({1,2}, PMT(t.r, 9, COUNTUNIQUE(t.r)), 0))",
                 "single value",
             ),
             ("SUM(CHOOSE({1,2}, PMT(t.r, t.long, 1), 0))", "single value"),

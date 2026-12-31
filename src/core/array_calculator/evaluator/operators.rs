@@ -347,13 +347,6 @@ pub fn values_equal(left: &Value, right: &Value) -> bool {
         (Value::Text(l), Value::Text(r)) => l.to_lowercase() == r.to_lowercase(),
         (Value::Boolean(l), Value::Boolean(r)) => l == r,
         (Value::Null, Value::Null) => true,
-        (Value::Array(l), Value::Array(r)) => {
-            // Arrays are equal if same length and all elements equal
-            if l.len() != r.len() {
-                return false;
-            }
-            l.iter().zip(r.iter()).all(|(a, b)| values_equal(a, b))
-        },
         // Single-element array compared with scalar
         (Value::Array(arr), other) if arr.len() == 1 => values_equal(&arr[0], other),
         (other, Value::Array(arr)) if arr.len() == 1 => values_equal(other, &arr[0]),

@@ -169,6 +169,28 @@ pub fn has_whole_column(function: &str, arg_count: usize) -> bool {
         .is_some_and(|whole| (0..arg_count).any(|position| whole.holds(arg_count, position)))
 }
 
+/// The functions that read an array as one thing and are not in [`TABLE`].
+///
+/// A row formula gives them its row's value and a formula of no row the
+/// whole column, so worked row by row they would answer something else.
+const OF_AN_ARRAY: [&str; 15] = [
+    "COLUMN",
+    "COLUMNS",
+    "COUNTUNIQUE",
+    "FILTER",
+    "INDIRECT",
+    "ISREF",
+    "NETWORKDAYS",
+    "OFFSET",
+    "ROW",
+    "SORT",
+    "STDEVP",
+    "TYPE",
+    "UNIQUE",
+    "VARP",
+    "WORKDAY",
+];
+
 /// How a row formula reads a name where it stands
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Read {
@@ -190,6 +212,7 @@ fn read(function: &str, args: &[Expr], position: usize, outer: Read) -> Read {
     match whole(function) {
         Some(Whole::Alone(lead)) if position >= lead => Read::Either,
         Some(Whole::AloneName) => Read::Either,
+        None if OF_AN_ARRAY.contains(&function) => Read::Either,
         _ => outer,
     }
 }
@@ -246,7 +269,8 @@ pub fn whole_column_names(ast: &Expr) -> HashSet<String> {
 /// The references `ast` reads at a row when it is worked row by row.
 ///
 /// `None` when that would change what it means: an aggregate of several arguments
-/// (`SUM(a, b)`) reads whole columns outside a table, and a row's values in one.
+/// (`SUM(a, b)`), or `COUNTUNIQUE(a)`, reads whole columns outside a table,
+/// and a row's values in one.
 #[must_use]
 pub fn references_by_row(ast: &Expr) -> Option<Vec<&Reference>> {
     let mut found = Vec::new();
@@ -298,11 +322,14 @@ mod tests {
             Some(4)
         );
         assert_eq!(by_row("MATCH(1, t.a, 0)"), Some(Vec::new()));
+        // the rate is the row's, the values after it a whole column
+        assert_eq!(by_row("NPV(rate, cost)").map(|names| names.len()), Some(1));
         for aggregate in [
             "SUM(a, b)",
             "NPV(r, a, b)",
             "AND(a > 1)",
             "ISEVEN(OR(a, b))",
+            "PMT(r, 10, COUNTUNIQUE(a))",
         ] {
             assert_eq!(by_row(aggregate), None, "{aggregate}");
         }

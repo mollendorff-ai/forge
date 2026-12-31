@@ -356,7 +356,6 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
         },
 
         Expr::CallResult { callable, args } => {
-            typed::forget_call(callable);
             let (body, new_ctx) = advanced::called(callable, args, ctx)?;
             // Its result is handed on, its items' errors kept (ADR-093)
             let given = error_item::holding(&body, &new_ctx)?;

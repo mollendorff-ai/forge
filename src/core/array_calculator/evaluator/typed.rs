@@ -213,7 +213,8 @@ pub(super) fn record_call(callable: &Expr, texts: Texts) {
     GAVE_TEXT.with(|map| map.borrow_mut().insert(address, texts));
 }
 
-/// Forget what the call of `callable` gave, as its evaluation starts.
+/// Forget what `callable` gave: a node of a `LAMBDA`'s body may be where one
+/// of its last call was.
 pub(super) fn forget_call(callable: &Expr) {
     let address = std::ptr::from_ref(callable) as usize;
     GAVE_TEXT.with(|map| map.borrow_mut().remove(&address));

@@ -325,6 +325,16 @@ mod tests {
             (format!("LET(x, LAMBDA({MIXED})(), INDEX(N(x), 1))"), 0.0),
             (format!("LET(x, LAMBDA({MIXED})(), INDEX(N(x), 2))"), 45292.0),
             (format!("LET(x, {MIXED}, SUM(--ISTEXT(x)) * 10 + SUM(--ISNUMBER(x)))"), 11.0),
+            // the third of a table of two rows by two is the text: 3 x 45292
+            (
+                "SUM(N(IF(SEQUENCE(2,2)=3, \"2024-01-15\", DATE(2024,1,1))))".to_string(),
+                135_876.0,
+            ),
+            (
+                "SUM(N(LET(x, IF(SEQUENCE(2,2)=3, \"2024-01-15\", DATE(2024,1,1)), x)))"
+                    .to_string(),
+                135_876.0,
+            ),
             // repeated along two rows
             (format!("LET(x, {MIXED}, SUM(N(IFERROR(x, {{0;0}}))))"), 90584.0),
             (
