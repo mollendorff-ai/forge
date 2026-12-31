@@ -100,8 +100,7 @@ mod tests {
     // Nesting limit (roadmap T1-DEPTH): the formula itself is the first level
 
     fn parse_formula(formula: &str) -> Result<Expr, ParseError> {
-        let tokens = tokenize(formula).map_err(|e| ParseError::new(e.message, e.position))?;
-        parse(tokens)
+        parse(tokenize(formula).unwrap())
     }
 
     fn refused(formula: &str) -> bool {
