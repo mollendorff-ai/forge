@@ -961,4 +961,58 @@ mod tests {
             h::fails_in(formula, &ctx, error);
         }
     }
+
+    /// Blind cases (ADR-090), as an agent that had not seen the code wrote
+    /// them: figures by hand from Microsoft's VLOOKUP, HLOOKUP, MATCH, XMATCH,
+    /// XLOOKUP and SEQUENCE pages. `LibreOffice` 24.2 gave 28 of them with the
+    /// tables as constants; it has no XMATCH, and did not match `ban*`
+    #[test]
+    fn blind_cases_of_a_lookup_over_a_table() {
+        for (formula, expected) in [
+            ("VLOOKUP(1,SEQUENCE(4,3),1,FALSE)", 1.0),
+            ("VLOOKUP(10,SEQUENCE(4,3),3,FALSE)", 12.0),
+            ("IFERROR(VLOOKUP(4,SEQUENCE(4,3),4,FALSE),-1)", -1.0),
+            ("IFERROR(VLOOKUP(4,SEQUENCE(4,3),0,FALSE),-1)", -1.0),
+            ("IFERROR(VLOOKUP(4,SEQUENCE(4,3),-1,FALSE),-1)", -1.0),
+            ("VLOOKUP(4,SEQUENCE(4,3),2.9,FALSE)", 5.0),
+            ("--ISNA(VLOOKUP(5,SEQUENCE(4,3),2,FALSE))", 1.0),
+            ("VLOOKUP(5,SEQUENCE(4,3),2)", 5.0),
+            ("--ISNA(VLOOKUP(0,SEQUENCE(4,3),2,TRUE))", 1.0),
+            ("VLOOKUP(100,SEQUENCE(4,3),3,TRUE)", 12.0),
+            ("VLOOKUP(40,SEQUENCE(4,3)*10,3,FALSE)", 60.0),
+            (
+                r#"VLOOKUP("Y",CHOOSE({1,2},{"x";"y";"z"},{10;20;30}),2,FALSE)"#,
+                20.0,
+            ),
+            (
+                r#"VLOOKUP("ban*",CHOOSE({1,2},{"apple";"banana";"cherry"},{1;2;3}),2,FALSE)"#,
+                2.0,
+            ),
+            (
+                r#"VLOOKUP("a",CHOOSE({1,2},{"a";"b";"a"},{7;8;9}),2,FALSE)"#,
+                7.0,
+            ),
+            (
+                "VLOOKUP(2,CHOOSE({1,2,3},{1;2;3},{10;20;30},{100;200;300}),3,FALSE)",
+                200.0,
+            ),
+            ("HLOOKUP(2,SEQUENCE(3,4),3,FALSE)", 10.0),
+            ("HLOOKUP(4,SEQUENCE(3,4),1,FALSE)", 4.0),
+            ("IFERROR(HLOOKUP(2,SEQUENCE(3,4),4,FALSE),-1)", -1.0),
+            ("IFERROR(HLOOKUP(2,SEQUENCE(3,4),0.9,FALSE),-1)", -1.0),
+            ("HLOOKUP(3.5,SEQUENCE(3,4),2)", 7.0),
+            ("--ISNA(HLOOKUP(5,SEQUENCE(3,4),2,FALSE))", 1.0),
+            ("HLOOKUP(99,SEQUENCE(3,4),2.9,TRUE)", 8.0),
+            ("IFERROR(HLOOKUP(0.5,SEQUENCE(3,4),2),-1)", -1.0),
+            ("HLOOKUP(10,CHOOSE({1,2},{1;2},{10;20}),2,FALSE)", 20.0),
+            ("IFERROR(MATCH(4,SEQUENCE(4,3),0),-1)", -1.0),
+            ("IFERROR(XMATCH(4,SEQUENCE(4,3)),-1)", -1.0),
+            ("IFERROR(XLOOKUP(4,SEQUENCE(4,3),SEQUENCE(4,3)),-1)", -1.0),
+            ("MATCH(3,SEQUENCE(1,4),0)", 3.0),
+            ("MATCH(7,SEQUENCE(4,1)*2,1)", 3.0),
+            ("XMATCH(3,SEQUENCE(4,1))", 3.0),
+        ] {
+            crate::core::array_calculator::evaluator::tests::is_exactly(formula, expected);
+        }
+    }
 }
