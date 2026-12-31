@@ -1114,6 +1114,13 @@ mod tests {
     /// the numbers (A1 = 1, A2 blank, A3 = 3, A4 blank): 1 whether a blank
     /// is skipped or counts as 0
     #[test]
+    fn an_empty_value_has_no_closest_match() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[("b", vec![Value::Number(5.0), Value::Null])]);
+        h::fails_in("XMATCH(INDEX(t.b, 2), {1,2}, -1)", &ctx, "#N/A");
+    }
+
+    #[test]
     fn blind_case_of_a_range_with_blanks() {
         use crate::core::array_calculator::evaluator::tests as h;
         let blanks = h::table(&[(

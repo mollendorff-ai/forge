@@ -310,6 +310,10 @@ mod tests {
         let sum = h::number_in("SUM(CHOOSE(t.one, PMT(t.r, t.n, 1000)))", &ctx);
         assert!(h::near(sum, -342.549_598_749_642_4), "{sum}");
         h::is_exactly_in("SUM(CHOOSE(t.one, SEQUENCE(t.one)))", &ctx, 2.0);
+        // read together at each row: SEQUENCE(1, 1) is 1, twice
+        h::is_exactly_in("SUM(CHOOSE(t.one, SEQUENCE(t.one, t.one)))", &ctx, 2.0);
+        // an array of one value is that value: 1 + 2 + 3
+        h::is_exactly("SUM(SEQUENCE({3}))", 6.0);
         h::is_exactly_in("SUM(IF({TRUE,TRUE}, t.a + {0,1}, 0))", &ctx, 8.0);
         h::is_exactly("SWITCH(5, 1, 2, 5)", 5.0);
     }

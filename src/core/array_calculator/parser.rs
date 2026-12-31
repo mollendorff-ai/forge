@@ -1220,6 +1220,9 @@ mod tests {
             .last()
             .unwrap();
         assert!(depth_of(&parse_formula(&deepest).unwrap()) <= 2 * MAX_DEPTH);
+        // An index after it is one level more each, up to the same limit
+        let indexed = |n: usize| format!("({deepest}){}", "[0]".repeat(n));
+        assert!(!refused(&indexed(0)) && refused(&indexed(MAX_DEPTH - 2)));
         // Side by side, chains are no deeper than one
         let siblings = vec![nested(20); 100].join(", ");
         assert!(!refused(&format!("SUM({siblings})")));

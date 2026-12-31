@@ -46,6 +46,9 @@ impl Held {
                 if let Some(number) = single.as_number().filter(|n| n.is_finite()) {
                     return Ok(held(number, false, ScalarKind::Text(text.clone())));
                 }
+                // "26%" is text in its cell, though a function's argument
+                // reads it as a number
+                return Err(no_number());
             },
             _ => {},
         }
@@ -53,8 +56,13 @@ impl Held {
             .as_cell_number()
             .filter(|n| n.is_finite())
             .map(|n| held(n, false, ScalarKind::Number))
-            .ok_or_else(|| ForgeError::Eval("result is not a number".to_string()))
+            .ok_or_else(no_number)
     }
+}
+
+/// What a formula whose result a scalar cannot hold is refused with
+fn no_number() -> ForgeError {
+    ForgeError::Eval("result is not a number".to_string())
 }
 
 /// Blind cases of E-SCALAR-KEEPS-ITS-LOGICAL-VALUE and
@@ -338,6 +346,29 @@ mod tests {
 
     fn calculated(body: &str) -> ParsedModel {
         ArrayCalculator::new(model(body)).calculate_all().unwrap()
+    }
+
+    /// Text that VALUE reads and no plain number is not held as that number:
+    /// in Excel `TEXT(0.256, "0%")` is the text 26%, which SUM of the cell
+    /// skips and ISNUMBER denies. A scalar holds no such text, so it is
+    /// refused (a code review found it held as 0.26)
+    #[test]
+    fn formatted_text_is_not_held_as_a_number() {
+        for formula in [
+            "TEXT(0.256, \"0%\")",
+            "TEXT(1234.56, \"$#,##0\")",
+            "LEFT(\"1,000 units\", 5)",
+            "\"(5)\"",
+            "\"12:30\"",
+        ] {
+            let body = format!("a:\n  x: {{formula: '={formula}'}}\n");
+            let refused = ArrayCalculator::new(model(&body)).calculate_all();
+            let message = refused.unwrap_err().to_string();
+            assert!(
+                message.contains("result is not a number"),
+                "{formula}: {message}"
+            );
+        }
     }
 
     /// Each kind of result, and an array of one value as that value

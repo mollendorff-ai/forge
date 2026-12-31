@@ -4,7 +4,7 @@
 
 use super::match_fn::{approximate_match, each_value, exact_match, not_one_line, xmatch_index};
 use crate::core::array_calculator::evaluator::each_item::{at, past};
-use crate::core::array_calculator::evaluator::typed::{forget_given, record_given};
+use crate::core::array_calculator::evaluator::typed::{forget_given, record_given, record_items};
 use crate::core::array_calculator::evaluator::{
     evaluate, number_or, require_args_range, EvalContext, EvalError, Expr, Value,
 };
@@ -82,9 +82,13 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         _ => None,
     };
     let result = each_value(&lookup_val, |value, place| {
-        let found = xmatch_index("XLOOKUP", value, &lookup_values, match_mode, search_mode)?;
-        given.borrow_mut().push(if found.is_some() { 2 } else { 3 });
-        if let Some(i) = found {
+        let found = xmatch_index("XLOOKUP", value, &lookup_values, match_mode, search_mode);
+        given.borrow_mut().push(match &found {
+            Ok(Some(_)) => 2,
+            Ok(None) => 3,
+            Err(_) => args.len(),
+        });
+        if let Some(i) = found? {
             return Ok(return_values.get(i).cloned().unwrap_or(Value::Null));
         }
         let Some(if_not_found) = args.get(3) else {
@@ -107,12 +111,16 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
             (whole, _) => Ok(whole),
         }
     });
-    match given.into_inner().split_first() {
+    let given = given.into_inner();
+    match given.split_first() {
         Some((first, others)) if others.iter().all(|other| other == first) => {
             record_given(args, Some(*first));
         },
-        // some gave the one and some the other
-        _ => forget_given(args),
+        // some gave the one and some the other, each item its own
+        _ => {
+            forget_given(args);
+            record_items(args, several.unwrap_or(1), given);
+        },
     }
     result
 }
@@ -326,6 +334,31 @@ mod tests {
     /// 7, the fallback, as if one value no item equals were looked up, where
     /// it is 5 + 6. By hand, each value alone and then the sum; `LibreOffice`
     /// 24.2 gives VLOOKUP's and HLOOKUP's
+    /// Each item is read by the argument it was given: of 1 (found: the date
+    /// 2024-01-15, day 45306) and 9 (the fallback, text), N gives 45306 + 0,
+    /// one is text and one a number (Excel's N, ISTEXT and XLOOKUP pages). An
+    /// item in error was given neither: found, #N/A
+    #[test]
+    fn each_item_is_read_by_what_it_was_given() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[
+            ("k", h::numbers(&[1.0, 2.0])),
+            ("d", h::texts(&["2024-01-15", "2024-02-01"])),
+        ]);
+        let lookup = "XLOOKUP({1,9}, t.k, t.d, \"2024-01-15\")";
+        for (formula, expected) in [
+            (format!("SUM(N({lookup}))"), 45306.0),
+            (format!("SUM(ISTEXT({lookup}) * 1)"), 1.0),
+            (format!("SUM(ISNUMBER({lookup}) * 1)"), 1.0),
+            (
+                "SUM(ISNUMBER(XLOOKUP({1,9}, t.k, t.d)) * 1)".to_string(),
+                1.0,
+            ),
+        ] {
+            h::is_exactly_in(&formula, &ctx, expected);
+        }
+    }
+
     #[test]
     fn several_values_are_each_looked_up() {
         use crate::core::array_calculator::evaluator::tests as h;

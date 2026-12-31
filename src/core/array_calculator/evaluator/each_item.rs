@@ -207,7 +207,13 @@ pub(super) fn each_item(
         super::typed::record_items(args, columns, given);
     }
     ctx.item.set(outer);
-    Ok(Value::Array(Grid::new(results, columns)))
+    // An error Excel may not give, met in a range given whole, is no item's
+    // own, for IFERROR or COUNT to answer for: it is the whole call's
+    let refused = results.iter().find_map(|item| match item {
+        Value::Error(e) if unread(e) => Some(e.clone()),
+        _ => None,
+    });
+    refused.map_or_else(|| Ok(Value::Array(Grid::new(results, columns))), Err)
 }
 
 /// `call` with each argument of `args` given as what it gave in `values`
@@ -857,6 +863,28 @@ mod tests {
         h::is_exactly("SUM(NORM.S.INV({0.5,0.5}))", 0.0);
     }
 
+    /// An error met inside a function that may answer in Excel is no item's
+    /// answer: of k 1, 2 and 1/n 1/3, 1/2 the lookups give 1/3 + 1/2 in
+    /// Excel (`LibreOffice` 24.2 agrees), which Forge cannot work while
+    /// 1/0 is in the table, and it says so. It gave 200, the fallbacks, and
+    /// COUNT 0 (found by a code review)
+    #[test]
+    fn an_error_not_read_as_an_answer_is_the_whole_calls() {
+        let ctx = h::table(&[
+            ("k", h::numbers(&[1.0, 2.0, 3.0])),
+            ("n", h::numbers(&[3.0, 2.0, 0.0])),
+        ]);
+        let lookup = "VLOOKUP({1,2}, CHOOSE({1,2}, t.k, 1/t.n), 2, FALSE)";
+        for formula in [
+            format!("SUM(IFERROR({lookup}, 100))"),
+            format!("COUNT({lookup})"),
+            format!("SUMPRODUCT(--ISERROR({lookup}))"),
+            "SUM(IFERROR(MOD({7,8}, SORT(SQRT({4;-1}))), 7))".to_string(),
+        ] {
+            h::fails_in(&formula, &ctx, "so it is not read as an answer");
+        }
+    }
+
     /// Blind cases (ADR-090) of the functions that work each item of a list,
     /// COUNT and COUNTA of an error, and the functions that read a whole
     /// column in a row formula: written by a fresh agent of another model from
@@ -1354,10 +1382,11 @@ mod tests {
                 let scalar = format!("o:\n  x: {{formula: '={quoted}'}}\n");
                 let got = calculated("", &scalar)
                     .map(|model| model.scalars["o.x"].value.unwrap_or(f64::NAN));
-                let agrees = match (&got, expected) {
-                    (Ok(got), Ok(expected)) => close(*got, *expected),
-                    (Err(message), Err(code)) => message.contains(code) || !message.contains('#'),
-                    _ => false,
+                let agrees = match expected {
+                    Ok(expected) => got.as_ref().is_ok_and(|got| close(*got, *expected)),
+                    Err(code) => got
+                        .as_ref()
+                        .is_err_and(|e| e.contains(code) || !e.contains('#')),
                 };
                 assert!(agrees, "{formula}: {got:?}, not {expected:?} ({why})");
             }

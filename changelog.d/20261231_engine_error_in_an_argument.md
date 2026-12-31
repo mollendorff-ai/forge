@@ -11,6 +11,6 @@
   <!-- test: the_fallback_is_read_only_when_nothing_is_found -->
 - **An argument in error is no number to `COUNT` and a value to `COUNTA`**:
   `=COUNT(1/0, 1)` is 1 and `=COUNTA(NA(), 1)` 2, as in Excel, where both
-  failed. A name that names nothing is still refused, where Excel counts its
-  #NAME?: a misspelt column would be left out in silence.
+  failed. What only Forge refuses is still refused, and so is a name that names
+  nothing: a misspelt column would be left out in silence.
   <!-- test: an_argument_in_error_is_counted_as_an_item_is -->

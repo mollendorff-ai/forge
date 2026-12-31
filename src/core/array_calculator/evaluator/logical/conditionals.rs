@@ -344,6 +344,15 @@ mod tests {
         );
     }
 
+    /// A condition in error is that error, never TRUE or FALSE
+    #[test]
+    fn an_error_is_no_condition() {
+        use crate::core::array_calculator::evaluator::EvalError;
+        let error = Value::Error(EvalError::new("Division by zero"));
+        let refused = super::condition("IF", &error).unwrap_err();
+        assert_eq!(refused.message, "Division by zero");
+    }
+
     /// A condition of one value is that value; with no else, false is FALSE
     #[test]
     fn a_one_value_condition_and_no_else() {

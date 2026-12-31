@@ -34,17 +34,48 @@ pub(super) fn holding(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError
 }
 
 /// An argument of COUNT and COUNTA: one that is an error is a value among
-/// the others, as an item in error is (E-ERROR-IN-AN-ARGUMENT). A name that
-/// names nothing (`Unknown variable`, `column`, `function`) is refused still,
-/// a misspelling and no answer, and so is an error [`unread`].
+/// the others, as an item in error is (E-ERROR-IN-AN-ARGUMENT), when the
+/// error is one Excel gives ([`excels`]). Any other is refused still, of an
+/// item too: a misspelling, or what Forge does not work and Excel may.
 pub(super) fn counted(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
-    holding(expr, ctx).or_else(|e| {
-        if unread(&e) || e.message.starts_with("Unknown ") {
-            Err(e)
-        } else {
-            Ok(Value::Error(e))
+    let value =
+        holding(expr, ctx).or_else(|e| excels(&e).then(|| Value::Error(e.clone())).ok_or(e))?;
+    if let Value::Array(items) = &value {
+        let refused = items.iter().find_map(|item| match item {
+            Value::Error(e) if !excels(e) => Some(e.clone()),
+            _ => None,
+        });
+        if let Some(e) = refused {
+            return Err(e);
         }
-    })
+    }
+    Ok(value)
+}
+
+/// Whether `e` is an error Excel gives for the same formula: its message
+/// has Excel's code, or is one of those written without it.
+///
+/// A list of what may be counted, and not of what may not, so that a refusal
+/// it does not know is refused and never counted in silence.
+fn excels(e: &EvalError) -> bool {
+    const SAID: [&str; 15] = [
+        "#N/A",
+        "#DIV/0!",
+        "#NUM!",
+        "#VALUE!",
+        "#REF!",
+        "#CALC!",
+        "ivision by zero",
+        "of negative number",
+        "of non-positive number",
+        "out of range",
+        "no matching values",
+        "of empty set",
+        "requires at least 2 values",
+        "must be between",
+        "zero variance",
+    ];
+    !unread(e) && SAID.iter().any(|said| e.message.contains(said))
 }
 
 /// What reads the value `evaluate` gives: no function (a cell's formula)
@@ -630,6 +661,48 @@ mod tests {
             })
             .collect();
         assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    /// COUNT and COUNTA count an error of Excel's own, and refuse what only
+    /// Forge refuses: Excel counts 2 in the first four (`LibreOffice` 24.2)
+    /// and 1 in the two dates, takes no `LEFT()` for a formula, and a name
+    /// that names nothing is a misspelling. They counted 0 (found by a code
+    /// review)
+    #[test]
+    fn a_refusal_of_forges_own_is_not_counted() {
+        let ctx = blind();
+        for (argument, message) in [
+            ("INDEX(d.n, {1,2})", "single value"),
+            ("NPV({0.1,0.2}, 100)", "NPV rate"),
+            ("XLOOKUP({1,2}, d.n, d.t, 0, {0,1})", "single value"),
+            ("YEAR(\"1/15/2024\")", "Invalid date format"),
+            ("EDATE(\"45306\", 1)", "Invalid date format"),
+            ("LEFT()", "requires 1-2 arguments"),
+            ("nope", "Unknown variable: nope"),
+            ("COUNTIF(d.nope, {1,2})", "Unknown column: d.nope"),
+        ] {
+            for count in ["COUNT", "COUNTA"] {
+                h::fails_in(&format!("{count}(1, {argument})"), &ctx, message);
+            }
+        }
+        // each of these is an error in Excel, by its page: #DIV/0!, #NUM! or
+        // #N/A, which COUNT skips and COUNTA counts
+        for argument in [
+            "1/0",
+            "MOD(1, 0)",
+            "SQRT(-1)",
+            "LN(0)",
+            "ACOS(2)",
+            "LARGE(d.n, 99)",
+            "AVERAGEIF(d.n, 99)",
+            "AVERAGE({\"a\"})",
+            "STDEV({1})",
+            "CORREL({1,1}, {1,2})",
+            "MATCH(99, d.n, 0)",
+        ] {
+            h::is_exactly_in(&format!("COUNT(1, {argument})"), &ctx, 1.0);
+            h::is_exactly_in(&format!("COUNTA(1, {argument})"), &ctx, 2.0);
+        }
     }
 
     /// The blind agent's table

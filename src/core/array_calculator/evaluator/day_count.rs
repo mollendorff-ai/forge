@@ -302,6 +302,13 @@ mod tests {
         NaiveDate::from_ymd_opt(y, m, d).unwrap()
     }
 
+    /// The calendar's last month has none after it
+    #[test]
+    fn no_month_is_past_the_calendar() {
+        assert_eq!(shift_months(NaiveDate::MAX, 1, false), None);
+        assert_eq!(shift_months(NaiveDate::MIN, -1, true), None);
+    }
+
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() <= 1e-9 * b.abs().max(1.0)
     }

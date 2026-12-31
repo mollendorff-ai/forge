@@ -127,8 +127,6 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
             })?;
             none_after_9999(date)
         },
-        // An empty cell is day 0, as it is 0 wherever a number is read (ADR-059)
-        Value::Null => parse_date_value(&Value::Number(0.0)),
         _ => Err(EvalError::new("Expected date string or serial number")),
     }
 }

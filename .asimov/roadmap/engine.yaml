@@ -12,6 +12,27 @@ current: {}
 previous: {}
 
 backlog:
+  - id: E-IFERROR-ANSWERS-FOR-FORGES-REFUSAL
+    title: "IFERROR, IFNA, the IS functions and TYPE do not answer for a refusal that is Forge's own"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 by the code review of E-ERROR-IN-AN-ARGUMENT, which mended the same in COUNT and COUNTA. With v [10, 20, 30, -5], IFERROR(SUM(INDEX(t.v, {1,2})), 0) is 0 where Excel gives 30 (10 + 20): INDEX of a list is what Forge does not work yet, and IFERROR reads the refusal as Excel's error. IFERROR(YEAR(\"1/15/2024\"), 0) is 0 where Excel in English gives 2024, IF(ISERROR(LEFT()), 1, 2) is 1 where Excel takes no such formula, and IFERROR(t.nope, 0), a misspelt column, is 0 (Excel's #NAME? gives 0 too)"
+    how: "error_item.rs's excels(e) is the list of the errors Excel gives; read by IFERROR, IFNA, the IS functions, ERROR.TYPE and TYPE as COUNT reads it, for the whole and for an item. Run every spec first: an error Excel gives whose message has no code must join the list, not be refused. A misspelt name is refused, as COUNT refuses it"
+    acceptance: "Tests written first and seen to fail: each input above refused with its own message, and a table of the errors Excel gives, one of each message in src/core/array_calculator/evaluator, still answered"
+    model: "Opus 5.6, high: every error message of the engine is in question"
+  - id: E-MONTH-END-OF-DAY-ZERO
+    title: "EOMONTH of day 0 is 31 January 1900, and an empty cell is day 0 to every date function"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 by the same review. EOMONTH(0, 0) is 0 in Forge, whose day 0 is 1899-12-31; Excel's is 1900-01-00, in January (YEAR(0) 1900 and MONTH(0) 1 in both), so its month end is 31 and EOMONTH(0, 1) 59: a derivation, not measured in Excel. ADR-054 rules on weekdays before March 1900 and names EDATE(60, 0), and says nothing of EOMONTH. An empty cell given to EOMONTH, EDATE, WEEKDAY, WORKDAY or DAYS is refused (Expected date string or serial number) where Excel reads 0"
+    how: "EOMONTH reads date_parts, not parse_date_value; then the empty cell, with ADR-054's difference for the weekdays"
+    acceptance: "Tests written first and seen to fail: 31 and 59, and an empty cell as 0 in each"
+    model: "Opus 5.6, medium: a few functions, with an ADR to read first"
+  - id: E-EXCEL-ASKS-LISTS-PAIRED
+    title: "Two questions for the maintainer's Excel: XLOOKUP's list of fallbacks, and OFFSET by ROW() in an array formula"
+    kind: "A question"
+    why: "Suspected 2026-12-31 by code reviews and not to be checked here (LibreOffice 24.2 has no XLOOKUP). SUM(XLOOKUP({1;9}, {1;2}, {10;20}, {5,6})) is 15 in Forge, which pairs the fallbacks with the values looked up; were if_not_found lifted as any argument of one value, it is the grid 10, 10, 5, 6, so 31. The export writes =SUM(OFFSET($A$2:$A$4,0,0,(ROW()-1))) as an array formula, where ROW() is an array of one and OFFSET may be #VALUE!"
+    how: "Ask for =SUM(XLOOKUP({1;9},{1;2},{10;20},{5,6})) typed in a cell, and open an exported workbook with the OFFSET"
+    acceptance: "Each answer is written in a test; the code follows it"
+    model: "Sonnet 5.5, low, once the answers are in"
   # Wrong answers first (the maintainer, 2026-12-13): the items whose kind is a
   # wrong answer given in silence come first, analyses, then workbooks, then
   # formulas; E-MONTE-CARLO-SPEED next; refusals, messages and the rest after.
@@ -677,10 +698,10 @@ done:
     model: "Opus 5.5, medium: one coercion under many call sites"
     built: "2026-12-31: value.rs has one reading of text where a number is taken (read_text, as VALUE reads it), called by Value::as_cell_number and argument_number, so by every function of a number, the operators, the minus and the percent sign; the normals' flags are read by argument_flag. Test, seen to fail: text_as_value_reads_it_is_a_number_in_every_argument, 31 figures, those of LibreOffice 26.2 and Gnumeric 1.12 in the audit's rc53.py and by hand"
   - id: E-EMPTY-CELL-AS-A-CRITERION
-    title: "An empty cell given as a criterion is 0, and a date function reads one as day 0"
+    title: "An empty cell given as a criterion is 0, and YEAR, MONTH and DAY read one as day 0"
     kind: "A wrong answer given in silence"
     why: "Found 2026-12-31 by the blind cases of E-COUNTIF-CRITERIA-ARRAY (a fresh agent on another model, 124 cases): with b [1, empty, 3, 4], SUM(COUNTIF(b, b)) was 4 where Excel gives 3 (its COUNTIFS page: a criterion that refers to an empty cell is a 0 value), and YEAR(b) was refused at the empty cell where Excel gives 1900"
-    built: "2026-12-31: criterion.rs reads an empty criterion as 0, serial.rs and date_parts an empty cell as day 0 (ADR-059: it is 0 wherever a number is read). Held by the blind cases, each_scalar_gives_its_figure and each_row_formula_gives_its_rows in each_item.rs. Two of the agent's row formulas are not kept: its brief left out ADR-058's rule for a lone argument of AVERAGE and COUNT"
+    built: "2026-12-31: criterion.rs reads an empty criterion as 0, and date_parts (YEAR, MONTH, DAY) an empty cell as day 0 (ADR-059: it is 0 wherever a number is read); the other date functions still refuse one (E-MONTH-END-OF-DAY-ZERO). Held by the blind cases, each_scalar_gives_its_figure and each_row_formula_gives_its_rows in each_item.rs. Two of the agent's row formulas are not kept: its brief left out ADR-058's rule for a lone argument of AVERAGE and COUNT"
   - id: E-COUNTIF-CRITERIA-ARRAY
     title: "COUNTIF and SUMIF given an array of criteria answer 0"
     why: "Found 2026-12-31 by the review of c31eb16 (a fresh agent). A wrong answer given in silence. t: {n: [3, 1, 2]}: =SUM(COUNTIF(t.n, {1,2})) is 0 in Forge, and 2 in LibreOffice 24.2 from Forge's own export (one 1 and one 2, by hand); =SUM(SUMIF(t.n, {1,2}, t.n)) is 0 where 1 + 2 is 3, and =SUM(COUNTIF(t.n, t.n)) 0 where each item is met once, 3. The same in a row formula and in a scalar. Excel gives an array of one answer per criterion (its COUNTIF page's SUM(COUNTIF(...)) of several criteria)"
