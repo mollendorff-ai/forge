@@ -279,8 +279,7 @@ impl Value {
             let message = message.to_string();
             match self {
                 Self::Array(_) => EvalError::refusal(message),
-                Self::Text(text) => super::text::convert::no_number(text, message),
-                _ => EvalError::new(message),
+                other => super::text::convert::no_number(&other.as_text(), message),
             }
         })
     }
