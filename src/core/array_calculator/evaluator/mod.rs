@@ -20,6 +20,7 @@ pub(crate) use criterion::Criterion;
 mod normal;
 pub(crate) use normal::standard_cdf;
 mod range;
+mod recursion;
 mod regression;
 mod schedule;
 mod scope;
@@ -99,6 +100,8 @@ pub struct EvalContext {
     /// The row and column of the item being worked of an array a function of
     /// one value is given (`each_item.rs`)
     pub item: std::cell::Cell<Option<(usize, usize)>>,
+    /// The `LAMBDA` calls this one is inside of, itself included (`recursion.rs`)
+    pub calls: usize,
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
@@ -138,6 +141,7 @@ impl EvalContext {
             given: std::cell::RefCell::new(Vec::new()),
             holding: std::cell::Cell::new(false),
             item: std::cell::Cell::new(None),
+            calls: 0,
             reader: std::cell::Cell::new(error_item::NO_READER),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
@@ -358,7 +362,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
         Expr::CallResult { callable, args } => {
             let (body, new_ctx) = advanced::called(callable, args, ctx)?;
             // Its result is handed on, its items' errors kept (ADR-093)
-            let given = error_item::holding(&body, &new_ctx)?;
+            let given = recursion::call(&new_ctx, || error_item::holding(&body, &new_ctx))?;
             // Which of it is text, for N to read it by, told while the body
             // and its names are there
             typed::record_call(callable, info::typed_texts(&body, &given, &new_ctx));

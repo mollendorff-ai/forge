@@ -218,6 +218,7 @@ pub(super) fn called(
             args.len()
         )));
     }
+    new_ctx.calls += 1;
     for (param, arg) in params.iter().zip(args) {
         // An error is what the parameter holds, met by what reads it, as a
         // LET name does (ADR-093)

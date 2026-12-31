@@ -615,13 +615,6 @@ backlog:
     acceptance: "Tests written first and seen to fail: the figures above, and XLOOKUP(9, {1,2}, {5,6}, NA()) still #N/A"
     progress: "2026-12-31: a LAMBDA's parameter holds an error, so LAMBDA(a, 5)(1/0) is 5 and LAMBDA(a, IFERROR(a, 8))(1/0) 8 (built with E-LAMBDA-BODY-READ-UNEVALUATED, whose blind cases found it too; held by a_lambda_parameter_holds_an_error). Left: XLOOKUP's fallback, COUNT and COUNTA"
     model: "Sonnet 5.5, medium: three call sites, one of them lazy"
-  - id: E-LAMBDA-RECURSION-ABORTS
-    title: "High priority: a LAMBDA that calls itself some 400 times ends Forge with a stack overflow"
-    kind: "A crash"
-    why: "Found 2026-12-31 by the code review of E-LAMBDA-BODY-READ-UNEVALUATED, the same on main at 5a7f73c: LET(f, LAMBDA(self, n, IF(n < 1, 0, n + CHOOSE(1, self)(self, n - 1))), CHOOSE(1, f)(f, 480)) aborts the process, 'fatal runtime error: stack overflow' (a debug build; 400 answers). Excel's LAMBDA page gives #NUM! for a recursion too deep. An abort ends the MCP server and the REST server for every other request"
-    how: "Count the depth of LAMBDA calls in the context, and refuse one past a limit that the smallest stack Forge runs on holds, a server's thread and WebAssembly included, with a #NUM! that names the recursion"
-    acceptance: "A test written first: a recursion that never ends is an error naming the recursion, in-process, and one of 100 calls answers 5050 for the sum above (100 x 101 / 2 by hand)"
-    model: "Opus 5.6, medium: a limit that holds on every surface"
   - id: E-TYPED-TEXT-ITEMS-THROUGH-INDEX
     title: "N reads date text by its item when INDEX or SORT hands it on from an array IF worked"
     kind: "A wrong answer given in silence"
@@ -715,6 +708,14 @@ backlog:
     acceptance: "Tests written first and seen to fail, by hand as above: the first model gives sales 11, 24, 40, 60 and stock 22, 37, 56, 80, the second stock 11, 2, -8, -9, whichever way each name is written; a real cycle (stock reading m.sales in the same row, and sales reading stock) is still refused; validation/sweep/periods.py passes with its HELD entry removed"
     model: "Opus 5.5, medium: the order in which a schedule is calculated"
 done:
+  - id: E-LAMBDA-RECURSION-ABORTS
+    title: "High priority: a LAMBDA that calls itself some 400 times ends Forge with a stack overflow"
+    kind: "A crash"
+    why: "Found 2026-12-31 by the code review of E-LAMBDA-BODY-READ-UNEVALUATED, the same on main at 5a7f73c: LET(f, LAMBDA(self, n, IF(n < 1, 0, n + CHOOSE(1, self)(self, n - 1))), CHOOSE(1, f)(f, 480)) aborts the process, 'fatal runtime error: stack overflow' (a debug build; 400 answers). Excel's LAMBDA page gives #NUM! for a recursion too deep. An abort ends the MCP server and the REST server for every other request"
+    how: "Count the depth of LAMBDA calls in the context, and refuse one past a limit that the smallest stack Forge runs on holds, a server's thread and WebAssembly included, with a #NUM! that names the recursion"
+    acceptance: "A test written first: a recursion that never ends is an error naming the recursion, in-process, and one of 100 calls answers 5050 for the sum above (100 x 101 / 2 by hand)"
+    model: "Opus 5.6, medium: a limit that holds on every surface"
+    built: "2026-12-31: evaluator/recursion.rs. A call is refused past 512 inside one another (EvalContext::calls), with #NUM! and a message that names the recursion; Excel's own limit, 1,024 divided by the parameters and one, is at most 512. A limit alone could not hold the smallest stack and still answer 100 calls (one takes 19 KB in a debug build and 7 KB in a release, more for a longer body), so a call has 2 MiB before it, grown by stacker (rust-lang's, as rustc uses it) where a thread has less. A browser's module cannot grow its 1 MiB: it refuses while 384 KB are left (measured in Node: 150 short calls answer, 200 are refused; before, 300 ended the module). Tests, on a 2 MiB thread: a_lambda_that_calls_itself_answers (5,050 for 100 calls; 130,816 for 512, each nested 100 levels more) and a_recursion_too_deep_is_an_error_that_names_it; two cases in forge-wasm/tests/cases.json"
   - id: E-EXPORT-ROW-FORMULA-OVER-A-RANGE
     title: "High priority: forge export writes a table's =SUM(n * 2) so that Excel gives each row's own figure"
     kind: "A wrong answer given in silence"

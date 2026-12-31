@@ -61,6 +61,8 @@
   {"name": "functions", "tool": "functions"},
   {"name": "schema 5.2", "tool": "schema", "args": {"version": "v5.2"}},
   {"name": "examples list", "tool": "examples"},
+  {"name": "a LAMBDA that calls itself 100 times", "tool": "calculate", "model": "_forge_version: \"5.0.0\"\ns:\n  a:\n    value: 0\n    formula: \"=LET(f, LAMBDA(self, n, IF(n < 1, 0, n + CHOOSE(1, self)(self, n - 1))), CHOOSE(1, f)(f, 100))\"\n"},
+  {"name": "refused: a LAMBDA that calls itself without end", "tool": "calculate", "model": "_forge_version: \"5.0.0\"\ns:\n  a:\n    value: 0\n    formula: \"=LET(f, LAMBDA(self, n, IF(n < 1, 0, n + CHOOSE(1, self)(self, n - 1))), CHOOSE(1, f)(f, 1000000))\"\n", "refused": "a LAMBDA calls itself too many times"},
   {"name": "refused: a misspelt formula key", "tool": "validate", "model": "_forge_version: \"5.1.0\"\nloan:\n  principal: 450000\n  payment:\n    formla: \"=principal * 2\"\n", "refused": "Did you mean 'formula'?"},
   {"name": "refused: an unknown key in a scalar", "tool": "validate", "model": "_forge_version: \"5.1.0\"\nprice:\n  value: 1\n  colour: red\n", "refused": "there is no key 'colour' here"},
   {"name": "refused: a table column that is not a list", "tool": "validate", "model": "_forge_version: \"5.1.0\"\nt:\n  quarter: [1, 2]\n  rate: 0.05\n", "refused": "A single number belongs in a group of scalars"},

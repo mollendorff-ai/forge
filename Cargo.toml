@@ -218,6 +218,11 @@ chrono = { version = "0.4", features = ["serde", "wasmbind"] }
 # there); only when Excel is built in (feature `excel`)
 rust_xlsxwriter = { version = "0.105", optional = true, features = ["wasm"] }
 
+# The stack of a LAMBDA that calls itself, grown as it needs it (rust-lang's,
+# as rustc uses it); a browser's module has one stack, which cannot grow
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+stacker = "0.1.25"
+
 # The validation suites against Gnumeric and R are workspace members in
 # validation/ (ADR-057)
 

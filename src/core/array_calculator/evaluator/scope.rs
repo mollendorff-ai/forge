@@ -138,6 +138,7 @@ impl EvalContext {
             given: self.given.clone(),
             holding: self.holding.clone(),
             item: self.item.clone(),
+            calls: self.calls,
             reader: self.reader.clone(),
             aliases: self.aliases.clone(),
             column_numbers: self.column_numbers.clone(),

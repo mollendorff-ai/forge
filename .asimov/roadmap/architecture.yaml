@@ -54,6 +54,12 @@ backlog:
     how: "One row in docs/architecture/05-EXCEL-INTEGRATION.md's table, naming write_formula_cell (src/excel/exporter/cells.rs)"
     acceptance: "The page names both; architecture_docs.rs passes"
     model: "Sonnet 5.5, low: one row"
+  - id: A-LAMBDA-RECURSION-LIMIT
+    title: "Pages 12 and 13 name the limit on a LAMBDA that calls itself"
+    why: "Filed 2026-12-31 by the engine lane (E-LAMBDA-RECURSION-ABORTS). A LAMBDA may be 512 calls inside one another, and past that it is #NUM! (MAX_CALLS in src/core/array_calculator/evaluator/recursion.rs); a call has the stack its body needs, grown by the stacker crate, and a browser's module, whose stack cannot grow, refuses sooner (some 150 calls of a short body). Page 12's row on a formula nested deep enough to overflow the stack and page 13's table of limits do not have it"
+    how: "One row in docs/architecture/12-SECURITY.md and one in 13-LIMITS.md; the new dependency where the pages list those of the engine"
+    acceptance: "Both pages name MAX_CALLS and its file; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: two rows"
 
 done:
   - id: AR-VOI-UNDER-RISK
