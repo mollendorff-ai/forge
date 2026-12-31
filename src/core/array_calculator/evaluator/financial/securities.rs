@@ -386,6 +386,10 @@ mod tests {
         );
         // Dates may also be given as text
         assert_close("PRICEDISC(\"2024-01-15\", \"2024-07-15\", 0.05, 100)", 97.5);
+        // The same days as numbers in text, and each alone in an array: 180
+        // days of 360 at 5% on 100 is 2.5 off
+        assert_close("PRICEDISC(\"45306\", \"45488\", 0.05, 100)", 97.5);
+        assert_close("PRICEDISC({45306}, {45488}, 0.05, 100)", 97.5);
     }
 
     #[test]
