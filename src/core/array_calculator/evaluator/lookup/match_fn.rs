@@ -1,5 +1,6 @@
 //! MATCH and XMATCH function implementations
 
+use crate::core::array_calculator::evaluator::error_item::kept;
 use crate::core::array_calculator::evaluator::{
     evaluate, require_args_range, values_equal, EvalContext, EvalError, Expr, Grid, Value,
 };
@@ -50,20 +51,28 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
             .map(|i| Value::Number(precision::count(i + 1)))
             .ok_or_else(|| EvalError::new("#N/A: MATCH: value not found"))
     };
-    // Each of several values looked up on its own, its #N/A kept in its
-    // item, as in Excel: MATCH({"B","z"}, t, 0) is {1,#N/A} (ADR-093)
-    match &lookup_value {
+    each_value(&lookup_value, |value, _| find(value))
+}
+
+/// What `find` gives `lookup`, or each of its values when it holds several:
+/// each is looked up on its own, its error kept in its item, as in Excel:
+/// `MATCH({"B","z"}, t, 0)` is {1,#N/A} (ADR-093). `find` is given the
+/// value and its place.
+pub(super) fn each_value(
+    lookup: &Value,
+    find: impl Fn(&Value, usize) -> Result<Value, EvalError>,
+) -> Result<Value, EvalError> {
+    match lookup {
         Value::Array(values) if values.len() > 1 => Ok(Value::Array(
             values
                 .iter()
-                .map(|value| {
-                    crate::core::array_calculator::evaluator::error_item::kept(find(value))
-                })
+                .zip(0..)
+                .map(|(value, at)| kept(find(value, at)))
                 .collect::<Vec<_>>()
                 .into(),
         )
         .shaped_like(values)),
-        one => find(one),
+        one => find(one, 0),
     }
 }
 
@@ -196,10 +205,12 @@ pub fn eval_xmatch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
     } else {
         1.0
     };
-    xmatch_index("XMATCH", &lookup_value, &arr, match_mode, search_mode)?.map_or_else(
-        || Err(EvalError::new("#N/A: XMATCH: value not found")),
-        |i| Ok(Value::Number(precision::count(i + 1))),
-    )
+    each_value(&lookup_value, |value, _| {
+        xmatch_index("XMATCH", value, &arr, match_mode, search_mode)?.map_or_else(
+            || Err(EvalError::new("#N/A: XMATCH: value not found")),
+            |i| Ok(Value::Number(precision::count(i + 1))),
+        )
+    })
 }
 
 /// Whether `val` is what an exact match looks for: with wildcards allowed
@@ -1131,20 +1142,17 @@ mod tests {
 
     /// A one-element array is its element for the closest match, as it is in
     /// Excel (XMATCH({2}, {1, 3}, 1) is {2}: 3 is the next larger, second),
-    /// of its own kind (a logical in one is still no number); an array of
-    /// two values is no single lookup value, and finds nothing
+    /// of its own kind (a logical in one is still no number); two values are
+    /// each looked up, 1 + 3 (E-LOOKUP-OF-SEVERAL-VALUES: it was #N/A)
     #[test]
     fn an_array_as_the_lookup_value_of_the_closest_match() {
         use crate::core::array_calculator::evaluator::tests as h;
         h::is_exactly("XMATCH({2}, {1, 3}, 1)", 2.0);
         h::is_exactly("XMATCH({\"b\"}, {\"a\", \"c\"}, 1)", 2.0);
-        for formula in [
-            "XMATCH({TRUE}, {0.5, 3}, 1)",
-            "XMATCH({\"5\"}, {3, 7}, 1)",
-            "XMATCH({1, 2}, {1, 2, 3}, 1)",
-        ] {
+        for formula in ["XMATCH({TRUE}, {0.5, 3}, 1)", "XMATCH({\"5\"}, {3, 7}, 1)"] {
             h::fails_in(formula, &EvalContext::new(), "#N/A");
         }
+        h::is_exactly("SUM(XMATCH({1, 2.5}, {1, 2, 3}, 1))", 4.0);
     }
 
     /// XLOOKUP and XMATCH find the next smaller or larger text, ignoring

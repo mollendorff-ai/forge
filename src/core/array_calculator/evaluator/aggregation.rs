@@ -61,8 +61,8 @@ pub fn try_evaluate(
         "COUNT" => {
             let mut count = 0;
             for arg in args {
-                // An item in error is no number, and is not counted (ADR-093)
-                let val = super::error_item::holding(arg, ctx)?;
+                // An item or an argument in error is no number (ADR-093)
+                let val = super::error_item::counted(arg, ctx)?;
                 match val {
                     Value::Array(arr) => {
                         count += arr.iter().filter_map(super::range::range_number).count();
@@ -118,8 +118,8 @@ pub fn try_evaluate(
         "COUNTA" => {
             let mut count = 0;
             for arg in args {
-                // An item in error is a value, and is counted (ADR-093)
-                let val = super::error_item::holding(arg, ctx)?;
+                // An item or an argument in error is a value (ADR-093)
+                let val = super::error_item::counted(arg, ctx)?;
                 match val {
                     Value::Array(arr) => {
                         count += arr.iter().filter(|v| !matches!(v, Value::Null)).count();
@@ -1322,6 +1322,35 @@ mod integration_tests {
         ] {
             each_argument(name, &[("{1, 2, 3}", None)]);
         }
+    }
+
+    /// An argument in error is no number to COUNT and a value to COUNTA, as
+    /// an item of an array is (E-ERROR-IN-AN-ARGUMENT): Excel's COUNT page,
+    /// "Arguments that are error values or text that cannot be translated into
+    /// numbers are not counted", and its COUNTA page, which counts "error
+    /// values"; `LibreOffice` and Gnumeric give the same figures. The error was
+    /// the answer. A name that names nothing is still refused, which Excel
+    /// counts as #NAME?: a misspelt column would be 0 in silence
+    #[test]
+    fn an_argument_in_error_is_counted_as_an_item_is() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, expected) in [
+            ("COUNT(NA(), 1)", 1.0),
+            ("COUNT(1/0, 1)", 1.0),
+            ("COUNT(1/0)", 0.0),
+            ("COUNT(1, SQRT(-1), {1,2}/{0,1}, \"5\")", 3.0),
+            ("COUNTA(NA(), 1)", 2.0),
+            ("COUNTA(1/0)", 1.0),
+            ("COUNTA(1/0, {1,2}/{0,1}, \"a\")", 4.0),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+        for formula in ["COUNT(nope, 1)", "COUNTA(nope, 1)"] {
+            h::fails_with(formula, "Unknown variable: nope");
+        }
+        h::fails_with("COUNTA(NOPE(1), 1)", "Unknown function: NOPE");
+        // Excel's TRANSPOSE hands the error on in its item, and COUNT gives 1
+        h::fails_with("COUNT(SORT({1,2}/{0,1}))", "not read as an answer");
     }
 
     /// One value given on its own: a blank is counted by COUNTBLANK and not

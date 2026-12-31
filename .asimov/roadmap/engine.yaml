@@ -586,14 +586,13 @@ backlog:
     how: "One reading of an argument as a number (Value::argument_number) and as a flag (argument_flag), called by every function"
     acceptance: "Tests written first and seen to fail, with the figures above; rc53.py's five cases held here agree"
     model: "Opus 5.5, medium: one coercion under many call sites"
-  - id: E-ERROR-IN-AN-ARGUMENT
-    title: "COUNT(NA(), 1) is 1 and XLOOKUP(1, {1,2}, {5,6}, NA()) is 5: an error in an argument is not always the answer"
+  - id: E-K-AND-INDEX-OF-SEVERAL
+    title: "SUM(LARGE(r, {1,2})) and VLOOKUP(x, table, {2,3}, FALSE) are refused, and Excel answers each"
     kind: "A refusal of a valid input"
-    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). An error typed or calculated as an argument fails the formula where Excel does not. XLOOKUP(1, {1,2}, {5,6}, NA()) is #N/A in Forge and 5 in Excel: the match is found, so if_not_found is not the answer (its XLOOKUP page), and NA() there is common in real workbooks; LibreOffice 26.2 gives 5. COUNT(NA(),1) and COUNT(1/0,1) are 1 and COUNTA(NA(),1) 2 (Excel's COUNT page: arguments that are error values are not counted; its COUNTA page: it counts error values), as LibreOffice and Gnumeric give; Forge already counts so when the error is in an array (COUNT({1,2}/{0,1}) 1). LAMBDA(a, 5)(1/0) is 5 and LAMBDA(a, IFERROR(a, 8))(1/0) 8: a parameter holds the error, as a LET name has since rc.53 (Excel's LAMBDA page; no other engine here has LAMBDA)"
-    how: "XLOOKUP evaluates if_not_found only when nothing is found; COUNT and COUNTA take an argument's error as a value; a LAMBDA's parameter holds an error as a LET name does"
-    acceptance: "Tests written first and seen to fail: the figures above, and XLOOKUP(9, {1,2}, {5,6}, NA()) still #N/A"
-    progress: "2026-12-31: a LAMBDA's parameter holds an error, so LAMBDA(a, 5)(1/0) is 5 and LAMBDA(a, IFERROR(a, 8))(1/0) 8 (built with E-LAMBDA-BODY-READ-UNEVALUATED, whose blind cases found it too; held by a_lambda_parameter_holds_an_error). Left: XLOOKUP's fallback, COUNT and COUNTA"
-    model: "Sonnet 5.5, medium: three call sites, one of them lazy"
+    why: "Found 2026-12-31 beside E-LOOKUP-OF-SEVERAL-VALUES. An argument that is one value (LARGE's and SMALL's k, PERCENTILE's and QUARTILE's k, the lookups' index, INDEX's row and column, the arguments of YEAR, DATE, EDATE, PMT and NORM.S.DIST) given an array is refused (LARGE: k must be a number; Expected a single value, got an array of 2; YEAR({1,400}): Expected date string or serial number), so IFERROR answers its fallback for all of it. Excel works each item: SUM(LARGE({1,2,3}, {1,2})) is 5 and SUM(VLOOKUP(2, {1,10;2,20}, {1,2}, FALSE)) 22, as LibreOffice 24.2 gives. SUM(LARGE(range, {1,2,3})), the sum of the three largest, is common in real workbooks"
+    how: "each_item.rs works a function whose arguments are all one value; one with a range argument beside them (LARGE, the lookups) needs the positions that are one value named, the range given to each call"
+    acceptance: "Tests written first and seen to fail: SUM(LARGE({1,2,3}, {1,2})) 5, SUM(SMALL({1,2,3}, {1,2})) 3, the VLOOKUP above 22 with its table by CHOOSE, SUM(YEAR({1,400})) 3801 (days 1 and 400 are in 1900 and 1901)"
+    model: "Opus 5.6, medium: the list of functions and positions is the work"
   - id: E-TYPED-TEXT-ITEMS-THROUGH-INDEX
     title: "N reads date text by its item when INDEX or SORT hands it on from an array IF worked"
     kind: "A wrong answer given in silence"
@@ -681,6 +680,20 @@ backlog:
     acceptance: "The case of the why, in a scalar and in a row formula, written first and seen to fail, and the same for IF, SWITCH and CHOOSE"
     model: "Sonnet 5.5, medium: one more place for a rule that exists"
 done:
+  - id: E-ERROR-IN-AN-ARGUMENT
+    title: "COUNT(NA(), 1) is 1 and XLOOKUP(1, {1,2}, {5,6}, NA()) is 5: an error in an argument is not always the answer"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). An error typed or calculated as an argument fails the formula where Excel does not. XLOOKUP(1, {1,2}, {5,6}, NA()) is #N/A in Forge and 5 in Excel: the match is found, so if_not_found is not the answer (its XLOOKUP page), and NA() there is common in real workbooks; LibreOffice 26.2 gives 5. COUNT(NA(),1) and COUNT(1/0,1) are 1 and COUNTA(NA(),1) 2 (Excel's COUNT page: arguments that are error values are not counted; its COUNTA page: it counts error values), as LibreOffice and Gnumeric give; Forge already counts so when the error is in an array (COUNT({1,2}/{0,1}) 1). LAMBDA(a, 5)(1/0) is 5 and LAMBDA(a, IFERROR(a, 8))(1/0) 8: a parameter holds the error, as a LET name has since rc.53 (Excel's LAMBDA page; no other engine here has LAMBDA)"
+    how: "XLOOKUP evaluates if_not_found only when nothing is found; COUNT and COUNTA take an argument's error as a value; a LAMBDA's parameter holds an error as a LET name does"
+    acceptance: "Tests written first and seen to fail: the figures above, and XLOOKUP(9, {1,2}, {5,6}, NA()) still #N/A"
+    progress: "2026-12-31: a LAMBDA's parameter holds an error, so LAMBDA(a, 5)(1/0) is 5 and LAMBDA(a, IFERROR(a, 8))(1/0) 8 (built with E-LAMBDA-BODY-READ-UNEVALUATED, whose blind cases found it too; held by a_lambda_parameter_holds_an_error). Left: XLOOKUP's fallback, COUNT and COUNTA"
+    model: "Sonnet 5.5, medium: three call sites, one of them lazy"
+    built: "2026-12-31: XLOOKUP reads its fallback only when nothing is found, and COUNT and COUNTA take an argument in error as they take an item in error (error_item::counted). A name that names nothing is still refused in both, a difference from Excel, which counts #NAME?: a misspelt column would be 0 in silence. Tests, seen to fail: the_fallback_is_read_only_when_nothing_is_found, an_argument_in_error_is_counted_as_an_item_is, with two cases in edge_lookup_one_line.yaml. The LAMBDA's parameter was built with E-LAMBDA-BODY-READ-UNEVALUATED"
+  - id: E-LOOKUP-OF-SEVERAL-VALUES
+    title: "SUM(XLOOKUP({1,2}, {1,2}, {5,6}, 7)) is 11, and was 7: each of several values is looked up"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 while building E-ERROR-IN-AN-ARGUMENT. XLOOKUP, XMATCH, VLOOKUP and HLOOKUP read a list of values to look up as one value that nothing equals: the fallback, or #N/A that IFERROR answered for. MATCH works each value (ADR-093)"
+    built: "2026-12-31: match_fn.rs's each_value, taken from MATCH, serves all five; a list of XLOOKUP's fallbacks pairs up with the values. Test, seen to fail with 7: several_values_are_each_looked_up, by hand; vlookup_of_two_values and hlookup_of_two_values in edge_lookup_one_line.yaml, and LibreOffice 24.2 agrees. A case of an_array_as_the_lookup_value_of_the_closest_match that held XMATCH({1, 2}, {1, 2, 3}, 1) as #N/A had no source outside Forge and is corrected"
   - id: E-COUNTUNIQUE-IN-A-ROW-FORMULA
     title: "COUNTUNIQUE(k) in a table's column counts the column, not the row's one value"
     kind: "A wrong answer given in silence"

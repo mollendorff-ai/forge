@@ -33,6 +33,20 @@ pub(super) fn holding(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError
     evaluate(expr, ctx).and_then(one)
 }
 
+/// An argument of COUNT and COUNTA: one that is an error is a value among
+/// the others, as an item in error is (E-ERROR-IN-AN-ARGUMENT). A name that
+/// names nothing (`Unknown variable`, `column`, `function`) is refused still,
+/// a misspelling and no answer, and so is an error [`unread`].
+pub(super) fn counted(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
+    holding(expr, ctx).or_else(|e| {
+        if unread(&e) || e.message.starts_with("Unknown ") {
+            Err(e)
+        } else {
+            Ok(Value::Error(e))
+        }
+    })
+}
+
 /// What reads the value `evaluate` gives: no function (a cell's formula)
 pub(super) const NO_READER: u8 = 0;
 /// An aggregate, or IF's and NOT's condition: in Excel its answer is the

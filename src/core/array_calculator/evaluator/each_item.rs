@@ -77,7 +77,7 @@ const fn grid(value: &Result<Value, EvalError>) -> Option<&Grid> {
 /// The item of `grid` at `row` and `column` of the arrays paired up: its one
 /// row or column repeated along the other's, as Excel repeats it, and
 /// `None` past its rows or columns
-fn at(grid: &Grid, row: usize, column: usize) -> Option<&Value> {
+pub(super) fn at(grid: &Grid, row: usize, column: usize) -> Option<&Value> {
     let row = if grid.rows() == 1 { 0 } else { row };
     let column = if grid.columns() == 1 { 0 } else { column };
     (row < grid.rows() && column < grid.columns()).then(|| &grid[row * grid.columns() + column])

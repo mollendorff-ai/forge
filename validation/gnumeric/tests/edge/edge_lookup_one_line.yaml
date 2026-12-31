@@ -128,3 +128,23 @@ assumptions:
     value: null
     formula: "=IF(HLOOKUP(\"b\", {\"a\",\"c\"}, 1) = \"a\", 1, 0)"
     expected: 1
+  test_vlookup_of_two_values:
+    # each value looked up on its own: 10 + 30 (E-LOOKUP-OF-SEVERAL-VALUES)
+    value: 40
+    formula: "=SUMPRODUCT(VLOOKUP({1,3}, CHOOSE({1,2}, {1;2;3}, {10;20;30}), 2, FALSE))"
+    expected: 40
+  test_hlookup_of_two_values:
+    # the same across: 10 + 30
+    value: 40
+    formula: "=SUMPRODUCT(HLOOKUP({1,3}, CHOOSE({1;2}, {1,2,3}, {10,20,30}), 2, FALSE))"
+    expected: 40
+  test_count_of_an_error:
+    # an error is no number (Excel's COUNT page, E-ERROR-IN-AN-ARGUMENT)
+    value: 1
+    formula: "=COUNT(1/0, 1)"
+    expected: 1
+  test_counta_of_an_error:
+    # an error is a value (Excel's COUNTA page)
+    value: 2
+    formula: "=COUNTA(NA(), 1)"
+    expected: 2
