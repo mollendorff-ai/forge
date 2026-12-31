@@ -60,6 +60,14 @@ impl Test {
 
 impl Criterion {
     pub fn new(criteria: &Value) -> Self {
+        // An empty cell given as the criterion is 0, as Excel's COUNTIFS page
+        // says, and meets no empty cell
+        let zero = Value::Number(0.0);
+        let criteria = if matches!(criteria, Value::Null) {
+            &zero
+        } else {
+            criteria
+        };
         let text = criteria.as_text();
         let comparison = Test::of(&text);
         Self {

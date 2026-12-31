@@ -579,13 +579,6 @@ backlog:
     how: "Correct the sentence; check each item's acceptance and move it to done"
     acceptance: "VALIDATION.md agrees with forge real-options, and each item is done or says what is left"
     model: "Sonnet 5.5, low: a sentence and three checks"
-  - id: E-NUMBER-TEXT-IN-ARGUMENTS
-    title: "ABS(\"50%\"), ROUND(\"1,000.4\", 0) and -\"50%\" read the text as VALUE does, as \"50%\" + 1 now is"
-    kind: "A refusal of a valid input"
-    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). Since rc.52 an operator reads text as VALUE does (\"50%\"+1 is 1.5), and SUM(\"50%\",1), MAX(\"$5\",1), PMT(\"5%\",12,1000) and INDEX({5,6,7},\"200%\") answer, but most functions of a number, the unary minus and the percent sign refuse the same text though they take \"5\": -\"50%\", \"50%\"%, ABS, ROUND, ROUNDUP, TRUNC, INT, SQRT(\"$16\"), POWER, MOD, SIGN, CEILING, MROUND, EXP, SIN, LEFT(\"apple\",\"200%\"), CHOOSE, DATE(\"2,024\",1,1), TIME, EDATE, WORKDAY, LARGE's k, PERCENTILE's k, NPV's rate, IRR's guess, SLN, EFFECT(\"12%\",12), NORM.S.INV, FORECAST, SEQUENCE, ISEVEN. Excel converts text to a number in one way wherever a number is expected (the rule E-TEXT-ARGUMENT-READ-AS-ZERO states); LibreOffice 26.2 and Gnumeric 1.12 give -0.5, 0.005, ABS(\"50%\") 0.5, ROUND(\"50%\",1) 0.5, SQRT(\"$16\") 4, POWER(\"50%\",2) 0.25, EFFECT(\"12%\",12) 0.12682503, EDATE(45306,\"100%\") 45337, DATE(\"2,024\",1,1) 45292, SLN(\"$1,000\",0,5) 200. And NORM.DIST(0,0,1,\"TRUE\") and NORM.S.DIST(0,\"TRUE\") are refused, where TEXTJOIN, VLOOKUP and VDB take \"TRUE\" as TRUE; LibreOffice gives 0.5 for both, Gnumeric for the first"
-    how: "One reading of an argument as a number (Value::argument_number) and as a flag (argument_flag), called by every function"
-    acceptance: "Tests written first and seen to fail, with the figures above; rc53.py's five cases held here agree"
-    model: "Opus 5.5, medium: one coercion under many call sites"
   - id: E-K-AND-INDEX-OF-SEVERAL
     title: "INDEX, NPV's rate and the functions left take a list where they take one value"
     kind: "A refusal of a valid input"
@@ -675,6 +668,19 @@ backlog:
     acceptance: "The case of the why, in a scalar and in a row formula, written first and seen to fail, and the same for IF, SWITCH and CHOOSE"
     model: "Sonnet 5.5, medium: one more place for a rule that exists"
 done:
+  - id: E-NUMBER-TEXT-IN-ARGUMENTS
+    title: "ABS(\"50%\"), ROUND(\"1,000.4\", 0) and -\"50%\" read the text as VALUE does, as \"50%\" + 1 now is"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). Since rc.52 an operator reads text as VALUE does (\"50%\"+1 is 1.5), and SUM(\"50%\",1), MAX(\"$5\",1), PMT(\"5%\",12,1000) and INDEX({5,6,7},\"200%\") answer, but most functions of a number, the unary minus and the percent sign refuse the same text though they take \"5\": -\"50%\", \"50%\"%, ABS, ROUND, ROUNDUP, TRUNC, INT, SQRT(\"$16\"), POWER, MOD, SIGN, CEILING, MROUND, EXP, SIN, LEFT(\"apple\",\"200%\"), CHOOSE, DATE(\"2,024\",1,1), TIME, EDATE, WORKDAY, LARGE's k, PERCENTILE's k, NPV's rate, IRR's guess, SLN, EFFECT(\"12%\",12), NORM.S.INV, FORECAST, SEQUENCE, ISEVEN. Excel converts text to a number in one way wherever a number is expected (the rule E-TEXT-ARGUMENT-READ-AS-ZERO states); LibreOffice 26.2 and Gnumeric 1.12 give -0.5, 0.005, ABS(\"50%\") 0.5, ROUND(\"50%\",1) 0.5, SQRT(\"$16\") 4, POWER(\"50%\",2) 0.25, EFFECT(\"12%\",12) 0.12682503, EDATE(45306,\"100%\") 45337, DATE(\"2,024\",1,1) 45292, SLN(\"$1,000\",0,5) 200. And NORM.DIST(0,0,1,\"TRUE\") and NORM.S.DIST(0,\"TRUE\") are refused, where TEXTJOIN, VLOOKUP and VDB take \"TRUE\" as TRUE; LibreOffice gives 0.5 for both, Gnumeric for the first"
+    how: "One reading of an argument as a number (Value::argument_number) and as a flag (argument_flag), called by every function"
+    acceptance: "Tests written first and seen to fail, with the figures above; rc53.py's five cases held here agree"
+    model: "Opus 5.5, medium: one coercion under many call sites"
+    built: "2026-12-31: value.rs has one reading of text where a number is taken (read_text, as VALUE reads it), called by Value::as_cell_number and argument_number, so by every function of a number, the operators, the minus and the percent sign; the normals' flags are read by argument_flag. Test, seen to fail: text_as_value_reads_it_is_a_number_in_every_argument, 31 figures, those of LibreOffice 26.2 and Gnumeric 1.12 in the audit's rc53.py and by hand"
+  - id: E-EMPTY-CELL-AS-A-CRITERION
+    title: "An empty cell given as a criterion is 0, and a date function reads one as day 0"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 by the blind cases of E-COUNTIF-CRITERIA-ARRAY (a fresh agent on another model, 124 cases): with b [1, empty, 3, 4], SUM(COUNTIF(b, b)) was 4 where Excel gives 3 (its COUNTIFS page: a criterion that refers to an empty cell is a 0 value), and YEAR(b) was refused at the empty cell where Excel gives 1900"
+    built: "2026-12-31: criterion.rs reads an empty criterion as 0, serial.rs and date_parts an empty cell as day 0 (ADR-059: it is 0 wherever a number is read). Held by the blind cases, each_scalar_gives_its_figure and each_row_formula_gives_its_rows in each_item.rs. Two of the agent's row formulas are not kept: its brief left out ADR-058's rule for a lone argument of AVERAGE and COUNT"
   - id: E-COUNTIF-CRITERIA-ARRAY
     title: "COUNTIF and SUMIF given an array of criteria answer 0"
     why: "Found 2026-12-31 by the review of c31eb16 (a fresh agent). A wrong answer given in silence. t: {n: [3, 1, 2]}: =SUM(COUNTIF(t.n, {1,2})) is 0 in Forge, and 2 in LibreOffice 24.2 from Forge's own export (one 1 and one 2, by hand); =SUM(SUMIF(t.n, {1,2}, t.n)) is 0 where 1 + 2 is 3, and =SUM(COUNTIF(t.n, t.n)) 0 where each item is met once, 3. The same in a row formula and in a scalar. Excel gives an array of one answer per criterion (its COUNTIF page's SUM(COUNTIF(...)) of several criteria)"

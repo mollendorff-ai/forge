@@ -106,7 +106,7 @@ pub fn try_evaluate(
                 return Ok(Some(Value::Number(f64::from(parsed.hour()))));
             }
             // Try as fraction of day (Excel serial time)
-            if let Some(n) = val.as_number() {
+            if let Some(n) = val.as_cell_number() {
                 let total_seconds = seconds_of_day("HOUR", n)?;
                 return Ok(Some(Value::Number(f64::from(total_seconds / 3600))));
             }
@@ -125,7 +125,7 @@ pub fn try_evaluate(
             if let Ok(parsed) = chrono::NaiveTime::parse_from_str(&time_str, "%H:%M:%S") {
                 return Ok(Some(Value::Number(f64::from(parsed.minute()))));
             }
-            if let Some(n) = val.as_number() {
+            if let Some(n) = val.as_cell_number() {
                 let total_seconds = seconds_of_day("MINUTE", n)?;
                 return Ok(Some(Value::Number(f64::from((total_seconds / 60) % 60))));
             }
@@ -144,7 +144,7 @@ pub fn try_evaluate(
             if let Ok(parsed) = chrono::NaiveTime::parse_from_str(&time_str, "%H:%M:%S") {
                 return Ok(Some(Value::Number(f64::from(parsed.second()))));
             }
-            if let Some(n) = val.as_number() {
+            if let Some(n) = val.as_cell_number() {
                 let total_seconds = seconds_of_day("SECOND", n)?;
                 return Ok(Some(Value::Number(f64::from(total_seconds % 60))));
             }

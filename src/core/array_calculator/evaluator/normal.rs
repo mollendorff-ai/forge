@@ -96,15 +96,12 @@ fn number(name: &str, args: &[Expr], index: usize, ctx: &EvalContext) -> Result<
 
 /// A flag such as `cumulative`: TRUE, FALSE or a number (0 is false)
 fn flag(name: &str, args: &[Expr], index: usize, ctx: &EvalContext) -> Result<bool, EvalError> {
-    match evaluate(&args[index], ctx)? {
-        Value::Boolean(b) => Ok(b),
-        other => other.as_number().map(|n| n != 0.0).ok_or_else(|| {
-            EvalError::new(format!(
-                "{name} needs TRUE or FALSE as argument {}",
-                index + 1
-            ))
-        }),
-    }
+    evaluate(&args[index], ctx)?.argument_flag().map_err(|_| {
+        EvalError::new(format!(
+            "{name} needs TRUE or FALSE as argument {}",
+            index + 1
+        ))
+    })
 }
 
 fn positive_std_dev(name: &str, std_dev: f64) -> Result<f64, EvalError> {

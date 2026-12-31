@@ -856,4 +856,527 @@ mod tests {
         h::is_exactly("SUM(NORM.INV(0.5, {1,2}, 3))", 3.0);
         h::is_exactly("SUM(NORM.S.INV({0.5,0.5}))", 0.0);
     }
+
+    /// Blind cases (ADR-090) of the functions that work each item of a list,
+    /// COUNT and COUNTA of an error, and the functions that read a whole
+    /// column in a row formula: written by a fresh agent of another model from
+    /// Excel's documented behaviour alone, each figure by hand and checked in
+    /// `LibreOffice` 24.2 where it has the function. Two of its row formulas,
+    /// `v-AVERAGE(v)` and `COUNT(1/n)`, are not here: its brief left out that
+    /// a lone argument of AVERAGE and COUNT is the whole column (ADR-058). Its
+    /// text scalar is written in the formula, as a scalar holds no text.
+    mod blind_lists {
+        use crate::core::array_calculator::ArrayCalculator;
+        use crate::types::ParsedModel;
+
+        const MODEL: &str = "_forge_version: \"5.4.0\"\nt:\n  k: [1, 1, 2, 3]\n  n: [3, 1, 2, 0]\n  v: [10, 20, 30, -5]\n  w: [\"a\", \"B\", \"b\", \"\"]\n  b: [1, null, 3, 4]\n  d: [2024-01-15, 2023-02-01, 2024-02-29, 1999-12-31]\n  r: [0.1, 0.2, 0, 0.05]\n";
+        const OTHERS: &str = "u1:\n  one: [7]\nu2:\n  h: [2024-01-16, 2024-01-17]\n";
+
+        /// The model with `row` in its table and `rest` after it, calculated
+        fn calculated(row: &str, rest: &str) -> Result<ParsedModel, String> {
+            let text = format!("{MODEL}{row}{OTHERS}{rest}");
+            let files = std::collections::HashMap::new();
+            crate::parser::parse_model_text("m.yaml", &text, &files)
+                .and_then(|model| ArrayCalculator::new(model).calculate_all())
+                .map_err(|e| e.to_string())
+        }
+
+        fn close(got: f64, expected: f64) -> bool {
+            (got - expected).abs() <= 1e-9 * expected.abs().max(1.0)
+        }
+
+        const SCALARS: &[(&str, Result<f64, &str>, &str)] = &[
+            ("SUM(COUNTIF(t.k, {1}))", Ok(2.0), "one-item list: two 1s"),
+            ("SUM(COUNTIF(t.n, {1,2}))", Ok(2.0), "one 1 and one 2"),
+            (
+                "SUMPRODUCT(1/COUNTIF(t.k, t.k))",
+                Ok(3.0),
+                "distinct k = 1,2,3",
+            ),
+            (
+                "SUM(COUNTIF(t.b, t.b))",
+                Ok(3.0),
+                "empty criterion cell is read as 0, no zero in b: 1+0+1+1 (Excel page)",
+            ),
+            (
+                "SUMPRODUCT(1/COUNTIF(t.b, t.b))",
+                Err("#DIV/0!"),
+                "empty criterion counts 0, 1/0",
+            ),
+            (
+                "SUM(COUNTIF(t.b, {\"<>\",\"\"}))",
+                Ok(4.0),
+                "3 non-blank + 1 blank",
+            ),
+            (
+                "SUM(SUMIF(t.b, {\">=3\",\"<3\"}, t.v))",
+                Ok(35.0),
+                "(30-5)+10; blank matches neither",
+            ),
+            (
+                "SUM(COUNTIF(t.w, {\"a\",\"b*\",\"?\"}))",
+                Ok(6.0),
+                "1 + 2 (B,b) + 3 one-char texts",
+            ),
+            (
+                "SUM(SUMIF(t.w, {\"B\"}, t.v))",
+                Ok(50.0),
+                "case-insensitive: 20+30",
+            ),
+            (
+                "SUM(COUNTIF(t.w, {\"<>b\",\"<>a\"}))",
+                Ok(5.0),
+                "<>b: a,\"\" =2; <>a: B,b,\"\" =3",
+            ),
+            ("SUM(COUNTIF(t.n, {\">=2\",\"<>1\"}))", Ok(5.0), "2 + 3"),
+            (
+                "SUM(COUNTIF(t.v, {\"<0\",\">0\",\"=-5\"}))",
+                Ok(5.0),
+                "1+3+1",
+            ),
+            ("SUM(COUNTIF(t.n, {7,-1}))", Ok(0.0), "nothing found"),
+            (
+                "SUM(COUNTIF(u1.one, t.k))",
+                Ok(0.0),
+                "one-cell range, none equals 7",
+            ),
+            ("SUM(COUNTIF(t.d, t.d))", Ok(4.0), "four distinct dates"),
+            (
+                "SUM(IF(COUNTIF(t.k, t.k)>1, t.v, 0))",
+                Ok(30.0),
+                "rows with repeated k: 10+20",
+            ),
+            (
+                "SUMPRODUCT(COUNTIF(t.n, t.k), t.v)",
+                Ok(55.0),
+                "each k in 1,1,2,3 occurs once in n: sum v",
+            ),
+            (
+                "SUM(SUMIFS(t.v, t.k, {1,2}, t.n, {1,2}))",
+                Ok(50.0),
+                "paired: (1,1)=20, (2,2)=30",
+            ),
+            (
+                "SUM(SUMIFS(t.v, t.k, {1,2}, t.n, {3;2}))",
+                Ok(40.0),
+                "all pairs: 10+0+0+30",
+            ),
+            (
+                "SUM(COUNTIFS(t.k, {1,2,3}, t.n, {3,2}))",
+                Err("#N/A"),
+                "third item past the smaller list",
+            ),
+            (
+                "SUM(IFERROR(COUNTIFS(t.k, {1,2,3}, t.n, {3,2}), 100))",
+                Ok(102.0),
+                "1+1+100",
+            ),
+            (
+                "SUM(COUNTIFS(t.k, {1,2}, t.n, {3}))",
+                Ok(1.0),
+                "one-item list repeats: (1,3)=1, (2,3)=0",
+            ),
+            ("SUM(AVERAGEIF(t.k, {1,9}, t.v))", Err("#DIV/0!"), "no k=9"),
+            (
+                "SUM(IFERROR(AVERAGEIF(t.k, {1,9}, t.v), 100))",
+                Ok(115.0),
+                "avg(10,20)=15, +100",
+            ),
+            ("SUM(AVERAGEIFS(t.v, t.k, {1,2}))", Ok(45.0), "15+30"),
+            (
+                "SUM(MAXIFS(t.v, t.k, {1,2,9}))",
+                Ok(50.0),
+                "20+30+0 (no match gives 0) (Excel page)",
+            ),
+            ("SUM(MINIFS(t.v, t.k, {1,3}))", Ok(5.0), "10 + -5"),
+            ("SUM(LARGE(t.v, {1,2}))", Ok(50.0), "30+20"),
+            ("SUM(SMALL(t.v, {1}))", Ok(-5.0), "one-item list"),
+            ("SUM(LARGE(t.n, {1,5}))", Err("#NUM!"), "k=5 > 4"),
+            (
+                "SUM(IFERROR(LARGE(t.n, {1,5,0}), 100))",
+                Ok(203.0),
+                "3+100+100",
+            ),
+            (
+                "SUM(IFERROR(SMALL(t.b, {1,4}), 50))",
+                Ok(51.0),
+                "blank ignored: only 3 numbers",
+            ),
+            ("SUM(PERCENTILE.INC(t.v, {0.25,0.5}))", Ok(21.25), "6.25+15"),
+            (
+                "SUM(IFERROR(PERCENTILE.EXC(t.v, {0.5,0.1}), 1000))",
+                Ok(1015.0),
+                "0.1*(4+1)<1 is #NUM!",
+            ),
+            ("SUM(PERCENTILE(t.n, {0,1}))", Ok(3.0), "min 0 + max 3"),
+            ("SUM(QUARTILE(t.v, {1,3}))", Ok(28.75), "6.25+22.5"),
+            ("SUM(QUARTILE.EXC(t.v, {1,3}))", Ok(26.25), "-1.25+27.5"),
+            (
+                "SUM(QUARTILE.INC(t.v, {4,5}))",
+                Err("#NUM!"),
+                "quart 5 invalid",
+            ),
+            (
+                "SUMPRODUCT(RANK(t.k, t.k), t.v)",
+                Ok(145.0),
+                "ranks 3,3,2,1",
+            ),
+            (
+                "SUM(IFERROR(RANK.EQ({1,9}, t.k), 100))",
+                Ok(103.0),
+                "rank of 1 is 3; 9 not in ref",
+            ),
+            (
+                "SUM(VLOOKUP({1,2}, CHOOSE({1,2}, t.k, t.v), 2, FALSE))",
+                Ok(40.0),
+                "10+30",
+            ),
+            (
+                "SUM(VLOOKUP(t.k, CHOOSE({1,2}, t.k, t.v), 2, FALSE))",
+                Ok(45.0),
+                "10+10+30-5",
+            ),
+            (
+                "SUM(IFERROR(VLOOKUP({1,9}, CHOOSE({1,2}, t.k, t.v), 2, FALSE), 100))",
+                Ok(110.0),
+                "10+100",
+            ),
+            (
+                "SUM(VLOOKUP(2, CHOOSE({1,2}, t.k, t.v), {1,2}, FALSE))",
+                Ok(32.0),
+                "2+30",
+            ),
+            (
+                "SUM(IFERROR(VLOOKUP(2, CHOOSE({1,2}, t.k, t.v), {2,3}, FALSE), 100))",
+                Ok(130.0),
+                "column 3 is #REF!",
+            ),
+            (
+                "SUM(VLOOKUP(2, CHOOSE({1,2}, t.k, t.v), {0}, FALSE))",
+                Err("#VALUE!"),
+                "index < 1",
+            ),
+            (
+                "SUM(VLOOKUP({1,2}, CHOOSE({1,2}, t.k, t.v), {2,1}, FALSE))",
+                Ok(12.0),
+                "paired: 10 + 2",
+            ),
+            (
+                "SUM(VLOOKUP({1,2}, CHOOSE({1,2}, t.k, t.v), {1;2}, FALSE))",
+                Ok(43.0),
+                "all pairs: 1+2+10+30",
+            ),
+            (
+                "SUM(HLOOKUP({1,3}, CHOOSE({1;2}, {1,2,3}, {10,20,30}), 2, FALSE))",
+                Ok(40.0),
+                "10+30",
+            ),
+            (
+                "SUM(HLOOKUP(2, CHOOSE({1;2}, {1,2,3}, {10,20,30}), {1,2}, FALSE))",
+                Ok(22.0),
+                "2+20",
+            ),
+            (
+                "SUM(MATCH({\"b\",\"A\"}, t.w, 0))",
+                Ok(3.0),
+                "case-insensitive: 2+1",
+            ),
+            ("SUM(MATCH({1,9}, t.k, 0))", Err("#N/A"), "9 kept as #N/A"),
+            (
+                "COUNT(MATCH({1,9,2}, t.k, 0))",
+                Ok(2.0),
+                "error item not counted",
+            ),
+            (
+                "COUNTA(MATCH({1,9,2}, t.k, 0))",
+                Ok(3.0),
+                "error item counted",
+            ),
+            (
+                "SUM(IF(ISNA(MATCH(t.n, t.k, 0)), 1, 0))",
+                Ok(1.0),
+                "only 0 missing",
+            ),
+            (
+                "SUM(XLOOKUP({1,2}, t.k, t.v))",
+                Ok(40.0),
+                "first match 10 + 30",
+            ),
+            ("SUM(XLOOKUP({1,9}, t.k, t.v))", Err("#N/A"), "9 not found"),
+            (
+                "SUM(XLOOKUP({1,9}, t.k, t.v, 100))",
+                Ok(110.0),
+                "if_not_found per item",
+            ),
+            (
+                "SUM(XLOOKUP({1,2}, t.k, t.v, 1/0))",
+                Ok(40.0),
+                "all found, if_not_found unused",
+            ),
+            (
+                "SUM(IFERROR(XLOOKUP({1,9}, t.k, t.v, 1/0), 7))",
+                Ok(17.0),
+                "10 + 7",
+            ),
+            (
+                "XLOOKUP(9, t.k, t.v, 1/0)",
+                Err("#DIV/0!"),
+                "nothing found, fallback error",
+            ),
+            (
+                "SUM(XLOOKUP({2.5,0}, t.k, t.v, 100, -1))",
+                Ok(130.0),
+                "next smaller 2 ->30; none below 0 ->100",
+            ),
+            (
+                "SUM(XLOOKUP({1}, t.k, t.v, 0, 0, -1))",
+                Ok(20.0),
+                "search last to first",
+            ),
+            (
+                "SUM(IFERROR(XMATCH({0,9}, t.k, 1), 50))",
+                Ok(51.0),
+                "next larger of 0 is pos 1; 9 none",
+            ),
+            (
+                "SUM(XMATCH({1,3}, t.k, 0, -1))",
+                Ok(6.0),
+                "last 1 is pos 2, 3 at 4",
+            ),
+            ("SUM(YEAR(t.d))", Ok(8070.0), "2024+2023+2024+1999"),
+            ("SUM(DAY(t.d))", Ok(76.0), "15+1+29+31"),
+            (
+                "SUM(YEAR(t.b))",
+                Ok(7600.0),
+                "serials 1,0,3,4 all year 1900 in Excel (LibreOffice epoch differs)",
+            ),
+            (
+                "SUM(DAY(t.b))",
+                Ok(8.0),
+                "Excel: serial 0 is 'January 0', day 0: 1+0+3+4",
+            ),
+            (
+                "SUM(WEEKDAY(t.d, 2))",
+                Ok(13.0),
+                "Mon,Wed,Thu,Fri = 1+3+4+5",
+            ),
+            ("SUM(HOUR(t.r))", Ok(7.0), "2.4h,4.8h,0,1.2h"),
+            ("SUM(MINUTE(t.r))", Ok(84.0), "24+48+0+12"),
+            ("SUM(MONTH(DATE(2024, t.k, 1)))", Ok(7.0), "1+1+2+3"),
+            ("SUM(TIME({1,2}, 0, 0))*24", Ok(3.0), "1h+2h"),
+            (
+                "SUM(DAYS(t.d, DATE(2024,1,1)))",
+                Ok(-9028.0),
+                "calendar differences",
+            ),
+            (
+                "SUM(DAYS360(t.d, DATE(2024,6,15)))",
+                Ok(9554.0),
+                "US 30/360; Feb month-end start counts as 30 (Excel page)",
+            ),
+            (
+                "SUM(DATEDIF(t.d, DATE(2024,12,31), \"y\"))",
+                Ok(26.0),
+                "0+1+0+25",
+            ),
+            (
+                "SUM(IFERROR(DATEDIF(t.d, DATE(2024,1,15), \"d\"), 1000))",
+                Ok(10_129.0),
+                "start after end is #NUM!",
+            ),
+            (
+                "DATE(9999,12,31)",
+                Ok(2_958_465.0),
+                "last Excel date (Excel page)",
+            ),
+            (
+                "DATE(10000,1,1)",
+                Err("#NUM!"),
+                "year >= 10000 (Excel page)",
+            ),
+            (
+                "SUM(DATE(9999, 12, {31,32}))",
+                Err("#NUM!"),
+                "second item past 9999-12-31",
+            ),
+            (
+                "SUM(IFERROR(DATE(9999, 12, {31,32}), 0))",
+                Ok(2_958_465.0),
+                "only first item valid",
+            ),
+            ("EDATE(DATE(9999,12,1), 1)", Err("#NUM!"), "past 9999-12-31"),
+            (
+                "WORKDAY(DATE(9999,12,31), 1)",
+                Err("#NUM!"),
+                "past 9999-12-31",
+            ),
+            (
+                "SUM(PMT(t.r, 12, 1000))",
+                Ok(-568.187_023_358_217_9),
+                "annuity formula per rate",
+            ),
+            ("SUM(PV(0, {1,2}, -100))", Ok(300.0), "100+200"),
+            ("SUM(FV(0.1, {1,2}, 0, -100))", Ok(231.0), "110+121"),
+            ("SUM(NPER(0, {-10,-20}, 100))", Ok(15.0), "10+5"),
+            ("SUM(RATE({1,2}, 0, -100, 121))", Ok(0.31), "0.21+0.1"),
+            (
+                "SUM(IPMT(0.1, {1,2}, 2, -100))",
+                Ok(15.238_095_238_095_24),
+                "interest on 100 then on remaining balance",
+            ),
+            (
+                "SUM(PPMT(0.1, {1,2}, 2, -100))",
+                Ok(100.0),
+                "principal parts repay 100",
+            ),
+            (
+                "SUM(IFERROR(IPMT(0.1, {0,3}, 2, -100), 1))",
+                Ok(2.0),
+                "per outside 1..nper is #NUM!",
+            ),
+            ("SUM(SLN(100, 10, {1,2}))", Ok(135.0), "90+45"),
+            (
+                "SUM(SYD(100, 10, 3, {1,2,3}))",
+                Ok(90.0),
+                "whole depreciable base",
+            ),
+            (
+                "SUM(DB(1000, 100, 3, {1,2,3}))",
+                Ok(900.102_655_999_999_9),
+                "rate rounded to 0.536 (Excel page)",
+            ),
+            (
+                "SUM(DDB(1000, 100, 3, {1,2,3}))",
+                Ok(900.0),
+                "last year capped at salvage (Excel page)",
+            ),
+            ("SUM(RRI({1,2}, 100, 121))", Ok(0.31), "0.21+0.1"),
+            (
+                "SUM(NORM.S.DIST({0,1}, TRUE))",
+                Ok(1.341_344_746_068_542_8),
+                "Phi(0)+Phi(1)",
+            ),
+            (
+                "SUM(IFERROR(NORM.S.INV({0.5,0}), 9))",
+                Ok(9.0),
+                "0 + 9 (p=0 is #NUM!)",
+            ),
+            (
+                "SUM(NORM.DIST(t.n, 1, 2, TRUE))",
+                Ok(2.341_344_746_068_543),
+                "Phi((n-1)/2)",
+            ),
+            (
+                "SUM(NORM.INV({0.5,0.975}, 10, 2))",
+                Ok(23.919_927_969_080_106),
+                "10 + (10+2*z.975)",
+            ),
+            ("SUM(NORM.DIST(t.n, 1, 0, TRUE))", Err("#NUM!"), "sd <= 0"),
+            ("SUM(IF(NOT(t.n), 1, 0))", Ok(1.0), "only 0 is FALSE"),
+            (
+                "SUM(IF(NOT(t.b), 1, 0))",
+                Ok(1.0),
+                "blank is FALSE, NOT gives TRUE",
+            ),
+            ("NOT(\"abc\")", Err("#VALUE!"), "text is not logical"),
+            ("YEAR(\"abc\")", Err("#VALUE!"), "non-date text"),
+            (
+                "COUNT(1/0, 1)",
+                Ok(1.0),
+                "error argument not counted (Excel page)",
+            ),
+            ("COUNTA(NA(), 1)", Ok(2.0), "error counted (Excel page)"),
+            ("COUNT(1/t.n)", Ok(3.0), "one #DIV/0! item"),
+            ("COUNTA(1/t.n)", Ok(4.0), "error item counted"),
+            ("COUNT(LARGE(t.n, {1,9}))", Ok(1.0), "#NUM! item skipped"),
+            ("COUNTUNIQUE(t.k)", Ok(3.0), "1,2,3"),
+            (
+                "COUNTUNIQUE(t.w)",
+                Ok(3.0),
+                "UNIQUE ignores case: a, B, \"\"",
+            ),
+        ];
+
+        const ROWS: &[(&str, [f64; 4], &str)] = &[
+            (
+                "k*10+COUNTUNIQUE(k)",
+                [13.0, 13.0, 23.0, 33.0],
+                "COUNTUNIQUE reads whole column",
+            ),
+            (
+                "VARP(n)*k",
+                [1.25, 1.25, 2.5, 3.75],
+                "VARP of 3,1,2,0 = 1.25",
+            ),
+            (
+                "STDEVP(n)+n",
+                [
+                    4.118_033_988_749_895,
+                    2.118_033_988_749_895,
+                    3.118_033_988_749_895,
+                    1.118_033_988_749_895,
+                ],
+                "STDEVP whole column",
+            ),
+            (
+                "NETWORKDAYS(d, DATE(2024,1,19), u2.h)",
+                [3.0, 251.0, -30.0, 6274.0],
+                "Mon-Fri minus both holidays, negative if start later",
+            ),
+            (
+                "WORKDAY(d, 1, u2.h)",
+                [45_309.0, 44_959.0, 45_352.0, 36_528.0],
+                "next working day, both holidays skipped",
+            ),
+            (
+                "SUM(LARGE({5,3,8}, {1,2}))+k",
+                [14.0, 14.0, 15.0, 16.0],
+                "8+5 plus k",
+            ),
+            (
+                "XLOOKUP(k, {1,2}, {100,200}, -1)",
+                [100.0, 100.0, 200.0, -1.0],
+                "per row",
+            ),
+            ("MATCH(n, {0,1,2,3}, 0)", [4.0, 2.0, 3.0, 1.0], "per row"),
+            (
+                "SUM(COUNTIF(u2.h, d))+WEEKDAY(d, 2)",
+                [1.0, 3.0, 4.0, 5.0],
+                "no d equals a holiday; weekday per row",
+            ),
+        ];
+
+        /// An error is the case's code, where Forge's message has a code
+        #[test]
+        fn each_scalar_gives_its_figure() {
+            for (formula, expected, why) in SCALARS {
+                let quoted = formula.replace('\'', "\'\'");
+                let scalar = format!("o:\n  x: {{formula: '={quoted}'}}\n");
+                let got = calculated("", &scalar)
+                    .map(|model| model.scalars["o.x"].value.unwrap_or(f64::NAN));
+                let agrees = match (&got, expected) {
+                    (Ok(got), Ok(expected)) => close(*got, *expected),
+                    (Err(message), Err(code)) => message.contains(code) || !message.contains('#'),
+                    _ => false,
+                };
+                assert!(agrees, "{formula}: {got:?}, not {expected:?} ({why})");
+            }
+        }
+
+        #[test]
+        fn each_row_formula_gives_its_rows() {
+            for (formula, expected, why) in ROWS {
+                let quoted = formula.replace('\'', "\'\'");
+                // each row read by itself, a date as its day number
+                let rest = "o:\n  x0: {formula: '=INDEX(t.x, 1) * 1'}\n  x1: {formula: '=INDEX(t.x, 2) * 1'}\n  x2: {formula: '=INDEX(t.x, 3) * 1'}\n  x3: {formula: '=INDEX(t.x, 4) * 1'}\n";
+                let model = calculated(&format!("  x: '={quoted}'\n"), rest).unwrap();
+                for (row, expected) in expected.iter().enumerate() {
+                    let got = model.scalars[&format!("o.x{row}")]
+                        .value
+                        .unwrap_or(f64::NAN);
+                    assert!(close(got, *expected), "{formula}, row {row}: {got} ({why})");
+                }
+            }
+        }
+    }
 }

@@ -127,9 +127,11 @@ const LAST_SERIAL: i64 = 2_958_465;
 
 /// The year, month and day of a date or of Excel's serial, as Excel's YEAR,
 /// MONTH and DAY give them: a serial below 61 is in Excel's 1900, whose
-/// serial 0 is 1900-01-00 and 60 the 29 February 1900 that never was
+/// serial 0 is 1900-01-00 and 60 the 29 February 1900 that never was. An
+/// empty cell is its 0 (ADR-059)
 fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
     match value {
+        Value::Null => Ok((1900, 1, 0)),
         Value::Number(n) if (0.0..61.0).contains(n) => {
             // Cut to whole days, as Excel cuts a serial
             let whole = n.to_u32().unwrap_or_default();
