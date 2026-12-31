@@ -413,7 +413,7 @@ Options:
 
 ```text
 Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0
-with empty cells, 5.4.0 with dates or formats).
+with empty cells, 5.4.0 with dates or formats, 5.7.0 with a column of more than one kind).
 
 Reads the layout forge export writes, and plain workbooks too:
   A sheet whose header is Name, Value -> a scalar group (Scalars -> ungrouped)

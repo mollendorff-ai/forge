@@ -78,14 +78,6 @@ backlog:
     model: "Sonnet 5.5, low: a sentence and a test, then a run"
     built_so_far: "2026-12-15. SKILL.md, after the paragraph on a link (where each typed figure names its command), says it holds for every figure of the answer, an aside included: one with no command that printed it is run first, a break-even with forge break-even, never from your own sum, even where the question did not ask for it. Held by one_case_of_an_uncertain_input_is_a_scenario_at_plan in skill.rs. Left: I3 again on a fresh Sonnet 5.5 session once a release carries it, the audit lane's (ADR-090); this item closes when its result is recorded"
 
-  - id: M-IMPORT-HELP-FORMAT-5-7-0
-    title: "forge import --help names the formats it writes up to 5.4.0; it writes 5.7.0 too"
-    kind: "A message"
-    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a): forge import --help says 'Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0 with empty cells, 5.4.0 with dates or formats)', but a sheet column of text with an empty cell, or one mixing numbers, text and true/false, is imported as _forge_version: \"5.7.0\" (ADR-095)"
-    how: "Name 5.7.0 and what brings it in the help text"
-    acceptance: "The help names 5.7.0; a test of the help text holds it"
-    model: "Sonnet 5.5, low: one sentence"
-
   - id: M-POST-THE-ROADMAP-THAT-ATE-THE-BUDGET
     title: "A post in docs/posts: the roadmap that ate the session's budget, and what moved out of it"
     why: "Filed 2026-12-18 by the manual lane on the forge channel coordinator's note (LC's 'Yes, pass them on', on a call: new post ideas, to keep the work transparent for the public and for agents as users). The six roadmap files on main ed1d423a total about 1.23 MB, about 1.0 MB of it done items (engine.yaml 445,528 bytes, read in part by sessions at start). The architecture lane is designing the fix (done items leave the roadmap; the rules in docs/SESSIONS.md, not only in handoffs). Figures are the coordinator's: measure them again on main before writing"
@@ -141,6 +133,14 @@ backlog:
     how: "Move saved: (or a group that holds the payment and what is saved) to be the last group before check:, if the example reads as well that way; studio/tests/answer.mjs's mortgage case then expects that group's rows, in the same change"
     model: "Sonnet 5.5, low: an example's order and one test's expected rows"
 done:
+  - id: M-IMPORT-HELP-FORMAT-5-7-0
+    title: "forge import --help names the formats it writes up to 5.4.0; it writes 5.7.0 too"
+    kind: "A message"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, rc.51 and main at ed1d423a): forge import --help says 'Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0 with empty cells, 5.4.0 with dates or formats)', but a sheet column of text with an empty cell, or one mixing numbers, text and true/false, is imported as _forge_version: \"5.7.0\" (ADR-095)"
+    how: "Name 5.7.0 and what brings it in the help text"
+    acceptance: "The help names 5.7.0; a test of the help text holds it"
+    model: "Sonnet 5.5, low: one sentence"
+    built: "2026-12-31. forge import --help (src/cli/args.rs and docs/cli/README.md) names 5.7.0 with a column of more than one kind (ADR-095). Held by import_help_names_every_format_it_writes in src/cli/args.rs"
   - id: M-VOI-UNDER-PAGES
     title: "The pages say an input's value the runs cannot tell from 0 is printed as the most it may be worth"
     why: "Filed 2026-12-17 by the features lane (F-VALUE-OF-INFORMATION-UNSURE-ZERO, ADR-083's addendum of 2026-12-17). forge simulate printed an input's value under three standard errors as 0; it now prints 'under about 512, which 5,000 runs cannot tell from 0' (the estimate, floored at 0, plus three standard errors), and the JSON gives it as under. 0 stays for an input the objective does not read and for one whose standard error is 0 (one that never changes the choice, as the food truck's weather). docs/FEATURES.md line 623 still says 'a value under three standard errors is printed as 0'"
