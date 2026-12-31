@@ -1,5 +1,6 @@
 //! MATCH and XMATCH function implementations
 
+use super::range_of;
 use crate::core::array_calculator::evaluator::error_item::kept;
 use crate::core::array_calculator::evaluator::{
     evaluate, require_args_range, values_equal, EvalContext, EvalError, Expr, Grid, Value,
@@ -18,7 +19,7 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
     let lookup_value = evaluate(&args[0], ctx)?;
 
-    let lookup_array = evaluate(&args[1], ctx)?;
+    let arr = range_of(&args[1], ctx, "MATCH requires an array")?;
 
     // A fraction is cut to a whole number (0.5 is an exact match), as
     // LibreOffice does; any other type counts by its sign, as Excel does:
@@ -30,9 +31,6 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         1.0
     };
 
-    let Value::Array(arr) = lookup_array else {
-        return Err(EvalError::refusal("MATCH requires an array"));
-    };
     if arr.is_table() {
         return Err(EvalError::new(format!(
             "#N/A: MATCH: {}",
@@ -186,9 +184,7 @@ pub fn eval_xmatch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
     require_args_range("XMATCH", args, 2, 4)?;
 
     let lookup_value = evaluate(&args[0], ctx)?;
-    let Value::Array(arr) = evaluate(&args[1], ctx)? else {
-        return Err(EvalError::refusal("XMATCH requires an array"));
-    };
+    let arr = range_of(&args[1], ctx, "XMATCH requires an array")?;
     if arr.is_table() {
         return Err(EvalError::new(format!(
             "#VALUE!: XMATCH: {}",

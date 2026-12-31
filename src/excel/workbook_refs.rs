@@ -536,8 +536,8 @@ impl WorkbookRefs {
     /// one row (`HLOOKUP`) too, since Forge reads every table that way
     /// (ADR-064): a table column, a range of one column in the workbook, or a
     /// column constant `{1;2;3}` for `VLOOKUP`; a row constant `{1,2,3}` for
-    /// `HLOOKUP`. The index and both searches are then Excel's. Anything else
-    /// (an `HLOOKUP` over a column, which Excel reads as a table of one column
+    /// `HLOOKUP`; one cell for either. The index and both searches are then
+    /// Excel's. Anything else (a `LET` or `LAMBDA` name; an `HLOOKUP` over a column, which Excel reads as a table of one column
     /// and many rows; a computed table) is an error, and the formula's values
     /// are written.
     fn one_line_lookup(
@@ -546,6 +546,7 @@ impl WorkbookRefs {
         tokens: &[Token],
         at: usize,
         ctx: Context<'_>,
+        locals: &Locals,
     ) -> Result<(), String> {
         let vertical = upper == "VLOOKUP";
         let table = matching_paren(tokens, at + 1)
@@ -557,9 +558,11 @@ impl WorkbookRefs {
             Token::Semicolon
         };
         let one_line = match table {
-            Some([Token::Identifier(word)]) if vertical => {
+            // A LET or LAMBDA name holds what it was bound to, of any shape
+            Some([Token::Identifier(word)]) if locals.get(word).is_none() => {
+                // A range is a column; one cell is one row as well
                 let mut range = false;
-                self.reference(word, ctx, true, &mut range).is_ok() && range
+                self.reference(word, ctx, true, &mut range).is_ok() && (vertical || !range)
             },
             Some([Token::OpenBrace, items @ .., Token::CloseBrace]) => !items.contains(&across),
             _ => false,
@@ -688,7 +691,7 @@ impl WorkbookRefs {
                     let _ = write!(out, "_xlpm.{}", locals.get(word).unwrap_or(word));
                 },
                 Token::Identifier(word) if next_is_paren => {
-                    let upper = self.call_head(word, tokens, i, ctx)?;
+                    let upper = self.call_head(word, tokens, i, ctx, locals)?;
                     out.push_str(excel_name(&upper));
                     pending_function = Some(upper);
                 },
@@ -835,10 +838,11 @@ impl WorkbookRefs {
         tokens: &[Token],
         i: usize,
         ctx: Context<'_>,
+        locals: &Locals,
     ) -> Result<String, String> {
         let upper = word.to_uppercase();
         if upper == "VLOOKUP" || upper == "HLOOKUP" {
-            self.one_line_lookup(&upper, tokens, i, ctx)?;
+            self.one_line_lookup(&upper, tokens, i, ctx, locals)?;
         } else if !super::excel_functions::is_excel_function(word)
             || DIFFERENT_IN_EXCEL.contains(&upper.as_str())
         {
@@ -1265,8 +1269,14 @@ mod tests {
             row("=HLOOKUP(year, {1,2,3}, 1, FALSE)").unwrap(),
             "=HLOOKUP(C3, {1,2,3}, 1, FALSE)"
         );
-        // A one-item constant is one row and one column
+        // A one-item constant is one row and one column, and so is one cell
         assert_eq!(row("=HLOOKUP(1, {7}, 1)").unwrap(), "=HLOOKUP(1, {7}, 1)");
+        for f in ["VLOOKUP", "HLOOKUP"] {
+            assert_eq!(
+                row(&format!("={f}(1, tax, 1)")).unwrap(),
+                format!("={f}(1, 'Scalars'!$B$2, 1)")
+            );
+        }
         for (f, why) in [
             // A table column is a column of the sheet: Excel's HLOOKUP would
             // search its first cell only
@@ -1275,8 +1285,25 @@ mod tests {
             ("=HLOOKUP(1, {1;2;3}, 1)", "HLOOKUP's table"),
             // A row constant is one row of three columns in Excel
             ("=VLOOKUP(1, {1,2,3}, 1)", "VLOOKUP's table"),
-            // A scalar is one cell, and a computed table no range
-            ("=VLOOKUP(1, tax, 1)", "VLOOKUP's table"),
+            // A LET or LAMBDA name is what it was bound to, not the cell or
+            // the column of the same name
+            (
+                "=LET(tax, {7,20,9}, VLOOKUP(20, tax, 1, FALSE))",
+                "VLOOKUP's table",
+            ),
+            (
+                "=LET(revenue, {7,20,9}, VLOOKUP(20, revenue, 1, FALSE))",
+                "VLOOKUP's table",
+            ),
+            (
+                "=LET(tax, other.x, HLOOKUP(20, tax, 1, FALSE))",
+                "HLOOKUP's table",
+            ),
+            (
+                "=LAMBDA(tax, HLOOKUP(20, tax, 1, FALSE))(other.x)",
+                "HLOOKUP's table",
+            ),
+            // A computed table is no range
             ("=VLOOKUP(1, other.x * 2, 1)", "VLOOKUP's table"),
             ("=VLOOKUP(1)", "VLOOKUP's table"),
         ] {

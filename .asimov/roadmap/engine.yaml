@@ -19,13 +19,6 @@ backlog:
     how: "Accept as a table a CHOOSE whose first argument is an array constant across for VLOOKUP and down for HLOOKUP, and whose choices are columns or constants of one length"
     acceptance: "Both formulas exported and recalculated by LibreOffice, 40 each, and the idiom in a row formula; a table that is neither still written as a value"
     model: "Sonnet 5.5, medium: one check in the export, with its cases"
-  - id: E-LOOKUP-IN-A-SINGLE-VALUE
-    title: "MATCH, XMATCH, XLOOKUP, VLOOKUP and HLOOKUP take a single cell as the range, and XLOOKUP returns several columns"
-    kind: "A refusal of an input that is valid"
-    why: "Found 2026-12-31 by a code review of #973. For a scalar y of 7, MATCH(7, y, 0) is refused (requires an array); LibreOffice 26.2 gives 1, XMATCH(7, y) 1, VLOOKUP(7, y, 1, FALSE) 7 and XLOOKUP(7, y, z) z's 8. SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.b))) with a 1, 2, 3 and b 10, 20, 30 is refused; LibreOffice gives 22. IFERROR and COUNT answered for each in silence until #973."
-    how: "A single value is a grid of one (into_grid, as SUMPRODUCT does); whether Excel takes a typed number there (MATCH(7, 7, 0)) is to be asked first. XLOOKUP gives the row or the column of the table it finds"
-    acceptance: "The five figures, tests written first and seen to fail, and blind cases"
-    model: "Opus 5.6, medium: shapes in and out of the lookups"
   - id: E-ERRORS-MADE-OR-MARKED-ELSEWHERE
     title: "Other places where an error is not Excel's: ISNA of quoted text, the DAYS360 method, IRR and LARGE of an error, IF over a growing SEQUENCE"
     kind: "Wrong answers given in silence (the first two), and refusals"
@@ -33,11 +26,18 @@ backlog:
     how: "Give EvalError its Excel code as a field, set where it is raised, so ISNA reads the code and not the words; then each of the rest"
     acceptance: "A test for each, its figure from LibreOffice or Excel's page"
     model: "Opus 5.6, medium: one field through the evaluator"
+  - id: E-LOOKUP-IN-ONE-ROW-READ-AS-A-COLUMN
+    title: "VLOOKUP reads a row of several columns as a column, where the row comes from another formula"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 by a code review of E-LOOKUP-IN-A-SINGLE-VALUE. With t.a 1, 2, 3 and t.b 10, 20, 30, XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.b)) is the row {2,20}. VLOOKUP(20, <that>, 1, FALSE) is 20, where Excel's table has one row and its first column holds only 2: #N/A. VLOOKUP(2, <that>, 2, FALSE) is #REF! (has one column) for 20, so IFERROR answers for it; CHOOSE({1,2}, s.y, s.z) as the table did the same before. ADR-064 reads a one-line table that way (xlookup.rs, first_line_lookup)"
+    how: "Read a grid of one row and several columns as the table it is, for VLOOKUP, and one of one column and several rows for HLOOKUP where it is no table column; the ADR says what stays"
+    acceptance: "Tests written first and seen to fail: #N/A and 20 (Excel's VLOOKUP page: the first column of table_array is searched), and LibreOffice's figures"
+    model: "Opus 5.6, medium: ADR-064 changes"
   - id: E-EXCEL-ASKS-LISTS-PAIRED
-    title: "Three questions for the maintainer's Excel: XLOOKUP's list of fallbacks, OFFSET by ROW() in an array formula, and TRUE as a date"
+    title: "Four questions for the maintainer's Excel: XLOOKUP's list of fallbacks, OFFSET by ROW() in an array formula, TRUE as a date, and one cell as a lookup array"
     kind: "A question"
-    why: "Suspected 2026-12-31 by code reviews and not to be checked here (LibreOffice 24.2 has no XLOOKUP). SUM(XLOOKUP({1;9}, {1;2}, {10;20}, {5,6})) is 15 in Forge, which pairs the fallbacks with the values looked up; were if_not_found lifted as any argument of one value, it is the grid 10, 10, 5, 6, so 31. The export writes =SUM(OFFSET($A$2:$A$4,0,0,(ROW()-1))) as an array formula, where ROW() is an array of one and OFFSET may be #VALUE! A third, 2026-12-31: =NETWORKDAYS(TRUE, DATE(2024,3,29)) and =WEEKDAY(TRUE). Forge gives #VALUE! for the first, by its page (any argument that is not a valid date), which does not name a logical value, and refuses the second; LibreOffice 26.2 and Gnumeric 1.12 read TRUE as 1."
-    how: "Ask for =SUM(XLOOKUP({1;9},{1;2},{10;20},{5,6})) typed in a cell, and open an exported workbook with the OFFSET"
+    why: "Suspected 2026-12-31 by code reviews and not to be checked here (LibreOffice 24.2 has no XLOOKUP). SUM(XLOOKUP({1;9}, {1;2}, {10;20}, {5,6})) is 15 in Forge, which pairs the fallbacks with the values looked up; were if_not_found lifted as any argument of one value, it is the grid 10, 10, 5, 6, so 31. The export writes =SUM(OFFSET($A$2:$A$4,0,0,(ROW()-1))) as an array formula, where ROW() is an array of one and OFFSET may be #VALUE! A third, 2026-12-31: =NETWORKDAYS(TRUE, DATE(2024,3,29)) and =WEEKDAY(TRUE). Forge gives #VALUE! for the first, by its page (any argument that is not a valid date), which does not name a logical value, and refuses the second; LibreOffice 26.2 and Gnumeric 1.12 read TRUE as 1. A fourth: =XLOOKUP(7, C1, B1:B3) with 7 in C1, and =MATCH(7, 7, 0). Forge gives #VALUE! for the first (one cell is one row) and refuses the second, as LibreOffice 26.2 does; Excel's pages say neither."
+    how: "Ask for =SUM(XLOOKUP({1;9},{1;2},{10;20},{5,6})) typed in a cell, and open an exported workbook with the OFFSET; then the third and the fourth"
     acceptance: "Each answer is written in a test; the code follows it"
     model: "Sonnet 5.5, low, once the answers are in"
   # Wrong answers first (the maintainer, 2026-12-13): the items whose kind is a
@@ -718,6 +718,14 @@ backlog:
     acceptance: "Written first and seen to fail: the column above gives the same text in the workbook as in Forge, or its values with the warning"
     model: "Sonnet 5.5, medium: one decision in the export"
 done:
+  - id: E-LOOKUP-IN-A-SINGLE-VALUE
+    title: "MATCH, XMATCH, XLOOKUP, VLOOKUP and HLOOKUP take a single cell as the range, and XLOOKUP returns several columns"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-31 by a code review of #973. For a scalar y of 7, MATCH(7, y, 0) is refused (requires an array); LibreOffice 26.2 gives 1, XMATCH(7, y) 1, VLOOKUP(7, y, 1, FALSE) 7 and XLOOKUP(7, y, z) z's 8. SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.b))) with a 1, 2, 3 and b 10, 20, 30 is refused; LibreOffice gives 22. IFERROR and COUNT answered for each in silence until #973."
+    how: "A single value is a grid of one (into_grid, as SUMPRODUCT does); whether Excel takes a typed number there (MATCH(7, 7, 0)) is to be asked first. XLOOKUP gives the row or the column of the table it finds"
+    acceptance: "The five figures, tests written first and seen to fail, and blind cases"
+    model: "Opus 5.6, medium: shapes in and out of the lookups"
+    built: "2027-01-01: range_of (src/core/array_calculator/evaluator/lookup/mod.rs) takes one cell, by typed.rs (a typed if_not_found of XLOOKUP is typed), as a grid of one, and XLOOKUP gives the row or column found. LibreOffice 26.2 refuses a typed number there (Err:504), so Forge does. The five figures, 59 blind cases by a fresh agent on Sonnet, and the export of a lookup in one cell, live. Several values looked up in a table of several columns are refused (LibreOffice gives the first column; Excel not asked)"
   - id: E-MONTH-END-OF-DAY-ZERO
     title: "EOMONTH of day 0 is 31 January 1900, and an empty cell is day 0 to every date function"
     kind: "A wrong answer given in silence"
