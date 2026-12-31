@@ -79,6 +79,9 @@ pub struct EvalContext {
     pub scenarios: HashMap<String, HashMap<String, f64>>,
     /// Current row index for row-wise evaluation (None for scalar mode)
     pub current_row: Option<usize>,
+    /// What `ROW()` is while `current_row` is that of an item of a column
+    /// (`each_choice.rs`), and not the formula's
+    pub formula_row: Option<usize>,
     /// Number of rows in current table context
     pub row_count: Option<usize>,
     /// Rows back from `current_row` that references are read at: set by
@@ -101,7 +104,7 @@ pub struct EvalContext {
     /// one value is given (`each_item.rs`)
     pub item: std::cell::Cell<Option<(usize, usize)>>,
     /// The `LAMBDA` calls this one is inside of, itself included (`recursion.rs`)
-    pub calls: usize,
+    pub calls: recursion::Calls,
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
@@ -133,6 +136,7 @@ impl EvalContext {
             tables: NameMap::default(),
             scenarios: HashMap::new(),
             current_row: None,
+            formula_row: None,
             row_count: None,
             lag: std::cell::Cell::new(0),
             growing_table: None,
@@ -141,7 +145,7 @@ impl EvalContext {
             given: std::cell::RefCell::new(Vec::new()),
             holding: std::cell::Cell::new(false),
             item: std::cell::Cell::new(None),
-            calls: 0,
+            calls: recursion::Calls::default(),
             reader: std::cell::Cell::new(error_item::NO_READER),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
@@ -168,6 +172,16 @@ impl EvalContext {
         }
         self.current_row
             .map(|row| row.saturating_sub(self.lag.get()))
+    }
+
+    /// The number of the row the formula is in, from 1, also inside an
+    /// argument read as a whole column; 1 outside a row formula
+    #[must_use]
+    pub fn row_number(&self) -> usize {
+        self.formula_row.unwrap_or_else(|| {
+            self.current_row
+                .map_or(1, |row| row.saturating_sub(self.lag.get()) + 1)
+        })
     }
 
     /// Get a table column
@@ -362,7 +376,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
         Expr::CallResult { callable, args } => {
             let (body, new_ctx) = advanced::called(callable, args, ctx)?;
             // Its result is handed on, its items' errors kept (ADR-093)
-            let given = recursion::call(&new_ctx, || error_item::holding(&body, &new_ctx))?;
+            let given = recursion::call(&new_ctx.calls, || error_item::holding(&body, &new_ctx))?;
             // Which of it is text, for N to read it by, told while the body
             // and its names are there
             typed::record_call(callable, info::typed_texts(&body, &given, &new_ctx));

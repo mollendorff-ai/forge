@@ -179,6 +179,7 @@ fn rows_read(arg: &Expr, ctx: &EvalContext) -> Option<usize> {
 /// item, and which of it is text, for N to read it by
 fn by_row(arg: &Expr, rows: usize, ctx: &EvalContext) -> Value {
     let mut row_ctx = ctx.clone();
+    row_ctx.formula_row = Some(ctx.row_number());
     row_ctx.row_count = Some(rows);
     row_ctx.hidden_row.set(0);
     row_ctx.whole_args.borrow_mut().clear();

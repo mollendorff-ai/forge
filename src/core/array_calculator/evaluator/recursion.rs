@@ -5,7 +5,10 @@
 //! `forge serve` with every other request (E-LAMBDA-RECURSION-ABORTS). A call
 //! is now refused past [`MAX_CALLS`], and has the stack its body needs.
 
-use super::{EvalContext, EvalError, Value};
+use std::cell::Cell;
+use std::rc::Rc;
+
+use super::{EvalError, Value};
 
 /// How many `LAMBDA` calls may be inside one another. Excel's limit is 1,024
 /// divided by the number of parameters and one (Microsoft's announcement of
@@ -15,29 +18,59 @@ const MAX_CALLS: usize = 512;
 /// The stack one call has before it: a body is a formula the parser accepted,
 /// nested [`crate::core::array_calculator::parser::MAX_DEPTH`] levels at most.
 /// One of 120 calls of ABS takes 1.5 MiB in a debug build and 0.4 in a
-/// release (measured 2026-12-31).
+/// release, and one of 126 of SWITCH over an array 2 (measured 2026-12-31).
 #[cfg(not(target_family = "wasm"))]
-const ONE_CALL: usize = 2 * 1024 * 1024;
+const ONE_CALL: usize = 4 * 1024 * 1024;
 
 /// The stack added when a thread has less than [`ONE_CALL`] left.
 #[cfg(not(target_family = "wasm"))]
-const ADDED: usize = 8 * 1024 * 1024;
+const ADDED: usize = 16 * 1024 * 1024;
 
-/// Evaluate the body of a `LAMBDA`, whose context is `ctx`, with the stack it
+/// The `LAMBDA` calls a place of a formula is inside of.
+#[derive(Debug, Clone, Default)]
+pub struct Calls {
+    /// How many
+    inside: usize,
+    /// Whether one inside the outermost was refused. The whole recursion is
+    /// then: a body that calls itself twice and reads an error as an answer
+    /// (`IFERROR`, a `LET` name) would meet the limit 2^512 times over.
+    refused: Rc<Cell<bool>>,
+}
+
+impl Calls {
+    /// One more call, inside these
+    pub(super) const fn enter(&mut self) {
+        self.inside += 1;
+    }
+
+    fn refuse(&self) -> EvalError {
+        self.refused.set(true);
+        too_deep()
+    }
+}
+
+/// Evaluate the body of a `LAMBDA`, which `calls` counts, with the stack it
 /// needs, or refuse it.
 ///
 /// # Errors
 ///
-/// `#NUM!`, as Excel gives, past [`MAX_CALLS`] calls inside one another, and
-/// what `body` gives.
+/// `#NUM!`, as Excel gives, past [`MAX_CALLS`] calls inside one another, for
+/// each of them, and what `body` gives.
 pub(super) fn call(
-    ctx: &EvalContext,
+    calls: &Calls,
     body: impl FnOnce() -> Result<Value, EvalError>,
 ) -> Result<Value, EvalError> {
-    if ctx.calls > MAX_CALLS {
+    if calls.inside == 1 {
+        calls.refused.set(false);
+    }
+    if calls.refused.get() || calls.inside > MAX_CALLS {
+        return Err(calls.refuse());
+    }
+    let given = with_stack(calls, body);
+    if calls.refused.get() {
         return Err(too_deep());
     }
-    with_stack(body)
+    given
 }
 
 fn too_deep() -> EvalError {
@@ -48,7 +81,10 @@ fn too_deep() -> EvalError {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn with_stack(body: impl FnOnce() -> Result<Value, EvalError>) -> Result<Value, EvalError> {
+fn with_stack(
+    _: &Calls,
+    body: impl FnOnce() -> Result<Value, EvalError>,
+) -> Result<Value, EvalError> {
     stacker::maybe_grow(ONE_CALL, ADDED, body)
 }
 
@@ -56,11 +92,14 @@ fn with_stack(body: impl FnOnce() -> Result<Value, EvalError>) -> Result<Value, 
 /// at the start of the module's memory and grows down to address 0, so the
 /// address of a local is what is left of it.
 #[cfg(target_family = "wasm")]
-fn with_stack(body: impl FnOnce() -> Result<Value, EvalError>) -> Result<Value, EvalError> {
+fn with_stack(
+    calls: &Calls,
+    body: impl FnOnce() -> Result<Value, EvalError>,
+) -> Result<Value, EvalError> {
     const ONE_CALL: usize = 384 * 1024;
     let here = 0_u8;
     if (std::ptr::from_ref(std::hint::black_box(&here)) as usize) < ONE_CALL {
-        return Err(too_deep());
+        return Err(calls.refuse());
     }
     body()
 }
@@ -107,6 +146,51 @@ mod tests {
                 );
                 h::is_exactly(&format!("IFERROR({formula}, 7)"), 7.0);
             }
+        }));
+    }
+
+    /// A body that calls itself twice and holds what each call gives, in a
+    /// LET name, an argument or an IFERROR, met the limit 2^512 times over: a
+    /// Fibonacci with no answer for 1 never ended. The whole recursion is the
+    /// error, whatever its body does with it, and the next one starts afresh
+    /// (55 is the tenth Fibonacci number)
+    #[test]
+    fn a_recursion_too_deep_ends_at_once_however_its_body_reads_it() {
+        assert!(crate::testing::on_two_mib(|| {
+            let me = "CHOOSE(1, self)(self, ";
+            let fib = |base: &str, body: &str| {
+                format!("LET(f, LAMBDA(self, n, IF({base}, n, {body})), CHOOSE(1, f)(f, 10))")
+            };
+            let named = format!("LET(a, {me}n - 1), b, {me}n - 2), a + b)");
+            for body in [
+                named.clone(),
+                format!("{me}{me}n - 1))"),
+                format!("IFERROR({me}n - 1), 0) + IFERROR({me}n - 1), 0)"),
+            ] {
+                let endless = fib("FALSE", &body);
+                h::fails_with(&endless, "#NUM!: a LAMBDA calls itself too many times");
+                h::is_exactly(
+                    &format!("IFERROR({endless}, 0) + {}", fib("n < 2", &named)),
+                    55.0,
+                );
+            }
+        }));
+    }
+
+    /// A LAMBDA holds the names of the place it is written in, one of them a
+    /// LAMBDA that holds its own, and so on: 500 calls that write ten each
+    /// make a chain of 5,000, and its end ran out of stack
+    #[test]
+    fn a_long_chain_of_lambdas_is_let_go() {
+        assert!(crate::testing::on_two_mib(|| {
+            let ten = "acc, LAMBDA(x, acc), ".repeat(10);
+            h::is_exactly(
+                &format!(
+                    "LET(z, LET(f, LAMBDA(self, n, acc, LET({ten}IF(n < 1, acc, \
+                     CHOOSE(1, self)(self, n - 1, acc)))), CHOOSE(1, f)(f, 500, 0)), 2)"
+                ),
+                2.0,
+            );
         }));
     }
 }

@@ -95,6 +95,8 @@ pub struct Parser {
     position: usize,
     /// Levels of nesting entered and not yet left
     depth: usize,
+    /// The deepest level the tree of the chain being read reaches
+    deepest: usize,
 }
 
 impl Parser {
@@ -105,6 +107,7 @@ impl Parser {
             tokens,
             position: 0,
             depth: 0,
+            deepest: 0,
         }
     }
 
@@ -135,22 +138,25 @@ impl Parser {
     }
 
     /// Enter one more level of nesting; the caller gives it back with
-    /// `self.depth -= n` when the rule is done. The tree of a chain such as
-    /// `a + b + c` is as deep as the chain is long, so each link enters a
-    /// level too and the depth of the tree stays under twice `MAX_DEPTH`.
+    /// `self.depth -= n` when the rule is done.
     fn enter(&mut self) -> Result<(), ParseError> {
         if self.depth >= MAX_DEPTH {
-            return Err(ParseError::new(
-                format!(
-                    "The formula is nested more than {MAX_DEPTH} levels deep (parentheses, \
-                     function arguments and chained operators each count one). Split it into \
-                     several named values or columns"
-                ),
-                self.position,
-            ));
+            return Err(self.too_deep());
         }
         self.depth += 1;
+        self.deepest = self.deepest.max(self.depth);
         Ok(())
+    }
+
+    fn too_deep(&self) -> ParseError {
+        ParseError::new(
+            format!(
+                "The formula is nested more than {MAX_DEPTH} levels deep (parentheses, \
+                 function arguments and chained operators each count one). Split it into \
+                 several named values or columns"
+            ),
+            self.position,
+        )
     }
 
     /// Peek at the current token
@@ -207,122 +213,100 @@ impl Parser {
         Ok(expr)
     }
 
-    /// Comparison: concat (( "=" | "<>" | "<" | ">" | "<=" | ">=" ) concat)*
-    fn comparison(&mut self) -> Result<Expr, ParseError> {
-        let mut left = self.concat()?;
-        let mut links = 0;
+    /// One operator more of a chain (`a + b + c`), whose tree sinks one level
+    /// below it: it enters a level, and the tree stays under twice
+    /// [`MAX_DEPTH`].
+    fn link(&mut self, links: &mut usize) -> Result<(), ParseError> {
+        if self.deepest >= 2 * MAX_DEPTH {
+            return Err(self.too_deep());
+        }
+        self.enter()?;
+        *links += 1;
+        self.deepest += 1;
+        Ok(())
+    }
 
-        while let Some(op) = self.match_any_operator(&["=", "<>", "<", ">", "<=", ">="]) {
-            self.enter()?;
-            links += 1;
-            let right = self.concat()?;
+    /// Start a chain, whose own depth is measured from here; gives what
+    /// [`Self::end`] needs back
+    const fn start(&mut self) -> usize {
+        std::mem::replace(&mut self.deepest, self.depth)
+    }
+
+    /// Leave a chain of `links` operators, `before` being the deepest level
+    /// reached ahead of it
+    fn end(&mut self, links: usize, before: usize) {
+        self.depth -= links;
+        self.deepest = self.deepest.max(before);
+    }
+
+    /// A chain of `operand`s with any of `ops` between them, which groups
+    /// left to right
+    fn chain(
+        &mut self,
+        ops: &[&str],
+        operand: fn(&mut Self) -> Result<Expr, ParseError>,
+    ) -> Result<Expr, ParseError> {
+        let before = self.start();
+        let mut left = operand(self)?;
+        let mut links = 0;
+        while let Some(op) = self.match_any_operator(ops) {
+            self.link(&mut links)?;
+            let under_left = self.start();
+            let right = operand(self)?;
+            // The right operand is one level below its operator, whatever
+            // the links ahead of it
+            self.deepest = under_left.max(self.deepest + 1 - links);
             left = Expr::BinaryOp {
                 op,
                 left: Box::new(left),
                 right: Box::new(right),
             };
         }
-
-        self.depth -= links;
+        self.end(links, before);
         Ok(left)
+    }
+
+    /// Comparison: concat (( "=" | "<>" | "<" | ">" | "<=" | ">=" ) concat)*
+    fn comparison(&mut self) -> Result<Expr, ParseError> {
+        self.chain(&["=", "<>", "<", ">", "<=", ">="], Self::concat)
     }
 
     /// Concat: term ( "&" term )*, which binds less than `+` and more than a
     /// comparison, as in Excel: `a & b + 1 = c` is `(a & (b + 1)) = c`
     fn concat(&mut self) -> Result<Expr, ParseError> {
-        let mut left = self.term()?;
-        let mut links = 0;
-
-        while self.match_operator("&") {
-            self.enter()?;
-            links += 1;
-            let right = self.term()?;
-            left = Expr::BinaryOp {
-                op: "&".to_string(),
-                left: Box::new(left),
-                right: Box::new(right),
-            };
-        }
-
-        self.depth -= links;
-        Ok(left)
+        self.chain(&["&"], Self::term)
     }
 
     /// Term: factor (( "+" | "-" ) factor)*
     fn term(&mut self) -> Result<Expr, ParseError> {
-        let mut left = self.factor()?;
-        let mut links = 0;
-
-        while let Some(op) = self.match_any_operator(&["+", "-"]) {
-            self.enter()?;
-            links += 1;
-            let right = self.factor()?;
-            left = Expr::BinaryOp {
-                op,
-                left: Box::new(left),
-                right: Box::new(right),
-            };
-        }
-
-        self.depth -= links;
-        Ok(left)
+        self.chain(&["+", "-"], Self::factor)
     }
 
     /// Factor: power (( "*" | "/" ) power)*
     fn factor(&mut self) -> Result<Expr, ParseError> {
-        let mut left = self.power()?;
-        let mut links = 0;
-
-        while let Some(op) = self.match_any_operator(&["*", "/"]) {
-            self.enter()?;
-            links += 1;
-            let right = self.power()?;
-            left = Expr::BinaryOp {
-                op,
-                left: Box::new(left),
-                right: Box::new(right),
-            };
-        }
-
-        self.depth -= links;
-        Ok(left)
+        self.chain(&["*", "/"], Self::power)
     }
 
     /// Power: `percent ( "^" percent )*`. As in Excel, `^` groups left to
     /// right: `2^3^2` is (2^3)^2, 64
     fn power(&mut self) -> Result<Expr, ParseError> {
-        let mut left = self.percent()?;
-        let mut links = 0;
-
-        while self.match_operator("^") {
-            self.enter()?;
-            links += 1;
-            let right = self.percent()?;
-            left = Expr::BinaryOp {
-                op: "^".to_string(),
-                left: Box::new(left),
-                right: Box::new(right),
-            };
-        }
-
-        self.depth -= links;
-        Ok(left)
+        self.chain(&["^"], Self::percent)
     }
 
     /// Percent: `unary "%"*`. As in Excel, `%` binds tighter than `^` and
     /// less than a sign: `-50%` is (-50)%, `5%^2` is (5%)^2
     fn percent(&mut self) -> Result<Expr, ParseError> {
+        let before = self.start();
         let mut expr = self.unary()?;
         let mut links = 0;
         while self.match_operator("%") {
-            self.enter()?;
-            links += 1;
+            self.link(&mut links)?;
             expr = Expr::UnaryOp {
                 op: "%".to_string(),
                 operand: Box::new(expr),
             };
         }
-        self.depth -= links;
+        self.end(links, before);
         Ok(expr)
     }
 
@@ -349,6 +333,7 @@ impl Parser {
 
     /// Postfix: `primary ( "(" arguments? ")" | "[" expr "]" | ":" expr )*`
     fn postfix(&mut self) -> Result<Expr, ParseError> {
+        let before = self.start();
         let mut expr = self.primary()?;
         let mut links = 0;
 
@@ -382,8 +367,7 @@ impl Parser {
                     _ => {
                         // Calling the result of an expression: expr(args)
                         // Used for LAMBDA immediate invocation: LAMBDA(x, x*2)(5)
-                        self.enter()?;
-                        links += 1;
+                        self.link(&mut links)?;
                         Expr::CallResult {
                             callable: Box::new(expr.clone()),
                             args,
@@ -399,18 +383,14 @@ impl Parser {
                         self.position,
                     ));
                 }
-                // The index was parsed one level down, so there is room
-                // for this link: the limit was checked then
-                self.depth += 1;
-                links += 1;
+                self.link(&mut links)?;
                 expr = Expr::ArrayIndex {
                     array: Box::new(expr),
                     index: Box::new(index),
                 };
             } else if self.match_token(&Token::Colon) {
                 // Range expression (A1:B10)
-                self.enter()?;
-                links += 1;
+                self.link(&mut links)?;
                 let end = self.primary()?;
                 expr = Expr::Range {
                     start: Box::new(expr),
@@ -421,7 +401,7 @@ impl Parser {
             }
         }
 
-        self.depth -= links;
+        self.end(links, before);
         Ok(expr)
     }
 
@@ -1226,6 +1206,23 @@ mod tests {
         let depth = depth_of(&parse_formula(&outer).unwrap());
         assert!(depth > MAX_DEPTH, "{depth}: the case is not the worst one");
         assert!(depth <= 2 * MAX_DEPTH, "{depth}");
+        // A longer chain at each level outwards, the first operand of the
+        // next: 1 + 2 + 3 + ... links, 1,275 for 50 levels
+        let nested = |levels: usize| {
+            (1..=levels).fold("1".to_string(), |inner, links| {
+                format!("({inner}){}", "+1".repeat(links))
+            })
+        };
+        assert!(!refused(&nested(20)) && refused(&nested(50)));
+        let deepest = (1..50)
+            .map(nested)
+            .take_while(|f| !refused(f))
+            .last()
+            .unwrap();
+        assert!(depth_of(&parse_formula(&deepest).unwrap()) <= 2 * MAX_DEPTH);
+        // Side by side, chains are no deeper than one
+        let siblings = vec![nested(20); 100].join(", ");
+        assert!(!refused(&format!("SUM({siblings})")));
     }
 
     mod array_constants {
