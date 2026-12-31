@@ -790,6 +790,40 @@ mod tests {
         h::is_exactly_in("SUM(SEQUENCE(1, 16384) * 0 + 1)", &ctx, 16_384.0);
     }
 
+    /// What mutants of the code showed no test held. An array of one is its
+    /// item where one value is taken, and a list of fallbacks is given whole
+    /// to one value not found (`LibreOffice` 26.2: 6, 11 and 11). A date in a
+    /// cell counts as the number it is; SUMPRODUCT takes 255 arrays (its
+    /// page), and LET pairs and a calculation (its page)
+    #[test]
+    fn one_value_and_the_number_of_arguments() {
+        let ctx = h::table(&[
+            ("a", h::numbers(&[1.0, 2.0])),
+            ("d", h::texts(&["2024-01-15", "2024-02-01"])),
+        ]);
+        let ones = |count: usize| format!("SUMPRODUCT({})", vec!["1"; count].join(","));
+        for (formula, expected) in [
+            ("SUM(SEQUENCE(1, {3}))", 6.0),
+            ("SUM(XLOOKUP({9}, {1;2}, {10;20}, {5,6}))", 11.0),
+            ("SUM(XLOOKUP(9, {1;2}, {10;20}, {5,6}))", 11.0),
+            ("COUNT(INDEX(t.d, 1), 1)", 2.0),
+            (ones(255).as_str(), 1.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, expected);
+        }
+        for (formula, message) in [
+            (ones(256).as_str(), "SUMPRODUCT takes 1 to 255 arrays"),
+            ("LET(5)", "LET requires pairs of name/value"),
+            ("LET(x, 1, y, 2)", "LET requires pairs of name/value"),
+            ("SUM(SEQUENCE(1, {3,4}))", "single value"),
+        ] {
+            h::fails_in(formula, &ctx, message);
+        }
+        let days = Value::Array(vec![Value::Number(1.0), Value::Number(2.0)].into());
+        let got = super::super::serial::parse_date_value(&days);
+        assert!(got.as_ref().is_err_and(|e| e.refused), "{got:?}");
+    }
+
     /// The blind agent's table
     fn blind() -> EvalContext {
         let mut ctx = EvalContext::new();

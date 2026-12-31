@@ -111,13 +111,10 @@ fn is_date(words: &[&str]) -> bool {
             .or_else(|| number(word).filter(|n| (1..=12).contains(n)))
     };
     // Two digits are a year from 1930 to 2029
-    let year = |word: &str| {
-        let year = match number(word)? {
-            year @ 0..=29 => 2000 + year,
-            year @ 30..=99 => 1900 + year,
-            year => Some(year).filter(|year| (1900..=9999).contains(year))?,
-        };
-        i32::try_from(year).ok()
+    let year = |word: &str| match word.parse::<i32>().ok()? {
+        year @ 0..=29 => Some(2000 + year),
+        year @ 30..=99 => Some(1900 + year),
+        year => Some(year).filter(|year| (1900..=9999).contains(year)),
     };
     let calendar_has = |y: &str, m: &str, d: &str| {
         year(y)

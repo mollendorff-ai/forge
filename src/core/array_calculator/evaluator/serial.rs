@@ -16,7 +16,7 @@ pub fn date_serial(text: &str) -> Option<f64> {
 /// The date written `YYYY-MM-DD` in `text`, its year in four digits or more:
 /// `10-11-12` is no day of the year 10
 fn iso_date(text: &str) -> Option<chrono::NaiveDate> {
-    let year = text.split('-').next()?;
+    let (year, _) = text.split_once('-')?;
     (year.len() >= 4 && year.bytes().all(|b| b.is_ascii_digit()))
         .then(|| chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok())
         .flatten()
