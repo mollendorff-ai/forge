@@ -29,7 +29,7 @@ mod trig;
 mod typed;
 mod values;
 pub(crate) mod wildcard;
-pub use scope::{evaluate_without_row, Aliases, LaidColumns};
+pub use scope::{evaluate_without_row, Aliases, LaidColumns, Names};
 pub(crate) use serial::parse_date_value;
 pub use serial::{
     date_result, date_serial, excel_date_serial, excel_serial, serial_date_text, serial_day,
@@ -70,7 +70,7 @@ pub struct EvalContext {
     /// name; a name bound over them (LET, LAMBDA, a column growing row by row
     /// through PREV) is taken out of them ([`EvalContext::unlay`]), so that it
     /// hides the column as it did.
-    pub columns: Option<std::rc::Rc<LaidColumns>>,
+    pub columns: Option<std::sync::Arc<LaidColumns>>,
     /// Table data (`table_name` -> `column_name` -> values)
     pub tables: NameMap<NameMap<std::sync::Arc<Vec<Value>>>>,
     /// Scenarios (`scenario_name` -> `variable_name` -> value)
@@ -355,33 +355,10 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
         },
 
         Expr::CallResult { callable, args } => {
-            // Evaluate the callable expression
-            let callable_val = evaluate(callable, ctx)?;
-
-            // It must be a Lambda
-            match callable_val {
-                Value::Lambda { params, body } => {
-                    // Create new context with lambda parameters bound to arguments
-                    if args.len() != params.len() {
-                        return Err(EvalError::new(format!(
-                            "Lambda expects {} arguments, got {}",
-                            params.len(),
-                            args.len()
-                        )));
-                    }
-
-                    let mut new_ctx = ctx.clone();
-                    for (param, arg_expr) in params.iter().zip(args.iter()) {
-                        let value = evaluate(arg_expr, ctx)?;
-                        new_ctx.bind_arg(param, value, arg_expr, ctx);
-                    }
-
-                    // Evaluate the body with the new context
-                    // Its result is handed on, its items' errors kept (ADR-093)
-                    error_item::holding(&body, &new_ctx)
-                },
-                _ => Err(EvalError::new("Cannot call non-lambda value")),
-            }
+            typed::forget_call(callable);
+            let (given, text) = call(callable, args, ctx)?;
+            typed::record_call(callable, text);
+            Ok(given)
         },
 
         // An item in error stays in its item through an operator (ADR-093)
@@ -408,6 +385,46 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
             )))
         },
     }
+}
+
+/// Call `callable`, a `LAMBDA`, with `args`: what its body gives, and
+/// whether that is text to N ([`info::typed_text`]), told while the body and
+/// its names are there.
+///
+/// The body reads its parameters and the names of the place the `LAMBDA` is
+/// written in, as in Excel, never those of the place that calls it.
+fn call(callable: &Expr, args: &[Expr], ctx: &EvalContext) -> Result<(Value, bool), EvalError> {
+    let (params, body, mut new_ctx) = match callable {
+        // Written where it is called: its names are those here
+        Expr::FunctionCall { name, args } if name.eq_ignore_ascii_case("LAMBDA") => {
+            let (params, body) = advanced::lambda(args)?;
+            (params, body, ctx.clone())
+        },
+        _ => match evaluate(callable, ctx)? {
+            Value::Lambda {
+                params,
+                body,
+                names,
+            } => (params, *body, ctx.with_names(&names)),
+            _ => return Err(EvalError::new("Cannot call non-lambda value")),
+        },
+    };
+    if args.len() != params.len() {
+        return Err(EvalError::new(format!(
+            "Lambda expects {} arguments, got {}",
+            params.len(),
+            args.len()
+        )));
+    }
+    for (param, arg) in params.iter().zip(args) {
+        // An error is what the parameter holds, met by what reads it, as a
+        // LET name does (ADR-093)
+        let value = error_item::kept(error_item::holding(arg, ctx));
+        new_ctx.bind_arg(param, value, arg, ctx);
+    }
+    // Its result is handed on, its items' errors kept (ADR-093)
+    let given = error_item::holding(&body, &new_ctx)?;
+    Ok((given, info::typed_text(&body, &new_ctx)))
 }
 
 thread_local! {

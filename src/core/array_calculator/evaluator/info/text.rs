@@ -2,7 +2,7 @@
 //! shape or not (ADR-054's addendum of 2026-12-13, decision 2).
 
 use super::super::typed;
-use super::super::{evaluate, EvalContext, Expr, Value};
+use super::super::{EvalContext, Expr};
 use crate::core::array_calculator::parser::Reference;
 
 /// The functions that give text, whatever they are given
@@ -39,42 +39,18 @@ const HAND_ON_THE_FIRST: [&str; 4] = ["INDEX", "SORT", "UNIQUE", "FILTER"];
 /// A date from a function, a name of the model or a column is a date.
 pub(in crate::core::array_calculator::evaluator) fn typed_text(
     arg: &Expr,
-    value: &Value,
     ctx: &EvalContext,
 ) -> bool {
     let text_name = |name: &str| ctx.typed_names.is_text(name);
     text_in(arg, &text_name, true, ctx.item.get())
-        || fallback_not_given(arg, value, &text_name, ctx)
-}
-
-/// Whether `arg` is an `XLOOKUP` whose return array is text but whose
-/// `if_not_found` is not, and `value`, what it gave, is not that fallback's
-/// value: a match from the text array. Excel gives the fallback only when
-/// nothing matches (its XLOOKUP page). A match equal to the fallback is
-/// taken for the fallback.
-fn fallback_not_given(
-    arg: &Expr,
-    value: &Value,
-    text_name: &dyn Fn(&str) -> bool,
-    ctx: &EvalContext,
-) -> bool {
-    let Expr::FunctionCall { name, args } = arg else {
-        return false;
-    };
-    if !name.eq_ignore_ascii_case("XLOOKUP") {
-        return false;
-    }
-    let (array, fallback) = (args.get(2), args.get(3));
-    array.is_some_and(|array| text_in(array, text_name, true, None))
-        && fallback
-            .is_some_and(|fallback| evaluate(fallback, ctx).is_ok_and(|given| given != *value))
 }
 
 /// [`typed_text`], with `text_name` saying which names are bound to text.
 ///
 /// `evaluated` is true when `arg` was just evaluated, so each `IF`, `CHOOSE`,
-/// `IFS`, `SWITCH`, `IFERROR` and `IFNA` in it recorded the argument it gave
-/// ([`typed::record_given`]); false inside a `LAMBDA`'s body read
+/// `IFS`, `SWITCH`, `IFERROR`, `IFNA` and `XLOOKUP` in it recorded the argument it gave
+/// ([`typed::record_given`]), and each call of a `LAMBDA` whether it gave
+/// text ([`typed::record_call`]); false inside a `LAMBDA`'s body read
 /// without evaluating it, where such a call gives text only when every
 /// result it may give is text.
 ///
@@ -98,9 +74,15 @@ fn text_in(
                 given if GIVE_TEXT.contains(&given) => true,
                 first if HAND_ON_THE_FIRST.contains(&first) => text(args.first()),
                 "VLOOKUP" | "HLOOKUP" => text(args.get(1)),
-                // the return array, and what is given when nothing is found;
-                // a fallback that is no text is read by fallback_not_given
-                "XLOOKUP" => text(args.get(2)) && args.get(3).is_none_or(|arg| text(Some(arg))),
+                // an item of the return array, or if_not_found
+                "XLOOKUP" => {
+                    typed::results(&name, args)
+                        .iter()
+                        .all(|arg| text_in(arg, text_name, false, None))
+                        || evaluated
+                            && typed::chosen(args)
+                                .is_some_and(|given| given.iter().all(|arg| text(Some(arg))))
+                },
                 "IF" | "CHOOSE" | "IFS" | "SWITCH" | "IFERROR" | "IFNA" => {
                     let by_item = item.filter(|_| evaluated);
                     if let Some(given) = by_item.and_then(|item| typed::item_given(args, item)) {
@@ -120,13 +102,17 @@ fn text_in(
                 _ => false,
             }
         },
-        Expr::CallResult { callable, args } => called_text(callable, args, text_name),
+        Expr::CallResult { callable, args } => evaluated
+            .then(|| typed::call_gave_text(callable))
+            .flatten()
+            .unwrap_or_else(|| called_text(callable, args, text_name)),
         _ => false,
     }
 }
 
-/// Whether calling `callable` with `args` gives text: a `LAMBDA` written in
-/// place gives its body, each parameter text when its argument is.
+/// Whether calling `callable` with `args` gives text, read without
+/// evaluating the call: a `LAMBDA` written in place gives its body, each
+/// parameter text when its argument is.
 fn called_text(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
     match callable {
         Expr::FunctionCall { name, args: lambda } if name.eq_ignore_ascii_case("LAMBDA") => {
@@ -288,6 +274,31 @@ mod tests {
         );
     }
 
+    /// XLOOKUP gives the item it matched, or `if_not_found` (Excel's
+    /// XLOOKUP page): the text matched is 0 to N though the fallback is the
+    /// date of the same day, and a text fallback is 0 though the array holds
+    /// dates (Excel's N page). Forge gave 45306 for both. The date matched
+    /// beside a text fallback is its day number, 45292 for 2024-01-01 by hand
+    #[test]
+    fn xlookup_hands_on_what_it_gave() {
+        for (formula, expected) in [
+            (
+                "N(XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, DATE(2024,1,15)))",
+                0.0,
+            ),
+            (
+                "N(XLOOKUP(9, SEQUENCE(1, 2), IF({TRUE,TRUE}, DATE(2024,1,1)), \"2024-01-15\"))",
+                0.0,
+            ),
+            (
+                "N(XLOOKUP(1, SEQUENCE(1, 2), IF({TRUE,TRUE}, DATE(2024,1,1)), \"2024-01-15\"))",
+                45292.0,
+            ),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+    }
+
     /// E-IFERROR-HANDS-ON-TYPED-TEXT: IFERROR and IFNA give their value when
     /// it is no error, and their fallback when it is one (Excel's IFERROR
     /// and IFNA pages), so the text they hand on is text: 0 to N and TRUE to
@@ -346,6 +357,69 @@ mod tests {
             45292.0,
         );
         assert!(h::truth("ISTEXT(LET(x, \"2024-01-15\", IF(TRUE, x, 0)))"));
+    }
+
+    /// E-LAMBDA-BODY-READ-UNEVALUATED: a LAMBDA gives its body (Excel's
+    /// LAMBDA page), which IF, CHOOSE, IFERROR and the like hand on (their
+    /// pages), so the text passed to a parameter is 0 to N (Excel's N page).
+    /// Forge gave 45306, the day number. A date given keeps its day number,
+    /// 45292 for 2024-01-01 by hand (45306, 2024-01-15, less 14)
+    #[test]
+    fn a_lambda_body_hands_on_typed_text() {
+        for formula in [
+            "N(LET(a, DATE(2024,1,1), LAMBDA(x, IF(TRUE, x, a))(\"2024-01-15\")))",
+            "N(LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"))",
+            "N(LAMBDA(x, CHOOSE(1, x, 0))(\"2024-01-15\"))",
+            "N(LAMBDA(x, IFERROR(x, 0))(\"2024-01-15\"))",
+            "N(LAMBDA(x, y, IF(x > 1, y, x))(2, \"2024-01-15\"))",
+            // no parameter, a LAMBDA in a LAMBDA, and one that gives another
+            "N(LAMBDA(IF(TRUE, \"2024-01-15\", 0))())",
+            "N(LAMBDA(x, LAMBDA(y, IF(TRUE, y, 0))(x))(\"2024-01-15\"))",
+            "N(LAMBDA(x, LAMBDA(y, IF(y, \"2024-01-15\", 0)))(1)(TRUE))",
+            // a LAMBDA that is not written where it is called
+            "N(CHOOSE(1, LAMBDA(x, x))(\"2024-01-15\"))",
+            "N(LET(f, LAMBDA(x, IF(TRUE, x, 0)), CHOOSE(1, f)(\"2024-01-15\")))",
+            // as a name's value, an argument, and the result IF chose
+            "LET(y, LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"), N(y))",
+            "LAMBDA(y, N(y))(LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"))",
+            "N(IF(TRUE, LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"), 0))",
+            // XLOOKUP's fallback is not evaluated when a value matches
+            "N(XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, LAMBDA(x, x)(\"none\")))",
+        ] {
+            h::is_exactly(formula, 0.0);
+        }
+        for formula in [
+            "N(LAMBDA(x, IF(FALSE, x, DATE(2024,1,1)))(\"2024-01-15\"))",
+            "N(CHOOSE(1, LAMBDA(x, x))(DATE(2024,1,1)))",
+            "N(IFERROR(LAMBDA(x, 1/x)(0), DATE(2024,1,1)))",
+        ] {
+            h::is_exactly(formula, 45292.0);
+        }
+        assert!(h::truth(
+            "ISTEXT(LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"))"
+        ));
+        assert!(!h::truth(
+            "ISNUMBER(LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"))"
+        ));
+    }
+
+    /// A LAMBDA that calls itself is read by the choice of each call, not
+    /// the last: the outer call (n = 1) hands on the text the inner (n = 0)
+    /// was passed, 0 to N, or the date it gives beside it, 45292 by hand
+    #[test]
+    fn a_recursive_lambda_hands_on_typed_text() {
+        for (inner, expected) in [
+            ("IF(TRUE, t, 0)", 0.0),
+            ("IF(FALSE, t, DATE(2024,1,1))", 45292.0),
+        ] {
+            h::is_exactly(
+                &format!(
+                    "N(LET(f, LAMBDA(self, n, t, IF(n > 0, CHOOSE(1, self)(self, n - 1, t), {inner})), \
+                     CHOOSE(1, f)(f, 1, \"2024-01-15\")))"
+                ),
+                expected,
+            );
+        }
     }
 
     /// E-TYPED-TEXT-ITEM-BY-ITEM: IF gives each item of an array of
@@ -688,6 +762,75 @@ mod tests {
     #[test]
     fn blind_cases_of_typed_text_item_by_item() {
         answers_as_blind(BLIND_ITEM_BY_ITEM);
+    }
+
+    /// Blind cases of E-LAMBDA-BODY-READ-UNEVALUATED, written as they were
+    /// by a fresh agent on Sonnet from the item and Excel's LAMBDA, LET, IF,
+    /// IFS, CHOOSE, SWITCH, IFERROR, IFNA, XLOOKUP, N, ISTEXT, ISNUMBER,
+    /// ISNONTEXT, TYPE and DATE pages (2026-12-27): the formula, Excel's
+    /// answer and the agent's source. One more, on which the maintainer ruled,
+    /// is `date_text_looked_up_finds_its_day_number`
+    const BLIND_LAMBDA_BODY: &[(&str, &str, &str)] = &[
+        ("N(LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(\"\"))", "0", "N: text, including empty text, gives 0"),
+        ("ISTEXT(LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(\"\"))", "TRUE", "ISTEXT: empty text is text"),
+        ("N(LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(\"hello\"))", "0", "N: text gives 0"),
+        ("N(LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(0))", "0", "N: number gives itself"),
+        ("N(LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(-7))", "-7", "N: number gives itself"),
+        ("N(LAMBDA(x, IF(TRUE, x, \"2024-01-15\"))(TRUE))", "1", "N: TRUE gives 1"),
+        ("N(LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(1/0))", "#DIV/0!", "N: an error gives that error"),
+        ("N(LAMBDA(x, IFERROR(x, DATE(2024,1,1)))(1/0))", "45292", "IFERROR takes the fallback; serial of 2024-01-01"),
+        ("N(IFERROR(LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(1/0), \"2024-01-15\"))", "0", "IFERROR outside gives the text; N of text is 0"),
+        ("N(LAMBDA(x, IFNA(x, \"2024-01-15\"))(DATE(2024,1,1)))", "45292", "IFNA keeps a non-error date"),
+        ("N(LAMBDA(x, IFNA(x, DATE(2024,1,15)))(NA()))", "45306", "IFNA takes the fallback on #N/A"),
+        ("N(LAMBDA(\"2024-01-15\")())", "0", "LAMBDA with no parameter gives text"),
+        ("N(LET(d, DATE(2024,1,15), LAMBDA(IF(TRUE, d, \"x\"))()))", "45306", "No-parameter LAMBDA hands on an outer date"),
+        ("N(LAMBDA(x, LAMBDA(y, IF(TRUE, y, x))(x))(\"2024-01-15\"))", "0", "Nested LAMBDAs hand on the text"),
+        ("N(LAMBDA(x, LAMBDA(y, IF(y, x, DATE(2024,1,1))))(\"2024-01-15\")(TRUE))", "0", "Returned LAMBDA closes over text x"),
+        ("N(LAMBDA(x, LAMBDA(y, IF(y, x, DATE(2024,1,1))))(\"2024-01-15\")(FALSE))", "45292", "Returned LAMBDA takes the date branch"),
+        ("N(LET(x, DATE(2024,1,1), LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\")))", "0", "Parameter shadows LET date with text"),
+        ("N(LET(x, \"2024-01-15\", LAMBDA(x, IF(TRUE, x, 0))(DATE(2024,1,1))))", "45292", "Parameter shadows LET text with date"),
+        ("N(LAMBDA(x, LAMBDA(x, IF(TRUE, x))(\"2024-01-15\"))(DATE(2024,1,1)))", "0", "Inner parameter shadows outer date"),
+        ("N(LAMBDA(x, LAMBDA(x, IF(TRUE, x))(DATE(2024,1,15)))(\"2024-01-01\"))", "45306", "Inner parameter shadows outer text"),
+        ("N(LET(v, LAMBDA(x, IF(TRUE, x, DATE(2024,1,1)))(\"2024-01-15\"), LAMBDA(y, IF(TRUE, y))(v)))", "0", "LAMBDA result bound to a name, passed on"),
+        ("LET(f, LAMBDA(x, IF(TRUE, x, 0)), N(CHOOSE(1,f)(\"2024-01-15\")) + N(CHOOSE(1,f)(DATE(2024,1,15))))", "45306", "0 for the text call + 45306 for the date call"),
+        ("LET(f, LAMBDA(x, IF(TRUE, x, 0)), TYPE(CHOOSE(1,f)(\"2024-01-15\"))*10 + TYPE(CHOOSE(1,f)(DATE(2024,1,15))))", "21", "TYPE: text 2, number 1; 2*10+1"),
+        ("LET(f, LAMBDA(self, n, v, IF(n=0, v, CHOOSE(1,self)(self, n-1, v))), N(CHOOSE(1,f)(f, 3, \"2024-01-15\")))", "0", "Recursion hands on text unchanged"),
+        ("LET(f, LAMBDA(self, n, v, w, IF(n=0, v, CHOOSE(1,self)(self, n-1, w, v))), N(CHOOSE(1,f)(f, 3, \"2024-01-15\", DATE(2024,1,1))))", "45292", "Three swaps leave the date in v"),
+        ("N(LAMBDA(k, x, IFS(k=1, x, TRUE, DATE(2024,1,1)))(1, \"2024-01-15\"))", "0", "IFS gives the text"),
+        ("N(LAMBDA(k, x, CHOOSE(k, x, DATE(2024,3,15)))(2, \"2024-01-15\"))", "45366", "CHOOSE gives date: 45292+31+29+14"),
+        ("ISNONTEXT(LAMBDA(k, x, SWITCH(k, 1, x, DATE(2024,1,1)))(1, \"2024-01-15\"))", "FALSE", "SWITCH gives the text; ISNONTEXT of text is FALSE"),
+        ("ISNUMBER(LAMBDA(k, x, SWITCH(k, 1, x, DATE(2024,1,1)))(2, \"2024-01-15\"))", "TRUE", "SWITCH default is a date, a number"),
+        ("N(LAMBDA(x, x & \"\")(DATE(2024,1,15)))", "0", "& gives text \"45306\"; N of text is 0"),
+        ("N(LAMBDA(x, TEXT(x, \"yyyy-mm-dd\"))(DATE(2024,1,15)))", "0", "TEXT gives text; N of text is 0"),
+        ("N(LAMBDA(x, IF(TRUE, x) + 0)(\"2024-01-15\"))", "45306", "Arithmetic coerces date text to its serial"),
+        ("N(XLOOKUP(\"a\", {\"a\",\"b\"}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)))", "0", "XLOOKUP matches a text item"),
+        ("N(XLOOKUP(\"z\", {\"a\",\"b\"}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)))", "45292", "XLOOKUP if_not_found is a date"),
+        ("N(XLOOKUP(\"z\", {\"a\",\"b\"}, {45306,1}, \"2024-01-15\"))", "0", "XLOOKUP if_not_found is text"),
+        ("N(XLOOKUP(\"a\", {\"a\",\"b\"}, {\"2024-01-15\",\"x\"}, DATE(2024,1,15)))", "0", "Matched text, same day as the date fallback"),
+        ("N(XLOOKUP(\"a\", {\"a\",\"b\"}, {45306,1}, \"2024-01-15\"))", "45306", "Matched number, same day as the text fallback"),
+        ("N(LAMBDA(k, x, XLOOKUP(k, {\"a\"}, {\"b\"}, x))(\"z\", \"2024-01-15\"))", "0", "XLOOKUP in LAMBDA hands on text fallback"),
+        ("N(LAMBDA(k, x, XLOOKUP(k, {\"a\"}, {\"2024-01-15\"}, x))(\"z\", DATE(2024,1,1)))", "45292", "XLOOKUP in LAMBDA hands on date fallback"),
+    ];
+
+    /// The blind case of E-LAMBDA-BODY-READ-UNEVALUATED where Forge differs
+    /// from Excel on purpose: Excel finds no number for a text, so its
+    /// XLOOKUP gives the fallback, 45306 to N (the agent's figure). Ruled by
+    /// the maintainer on 2026-12-31: date text looked up finds its day
+    /// number, as `=` compares a date (ADR-054, decision 1). So the text
+    /// "hit" is found, 0 to N, and a day later is not: the fallback, 45306
+    #[test]
+    fn date_text_looked_up_finds_its_day_number() {
+        for (looked_up, expected) in [("2024-01-15", 0.0), ("2024-01-16", 45306.0)] {
+            h::is_exactly(
+                &format!("N(XLOOKUP(\"{looked_up}\", {{45306}}, {{\"hit\"}}, DATE(2024,1,15)))"),
+                expected,
+            );
+        }
+    }
+
+    #[test]
+    fn blind_cases_of_a_lambda_body() {
+        answers_as_blind(BLIND_LAMBDA_BODY);
     }
 
     /// Each blind case: a formula, Excel's answer (a number, TRUE or FALSE,

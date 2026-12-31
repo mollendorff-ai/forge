@@ -109,6 +109,7 @@ mod tests {
         let lambda = Value::Lambda {
             params: Vec::new(),
             body: Box::new(crate::core::array_calculator::parser::Expr::Number(1.0)),
+            names: std::sync::Arc::default(),
         };
         assert_eq!(
             column_from(&[lambda]),

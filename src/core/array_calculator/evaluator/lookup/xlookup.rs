@@ -3,6 +3,7 @@
 //! Functions
 
 use super::match_fn::{approximate_match, exact_match, xmatch_index};
+use crate::core::array_calculator::evaluator::typed::record_given;
 use crate::core::array_calculator::evaluator::{
     evaluate, require_args_range, EvalContext, EvalError, Expr, Value,
 };
@@ -79,6 +80,9 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         match_mode,
         search_mode,
     )?;
+    // The argument given, for N to read it by: the return array or the fallback
+    let given = if idx.is_some() { 2 } else { 3 };
+    record_given(args, Some(given));
     idx.map_or_else(
         || if_not_found.map_or_else(|| Err(EvalError::new("#N/A: XLOOKUP: no match found")), Ok),
         |i| Ok(return_values.get(i).cloned().unwrap_or(Value::Null)),

@@ -105,7 +105,7 @@ impl EvalContext {
     pub(super) fn bind_arg(&mut self, name: &str, value: Value, arg: &Expr, outer: &Self) {
         let typed = is_typed(arg, outer);
         let holds = !typed && super::info::holds_formula(arg, outer) == Some(true);
-        let text = super::info::typed_text(arg, &value, outer);
+        let text = super::info::typed_text(arg, outer);
         self.bind(name.to_string(), value, typed);
         self.typed_names.names_text(name, text);
         if !typed {
@@ -146,6 +146,35 @@ thread_local! {
     /// when it was given none
     static GIVEN_ITEMS: std::cell::RefCell<std::collections::HashMap<usize, Items, foldhash::fast::FixedState>> =
         std::cell::RefCell::default();
+}
+
+thread_local! {
+    /// For each call of a `LAMBDA` evaluated on this thread (by the address
+    /// of what it calls), whether what it gave the last time is text that is
+    /// text, a date's shape or not (`info::typed_text`)
+    static GAVE_TEXT: std::cell::RefCell<std::collections::HashMap<usize, bool, foldhash::fast::FixedState>> =
+        std::cell::RefCell::default();
+}
+
+/// Record whether the call of `callable` gave text. The body evaluated is a
+/// copy, gone once the call is, so what its calls chose is read while it is
+/// there.
+pub(super) fn record_call(callable: &Expr, text: bool) {
+    let address = std::ptr::from_ref(callable) as usize;
+    GAVE_TEXT.with(|map| map.borrow_mut().insert(address, text));
+}
+
+/// Forget what the call of `callable` gave, as its evaluation starts.
+pub(super) fn forget_call(callable: &Expr) {
+    let address = std::ptr::from_ref(callable) as usize;
+    GAVE_TEXT.with(|map| map.borrow_mut().remove(&address));
+}
+
+/// Whether the call of `callable` gave text when it was last evaluated:
+/// `None` when it was not, or ended in an error.
+pub(super) fn call_gave_text(callable: &Expr) -> Option<bool> {
+    let address = std::ptr::from_ref(callable) as usize;
+    GAVE_TEXT.with(|map| map.borrow().get(&address).copied())
 }
 
 /// Record that the call with arguments `args` gave an array of `columns`
@@ -206,6 +235,7 @@ pub(super) fn given_by(args: &[Expr]) -> Option<usize> {
 pub fn forget_every_choice() {
     GIVEN_ITEMS.with(|map| map.borrow_mut().clear());
     GIVEN.with(|map| map.borrow_mut().clear());
+    GAVE_TEXT.with(|map| map.borrow_mut().clear());
 }
 
 /// The argument the call with `args` gave when it was last evaluated: none
@@ -216,9 +246,9 @@ pub(super) fn chosen(args: &[Expr]) -> Option<Vec<&Expr>> {
     Some(given.and_then(|at| args.get(at)).into_iter().collect())
 }
 
-/// The arguments of `IF`, `CHOOSE`, `IFS`, `SWITCH`, `IFERROR` or `IFNA`
-/// that may be what it gives: not its condition, index or the values it
-/// matches. `IFERROR` and `IFNA` give their value, or their fallback when
+/// The arguments of `IF`, `CHOOSE`, `IFS`, `SWITCH`, `IFERROR`, `IFNA` or
+/// `XLOOKUP` that may be what it gives, or hold it: not its condition, index
+/// or the values it matches. `IFERROR` and `IFNA` give their value, or their fallback when
 /// the value is an error, which text typed in the formula never is.
 pub(super) fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
     match name {
@@ -227,6 +257,7 @@ pub(super) fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
             _ => args.iter().collect(),
         },
         "IFS" => args.iter().skip(1).step_by(2).collect(),
+        "XLOOKUP" => args.iter().skip(2).take(2).collect(),
         // a result for each match, and the default when there is one
         "SWITCH" => {
             let mut given: Vec<&Expr> = args.iter().skip(2).step_by(2).collect();

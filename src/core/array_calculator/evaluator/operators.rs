@@ -555,6 +555,7 @@ mod tests {
             let lambda = Value::Lambda {
                 params: vec!["x".into()],
                 body: Box::new(Expr::Number(1.0)),
+                names: std::sync::Arc::default(),
             };
             let one = Value::Number(1.0);
             for (l, r) in [(&lambda, &one), (&one, &lambda)] {

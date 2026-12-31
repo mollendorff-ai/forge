@@ -85,7 +85,7 @@ impl EvalContext {
     pub fn unlay(&mut self, name: &str) {
         if let Some(columns) = self.columns.as_mut() {
             if columns.by_name.contains_key(name) {
-                std::rc::Rc::make_mut(columns).by_name.remove(name);
+                std::sync::Arc::make_mut(columns).by_name.remove(name);
             }
         }
     }
@@ -99,6 +99,38 @@ impl EvalContext {
             .chain(self.scalars.keys())
             .chain(self.aliases.iter().flat_map(|a| a.keys()))
             .map(String::as_str)
+    }
+}
+
+/// The names a place of a formula reads: what a `LAMBDA` written there reads
+/// wherever it is called.
+#[derive(Debug, Clone, Default)]
+pub struct Names {
+    scalars: NameMap<Value>,
+    columns: Option<std::sync::Arc<LaidColumns>>,
+    typed: super::typed::TypedNames,
+}
+
+impl EvalContext {
+    /// The names read here, kept.
+    pub(super) fn names_here(&self) -> Names {
+        Names {
+            scalars: self.scalars.clone(),
+            columns: self.columns.clone(),
+            typed: self.typed_names.clone(),
+        }
+    }
+
+    /// This context with the names of another place of the formula in the
+    /// stead of its own.
+    pub(super) fn with_names(&self, names: &Names) -> Self {
+        let names = names.clone();
+        Self {
+            scalars: names.scalars,
+            columns: names.columns,
+            typed_names: names.typed,
+            ..self.clone()
+        }
     }
 }
 
