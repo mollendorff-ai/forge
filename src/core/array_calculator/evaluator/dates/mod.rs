@@ -13,6 +13,19 @@ use chrono::Datelike;
 
 use super::require_args_range;
 
+/// The date an argument gives; an empty cell is day 0, as Excel reads it as 0
+fn date_argument(arg: &Expr, ctx: &EvalContext) -> Result<chrono::NaiveDate, EvalError> {
+    date_of(&evaluate(arg, ctx)?)
+}
+
+/// The date `value` is, as [`date_argument`] reads it
+fn date_of(value: &Value) -> Result<chrono::NaiveDate, EvalError> {
+    match value {
+        Value::Null => parse_date_value(&Value::Number(0.0)),
+        date => parse_date_value(date),
+    }
+}
+
 /// Try to evaluate a date function. Returns None if function not recognized.
 pub fn try_evaluate(
     name: &str,

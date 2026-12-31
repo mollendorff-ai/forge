@@ -1,7 +1,7 @@
 //! Date difference and fraction functions: DATEDIF, DAYS360, YEARFRAC, TIME
 
 use super::{
-    evaluate, parse_date_value, require_args, Datelike, EvalContext, EvalError, Expr, Value,
+    date_argument, date_of, evaluate, require_args, Datelike, EvalContext, EvalError, Expr, Value,
 };
 use crate::core::array_calculator::evaluator::{day_count, number_or};
 use crate::core::precision;
@@ -33,8 +33,8 @@ fn eval_datedif(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
     let end = evaluate(&args[1], ctx)?;
     let unit = evaluate(&args[2], ctx)?.as_text().to_uppercase();
 
-    let start_date = parse_date_value(&start)?;
-    let end_date = parse_date_value(&end)?;
+    let start_date = date_of(&start)?;
+    let end_date = date_of(&end)?;
     if start_date > end_date {
         return Err(EvalError::new(
             "#NUM!: DATEDIF: the start date is after the end date",
@@ -130,8 +130,8 @@ fn eval_datedif(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
 /// Evaluate `YEARFRAC`.
 fn eval_yearfrac(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 3)?;
-    let start = parse_date_value(&evaluate(&args[0], ctx)?)?;
-    let end = parse_date_value(&evaluate(&args[1], ctx)?)?;
+    let start = date_argument(&args[0], ctx)?;
+    let end = date_argument(&args[1], ctx)?;
     let basis = if args.len() > 2 {
         number_or(&args[2], ctx, 0.0)?
     } else {
@@ -145,8 +145,8 @@ fn eval_yearfrac(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
 /// method, TRUE the European one.
 fn eval_days360(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 3)?;
-    let start = parse_date_value(&evaluate(&args[0], ctx)?)?;
-    let end = parse_date_value(&evaluate(&args[1], ctx)?)?;
+    let start = date_argument(&args[0], ctx)?;
+    let end = date_argument(&args[1], ctx)?;
     // Left out, or an empty cell (ADR-059), is FALSE: the US method
     let european = match args
         .get(2)

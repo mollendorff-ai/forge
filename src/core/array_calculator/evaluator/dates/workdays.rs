@@ -3,6 +3,7 @@
 use super::super::{
     evaluate, parse_date_value, require_args_range, EvalContext, EvalError, Expr, Value,
 };
+use super::date_of;
 use chrono::{Datelike, NaiveDate};
 use num_traits::ToPrimitive;
 use std::collections::BTreeSet;
@@ -34,11 +35,10 @@ fn holidays(args: &[Expr], ctx: &EvalContext) -> Result<BTreeSet<NaiveDate>, Eva
 /// pages)
 fn counted_day(name: &str, value: &Value) -> Result<NaiveDate, EvalError> {
     match value {
-        Value::Null => parse_date_value(&Value::Number(0.0)),
         Value::Boolean(_) => Err(EvalError::new(format!(
             "#VALUE!: {name}: a logical value is no date"
         ))),
-        date => parse_date_value(date),
+        date => date_of(date),
     }
 }
 

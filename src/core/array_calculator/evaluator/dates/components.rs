@@ -1,8 +1,8 @@
 //! Time component extraction functions: WEEKDAY, WEEKNUM, ISOWEEKNUM, HOUR, MINUTE, SECOND
 
 use super::{
-    evaluate, parse_date_value, require_args, require_args_range, Datelike, EvalContext, EvalError,
-    Expr, Value,
+    date_argument, date_of, evaluate, require_args, require_args_range, Datelike, EvalContext,
+    EvalError, Expr, Value,
 };
 use crate::core::array_calculator::evaluator::number_or;
 use num_traits::ToPrimitive;
@@ -10,7 +10,7 @@ use num_traits::ToPrimitive;
 /// The week of the year, counted from January 1
 fn week_number(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 1, 2)?;
-    let date = parse_date_value(&evaluate(&args[0], ctx)?)?;
+    let date = date_argument(&args[0], ctx)?;
     let return_type = if args.len() > 1 {
         number_or(&args[1], ctx, 1.0)?
     } else {
@@ -55,7 +55,7 @@ pub fn try_evaluate(
                 1.0
             };
 
-            let date = parse_date_value(&val)?;
+            let date = date_of(&val)?;
             // Monday = 0 in chrono
             let day = date.weekday().num_days_from_sunday();
 
@@ -86,7 +86,7 @@ pub fn try_evaluate(
 
         "ISOWEEKNUM" => {
             require_args(name, args, 1)?;
-            let date = parse_date_value(&evaluate(&args[0], ctx)?)?;
+            let date = date_argument(&args[0], ctx)?;
             Value::Number(f64::from(date.iso_week().week()))
         },
 

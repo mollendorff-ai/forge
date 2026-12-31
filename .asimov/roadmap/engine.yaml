@@ -12,13 +12,6 @@ current: {}
 previous: {}
 
 backlog:
-  - id: E-MONTH-END-OF-DAY-ZERO
-    title: "EOMONTH of day 0 is 31 January 1900, and an empty cell is day 0 to every date function"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-31 by the same review. EOMONTH(0, 0) is 0 in Forge, whose day 0 is 1899-12-31; Excel's is 1900-01-00, in January (YEAR(0) 1900 and MONTH(0) 1 in both), so its month end is 31 and EOMONTH(0, 1) 59: a derivation, not measured in Excel. ADR-054 rules on weekdays before March 1900 and names EDATE(60, 0), and says nothing of EOMONTH. An empty cell given to EOMONTH, EDATE, WEEKDAY, WEEKNUM, ISOWEEKNUM, DAYS, YEARFRAC, DATEDIF or DAYS360 is refused (Expected date string or serial number) where Excel reads 0; WORKDAY and NETWORKDAYS read it as day 0 since 2026-12-31. TRUE as a date is refused by the same functions, and LibreOffice 26.2 and Gnumeric 1.12 read it as 1"
-    how: "EOMONTH reads date_parts, not parse_date_value; then the empty cell, with ADR-054's difference for the weekdays"
-    acceptance: "Tests written first and seen to fail: 31 and 59, and an empty cell as 0 in each"
-    model: "Opus 5.6, medium: a few functions, with an ADR to read first"
   - id: E-EXPORT-LOOKUP-OVER-A-CHOOSE-TABLE
     title: "forge export writes VLOOKUP and HLOOKUP over a table made by CHOOSE as a value"
     kind: "Not a wrong answer: a formula written as its value, with the reason printed"
@@ -710,7 +703,22 @@ backlog:
     how: "Refuse the two axes when they are one input, with refuse_two_values (src/types/overrides.rs) or its rule; the same for x and s.x"
     acceptance: "Tests written first and seen to fail: the grid above, and --vary x --vary2 s.x, are refused by both names"
     model: "Sonnet 5.5, low: one check that exists"
+  - id: E-TRUE-AS-A-DATE
+    title: "TRUE as a date is refused by WEEKDAY, DAYS, YEARFRAC and the others"
+    kind: "A refusal, of an input that may be valid"
+    why: "Split 2026-12-31 from E-MONTH-END-OF-DAY-ZERO. LibreOffice 26.2 and Gnumeric 1.12 read TRUE as day 1; Forge says Expected date string or serial number. Excel's WORKDAY and NETWORKDAYS pages make a logical value no valid date, and Forge gives #VALUE! there; the pages of the others do not say, and EDATE, EOMONTH, YEARFRAC and WEEKNUM came with them from the Analysis ToolPak, so they may answer as those two do"
+    how: "Settle it function by function from Excel or its pages first; date_of (src/core/array_calculator/evaluator/dates/mod.rs) is the one place"
+    acceptance: "Tests written first and seen to fail, each function's answer with its source"
+    model: "Sonnet 5.5, medium: one place, once Excel's answer is known"
 done:
+  - id: E-MONTH-END-OF-DAY-ZERO
+    title: "EOMONTH of day 0 is 31 January 1900, and an empty cell is day 0 to every date function"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 by the same review. EOMONTH(0, 0) is 0 in Forge, whose day 0 is 1899-12-31; Excel's is 1900-01-00, in January (YEAR(0) 1900 and MONTH(0) 1 in both), so its month end is 31 and EOMONTH(0, 1) 59: a derivation, not measured in Excel. ADR-054 rules on weekdays before March 1900 and names EDATE(60, 0), and says nothing of EOMONTH. An empty cell given to EOMONTH, EDATE, WEEKDAY, WEEKNUM, ISOWEEKNUM, DAYS, YEARFRAC, DATEDIF or DAYS360 is refused (Expected date string or serial number) where Excel reads 0; WORKDAY and NETWORKDAYS read it as day 0 since 2026-12-31. TRUE as a date is refused by the same functions, and LibreOffice 26.2 and Gnumeric 1.12 read it as 1"
+    how: "EOMONTH reads date_parts, not parse_date_value; then the empty cell, with ADR-054's difference for the weekdays"
+    acceptance: "Tests written first and seen to fail: 31 and 59, and an empty cell as 0 in each"
+    model: "Opus 5.6, medium: a few functions, with an ADR to read first"
+    built: "2026-12-31: EOMONTH takes day 0 as a day of January 1900, and date_argument (src/core/array_calculator/evaluator/dates/mod.rs) reads an empty cell as day 0 for each date function. Two tests written first and seen to fail, by hand, Gnumeric 1.12 agreeing on the five it answers. TRUE as a date is E-TRUE-AS-A-DATE"
   - id: E-SCENARIO-MISSES-A-SHARED-INCLUDE
     title: "High priority: a scenario or a decision's option that changes an included value leaves the other files that read it at the old one"
     why: "Found 2026-12-31 by the audit lane on the released 10.0.0-rc.53 (validation/sweep/files.py); rc.51 and rc.52 answer the same. A wrong answer given in silence, and a wrong choice recommended. rates.yaml holds fx: {usd: 2}; costs.yaml includes it, cost.flour = 10 * @rates.fx.usd; the model includes both, r.price = 30 * @rates.fx.usd, r.profit = price - @costs.cost.flour. A scenario sets \"@rates.fx.usd\": 3. By hand 90 - 30 = 60. forge calculate --scenario, forge scenarios and expect: under forge validate give 70: the flour is still bought at 2. forge tornado, sensitivity and goal-seek, and forge edit --set then calculate, give 60 for the same change. A decision: option that sets it is wrong the same way: with d.profit = units * (30 * @rates.fx.usd - 4 * @costs.cost.flour) + 13, units MC.Uniform(0.9, 1.1), the options now (as written) and dear (\"@rates.fx.usd\": 3) are worth -7 and -17, and forge simulate prints dear 23.00, best in 100.0% of runs, Best: dear. When the shared rate is an MC. distribution, simulate --scenario stops with Unknown function: MC.Uniform, though it answers when no other file reads the rate. docs/FEATURES.md says the included file is calculated with the new value, so formulas that read it change too"
