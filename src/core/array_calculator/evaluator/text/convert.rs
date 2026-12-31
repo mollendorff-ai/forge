@@ -38,6 +38,44 @@ pub fn eval_value(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         .ok_or_else(|| EvalError::new(format!("#VALUE!: VALUE: '{text}' is not a number")))
 }
 
+/// `DATEVALUE(date_text)` - the serial of a date written `YYYY-MM-DD`, from
+/// 1 January 1900 on; a time after it is ignored. A number is no text.
+pub fn eval_datevalue(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
+    require_args("DATEVALUE", args, 1)?;
+    let value = evaluate(&args[0], ctx)?;
+    if let Value::Text(text) = &value {
+        if let Some(serial) = read_date_text(text) {
+            return Ok(Value::Number(serial));
+        }
+    }
+    Err(EvalError::new(format!(
+        "#VALUE!: DATEVALUE: '{}' is not a date written YYYY-MM-DD, from 1900-01-01 on",
+        value.as_text()
+    )))
+}
+
+/// The serial `DATEVALUE` reads in `text`
+fn read_date_text(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let (date, time) = match text.split_once(' ') {
+        Some((date, time)) => (date, Some(time.trim())),
+        None => (text, None),
+    };
+    if time.is_some_and(|time| read_time(time).is_none()) {
+        return None;
+    }
+    // The year is four digits: the date library takes a sign before it
+    if !date.starts_with(|first: char| first.is_ascii_digit()) {
+        return None;
+    }
+    // The 29 February 1900 that Excel counts and no calendar has
+    if date == "1900-02-29" {
+        return Some(60.0);
+    }
+    // To 9999-12-31, the last day Excel holds
+    super::super::date_serial(date).filter(|serial| (1.0..=2_958_465.0).contains(serial))
+}
+
 /// The number written in `text`, as VALUE reads it
 pub fn read_number(text: &str) -> Option<f64> {
     let t = text.trim();
@@ -361,6 +399,79 @@ mod tests {
         use crate::core::array_calculator::evaluator::tests::each_argument;
         each_argument("TEXT", &[("1", None), ("\"0\"", None)]);
         each_argument("VALUE", &[("\"5\"", None)]);
+    }
+
+    /// F-EXACT-AND-DATEVALUE, from Excel's DATEVALUE page: a date from 1
+    /// January 1900 on as its serial, time of day ignored, anything else
+    /// #VALUE!; 29 February 1900 is the day Excel counts
+    #[test]
+    fn datevalue_gives_the_serial_of_date_text() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        // An error in the text is DATEVALUE's answer
+        h::is_exactly("IFERROR(DATEVALUE(1/0), 7)", 7.0);
+        for (formula, want) in [
+            ("DATEVALUE(\"2024-01-15\")", 45306.0),
+            ("DATEVALUE(\"1900-01-01\")", 1.0),
+            ("DATEVALUE(\"1900-02-29\")", 60.0),
+            ("DATEVALUE(\"1900-03-01\")", 61.0),
+            ("DATEVALUE(\"9999-12-31\")", 2_958_465.0),
+            ("DATEVALUE(\" 2024-01-15 \")", 45306.0),
+            ("DATEVALUE(\"2024-01-15 10:30\")", 45306.0),
+            ("SUM(DATEVALUE({\"2024-01-15\";\"1900-01-01\"}))", 45307.0),
+        ] {
+            h::is_exactly(formula, want);
+        }
+        for refused in [
+            // A sign is no part of a date written YYYY-MM-DD
+            "DATEVALUE(\"+2024-01-15\")",
+            "DATEVALUE(\"+002024-01-15\")",
+            "DATEVALUE(45306)",
+            "DATEVALUE(TRUE)",
+            "DATEVALUE(\"abc\")",
+            "DATEVALUE(\"\")",
+            "DATEVALUE(\"1899-12-31\")",
+            "DATEVALUE(\"2023-02-29\")",
+            "DATEVALUE(\"2024-01-15 noon\")",
+        ] {
+            h::sweep_fails(refused, "#VALUE!");
+        }
+    }
+
+    /// Blind cases for F-EXACT-AND-DATEVALUE (ADR-090), as a fresh agent on
+    /// another model wrote them from Excel's EXACT and DATEVALUE pages
+    #[test]
+    fn blind_cases_of_exact_and_datevalue() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        // The formula, what it gives, and the agent's source
+        for (formula, want) in [
+            ("IF(EXACT(\"\",\"\"),1,0)", 1.0), // 1: two empty strings are identical
+            ("IF(EXACT(\"\",\" \"),1,0)", 0.0), // 2: by the definition
+            ("IF(EXACT(1,\"1\"),1,0)", 1.0),   // 3: EXACT converts to text
+            ("IF(EXACT(TRUE,\"TRUE\"),1,0)", 1.0), // 4: the same conversion
+            ("IF(EXACT(\"Word\",\"word\"),1,0)", 0.0), // 5: the page's example
+            ("IF(EXACT(\"w ord\",\"word\"),1,0)", 0.0), // 6: the page's example
+            ("IF(EXACT(\"\u{e9}\",\"e\u{301}\"),1,0)", 0.0), // 7: compares code units
+            ("IF(EXACT(\"假设\",\"假设\"),1,0)", 1.0), // 8: identical strings
+            ("IF(EXACT(\"ß\",\"SS\"),1,0)", 0.0), // 9: no case folding
+            // 10: item by item, {TRUE;FALSE}
+            ("IF(INDEX(EXACT({\"a\";\"A\"},\"a\"),1),1,0)", 1.0),
+            ("IF(INDEX(EXACT({\"a\";\"A\"},\"a\"),2),1,0)", 0.0),
+            ("ROWS(EXACT({\"a\";\"A\"},\"a\"))", 2.0),
+            ("DATEVALUE(\"1900-01-01\")", 1.0), // 11: the page
+            ("DATEVALUE(\"9999-12-31\")", 2_958_465.0), // 12: the page's last date
+            ("DATEVALUE(\"2008-02-29\")", 39507.0), // 15: 39448 + 59 by hand
+            ("DATEVALUE(\"2011-05-22 13:45\")", 40685.0), // 17: time is ignored
+        ] {
+            h::is_exactly(formula, want);
+        }
+        for refused in [
+            "DATEVALUE(\"10000-01-01\")", // 13: outside the page's range
+            "DATEVALUE(\"1899-12-31\")",  // 14: before the page's range
+            "DATEVALUE(\"2100-02-29\")",  // 16: 2100 is no leap year
+            "DATEVALUE(\"\")",            // 18: no date
+        ] {
+            h::sweep_fails(refused, "#VALUE!");
+        }
     }
 
     /// An array of one value is that value, and an empty cell is 0, to TEXT

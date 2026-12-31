@@ -292,7 +292,7 @@ impl ReverseRefs {
     /// read: it is imported as a value, with a warning, all the same.
     #[must_use]
     pub fn reads(&self, formula: &str) -> Vec<Read> {
-        excel_tokens(&self.expand_columns(&self.expand_names(formula), None))
+        excel_tokens(&self.expand_columns(&self.expand_names(formula), None).0)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|token| match token {
@@ -412,8 +412,9 @@ impl ReverseRefs {
         };
         let mut out = String::from("=");
         let mut after_value = false;
-        let tokens =
-            excel_tokens(&self.expand_columns(&self.expand_names(formula), Some((sheet, row))))?;
+        let (expanded, left) = self.expand_columns(&self.expand_names(formula), Some((sheet, row)));
+        // A reference left as written is why it cannot be read
+        let tokens = excel_tokens(&expanded).map_err(|reason| left.unwrap_or(reason))?;
         let mut skip = 0;
         let mut only_in_count_unique = false;
         // Open parentheses, as in `translate` (ADR-058)

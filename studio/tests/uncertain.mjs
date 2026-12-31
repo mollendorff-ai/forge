@@ -68,6 +68,10 @@ for (const { set, file, key } of models) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.on("pageerror", (e) => fail(`${label}: ${e.message}`));
   await page.goto(`${base}/?example=${set.id}&model=${file}`);
+  // Until the first ranges arrive the note says they are being worked out
+  const waiting = await page.waitForFunction(() => document.body.dataset.state !== "loading" && document.body.dataset.band === "running"
+    && document.querySelector("#model-uncertain").textContent, null, { timeout: 180000 }).then((h) => h.jsonValue());
+  if (!waiting.includes("Working out the ranges")) fail(`${label}: while the ranges are worked out the note says "${waiting}"`);
   await banded(page);
 
   // The plan on every card
@@ -85,6 +89,7 @@ for (const { set, file, key } of models) {
   if (pill !== want) fail(`${label}: the pill says "${pill}", not "${want}"`);
   if (await page.isVisible("#model-error")) fail(`${label}: a problem is shown: ${await page.textContent("#model-error")}`);
   if (!(await page.textContent("#model-uncertain")).includes(want)) fail(`${label}: the note does not say "${want}"`);
+  if ((await page.textContent("#model-uncertain")).includes("Working out the ranges")) fail(`${label}: the note still says the ranges are being worked out`);
 
   // Every number of every band, and each distribution's mean, is simulate's
   const nums = await page.$$eval("#view-model [data-num]", (els) => els.map((e) => [e.dataset.num, e.dataset.value]));

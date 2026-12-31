@@ -102,6 +102,26 @@ for (const id of sets) {
   await page.close();
 }
 
+// In a narrow window the list of scalars fits, each value in view, and a
+// table's formula headings are cut short so that more columns show
+let fitted = 0;
+for (const width of [320, 390]) {
+  const page = await browser.newPage({ viewport: { width, height: 844 } });
+  for (const id of sets) {
+    await page.goto(`${base}/?example=${id}`);
+    await ready(page);
+    await page.click('.tab[data-tab="grid"]');
+    const wide = await page.evaluate(() => ({
+      list: [...document.querySelectorAll("#view-grid .grid-wrap.flat")].filter((w) => w.scrollWidth > w.clientWidth).map((w) => `${w.scrollWidth} px in ${w.clientWidth}`),
+      heads: [...document.querySelectorAll("#view-grid .grid-wrap:not(.flat) thead .g-formula")].filter((f) => f.offsetWidth > 120).length,
+    }));
+    if (wide.list.length) fail(`${id} at ${width} px: the list of scalars scrolls sideways (${wide.list})`);
+    else if (wide.heads) fail(`${id} at ${width} px: ${wide.heads} formula headings are wider than 120 px`);
+    else fitted++;
+  }
+  await page.close();
+}
+
 // A scenario, a tap on a cell, and the card it leads to, on bagel
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -149,4 +169,4 @@ if (failures.length) {
   console.error(`${failures.length} problems:\n` + failures.slice(0, 40).join("\n") + (failures.length > 40 ? `\n… and ${failures.length - 40} more` : ""));
   process.exit(1);
 }
-console.log(`Grid: ${cells} cells in ${headings} columns and ${scalars} scalars of ${sets.length} example sets are what Forge returns, with its formulas; a scenario changes them as Forge does; a tap shows the formula and leads to the card.`);
+console.log(`Grid: ${cells} cells in ${headings} columns and ${scalars} scalars of ${sets.length} example sets are what Forge returns, with its formulas; a scenario changes them as Forge does; a tap shows the formula and leads to the card; at 320 and 390 px the list of scalars fits (${fitted} of ${2 * sets.length}).`);

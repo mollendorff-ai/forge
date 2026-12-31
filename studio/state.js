@@ -15,6 +15,8 @@ export const S = {
   structure: null, scenarios: null, scenarioError: null, report: null, scenario: null, calc: null, games: null,
   error: null, generation: 0, open: new Set(), prev: {}, yamlFile: "", tab: "model",
   analyze: {}, tools: {}, kinds: {}, band: null,
+  // The last delete, while it can be undone (edit.js)
+  undo: null,
   // The answers of a decision tree, real options, a bootstrap or a Bayesian
   // network the file holds (ADR-077); a network's nodes and what was seen
   answers: {}, bnNodes: null, evidence: {}, treeVary: null,

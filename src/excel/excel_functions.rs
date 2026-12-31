@@ -3,7 +3,7 @@
 
 /// Excel's function names, upper case and in byte order, so that a lookup can
 /// bisect. A test keeps the order.
-const EXCEL_FUNCTIONS: [&str; 196] = [
+const EXCEL_FUNCTIONS: [&str; 198] = [
     "ABS",
     "ACCRINT",
     "ACOS",
@@ -36,6 +36,7 @@ const EXCEL_FUNCTIONS: [&str; 196] = [
     "CUMPRINC",
     "DATE",
     "DATEDIF",
+    "DATEVALUE",
     "DAY",
     "DAYS",
     "DAYS360",
@@ -46,6 +47,7 @@ const EXCEL_FUNCTIONS: [&str; 196] = [
     "EDATE",
     "EFFECT",
     "EOMONTH",
+    "EXACT",
     "EXP",
     "FALSE",
     "FILTER",

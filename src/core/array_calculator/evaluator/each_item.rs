@@ -28,7 +28,7 @@ pub(super) fn of_one_value(name: &str) -> bool {
         // Text (text/)
         "LEN" | "LEFT" | "RIGHT" | "MID" | "UPPER" | "LOWER" | "TRIM" | "REPT"
             | "CONCATENATE" | "TEXT" | "VALUE" | "FIND" | "SEARCH" | "REPLACE"
-            | "SUBSTITUTE"
+            | "SUBSTITUTE" | "EXACT" | "DATEVALUE"
             // Numbers (math/)
             | "ABS" | "SQRT" | "POWER" | "POW" | "MOD" | "SIGN" | "ROUND" | "ROUNDUP"
             | "ROUNDDOWN" | "FLOOR" | "CEILING" | "MROUND" | "TRUNC" | "INT" | "EXP"

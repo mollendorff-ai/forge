@@ -1,6 +1,6 @@
 //! Function definitions - THE SINGLE SOURCE OF TRUTH
 //!
-//! This file and `definitions/analysis.rs` hold all 208 function
+//! This file and `definitions/analysis.rs` hold all 210 function
 //! definitions, split by category to keep each file under 1500 lines.
 
 mod analysis;
@@ -358,7 +358,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         scalar: true,
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // TEXT (15 total)
+    // TEXT (16 total)
     // ══════════════════════════════════════════════════════════════════════════
     FunctionDef {
         name: "CONCAT",
@@ -452,6 +452,13 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         scalar: true,
     },
     FunctionDef {
+        name: "EXACT",
+        category: Category::Text,
+        description: "Whether two texts are the same, their case too",
+        syntax: "=EXACT(text1, text2)",
+        scalar: true,
+    },
+    FunctionDef {
         name: "FIND",
         category: Category::Text,
         description: "Find text position",
@@ -480,7 +487,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         scalar: true,
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // DATE (19 total)
+    // DATE (20 total)
     // ══════════════════════════════════════════════════════════════════════════
     FunctionDef {
         name: "TODAY",
@@ -494,6 +501,13 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         category: Category::Date,
         description: "Create date",
         syntax: "=DATE(year, month, day)",
+        scalar: true,
+    },
+    FunctionDef {
+        name: "DATEVALUE",
+        category: Category::Date,
+        description: "Serial of a date written YYYY-MM-DD",
+        syntax: "=DATEVALUE(date_text)",
         scalar: true,
     },
     FunctionDef {

@@ -60,8 +60,9 @@ export const writeFormula = (path, formula) => editModel([{ op: "set_formula", p
 
 // A change Forge writes itself (ADR-075): `edit` answers the new text of each
 // file it changed, kept only when Forge reads the model back as asked;
-// otherwise why not, and the files are as they were
-export async function editModel(changes) {
+// otherwise why not, and the files are as they were. `applied` is called once
+// the files hold the change, before Forge reads them again
+export async function editModel(changes, applied) {
   let answer;
   try {
     answer = await call("edit", { files: S.files, main: S.main, changes });
@@ -71,6 +72,7 @@ export async function editModel(changes) {
   S.files = { ...S.files, ...answer.files };
   for (const file of Object.keys(answer.files)) page.refreshEditor(file);
   page.save();
+  applied?.();
   await page.load();
   return null;
 }
@@ -162,9 +164,34 @@ export function askDelete(button) {
   button.insertAdjacentHTML("afterend", `<span class="del-ask">Delete ${esc(leaf(path))}? <button type="button" class="edit-btn warn" data-delyes="${esc(path)}">Delete</button><button type="button" class="edit-btn" data-delno>Keep</button></span>`);
 }
 export async function deleteElement(path) {
-  const why = await editModel([{ op: "delete", path }]);
+  const before = { ...S.files };
+  const why = await editModel([{ op: "delete", path }], () => {
+    S.undo = { path, before, after: JSON.stringify(S.files) };
+    showUndo();
+  });
   if (why) {
     page.openSheet("Not deleted", refusalHtml(why, path, isCard));
     page.redraw();
   }
+}
+// The last delete can be undone while the files are as it left them: any later
+// change takes the offer away, so an undo never throws one away
+export function showUndo() {
+  if (S.undo && JSON.stringify(S.files) !== S.undo.after) S.undo = null;
+  const bar = $("#undo"), text = S.undo ? `Deleted ${S.undo.path}.` : "";
+  bar.hidden = !S.undo;
+  if (bar.dataset.text === text) return; // left as it is: a tap on Undo is not lost
+  bar.dataset.text = text;
+  bar.innerHTML = S.undo ? `<span>${esc(text)}</span><button type="button" class="btn" data-undo>Undo</button><button type="button" class="undo-close" data-undoclose aria-label="Dismiss">✕</button>` : "";
+}
+export function dismissUndo() { S.undo = null; showUndo(); }
+export async function undoDelete() {
+  showUndo();
+  if (!S.undo) return;
+  S.files = S.undo.before;
+  S.undo = null;
+  showUndo();
+  for (const file of Object.keys(S.files)) page.refreshEditor(file);
+  page.save();
+  await page.load();
 }
