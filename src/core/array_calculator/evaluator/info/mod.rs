@@ -8,7 +8,7 @@ use super::{evaluate, is_na_error, require_args, EvalContext, EvalError, Expr, V
 use crate::core::precision::same;
 pub(super) use formula::holds_formula;
 use formula::{chosen, formula_in, Choice};
-pub(super) use text::typed_text;
+pub(super) use text::{typed_text, typed_texts};
 
 /// Whether `value`, the value of `arg`, is a date: a date's text that was
 /// not typed in the formula. A date is a number in Excel, so ISNUMBER of it

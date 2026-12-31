@@ -1,8 +1,8 @@
 //! Text that is text to N, ISNUMBER, ISTEXT, ISNONTEXT and TYPE, a date's
 //! shape or not (ADR-054's addendum of 2026-12-13, decision 2).
 
-use super::super::typed;
-use super::super::{EvalContext, Expr};
+use super::super::typed::{self, Item, Texts};
+use super::super::{EvalContext, Expr, Value};
 use crate::core::array_calculator::parser::Reference;
 
 /// The functions that give text, whatever they are given
@@ -41,9 +41,40 @@ pub(in crate::core::array_calculator::evaluator) fn typed_text(
     arg: &Expr,
     ctx: &EvalContext,
 ) -> bool {
-    let text_name = |name: &str| ctx.typed_names.is_text(name);
-    text_in(arg, &text_name, true, ctx.item.get())
+    text_at(arg, ctx, ctx.item.get())
 }
+
+/// Which items of `value`, that `arg` just evaluated in `ctx` gave, are text
+/// ([`typed_text`]): what a name is bound to, or a `LAMBDA`'s call gives, is
+/// read after `arg`'s own calls have been. One answer for them all until a
+/// call gave each item its own argument.
+pub(in crate::core::array_calculator::evaluator) fn typed_texts(
+    arg: &Expr,
+    value: &Value,
+    ctx: &EvalContext,
+) -> Texts {
+    match value {
+        Value::Array(grid) if typed::worked_by_item() => {
+            let columns = grid.columns();
+            let text = |at| text_at(arg, ctx, Some((at / columns, at % columns)));
+            Texts::new(columns, (0..grid.len()).map(text).collect())
+        },
+        _ => Texts::whole(text_at(arg, ctx, None)),
+    }
+}
+
+/// [`typed_text`], read at `item` of the array `arg` gave
+fn text_at(arg: &Expr, ctx: &EvalContext, item: Option<Item>) -> bool {
+    let text_name = |name: &str, item: Option<Item>| ctx.typed_names.is_text(name, item);
+    text_in(arg, &text_name, true, item)
+}
+
+/// Whether a name is bound to text, read at an item of its array
+type TextName<'a> = &'a dyn Fn(&str, Option<Item>) -> bool;
+
+/// The names a `LET` or a `LAMBDA` bound, and whether each is text: read as a
+/// whole, and at the item being read
+type Bound<'a> = Vec<(&'a str, [bool; 2])>;
 
 /// [`typed_text`], with `text_name` saying which names are bound to text.
 ///
@@ -56,18 +87,13 @@ pub(in crate::core::array_calculator::evaluator) fn typed_text(
 ///
 /// `item` is the row and column of the item being read of an array: an `IF`,
 /// `IFERROR` or `IFNA` worked item by item gave each its own argument.
-fn text_in(
-    arg: &Expr,
-    text_name: &dyn Fn(&str) -> bool,
-    evaluated: bool,
-    item: Option<(usize, usize)>,
-) -> bool {
+fn text_in(arg: &Expr, text_name: TextName, evaluated: bool, item: Option<Item>) -> bool {
     // An array handed on by INDEX, SORT and the like may reorder its items
     let text = |arg: Option<&Expr>| arg.is_some_and(|arg| text_in(arg, text_name, evaluated, None));
     match arg {
         Expr::Text(_) | Expr::Array { .. } => true,
         Expr::BinaryOp { op, .. } => op == "&",
-        Expr::Reference(Reference::Scalar(name)) => text_name(name),
+        Expr::Reference(Reference::Scalar(name)) => text_name(name, item),
         Expr::FunctionCall { name, args } => {
             let name = name.to_uppercase();
             match name.as_str() {
@@ -103,7 +129,7 @@ fn text_in(
             }
         },
         Expr::CallResult { callable, args } => evaluated
-            .then(|| typed::call_gave_text(callable))
+            .then(|| typed::call_gave_text(callable, item))
             .flatten()
             .unwrap_or_else(|| called_text(callable, args, text_name)),
         _ => false,
@@ -113,22 +139,24 @@ fn text_in(
 /// Whether calling `callable` with `args` gives text, read without
 /// evaluating the call: a `LAMBDA` written in place gives its body, each
 /// parameter text when its argument is.
-fn called_text(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+fn called_text(callable: &Expr, args: &[Expr], outer: TextName) -> bool {
     match callable {
         Expr::FunctionCall { name, args: lambda } if name.eq_ignore_ascii_case("LAMBDA") => {
             lambda.split_last().is_some_and(|(body, params)| {
-                let bound: Vec<(&str, bool)> = params
+                let bound: Bound = params
                     .iter()
                     .zip(args)
                     .filter_map(|(param, arg)| match param {
                         Expr::Reference(Reference::Scalar(name)) => {
-                            Some((name.as_str(), text_in(arg, outer, false, None)))
+                            Some((name.as_str(), [text_in(arg, outer, false, None); 2]))
                         },
                         // refused when the LAMBDA is evaluated
                         _ => None,
                     })
                     .collect();
-                text_in(body, &|name| bound_text(&bound, outer, name), false, None)
+                let text_name =
+                    |name: &str, item: Option<Item>| bound_text(&bound, outer, name, item);
+                text_in(body, &text_name, false, None)
             })
         },
         // the result of what is no LAMBDA written in place
@@ -141,48 +169,46 @@ fn called_text(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> 
 /// read with the names bound before it. A `LET` that was evaluated
 /// (`evaluated`) evaluated each value and its calculation, so the choices
 /// their calls recorded are read.
-fn let_text(
-    args: &[Expr],
-    outer: &dyn Fn(&str) -> bool,
-    evaluated: bool,
-    item: Option<(usize, usize)>,
-) -> bool {
+fn let_text(args: &[Expr], outer: TextName, evaluated: bool, item: Option<Item>) -> bool {
     args.split_last().is_some_and(|(calculation, pairs)| {
-        let mut bound: Vec<(&str, bool)> = Vec::new();
+        let mut bound: Bound = Vec::new();
         for [bound_name, value] in pairs.as_chunks::<2>().0 {
-            let text = text_in(
-                value,
-                &|name| bound_text(&bound, outer, name),
-                evaluated,
-                None,
-            );
+            let read = |item| {
+                let text_name =
+                    |name: &str, item: Option<Item>| bound_text(&bound, outer, name, item);
+                text_in(value, &text_name, evaluated, item)
+            };
+            let whole = read(None);
+            let at_item = item.map_or(whole, |item| read(Some(item)));
             // A name that is no identifier is refused when LET is evaluated
             if let Expr::Reference(Reference::Scalar(name)) = bound_name {
-                bound.push((name, text));
+                bound.push((name, [whole, at_item]));
             }
         }
-        text_in(
-            calculation,
-            &|name| bound_text(&bound, outer, name),
-            evaluated,
-            item,
-        )
+        let text_name = |name: &str, item: Option<Item>| bound_text(&bound, outer, name, item);
+        text_in(calculation, &text_name, evaluated, item)
     })
 }
 
-/// Whether `name` is bound to text: as the last of `bound` that binds it,
-/// or as `outer` says when none does.
-fn bound_text(bound: &[(&str, bool)], outer: &dyn Fn(&str) -> bool, name: &str) -> bool {
+/// Whether `name` is bound to text, read at `item`: as the last of `bound`
+/// that binds it, or as `outer` says when none does.
+fn bound_text(bound: &Bound, outer: TextName, name: &str, item: Option<Item>) -> bool {
     bound
         .iter()
         .rev()
         .find(|(bound_name, _)| *bound_name == name)
-        .map_or_else(|| outer(name), |&(_, text)| text)
+        .map_or_else(
+            || outer(name, item),
+            |&(_, [whole, at_item])| if item.is_some() { at_item } else { whole },
+        )
 }
 
 #[cfg(test)]
 mod tests {
+    use super::{typed, typed_texts, EvalContext, Texts};
+    use crate::core::array_calculator::evaluator::error_item::holding;
     use crate::core::array_calculator::evaluator::tests as h;
+    use crate::core::array_calculator::{parser::parse, tokenizer::tokenize};
 
     /// E-N-OF-TEXT-SHAPED-AS-A-DATE: text is 0 to N whatever its shape
     /// (Excel's N page), and the maintainer decided on 2026-12-16 to follow
@@ -271,6 +297,65 @@ mod tests {
         h::is_exactly(
             "LET(x, XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, DATE(2024,1,1)), N(x))",
             0.0,
+        );
+    }
+
+    /// E-TYPED-TEXT-ITEMS-THROUGH-A-NAME: a name LET or LAMBDA bound to an
+    /// array, and the array a LAMBDA's call gives, are text item by item, as
+    /// IF and IFERROR gave each (Excel's IF, IFERROR, LET, LAMBDA and N
+    /// pages): the text is 0 to N and the date 45292, 2024-01-01 by hand
+    /// (45306 less 14). Forge gave 90598 for the first, and 45307 for 1/1
+    /// beside a text
+    #[test]
+    fn typed_text_is_read_item_by_item_through_a_name() {
+        const MIXED: &str = "IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1))";
+        for (formula, expected) in [
+            (format!("SUM(N(LET(x, {MIXED}, x)))"), 45292.0),
+            (format!("LET(x, {MIXED}, SUM(N(x)))"), 45292.0),
+            (format!("LET(x, {MIXED}, y, x, SUM(N(IF(TRUE, y, 0))))"), 45292.0),
+            (format!("SUM(N(LET(x, {MIXED}, IFERROR(x, 0))))"), 45292.0),
+            (format!("LAMBDA(x, SUM(N(x)))({MIXED})"), 45292.0),
+            (format!("SUM(N(LAMBDA(x, x)({MIXED})))"), 45292.0),
+            (format!("LET(x, LAMBDA({MIXED})(), INDEX(N(x), 1))"), 0.0),
+            (format!("LET(x, LAMBDA({MIXED})(), INDEX(N(x), 2))"), 45292.0),
+            (format!("LET(x, {MIXED}, SUM(--ISTEXT(x)) * 10 + SUM(--ISNUMBER(x)))"), 11.0),
+            // repeated along two rows
+            (format!("LET(x, {MIXED}, SUM(N(IFERROR(x, {{0;0}}))))"), 90584.0),
+            (
+                "SUM(N(LAMBDA(x, IF({TRUE,FALSE}, x, DATE(2024,1,1)))(\"2024-01-15\")))".to_string(),
+                45292.0,
+            ),
+            (
+                "SUM(N(LAMBDA(x, IFERROR(x, \"2024-01-15\"))(IF({TRUE,FALSE}, DATE(2024,1,1), 1/0))))"
+                    .to_string(),
+                45292.0,
+            ),
+            (
+                "SUM(N(LAMBDA(x, IFERROR(1/x, \"2024-01-15\"))({1,0})))".to_string(),
+                1.0,
+            ),
+        ] {
+            h::is_exactly(&formula, expected);
+        }
+    }
+
+    /// An array is read item by item only once a call gave each item its own
+    /// argument: until then one answer holds for them all
+    #[test]
+    fn an_array_has_one_answer_until_a_call_works_by_item() {
+        let ctx = EvalContext::new();
+        let texts = |formula: &str| {
+            typed::forget_every_choice();
+            let tokens = tokenize(formula).unwrap();
+            let expr = parse(tokens).unwrap();
+            let value = holding(&expr, &ctx).unwrap();
+            typed_texts(&expr, &value, &ctx)
+        };
+        assert_eq!(texts("{\"a\";\"b\"}"), Texts::whole(true));
+        assert_eq!(texts("SEQUENCE(3)"), Texts::whole(false));
+        assert_eq!(
+            texts("IF({TRUE,FALSE,TRUE}, \"a\", 1)"),
+            Texts::new(3, vec![true, false, true])
         );
     }
 
@@ -383,7 +468,7 @@ mod tests {
             "LET(y, LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"), N(y))",
             "LAMBDA(y, N(y))(LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"))",
             "N(IF(TRUE, LAMBDA(x, IF(TRUE, x, 0))(\"2024-01-15\"), 0))",
-            // XLOOKUP's fallback is not evaluated when a value matches
+            // a match, beside a fallback that is a LAMBDA's call
             "N(XLOOKUP(1, {1,2}, {\"2024-01-15\",\"x\"}, LAMBDA(x, x)(\"none\")))",
         ] {
             h::is_exactly(formula, 0.0);
@@ -865,7 +950,7 @@ mod tests {
         let read = |formula: &str| {
             let tokens = tokenize(formula).unwrap_or_default();
             let expr = parse(tokens).unwrap_or(super::Expr::Number(0.0));
-            text_in(&expr, &|_| false, false, None)
+            text_in(&expr, &|_, _| false, false, None)
         };
         assert!(!read("LET()"));
         assert!(!read("INDEX()"));

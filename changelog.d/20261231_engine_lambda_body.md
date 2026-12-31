@@ -19,3 +19,11 @@
   `=LAMBDA(x, IFERROR(x, 7))(1/0)` is 7, and a body that never reads the
   parameter is not in error.** Forge refused the call.
   <!-- test: a_lambda_parameter_holds_an_error -->
+- **N, ISNUMBER, ISTEXT and ISNONTEXT read date-shaped text item by item
+  through a LET name and a LAMBDA too:
+  `=SUM(N(LET(x, IF({TRUE,FALSE}, "2024-01-15", DATE(2024,1,1)), x)))` is
+  45292.** Forge read the name as text or not as a whole, and gave 90598.
+  <!-- test: typed_text_is_read_item_by_item_through_a_name -->
+- **`forge calculate` and `forge validate` warn of a name that names nothing
+  in a LET value or a LAMBDA's argument, which may be hidden in the answer.**
+  <!-- test: a_name_bound_to_a_name_that_names_nothing_is_found -->

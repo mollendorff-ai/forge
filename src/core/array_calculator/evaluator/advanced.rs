@@ -1,6 +1,6 @@
 //! Advanced functions: LAMBDA, LET, SWITCH
 
-use super::{evaluate, values_equal, EvalContext, EvalError, Expr, Reference, Value};
+use super::{error_item, evaluate, values_equal, EvalContext, EvalError, Expr, Reference, Value};
 use num_traits::ToPrimitive;
 
 /// Try to evaluate an advanced function. Returns None if function not recognized.
@@ -15,7 +15,7 @@ pub fn try_evaluate(
             let (params, body) = lambda(args)?;
             Value::Lambda {
                 params,
-                body: Box::new(body),
+                body,
                 names: std::sync::Arc::new(ctx.names_here()),
             }
         },
@@ -51,9 +51,9 @@ pub fn try_evaluate(
                 // ISFORMULA, read before the name is bound
                 let holds =
                     !typed && super::info::holds_formula(value_expr, &new_ctx) == Some(true);
-                let text = super::info::typed_text(value_expr, &new_ctx);
+                let texts = super::info::typed_texts(value_expr, &value, &new_ctx);
                 new_ctx.bind(name.clone(), value, typed);
-                new_ctx.typed_names.names_text(&name, text);
+                new_ctx.typed_names.names_text(&name, texts);
                 if !typed {
                     new_ctx.typed_names.names_formula(&name, holds);
                 }
@@ -100,7 +100,7 @@ pub fn try_evaluate(
 /// The parameters and the body of `LAMBDA(param1, param2, ..., body)`, the
 /// body a copy, so each call evaluates nodes of its own
 /// ([`super::typed::record_given`]).
-pub(super) fn lambda(args: &[Expr]) -> Result<(Vec<String>, Expr), EvalError> {
+pub(super) fn lambda(args: &[Expr]) -> Result<(Vec<String>, Box<Expr>), EvalError> {
     let Some((body, names)) = args.split_last() else {
         return Err(EvalError::new("LAMBDA requires at least a body"));
     };
@@ -114,7 +114,7 @@ pub(super) fn lambda(args: &[Expr]) -> Result<(Vec<String>, Expr), EvalError> {
             ))),
         })
         .collect::<Result<_, _>>()?;
-    Ok((params, body.clone()))
+    Ok((params, Box::new(body.clone())))
 }
 
 /// `PREV(value, first, [back])`: `value` as it is `back` rows up (1 if not
@@ -155,6 +155,47 @@ fn prev(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     let value = evaluate(&args[0], ctx);
     ctx.lag.set(lag);
     value
+}
+
+/// The body of `callable`, a `LAMBDA`, and the names it reads when it is
+/// called with `args`: its parameters and the names of the place the `LAMBDA`
+/// is written in, as in Excel, never those of the place that calls it.
+///
+/// Both are boxed: a `LAMBDA` that calls itself holds them at each level.
+pub(super) fn called(
+    callable: &Expr,
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<(Box<Expr>, Box<EvalContext>), EvalError> {
+    let (params, body, mut new_ctx) = match callable {
+        // Written where it is called: its names are those here
+        Expr::FunctionCall { name, args } if name.eq_ignore_ascii_case("LAMBDA") => {
+            let (params, body) = lambda(args)?;
+            (params, body, Box::new(ctx.clone()))
+        },
+        _ => match evaluate(callable, ctx)? {
+            Value::Lambda {
+                params,
+                body,
+                names,
+            } => (params, body, Box::new(ctx.with_names(&names))),
+            _ => return Err(EvalError::new("Cannot call non-lambda value")),
+        },
+    };
+    if args.len() != params.len() {
+        return Err(EvalError::new(format!(
+            "Lambda expects {} arguments, got {}",
+            params.len(),
+            args.len()
+        )));
+    }
+    for (param, arg) in params.iter().zip(args) {
+        // An error is what the parameter holds, met by what reads it, as a
+        // LET name does (ADR-093)
+        let value = error_item::kept(error_item::holding(arg, ctx));
+        new_ctx.bind_arg(param, value, arg, ctx);
+    }
+    Ok((body, new_ctx))
 }
 
 #[cfg(test)]

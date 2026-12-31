@@ -108,7 +108,8 @@ fn guarded(formula: &str) -> Vec<Read> {
 
 /// Each name under a function that takes an error in `expr`, `by` that
 /// function when there is one above it, `bound` the names `LET` and `LAMBDA`
-/// bind there
+/// bind there. A name `LET` or `LAMBDA` binds holds an error, so what it is
+/// bound to is read under them
 fn walk<'e>(expr: &'e Expr, by: Option<&'e str>, bound: &mut Vec<&'e str>, found: &mut Vec<Read>) {
     match expr {
         Expr::Reference(reference) => {
@@ -130,7 +131,7 @@ fn walk<'e>(expr: &'e Expr, by: Option<&'e str>, bound: &mut Vec<&'e str>, found
         Expr::CallResult { callable, args } => {
             walk(callable, by, bound, found);
             for arg in args {
-                walk(arg, by, bound, found);
+                walk(arg, by.or(Some("LAMBDA")), bound, found);
             }
         },
         Expr::ArrayIndex {
@@ -173,7 +174,7 @@ fn call<'e>(
             for pair in args.chunks(2) {
                 match pair {
                     [Expr::Reference(Reference::Scalar(local)), value] => {
-                        walk(value, by, bound, found);
+                        walk(value, by.or(Some(name)), bound, found);
                         bound.push(local);
                     },
                     // the calculation, or a name that is none (refused when
@@ -260,6 +261,23 @@ mod tests {
         assert_eq!(names("=IFERROR(1, b) + ISEVEN(c) + d"), []);
         assert_eq!(names("=1 + "), []);
         assert_eq!(names("=TRUE"), []);
+    }
+
+    /// A name LET or LAMBDA binds to a name that names nothing holds the
+    /// error, so the calculation goes on when nothing reads it, or IFERROR
+    /// does (the review of E-LAMBDA-BODY-READ-UNEVALUATED)
+    #[test]
+    fn a_name_bound_to_a_name_that_names_nothing_is_found() {
+        assert_eq!(names("=LAMBDA(x, 5)(typo)"), [pair("typo", "LAMBDA")]);
+        assert_eq!(
+            names("=LAMBDA(x, IFERROR(x + 1, 0))(g.typo)"),
+            [pair("g.typo", "LAMBDA")]
+        );
+        assert_eq!(
+            names("=let(x, typo, y, x + z, IFERROR(y, 0) + w)"),
+            [pair("typo", "let"), pair("z", "let")]
+        );
+        assert_eq!(names("=LAMBDA(x, x + w)(1)"), []);
     }
 
     #[test]

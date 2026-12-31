@@ -356,8 +356,12 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
 
         Expr::CallResult { callable, args } => {
             typed::forget_call(callable);
-            let (given, text) = call(callable, args, ctx)?;
-            typed::record_call(callable, text);
+            let (body, new_ctx) = advanced::called(callable, args, ctx)?;
+            // Its result is handed on, its items' errors kept (ADR-093)
+            let given = error_item::holding(&body, &new_ctx)?;
+            // Which of it is text, for N to read it by, told while the body
+            // and its names are there
+            typed::record_call(callable, info::typed_texts(&body, &given, &new_ctx));
             Ok(given)
         },
 
@@ -385,46 +389,6 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
             )))
         },
     }
-}
-
-/// Call `callable`, a `LAMBDA`, with `args`: what its body gives, and
-/// whether that is text to N ([`info::typed_text`]), told while the body and
-/// its names are there.
-///
-/// The body reads its parameters and the names of the place the `LAMBDA` is
-/// written in, as in Excel, never those of the place that calls it.
-fn call(callable: &Expr, args: &[Expr], ctx: &EvalContext) -> Result<(Value, bool), EvalError> {
-    let (params, body, mut new_ctx) = match callable {
-        // Written where it is called: its names are those here
-        Expr::FunctionCall { name, args } if name.eq_ignore_ascii_case("LAMBDA") => {
-            let (params, body) = advanced::lambda(args)?;
-            (params, body, ctx.clone())
-        },
-        _ => match evaluate(callable, ctx)? {
-            Value::Lambda {
-                params,
-                body,
-                names,
-            } => (params, *body, ctx.with_names(&names)),
-            _ => return Err(EvalError::new("Cannot call non-lambda value")),
-        },
-    };
-    if args.len() != params.len() {
-        return Err(EvalError::new(format!(
-            "Lambda expects {} arguments, got {}",
-            params.len(),
-            args.len()
-        )));
-    }
-    for (param, arg) in params.iter().zip(args) {
-        // An error is what the parameter holds, met by what reads it, as a
-        // LET name does (ADR-093)
-        let value = error_item::kept(error_item::holding(arg, ctx));
-        new_ctx.bind_arg(param, value, arg, ctx);
-    }
-    // Its result is handed on, its items' errors kept (ADR-093)
-    let given = error_item::holding(&body, &new_ctx)?;
-    Ok((given, info::typed_text(&body, &new_ctx)))
 }
 
 thread_local! {

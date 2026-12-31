@@ -565,13 +565,6 @@ backlog:
     how: "Each keeps every figure byte for byte (ADR-097), so no outside figure moves: (1) the cells that no uncertain input or varied input reaches are calculated once and shared by every draw or point; (2) a variable is read by its slot, not by its name in a hash map, with fewer copies of values (the lookups and much of the allocation), the ground of E-MONTE-CARLO-SPEED's vector step; (3) a changed input recalculates only the cells it reaches, for sensitivity, tornado, goal-seek, break-even and elasticity; (4) the points of a sensitivity grid, a tornado, elasticity and scenarios on several threads, as src/monte_carlo/parallel.rs shares the draws (goal-seek's search stays one step after another). Measure each with callgrind before and after"
     acceptance: "Each part's speed-up measured on bagel_simulate.yaml, the 1,000-row model and a 10,000-row sensitivity grid; every output byte for byte against main's release binary, as step 5 of E-MONTE-CARLO-SPEED compared"
     model: "Opus 5.5, high: the engine's core, every figure kept"
-  - id: E-TYPED-TEXT-ITEMS-THROUGH-A-NAME
-    title: "N reads date text item by item through a LET name too"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-24 by the code review of E-TYPED-TEXT-ITEM-BY-ITEM, the same on main: SUM(N(LET(x, IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), x))) is 90598 where Excel gives 45292 (Excel's IF, LET and N pages): a name is text or not as a whole"
-    how: "Carry a name's typed items with its binding"
-    acceptance: "A test written first and seen to fail: the case above 45292 (2024-01-01's day number by hand)"
-    model: "Sonnet 5.5, medium: a name's items"
   - id: E-CALCULATE-FLOW-STYLE-GROUP
     title: "forge calculate refuses to write results into a group written in YAML flow style"
     kind: "A refusal of a valid input"
@@ -643,14 +636,36 @@ backlog:
     how: "Pair the index, the expression or the conditions with the results item by item, as IF does, and add the three to ADR-094. A CHOOSE of two whole columns ({1,2} over columns) makes a table of two columns, which Forge does not have (ADR-064): refused, saying so"
     acceptance: "Tests written first and seen to fail: the three sums 11; CHOOSE({1,2}, r.a, r.b) refused with a message that names the two-dimensional result"
     model: "Sonnet 5.5, medium: IF's pairing reused"
+  - id: E-LAMBDA-RECURSION-ABORTS
+    title: "High priority: a LAMBDA that calls itself some 400 times ends Forge with a stack overflow"
+    kind: "A crash"
+    why: "Found 2026-12-31 by the code review of E-LAMBDA-BODY-READ-UNEVALUATED, the same on main at 5a7f73c: LET(f, LAMBDA(self, n, IF(n < 1, 0, n + CHOOSE(1, self)(self, n - 1))), CHOOSE(1, f)(f, 480)) aborts the process, 'fatal runtime error: stack overflow' (a debug build; 400 answers). Excel's LAMBDA page gives #NUM! for a recursion too deep. An abort ends the MCP server and the REST server for every other request"
+    how: "Count the depth of LAMBDA calls in the context, and refuse one past a limit that the smallest stack Forge runs on holds, a server's thread and WebAssembly included, with a #NUM! that names the recursion"
+    acceptance: "A test written first: a recursion that never ends is an error naming the recursion, in-process, and one of 100 calls answers 5050 for the sum above (100 x 101 / 2 by hand)"
+    model: "Opus 5.6, medium: a limit that holds on every surface"
+  - id: E-TYPED-TEXT-ITEMS-THROUGH-INDEX
+    title: "N reads date text by its item when INDEX or SORT hands it on from an array IF worked"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-31 beside E-TYPED-TEXT-ITEMS-THROUGH-A-NAME: N(INDEX(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), 1)) is 45306, where Excel gives 0 (the first item is the text; Excel's INDEX, IF and N pages), as N(INDEX({\"2024-01-15\",45292}, 1)) already is; and SUM(N(SORT(IF({TRUE;FALSE}, \"2024-01-15\", DATE(2024,1,1))))) is 90598 for 45292 (the text sorts last and is 0). text_in (info/text.rs) reads the array those functions take as a whole"
+    how: "Record which item INDEX gave, and the order SORT, FILTER, UNIQUE, TAKE and DROP gave, or carry each item's text with the array"
+    acceptance: "Tests written first and seen to fail: the two cases above"
+    model: "Opus 5.6, medium: each function that moves items"
   - id: E-LET-AND-LAMBDA-TYPED-UNEVALUATED
     title: "SUM counts a TRUE that a LET or a LAMBDA hands on through IF, as it counts the one IF hands on"
     kind: "A wrong answer given in silence"
-    why: "Found 2026-12-27 beside E-LAMBDA-BODY-READ-UNEVALUATED, run on main at 5a7f73c with s.flag 1: SUM(LET(x, TRUE, IF(TRUE, x, s.flag))) is 0 and SUM(LAMBDA(x, IF(TRUE, x, s.flag))(TRUE)) is 0, where SUM(IF(TRUE, TRUE, s.flag)) is 1. Excel's SUM page counts a logical value typed into the list, and leaves it out only in a reference or an array; LET and LAMBDA give their calculation, here the TRUE typed. let_typed and called_typed (src/core/array_calculator/evaluator/typed.rs) read the calculation without its calls' recorded choices, as let_text and called_text did"
+    why: "Found 2026-12-27 beside E-LAMBDA-BODY-READ-UNEVALUATED, run on main at 5a7f73c with s.flag 1: SUM(LET(x, TRUE, IF(TRUE, x, s.flag))) is 0 and SUM(LAMBDA(x, IF(TRUE, x, s.flag))(TRUE)) is 0, where SUM(IF(TRUE, TRUE, s.flag)) is 1. Excel's SUM page counts a logical value typed into the list, and leaves it out only in a reference or an array; LET and LAMBDA give their calculation, here the TRUE typed. let_typed and called_typed (src/core/array_calculator/evaluator/typed.rs) read the calculation without its calls' recorded choices, as let_text and called_text did. Found 2026-12-31 by a code review: called_typed takes the call of a LAMBDA that a LAMBDA gave as typed, so with s.flag TRUE, SUM(LAMBDA(x, LAMBDA(y, x))(s.flag)(1), 1) is 2 where Excel gives 1 (the reference's logical is left out)"
     how: "Read a LET's calculation with the choices its calls recorded, and record with a LAMBDA's call whether what it gave is typed (typed.rs, record_call, as it records whether it is text)"
     acceptance: "Tests written first and seen to fail: the two cases above 1 (Excel's SUM, LET, LAMBDA and IF pages), and with IF(FALSE, ...) 0 where s.flag is TRUE (a reference's logical is left out)"
     model: "Sonnet 5.5, medium: the same reading as two finished items"
 done:
+  - id: E-TYPED-TEXT-ITEMS-THROUGH-A-NAME
+    title: "N reads date text item by item through a LET name too"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-24 by the code review of E-TYPED-TEXT-ITEM-BY-ITEM, the same on main: SUM(N(LET(x, IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), x))) is 90598 where Excel gives 45292 (Excel's IF, LET and N pages): a name is text or not as a whole"
+    how: "Carry a name's typed items with its binding"
+    acceptance: "A test written first and seen to fail: the case above 45292 (2024-01-01's day number by hand)"
+    model: "Sonnet 5.5, medium: a name's items"
+    built: "2026-12-31, branch claude/affectionate-darwin-ul517d (PR 963). A name, a LAMBDA's parameter and what a LAMBDA's call gives each carry which of their items are text (typed.rs, Texts; info::typed_texts), read once a call gave each item its own argument. Test: typed_text_is_read_item_by_item_through_a_name, seen to fail with 90598. A fresh agent on Sonnet wrote 35 blind cases (ADR-090) from this item and ADR-054; two need the two-dimensional array constant Forge refuses (ADR-064)"
   - id: E-LAMBDA-BODY-READ-UNEVALUATED
     title: "N of a LAMBDA whose body hands on a parameter bound to date text reads the text as text"
     kind: "A wrong answer given in silence"
