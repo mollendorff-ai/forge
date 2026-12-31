@@ -123,13 +123,11 @@ def one(job):
     return seed, text, calculated(path, scalars, columns)
 
 
-def book(job):
-    """Export, take the stored results out, import back."""
-    seed, folder = job
-    _, scalars, columns = web(seed)
+def bare_book(seed, folder):
+    """Export a model, take the stored results out, import it back: what went wrong, or None."""
     code, out, err = forge('export', f'{folder}/{seed}.yaml', f'{folder}/{seed}.xlsx')
     if code or 'Not exported' in out:
-        return seed, [f'export: {out[-300:]}{err}']
+        return f'export: {out[-300:]}{err}'
     with zipfile.ZipFile(f'{folder}/{seed}.xlsx') as z, zipfile.ZipFile(f'{folder}/s{seed}.xlsx', 'w') as q:
         for name in z.namelist():
             body = z.read(name)
@@ -137,7 +135,15 @@ def book(job):
                 body = re.sub(rb'(</f>)<v>[^<]*</v>', rb'\1', body)
             q.writestr(name, body)
     code, _, err = forge('import', f'{folder}/{seed}.xlsx', f'{folder}/b{seed}.yaml')
-    return seed, [f'import: {err}'] if code else ['back: ' + b for b in calculated(f'{folder}/b{seed}.yaml', scalars, columns)]
+    return f'import: {err}' if code else None
+
+
+def book(job):
+    seed, folder = job
+    _, scalars, columns = web(seed)
+    if wrong := bare_book(seed, folder):
+        return seed, [wrong]
+    return seed, ['back: ' + b for b in calculated(f'{folder}/b{seed}.yaml', scalars, columns)]
 
 
 def recalculate(job):

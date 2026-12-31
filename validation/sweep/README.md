@@ -95,6 +95,11 @@ script run alone with `--fail`.
 | `scales.py` | 568 | none | 4 s |
 | `webs.py` | 3,000 webs of formulas; 300 workbooks | LibreOffice, with `--books` | 5 s; 25 s |
 | `kept.py` | about 910 | none | 3 s |
+| `files.py` | 5,000 | none | 20 s |
+| `renames.py` | about 7,000 renames | none | 25 s |
+| `decisions.py` | about 179,000 figures | none | 8 s |
+| `writeups.py` | 2,000 write-ups | none | 22 s |
+| `periods.py` | 2,000 schedules; 200 workbooks | LibreOffice, with `--books` | 5 s; 14 s |
 | `oneway.py` | 2,204 | PyYAML | 1 s |
 | `workbooks.py` | 20 workbooks | LibreOffice, Gnumeric, openpyxl | 9 s |
 | `modelchangers.py` | 713 changes | PyYAML | 29 s |
@@ -133,6 +138,11 @@ FORGE=../../target/release/forge python3 -I prints.py --fail # every number twel
 FORGE=../../target/release/forge python3 -I scales.py --fail # 568 checks that an answer does not depend on the unit of money: every amount times k, for 50 functions and every analysis
 FORGE=../../target/release/forge python3 webs.py --fail --books # 3,000 random webs of scalars and tables written in any order, every value worked out in Python; 300 of them exported, recalculated by LibreOffice (soffice) and imported back
 FORGE=../../target/release/forge python3 kept.py --fail # one model under 50 awkward names; what calculate stored, validated at every size; the cells of a formula that fails in an exported workbook
+FORGE=../../target/release/forge python3 -I files.py --fail # 1,000 models of two to four files that include one another, one input changed by a scenario, tornado, sensitivity and an edit, each against Python
+FORGE=../../target/release/forge python3 renames.py --fail # chains of renames over webs.py's models, whose every value must stay under its new name
+FORGE=../../target/release/forge python3 decisions.py --fail # 600 simulated decisions over several files: each option in every draw, the means, the best choice and the value of perfect information, worked out again in Python
+FORGE=../../target/release/forge python3 writeups.py --fail # 2,000 Markdown write-ups filled in by forge calculate and checked by forge validate, against Python's decimal rounding, every other byte kept
+FORGE=../../target/release/forge python3 periods.py --fail --books # 2,000 random schedules (period columns, PREV up to five rows back, columns that feed one another), row by row in Python; 200 of them recalculated by LibreOffice and imported back
 FORGE=../../target/release/forge python3 -I boot.py --fail # 937 checks of forge bootstrap on samples small enough to enumerate every resample: each figure exactly on the run's own resamples, the intervals as boot.ci defines them, the resamples against the exact distribution
 FORGE=../../target/release/forge python3 -I oneway.py --fail # 2,204 checks of forge tornado and forge sensitivity against hand figures (linear, an interaction, a table column, --plan, ranges as R's seq())
 FORGE=../../target/release/forge python3 -I excelin.py --fail # 4,446 cases: every function, one argument at a time given TRUE, numeric text, text, an empty cell, a date with a time of day, a row, a column and a 2-D constant, and each optional argument left out; judged by both engines and, for the aggregates, by Excel's own rule (as CI runs it)
