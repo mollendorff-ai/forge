@@ -70,15 +70,29 @@ impl ExcelExporter {
         if let Some(value) = var.value {
             formula = formula.set_result(value.to_string());
         }
-        let written = match (Self::scalar_format(var), translated.has_range) {
+        let format = Self::scalar_format(var);
+        Self::write_formula_cell(worksheet, (row, 1), formula, translated, format.as_ref());
+    }
+
+    /// Write a formula's cell. A formula over a range is an array formula of
+    /// its one cell: in a plain formula, a spreadsheet reads a range worked
+    /// on item by item (`SUM($A$2:$A$4 * 2)`) as the one cell of its row.
+    pub(super) fn write_formula_cell(
+        worksheet: &mut Worksheet,
+        (row, col): (u32, u16),
+        formula: Formula,
+        translated: &crate::excel::workbook_refs::Translated,
+        format: Option<&Format>,
+    ) {
+        match (format, translated.has_range) {
             (Some(format), true) => {
-                worksheet.write_dynamic_formula_with_format(row, 1, formula, &format)
+                worksheet.write_dynamic_formula_with_format(row, col, formula, format)
             },
-            (Some(format), false) => worksheet.write_formula_with_format(row, 1, formula, &format),
-            (None, true) => worksheet.write_dynamic_formula(row, 1, formula),
-            (None, false) => worksheet.write_formula(row, 1, formula),
-        };
-        written.expect(CHECKED);
+            (Some(format), false) => worksheet.write_formula_with_format(row, col, formula, format),
+            (None, true) => worksheet.write_dynamic_formula(row, col, formula),
+            (None, false) => worksheet.write_formula(row, col, formula),
+        }
+        .expect(CHECKED);
     }
 
     /// The cell format of a scalar: its `format:` (ADR-061), else a date's
@@ -881,6 +895,103 @@ r:
             ExcelExporter::undated_mixed_columns(&table).collect::<Vec<_>>(),
             ["coded"]
         );
+    }
+
+    /// E-EXPORT-ROW-FORMULA-OVER-A-RANGE: a row formula over a range is an
+    /// array formula of its one cell, as a scalar's is. As a plain formula a
+    /// spreadsheet read the range in `SUM($A$2:$A$4 * 2)` as the row's cell
+    /// (6, 2 and 4 in `LibreOffice` and Gnumeric, 12 in Forge), as Excel's
+    /// page on the implicit intersection operator says it does
+    mod over_a_range {
+        use crate::cli::{calculate_core, export_core, import_core};
+        use calamine::Reader;
+        use std::io::Read;
+
+        const MODEL: &str = r#"_forge_version: "5.4.0"
+r:
+  n: [3, 1, 2]
+  t: ["a", "bbbb", "cc"]
+  twice: "=SUM(n * 2)"
+  above_one: "=SUM(IF(n > 1, n, 0))"
+  longest: "=MAX(LEN(t))"
+  share: "=n / SUM(n * 1)"
+  own: "=n * 2"
+  code: '=TEXTJOIN("", TRUE, REPT("0", n * 0 + 1))'
+  since: "=DATE(2024, 1, SUM(n * 2))"
+  rounded: {formula: "=SUM(n * 2) / 7", format: "0.00"}
+"#;
+
+        /// The start of the formula cell `cell` in the first sheet of `xlsx`,
+        /// up to its formula
+        fn written(xml: &str, cell: &str) -> String {
+            let start = xml.find(&format!("<c r=\"{cell}\"")).unwrap();
+            let formula = start + xml[start..].find("<f").unwrap();
+            let end = formula + xml[formula..].find('>').unwrap() + 1;
+            xml[start..end].to_string()
+        }
+
+        #[test]
+        fn a_row_formula_over_a_range_is_an_array_formula() {
+            let dir = tempfile::tempdir().unwrap();
+            let (model, xlsx) = (dir.path().join("m.yaml"), dir.path().join("m.xlsx"));
+            std::fs::write(&model, MODEL).unwrap();
+            assert_eq!(export_core(&model, &xlsx).unwrap().warnings, [""; 0]);
+            let mut archive = zip::ZipArchive::new(std::fs::File::open(&xlsx).unwrap()).unwrap();
+            let mut xml = String::new();
+            archive
+                .by_name("xl/worksheets/sheet1.xml")
+                .unwrap()
+                .read_to_string(&mut xml)
+                .unwrap();
+            for (cell, start) in [
+                ("C2", r#"<c r="C2" cm="1"><f t="array" ref="C2">"#),
+                ("C4", r#"<c r="C4" cm="1"><f t="array" ref="C4">"#),
+                ("D3", r#"<c r="D3" cm="1"><f t="array" ref="D3">"#),
+                ("E3", r#"<c r="E3" cm="1"><f t="array" ref="E3">"#),
+                ("F3", r#"<c r="F3" cm="1"><f t="array" ref="F3">"#),
+                // no range, so a plain formula
+                ("G3", r#"<c r="G3"><f>"#),
+                // text that looks like a number stays text, a date and a
+                // format keep their style
+                ("H3", r#"<c r="H3" cm="1" t="str"><f t="array" ref="H3">"#),
+                ("I3", r#"<c r="I3" s="1" cm="1"><f t="array" ref="I3">"#),
+                ("J3", r#"<c r="J3" s="2" cm="1"><f t="array" ref="J3">"#),
+            ] {
+                assert_eq!(written(&xml, cell), start);
+            }
+
+            // Forge's results are cached: 2 x (3 + 1 + 2) in each row, 3 + 2,
+            // 4 letters, and 3, 1 and 2 sixths
+            let mut book: calamine::Xlsx<_> = calamine::open_workbook(&xlsx).unwrap();
+            let range = book.worksheet_range("r").unwrap();
+            for (row, sixths) in [(1, 3.0), (2, 1.0), (3, 2.0)] {
+                let cells: Vec<calamine::Data> = (2..6)
+                    .map(|col| range.get_value((row, col)).unwrap().clone())
+                    .collect();
+                assert_eq!(
+                    cells,
+                    [12.0, 5.0, 4.0, sixths / 6.0].map(calamine::Data::Float)
+                );
+                assert_eq!(range.get_value((row, 7)).unwrap().to_string(), "000");
+            }
+
+            // Imported back, each column is the one formula it was
+            let back = dir.path().join("back.yaml");
+            let imported = import_core(&xlsx, &back, false, false).unwrap();
+            assert_eq!(imported.warnings, [""; 0]);
+            let yaml = std::fs::read_to_string(&back).unwrap();
+            for formula in [
+                "twice: =SUM(n * 2)",
+                "above_one: =SUM(IF(n > 1, n, 0))",
+                "longest: =MAX(LEN(t))",
+                "share: =n / SUM(n * 1)",
+                "own: =n * 2",
+            ] {
+                assert!(yaml.contains(formula), "{formula} in {yaml}");
+            }
+            let again = calculate_core(&back, true, None).unwrap();
+            assert_eq!(again.tables["r"].values["twice"], [12.0; 3]);
+        }
     }
 
     /// The cells of a sheet that `fill` wrote, read back from the saved workbook

@@ -28,6 +28,23 @@ months:
   clipped: "=MAX(25, revenue)"
   weighted: "=SUMPRODUCT(revenue, q)"
 
+# A range worked on item by item inside the function that reads it
+# (E-EXPORT-ROW-FORMULA-OVER-A-RANGE): n = 3, 1, 2, so 2n sums to 12, its
+# product is 48, its mean 4 and deviations 2, -2, 0 (STDEV 2); above 1 are 3
+# and 2; the longest text has 4 letters. As a plain formula a spreadsheet
+# reads the row's cell: 6, 2 and 4.
+worked:
+  n: [3, 1, 2]
+  t: ["a", "bbbb", "cc"]
+  twice: "=SUM(n * 2)"
+  above_one: "=SUM(IF(n > 1, n, 0))"
+  longest: "=MAX(LEN(t))"
+  share: "=n / SUM(n * 1)"
+  product: "=PRODUCT(n * 2)"
+  largest: "=LARGE(n * 2, 1)"
+  spread: "=STDEV(n * 2)"
+  other: "=SUM(months.revenue * months.q)"
+
 quarters:
   quarter: [1, 2, 3]
   p: [0.25, 0.5, 0.75]
@@ -262,4 +279,44 @@ assumptions:
   test_own_weighted_row_5:
     value: null
     formula: "=INDEX(months.weighted, 5)"
+    expected: 320
+  test_worked_twice_row_1:
+    value: null
+    formula: "=INDEX(worked.twice, 1)"
+    expected: 12
+  test_worked_twice_row_2:
+    value: null
+    formula: "=INDEX(worked.twice, 2)"
+    expected: 12
+  test_worked_above_one_row_2:
+    value: null
+    formula: "=INDEX(worked.above_one, 2)"
+    expected: 5
+  test_worked_longest_row_1:
+    value: null
+    formula: "=INDEX(worked.longest, 1)"
+    expected: 4
+  test_worked_share_row_1:
+    value: null
+    formula: "=INDEX(worked.share, 1)"
+    expected: 0.5
+  test_worked_share_row_3:
+    value: null
+    formula: "=INDEX(worked.share, 3)"
+    expected: 0.3333333333333333  # 2 / 6
+  test_worked_product_row_3:
+    value: null
+    formula: "=INDEX(worked.product, 3)"
+    expected: 48
+  test_worked_largest_row_2:
+    value: null
+    formula: "=INDEX(worked.largest, 2)"
+    expected: 6
+  test_worked_spread_row_1:
+    value: null
+    formula: "=INDEX(worked.spread, 1)"
+    expected: 2
+  test_worked_other_row_2:
+    value: null
+    formula: "=INDEX(worked.other, 2)"
     expected: 320
