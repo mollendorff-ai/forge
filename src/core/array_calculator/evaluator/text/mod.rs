@@ -46,6 +46,7 @@ pub fn try_evaluate(
         "UPPER" => case::eval_upper(args, ctx)?,
         "LOWER" => case::eval_lower(args, ctx)?,
         "TRIM" => case::eval_trim(args, ctx)?,
+        "EXACT" => case::eval_exact(args, ctx)?,
 
         "LEN" => length::eval_len(args, ctx)?,
         "LEFT" => length::eval_left(args, ctx)?,
@@ -63,6 +64,8 @@ pub fn try_evaluate(
         "TEXT" => convert::eval_text(args, ctx)?,
 
         "VALUE" => convert::eval_value(args, ctx)?,
+
+        "DATEVALUE" => convert::eval_datevalue(args, ctx)?,
 
         "FIND" => search::eval_find(args, ctx)?,
 

@@ -16,6 +16,15 @@ pub fn eval_lower(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
     Ok(Value::Text(val.as_text().to_lowercase()))
 }
 
+/// `EXACT(text1, text2)` - TRUE when the two texts are the same, their case
+/// too, which `=` and `UNIQUE` ignore
+pub fn eval_exact(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
+    require_args("EXACT", args, 2)?;
+    let first = evaluate(&args[0], ctx)?;
+    let second = evaluate(&args[1], ctx)?;
+    Ok(Value::Boolean(first.as_text() == second.as_text()))
+}
+
 /// TRIM(text) - Removes leading/trailing spaces and collapses internal spaces
 pub fn eval_trim(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("TRIM", args, 1)?;
@@ -30,6 +39,23 @@ pub fn eval_trim(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 mod tests {
     use crate::core::array_calculator::ArrayCalculator;
     use crate::types::{Column, ColumnValue, ParsedModel, Table, Variable};
+
+    /// F-EXACT-AND-DATEVALUE: Excel's EXACT page gives FALSE for "word" and
+    /// "Word"; the item's cases, and `LibreOffice` 26.2's 2 for the column
+    #[test]
+    fn exact_compares_text_with_its_case() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("IF(EXACT(\"a\", \"A\"), 1, 0)", 0.0);
+        h::is_exactly("IF(EXACT(\"b\", \"b\"), 1, 0)", 1.0);
+        h::is_exactly("IF(EXACT(\"word\", \"word \"), 1, 0)", 0.0);
+        h::is_exactly("IF(EXACT(1, \"1\"), 1, 0)", 1.0);
+        h::is_exactly(
+            "SUMPRODUCT(--EXACT({\"b\";\"A\";\"a\";\"B\";\"c\";\"b\";\"C\";\"a\"}, \"b\"))",
+            2.0,
+        );
+        let ctx = h::empty_cells();
+        h::is_exactly_in("IF(EXACT(blank, \"\"), 1, 0)", &ctx, 1.0);
+    }
 
     #[test]
     fn test_upper_function_arraycalc() {

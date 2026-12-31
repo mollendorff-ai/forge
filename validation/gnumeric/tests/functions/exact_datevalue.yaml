@@ -1,0 +1,41 @@
+# EXACT and DATEVALUE, validated against Gnumeric (F-EXACT-AND-DATEVALUE).
+# Figures: Excel's EXACT and DATEVALUE pages.
+
+_forge_version: "1.0.0"
+
+assumptions:
+  test_exact_case_differs:
+    value: null
+    formula: "=IF(EXACT(\"a\", \"A\"), 1, 0)"
+    expected: 0
+
+  test_exact_same:
+    value: null
+    formula: "=IF(EXACT(\"b\", \"b\"), 1, 0)"
+    expected: 1
+
+  test_exact_number_and_its_text:
+    value: null
+    formula: "=IF(EXACT(1, \"1\"), 1, 0)"
+    expected: 1
+
+  test_exact_counts_the_case:
+    value: null
+    formula: "=SUMPRODUCT(--EXACT({\"b\";\"A\";\"a\";\"B\";\"c\";\"b\";\"C\";\"a\"}, \"b\"))"
+    expected: 2
+    libreoffice: "Gnumeric 1.12 reads only the first item of EXACT inside SUMPRODUCT"
+
+  test_datevalue:
+    value: null
+    formula: "=DATEVALUE(\"2024-01-15\")"
+    expected: 45306
+
+  test_datevalue_time_ignored:
+    value: null
+    formula: "=DATEVALUE(\"2011-05-22 13:45\")"
+    expected: 40685
+
+  test_datevalue_last_day:
+    value: null
+    formula: "=DATEVALUE(\"9999-12-31\")"
+    expected: 2958465

@@ -151,14 +151,6 @@ backlog:
     how: "Give serve_until a listener already bound, or have it report the address it bound: the tests bind 127.0.0.1:0 themselves and hand the listener over (a serve_on(listener, config, shutdown) under serve_until, which binds config's address and calls it), so no port is let go between choosing it and serving on it. And logged fails with serve_until's own error when the server ends early, rather than at stop.send. The tests then hold their figures as they are; run the module's tests in a loop (for i in $(seq 50); do cargo test -q --lib api::server; done) to see no failure"
     model: "Sonnet 5.5, medium: a contained change to the server's start and its tests"
 
-  - id: F-EXACT-AND-DATEVALUE
-    title: "EXACT and DATEVALUE, which Excel models use and Forge does not know"
-    kind: "A refusal of a valid input"
-    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, rc.51 and main at ed1d423a): 'Unknown function: EXACT' and 'Unknown function: DATEVALUE'. EXACT is how Excel compares text with case (UNIQUE and the comparison operators ignore it), and rc.51's changelog itself names ROWS(UNIQUE(..)) without EXACT; DATEVALUE turns date text into its serial. F-MORE-EXCEL-FUNCTIONS' list names neither. Excel's pages: EXACT(\"a\",\"A\") FALSE, EXACT(\"b\",\"b\") TRUE; DATEVALUE(\"2024-01-15\") 45306, DATEVALUE(\"1900-01-01\") 1, DATEVALUE(\"1900-02-29\") 60 (Excel counts the day; Forge's decision on it, E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE, applies)"
-    how: "Add both, EXACT reading each item of an array (ADR-094), DATEVALUE through the reading of date text (with E-DATE-TEXT-BEFORE-MARCH-1900); forge export writes them as themselves"
-    acceptance: "Unit tests of the figures above, SUMPRODUCT(--EXACT(t.t, \"b\")) 2 over b, A, a, B, c, b, C, a (LibreOffice 26.2 gives 2), and Gnumeric specs; rc51.py's exact_col, unique_first_spelling, unique_first_upper, datevalue_jan1 and datevalue_feb29 leave its HELD"
-    model: "Sonnet 5.5, medium: two functions and their specs"
-
   - id: F-ROADMAP-DONE-LOG-MOVE
     title: "High priority: this lane's done: list moves to .asimov/done/features.yaml (ADR-098), once the mechanism is built"
     why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits: features.yaml is 212 KB, 180 KB of it done:. Held until R-ROADMAP-DONE-LOG (release) builds the log file, the script and the checks that read it"
@@ -199,3 +191,11 @@ done:
     acceptance: "An in-process import test of both formulas, whose warnings name those reasons"
     model: "Sonnet 5.5, low: two messages"
     built: "2026-12-31. A reference left unread says why: COUNTA of a whole column counts its header too; another function or a column beyond a table, its own reason; [#All], [#Headers] and [#Totals] are not read. a_table_reference_kept_as_a_value_names_its_cause, seen to fail with unsupported name 'A' and 'SalesTbl'"
+  - id: F-EXACT-AND-DATEVALUE
+    title: "EXACT and DATEVALUE, which Excel models use and Forge does not know"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-18 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc51.py, rc.51 and main at ed1d423a): 'Unknown function: EXACT' and 'Unknown function: DATEVALUE'. EXACT is how Excel compares text with case (UNIQUE and the comparison operators ignore it), and rc.51's changelog itself names ROWS(UNIQUE(..)) without EXACT; DATEVALUE turns date text into its serial. F-MORE-EXCEL-FUNCTIONS' list names neither. Excel's pages: EXACT(\"a\",\"A\") FALSE, EXACT(\"b\",\"b\") TRUE; DATEVALUE(\"2024-01-15\") 45306, DATEVALUE(\"1900-01-01\") 1, DATEVALUE(\"1900-02-29\") 60 (Excel counts the day; Forge's decision on it, E-SERIALS-BEFORE-MARCH-1900-ELSEWHERE, applies)"
+    how: "Add both, EXACT reading each item of an array (ADR-094), DATEVALUE through the reading of date text (with E-DATE-TEXT-BEFORE-MARCH-1900); forge export writes them as themselves"
+    acceptance: "Unit tests of the figures above, SUMPRODUCT(--EXACT(t.t, \"b\")) 2 over b, A, a, B, c, b, C, a (LibreOffice 26.2 gives 2), and Gnumeric specs; rc51.py's exact_col, unique_first_spelling, unique_first_upper, datevalue_jan1 and datevalue_feb29 leave its HELD"
+    model: "Sonnet 5.5, medium: two functions and their specs"
+    built: "2026-12-31. Both added, EXACT item by item over arrays; DATEVALUE reads date text written YYYY-MM-DD, a time after it ignored, 1900-02-29 as 60; a number is #VALUE!. 18 blind cases from a fresh agent on Haiku 5.5, all passing; validation/gnumeric/tests/functions/exact_datevalue.yaml (LibreOffice judges the SUMPRODUCT case, where Gnumeric 1.12 reads only the first item)"

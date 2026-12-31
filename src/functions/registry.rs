@@ -128,7 +128,7 @@ mod tests {
 
             #[test]
             fn test_function_count() {
-                assert_eq!(count_all(), 207, "Registry should have 207 functions");
+                assert_eq!(count_all(), 209, "Registry should have 209 functions");
             }
 
             #[test]
