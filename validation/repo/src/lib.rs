@@ -47,6 +47,18 @@ pub mod workflows_doc;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// `command` without the `GIT_*` variables of this process: a git hook sets
+/// `GIT_INDEX_FILE`, and `GIT_DIR` in a linked worktree, so a `git` run for a
+/// made-up repository would write to this one.
+pub fn outside_this_repository(command: &mut Command) -> &mut Command {
+    for (name, _) in std::env::vars_os() {
+        if name.to_string_lossy().starts_with("GIT_") {
+            command.env_remove(name);
+        }
+    }
+    command
+}
+
 /// The repository's top folder.
 #[must_use]
 pub fn root() -> &'static Path {

@@ -291,11 +291,33 @@ mod tests {
         );
     }
 
+    #[test]
+    fn no_suite_can_outlast_the_merge_queue() {
+        // The ruleset drops a queue entry whose checks take over 90 minutes
+        // (check_response_timeout_minutes), and names no failed step
+        let parsed: serde_json::Value =
+            yaml_serde::from_str(&read(".github/workflows/validation.yml")).unwrap();
+        let jobs = parsed["jobs"].as_object().expect("jobs");
+        for (id, job) in jobs {
+            let minutes = job["timeout-minutes"].as_u64();
+            assert!(minutes.is_some_and(|m| m < 90), "{id}: {minutes:?}");
+            for step in job["steps"].as_array().expect("steps") {
+                let limit = step["timeout-minutes"].as_u64();
+                assert!(limit < minutes, "{id}: {limit:?}");
+            }
+        }
+    }
+
     /// Run the step of validation.yml that says whether the suites run, in a
-    /// repository whose last commit adds `path`, as for `event`. The base is
-    /// the commit before it, or `base`. Gives whether it succeeded and what
+    /// repository whose last commit adds `path`, or moves `from` there, as for
+    /// `event`. The base is the commit before it, or `base`. Gives whether it succeeded and what
     /// it wrote to `GITHUB_OUTPUT`.
-    fn suites_run(event: &str, path: &str, base: Option<&str>) -> (bool, String) {
+    fn suites_run(
+        event: &str,
+        from: Option<&str>,
+        path: &str,
+        base: Option<&str>,
+    ) -> (bool, String) {
         let parsed: serde_json::Value =
             yaml_serde::from_str(&read(".github/workflows/validation.yml")).unwrap();
         let script = parsed["jobs"]["changes"]["steps"][1]["run"]
@@ -304,12 +326,15 @@ mod tests {
             .to_string();
         let dir = tempfile::tempdir().expect("a folder");
         let git = |args: &[&str]| {
-            let out = std::process::Command::new("git")
+            let out = crate::outside_this_repository(&mut std::process::Command::new("git"))
                 .current_dir(dir.path())
-                // A commit hook hands its own index to what it runs
-                .env_remove("GIT_INDEX_FILE")
                 .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
-                .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+                .args([
+                    "-c",
+                    "commit.gpgsign=false",
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                ])
                 .args(args)
                 .output()
                 .expect("git runs");
@@ -317,19 +342,28 @@ mod tests {
             String::from_utf8_lossy(&out.stdout).trim().to_string()
         };
         git(&["init", "-q"]);
+        let write = |at: &str| {
+            let file = dir.path().join(at);
+            std::fs::create_dir_all(file.parent().expect("a parent")).expect("its folder");
+            std::fs::write(file, "x").expect("the file");
+        };
+        if let Some(from) = from {
+            write(from);
+            git(&["add", "-A"]);
+        }
         git(&["commit", "-q", "--allow-empty", "-m", "base"]);
         let first = git(&["rev-parse", "HEAD"]);
-        let file = dir.path().join(path);
-        std::fs::create_dir_all(file.parent().expect("a parent")).expect("its folder");
-        std::fs::write(file, "x").expect("the file");
+        if let Some(from) = from {
+            std::fs::remove_file(dir.path().join(from)).expect("moved away");
+        }
+        write(path);
         git(&["add", "-A"]);
         git(&["commit", "-q", "-m", "change"]);
         let base = base.map_or(first, str::to_string);
         let output = dir.path().join("github_output");
-        let ran = std::process::Command::new("bash")
+        let ran = crate::outside_this_repository(&mut std::process::Command::new("bash"))
             .args(["--noprofile", "--norc", "-e", "-c", &script])
             .current_dir(dir.path())
-            .env_remove("GIT_INDEX_FILE")
             .env("GITHUB_OUTPUT", &output)
             .env("EVENT", event)
             .env("QUEUE_BASE", &base)
@@ -350,23 +384,33 @@ mod tests {
                 "src/lib.rs",
                 "validation/r/a.yaml",
                 "Cargo.toml",
+                // A dependency bump can change an answer
+                "Cargo.lock",
+                "build.rs",
+                ".cargo/config.toml",
                 ".github/workflows/validation.yml",
             ] {
                 assert_eq!(
-                    suites_run(event, path, None),
+                    suites_run(event, None, path, None),
                     (true, "run=true\n".to_string()),
                     "{event} {path}"
                 );
             }
             assert_eq!(
-                suites_run(event, "docs/a.md", None),
+                suites_run(event, None, "docs/a.md", None),
                 (true, "run=false\n".to_string()),
                 "{event}: a page"
+            );
+            // A case moved out of a suite is a case the suite lost
+            assert_eq!(
+                suites_run(event, Some("validation/r/a.yaml"), "docs/a.yaml", None),
+                (true, "run=true\n".to_string()),
+                "{event}: moved out"
             );
         }
         for event in ["schedule", "workflow_dispatch"] {
             assert_eq!(
-                suites_run(event, "docs/a.md", None),
+                suites_run(event, None, "docs/a.md", None),
                 (true, "run=true\n".to_string()),
                 "{event}"
             );
@@ -378,7 +422,7 @@ mod tests {
         // Skipped suites are a success to CI passed: a base git does not
         // have must fail the step instead
         for event in ["merge_group", "push"] {
-            let (ok, output) = suites_run(event, "src/lib.rs", Some(&"1".repeat(40)));
+            let (ok, output) = suites_run(event, None, "src/lib.rs", Some(&"1".repeat(40)));
             assert!(!ok, "{event}");
             assert_eq!(output, "", "{event}");
         }

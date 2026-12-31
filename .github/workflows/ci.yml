@@ -1072,12 +1072,6 @@ jobs:
           [ "$PLAN" = success ] || exit 1
           [ "$COUNT" = 0 ] || [ "$SHARDS" = success ]
 
-  # The one check a ruleset requires (ADR-092, decision 1 c): it needs every
-  # other job and fails unless each ran and succeeded, or was skipped because
-  # the change holds pages alone. A job added to this workflow is required
-  # without the ruleset being edited, and a skipped job cannot read as a pass
-  # without the reason. The jobs of main's own run (update-docs, auto-release)
-  # are not needed: they run after the merge.
   # The Gnumeric, R and games suites, as a job of CI, so that CI passed needs
   # them; validation.yml says itself which changes run them
   validation:
@@ -1085,6 +1079,12 @@ jobs:
     needs: changes
     uses: ./.github/workflows/validation.yml
 
+  # The one check a ruleset requires (ADR-092, decision 1 c): it needs every
+  # other job and fails unless each ran and succeeded, or was skipped because
+  # the change holds pages alone. A job added to this workflow is required
+  # without the ruleset being edited, and a skipped job cannot read as a pass
+  # without the reason. The jobs of main's own run (update-docs, auto-release)
+  # are not needed: they run after the merge.
   ci-passed:
     name: CI passed
     needs:
