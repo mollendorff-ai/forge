@@ -25,7 +25,7 @@ HELD = 'E-SCENARIO-MISSES-A-SHARED-INCLUDE'
 
 
 def draw(seed):
-    """The files' texts, the values as a function of one change, and the input."""
+    """The files' texts, the values as a function of what changes, and the input."""
     r = random.Random(seed)
     count = r.randint(2, 4)
     includes = {i: [j for j in range(i + 1, count) if r.random() < .6] for i in range(count)}
@@ -56,10 +56,10 @@ def draw(seed):
         head = '_includes:\n' + ''.join(f'  - {{file: f{j}.yaml, as: f{j}}}\n' for j in includes[i]) if includes[i] else ''
         texts[i] = '_forge_version: "5.1.0"\n' + head + 's:\n' + ''.join(lines) + table
 
-    def values(change=None, to=None):
+    def values(changes=()):
         env = {}
         for k in order:
-            env[k] = to if k == change else cells[k](env)
+            env[k] = changes[k] if k in changes else cells[k](env)
         return env
 
     changed = r.choice([(i, v) for i in [0] + includes[0] for v in ('v0', 'v1')])
@@ -100,7 +100,7 @@ def one(seed):
     out = max(n for i, n in values() if i == 0 and n.startswith('w'))
     texts[0] += (f'scenarios:\n  new: {{probability: 1.0, scalars: {{"{name}": 3}}}}\n'
                  f'tornado:\n  output: s.{out}\n  inputs:\n    - {{name: "{name}", low: 3, high: 7}}\n')
-    at = {x: values(changed, x) for x in (3, 5, 7)}
+    at = {x: values({changed: x}) for x in (3, 5, 7)}
     found = {}
     with tempfile.TemporaryDirectory() as d:
         for i, text in texts.items():
