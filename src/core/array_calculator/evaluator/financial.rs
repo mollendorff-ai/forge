@@ -323,14 +323,14 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
 fn eval_irr(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     // IRR(values, [guess]). Older models pass the flows as separate
     // arguments, so a second argument is a guess only when the first
-    // is an array of several values.
+    // is an array, of one value too.
     let first = match args.first() {
         Some(arg) => evaluate(arg, ctx)?,
         None => return Err(EvalError::new("IRR requires cash flows")),
     };
     // The flows are read from the first argument as it is, not evaluated again
     let (values, guess) = match (&first, args) {
-        (Value::Array(flows), [_, guess]) if flows.len() > 1 => {
+        (Value::Array(flows), [_, guess]) => {
             let guess = evaluate(guess, ctx)?.number_for("IRR guess must be a number")?;
             (
                 flows
@@ -1222,6 +1222,21 @@ mod tests {
     fn npv_leaves_out_text() {
         use super::super::tests::{near, number};
         assert!(near(number("NPV(0.1, 110, \"x\")"), 100.0));
+    }
+
+    /// A column of one flow and a guess: IRR needs a flow out and one in, so
+    /// it is #NUM!, as `LibreOffice` 26.2 and Gnumeric 1.12 give. The guess
+    /// was read as a second flow, and the rate -0.999
+    #[test]
+    fn a_guess_after_a_column_of_one_flow_is_no_flow() {
+        use super::super::tests as h;
+        let ctx = h::table(&[("v", h::numbers(&[-100.0]))]);
+        for formula in ["IRR(t.v, 0.1)", "IRR({-100}, 0.1)"] {
+            h::fails_in(formula, &ctx, "#NUM!");
+        }
+        // flows given one by one, as older models give them: 110/100 - 1
+        let irr = h::number("IRR(-100, 110)");
+        assert!((irr - 0.1).abs() < 1e-9, "{irr}");
     }
 
     /// Cash flows with no number in them, a period outside the loan and

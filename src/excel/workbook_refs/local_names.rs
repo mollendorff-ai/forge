@@ -312,8 +312,10 @@ impl WorkbookRefs {
         has_range: &mut bool,
         locals: &Locals,
     ) -> Result<(String, usize), String> {
-        let close = matching_paren(tokens, at + 1).ok_or("COUNTUNIQUE: missing )")?;
-        let column = match &tokens[at + 2..close] {
+        // The name, the parenthesis after it, and what follows
+        let call = &tokens[at..];
+        let close = matching_paren(call, 1).ok_or("COUNTUNIQUE: missing )")?;
+        let column = match &call[2..close] {
             [Token::Identifier(name)] if locals.get(name).is_none() => name,
             _ => {
                 return Err(
@@ -333,7 +335,7 @@ impl WorkbookRefs {
         *has_range = true;
         // Text is compared without regard to case, as Forge does
         // (E-UNIQUE-TEXT-CASE)
-        Ok((format!("ROWS(UNIQUE({r}))"), close + 1))
+        Ok((format!("ROWS(UNIQUE({r}))"), at + close + 1))
     }
 
     /// The `text_columns` key of a column reference, resolved as `reference`

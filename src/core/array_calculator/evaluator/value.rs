@@ -704,6 +704,21 @@ mod tests {
         assert_eq!(Value::Text("50%".to_string()).as_number(), None);
     }
 
+    /// An array of one is its item, read as the item alone is: "50%" is a
+    /// half, an empty cell 0 and "x" #VALUE!, as in Excel `="50%"*1`, `=A3+1`
+    /// of an empty A3 and `="x"*1` are
+    #[test]
+    fn an_array_of_one_is_read_as_its_item() {
+        let one = |item: Value| Value::Array(vec![item].into());
+        let text = |text: &str| Value::Text(text.to_string());
+        for (item, number) in [(text("50%"), 0.5), (Value::Null, 0.0)] {
+            assert_eq!(one(item.clone()).as_cell_number(), Some(number));
+            assert_eq!(one(item).argument_number(), Ok(Some(number)));
+        }
+        assert_eq!(one(text("x")).as_cell_number(), None);
+        assert!(one(text("x")).argument_number().is_err());
+    }
+
     /// Only an array of one item is read as its item: an empty array and an
     /// array of two have no one number, so they are no value (`None`), as
     /// the doc of `argument_number` says; a mutant that read the first item

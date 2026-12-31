@@ -18,13 +18,14 @@ const MAX_CALLS: usize = 512;
 /// The stack one call has before it: a body is a formula the parser accepted,
 /// nested [`crate::core::array_calculator::parser::MAX_DEPTH`] levels at most.
 /// One of 120 calls of ABS takes 1.5 MiB in a debug build and 0.4 in a
-/// release, and one of 126 of SWITCH over an array 2 (measured 2026-12-31).
+/// release, and one of 126 of SWITCH over an array 2 (measured 2026-12-31):
+/// 4 MiB.
 #[cfg(not(target_family = "wasm"))]
-const ONE_CALL: usize = 4 * 1024 * 1024;
+const ONE_CALL: usize = 4_194_304;
 
-/// The stack added when a thread has less than [`ONE_CALL`] left.
+/// The stack added when a thread has less than [`ONE_CALL`] left: 16 MiB.
 #[cfg(not(target_family = "wasm"))]
-const ADDED: usize = 16 * 1024 * 1024;
+const ADDED: usize = 16_777_216;
 
 /// The `LAMBDA` calls a place of a formula is inside of.
 #[derive(Debug, Clone, Default)]
@@ -63,10 +64,21 @@ pub(super) fn call(
     if calls.inside == 1 {
         calls.refused.set(false);
     }
-    if calls.refused.get() || calls.inside > MAX_CALLS {
+    // A module in a browser has one stack of 1 MiB, which cannot grow. It
+    // lies at the start of the module's memory and grows down to address 0,
+    // so the address of a local is what is left of it.
+    #[cfg(target_family = "wasm")]
+    let left = std::ptr::from_ref(std::hint::black_box(&0_u8)) as usize;
+    // Elsewhere it grows
+    #[cfg(not(target_family = "wasm"))]
+    let left = usize::MAX;
+    if calls.refused.get() || calls.inside > MAX_CALLS || !holds_one_call(left) {
         return Err(calls.refuse());
     }
-    let given = with_stack(calls, body);
+    #[cfg(target_family = "wasm")]
+    let given = body();
+    #[cfg(not(target_family = "wasm"))]
+    let given = stacker::maybe_grow(ONE_CALL, ADDED, body);
     if calls.refused.get() {
         return Err(too_deep());
     }
@@ -80,28 +92,10 @@ fn too_deep() -> EvalError {
     ))
 }
 
-#[cfg(not(target_family = "wasm"))]
-fn with_stack(
-    _: &Calls,
-    body: impl FnOnce() -> Result<Value, EvalError>,
-) -> Result<Value, EvalError> {
-    stacker::maybe_grow(ONE_CALL, ADDED, body)
-}
-
-/// A module in a browser has one stack of 1 MiB, which cannot grow. It lies
-/// at the start of the module's memory and grows down to address 0, so the
-/// address of a local is what is left of it.
-#[cfg(target_family = "wasm")]
-fn with_stack(
-    calls: &Calls,
-    body: impl FnOnce() -> Result<Value, EvalError>,
-) -> Result<Value, EvalError> {
-    const ONE_CALL: usize = 384 * 1024;
-    let here = 0_u8;
-    if (std::ptr::from_ref(std::hint::black_box(&here)) as usize) < ONE_CALL {
-        return Err(calls.refuse());
-    }
-    body()
+/// Whether a stack with `left` bytes, which cannot grow, has the room one
+/// call needs in a browser's module: 384 KiB
+const fn holds_one_call(left: usize) -> bool {
+    left >= 393_216
 }
 
 #[cfg(test)]
@@ -147,6 +141,14 @@ mod tests {
                 h::is_exactly(&format!("IFERROR({formula}, 7)"), 7.0);
             }
         }));
+    }
+
+    /// A browser's module refuses a call with less than 384 KiB of its 1 MiB
+    /// stack left (384 x 1,024 is 393,216)
+    #[test]
+    fn a_stack_that_cannot_grow_holds_a_call_or_not() {
+        assert!(holds_one_call(1024 * 1024) && holds_one_call(384 * 1024));
+        assert!(!holds_one_call(384 * 1024 - 1) && !holds_one_call(0));
     }
 
     /// A body that calls itself twice and holds what each call gives, in a
