@@ -315,7 +315,7 @@ impl ReverseRefs {
             Some(function) if IGNORING_TEXT.contains(&function) => {},
             Some("COUNTA") => {
                 return Some(Err(format!(
-                    "COUNTA of the whole column {a}:{b} counts its header too"
+                    "COUNTA of the whole column {a}:{b} counts any header too"
                 )));
             },
             _ => {
@@ -328,7 +328,7 @@ impl ReverseRefs {
         let data = self.column_data((&a, &b), written, at);
         Some(
             data.map(|cells| (cells, end))
-                .ok_or_else(|| format!("the whole column {a}:{b} holds more than a table's data")),
+                .ok_or_else(|| format!("the whole column {a}:{b} is not only a table's data")),
         )
     }
 
@@ -386,6 +386,16 @@ fn unread_part(chars: &[char]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_part_named_inside_the_brackets_is_a_cause() {
+        let part = |text: &str| unread_part(&text.chars().collect::<Vec<_>>());
+        let cause = "a table's [#All], [#Headers] and [#Totals] are not read";
+        assert_eq!(part("[[#All],[Price]]").as_deref(), Some(cause));
+        assert_eq!(part("[#Totals]").as_deref(), Some(cause));
+        assert_eq!(part("[Nope]&\"#All\""), None);
+        assert_eq!(part("[[Nope]]&\"#Headers\""), None);
+    }
 
     fn refs() -> ReverseRefs {
         let mut refs = ReverseRefs::default();

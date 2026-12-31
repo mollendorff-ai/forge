@@ -702,7 +702,7 @@ mod tests {
         );
         let (_, warnings) = imported(&xlsx);
         for (cell, reason) in [
-            ("counta", "COUNTA of the whole column A:A counts its header too"),
+            ("counta", "COUNTA of the whole column A:A counts any header too"),
             ("all", "a table's [#All], [#Headers] and [#Totals] are not read"),
             ("headers", "a table's [#All], [#Headers] and [#Totals] are not read"),
             ("totals", "a table's [#All], [#Headers] and [#Totals] are not read"),
@@ -710,7 +710,7 @@ mod tests {
                 "looked",
                 "the whole column D:D is read only by SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT and MEDIAN",
             ),
-            ("beyond", "the whole column Z:Z holds more than a table's data"),
+            ("beyond", "the whole column Z:Z is not only a table's data"),
         ] {
             let want = format!("summary.{cell}: imported as a value ({reason}): ");
             assert!(

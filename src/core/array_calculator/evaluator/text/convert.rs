@@ -64,6 +64,10 @@ fn read_date_text(text: &str) -> Option<f64> {
     if time.is_some_and(|time| read_time(time).is_none()) {
         return None;
     }
+    // The year is four digits: the date library takes a sign before it
+    if !date.starts_with(|first: char| first.is_ascii_digit()) {
+        return None;
+    }
     // The 29 February 1900 that Excel counts and no calendar has
     if date == "1900-02-29" {
         return Some(60.0);
@@ -403,6 +407,8 @@ mod tests {
     #[test]
     fn datevalue_gives_the_serial_of_date_text() {
         use crate::core::array_calculator::evaluator::tests as h;
+        // An error in the text is DATEVALUE's answer
+        h::is_exactly("IFERROR(DATEVALUE(1/0), 7)", 7.0);
         for (formula, want) in [
             ("DATEVALUE(\"2024-01-15\")", 45306.0),
             ("DATEVALUE(\"1900-01-01\")", 1.0),
@@ -416,6 +422,9 @@ mod tests {
             h::is_exactly(formula, want);
         }
         for refused in [
+            // A sign is no part of a date written YYYY-MM-DD
+            "DATEVALUE(\"+2024-01-15\")",
+            "DATEVALUE(\"+002024-01-15\")",
             "DATEVALUE(45306)",
             "DATEVALUE(TRUE)",
             "DATEVALUE(\"abc\")",

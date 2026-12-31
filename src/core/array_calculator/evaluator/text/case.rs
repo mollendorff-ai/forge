@@ -55,6 +55,9 @@ mod tests {
         );
         let ctx = h::empty_cells();
         h::is_exactly_in("IF(EXACT(blank, \"\"), 1, 0)", &ctx, 1.0);
+        // An error in either text is EXACT's answer, as in Excel
+        h::is_exactly("IFERROR(EXACT(1/0, \"a\"), 7)", 7.0);
+        h::is_exactly("IFERROR(EXACT(\"a\", 1/0), 7)", 7.0);
     }
 
     #[test]
