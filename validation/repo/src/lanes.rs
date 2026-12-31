@@ -384,6 +384,7 @@ mod tests {
         let mut ids = item_ids(&yaml(".asimov/roadmap.yaml"));
         for id in lane_ids(&yaml(".asimov/project.yaml")) {
             ids.extend(item_ids(&yaml(&format!(".asimov/roadmap/{id}.yaml"))));
+            ids.extend(item_ids(&crate::roadmap_log::log_of(crate::root(), &id)));
         }
         assert!(ids.len() > 50, "only {} items read", ids.len());
         assert_eq!(repeated(&ids), Vec::<String>::new());

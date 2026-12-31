@@ -5,10 +5,9 @@
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::error::{ForgeError, ForgeResult};
-use crate::monte_carlo::{MonteCarloConfig, MonteCarloEngine};
+use crate::monte_carlo::MonteCarloConfig;
 use crate::parser;
 use colored::Colorize;
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -18,7 +17,7 @@ mod draws;
 mod iteration;
 mod outputs;
 mod print;
-use iteration::evaluate_iteration;
+pub(super) use iteration::run_model;
 use outputs::{expand_outputs, select_outputs};
 use print::{print_simulation_results, write_simulation_output};
 
@@ -67,7 +66,12 @@ pub fn simulate_core(
         deciding,
     )?;
     let plan = crate::core::array_calculator::CalcPlan::new();
-    let mut result = run_model(&config, &model, &plan, false)?;
+    let mut result = run_model(
+        &config,
+        &model,
+        &plan,
+        (false, crate::monte_carlo::parallel::threads()),
+    )?;
     result.warnings = crate::monte_carlo::warnings::lognormal_warnings(&model);
     if let Some(decision) = model.decision.as_ref().filter(|_| options.decision) {
         result.decision = Some(decision::on_draws(&model, decision, &plan, &result)?);
@@ -107,36 +111,6 @@ pub(super) fn prepare(
     }
     config.outputs = expand_outputs(&config.outputs, &model)?;
     Ok((config, model))
-}
-
-/// Simulate `model`: the same configuration and seed give the same samples,
-/// so two runs that differ in one input see the same draws.
-///
-/// # Errors
-///
-/// Returns an error if a distribution cannot be parsed or an iteration fails.
-pub(super) fn run_model(
-    config: &MonteCarloConfig,
-    model: &crate::types::ParsedModel,
-    plan: &std::rc::Rc<crate::core::array_calculator::CalcPlan>,
-    only_outputs: bool,
-) -> ForgeResult<crate::monte_carlo::SimulationResult> {
-    let mut engine = MonteCarloEngine::new(config.clone()).map_err(ForgeError::Validation)?;
-    engine
-        .parse_distributions_from_model(model)
-        .map_err(ForgeError::Validation)?;
-
-    let output_vars: Vec<(String, Option<(String, usize)>)> = config
-        .outputs
-        .iter()
-        .map(|o| (o.variable.clone(), o.row.clone()))
-        .collect();
-
-    engine
-        .run_with_evaluator(&mut |inputs: &HashMap<String, f64>| {
-            evaluate_iteration(model, plan, &output_vars, inputs, only_outputs)
-        })
-        .map_err(ForgeError::Eval)
 }
 
 /// Execute the simulate command - Monte Carlo simulation
@@ -296,8 +270,10 @@ scalars:
     /// Before fix: dependent formulas returned 0.0 instead of calculated values
     #[test]
     fn test_mc_dependent_formula_evaluation() {
+        use super::iteration::evaluate_iteration;
         use crate::monte_carlo::MonteCarloEngine;
         use crate::parser;
+        use std::collections::HashMap;
 
         // Create test file with dependent formula
         let yaml = r#"
@@ -518,7 +494,7 @@ scenarios:
         let (mut config, model) = prepare(&path, SimulateOptions::default()).unwrap();
         config.iterations = 0;
         let plan = crate::core::array_calculator::CalcPlan::new();
-        let refused = run_model(&config, &model, &plan, false).unwrap_err();
+        let refused = run_model(&config, &model, &plan, (false, 1)).unwrap_err();
         assert!(
             refused.to_string().starts_with("Validation error:"),
             "{refused}"

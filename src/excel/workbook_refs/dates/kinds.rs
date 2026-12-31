@@ -61,7 +61,7 @@ pub(super) const GIVE_TEXT: [&str; 13] = [
 /// Functions that read every argument as a number, a date as its day number,
 /// in Forge as in Excel. Each is checked on a date column in both engines of
 /// forge-e2e-gnumeric (`edge_real_dates.yaml`).
-pub(super) const READ_NUMBERS: [&str; 54] = [
+pub(super) const READ_NUMBERS: [&str; 55] = [
     "ACCRINT",
     "PRICEDISC",
     "YIELDDISC",
@@ -87,6 +87,7 @@ pub(super) const READ_NUMBERS: [&str; 54] = [
     "PRODUCT",
     "LARGE",
     "SMALL",
+    "RANK",
     "RANK.EQ",
     "PERCENTILE",
     "QUARTILE",
@@ -116,6 +117,28 @@ pub(super) const READ_NUMBERS: [&str; 54] = [
     "COUNT",
     "MEDIAN",
     "ABS",
+];
+
+/// The functions of [`READ_NUMBERS`] that read a range and leave its text
+/// out, numeric text included, in Forge as in Excel (E-RANGE-NUMERIC-TEXT),
+/// at every argument or at the one position given.
+pub(super) const LEAVE_TEXT_OUT: [(&str, Option<usize>); 16] = [
+    ("SUM", None),
+    ("AVERAGE", None),
+    ("AVG", None),
+    ("MIN", None),
+    ("MAX", None),
+    ("COUNT", None),
+    ("MEDIAN", None),
+    ("PRODUCT", None),
+    ("VAR.S", None),
+    ("VARP", None),
+    ("STDEV.S", None),
+    ("STDEVP", None),
+    ("LARGE", Some(0)),
+    ("SMALL", Some(0)),
+    ("PERCENTILE", Some(0)),
+    ("QUARTILE", Some(0)),
 ];
 
 /// Functions that read a date as the number it is in Excel, and text typed

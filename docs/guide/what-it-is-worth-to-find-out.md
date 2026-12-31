@@ -78,7 +78,7 @@ $ forge simulate examples/questions/food_truck_decision.yaml
 
 - **Stay home, as things stand.** The season loses 3,295.38 on average, though it makes money in 28.2% of the runs.
 - **The demand first.** Knowing what the street will buy is worth about 678: a few days of trial pitches that cost less are worth doing before signing the lease. The season pays only when the street buys more than about 101% of the plan, and the demand alone says when that is.
-- **The weather is worth 0.** It moves the profit, but even the best season of the range, 8 days lost, loses money at the street's average demand. Knowing the weather alone never changes the choice, so it is worth nothing to know, however much it moves the result.
+- **The weather is worth 0.** It moves the profit, but even the best season of the range, 8 days lost, loses money at the street's average demand. Knowing the weather alone never changes the choice, so it is worth nothing to know, however much it moves the result. That 0 is a finding, not a doubt: an input whose value the runs cannot tell from 0 is not printed as 0 but as the most it may be worth, `under about 512, which 5,000 runs cannot tell from 0`, so more runs can firm it up.
 - **The EVPI is more than the demand's value.** Knowing both together is worth about 747, a little more than the demand alone: once the demand is known, the weather can still tip a season that is close.
 
 ## Check it yourself
@@ -105,7 +105,7 @@ $ forge simulate examples/questions/mortgage_or_tfsa_decision.yaml -n 1000
       With fewer than 5,000 runs the values lean low; more runs would firm them up
 ```
 
-It barely changes here, `2,960`, because one input decides everything. The report adds the note that below 5,000 runs the values lean low.
+It barely changes here, `2,960`, because one input decides everything. The report adds the note that below 5,000 runs the values lean low, and an input too small to tell from 0 at that count is shown as `under about` its largest possible worth, never as 0.
 
 </details>
 

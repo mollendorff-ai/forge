@@ -50,6 +50,7 @@ Small files, each written for one analysis. The first comment of each file says 
 | [`bayesian.yaml`](bayesian.yaml) | `forge bayesian` |
 | [`decision-tree.yaml`](decision-tree.yaml) | `forge decision-tree` |
 | [`real-options.yaml`](real-options.yaml) | `forge real-options` |
+| [`plant-options.yaml`](plant-options.yaml) | `forge real-options`: a plant built in two stages, and a switch of fuel |
 | [`quota_forecast.yaml`](quota_forecast.yaml) | `forge calculate` (nested references between groups) |
 
 The long walkthrough is [docs/EXAMPLES.md](../docs/EXAMPLES.md).

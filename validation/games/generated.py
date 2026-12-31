@@ -1,4 +1,5 @@
-"""Games drawn from a seed, 2 by 2 up to 6 by 6, with ties on purpose.
+"""Games drawn from a seed, 2 by 2 up to 6 by 6, with ties on purpose, and
+large ones, 7 to 10 strategies a side, from a stream of their own.
 
 Some games draw small integer payoffs, so that two strategies pay the same
 against something and the game is degenerate; others copy a strategy, hold a
@@ -19,10 +20,10 @@ def matrix(rng, m, n, low, high, step):
     return [[F(rng.randint(low, high), step) for _ in range(n)] for _ in range(m)]
 
 
-def draw(rng):
-    """One game as (kind, a, b)."""
+def draw(rng, low=2, high=6):
+    """One game as (kind, a, b), each side of `low` to `high` strategies."""
     kind = rng.choice(KINDS)
-    m, n = rng.randint(2, 6), rng.randint(2, 6)
+    m, n = rng.randint(low, high), rng.randint(low, high)
     if kind == "symmetric":
         n = m
     if kind in ("distinct", "symmetric"):
@@ -51,12 +52,18 @@ def draw(rng):
     return kind, a, b
 
 
-def cases(seed, count):
+def cases(seed, count, large=0):
+    """`count` games of 2 to 6 strategies a side, then `large` of 7 to 10,
+    drawn from a stream of their own: asking for them changes no other game."""
     rng = random.Random(seed)
     out = []
     for k in range(count):
         kind, a, b = draw(rng)
         out.append((f"g{k}", kind, a, b))
+    rng = random.Random(f"{seed}-large")
+    for k in range(large):
+        kind, a, b = draw(rng, 7, 10)
+        out.append((f"L{k}", kind, a, b))
     return out
 
 

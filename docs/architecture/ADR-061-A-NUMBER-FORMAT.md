@@ -2,7 +2,7 @@
 
 **Status:** Accepted (2026-11-13, by merging #192); built (2026-11-13)
 **Date:** 2026-11-13
-**Decided by:** the maintainer (roadmap T2-NUMBER-FORMAT, the maintainer's and his brother's idea of 2026-11-12: the workbook is what an audience sees; accepted by merging this ADR); the design is Claude's, in a session configured for Opus 5.5
+**Decided by:** the maintainer (roadmap T2-NUMBER-FORMAT, the maintainer's idea of 2026-11-12: the workbook is what an audience sees; accepted by merging this ADR); the design is Claude's, in a session configured for Opus 5.5
 **Extends:** ADR-054 (`TEXT` and Excel's format codes) and ADR-060 (model format 5.4.0)
 
 ---
@@ -24,13 +24,16 @@ Forge already knows Excel's format codes in one place: `TEXT(value, format)` rea
 | `#,##0;(#,##0)` | `1,235` | `(1,235)` | `0` |
 | `#,##0.00;[Red](#,##0.00);"-"` | `1,234.57` | `(1,234.57)` | `-` |
 | `#,##0;-#,##0;"–"` | `1,235` | `-1,235` | `–` |
-| `#,##0_);(#,##0)` | `1,235 ` | `(1,235)` | `0 ` |
+| `#,##0_);(#,##0)` | `"1,235 "` | `(1,235)` | `"0 "` |
 | `[Red]0.00` | `1234.57` | `-1234.57` | `0.00` |
 | `0.0,,"M"` | `0.0M` | `0.0M` | `0.0M` |
 | `#,##0,"k"` | `1k` | `-1k` | `0k` |
-| `_($* #,##0.00_)` | ` $1,234.57 ` | `- $1,234.57 ` | ` $0.00 ` |
+| `_($* #,##0.00_)` | `" $1,234.57 "` | `"- $1,234.57 "` | `" $0.00 "` |
+
+A text in quotes has a space at an end, which the quotes show.
 
 The rules these show:
+
 - **Sections:** the second section is for negatives and has no minus of its own; the third is for zero.
 - **Colour:** `[Red]` sets a colour and adds no text.
 - **`_x`:** a space the width of `x`.
@@ -73,26 +76,30 @@ The model files keep what a number is in `unit:`, and `Metadata` (`src/types.rs`
 
 6. **A formula column keeps its metadata.** The long form `{formula: "=...", unit: ..., notes: ..., format: ...}` stores `unit:`, `notes:` and the rest instead of dropping them. Whatever reads a column's metadata then reads a formula column's too: the export's notes, `forge report`, Studio. That is a change of its own, made in the same pull request because `format:` needs it, and it is listed there.
 
-7. **Model format.** `format:` is new, so a model with one names a format that has it. If this is built before a release carries 5.4.0 (ADR-060, not released as this is written), 5.4.0 has it and nothing else changes. Otherwise it is 5.5.0, with its own schema. Either way an earlier format refuses `format:` and names the one that has it. *(Built in 5.4.0, before any release carried it.)*
+7. **Model format.** `format:` is new, so a model with one names a format that has it. If this is built before a release carries 5.4.0 (ADR-060, not released as this is written), 5.4.0 has it and nothing else changes. Otherwise it is 5.5.0, with its own schema. Either way an earlier format refuses `format:` and names the one that has it. _(Built in 5.4.0, before any release carried it.)_
 
 **Built this way, two notes.**
+
 - **A negative number that rounds to zero keeps its minus in Forge.** For example, `0.0,,"M"` of -1234.567 is `-0.0M`, where both engines write `0.0M`. That is the rule `TEXT` already had (`TEXT(-0.001, "0.00")` is `-0.00`, ADR-054), which Excel is believed to follow and which neither engine confirms. The case is left out of the Gnumeric suite and named there.
 - **LibreOffice formats some cells itself when it recalculates a workbook.** It gave `revenue = dozens * price` the price's currency format. `forge import` reads what a workbook holds, so a workbook saved by LibreOffice can come back with more `format:` than Forge exported.
 
 ## Consequences
 
-**What gets better**
+### What gets better
+
 - An exported workbook can go to an audience as it is: `$1,234.57`, `12.3%`, `(1,235)`, `Oct 2026`.
 - `forge report` and Studio show the numbers as the workbook does.
 - `TEXT` reads the formats finance uses, with the engines' answers.
 - A formula column's `unit:` and `notes:` stop disappearing.
 
-**What it costs**
+### What it costs
+
 - The renderer gets sections, colours, `_`, `*` and scaling commas, and the parser checks every `format:` with it. Each rule gets cases in the Gnumeric suite, as `TEXT` formulas recalculated by the engine.
 - `Metadata` gains `format`. Formula columns gain metadata, and the table keeps it beside `row_formulas`.
 - **One answer changes in a model that works today.** A `TEXT` with one of the newly read codes was an error, and gives the engines' text now. That changes a model only where an `IFERROR` caught the error. It is the answer Excel gives.
 
-**Acceptance**
+### Acceptance
+
 - The bagel example gives `format:` to a price (`$#,##0.00`), a percentage (`0.0%`) and a count (`#,##0`), on a scalar, a data column and a formula column. Exported, opened in LibreOffice and recalculated, those cells have those codes. Their values are the same, with 0 mismatches.
 - `forge import` of that workbook gives the three `format:` back.
 - A file without `format:` exports the workbook it exports today, byte for byte apart from the time, on every file in `examples/`.

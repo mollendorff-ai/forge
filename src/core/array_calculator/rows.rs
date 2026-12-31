@@ -173,9 +173,8 @@ mod tests {
                 .and_then(|model| ArrayCalculator::new(model).calculate_all().ok());
         let s = |name: &str| scalar(model.as_ref(), &format!("s.{name}"));
         assert_eq!(s("m"), Some(3.0));
-        // "1" is read as a number until E-RANGE-NUMERIC-TEXT; "NaN" and "inf"
-        // are left out
-        assert_eq!(s("w"), Some(1.0));
+        // "1" is text too, left out as Excel's SUM page says (E-RANGE-NUMERIC-TEXT)
+        assert_eq!(s("w"), Some(0.0));
         assert_eq!(s("nan"), Some(-1.0));
         assert_eq!(s("infinity"), Some(-1.0));
     }
@@ -291,7 +290,7 @@ mod tests {
     /// decision, 2026-12-09): A23 (`SUMPRODUCT(LEN(d.q))` 10, Forge 18),
     /// E-TEXT-FUNCTIONS-OF-AN-ARRAY's, is back in its place since that item
     /// was built; F1, F2, G1, G2 and G4 (numeric text in a range read as a
-    /// number) are E-RANGE-NUMERIC-TEXT's.
+    /// number) are back in their places since E-RANGE-NUMERIC-TEXT was built.
     mod blind {
         use crate::core::array_calculator::ArrayCalculator;
 
@@ -478,6 +477,9 @@ mod tests {
         fn a_column_of_text_that_reads_as_numbers() {
             let model = "_forge_version: \"5.3.0\"\nd:\n  n: [1, 2, 3]\n  m: '=TEXT(n, \"0\")'\n  r: '=m + 1'\n";
             let cases = [
+                // text in a range is ignored, numeric text included
+                ("F1", "=SUM(d.m)", 0.0),
+                ("F2", "=COUNT(d.m)", 0.0),
                 ("F3", "=COUNTA(d.m)", 3.0),
                 ("F4", "=SUMPRODUCT(d.m)", 0.0),
                 // -- turns "1", "2", "3" into 1 + 2 + 3
@@ -500,7 +502,11 @@ mod tests {
             let model =
                 "_forge_version: \"5.3.0\"\nd:\n  n: [3, 5, 7]\n  m: '=IF(n = 3, \"010\", n)'\n";
             let cases = [
+                // "010" is text, ignored: 5 + 7
+                ("G1", "=SUM(d.m)", 12.0),
+                ("G2", "=COUNT(d.m)", 2.0),
                 ("G3", "=COUNTA(d.m)", 3.0),
+                ("G4", "=MAX(d.m)", 7.0),
                 // the text keeps its kind
                 ("G5", "=IF(ISNUMBER(INDEX(d.m,1)),1,0)", 0.0),
                 // "010" has 3 characters; the number 10 would give 2
@@ -549,14 +555,16 @@ mod tests {
         /// E-RANGE-NAN-TEXT's blind cases (ADR-090), by a fresh agent on
         /// Sonnet 5.5 from the item and Excel's pages alone (2026-12-10):
         /// NaN, inf and Infinity are words, ignored in a range, #VALUE! in
-        /// VALUE and arithmetic; 1E2 is a number's text. Its B31,
-        /// SUM(w.a, w.b) 0, reads "1E2" in a range: E-RANGE-NUMERIC-TEXT's
+        /// VALUE and arithmetic; 1E2 is a number's text. Its B31 reads "1E2" in
+        /// a range, back in its place since E-RANGE-NUMERIC-TEXT was built
         #[test]
         fn words_that_rust_reads_as_numbers() {
             let model = "_forge_version: \"5.3.0\"\nw:\n  a: [\"NaN\", \"nan\", \"inf\"]\n  b: [\"-inf\", \"Infinity\", \"1E2\"]\n  n: [1, 2, 3]\n";
             let cases = [
                 // these words are text, which COUNT ignores
                 ("B30", "=COUNT(w.a)", 0.0),
+                // text in a range is ignored, "1E2" included
+                ("B31", "=SUM(w.a, w.b)", 0.0),
                 ("B32", "=COUNTA(w.a) + COUNTA(w.b)", 6.0),
                 // VALUE of a word is #VALUE!
                 ("B33", "=IFERROR(VALUE(INDEX(w.a, 1)), -1)", -1.0),

@@ -11,5 +11,6 @@ mod previous_rows;
 mod text_results;
 pub mod workbook_refs;
 
+pub(crate) use exporter::keep_uncertain_columns;
 pub use exporter::ExcelExporter;
 pub use importer::ExcelImporter;

@@ -10,7 +10,7 @@ mod tests {
 
     /// Run `git` in `dir` at a given date, giving what it prints.
     fn git(dir: &Path, date: &str, args: &[&str]) -> String {
-        let out = Command::new("git")
+        let out = crate::outside_this_repository(&mut Command::new("git"))
             .current_dir(dir)
             .env("GIT_COMMITTER_DATE", date)
             .env("GIT_AUTHOR_DATE", date)
@@ -100,7 +100,7 @@ mod tests {
 
     /// What `scripts/metrics.py` prints for a repository.
     fn report_of(dir: &Path) -> String {
-        let out = Command::new("python3")
+        let out = crate::outside_this_repository(&mut Command::new("python3"))
             .arg("-I")
             .arg(root().join("scripts/metrics.py"))
             .arg(dir)

@@ -69,7 +69,7 @@ export function distCard(s, d, dists, { name, unit, deleteButton, editButton, id
   const known = dists.find((x) => same(x.name, d.kind));
   const params = known ? known.params : d.args.map((_, i) => `argument ${i + 1}`);
   const id = (i) => `${idp}${s.path.replace(/[^A-Za-z0-9_-]/g, "_")}-${i}`;
-  return `<div class="row dist" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${s.path.startsWith("@") ? "" : ` data-scalar="${esc(s.path)}"`} data-dist="${esc(s.path)}">
+  return `<div class="row dist" data-card="${esc(s.path)}" data-path="${esc(s.path)}" data-scalar="${esc(s.path)}" data-dist="${esc(s.path)}">
     <div class="res-top"><div class="res-name">${esc(name)}${unit}</div><span class="tag">a range</span>${deleteButton}</div>
     <div class="dist-plan"><span class="lab">plan</span><span class="res-val" data-val></span><span class="note" data-dist-mean></span></div>
     <div class="chips" role="group" aria-label="Distribution of ${esc(name)}"><button type="button" class="chip" data-dfixed="${esc(s.path)}" aria-pressed="false">fixed</button>${dists.map((x) => `<button type="button" class="chip" data-dkind="${esc(x.name)}" aria-pressed="${same(x.name, d.kind)}">${esc(x.name.slice(3))}</button>`).join("")}</div>

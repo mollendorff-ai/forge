@@ -44,10 +44,7 @@ pub fn eval_textjoin(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErro
         )));
     }
     let delimiter = evaluate(&args[0], ctx)?.as_text();
-    let ignore_empty = match evaluate(&args[1], ctx)? {
-        Value::Boolean(b) => b,
-        other => other.as_number().is_some_and(|n| n != 0.0),
-    };
+    let ignore_empty = evaluate(&args[1], ctx)?.argument_flag()?;
     let mut pieces = Vec::new();
     for arg in &args[2..] {
         match evaluate(arg, ctx)? {

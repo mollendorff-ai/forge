@@ -15,7 +15,7 @@ The crate is [`mollendorff-forge`](https://crates.io/crates/mollendorff-forge) (
 
 ```toml
 [dependencies]
-mollendorff-forge = { version = "10.0.0-rc.50", default-features = false }
+mollendorff-forge = { version = "10.0.0-rc.53", default-features = false }
 ```
 
 `default-features = false` leaves out the command line, the MCP server and the REST API (feature `cli`), and with them most of the dependencies: what is left is the parser, the calculator, the analyses and each command's `*_core` function, which build for `wasm32-unknown-unknown`. Add `features = ["excel"]` for the workbook export and import. The default features are the whole `forge` program.
@@ -68,7 +68,7 @@ curl -X POST http://127.0.0.1:8080/api/v1/calculate \
   -d '{"content": "_forge_version: \"5.1.0\"\nplan:\n  price: 40\n  units: 120\n  revenue: {formula: \"=plan.price * plan.units\"}\n", "dry_run": true}'
 ```
 
-The answer's main fields (it also has `request_id`, `file_path` and `message`, and `result` its `tables`, `unit_warnings`, `file_updated` and `dry_run`):
+The answer's main fields (it also has `request_id`, `file_path` and `message`, and `result` its `tables`, `unit_warnings`, `warnings` (a name under `IFERROR`, `IFNA`, `TYPE` or an `IS` function that names nothing in the model; left out when empty), `file_updated` and `dry_run`):
 
 ```json
 {"success": true, "data": {"calculated": true, "dry_run": true, "result": {"scalars": {"plan.price": 40.0, "plan.revenue": 4800.0, "plan.units": 120.0}}}}

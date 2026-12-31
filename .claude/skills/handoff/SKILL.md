@@ -34,8 +34,17 @@ Give the reason in one or two sentences. Do not hedge between the two.
 
 ## 2. Before writing it: put what lasts where it lasts
 
-A handoff is read once; the repository is read by every session. Before
-writing the prompt, on this session's branch:
+A handoff is read once, by one session, and is written when the session
+leaving it is longest and most tired: never trust it alone. The repository is
+read by every session. Before writing the prompt, on this session's branch:
+
+- **The state of the work** is in the pull request's description (its state,
+  next items, what is not on `main`, what the maintainer decided, dated),
+  updated now. A fresh session with no handoff must be able to carry on from
+  the open pull requests and `git log` alone.
+- **A decision the maintainer made in this session** goes into the file it
+  governs (the rules file, the sessions page, the item, an ADR) now, dated, if
+  it is not there yet. Said aloud and not written down, it is lost at the clear.
 
 - **Findings for this lane** go in its roadmap as backlog items with an
   acceptance, or on the item they belong to.
@@ -46,7 +55,7 @@ writing the prompt, on this session's branch:
   goes in the project's sessions page (`docs/SESSIONS.md` in Forge) or its
   rules file, whichever the rules file names.
 
-## 3. If fresh: write the handoff prompt
+## 3. If fresh: write the handoff prompt (a pointer, not the memory)
 
 Facts only, checked against the repository now (run `git status`, `git log`,
 the CI check for the head commit), never from memory. Put it in one code block
@@ -60,8 +69,8 @@ the user can paste after `/clear`, with these parts in this order:
 3. **In flight:** only what is not on `main` yet: work half done, by file; a
    decision the maintainer has not made yet; a check still running.
 4. **Next:** the roadmap item ids to take, in order, each with the model and
-   effort to run it with and why. The acceptance is in the roadmap: do not
-   copy it.
+   effort it needs and why (information only: step 5 gives the one setting).
+   The acceptance is in the roadmap: do not copy it.
 5. **New lessons:** only those not yet in the sessions page and not for it
    (true of this work alone). Usually none.
 
@@ -81,4 +90,4 @@ End your reply with one line: **the model and effort to run the handoff prompt w
 - **Sonnet, medium**: a contained change with tests to write.
 - **Opus, medium or high**: judging results against reference figures, designing prompts or experiments, or work where a wrong answer is costly (an engine answer, a large gate).
 
-If the first step is a lookup and a later one is heavy, say so: start light and name the step that needs more. Do not repeat the per-item models of "Next": this line is for the session as a whole.
+The line gives **one** model and effort for the whole session, the highest any step in the batch needs, because the maintainer sets one per lane when he clears it and a session cannot change its own: a light first step then runs at that level too. Do not repeat the per-item models of "Next": this line is for the session as a whole.

@@ -24,10 +24,10 @@ pub struct BinomialTree {
 }
 
 /// A tree's up and down moves and the probability of the up move
-struct Lattice {
+pub(super) struct Lattice {
     up: f64,
     down: f64,
-    p: f64,
+    pub(super) p: f64,
 }
 
 /// Option style (American vs European)
@@ -84,7 +84,7 @@ impl BinomialTree {
     /// q) dt - sigma sqrt(dt)), whose risk-neutral p = 1 / (1 + e^(sigma
     /// sqrt(dt))) is always in (0, 1/2] and whose limit at no volatility is
     /// the deterministic path. Both converge to the same Black-Scholes value.
-    fn lattice(&self) -> Lattice {
+    pub(super) fn lattice(&self) -> Lattice {
         let dt = self.dt();
         let jump = self.volatility * dt.sqrt();
         let drift = (self.rate - self.dividend_yield) * dt;
@@ -101,12 +101,12 @@ impl BinomialTree {
     }
 
     /// The price at a node `ups` moves up and `downs` moves down from now
-    fn spot_at(&self, lattice: &Lattice, ups: u16, downs: u16) -> f64 {
+    pub(super) fn spot_at(&self, lattice: &Lattice, ups: u16, downs: u16) -> f64 {
         self.spot * lattice.up.powi(i32::from(ups)) * lattice.down.powi(i32::from(downs))
     }
 
     /// Calculate discount factor per step
-    fn discount(&self) -> f64 {
+    pub(super) fn discount(&self) -> f64 {
         (-self.rate * self.dt()).exp()
     }
 

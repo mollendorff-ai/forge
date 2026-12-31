@@ -15,7 +15,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 import { chromium } from "playwright";
-import { about } from "../decision.js";
+import { about, worth } from "../decision.js";
 
 const [where] = process.argv.slice(2);
 const dir = resolve(where);
@@ -64,7 +64,7 @@ for (const withDecision of [true, false]) {
     const evpi = shown.find((s) => s.evpi !== undefined);
     if (Number(evpi?.evpi) !== d.evpi.value || evpi.text.indexOf(about(d.evpi.value)) < 0) fail(`EVPI shows ${JSON.stringify(evpi)}, simulate gives ${d.evpi.value}`);
     const inputs = shown.filter((s) => s.decisionInput !== undefined).map((s) => [s.decisionInput, Number(s.value), s.text]);
-    const want = d.inputs.values.map((i) => [i.input, i.value, `${i.input}${about(i.value)}`]);
+    const want = d.inputs.values.map((i) => [i.input, i.value, `${i.input}${worth(i, d.runs)}`]);
     if (JSON.stringify(inputs) !== JSON.stringify(want)) fail(`inputs show ${JSON.stringify(inputs)}, simulate gives ${JSON.stringify(want)}`);
     // The stall by hand: open best at -500, EVPI 1,500, the weather worth all of it, the cost nothing
     if (d.best !== "open" || Math.abs(d.evpi.value - 1500) > 1 || d.inputs.values[0].input !== "stall.weather" || Math.abs(d.inputs.values[0].value - 1500) > 1 || d.inputs.values[1].value !== 0) fail(`the stall is not as by hand: ${JSON.stringify(d)}`);

@@ -143,13 +143,14 @@ pub fn probability_seek_core(
 
     let (op, threshold) = parse_threshold(&goal.threshold).map_err(ForgeError::Validation)?;
     let plan = crate::core::array_calculator::CalcPlan::new();
+    let threads = crate::monte_carlo::parallel::threads();
     let mut simulations = 0;
     let mut probability_at = |value: f64| -> ForgeResult<f64> {
         let mut trial = model.clone();
         trial
             .override_scalar(&resolved, Some(value), None)
             .map_err(ForgeError::Validation)?;
-        let result = run_model(&config, &trial, &plan, true)?;
+        let result = run_model(&config, &trial, &plan, (true, threads))?;
         simulations += 1;
         Ok(evaluate_threshold(
             &result.outputs[&goal.output].samples,

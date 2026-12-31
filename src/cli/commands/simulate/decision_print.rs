@@ -3,7 +3,7 @@
 //! worth, and each input's value, largest first.
 
 use crate::cli::commands::report::{display_number, display_whole};
-use crate::monte_carlo::decision::DecisionFigures;
+use crate::monte_carlo::decision::{DecisionFigures, InputValue};
 
 /// Fewer runs than this lean the values low (ADR-083, decision 7)
 const FIRM_RUNS: usize = 5_000;
@@ -17,10 +17,34 @@ fn about(x: f64) -> String {
     let digits = 2.0 - x.abs().log10().floor();
     let step = 10_f64.powf(-digits);
     let rounded = (x / step).round() * step;
-    let shown = display_number(rounded);
+    // The report's numbers keep 6 decimals at most, and a bound of 3e-7
+    // would read as 0: below 1,000 write as many as the three digits need;
+    // from 1,000 the report's form, which separates the thousands
+    let shown = num_traits::cast::<f64, usize>(digits)
+        .filter(|_| rounded.abs() < 1000.0)
+        .map_or_else(
+            || display_number(rounded),
+            |places| format!("{rounded:.places$}"),
+        );
     format!(
         "about {}",
         shown.trim_end_matches('0').trim_end_matches('.')
+    )
+}
+
+/// One input's value as the report writes it: "about" its value; or, when
+/// the runs cannot tell it from 0, the most it may be worth (ADR-083's
+/// addendum of 2026-12-17), since a 0 reads as "not worth finding out"
+fn worth(input: &InputValue, runs: usize) -> String {
+    input.under().map_or_else(
+        || about(input.value),
+        |under| {
+            format!(
+                "under {}, which {} runs cannot tell from 0",
+                about(under),
+                display_whole(crate::core::precision::count(runs))
+            )
+        },
     )
 }
 
@@ -82,7 +106,7 @@ pub(super) fn decision_lines(figures: &DecisionFigures) -> Vec<String> {
             lines.push(format!(
                 "   {:<named$}  {}",
                 input.input,
-                about(input.value)
+                worth(input, figures.runs)
             ));
         }
     }
@@ -184,11 +208,187 @@ mod tests {
                 "Knowing every uncertain input before choosing (EVPI) is worth about 1,500; a study that costs more is not worth buying",
                 "Knowing one input before choosing is worth, largest first:",
                 "   weather  about 1,500",
-                "   cost     0",
+                "   cost     under about 68.4, which 10,000 runs cannot tell from 0",
                 "Not read by season.profit, worth 0: mood",
                 "Columns not valued (each is many inputs): months.demand",
             ]
         );
+    }
+
+    /// F-VALUE-OF-INFORMATION-UNSURE-ZERO's case: `unknown.monday_recapture`,
+    /// estimate 155, standard error 119 at 5,000 runs, worth 262 at
+    /// 200,000 (272 to 277 by a fine-binned reference), was printed as 0.
+    /// The most it may be worth is 155 + 3 x 119 = 512, by hand; an input
+    /// whose standard error is 0 never changes the choice, and is 0
+    #[test]
+    fn a_value_the_runs_cannot_tell_from_0_is_printed_as_a_bound() {
+        let unsure = |estimate: f64, standard_error: f64| InputValue {
+            input: "unknown.monday_recapture".to_string(),
+            estimate,
+            standard_error,
+            ..InputValue::default()
+        };
+        assert_eq!(
+            worth(&unsure(155.0, 119.0), 5_000),
+            "under about 512, which 5,000 runs cannot tell from 0"
+        );
+        // An estimate below 0 is the estimator's lean: floored at 0
+        assert_eq!(
+            worth(&unsure(-40.0, 119.0), 5_000),
+            "under about 357, which 5,000 runs cannot tell from 0"
+        );
+        assert_eq!(worth(&unsure(0.0, 0.0), 5_000), "0");
+    }
+
+    /// The blind cases' lines: (estimate, standard error, runs, the line,
+    /// `under`), each worked by hand by the agent that wrote them
+    const BLIND_LINES: [(f64, f64, usize, &str, Option<f64>); 15] = [
+        (
+            155.0,
+            119.0,
+            5_000,
+            "under about 512, which 5,000 runs cannot tell from 0",
+            Some(512.0),
+        ),
+        // 3 > 3 is false: not reported
+        (
+            3.0,
+            1.0,
+            5_000,
+            "under about 6, which 5,000 runs cannot tell from 0",
+            Some(6.0),
+        ),
+        (3.001, 1.0, 5_000, "about 3", None),
+        (3.01, 1.0, 5_000, "about 3.01", None),
+        (
+            0.0,
+            1.0,
+            5_000,
+            "under about 3, which 5,000 runs cannot tell from 0",
+            Some(3.0),
+        ),
+        (
+            -50.0,
+            20.0,
+            5_000,
+            "under about 60, which 5,000 runs cannot tell from 0",
+            Some(60.0),
+        ),
+        (0.0, 0.0, 5_000, "0", None),
+        (
+            0.000_030,
+            0.000_031,
+            5_000,
+            "under about 0.000123, which 5,000 runs cannot tell from 0",
+            Some(0.000_123),
+        ),
+        (
+            1_234_567.0,
+            600_000.0,
+            5_000,
+            "under about 3,030,000, which 5,000 runs cannot tell from 0",
+            Some(3_034_567.0),
+        ),
+        (
+            1_200_000.0,
+            500_000.0,
+            5_000,
+            "under about 2,700,000, which 5,000 runs cannot tell from 0",
+            Some(2_700_000.0),
+        ),
+        // 999.6 rounds up across the power of ten
+        (
+            0.0,
+            333.2,
+            5_000,
+            "under about 1,000, which 5,000 runs cannot tell from 0",
+            Some(999.6),
+        ),
+        (
+            0.0,
+            2.0,
+            1,
+            "under about 6, which 1 runs cannot tell from 0",
+            Some(6.0),
+        ),
+        (
+            0.0,
+            2.0,
+            1_000_000,
+            "under about 6, which 1,000,000 runs cannot tell from 0",
+            Some(6.0),
+        ),
+        (
+            0.0,
+            2.0,
+            999,
+            "under about 6, which 999 runs cannot tell from 0",
+            Some(6.0),
+        ),
+        (
+            0.0,
+            0.000_000_1,
+            5_000,
+            "under about 0.0000003, which 5,000 runs cannot tell from 0",
+            Some(3e-7),
+        ),
+    ];
+
+    /// Blind cases (ADR-090), written by a fresh agent from ADR-083's
+    /// addendum of 2026-12-17 alone, each figure worked by hand there:
+    /// (estimate, standard error, runs, the line, `under`)
+    #[test]
+    fn blind_cases_of_the_printed_line() {
+        for (estimate, standard_error, runs, line, under) in BLIND_LINES {
+            let value = if estimate > 3.0 * standard_error {
+                estimate
+            } else {
+                0.0
+            };
+            let input = InputValue {
+                input: "x".to_string(),
+                value,
+                estimate,
+                standard_error,
+                ..InputValue::default()
+            };
+            assert_eq!(worth(&input, runs), line, "{estimate} {standard_error}");
+            match (input.under(), under) {
+                (Some(got), Some(want)) => {
+                    assert!((got - want).abs() <= 1e-9 * want.abs(), "{got} {want}");
+                },
+                (got, want) => assert_eq!(got, want),
+            }
+        }
+    }
+
+    /// Blind cases (ADR-090), as above: reported values, and a standard
+    /// error of 0
+    #[test]
+    fn blind_cases_of_a_reported_value() {
+        for (value, standard_error, line) in [
+            (1500.4, 1.0, "about 1,500"),
+            (51.234, 1.0, "about 51.2"),
+            (0.30631, 0.01, "about 0.306"),
+            (1_234_567.0, 1.0, "about 1,230,000"),
+            (999.6, 1.0, "about 1,000"),
+            (0.099_999_6, 0.001, "about 0.1"),
+            (5.0, 0.0, "about 5"),
+        ] {
+            let input = InputValue {
+                value,
+                estimate: value,
+                standard_error,
+                ..InputValue::default()
+            };
+            assert_eq!(worth(&input, 5_000), line);
+            assert_eq!(input.under(), None);
+        }
+        let below = InputValue {
+            estimate: -1.0,
+            ..InputValue::default()
+        };
+        assert_eq!((worth(&below, 5_000).as_str(), below.under()), ("0", None));
     }
 
     #[test]

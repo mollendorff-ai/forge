@@ -169,10 +169,9 @@ impl ArrayCalculator {
     /// of them that are also a name in the context of their own, which are
     /// laid over it.
     pub(super) fn short_names(&self, section: Option<&str>) -> Rc<plan::ShortNames> {
-        let key = section.map(str::to_string);
         if let Some(found) = self
             .plan
-            .structure(self.fingerprint, |s| s.short_names.get(&key).cloned())
+            .structure(self.fingerprint, |s| s.short_names.get(section).cloned())
         {
             return found;
         }
@@ -199,7 +198,7 @@ impl ArrayCalculator {
             shadowing,
         });
         self.plan.structure(self.fingerprint, |s| {
-            s.short_names.insert(key, Rc::clone(&resolved));
+            s.short_names.insert(section, Rc::clone(&resolved));
         });
         resolved
     }

@@ -9,6 +9,7 @@ keeps each round's answers with the Forge release they were asked about.
     python3 -I excel_asked.py --write questions.xlsx   # the workbook to send
     python3 -I excel_asked.py --write lookup.xlsx lookup   # a later round's
     FORGE=../../target/release/forge python3 -I excel_asked.py   # Forge against Excel's answers
+    FORGE=../../target/release/forge python3 -I excel_asked.py --fail   # exit 1 when a row Forge got right, or whose item is built, differs
 
 A text answer is written as it is shown ("a"); a logical value as TRUE or
 FALSE; an error by its name. Rows a release fixes stop being printed.
@@ -129,8 +130,8 @@ ROUND_FINANCIAL = [
 # ISNUMBER(DATE(2024,1,15)) TRUE and ISTEXT of it FALSE, with TYPE 1 (row
 # 47), held by E-DATE-TYPE-AND-ISNUMBER.
 ROUND_CLOSEST = [
-    (56, '=XMATCH(10,{1,"z",TRUE},1)', "2", "#N/A", "E-XMATCH-CLOSEST-ORDER-OF-TYPES"),
-    (57, '=XMATCH(FALSE,{1,"a",TRUE},-1)', "2", "#N/A", "E-XMATCH-CLOSEST-ORDER-OF-TYPES"),
+    (56, '=XMATCH(10,{1,"z",TRUE},1)', "2", "#N/A", "Forge agrees: E-XMATCH-CLOSEST-ORDER-OF-TYPES, built"),
+    (57, '=XMATCH(FALSE,{1,"a",TRUE},-1)', "2", "#N/A", "Forge agrees: E-XMATCH-CLOSEST-ORDER-OF-TYPES, built"),
     (58, "=XMATCH(0.5,$F$3:$F$6,-1)", "#N/A", "#N/A", "Forge agrees (an empty cell is skipped)"),
     (59, "=ISBLANK($F$4)", "TRUE", "TRUE", "the check of row 58"),
     (60, "=XMATCH(1,FILTER({1,2},{FALSE,FALSE}),-1)", "#CALC!", "#N/A", "blind_cases_awaiting_excel, case 42"),
@@ -179,7 +180,7 @@ ROUND_INPUTS = [
     (76, "=XNPV(0.1,{-100,TRUE,40},{45306,45366,45473})", "#NUM!", "-59.7", "E-XNPV-LOGICAL-IS-NUM-ERROR"),
     (77, "=DAYS(45651.75,45366)", "285", "285", "a time of day in DAYS: cut (Forge, Gnumeric) or kept (LibreOffice, 285.75)?"),
     (78, "=SMALL({4,1,9,2,7},2.7)", "2", "2", "a fractional k: cut (Forge, LibreOffice, 2) or rounded up (Gnumeric, 4)?"),
-    (79, "=XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7})", "#VALUE!", "9", "E-XLOOKUP-ROW-AGAINST-COLUMN"),
+    (79, "=XLOOKUP(4,{1,2,4,7,9},{4;1;9;2;7})", "#VALUE!", "9", "Forge agrees: E-XLOOKUP-ROW-AGAINST-COLUMN, built"),
 ]
 # What F3:F6 hold for the rows that read them
 CELLS_F3_F6 = [1, None, 3, None]
@@ -246,6 +247,14 @@ def forge_answer(forge, formula, workdir):
         f.write(f'_forge_version: "5.1.0"\nt:\n  c: {{formula: {json.dumps(formula)}}}\n')
     out = subprocess.run([forge, "calculate", y, "--dry-run"], capture_output=True, text=True)
     m = re.search(r"t\.c = (.*)", out.stdout)
+    if not m and "t.c: result is not a number" in out.stdout + out.stderr:
+        # a scalar holds no text: a column of a one-row table does
+        with open(y, "w") as f:
+            f.write(f'_forge_version: "5.1.0"\ns:\n  k: [1]\n  c: {json.dumps(formula)}\n')
+        col = subprocess.run([forge, "calculate", y, "--dry-run"], capture_output=True, text=True)
+        t = re.search(r"\bc = \[(.*)\]", col.stdout)
+        if t:
+            return json.loads(t.group(1)) if t.group(1).startswith('"') else t.group(1)
     if not m:
         err = re.search(r"t\.c: (#(?:VALUE!|NUM!|DIV/0!|N/A|REF!|NAME\?|CALC!))", out.stdout + out.stderr)
         return err.group(1) if err else "refused"
@@ -253,6 +262,21 @@ def forge_answer(forge, formula, workdir):
     if re.fullmatch(r"=(TRUE|FALSE)[<>].*", formula):
         return {"1": "TRUE", "0": "FALSE"}.get(v, v)  # Forge prints a comparison as TRUE or FALSE since E-LOGICAL-ABOVE-NUMBERS
     return v
+
+
+def built():
+    """The ids of every lane's done items, from the roadmaps."""
+    import glob, yaml
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".asimov")
+    ids = set()
+    for path in glob.glob(os.path.join(root, "roadmap", "*.yaml")) + [os.path.join(root, "roadmap.yaml")]:
+        for item in (yaml.safe_load(open(path)) or {}).get("done") or []:
+            if isinstance(item, dict) and item.get("id"):
+                ids.add(str(item["id"]))
+    return ids
+
+
+BUILT = built()
 
 
 def agrees(got, excel, formula):
@@ -274,7 +298,7 @@ def main():
         return
     forge = os.environ.get("FORGE", "forge")
     os.makedirs("work", exist_ok=True)
-    asked = differ = 0
+    asked = differ = new = 0
     for name, cases in ROUNDS.items():
         for row, formula, excel, _, held in cases:
             if excel is None or row in ELSEWHERE:
@@ -283,13 +307,21 @@ def main():
             got = forge_answer(forge, formula, "work")
             if not agrees(got, excel, formula):
                 differ += 1
-                print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}")
-    print(f"== {asked} answered cases; {differ} where Forge is not Excel; rows {', '.join(map(str, ELSEWHERE))} judged on Forge's names elsewhere")
+                # new: a row Forge answered as Excel does, or whose item is
+                # built, unless its note says why it still differs (", built: ")
+                again = held.startswith("Forge agrees") or (
+                    any(i in BUILT for i in re.findall(r"\b[A-Z]{1,2}-[A-Z0-9-]*[A-Z0-9]\b", held)) and ", built: " not in held)
+                new += again
+                print(f"{row:3} {formula:52} Excel {excel:9} Forge {got:9} {held}" + ("  <- NEW: Forge agreed, or its item is built" if again else ""))
+    print(f"== {asked} answered cases; {differ} where Forge is not Excel, {new} of them rows it agreed on or whose item is built; "
+          f"rows {', '.join(map(str, ELSEWHERE))} judged on Forge's names elsewhere")
     for name, cases in ROUNDS.items():
         waiting = [row for row, _, excel, _, _ in cases if excel is None]
         if waiting:
             print(f"== round {name}: {len(waiting)} asked, not yet answered (rows {waiting[0]} to {waiting[-1]})")
+    return new
 
 
 if __name__ == "__main__":
-    main()
+    # --fail: exit 1 when a row Forge answered as Excel does, or whose item is built, differs
+    sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)

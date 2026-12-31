@@ -115,6 +115,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `lanes.rs` | Each lane in `.asimov/project.yaml` has its roadmap, and a change's changelog entry is a fragment in `changelog.d/` |
 | `function_cases.rs` | Every function Forge lists has a case that checks it against another engine |
 | `functions_page.rs` | `docs/FUNCTIONS.md` is exactly what CI writes from `forge functions --json`, so a hand-written line fails before it merges |
+| `gh_fields.rs` | A workflow asks `gh pr view --json` only for fields `gh` lists, so an unknown one fails here and not after 140 minutes of a release |
 | `own_functions_page.rs` | The rules `docs/FEATURES.md` gives for `VARIANCE`, `VARIANCE_PCT`, `VARIANCE_STATUS`, `BREAKEVEN_UNITS` and `BREAKEVEN_REVENUE` are what `forge calculate` gives: each row of its table is run |
 | `metadata.rs` | `CITATION.cff`, `.well-known/security.txt`, `server.json` (the MCP Registry's entry), `.claude-plugin/marketplace.json`, `skills/.claude-plugin/plugin.json` and `plugins/mollendorff-forge-mcp/.claude-plugin/plugin.json` (the Claude Code plugins, ADR-086) agree with `Cargo.toml`, `SECURITY.md` and the binary |
 | `metrics.rs` | `scripts/metrics.py`, run on a small repository counted by hand, and `docs/METRICS.md` naming each part of its report |
@@ -122,6 +123,7 @@ An expected value is never changed silently: a pull request that changes or remo
 | `architecture_docs.rs` | These architecture pages: every link resolves, every path they name exists, every ADR is in the index, with the status the ADR states |
 | `wasm_tools.rs` | `forge-wasm/README.md` has a row for each tool of the WebAssembly module (`TOOLS` in `forge-wasm/src/lib.rs`) |
 | `risks.rs` | The register of known risks ([16](16-RISKS.md)): each roadmap item an open risk names is in a roadmap, and is not done unless the row is marked accepted |
+| `roadmap_log.rs` | The logs of finished items (`.asimov/done/<lane>.yaml`, ADR-098) are lists, an item id is in one place across roadmaps and logs, and `scripts/roadmap-archive.py` moves items word for word |
 | `no_skipping.rs` | The budgets above |
 
 ## WebAssembly and Studio

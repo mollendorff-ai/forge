@@ -29,7 +29,7 @@ mod trig;
 mod typed;
 mod values;
 pub(crate) mod wildcard;
-pub use scope::{evaluate_without_row, Aliases};
+pub use scope::{evaluate_without_row, Aliases, LaidColumns};
 pub(crate) use serial::parse_date_value;
 pub use serial::{
     date_result, date_serial, excel_date_serial, excel_serial, serial_date_text, serial_day,
@@ -63,6 +63,14 @@ pub type NameMap<V> = HashMap<String, V, foldhash::fast::FixedState>;
 pub struct EvalContext {
     /// Scalar variables (name -> value)
     pub scalars: NameMap<Value>,
+    /// The columns of a row formula's table by their own names, laid over
+    /// the context for that formula (`ArrayCalculator::lay_context`) and
+    /// shared, not copied, from one formula of the table to the next. Read
+    /// before `scalars`, as a column laid among them hid a scalar of its
+    /// name; a name bound over them (LET, LAMBDA, a column growing row by row
+    /// through PREV) is taken out of them ([`EvalContext::unlay`]), so that it
+    /// hides the column as it did.
+    pub columns: Option<std::rc::Rc<LaidColumns>>,
     /// Table data (`table_name` -> `column_name` -> values)
     pub tables: NameMap<NameMap<std::sync::Arc<Vec<Value>>>>,
     /// Scenarios (`scenario_name` -> `variable_name` -> value)
@@ -87,12 +95,15 @@ pub struct EvalContext {
     pub given: std::cell::RefCell<Vec<(usize, Result<Value, EvalError>)>>,
     /// Set for the one evaluation whose array may keep its items' errors (`error_item.rs`)
     pub holding: std::cell::Cell<bool>,
+    /// The row and column of the item being worked of an array a function of
+    /// one value is given (`each_item.rs`)
+    pub item: std::cell::Cell<Option<(usize, usize)>>,
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
-    /// may use, with the full name each stands for. A name in `scalars`
-    /// comes first, so a column or a LAMBDA parameter laid over the context
-    /// hides a short name, as it hid one laid there.
+    /// may use, with the full name each stands for. A laid column and a name
+    /// in `scalars` come first, so a column or a LAMBDA parameter hides a
+    /// short name (see [`EvalContext::get_scalar`]).
     pub aliases: Option<std::rc::Rc<Aliases>>,
     /// Each table's column numbers as `forge export` lays the table out, the
     /// first column being 1 (column A): what COLUMN answers
@@ -114,6 +125,7 @@ impl EvalContext {
     pub fn new() -> Self {
         Self {
             scalars: NameMap::default(),
+            columns: None,
             tables: NameMap::default(),
             scenarios: HashMap::new(),
             current_row: None,
@@ -124,6 +136,7 @@ impl EvalContext {
             hidden_row: std::cell::Cell::new(0),
             given: std::cell::RefCell::new(Vec::new()),
             holding: std::cell::Cell::new(false),
+            item: std::cell::Cell::new(None),
             reader: std::cell::Cell::new(error_item::NO_READER),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
@@ -150,15 +163,6 @@ impl EvalContext {
         }
         self.current_row
             .map(|row| row.saturating_sub(self.lag.get()))
-    }
-
-    /// Get a scalar value by name
-    #[must_use]
-    pub fn get_scalar(&self, name: &str) -> Option<&Value> {
-        self.scalars.get(name).or_else(|| {
-            let full = self.aliases.as_ref()?.get(name)?;
-            self.scalars.get(full)
-        })
     }
 
     /// Get a table column
@@ -302,9 +306,7 @@ fn evaluate_call(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
     ctx.whole_args.borrow_mut().extend(
         args.iter()
             .enumerate()
-            .filter(|(position, _)| {
-                super::whole_column::is_whole_column(&upper, args.len(), *position)
-            })
+            .filter(|(position, _)| super::whole_column::is_whole_argument(&upper, args, *position))
             .map(|(_, arg)| std::ptr::from_ref(arg) as usize),
     );
     let result = evaluate_function(name, args, ctx);
@@ -417,12 +419,7 @@ thread_local! {
 /// ` Did you mean 'x'?` when a scalar, by its full name or by the short name a
 /// formula may use, is close to `wanted`; nothing when none is
 fn name_hint(wanted: &str, ctx: &EvalContext) -> String {
-    let names: Vec<&str> = ctx
-        .scalars
-        .keys()
-        .chain(ctx.aliases.iter().flat_map(|a| a.keys()))
-        .map(String::as_str)
-        .collect();
+    let names: Vec<&str> = ctx.names().collect();
     crate::error::closest(wanted, &names)
         .map(|c| format!(" Did you mean '{c}'?"))
         .unwrap_or_default()
@@ -439,10 +436,7 @@ fn column_hint(wanted: &str, ctx: &EvalContext) -> String {
         .flat_map(|(table, columns)| columns.keys().map(move |c| format!("{table}.{c}")))
         .collect();
     let names: Vec<&str> = ctx
-        .scalars
-        .keys()
-        .chain(ctx.aliases.iter().flat_map(|a| a.keys()))
-        .map(String::as_str)
+        .names()
         .chain(columns.iter().map(String::as_str))
         .collect();
     crate::error::closest(wanted, &names)
@@ -481,7 +475,7 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
                 key.push_str(table);
                 key.push('.');
                 key.push_str(column);
-                ctx.scalars.get(key.as_str()).cloned()
+                ctx.named(key.as_str()).cloned()
             });
             if let Some(value) = scalar {
                 return Ok(value);
@@ -687,10 +681,9 @@ pub(crate) fn number_or(arg: &Expr, ctx: &EvalContext, default: f64) -> Result<f
             )));
         }
     }
-    if matches!(value, Value::Null) {
-        return Ok(0.0); // an empty cell given for an argument is 0 (ADR-059)
-    }
-    Ok(value.as_number().unwrap_or(default))
+    // An empty cell is 0 (ADR-059), and text that is no number #VALUE!
+    // (E-TEXT-ARGUMENT-READ-AS-ZERO)
+    Ok(value.argument_number()?.unwrap_or(default))
 }
 
 /// Collect all numeric values from arguments (handles arrays)
@@ -1423,13 +1416,14 @@ mod tests {
         is_exactly_in("PMT(blank, 10, -1000)", &empty_cells(), 100.0);
     }
 
-    /// Date text before 1900-03-01, a date Excel does not hold, is read as a
-    /// plain number, so the answer is one too
+    /// Date text before 1900-03-01 is read as a plain number, so the answer
+    /// is one too: 5, as Excel's DATE page makes 1900-01-05 day 5 (it was 6,
+    /// a day late, E-DATE-TEXT-BEFORE-MARCH-1900)
     #[test]
     fn early_date_text_is_a_plain_number() {
         assert_eq!(
             eval("MAX(\"1900-01-05\", \"1900-01-03\")", &EvalContext::new()),
-            Ok(Value::Number(6.0))
+            Ok(Value::Number(5.0))
         );
     }
 

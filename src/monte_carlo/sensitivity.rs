@@ -115,30 +115,55 @@ pub fn spearman_correlation(x: &[f64], y: &[f64]) -> f64 {
         return 0.0;
     }
 
-    // Compute ranks
-    let x_ranks = compute_ranks(x);
-    let y_ranks = compute_ranks(y);
-
-    // Compute Pearson correlation of ranks
-    pearson_correlation(&x_ranks, &y_ranks)
+    spearman_with_ranks(x, &compute_ranks(y))
 }
 
-/// Compute ranks with tie handling (average ranks for ties)
-fn compute_ranks(values: &[f64]) -> Vec<f64> {
+/// [`spearman_correlation`] of `x` and a `y` already ranked by
+/// [`compute_ranks`]: an output's ranks, worked out once for all of its
+/// inputs. The same figure, bit for bit, as from `y` itself.
+#[must_use]
+pub fn spearman_with_ranks(x: &[f64], y_ranks: &[f64]) -> f64 {
+    if x.len() != y_ranks.len() || x.is_empty() {
+        return 0.0;
+    }
+    pearson_correlation(&compute_ranks(x), y_ranks)
+}
+
+/// Compute ranks with tie handling (average ranks for ties), as R's `rank()`.
+///
+/// An infinity ranks as the number it is, and a NaN (R's NA) after every
+/// number, each NaN its own rank in the order of `values` (`na.last = TRUE`).
+/// Unlike R, which ties equal values only, a number within 1e-10 of the
+/// first of a group of ties is tied with it.
+#[must_use]
+pub fn compute_ranks(values: &[f64]) -> Vec<f64> {
     let n = values.len();
 
-    // Create index-value pairs and sort
+    // Create index-value pairs and sort. Two numbers the order calls equal
+    // hold the same bits, which take the same average rank, so the order of
+    // equal pairs (the stability of the sort) changes no rank; the NaNs,
+    // of either sign, go last in their own order
     let mut indexed: Vec<(usize, f64)> = values.iter().copied().enumerate().collect();
-    indexed.sort_by(|a, b| a.1.total_cmp(&b.1));
+    indexed.sort_unstable_by(|a, b| match (a.1.is_nan(), b.1.is_nan()) {
+        (false, false) => a.1.total_cmp(&b.1),
+        (true, true) => a.0.cmp(&b.0),
+        (a_nan, b_nan) => a_nan.cmp(&b_nan),
+    });
 
     let mut ranks = vec![0.0; n];
 
     // Handle ties by averaging ranks
     let mut i = 0;
     while i < n {
-        let mut j = i;
-        // Find all elements with the same value
-        while j < n && (indexed[j].1 - indexed[i].1).abs() < 1e-10 {
+        // Each value is its own group at least, and a number takes in the
+        // numbers within 1e-10 of it (an infinity, the same infinity: the
+        // difference of two is NaN); a NaN is tied with nothing
+        let first = indexed[i].1;
+        let mut j = i + 1;
+        while j < n
+            && !first.is_nan()
+            && (indexed[j].1.total_cmp(&first).is_eq() || (indexed[j].1 - first).abs() < 1e-10)
+        {
             j += 1;
         }
 
@@ -223,6 +248,31 @@ mod tests {
 
         let rho = spearman_correlation(&x, &y);
         assert!(rho > 0.9, "Expected high positive correlation, got {rho}");
+    }
+
+    /// E-MONTE-CARLO-SPEED: an output ranked once gives each input the
+    /// figure ranking it again would, bit for bit. By hand: x ranks 1, 2.5,
+    /// 2.5, 4, 5 against y's 1 to 5 (both of mean 3), so the sum of products
+    /// of deviations is 9.5, the sums of squares 9.5 and 10, and rho is
+    /// 9.5 / sqrt(95) = 0.974679434480896
+    #[test]
+    fn an_output_ranked_once_gives_the_same_rho() {
+        let x = [1.0, 2.0, 2.0, 4.0, 5.0];
+        let y = [10.0, 20.0, 25.0, 40.0, 50.0];
+        let once = spearman_with_ranks(&x, &compute_ranks(&y));
+        assert_eq!(once.to_bits(), spearman_correlation(&x, &y).to_bits());
+        assert!((once - 0.974_679_434_480_896).abs() < 1e-15, "{once}");
+        assert!(spearman_with_ranks(&[1.0, 2.0], &[1.0]).abs() < 1e-15);
+        assert!(spearman_with_ranks(&[], &[]).abs() < 1e-15);
+    }
+
+    /// Values the order calls equal take one average rank, and -0 and 0,
+    /// which it tells apart, are tied as the same number: 0, -0, 0 and 7
+    /// rank 2, 2, 2 and 4 whatever the sort does with the equal ones
+    #[test]
+    fn equal_values_share_their_rank_whatever_their_order() {
+        assert_eq!(compute_ranks(&[0.0, -0.0, 0.0, 7.0]), [2.0, 2.0, 2.0, 4.0]);
+        assert_eq!(compute_ranks(&[7.0, 0.0, 0.0, -0.0]), [4.0, 2.0, 2.0, 2.0]);
     }
 
     #[test]
@@ -327,5 +377,45 @@ mod tests {
         assert!(spearman_correlation(&[1.0, 2.0], &[1.0]).abs() < 1e-15);
         assert!(spearman_correlation(&[], &[]).abs() < 1e-15);
         assert!(spearman_correlation(&[4.0, 4.0, 4.0], &[1.0, 2.0, 3.0]).abs() < 1e-15);
+    }
+
+    /// E-RANKS-OF-A-NON-FINITE-SAMPLE: a NaN or an infinity ended no group
+    /// of ties (`x - x` is NaN for both), so the ranks never ended. Each
+    /// figure is R 4's `rank()` (ties averaged, `na.last = TRUE`):
+    /// `rank(c(NaN, 1))` is 2 1, `rank(c(Inf, 1))` 2 1,
+    /// `rank(c(1, Inf, Inf, -Inf))` 2 3.5 3.5 1, `rank(c(NaN, 1, NaN))`
+    /// 2 1 3, and `rank(c(-Inf, NaN, 2, 2, Inf, NA))` 1 5 2.5 2.5 4 6 (a
+    /// NaN of either sign is R's NA). Each runs on a thread of its own,
+    /// so a hang fails the test rather than stopping the run.
+    #[test]
+    fn a_nan_or_an_infinite_sample_is_ranked_as_r_ranks_it() {
+        let ranked = |values: Vec<f64>| {
+            let (sent, received) = std::sync::mpsc::channel();
+            std::thread::spawn(move || sent.send(compute_ranks(&values)));
+            received
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the ranks end")
+        };
+        let nan = f64::NAN;
+        let inf = f64::INFINITY;
+        assert_eq!(ranked(vec![nan, 1.0]), [2.0, 1.0]);
+        assert_eq!(ranked(vec![inf, 1.0]), [2.0, 1.0]);
+        assert_eq!(ranked(vec![1.0, inf, inf, -inf]), [2.0, 3.5, 3.5, 1.0]);
+        assert_eq!(ranked(vec![nan, 1.0, nan]), [2.0, 1.0, 3.0]);
+        assert_eq!(
+            ranked(vec![-inf, -nan, 2.0, 2.0, inf, nan]),
+            [1.0, 5.0, 2.5, 2.5, 4.0, 6.0]
+        );
+    }
+
+    /// A number within 1e-10 of the first of a group is tied with it, and
+    /// one 1e-10 away is not (by hand, from the rule; R ties equal values
+    /// only, so its `rank()` is no judge here): 1 and 1 + 1e-12 share ranks 2
+    /// and 3, 2.5 each, above 0.5; 0 and 1e-10 (exactly 1e-10 apart) are 1
+    /// and 2.
+    #[test]
+    fn a_number_within_a_tenth_of_a_billionth_is_tied() {
+        assert_eq!(compute_ranks(&[1.0, 1.0 + 1e-12, 0.5]), [2.5, 2.5, 1.0]);
+        assert_eq!(compute_ranks(&[1e-10, 0.0]), [2.0, 1.0]);
     }
 }

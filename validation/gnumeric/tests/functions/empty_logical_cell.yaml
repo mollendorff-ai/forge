@@ -1,0 +1,48 @@
+# An empty cell among logical values (roadmap E-IMPORTED-BLANK-BOOLEAN-CELL):
+# null in a column of TRUE and FALSE, model format 5.7.0, as forge import
+# writes for an empty cell inside a sheet's column of logical values. It was
+# imported as FALSE. Expected figures by hand from Excel's pages: ISBLANK is
+# TRUE for an empty cell and ISLOGICAL FALSE; COUNTA counts the two cells that
+# hold a value, COUNTBLANK the empty one; COUNTIF(.., FALSE) and
+# COUNTIF(.., TRUE) the one cell that holds each. forge export leaves the cell
+# empty. Booleans are written as IF(..., 1, 0).
+
+_forge_version: "5.7.0"
+
+g:
+  ok: [true, null, false]
+  n: [1, 2, 3]
+
+assumptions:
+  test_empty_logical_cell_is_blank:
+    value: 1
+    formula: =IF(ISBLANK(INDEX(g.ok, 2)), 1, 0)
+    expected: 1
+  test_empty_logical_cell_is_not_logical:
+    value: 0
+    formula: =IF(ISLOGICAL(INDEX(g.ok, 2)), 1, 0)
+    expected: 0
+  test_empty_logical_cell_counta:
+    value: 2
+    formula: =COUNTA(g.ok)
+    expected: 2
+  test_empty_logical_cell_countblank:
+    value: 1
+    formula: =COUNTBLANK(g.ok)
+    expected: 1
+  test_empty_logical_cell_countif_false:
+    value: 1
+    formula: =COUNTIF(g.ok, FALSE)
+    expected: 1
+  test_empty_logical_cell_countif_true:
+    value: 1
+    formula: =COUNTIF(g.ok, TRUE)
+    expected: 1
+  test_empty_logical_cell_rows:
+    value: 3
+    formula: =ROWS(g.ok)
+    expected: 3
+  test_empty_logical_cell_sumif_false:
+    value: 3
+    formula: =SUMIF(g.ok, FALSE, g.n)
+    expected: 3

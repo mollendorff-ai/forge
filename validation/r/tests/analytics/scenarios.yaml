@@ -1,66 +1,56 @@
-# E2E Enterprise Scenario Analysis Tests
-# SCENARIO function is enterprise-only feature
-# Tests scenario-based analysis with probability-weighted outcomes
+# forge scenarios against R
 #
-# The SCENARIO function looks up values from named scenarios defined in the context.
-# Syntax: =SCENARIO(scenario_name, variable_name)
+# The probability-weighted mean of an output, each scenario's output, the
+# chance the output is positive and its range, as R computes them from the
+# same scenarios: sum(p * x), sum(p * (x > 0)), min(x) and max(x).
 #
-# Note: Scenario data must be provided via the evaluation context.
-# This YAML tests the function interface. For full scenario analysis with
-# probability weighting and expected value calculations, see CLI tools.
+# Each test is a model (values, a formula for Forge, the same in R as r_expr)
+# and its scenarios; the probabilities sum to 1.
 
 _forge_version: "1.0.0"
+_r_validator: "commands_validator.R"
 
-# Scenario definitions would be loaded into context
-# For testing purposes, we validate the formula interface
-# Real scenarios would come from JSON config files
+tests:
+  # profit = price * units - cost; the weighted mean is
+  # 0.5 * 400 + 0.3 * 1400 + 0.2 * -100 = 600
+  weighted_mean_of_a_profit:
+    command: scenarios
+    values: {price: 10, units: 100, cost: 600}
+    formula: "=assumptions.price * assumptions.units - assumptions.cost"
+    r_expr: "price * units - cost"
+    scenarios:
+      - {name: base, probability: 0.5, values: {price: 10}}
+      - {name: bull, probability: 0.3, values: {price: 20}}
+      - {name: bear, probability: 0.2, values: {price: 5}}
 
-assumptions:
-  # ═══════════════════════════════════════════════════════════════════════════
-  # SCENARIO function requires --scenario CLI flag and context setup
-  # These tests are placeholders - actual testing via CLI: forge predict --scenario
-  # See: ../forge/src/cli/commands/prediction.rs
-  # ═══════════════════════════════════════════════════════════════════════════
+  # Two inputs change together; 0.25 * (-300) + 0.25 * 2400 + 0.5 * 12000 = 6525
+  two_inputs_change_together:
+    command: scenarios
+    values: {price: 10, units: 100, cost: 300}
+    formula: "=assumptions.price * assumptions.units - assumptions.cost"
+    r_expr: "price * units - cost"
+    scenarios:
+      - {name: weak, probability: 0.25, values: {price: 0, units: 0}}
+      - {name: mid, probability: 0.25, values: {price: 9, units: 300}}
+      - {name: strong, probability: 0.5, values: {price: 30, units: 410}}
 
-  # Placeholder tests that return numeric values (forge calculate requires numeric scalars)
-  scenarios_placeholder_one:
-    value: null
-    formula: "=1+1"
-    expected: 2
+  # An output of exactly 0 is not positive: the chance is 0.4, not 0.7
+  a_zero_output_is_not_positive:
+    command: scenarios
+    values: {price: 10, units: 100, cost: 1000}
+    formula: "=assumptions.price * assumptions.units - assumptions.cost"
+    r_expr: "price * units - cost"
+    scenarios:
+      - {name: even, probability: 0.3, values: {price: 10}}
+      - {name: up, probability: 0.4, values: {price: 11}}
+      - {name: down, probability: 0.3, values: {price: 9}}
 
-  scenarios_placeholder_two:
-    value: null
-    formula: "=2*2"
-    expected: 4
-
-# ═══════════════════════════════════════════════════════════════════════════
-# TESTING NOTES
-# ═══════════════════════════════════════════════════════════════════════════
-#
-# The SCENARIO function requires an evaluation context with scenario data:
-#
-# Example context structure:
-# scenarios:
-#   base:
-#     revenue: 1000000
-#     growth_rate: 0.05
-#     costs: 800000
-#   bull:
-#     revenue: 1500000
-#     growth_rate: 0.15
-#     costs: 900000
-#   bear:
-#     revenue: 700000
-#     growth_rate: -0.05
-#     costs: 750000
-#
-# For comprehensive scenario analysis including:
-# - Probability distributions
-# - Monte Carlo sampling
-# - Sensitivity analysis
-# - Tornado charts
-#
-# Use the CLI command: forge predict --scenario <config.json>
-#
-# See: ../forge/src/cli/commands/prediction.rs
-# See: ../forge/examples/scenarios/ for JSON config examples
+  # A scenario that sets a value to the model's own
+  a_scenario_that_keeps_the_value:
+    command: scenarios
+    values: {rate: 0.05, base: 2000}
+    formula: "=assumptions.base * (1 + assumptions.rate) ^ 3"
+    r_expr: "base * (1 + rate) ^ 3"
+    scenarios:
+      - {name: as_is, probability: 0.6, values: {rate: 0.05}}
+      - {name: higher, probability: 0.4, values: {rate: 0.08}}

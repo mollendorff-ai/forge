@@ -61,13 +61,18 @@ pub fn try_evaluate(
                     _ => return Err(EvalError::new("LET variable name must be an identifier")),
                 };
 
-                let value = evaluate(value_expr, &new_ctx)?;
+                // An error is what the name holds, met by what reads it; an
+                // array keeps the errors of its items (ADR-093)
+                let value =
+                    super::error_item::kept(super::error_item::holding(value_expr, &new_ctx));
                 let typed = super::typed::is_typed(value_expr, &new_ctx);
                 // A name bound to a reference names what that does, for
                 // ISFORMULA, read before the name is bound
                 let holds =
                     !typed && super::info::holds_formula(value_expr, &new_ctx) == Some(true);
+                let text = super::info::typed_text(value_expr, &value, &new_ctx);
                 new_ctx.bind(name.clone(), value, typed);
+                new_ctx.typed_names.names_text(&name, text);
                 if !typed {
                     new_ctx.typed_names.names_formula(&name, holds);
                 }

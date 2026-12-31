@@ -199,7 +199,7 @@ Decision: Invest (EV = $0.2M > $0)
 
 ### 5. Real Options Analysis
 
-**What it does**: Values the flexibility to make future decisions (wait, expand, contract, abandon). Based on financial options theory.
+**What it does**: Values the flexibility to make future decisions (wait, expand, contract, abandon, stage, switch). Based on financial options theory.
 
 **Use when**:
 
@@ -222,6 +222,10 @@ Decision: Invest (EV = $0.2M > $0)
 | **Expand** | Build Phase 2 if Phase 1 succeeds | Upside capture |
 | **Contract** | Scale down if demand weak | Downside protection |
 | **Abandon** | Sell assets if project fails | Loss limitation |
+| **Compound** | A pilot by year 1, then the plant by year 3 | Losing only the pilot if it disappoints |
+| **Switch** | Run a plant on gas instead of coal, and back | Choosing the better mode |
+
+A staged plant is a `compound` option (`stages: [{cost, at}]`, each stage's cost and the latest year it can start); a switch of fuel is a `switch` option (`switch_to:` the other mode's value, volatility, correlation and yield, `exercise_cost` to switch and `switch_back_cost` to switch back, left out for a switch made once and for all). `binomial` values a stage starting any time up to its date and a switch made at any step; `black_scholes` values two stages by Geske's formula and a single free switch at the horizon by Margrabe's. `examples/plant-options.yaml` has both (ADR-096).
 
 **Key insight**: NPV assumes you're locked in. Real Options recognizes you can adapt.
 

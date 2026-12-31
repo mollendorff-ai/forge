@@ -170,13 +170,13 @@ impl ExcelImporter {
     ) -> Result<String, String> {
         let (refs, names) = read;
         let (height, _) = sheet.values.get_size();
-        refs
-            .to_forge(excel, &sheet.name, sheet.excel_row(1))
+        refs.to_forge(excel, &sheet.name, sheet.excel_row(1))
             .and_then(|forge| {
                 let other = (2..height).find(|&row| {
-                    sheet.formula(row, col).map(|excel| {
-                        refs.to_forge(&excel, &sheet.name, sheet.excel_row(row))
-                    }) != Some(Ok(forge.clone()))
+                    sheet
+                        .formula(row, col)
+                        .map(|excel| refs.to_forge(&excel, &sheet.name, sheet.excel_row(row)))
+                        != Some(Ok(forge.clone()))
                 });
                 if other.is_none() {
                     return Ok(forge);
@@ -187,9 +187,7 @@ impl ExcelImporter {
                     .map(|row| {
                         sheet
                             .formula(row, col)
-                            .ok_or_else(|| {
-                                format!("row {} holds no formula", sheet.excel_row(row))
-                            })
+                            .ok_or_else(|| format!("row {} holds no formula", sheet.excel_row(row)))
                             .and_then(|excel| {
                                 refs.to_forge_reading_above(
                                     &excel,
@@ -495,8 +493,18 @@ mod tests {
             ColumnValue::TextBlanks(vec![Some("Apple".to_string()), None])
         );
         assert_eq!(
-            convert(&[Data::Bool(true), Data::Bool(false), Data::Empty]),
-            ColumnValue::Boolean(vec![true, false, false])
+            convert(&[Data::Bool(true), Data::Bool(false)]),
+            ColumnValue::Boolean(vec![true, false])
+        );
+        // An empty cell among logical values stays empty, where it was FALSE
+        // (E-IMPORTED-BLANK-BOOLEAN-CELL)
+        assert_eq!(
+            convert(&[Data::Bool(true), Data::Empty, Data::Bool(false)]),
+            ColumnValue::Mixed(vec![
+                CellValue::Boolean(true),
+                CellValue::Empty,
+                CellValue::Boolean(false)
+            ])
         );
         // An error cell is its text
         assert_eq!(

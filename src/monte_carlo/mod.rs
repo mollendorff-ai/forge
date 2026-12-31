@@ -33,6 +33,7 @@ pub mod distributions;
 pub mod engine;
 #[cfg(feature = "excel")]
 pub mod excel_export;
+pub mod parallel;
 pub mod sampler;
 pub mod sensitivity;
 pub mod statistics;

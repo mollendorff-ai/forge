@@ -147,6 +147,8 @@ fn rows_together(
                 .entry(table_name.to_string())
                 .or_default()
                 .insert(column.clone(), Vec::with_capacity(row_count).into());
+            // The growing column hides the one laid for the formulas
+            ctx.unlay(column);
             ctx.scalars.insert(
                 column.clone(),
                 Value::Array(Vec::with_capacity(row_count).into()),
@@ -422,8 +424,9 @@ impl ArrayCalculator {
             rows_together(ctx, table_name, &formulas, row_count)
         })?;
 
-        let stored = self.model.tables.get_mut(table_name).expect(super::KEPT);
         for (column, values) in results {
+            self.forget_laid_column(table_name, &column);
+            let stored = self.model.tables.get_mut(table_name).expect(super::KEPT);
             stored.add_column(Column::new(column, values));
         }
         Ok(())
@@ -482,6 +485,27 @@ mod tests {
         for (got, want) in growth.iter().zip([110.0, 121.0, 133.1, 146.41]) {
             assert!((got - want).abs() < 1e-9, "{growth:?}");
         }
+    }
+
+    /// `running` holds 100 from an earlier calculation and is laid with it
+    /// while it is calculated row by row; `double` then reads the new
+    /// `running`, 10, 30, 60, 100 (by hand), so 20, 60, 120, 200 and not 200
+    /// in each row (E-MONTE-CARLO-SPEED)
+    #[test]
+    fn a_column_calculated_row_by_row_is_laid_with_its_new_values() {
+        let m = calculate(model(
+            &[
+                ("x", vec![10.0, 20.0, 30.0, 40.0]),
+                ("running", vec![100.0; 4]),
+            ],
+            &[
+                ("running", "=PREV(running, 0) + x"),
+                ("double", "=running * 2"),
+            ],
+        ))
+        .unwrap();
+        assert_eq!(numbers(&m, "running"), [10.0, 30.0, 60.0, 100.0]);
+        assert_eq!(numbers(&m, "double"), [20.0, 60.0, 120.0, 200.0]);
     }
 
     /// opening reads closing in the row above; closing reads opening in its own

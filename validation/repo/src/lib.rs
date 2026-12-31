@@ -22,6 +22,7 @@ pub mod doc_examples;
 pub mod docs_index;
 pub mod function_cases;
 pub mod functions_page;
+pub mod gh_fields;
 pub mod guide;
 pub mod help_examples;
 pub mod install_script;
@@ -35,6 +36,7 @@ pub mod posts;
 pub mod posts_site;
 pub mod readme_commands;
 pub mod risks;
+pub mod roadmap_log;
 pub mod roles;
 pub mod skill;
 pub mod studio_guide;
@@ -44,6 +46,24 @@ pub mod workflows_doc;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// `command` without the `GIT_*` variables of this process: a git hook sets
+/// `GIT_INDEX_FILE`, and `GIT_DIR` in a linked worktree, so a `git` run for a
+/// made-up repository would write to this one.
+pub fn outside_this_repository(command: &mut Command) -> &mut Command {
+    without_git(command, std::env::vars_os().map(|(name, _)| name))
+}
+
+/// `command` without those of `names` that are git's.
+fn without_git(
+    command: &mut Command,
+    names: impl Iterator<Item = std::ffi::OsString>,
+) -> &mut Command {
+    for name in names.filter(|name| name.to_string_lossy().starts_with("GIT_")) {
+        command.env_remove(name);
+    }
+    command
+}
 
 /// The repository's top folder.
 #[must_use]
@@ -204,6 +224,24 @@ pub fn forge_in<S: AsRef<std::ffi::OsStr>>(dir: &Path, args: &[S]) -> Ran {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_command_keeps_none_of_git_s_variables() {
+        let mut command = Command::new("git");
+        let names = ["GIT_DIR", "GIT_INDEX_FILE", "PATH"];
+        without_git(&mut command, names.iter().map(Into::into));
+        let removed: Vec<_> = command
+            .get_envs()
+            .map(|(name, value)| (name.to_string_lossy().into_owned(), value.is_none()))
+            .collect();
+        assert_eq!(
+            removed,
+            [
+                ("GIT_DIR".to_string(), true),
+                ("GIT_INDEX_FILE".to_string(), true)
+            ]
+        );
+    }
 
     #[test]
     fn the_root_is_the_repository_with_its_manifest() {

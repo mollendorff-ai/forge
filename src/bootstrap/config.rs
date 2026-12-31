@@ -56,9 +56,10 @@ pub struct BootstrapConfig {
     /// Statistic to compute
     #[serde(default)]
     pub statistic: BootstrapStatistic,
-    /// Percentile value (if statistic is Percentile)
-    #[serde(default = "default_percentile")]
-    pub percentile_value: f64,
+    /// Percentile value, 0 to 100: needed with the `Percentile` statistic,
+    /// and not used with another
+    #[serde(default)]
+    pub percentile_value: Option<f64>,
     /// Interval method: `percentile` (default), `basic` or `bca`
     #[serde(default)]
     pub method: BootstrapMethod,
@@ -72,10 +73,6 @@ fn default_confidence_levels() -> Vec<f64> {
     vec![0.90, 0.95, 0.99]
 }
 
-const fn default_percentile() -> f64 {
-    50.0
-}
-
 impl Default for BootstrapConfig {
     fn default() -> Self {
         Self {
@@ -84,7 +81,7 @@ impl Default for BootstrapConfig {
             seed: None,
             data: Vec::new(),
             statistic: BootstrapStatistic::Mean,
-            percentile_value: 50.0,
+            percentile_value: None,
             method: BootstrapMethod::Percentile,
         }
     }
@@ -143,7 +140,7 @@ impl BootstrapConfig {
     #[must_use]
     pub const fn with_percentile(mut self, percentile: f64) -> Self {
         self.statistic = BootstrapStatistic::Percentile;
-        self.percentile_value = percentile;
+        self.percentile_value = Some(percentile);
         self
     }
 
@@ -153,7 +150,8 @@ impl BootstrapConfig {
     ///
     /// Returns an error if data is empty or has fewer than 2 observations,
     /// iterations is zero, confidence levels are missing or out of range,
-    /// or percentile value is out of range when using `Percentile` statistic.
+    /// or percentile value is missing or out of range with the `Percentile`
+    /// statistic, or given with another statistic.
     pub fn validate(&self) -> Result<(), String> {
         if self.data.is_empty() {
             return Err("Data cannot be empty".to_string());
@@ -177,13 +175,22 @@ impl BootstrapConfig {
             }
         }
 
-        if self.statistic == BootstrapStatistic::Percentile
-            && (self.percentile_value <= 0.0 || self.percentile_value >= 100.0)
-        {
-            return Err(format!(
-                "Percentile {} must be between 0 and 100",
-                self.percentile_value
-            ));
+        match (self.statistic, self.percentile_value) {
+            (BootstrapStatistic::Percentile, None) => {
+                return Err(
+                    "statistic: percentile needs a percentile_value, from 0 to 100".to_string(),
+                );
+            },
+            (BootstrapStatistic::Percentile, Some(p)) if !(0.0..=100.0).contains(&p) => {
+                return Err(format!("Percentile {p} must be between 0 and 100"));
+            },
+            (BootstrapStatistic::Percentile, Some(_)) | (_, None) => {},
+            (statistic, Some(_)) => {
+                return Err(format!(
+                    "percentile_value is only used with statistic: percentile, not {}",
+                    format!("{statistic:?}").to_lowercase()
+                ));
+            },
         }
 
         Ok(())
@@ -243,5 +250,18 @@ mod config_tests {
             .with_percentile(150.0); // Invalid
 
         assert!(config.validate().is_err());
+    }
+
+    /// A percentile of 0 and one of 100 are the minimum and the maximum, and
+    /// one that is not a number or lies outside them is refused
+    /// (E-BOOTSTRAP-PERCENTILE-ENDS).
+    #[test]
+    fn the_ends_of_the_percentile_range_are_valid() {
+        let config = BootstrapConfig::new().with_data(vec![1.0, 2.0, 3.0]);
+        assert!(config.clone().with_percentile(0.0).validate().is_ok());
+        assert!(config.clone().with_percentile(100.0).validate().is_ok());
+        for bad in [-0.1, 100.1, f64::NAN] {
+            assert!(config.clone().with_percentile(bad).validate().is_err());
+        }
     }
 }

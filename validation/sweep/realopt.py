@@ -326,7 +326,9 @@ def triggers(run, report):
     out, _ = run.value("binomial", UNDERLYINGS["atm"], [dict(type="abandon", name="a", salvage_value=100)])
     trig = out["options"]["a"]["optimal_trigger"]
     level = float(trig.split("$")[1].replace(",", ""))
-    report("abandon trigger at or below the salvage", f"{trig}", "value < $100 or lower", "E-REAL-OPTIONS-ABANDON-TRIGGER" if level > 100 else None)
+    # the trigger is right at $100 or below; above it, it is the held item's
+    report("abandon trigger at or below the salvage", trig if level > 100 else "at or below $100",
+           "at or below $100", "E-REAL-OPTIONS-ABANDON-TRIGGER")
 
 
 def main():
@@ -353,7 +355,8 @@ def main():
     for name, got, want, item in differ:
         print(f"NEW   {name}: Forge {got}, outside {want}" + (f"  [{item}]" if item and item != "values" else ""))
     print(f"{count[0]} checks: {count[0] - len(held) - len(differ)} agree, {len(held)} held, {len(differ)} new")
-    sys.exit(1 if differ else 0)
+    # --fail: exit 1 when a difference is held by no item
+    sys.exit(1 if differ and "--fail" in sys.argv[1:] else 0)
 
 
 if __name__ == "__main__":

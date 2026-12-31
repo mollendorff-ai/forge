@@ -2,11 +2,12 @@
 
 ## Status
 
-**Accepted**
+**Superseded** (2026-12-18) by [ADR-097](ADR-097-MONTE-CARLO-DRAWS-ON-SEVERAL-THREADS.md): the draws run on several threads and the figures are the same. Reproducibility, this ADR's first reason, is kept by sampling every input before the first draw and putting each output back in the order of the draws; its second, that speed is sufficient, was answered by the maintainer on 2026-12-13
 
 ## Context
 
 Monte Carlo simulation in Forge can be implemented using either:
+
 1. **Sequential execution** - Single-threaded iteration loop
 2. **Concurrent execution** - Multi-threaded parallel iterations
 
@@ -31,6 +32,7 @@ for i in 0..n {
 ### 1. Reproducibility is Non-Negotiable for FP&A
 
 Financial Planning & Analysis requires **exact reproducibility**:
+
 - Audit trails (SOX compliance)
 - Model validation reviews
 - Board/investor presentations
@@ -39,6 +41,7 @@ Financial Planning & Analysis requires **exact reproducibility**:
 Sequential execution with a seed guarantees **bit-for-bit identical results** across runs, machines, and time.
 
 Parallel execution introduces non-deterministic thread scheduling that can affect:
+
 - Floating-point accumulation order
 - RNG state across threads
 - Result ordering
@@ -70,6 +73,7 @@ The FP&A industry uniformly prioritizes reproducibility over raw speed.
 ### 5. Simplicity Reduces Risk
 
 Sequential code is:
+
 - Easier to debug
 - Easier to audit
 - Free of race conditions
@@ -80,16 +84,19 @@ Sequential code is:
 ## Consequences
 
 ### Positive
+
 - Guaranteed reproducibility with seed
 - Simple, auditable codebase
 - No threading bugs possible
 - Matches industry standard tools
 
 ### Negative
+
 - Cannot utilize multiple CPU cores
 - Large iteration counts (1M+) will be slower than parallel
 
 ### Mitigations
+
 - LHS provides 5-10x convergence speedup (fewer iterations needed)
 - 100K iterations in ~1s is sufficient for all FP&A use cases
 - If extreme performance needed, optimize formula evaluation first
@@ -105,6 +112,7 @@ samples.par_chunks(chunk_size)
 ```
 
 **Rejected because:**
+
 - Reproducibility requires deterministic chunk assignment and per-chunk RNG seeding
 - Adds complexity for marginal benefit
 - Not needed given current performance
@@ -117,6 +125,7 @@ monte_carlo:
 ```
 
 **Rejected because:**
+
 - Two code paths to maintain and test
 - Users may enable it without understanding reproducibility implications
 - YAGNI - no demonstrated need
@@ -124,7 +133,7 @@ monte_carlo:
 ## References
 
 1. **Latin Hypercube Sampling (Original Paper)**
-   McKay, M.D., Beckman, R.J., Conover, W.J. (1979). "Comparison of Three Methods for Selecting Values of Input Variables in the Analysis of Output from a Computer Code." *Technometrics*, 21(2), 239-245.
+   McKay, M.D., Beckman, R.J., Conover, W.J. (1979). "Comparison of Three Methods for Selecting Values of Input Variables in the Analysis of Output from a Computer Code." _Technometrics_, 21(2), 239-245.
    DOI: [10.1080/00401706.1979.10489755](https://www.tandfonline.com/doi/abs/10.1080/00401706.1979.10489755)
 
 2. **@RISK Reproducibility Documentation**

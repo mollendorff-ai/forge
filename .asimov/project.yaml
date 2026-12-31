@@ -84,6 +84,7 @@ lanes:
       - docs/SESSIONS.md
       - docs/SESSIONS-CI.md
       - docs/STABILITY.md
+      - docs/The-Oak.md
   - id: manual
     title: "Manual: the guide, examples, READMEs, --help text, the skill, the prompts"
     owns:

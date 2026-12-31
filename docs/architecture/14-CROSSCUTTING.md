@@ -35,7 +35,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | [One engine behind four ways in](#one-engine-behind-four-ways-in) | Every way in calls the same core, and none calculates on its own | ADR-047, ADR-049, ADR-055, ADR-056, ADR-081 | REST's every-tool test, forge-wasm against native, Studio's screen and no-engine tests |
 | [Holding no state](#holding-no-state) | Two calls with the same files give the same answer | ADR-047, ADR-055 | forge-wasm's memory against disk; nothing for a new global (gap) |
-| [Determinism](#determinism) | The same model gives the same numbers, in the same order | ADR-016, ADR-017, STABILITY.md | the order and seed tests, the guide's and README's printed output |
+| [Determinism](#determinism) | The same model gives the same numbers, in the same order | ADR-016, ADR-097, STABILITY.md | the order and seed tests, the guide's and README's printed output |
 | [How two numbers compare](#how-two-numbers-compare) | To 15 significant digits, as Excel, everywhere a number is compared or written | ADR-065, ADR-066 | the precision and operator tests, the Gnumeric and LibreOffice suites |
 | [Refusing rather than guessing](#refusing-rather-than-guessing) | What Forge cannot read for sure is an error that says what to write | ADR-059, ADR-060, ADR-067, ADR-071, ADR-072, ADR-076, ADR-080, ADR-085 | each refusal's own test, the same words in the browser, the guide's `Error:` lines |
 | [A receipt for every number](#a-receipt-for-every-number) | A number a person reads can be followed to the model that gives it | ADR-055, ADR-077, ADR-080, ADR-085 | `forge validate` on a write-up, Studio's screen and receipts tests, the guide's and Studio links' checks |
@@ -88,7 +88,7 @@ Two statics are not state a call can see: the compiled schemas, one per format, 
 | --- | --- | --- |
 | The model's order | Groups, tables and scalars are `IndexMap`s, in the file's order; a list printed from a hashed map (the scenarios an error names) is sorted first | `src/types.rs` |
 | The calculation order | Cells start sorted by kind, then name; the topological sort and Tarjan's algorithm visit them in a fixed order, so the order and the first error reported are the same every run ([04](04-DEPENDENCY-RESOLUTION.md)) | `src/core/array_calculator/order.rs`, `src/core/array_calculator/graph.rs` |
-| Simulations | A `seed` seeds `StdRng`; inputs are drawn in name order; iterations run in sequence, not in threads (ADR-016, ADR-017). With no seed the draws come from the system's entropy, and differ run to run | `src/monte_carlo/sampler.rs`, `src/monte_carlo/engine.rs` |
+| Simulations | A `seed` seeds `StdRng`; inputs are drawn in name order; the draws run on several threads and each output is put back in the order of the draws, so the figures do not depend on the threads (ADR-016, ADR-097). With no seed the draws come from the system's entropy, and differ run to run | `src/monte_carlo/sampler.rs`, `src/monte_carlo/engine.rs` |
 | Bootstrap and the games' tournaments | The same: a seed gives the same resamples and matches | `src/bootstrap/engine.rs` |
 | The numbers written | Rounded to 15 significant digits wherever a number leaves the engine, so binary noise never shows ([below](#how-two-numbers-compare)) | `src/core/precision.rs` |
 

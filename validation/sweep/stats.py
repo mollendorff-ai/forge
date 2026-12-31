@@ -1,5 +1,5 @@
 import sys; sys.path.insert(0, ".")
-from harness import report
+from harness import finish, report
 # data sets as table columns of one table each (same length within a table)
 SETS = {
     "da": [5, 1, 3, 3, 8],
@@ -52,3 +52,4 @@ for p in (0, 1e-10, 0.001, 0.025, 0.1, 0.5, 0.75, 0.975, 0.999999, 1, -0.1):
         add("ni", f"=NORM.INV({p},{m},{s})")
 print(len(cases))
 report("stats", cases, "work", extra)
+finish()

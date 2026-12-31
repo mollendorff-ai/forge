@@ -14,7 +14,7 @@ use super::parser::Expr;
 use crate::types::ParsedModel;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::hash::{Hash, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::rc::Rc;
 
 /// Every formula cell in calculation order, with the formula cells it reads.
@@ -27,12 +27,59 @@ pub(super) struct Structure {
     pub order: Option<Order>,
     /// For a section (`None` for row formulas): each short name and the full
     /// name it resolves to there
-    pub short_names: HashMap<Option<String>, Rc<ShortNames>>,
+    pub short_names: BySection<Rc<ShortNames>>,
     /// (formula, section, table) whose names were checked and are not ambiguous
     pub unambiguous: HashSet<(String, Option<String>, Option<String>)>,
     /// What each cell of `order` worked out, by position
     pub steps: Vec<Step>,
+    /// The context's names that depend on the structure alone: each table's
+    /// column numbers, and the full names of the cells with a formula
+    pub context_names: Option<ContextNames>,
 }
+
+/// What is kept for each section, and for the formulas of no section (row
+/// formulas): read by a section's name without making a key of it, as each
+/// formula of each calculation does.
+#[derive(Debug)]
+pub(super) struct BySection<V> {
+    none: Option<V>,
+    sections: super::evaluator::NameMap<V>,
+}
+
+impl<V> Default for BySection<V> {
+    fn default() -> Self {
+        Self {
+            none: None,
+            sections: super::evaluator::NameMap::default(),
+        }
+    }
+}
+
+impl<V> BySection<V> {
+    /// What is kept for `section`, or for no section.
+    pub(super) fn get(&self, section: Option<&str>) -> Option<&V> {
+        section.map_or(self.none.as_ref(), |section| self.sections.get(section))
+    }
+
+    /// Keep `value` for `section`, or for no section.
+    pub(super) fn insert(&mut self, section: Option<&str>, value: V) {
+        match section {
+            Some(section) => {
+                self.sections.insert(section.to_string(), value);
+            },
+            None => self.none = Some(value),
+        }
+    }
+}
+
+/// Each table's column numbers ([`super::evaluator::EvalContext::column_numbers`])
+/// and the full names of the cells with a formula
+/// ([`super::evaluator::EvalContext::formula_names`]), worked out once for a
+/// structure (E-MONTE-CARLO-SPEED).
+pub(super) type ContextNames = (
+    Rc<super::evaluator::NameMap<super::evaluator::NameMap<usize>>>,
+    Rc<HashSet<String>>,
+);
 
 /// The short names (`price` for `summary.price`) a formula of one section
 /// sees, each with the full name it resolves to there.
@@ -108,8 +155,12 @@ impl CalcPlan {
 
 /// A hash of every name and formula of a model (not its values), including
 /// which scalars have a formula: what the order and name resolution depend on.
+/// A table's columns are taken in their order, which its column numbers
+/// depend on ([`Structure::context_names`]), and only that.
 pub(super) fn fingerprint(model: &ParsedModel) -> u64 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    // foldhash's quality hasher, of fixed seed: every name and formula of
+    // the model is hashed in each calculation, each draw of a simulation
+    let mut hasher = foldhash::quality::FixedState::default().build_hasher();
     for (name, var) in &model.scalars {
         name.hash(&mut hasher);
         var.formula.hash(&mut hasher);
@@ -119,16 +170,13 @@ pub(super) fn fingerprint(model: &ParsedModel) -> u64 {
     for name in tables {
         let table = &model.tables[name];
         name.hash(&mut hasher);
-        table
-            .columns
-            .keys()
-            .collect::<std::collections::BTreeSet<_>>()
-            .hash(&mut hasher);
-        table
-            .row_formulas
-            .iter()
-            .collect::<std::collections::BTreeMap<_, _>>()
-            .hash(&mut hasher);
+        // The columns in the order their numbers follow, not the order they
+        // were put in the map: a draw's inputs turn uncertain columns into
+        // columns of numbers in the order of a map of its own
+        table.column_names().hash(&mut hasher);
+        for formula in &table.row_formulas {
+            formula.hash(&mut hasher);
+        }
     }
     if let Some(network) = &model.network {
         network.formulas().hash(&mut hasher);
@@ -193,6 +241,55 @@ mod tests {
         // `rate` in a table formula is ambiguous (a.rate, b.rate): the same
         // error every time, and the variant without b still calculates
         assert!(fresh(&model(BASE)).unwrap_err().contains("ambiguous"));
+    }
+
+    /// Two tables with the same names and formulas, in another order: the
+    /// column numbers the plan keeps are each one's own. `x` is column A of
+    /// the first and column B of the second (`n` before it), so COLUMN(x)
+    /// is 1 and 2, by hand (E-MONTE-CARLO-SPEED)
+    #[test]
+    fn a_shared_plan_keeps_each_orders_column_numbers() {
+        let plan = CalcPlan::new();
+        let first = model("_forge_version: \"5.1.0\"\nt:\n  x: [5, 6]\n  n: \"=COLUMN(x)\"\n");
+        let second = model("_forge_version: \"5.1.0\"\nt:\n  n: \"=COLUMN(x)\"\n  x: [5, 6]\n");
+        for (m, column) in [(&first, 1.0), (&second, 2.0)] {
+            let calculated = ArrayCalculator::with_plan(m.clone(), std::rc::Rc::clone(&plan))
+                .calculate_all()
+                .unwrap();
+            assert_eq!(
+                calculated.tables["t"].columns["n"].values,
+                crate::types::ColumnValue::Number(vec![column, column])
+            );
+            assert_eq!(planned(m, &plan), fresh(m));
+        }
+    }
+
+    /// Columns put in the map in another order, numbered alike: one
+    /// structure, as when a draw sets two uncertain columns' rows in the
+    /// order of its own map of inputs (E-MONTE-CARLO-SPEED)
+    #[test]
+    fn the_order_columns_are_put_in_is_not_a_new_structure() {
+        use crate::types::{Column, ColumnValue, Table};
+        let with = |first: &str, second: &str| {
+            let mut table = Table::new("t".to_string());
+            table.add_column(Column::new("x".to_string(), ColumnValue::Number(vec![1.0])));
+            table.add_row_formula("a".to_string(), "=MC.Normal(0, 1)".to_string());
+            table.add_row_formula("b".to_string(), "=MC.Uniform(0, 1)".to_string());
+            for name in [first, second] {
+                table.row_formulas.shift_remove(name);
+                table.add_column(Column::new(
+                    name.to_string(),
+                    ColumnValue::Number(vec![0.5]),
+                ));
+            }
+            let mut m = ParsedModel::new();
+            m.add_table(table);
+            m
+        };
+        assert_eq!(
+            super::fingerprint(&with("a", "b")),
+            super::fingerprint(&with("b", "a"))
+        );
     }
 
     #[test]

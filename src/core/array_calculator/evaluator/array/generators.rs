@@ -91,11 +91,7 @@ pub fn eval_randarray(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
     } else {
         1.0
     };
-    let whole_number = if args.len() > 4 {
-        evaluate(&args[4], ctx)?.is_truthy()
-    } else {
-        false
-    };
+    let whole_number = args.len() > 4 && evaluate(&args[4], ctx)?.argument_flag()?;
 
     let (total, columns) = array_size("RANDARRAY", rows, cols)?;
     // Excel: #VALUE! for a minimum above the maximum (or one that is no number)
@@ -182,6 +178,15 @@ mod tests {
         let formula =
             "LET(a, RANDARRAY(5), AND(COUNT(a) = 5, ROWS(a) = 5, MIN(a) >= 0, MAX(a) < 1))";
         assert_eq!(eval(formula, &ctx).unwrap(), Value::Boolean(true));
+    }
+
+    /// Text that is no number as `whole_number` is #VALUE!, not FALSE (Excel's
+    /// rule for text where a flag is taken, E-TEXT-ARGUMENT-READ-AS-ZERO)
+    #[test]
+    fn randarray_whole_number_of_text_that_is_no_number_is_value_error() {
+        let ctx = EvalContext::new();
+        let err = eval("RANDARRAY(1, 1, 0, 1, \"x\")", &ctx).unwrap_err();
+        assert!(err.to_string().contains("#VALUE!"), "{err}");
     }
 
     #[test]

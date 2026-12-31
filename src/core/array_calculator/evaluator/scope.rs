@@ -1,6 +1,6 @@
-//! What a formula sees besides the context's own names: the short names of
-//! its section (T1-SCALAR-SCALING), and a row hidden while a table argument
-//! is read as a whole column.
+//! What a formula sees besides the context's own names: the columns of its
+//! table laid over them, the short names of its section (T1-SCALAR-SCALING),
+//! and a row hidden while a table argument is read as a whole column.
 
 use super::{evaluate_expr, EvalContext, EvalError, NameMap, Value};
 use crate::core::array_calculator::parser::Expr;
@@ -28,6 +28,77 @@ impl Aliases {
     /// Every short name
     pub fn keys(&self) -> impl Iterator<Item = &String> {
         self.own.keys().chain(self.unique.keys())
+    }
+}
+
+/// The columns of a row formula's table, laid over the context by their own
+/// names (see [`EvalContext::columns`]).
+#[derive(Debug, Clone, Default)]
+pub struct LaidColumns {
+    /// Each column's values, as a formula reads them
+    pub by_name: NameMap<Value>,
+    /// Whether a column's name holds a dot (`a.b`): only then can a full
+    /// name (`a.b`, `s.x`) be a column's, so only then is a full name looked
+    /// for among the columns
+    pub dotted: bool,
+}
+
+impl LaidColumns {
+    /// Lay column `name` with `values`
+    pub fn insert(&mut self, name: String, values: Value) {
+        self.dotted |= name.contains('.');
+        self.by_name.insert(name, values);
+    }
+}
+
+impl EvalContext {
+    /// The value of a name a formula reads without a table: the laid
+    /// column's of that name, else the scalar's, else that of the full name
+    /// it is a short name for
+    #[must_use]
+    pub fn get_scalar(&self, name: &str) -> Option<&Value> {
+        self.columns
+            .as_ref()
+            .and_then(|columns| columns.by_name.get(name))
+            .or_else(|| self.scalars.get(name))
+            .or_else(|| {
+                let full = self.aliases.as_ref()?.get(name)?;
+                self.named(full)
+            })
+    }
+
+    /// The value held under the full name `key` (`a.b`) exactly: the laid
+    /// column's of that name, else the scalar's. A column's name may hold a
+    /// dot, and was found by it when the columns were laid among the scalars
+    #[must_use]
+    pub fn named(&self, key: &str) -> Option<&Value> {
+        self.columns
+            .as_ref()
+            .filter(|columns| columns.dotted)
+            .and_then(|columns| columns.by_name.get(key))
+            .or_else(|| self.scalars.get(key))
+    }
+
+    /// Take `name` out of the columns laid over the context, for a name
+    /// bound over them that must hide the column (see [`EvalContext::columns`]).
+    /// The columns are copied only when they hold the name.
+    pub fn unlay(&mut self, name: &str) {
+        if let Some(columns) = self.columns.as_mut() {
+            if columns.by_name.contains_key(name) {
+                std::rc::Rc::make_mut(columns).by_name.remove(name);
+            }
+        }
+    }
+
+    /// The names a formula reads without a table: the laid columns', the
+    /// scalars' and the short names'.
+    pub(super) fn names(&self) -> impl Iterator<Item = &str> {
+        self.columns
+            .iter()
+            .flat_map(|columns| columns.by_name.keys())
+            .chain(self.scalars.keys())
+            .chain(self.aliases.iter().flat_map(|a| a.keys()))
+            .map(String::as_str)
     }
 }
 

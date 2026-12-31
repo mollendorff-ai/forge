@@ -29,12 +29,14 @@ Excel users buy @RISK ($1,495/seat) or Crystal Ball ($995/seat) for Monte Carlo 
 ### Current Gap
 
 Forge has deterministic formulas:
+
 ```yaml
 revenue: "=1000000"  # Point estimate
 npv: "=NPV(0.1, revenue)"  # Single value
 ```
 
 Analysts need probabilistic formulas:
+
 ```yaml
 revenue: "=MC.Normal(1000000, 100000)"  # μ=1M, σ=100K
 npv: "=NPV(0.1, revenue)"  # Simulated distribution
@@ -42,7 +44,7 @@ npv: "=NPV(0.1, revenue)"  # Simulated distribution
 
 ## Decision
 
-**Implement Monte Carlo simulation with MC.* function prefix, Latin Hypercube sampling, and YAML configuration.**
+__Implement Monte Carlo simulation with MC._ function prefix, Latin Hypercube sampling, and YAML configuration._*
 
 ### 1. Function Prefix: MC.*
 
@@ -56,16 +58,19 @@ All Monte Carlo distribution functions use the `MC.` prefix:
 | `MC.PERT(min, mode, max)` | a, b, c | PERT distribution (project management) |
 
 **Rationale:**
+
 - **Short & Clear:** `MC` is 2 characters, instantly recognizable
 - **Professional:** Finance professionals know "MC" = Monte Carlo
 - **Namespace:** Prevents collision with Excel functions
 - **Extensible:** Future: `MC.LogNormal`, `MC.Beta`, `MC.Poisson`
 
 **Alternative Considered: Risk.***
+
 - `Risk.Normal(...)` mirrors @RISK branding
 - **Rejected:** Too generic, "Risk" could mean risk metrics (VaR, CVaR)
 
 **Alternative Considered: Sim.***
+
 - `Sim.Normal(...)` for "simulation"
 - **Rejected:** Less recognizable, "Sim" ambiguous (SIM card?)
 
@@ -105,11 +110,13 @@ fn latin_hypercube_sample(n_iterations: usize, distributions: &[Distribution]) -
 ```
 
 **Advantages over Pure Monte Carlo:**
+
 - **5x faster convergence** - Requires fewer iterations for same accuracy
 - **Better coverage** - Ensures full range of distributions sampled
 - **Industry standard** - @RISK default, Palisade research proven
 
 **Pure Monte Carlo available:**
+
 ```yaml
 monte_carlo:
   sampling: monte_carlo  # Override LHS
@@ -137,6 +144,7 @@ calculations:
 ```
 
 **Configuration Rules:**
+
 - `enabled: true` required for MC.* functions to work
 - `iterations`: Default 10,000 (adjustable 100-1,000,000)
 - `seed`: Optional, for reproducible debugging
@@ -145,27 +153,35 @@ calculations:
 ### 5. Distribution Types (Tier 1)
 
 #### MC.Normal(mean, stdev)
+
 ```yaml
 revenue_growth: "=MC.Normal(0.10, 0.03)"  # 10% growth, 3% stdev
 ```
+
 **Use case:** Financial returns, natural variability
 
 #### MC.Triangular(min, mode, max)
+
 ```yaml
 project_cost: "=MC.Triangular(80000, 100000, 150000)"  # Most likely $100K
 ```
+
 **Use case:** When you know min/max/most-likely (expert estimates)
 
 #### MC.Uniform(min, max)
+
 ```yaml
 tax_rate: "=MC.Uniform(0.20, 0.25)"  # Equal probability 20-25%
 ```
+
 **Use case:** True uncertainty, no preferred value
 
 #### MC.PERT(min, mode, max)
+
 ```yaml
 completion_time: "=MC.PERT(30, 45, 90)"  # Beta distribution, mode-weighted
 ```
+
 **Use case:** Project management, smoother than Triangular
 
 ### 6. Output Statistics
@@ -183,6 +199,7 @@ After simulation, Forge calculates:
 | **Max** | Maximum simulated value | Best case observed |
 
 **Output format (YAML):**
+
 ```yaml
 # After simulation: forge run model.yaml --monte-carlo
 results:
@@ -198,6 +215,7 @@ results:
 ```
 
 **Output format (JSON for API):**
+
 ```json
 {
   "npv": {
@@ -243,10 +261,12 @@ pub mod monte_carlo {
 ```
 
 **Demo binary:**
+
 - MC.* functions NOT available
 - Error message: "Monte Carlo requires Enterprise license"
 
 **Enterprise binary:**
+
 - Full MC simulation
 - All statistical outputs
 - API access to distributions
@@ -294,17 +314,21 @@ LHS converges ~5x faster for same accuracy. **No reason to default to pure MC.**
 
 ### 4. Why YAML Configuration?
 
-**Alternative: Function arguments**
+Alternative: function arguments.
+
 ```yaml
 revenue: "=MC.Normal(1000000, 100000, iterations=10000, seed=12345)"
 ```
+
 **Rejected:** Repetitive, error-prone, clutters formulas.
 
-**Winner: Global config**
+Winner: a global config.
+
 ```yaml
 monte_carlo:
   iterations: 10000  # Set once, applies to all MC.* functions
 ```
+
 Clean, DRY, easy to adjust for entire model.
 
 ### 5. Why These 4 Distributions (Tier 1)?
@@ -325,7 +349,7 @@ Clean, DRY, easy to adjust for entire model.
 
 ### Module Structure
 
-```
+```text
 src/core/array_calculator/evaluator/
 ├── mod.rs                 # Route MC.* to monte_carlo module
 ├── monte_carlo.rs         # MC function implementations
@@ -484,7 +508,7 @@ pub fn try_evaluate(name: &str, args: &[Value], ctx: &Context) -> ForgeResult<Op
 1. **4 distributions (Tier 1)** - Start small, expand based on user demand
 2. **No correlation (v1)** - Future: correlation matrices for dependent variables
 3. **No sensitivity analysis (v1)** - Future: tornado charts, spider plots
-4. **Single-threaded (v1)** - Future: parallel simulation for large models
+4. **Single-threaded (v1)** - Superseded by [ADR-097](ADR-097-MONTE-CARLO-DRAWS-ON-SEVERAL-THREADS.md): the draws run on several threads, with the same figures
 
 ## Alternatives Considered
 
@@ -495,6 +519,7 @@ revenue: "=py.scipy.stats.norm(1000000, 100000)"
 ```
 
 **Rejected:**
+
 - Python dependency unacceptable (Forge is Rust-native)
 - Slower than Rust
 - Binary size explosion
@@ -504,6 +529,7 @@ revenue: "=py.scipy.stats.norm(1000000, 100000)"
 Don't build it, recommend @RISK.
 
 **Rejected:**
+
 - Loses differentiation
 - @RISK $1,495/seat (we can beat this)
 - Not YAML-native
@@ -515,6 +541,7 @@ revenue: "=MC.Normal(1000000, 100000, api=true)"
 ```
 
 **Rejected:**
+
 - Latency unacceptable
 - Offline usage fails
 - Privacy concerns (financial data)
@@ -556,11 +583,11 @@ Multi-threaded simulation, GPU acceleration for 1M+ iterations.
 - **@RISK by Palisade:** Industry standard Monte Carlo for Excel
 - **Crystal Ball by Oracle:** Alternative Monte Carlo add-in
 - **Latin Hypercube Sampling:** McKay, Beckman, Conover (1979)
-- **rand_distr crate:** https://docs.rs/rand_distr/
-- **statrs crate:** https://docs.rs/statrs/
+- **rand_distr crate:** <https://docs.rs/rand_distr/>
+- **statrs crate:** <https://docs.rs/statrs/>
 
 ---
 
-*Excel has RAND(). Excel forgot probabilistic modeling. We didn't.*
+_Excel has RAND(). Excel forgot probabilistic modeling. We didn't._
 
 -- Claude Opus 4.5

@@ -365,3 +365,5 @@ if __name__ == "__main__":
     n = scalars(t) + scenarios(t) + alone(t) + prev(t)
     print(f"\n== {n} cases: {t.agree} agree with the hand figure on every side judged; "
           f"{t.held} held by a filed item, {t.judged} judged and not filed, {t.new} new")
+    # --fail: exit 1 when a difference of Forge's is held by no item
+    sys.exit(1 if t.new and "--fail" in sys.argv[1:] else 0)

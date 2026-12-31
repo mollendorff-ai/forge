@@ -269,6 +269,146 @@ bootstrap:
         assert_eq!(result.unwrap_err().to_string(), gone);
     }
 
+    /// `percentile_value` 0 and 100 are the minimum and the maximum, as in
+    /// `PERCENTILE.INC(data, 0)` and `(data, 1)` of Excel's page and R's
+    /// `quantile(type = 7)` at 0 and 1 (E-BOOTSTRAP-PERCENTILE-ENDS): 1 and 9
+    /// on 1, 2, 4, 9; it refused both.
+    #[test]
+    fn percentile_value_0_and_100_are_the_minimum_and_the_maximum() {
+        let dir = tempfile::tempdir().unwrap();
+        for (value, want) in [("0", 1.0), ("100", 9.0), ("50", 3.0)] {
+            let text = SMALL.replace("[1.0, 2.0, 3.0]", "[1, 2, 4, 9]").replace(
+                "mean\n",
+                &format!("percentile\n  percentile_value: {value}\n"),
+            );
+            let file = model(dir.path(), "m.yaml", &text);
+            let result = bootstrap_core(&file, Some(200), None, None).unwrap();
+            assert!(
+                (result.original_estimate - want).abs() <= 1e-12,
+                "{value}: {}",
+                result.original_estimate
+            );
+            let printed = capture(|c| bootstrap(c, &file, Some(200), None, None, None, false)).0;
+            printed.unwrap();
+        }
+    }
+
+    /// A percentile that is missing, out of range or not used is said so, in
+    /// the library and in the command (E-BOOTSTRAP-PERCENTILE-ENDS): the
+    /// median in silence, and a figure that does nothing.
+    #[test]
+    fn a_percentile_value_that_is_missing_out_of_range_or_unused_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        for (settings, error) in [
+            (
+                "percentile\n",
+                "Validation error: statistic: percentile needs a percentile_value, from 0 to 100",
+            ),
+            (
+                "percentile\n  percentile_value: 100.5\n",
+                "Validation error: Percentile 100.5 must be between 0 and 100",
+            ),
+            (
+                "percentile\n  percentile_value: -1\n",
+                "Validation error: Percentile -1 must be between 0 and 100",
+            ),
+            (
+                "mean\n  percentile_value: 90\n",
+                "Validation error: percentile_value is only used with statistic: percentile, not mean",
+            ),
+            (
+                "max\n  percentile_value: 0\n",
+                "Validation error: percentile_value is only used with statistic: percentile, not max",
+            ),
+        ] {
+            let text = SMALL.replace("mean\n", settings);
+            let file = model(dir.path(), "m.yaml", &text);
+            let core = bootstrap_core(&file, None, None, None).unwrap_err();
+            assert_eq!(core.to_string(), error);
+            let command = capture(|c| bootstrap(c, &file, None, None, None, None, false)).0;
+            assert_eq!(command.unwrap_err().to_string(), error);
+        }
+    }
+
+    /// Blind cases, written by a fresh agent from Excel's `PERCENTILE.INC` and
+    /// R's `quantile(type = 7)`, each figure checked in R by it
+    /// (E-BOOTSTRAP-PERCENTILE-ENDS).
+    #[test]
+    fn blind_percentile_cases_from_r() {
+        let dir = tempfile::tempdir().unwrap();
+        let cases: [(&str, &str, f64); 14] = [
+            ("[-3.5, -1, 0, 2.25]", "0", -3.5),
+            ("[-3.5, -1, 0, 2.25]", "100", 2.25),
+            ("[5, 5, 2, 2, 8]", "0", 2.0),
+            ("[5, 5, 2, 2, 8]", "100", 8.0),
+            ("[3, 7]", "0", 3.0),
+            ("[3, 7]", "100", 7.0),
+            ("[1, 2, 4, 9]", "25", 1.75),
+            ("[1, 2, 4, 9]", "90", 7.5),
+            ("[5, 5, 2, 2, 8]", "30", 2.6),
+            ("[3, 7]", "40", 4.6),
+            ("[-3.5, -1, 0, 2.25]", "75", 0.5625),
+            ("[1, 2, 4, 9]", "0.0001", 1.000_003),
+            ("[1, 2, 4, 9]", "99.9999", 8.999_985),
+            ("[4.2, 4.2, 4.2, 4.2, 4.2]", "100", 4.2),
+        ];
+        for (data, value, want) in cases {
+            let text = SMALL.replace("[1.0, 2.0, 3.0]", data).replace(
+                "mean\n",
+                &format!("percentile\n  percentile_value: {value}\n"),
+            );
+            let file = model(dir.path(), "m.yaml", &text);
+            let got = bootstrap_core(&file, Some(200), None, None).unwrap();
+            assert!(
+                (got.original_estimate - want).abs() <= 1e-9,
+                "{data} {value}: {}",
+                got.original_estimate
+            );
+        }
+        for (settings, error) in [
+            (
+                "percentile\n  percentile_value: -0.0001\n",
+                "Percentile -0.0001 must be between 0 and 100",
+            ),
+            (
+                "percentile\n  percentile_value: 100.0001\n",
+                "Percentile 100.0001 must be between 0 and 100",
+            ),
+            (
+                "min\n  percentile_value: 0\n",
+                "percentile_value is only used with statistic: percentile, not min",
+            ),
+            (
+                "median\n  percentile_value: 90\n",
+                "percentile_value is only used with statistic: percentile, not median",
+            ),
+            (
+                "std\n  percentile_value: 90\n",
+                "percentile_value is only used with statistic: percentile, not std",
+            ),
+            (
+                "var\n  percentile_value: 90\n",
+                "percentile_value is only used with statistic: percentile, not var",
+            ),
+        ] {
+            let file = model(dir.path(), "m.yaml", &SMALL.replace("mean\n", settings));
+            let got = bootstrap_core(&file, None, None, None).unwrap_err();
+            assert_eq!(got.to_string(), format!("Validation error: {error}"));
+        }
+        // No statistic given is the mean
+        let file = model(
+            dir.path(),
+            "m.yaml",
+            &SMALL.replace("  statistic: mean\n", "  percentile_value: 50\n"),
+        );
+        assert_eq!(
+            bootstrap_core(&file, None, None, None)
+                .unwrap_err()
+                .to_string(),
+            "Validation error: percentile_value is only used with statistic: percentile, not mean"
+        );
+    }
+
     /// The command line's iterations, seed and confidence levels replace the
     /// model's, in the library and in what the command prints.
     #[test]

@@ -66,7 +66,7 @@ pub fn eval_address(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         1.0
     };
     let a1_style = if args.len() > 3 {
-        evaluate(&args[3], ctx)?.is_truthy()
+        evaluate(&args[3], ctx)?.argument_flag()?
     } else {
         true
     };

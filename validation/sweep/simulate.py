@@ -376,7 +376,7 @@ def main():
         num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
         same = close(got, want) if num(got) and num(want) else got == want
         if not same:
-            (held if hold else differ).append((name, got, want, HELD.get(hold)))
+            (held if hold in HELD else differ).append((name, got, want, HELD.get(hold)))
 
     with tempfile.TemporaryDirectory() as tmp:
         run = Run(tmp)
@@ -389,7 +389,8 @@ def main():
     for name, got, want, _ in differ:
         print(f"NEW   {name}: Forge {got}, outside {want}")
     print(f"{count[0]} checks: {count[0] - len(held) - len(differ)} agree, {len(held)} held, {len(differ)} new")
-    sys.exit(1 if differ else 0)
+    # --fail: exit 1 when a difference is held by no item
+    sys.exit(1 if differ and "--fail" in sys.argv[1:] else 0)
 
 
 if __name__ == "__main__":

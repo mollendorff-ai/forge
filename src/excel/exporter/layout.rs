@@ -2,6 +2,7 @@
 //! or mixed, which scalars are dates, and how many rows each table has.
 
 use super::ExcelExporter;
+use crate::core::array_calculator::evaluator::date_serial;
 use crate::excel::workbook_refs::dates::{excel_serial, Holds};
 use crate::types::{CellValue, ColumnValue, ParsedModel, Table};
 
@@ -59,22 +60,38 @@ impl ExcelExporter {
         table
             .columns
             .iter()
-            .filter(|(_, column)| match &column.values {
-                ColumnValue::Date(v) | ColumnValue::Text(v) => {
-                    !Self::holds_dates(&column.values)
-                        && v.iter()
-                            .any(|text| text.bytes().any(|b| b.is_ascii_digit()))
-                },
-                ColumnValue::TextBlanks(v) => v
-                    .iter()
-                    .flatten()
-                    .any(|text| text.bytes().any(|b| b.is_ascii_digit())),
-                ColumnValue::Mixed(cells) => cells.iter().any(|cell| {
-                    matches!(cell, CellValue::Text(text) if text.bytes().any(|b| b.is_ascii_digit()))
-                }),
-                _ => false,
+            .filter(|(_, column)| {
+                !Self::holds_dates(&column.values)
+                    && Self::texts(&column.values)
+                        .any(|text| text.bytes().any(|b| b.is_ascii_digit()))
             })
             .map(|(name, _)| name.as_str())
+    }
+
+    /// The texts of a column: every value of a column of text or dates, and
+    /// the text cells of one of blanks or of mixed kinds; none of another
+    fn texts(values: &ColumnValue) -> Box<dyn Iterator<Item = &String> + '_> {
+        match values {
+            ColumnValue::Date(v) | ColumnValue::Text(v) => Box::new(v.iter()),
+            ColumnValue::TextBlanks(v) => Box::new(v.iter().flatten()),
+            ColumnValue::Mixed(cells) => Box::new(cells.iter().filter_map(|cell| match cell {
+                CellValue::Text(text) => Some(text),
+                _ => None,
+            })),
+            _ => Box::new(std::iter::empty()),
+        }
+    }
+
+    /// The columns of [`Self::mixed_columns`] whose text holds no date Forge
+    /// reads: Forge leaves such text out of a range as Excel does
+    /// (E-RANGE-NUMERIC-TEXT), where a date written as text is a number in
+    /// Forge's range and text in Excel's.
+    pub(super) fn undated_mixed_columns(table: &Table) -> impl Iterator<Item = &str> {
+        Self::mixed_columns(table).filter(move |name| {
+            table.columns.get(*name).is_some_and(|column| {
+                Self::texts(&column.values).all(|text| date_serial(text).is_none())
+            })
+        })
     }
 
     /// The text columns of a table whose every text is plain: ASCII letters,

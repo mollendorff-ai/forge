@@ -138,7 +138,7 @@ Comments, quotes, blank lines, key order and inputs stay as you typed them, and 
 
 How Forge reads a group under a top-level key: it is a **table** if any entry is a list or a period column (`{start, count, unit}`, below); otherwise a **group of scalars** if any entry is a number or has `value:` or `formula:`. In a group of scalars, a formula needs the `formula:` form, because a bare string has no place to hold its result.
 
-**`_forge_version` is the version of the model format, not of Forge.** Forge 10 reads nine formats: `1.0.0` (scalars only), `5.0.0` (tables, with every scalar written as `{value: ..., formula: ...}`, nulls included), `5.1.0` (5.0.0 plus the short form above), `5.2.0` (5.1.0 plus the period column, needed only by a file that has one; `forge upgrade --to 5.2.0`), `5.3.0` (5.2.0 plus the empty cell, below; `forge upgrade --to 5.3.0`) `5.4.0` (5.3.0 plus a date as a scalar and `format:`, below; `forge upgrade --to 5.4.0`) `5.5.0` (5.4.0 plus games, below; `forge upgrade --to 5.5.0`) `5.6.0` (5.5.0 plus `expect:`, below; `forge upgrade --to 5.6.0`) and `5.7.0` (5.6.0 plus `decision:`, a choice between named options that `forge simulate` makes on its draws, ADR-083; `forge upgrade --to 5.7.0`, which refuses a model with a top-level group named `decision`, since before 5.7.0 that is a group; 5.7.0 also takes `null` in a column of text as an empty cell, as 5.3.0 does in a column of numbers). The format changes only when files change. `forge upgrade model.yaml` converts a 5.0.0 model to 5.1.0 in place, keeping its comments, and checks that the result reads as the same model before writing it. `forge schema v5.1` prints the JSON schema.
+**`_forge_version` is the version of the model format, not of Forge.** Forge 10 reads nine formats: `1.0.0` (scalars only), `5.0.0` (tables, with every scalar written as `{value: ..., formula: ...}`, nulls included), `5.1.0` (5.0.0 plus the short form above), `5.2.0` (5.1.0 plus the period column, needed only by a file that has one; `forge upgrade --to 5.2.0`), `5.3.0` (5.2.0 plus the empty cell, below; `forge upgrade --to 5.3.0`) `5.4.0` (5.3.0 plus a date as a scalar and `format:`, below; `forge upgrade --to 5.4.0`) `5.5.0` (5.4.0 plus games, below; `forge upgrade --to 5.5.0`) `5.6.0` (5.5.0 plus `expect:`, below; `forge upgrade --to 5.6.0`) and `5.7.0` (5.6.0 plus `decision:`, a choice between named options that `forge simulate` makes on its draws, ADR-083; `forge upgrade --to 5.7.0`, which refuses a model with a top-level group named `decision`, since before 5.7.0 that is a group; 5.7.0 also takes `null` in a column of text as an empty cell, as 5.3.0 does in a column of numbers, and a column of data that holds numbers, text and true/false together, below). The format changes only when files change. `forge upgrade model.yaml` converts a 5.0.0 model to 5.1.0 in place, keeping its comments, and checks that the result reads as the same model before writing it. `forge schema v5.1` prints the JSON schema.
 
 ---
 
@@ -203,6 +203,8 @@ month        opening   interest   paid        closing
 - `NPV`, `IRR` and `MIRR` skip it, so the cash flows after it are discounted a period earlier, as in Excel; `forge audit` warns when one reads a column with an empty cell. `XNPV` and `XIRR` leave out the cash flow with its date.
 - `forge calculate` keeps the nulls, JSON shows `null`, `forge export` writes an empty cell, and `forge import` reads one back as `null` (beside formulas that run further down, the last cells of a column of numbers are empty cells too). From format 5.7.0 `null` in a column of text is an empty cell too (`ISBLANK` is TRUE, `COUNTA` does not count it, and `&` reads it as ""), and `forge import` writes 5.7.0 for a sheet's column of text with an empty cell. A column of dates or of true and false still refuses `null`.
 
+**A column of more than one kind** (format 5.7.0, ADR-095). A column of data may hold numbers, text and true/false together, each cell as its own kind, and `null` among them is an empty cell: `note: ["n/a", 100, 200, null, true]`. It reads as Excel reads a sheet column of the same cells: `SUM` of it is 300 (the text and the logical value are left out), `COUNT` is 2 and `COUNTA` is 4 (the empty cell is not counted). `forge calculate` shows each cell as its kind and `forge export` writes each back as its kind. `forge import` keeps a sheet column of more than one kind this way (a note among numbers was imported as 0, and numbers in a column that began with text as text) and writes 5.7.0. A column of an earlier format that mixes kinds is refused, with the format that takes it, and `forge edit --set` does not change such a column. A column of dates is not mixed with them: a date is a number, as Excel holds it.
+
 `examples/mortgage` (a 300-month schedule with extra payments), `examples/periods/monthly_plan.yaml` (growth, seasons and running cash) and `examples/periods/dcf.yaml` (a five-year valuation) use them; their numbers are checked against Python in `src/cli/commands/examples.rs` (its `demo_examples` tests).
 
 ### Values from Other Files (`_includes`)
@@ -238,7 +240,7 @@ summary:
 - A name that the included file does not have is an error that names the `_includes` entry it needs.
 - A group in the model can have the same name as a namespace; `@` keeps them apart.
 - `forge tornado`, `goal-seek`, `break-even` and `sensitivity` vary a scalar of the included file named as a scenario names it, `@rates.fx.usd_eur` (or `@rates.usd_eur` when only one of its scalars has that name), and the included file is calculated with each value. An `_includes` entry that is not there is an error that lists the model's entries.
-- `forge export` writes the included file's scalars to a sheet of their own (`rates.Scalars`, names `rates.fx.eur_usd`), and a formula that reads one (`@rates.fx.eur_usd`) as a reference to its cell, so changing the rate in Excel changes every result that uses it. The included file's own formulas are formulas on that sheet. Its tables are written to their own sheets (`rates.prices`), with their formulas, and a formula that reads one of their columns (`@rates.prices.eur`) as a reference to that sheet: the same row in a row formula, the whole column in an aggregate. An include of the included file is not followed: a formula that reads one is written as its value and listed.
+- `forge export` writes the included file's scalars to a sheet of their own (`rates.Scalars`, names `rates.fx.eur_usd`), and a formula that reads one (`@rates.fx.eur_usd`) as a reference to its cell, so changing the rate in Excel changes every result that uses it. The included file's own formulas are formulas on that sheet. Its tables are written to their own sheets (`rates.prices`), with their formulas, and a formula that reads one of their columns (`@rates.prices.eur`) as a reference to that sheet: the same row in a row formula, the whole column where Excel reads a range (an aggregate, `RANK`'s ref, the values of `NPV`). An include of the included file is not followed: a formula that reads one is written as its value and listed.
 - `forge import` turns such sheets back into the included file (`rates.yaml`, beside the imported model, with its scalars and its tables) and their references into `@rates.fx.eur_usd` and `@rates.prices.eur`, with an `_includes` entry. If a file of that name is already there and calculates to the sheets' values (usually the original), it is kept as it is; if it holds other values, the import stops before writing anything.
 - With the MCP server and inline `content`, pass the included files in the `includes` map (see [MCP.md](MCP.md)).
 
@@ -250,6 +252,7 @@ The full list, by category, is in [FUNCTIONS.md](FUNCTIONS.md); `forge functions
 
 - A date is written `2026-01-31`, in a column or in a formula. Wherever a formula reads a number it is its day number, as in Excel: `=e - d` is the days between two dates, `=d + 30` the day number 30 days on, `=IF(d > "2026-06-01", 1, 0)` and `=d = DATE(2026, 1, 31)` compare days, `MIN`, `MAX` and `COUNT` take dates, and `COUNTIF(t.d, ">=2026-02-01")` counts them. Where a formula reads text it is that text: `=LEFT(d, 4)` is `2026`.
 - `DATE(y, m, d)`, `EDATE`, `EOMONTH`, `WORKDAY` and `TODAY` give a date (`DATE` before 1900-03-01 gives its day number); a date plus or minus days gives a day number. `TEXT(d, "mmm d, yyyy")` writes either as you like.
+- **A difference from Excel: before 1900-03-01 the calendar is the real one.** Excel counts a 29 February 1900 that never was; Forge, as LibreOffice and Google Sheets do, does not. `WEEKDAY(0)` is 1 (day 0 is 1899-12-31, a Sunday) where Excel gives 7, and `WEEKDAY(60)` and `EDATE(60, 0)` are `#NUM!` (day 60 names no day of the calendar) where Excel gives 4 and 60. From 1900-03-01 on, every serial is Excel's (ADR-054).
 - **A scalar can be a date** (format 5.4.0, ADR-060): `last_actual: 2026-10-31`, or `value: 2026-10-31`. It is read as a cell of a date column is: `=YEAR(inputs.last_actual)` is 2026, `">" & inputs.last_actual` is a criterion on dates, `=LEFT(inputs.last_actual, 4)` is `2026`. A formula scalar whose value is a date (`=EOMONTH(last_actual, 12)`, `=DATE(2026, 10, 31)`) is a date too. Both print as dates in `calculate`, `report`, `compare`, `audit` and Forge Studio, are text in JSON (`"2026-10-31"`), are written back as dates in a 5.4.0 file (as the day number in an older one), and are date cells in the exported workbook. A date is a full day from 1900-03-01 on and has no `unit:`; a month (`2026-10`) is refused with the form to write. A scenario can give a date input another date. `sensitivity`, `goal-seek`, `break-even`, `tornado` and `probability-seek` do not vary a date input, and `variance` lists a date among the scalars it does not compare.
 - `+` adds: `"5" + 1` is 6, and text that is not a number or a date is `#VALUE!`. `&` joins text: `=name & "-" & d`.
 - `TEXT(value, format)` reads these Excel format codes: digits `0` and `#`, a point, `,` between digits, `%`, `E+00`, text in quotes (and `$ - + ( ) :` and spaces as they are), and for dates `yy yyyy`, `m mm mmm mmmm`, `d dd ddd dddd`, with names in English; and (ADR-061) up to three sections `positive;negative;zero` (the negative one has no minus of its own: `#,##0;(#,##0)`), a colour in brackets (`[Red]`, no text), `_x` (a space), `*x` (nothing) and a run of `,` after the last digit, each dividing by 1,000 (`0.0,,"M"`). Any other code (a fourth section, a condition such as `[>1000]`, a locale tag, times, fractions) is an error that says which part Forge does not read.
@@ -422,6 +425,8 @@ Give `file_path` or `content`, not both. Include paths in inline content must be
           "result": {"tables": {}, "scalars": {"sales.price": 40.0, "sales.revenue": 4800.0, "sales.units": 120.0},
                      "unit_warnings": [], "file_updated": false, "dry_run": true}}}
 ```
+
+When a formula reads a name that names nothing in the model under `IFERROR`, `IFNA`, `TYPE` or an `IS` function, the answer also has a `warnings` list beside `unit_warnings` (left out when empty), and `forge calculate` and `forge validate` print each as a warning: `=IFERROR(nothing_here, 7)` is 7, as in Excel, where the name is the error `#NAME?` that `IFERROR` replaces, but a misspelt name is no longer a silent 0.
 
 `POST /api/v1/audit`: where one variable's value comes from, down to the inputs (and the included files).
 
@@ -620,7 +625,7 @@ decision:
 
 - **The objective** is one scalar, named as `forge calculate` prints it, and its mean is what the best option maximizes (or minimizes). **The options** are named, two to twenty, each with the inputs it sets in `scalars:`. An option sets plain values only, never an uncertain input: a choice is not knowledge. An option is not a scenario, which is a state of the world with a probability.
 - **Every option is calculated on the simulation's own draws,** after `--scenario` when one is given, so the options are compared on the same futures. It costs one calculation per option per draw, beyond the simulation.
-- **The report** gives each option's mean and the share of runs it is best in; the best choice, and whether the simulation can tell it from the runner-up (it cannot when the difference is under three standard errors); the EVPI; and each uncertain input's value, largest first. The input values and the EVPI are printed as "about": an input's value is estimated by choosing on half of a group of draws and scoring on the other half, and a value under three standard errors is printed as 0. An input the objective does not read is worth 0 and is listed with that reason; an uncertain column is listed as not valued. Below 5,000 runs the values lean low, and the report says so.
+- **The report** gives each option's mean and the share of runs it is best in; the best choice, and whether the simulation can tell it from the runner-up (it cannot when the difference is under three standard errors); the EVPI; and each uncertain input's value, largest first. The input values and the EVPI are printed as "about": an input's value is estimated by choosing on half of a group of draws and scoring on the other half, and a value under three standard errors is printed as the most it may be worth, "under about 512, which 5,000 runs cannot tell from 0" (the estimate, floored at 0, plus three standard errors; `under` in the JSON). An input the objective does not read, and one that never changes the choice, is worth 0 and is listed with that reason; an uncertain column is listed as not valued. Below 5,000 runs the values lean low, and the report says so.
 - **The same figures** are `decision` in the `-o` JSON or YAML, in `forge_simulate` and `POST /api/v1/simulate` (each unless sent `decision: false`) and on Forge Studio's simulate card. `--draws <file.csv>` writes one row per draw, each uncertain input then the objective under each option, for a check of the arithmetic elsewhere.
 - **Before 5.7.0**, a `decision:` with `maximize:` or `minimize:` and `options:` is refused with the format that has it, and a top-level group named `decision` is a group, as it was. `forge upgrade --to 5.7.0` refuses a file with such a group.
 
@@ -924,7 +929,7 @@ Value managerial flexibility using financial options theory.
 
 ### Overview
 
-Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
+Real Options Analysis values the flexibility to make future decisions (defer, expand, contract, abandon, switch, stage). Based on Black-Scholes and binomial tree methods, it quantifies the value of strategic optionality.
 
 **Why Real Options for FP&A:**
 
@@ -936,7 +941,7 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 
 **Key Features:**
 
-- Four option types: Defer, Expand, Contract, Abandon. `switch` and `compound` are refused: they need inputs a real option does not take yet (what the project switches to; each stage's cost and date), so write such a choice as a decision tree
+- Six option types: Defer, Expand, Contract, Abandon, Switch and Compound (ADR-096), each with the inputs named below
 - Two valuation methods: Black-Scholes and a binomial tree. `method: monte_carlo` is accepted but is not a simulation yet: it values each option on a binomial tree of 200 steps, and `monte_carlo_iterations` is refused, saying why, as it changes nothing
 - Models volatility and time value explicitly
 - Supports American and European exercise styles
@@ -950,6 +955,8 @@ Real Options Analysis values the flexibility to make future decisions (defer, ex
 | Expand | Scale up if successful | Build Phase 2 after Phase 1 | Upside capture |
 | Contract | Scale down if weak | Reduce capacity in downturn | Downside protection |
 | Abandon | Exit and recover salvage | Sell assets if project fails | Loss limitation |
+| Switch | Run the project in another mode | Change a plant's fuel, and back | Choosing the better mode |
+| Compound | Invest in stages | A pilot, then the plant | Losing only the pilot if it disappoints |
 
 Each kind needs its own inputs, named in the option:
 
@@ -959,8 +966,10 @@ Each kind needs its own inputs, named in the option:
 | Expand | `exercise_cost`, the cost to expand, and `expansion_factor`, 1 or more (1.5 when left out) |
 | Contract | `exercise_cost`, what contracting saves, and `contraction_factor`, the share kept, 0 to 1 (0.5 when left out) |
 | Abandon | `salvage_value` |
+| Switch | `switch_to`, the other mode (its `current_value`, `volatility`, `correlation` with the underlying and `dividend_yield`, 0 when left out); `exercise_cost`, the cost to switch; and `switch_back_cost`, the cost to switch back (without it the switch is once and for all) |
+| Compound | `stages`, two or more `{cost, at}`: each stage's cost and the latest year it can start, rising to at most `time_horizon`; the last one buys the project |
 
-An input an option needs that is left out, an amount or a wait below 0, a factor outside its bounds and two options of one name are refused, naming the option and the field. The binomial tree is Cox-Ross-Rubinstein's, with `binomial_steps` steps (100 when left out), centred on the forward where its probability would leave 0 to 1. These checks and the refusal of `monte_carlo_iterations` need the release after `10.0.0-rc.50`.
+An input an option needs that is left out, an amount or a wait below 0, a factor outside its bounds and two options of one name are refused, naming the option and the field. The binomial tree is Cox-Ross-Rubinstein's, with `binomial_steps` steps (100 when left out), centred on the forward where its probability would leave 0 to 1.
 
 ### Configuration
 
@@ -1160,7 +1169,7 @@ Which input matters most per 1% of it, with no range to choose.
 
 `forge elasticity <file> --output-var <output>` takes each scalar with a value and no formula that the output reads, and calculates the output 1% above and 1% below it, the others at the file's values. The elasticity is the percent the output moves for 1% more of the input, (Y(1.01 x) - Y(0.99 x)) / (0.02 Y): it has no unit, so inputs in dollars, units and rates share one ranking, largest size first. An input at 0, a date, or an output at 0 has none: its row says so and is listed last. A model with `MC.*` inputs needs `--plan`; `--format json` gives the same as JSON. It is also the MCP tool `forge_elasticity` and `POST /api/v1/elasticity`.
 
-It answers a different question from `forge tornado`: the tornado moves each input over a range you write and says how far the output swings, so a wider range gives a longer bar; elasticity says how sensitive the output is to a proportional change, whatever the range. Lesson 4 runs it on the bagel shop: [the elasticity](guide/04-what-if.md#elasticity-which-input-matters-per-1). It needs the release after `10.0.0-rc.50`.
+It answers a different question from `forge tornado`: the tornado moves each input over a range you write and says how far the output swings, so a wider range gives a longer bar; elasticity says how sensitive the output is to a proportional change, whatever the range. Lesson 4 runs it on the bagel shop: [the elasticity](guide/04-what-if.md#elasticity-which-input-matters-per-1).
 
 ---
 
@@ -1553,7 +1562,7 @@ forge import spreadsheet.xlsx output.yaml
   - **Named ranges** are read as what they name: `=list_price` with `list_price` naming `Assumptions!$B$7` is `assumptions.price`.
   - **Formulas that differ by row.** A column whose rows hold two or three formulas in runs (one until June, another from July), or a formula with up to three single rows typed over it, comes in as the one formula that picks by row, with a warning that names the rows: `=IF(ROW() <= 6, assumptions.price, assumptions.price * 1.04)`, `=IF(ROW() = 10, 21000, assumptions.staff)`. A column of numbers with a formula here and there, or a formula that changes row by row, comes in as its values, with a warning.
 - References are translated with every sheet's layout, so `'assumptions'!$B$3` comes back as `assumptions.base_revenue` and a column range as `table.column`.
-- **An Excel table's structured references and a whole column** are read (needs the release after 10.0.0-rc.50): `=SUM(SalesTbl[revenue])` and `=SUM(Sales!D:D)` come back as `=SUM(sales.revenue)`. `Table[col]`, `Table[[#Data],[col]]` and, in a row of the table, `Table[[#This Row],[col]]` and `Table[@col]` are read; a whole column (`Sales!D:D`, or `D:D` on the table's own sheet) is read inside `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT` and `MEDIAN`, which leave out the header. Imported as a value, with a warning: `[#All]`, `[#Headers]` and `[#Totals]`, `COUNTA`, `ROWS`, `MATCH`, `INDEX` and `COUNTIF` over a whole column, a bare column in a scalar, and a table with a totals row.
+- **An Excel table's structured references and a whole column** are read: `=SUM(SalesTbl[revenue])` and `=SUM(Sales!D:D)` come back as `=SUM(sales.revenue)`. `Table[col]`, `Table[[#Data],[col]]` and, in a row of the table, `Table[[#This Row],[col]]` and `Table[@col]` are read; a whole column (`Sales!D:D`, or `D:D` on the table's own sheet) is read inside `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `PRODUCT` and `MEDIAN`, which leave out the header. Imported as a value, with a warning: `[#All]`, `[#Headers]` and `[#Totals]`, `COUNTA`, `ROWS`, `MATCH`, `INDEX` and `COUNTIF` over a whole column, a bare column in a scalar, and a table with a totals row.
 - A table column is a row formula only if every row holds the same formula, or its first rows differ from the rest in the way `forge export` writes a `PREV`: those first rows hold the first value and the others read a row above. Such a column comes back as the `PREV` that was written, `PREV(closing, loan.principal) + x` or `PREV(x, 0, 2)`, checked against every first row before it is kept. A running balance built by hand (`=A2`, then `=B2+A3`) is not one `PREV`, because its first row is `amount` and not `0 + amount`, so it comes in as `=IF(ROW() = 1, amount, PREV(balance, 0) + amount)`, the same calculation. Any other column of differing formulas is imported as its values, with a warning.
 - A range is a table's column only when it runs from the table's first data row to the column's last cell. A range over part of a column, `SUM(D11:D16)` of a twelve-month table or a running total `SUM($A$2:A5)`, is imported as its values, with a warning (before 10.0.0-rc.32 it was read as the whole column, a wrong answer).
 - A formula Forge cannot express (a single cell of a table in a scalar formula, a range over part of a column, `ROW()` in a table with a blank row in it) is imported as its value, with a warning. So is a formula that uses a function Forge defines differently from Excel (`COLUMN`, except `COLUMN()` in a table's row and `COLUMN` of a table column's header cell on a sheet whose table starts in column A with a header over every column, which come back as Forge's `COLUMN()` and `COLUMN(t.z)`; `VLOOKUP` and `HLOOKUP`, whose table in a workbook may be wider than one column or row, `OFFSET`, `INDIRECT`, `NOW`, `UNIQUE`, `SORT`, `FILTER`, `SEQUENCE`). Excel's `ROW()` in a table is read as `(ROW() + 1)`, since a table's first row is the sheet's second.
@@ -1577,8 +1586,9 @@ forge import spreadsheet.xlsx output.yaml
 | A date as a scalar | `last_actual: 2026-10-31` | Read as a cell of a date column is (format 5.4.0) |
 | A number format | `{value: 16, format: "$#,##0.00"}` | How it is shown, never its value (format 5.4.0) |
 | Booleans | `[true, false, true]` | Logical values |
+| Mixed kinds | `["n/a", 100, true, null]` | Numbers, text and true/false in one column of data (format 5.7.0): each cell keeps its kind |
 
-Arrays are homogeneous: a column holds numbers, text, dates or booleans, not a mix.
+A column holds one kind (numbers, text, dates or booleans), unless it is written in format 5.7.0 with more than one of numbers, text and true/false, as in the last row.
 
 ---
 

@@ -1,12 +1,14 @@
-# The logical values of a range or an array (roadmap E-RANGE-BOOLEANS-AND-TEXT)
+# The logical values and text of a range or an array (roadmap
+# E-RANGE-BOOLEANS-AND-TEXT, E-RANGE-NUMERIC-TEXT)
 # Excel's documentation of COUNT, SUM, AVERAGE, STDEV, NPV and the other
 # aggregates: "If an argument is an array or reference, only numbers in that
 # array or reference are counted. Empty cells, logical values, or text in the
 # array or reference are ignored." Gnumeric 1.12 does the same; LibreOffice
 # has no logical type and counts TRUE as 1. An error (AVERAGE of no number is
-# #DIV/0!) is written as IFERROR(..., -1). Numeric text in a range is still
-# read as its number (E-RANGE-NUMERIC-TEXT). A row formula that gives text in
-# some rows keeps its numbers as numbers (E-MIXED-FORMULA-COLUMN), which
+# #DIV/0!) is written as IFERROR(..., -1). Numeric text in a range is text,
+# left out too (E-RANGE-NUMERIC-TEXT): forge export writes an aggregate over
+# a text column with digits and no date live. A row formula that gives text
+# in some rows keeps its numbers as numbers (E-MIXED-FORMULA-COLUMN), which
 # test_range_sum_numbers_after_a_text_row holds.
 
 _forge_version: "5.0.0"
@@ -139,3 +141,45 @@ assumptions:
     value: 1
     formula: =SUM(d.shown)
     expected: 1
+  test_range_sum_text_column:
+    value: 0
+    formula: =SUM(d.t)
+    expected: 0
+  test_range_count_text_column:
+    value: 0
+    formula: =COUNT(d.t)
+    expected: 0
+  test_range_average_text_column:
+    value: -1
+    formula: =IFERROR(AVERAGE(d.t), -1)
+    expected: -1
+  test_range_max_text_column:
+    value: 0
+    formula: =MAX(d.t)
+    expected: 0
+  test_range_countif_text_column_above:
+    # "3" is text, no number to compare with 2
+    value: 0
+    formula: =COUNTIF(d.t, ">2")
+    expected: 0
+  test_range_sum_array_constant_with_text:
+    # 1 + 2: "3" in an array is text
+    value: 3
+    formula: =SUM({1,"3",2})
+    expected: 3
+    libreoffice: "Gnumeric 1.12 reads numeric text in an array constant as its number (SUM({1,\"3\",2}) is 6); Excel counts only an array's numbers"
+  test_range_count_array_constant_with_text:
+    value: 0
+    formula: =COUNT({"3","x"})
+    expected: 0
+    libreoffice: "Gnumeric 1.12 reads numeric text in an array constant as its number (SUM({1,\"3\",2}) is 6); Excel counts only an array's numbers"
+  test_range_average_array_constant_with_text:
+    value: -1
+    formula: =IFERROR(AVERAGE({"3","x"}), -1)
+    expected: -1
+    libreoffice: "Gnumeric 1.12 reads numeric text in an array constant as its number (SUM({1,\"3\",2}) is 6); Excel counts only an array's numbers"
+  test_range_max_array_constant_with_text:
+    value: -1
+    formula: =MAX({"3",-1})
+    expected: -1
+    libreoffice: "Gnumeric 1.12 reads numeric text in an array constant as its number (SUM({1,\"3\",2}) is 6); Excel counts only an array's numbers"

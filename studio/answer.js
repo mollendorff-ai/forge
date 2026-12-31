@@ -2,7 +2,9 @@
 // a person who opened a question sees the answer before the inputs. Which
 // results those are is Forge's to say (`model` answers the outputs the
 // simulation asks about and the scalar `decision:` chooses by); a model with
-// neither is about its main file's last group of results. Each row taps
+// neither is about its main file's last group of results that is not its
+// checks (a group named check or checks, as the mortgage's three zeros that
+// hold its schedule to the closed forms). Each row taps
 // through to its card, and every number is the one on that card.
 
 import { esc } from "./text.js";
@@ -15,14 +17,18 @@ const calculated = (s) => s.formula != null && !distributionOf(s.formula);
 // The rows of the answer, in order, each a scalar's path and the name the
 // simulation keys its range by: the scalar the decision chooses by, then
 // each scalar the simulation asks about, once, all as Forge names them; else
-// the last group of the main file that has a result, its results in the
-// file's order
+// the last group of the main file that has a result and is not its checks,
+// its results in the file's order; a model with nothing but checks is about
+// them
+const CHECKS = new Set(["check", "checks"]);
 export function answerRows(structure) {
   const rows = [];
   if (structure.objective) rows.push({ path: structure.objective, name: structure.objective });
   for (const o of structure.outputs || []) if (!rows.some((r) => r.path === o.path)) rows.push(o);
   if (rows.length) return rows;
-  const main = structure.scalars.filter(calculated);
+  const all = structure.scalars.filter(calculated);
+  const answers = all.filter((s) => !CHECKS.has(split(s.path).group));
+  const main = answers.length ? answers : all;
   const last = main.length ? split(main[main.length - 1].path).group : undefined;
   return main.filter((s) => split(s.path).group === last).map((s) => ({ path: s.path, name: s.path }));
 }

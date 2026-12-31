@@ -487,9 +487,9 @@ t:
         //! it holds, text that reads as a number marked as text. A formula
         //! that reads a column of words and numbers as numbers is written
         //! live, as Forge and Excel read it alike (`SUM(t.m)`, 1 + 2 = 3 by
-        //! hand, and in Gnumeric 1.12 from the workbook); one that reads text
-        //! with a digit (`"010"`) as a number is written as values, as for a
-        //! column of text with digits (ADR-054).
+        //! hand, and in Gnumeric 1.12 from the workbook); so is one over text
+        //! with a digit (`"010"`), which Forge leaves out of a range as Excel
+        //! does (E-RANGE-NUMERIC-TEXT): `SUM(t.w)` is 1 + 2 = 3 in both.
 
         use crate::cli::export_core;
         use calamine::{open_workbook, Data, Reader, Xlsx};
@@ -512,11 +512,7 @@ r:
             std::fs::write(&model, MODEL).unwrap();
             let xlsx = dir.path().join("m.xlsx");
             let warnings = export_core(&model, &xlsx).unwrap().warnings;
-            assert_eq!(warnings.len(), 1, "{warnings:?}");
-            assert!(
-                warnings[0].starts_with("r.total_w: written as a value"),
-                "{warnings:?}"
-            );
+            assert!(warnings.is_empty(), "{warnings:?}");
             let mut book: Xlsx<_> = open_workbook(&xlsx).unwrap();
             let range = book.worksheet_range("t").unwrap();
             let column = |c: u32| -> Vec<Option<Data>> {
@@ -672,11 +668,9 @@ r:
                 .iter()
                 .filter_map(|w| w.split_once(':').map(|(name, _)| name.trim()))
                 .collect();
-            assert_eq!(
-                names,
-                ["t.twice", "r.total", "r.over_three"],
-                "{warnings:?}"
-            );
+            // SUM and COUNTIF's comparison with a number leave the text out
+            // in Forge as in Excel (E-RANGE-NUMERIC-TEXT), so they are live
+            assert_eq!(names, ["t.twice"], "{warnings:?}");
 
             let mut workbook: Xlsx<_> = open_workbook(&xlsx).unwrap();
             let t = workbook.worksheet_formula("t").unwrap();
@@ -701,10 +695,65 @@ r:
                 r.get_value((5, 1)).unwrap(),
                 "SUMPRODUCT('t'!$B$2:$B$5, 't'!$C$2:$C$5)"
             );
-            // Forge's values, with no formula
-            assert_eq!(r.get_value((1, 1)).map_or("", String::as_str), "");
-            assert_eq!(values.get_value((1, 1)), Some(&Data::Float(7.0)));
-            assert_eq!(values.get_value((2, 1)), Some(&Data::Float(1.0)));
+            // Live, cached with Forge's 0 and 0, what Gnumeric and
+            // `LibreOffice` give: text in a range is no number (Excel's SUM
+            // and COUNTIF pages)
+            assert_eq!(r.get_value((1, 1)).unwrap(), "SUM('t'!$A$2:$A$5)");
+            assert_eq!(
+                r.get_value((2, 1)).unwrap(),
+                "COUNTIF('t'!$A$2:$A$5, \">3\")"
+            );
+            assert_eq!(values.get_value((1, 1)), Some(&Data::Float(0.0)));
+            assert_eq!(values.get_value((2, 1)), Some(&Data::Float(0.0)));
+        }
+
+        /// A column of numbers and text with digits and no date (`5`, `"x3"`,
+        /// `2`) is left out as text is in Excel's SUM page, so `SUM` of it is
+        /// written live, not as values (E-RANGE-NUMERIC-TEXT)
+        #[test]
+        fn a_column_of_numbers_and_text_with_no_date_is_written_live() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(
+                &model,
+                "_forge_version: \"5.7.0\"\nt:\n  u: [5, \"x3\", 2]\nr:\n  total: {formula: \"=SUM(t.u)\"}\n",
+            )
+            .unwrap();
+            let xlsx = dir.path().join("m.xlsx");
+            let warnings = export_core(&model, &xlsx).unwrap().warnings;
+            assert!(warnings.is_empty(), "{warnings:?}");
+            let mut workbook: Xlsx<_> = open_workbook(&xlsx).unwrap();
+            let r = workbook.worksheet_formula("r").unwrap();
+            assert_eq!(
+                r.get_value((1, 1)),
+                Some(&"SUM('t'!$A$2:$A$4)".to_string()),
+                "{r:?}"
+            );
+        }
+
+        /// A date written as text is a number in Forge's range and text in
+        /// Excel's (ADR-054), so an aggregate over a column that holds one is
+        /// still written as values, and so is a criterion that equals a
+        /// number, which Excel may read against numeric text otherwise
+        #[test]
+        fn a_column_with_a_date_as_text_or_an_equality_stays_values() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = dir.path().join("m.yaml");
+            std::fs::write(
+                &model,
+                "_forge_version: \"5.1.0\"\nt:\n  d: [\"n/a\", \"2026-01-15\", \"3\"]\n  s: [\"5\", \"x\", \"2\"]\nr:\n  total: {formula: \"=SUM(t.d)\"}\n  fives: {formula: \"=COUNTIF(t.s, 5)\"}\n  most: {formula: \"=MAX(t.s)\"}\n",
+            )
+            .unwrap();
+            let xlsx = dir.path().join("m.xlsx");
+            let warnings = export_core(&model, &xlsx).unwrap().warnings;
+            let names: Vec<&str> = warnings
+                .iter()
+                .filter_map(|w| w.split_once(':').map(|(name, _)| name.trim()))
+                .collect();
+            assert_eq!(names, ["r.total", "r.fives"], "{warnings:?}");
+            let mut workbook: Xlsx<_> = open_workbook(&xlsx).unwrap();
+            let r = workbook.worksheet_formula("r").unwrap();
+            assert_eq!(r.get_value((3, 1)).unwrap(), "MAX('t'!$B$2:$B$4)");
         }
     }
 
@@ -797,6 +846,40 @@ r:
         assert_eq!(
             ExcelExporter::column_types(&table).collect::<Vec<_>>(),
             [("words", true), ("codes", true), ("dashed", true)]
+        );
+    }
+
+    /// E-RANGE-NUMERIC-TEXT: a column of mixed kinds counts as text with a
+    /// digit only for a text cell that has one, and as undated only when none
+    /// of its texts reads as a date
+    #[test]
+    fn a_mixed_column_is_judged_by_its_text_cells() {
+        use crate::types::CellValue::{Boolean, Empty, Number, Text};
+        let mixed = |cells| ColumnValue::Mixed(cells);
+        let mut table = crate::types::Table::new("t".to_string());
+        let columns = [
+            ("coded", mixed(vec![Number(5.0), Text("x3".to_string())])),
+            ("words", mixed(vec![Number(5.0), Text("x".to_string())])),
+            ("numbers", mixed(vec![Number(5.0), Boolean(true), Empty])),
+            (
+                "dated",
+                mixed(vec![Number(5.0), Text("2026-01-15".to_string())]),
+            ),
+            (
+                "both",
+                mixed(vec![Text("x3".to_string()), Text("2026-01-15".to_string())]),
+            ),
+        ];
+        for (name, values) in columns {
+            table.add_column(Column::new(name.to_string(), values));
+        }
+        assert_eq!(
+            ExcelExporter::mixed_columns(&table).collect::<Vec<_>>(),
+            ["coded", "dated", "both"]
+        );
+        assert_eq!(
+            ExcelExporter::undated_mixed_columns(&table).collect::<Vec<_>>(),
+            ["coded"]
         );
     }
 

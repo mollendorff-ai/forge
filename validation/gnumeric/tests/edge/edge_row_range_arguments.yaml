@@ -1,0 +1,148 @@
+# A row formula reads a whole column in each argument that Excel reads as a
+# range (F-ROW-FORMULA-RANGE-ARGUMENTS, ADR-058's addendum of 2026-12-17):
+# PRODUCT's, COUNTA's, AND's, OR's, XOR's and CONCAT's one argument, NPV's
+# values after the rate, TEXTJOIN's one text, the array of LARGE, SMALL, IRR
+# and MIRR, the ref of RANK. forge export writes it as the column's absolute
+# range, so Gnumeric recalculates the whole column too.
+#
+# Expected values, worked out by hand from each function's Excel page
+# (src/core/array_calculator/whole_column.rs, its range_arguments tests, has
+# the same):
+#   d: n = 1, 2, 3, 4 (product 24); c = -10, 3, 4, 5
+#   share n / 24: 1/24 .. 4/24; RANK(n, n) descending: 4, 3, 2, 1;
+#     RANK(n, n, 1) ascending: 1 .. 4; LARGE(n, 1) 4, SMALL(n, 1) 1, COUNTA 4
+#   NPV(0.1, n) = 1/1.1 + 2/1.1^2 + 3/1.1^3 + 4/1.1^4 = 7.547981695239394
+#   IRR(c) = 0.08896339469335 (bisection on -10 + 3/(1+r) + 4/(1+r)^2 + 5/(1+r)^3)
+#   MIRR(c, 0.1, 0.1) = ((3*1.1^2 + 4*1.1 + 5) / 10)^(1/3) - 1
+#   PRODUCT(n, 2), with two arguments, stays in the row: 2, 4, 6, 8
+#   AND(n > 1), an expression, tests the row (the maintainer's ruling of
+#     2026-12-17): 0, 1, 1, 1; AND(flags), a bare name, the column of
+#     1, 1, 0, 1: 0 in every row
+#   s has one row; its cells are read with SUM, since Gnumeric gives #REF! for
+#   INDEX of a range of one cell
+
+_forge_version: "5.1.0"
+
+d:
+  n: [1, 2, 3, 4]
+  c: [-10, 3, 4, 5]
+  share: "=n / PRODUCT(n)"
+  rank: "=RANK(n, n)"
+  rank_up: "=RANK(n, n, 1)"
+  large: "=LARGE(n, 1)"
+  small: "=SMALL(n, 1)"
+  counta: "=COUNTA(n)"
+  npv: "=NPV(0.1, n)"
+  irr: "=IRR(c)"
+  per_row: "=PRODUCT(n, 2)"
+  flags: [1, 1, 0, 1]
+  above_one: "=IF(AND(n > 1), 1, 0)"
+  all_flags: "=IF(AND(flags), 1, 0)"
+
+s:
+  k: [1]
+  npv: "=NPV(0.1, d.n)"
+  product: "=PRODUCT(d.n)"
+  counta: "=COUNTA(d.n)"
+  large: "=LARGE(d.n, 2)"
+  rank: "=RANK(3, d.n)"
+  irr: "=IRR(d.c)"
+  mirr: "=MIRR(d.c, 0.1, 0.1)"
+
+assumptions:
+  test_own_product_share_row_1:
+    value: null
+    formula: "=INDEX(d.share, 1)"
+    expected: 0.0416666667
+  test_own_product_share_row_4:
+    value: null
+    formula: "=INDEX(d.share, 4)"
+    expected: 0.1666666667
+  test_own_rank_row_1:
+    value: null
+    formula: "=INDEX(d.rank, 1)"
+    expected: 4
+  test_own_rank_row_4:
+    value: null
+    formula: "=INDEX(d.rank, 4)"
+    expected: 1
+  test_own_rank_ascending_row_1:
+    value: null
+    formula: "=INDEX(d.rank_up, 1)"
+    expected: 1
+  test_own_rank_ascending_row_4:
+    value: null
+    formula: "=INDEX(d.rank_up, 4)"
+    expected: 4
+  test_own_large_row_1:
+    value: null
+    formula: "=INDEX(d.large, 1)"
+    expected: 4
+  test_own_small_row_4:
+    value: null
+    formula: "=INDEX(d.small, 4)"
+    expected: 1
+  test_own_counta_row_2:
+    value: null
+    formula: "=INDEX(d.counta, 2)"
+    expected: 4
+  test_own_npv_row_1:
+    value: null
+    formula: "=INDEX(d.npv, 1)"
+    expected: 7.5479816952
+  test_own_npv_row_4:
+    value: null
+    formula: "=INDEX(d.npv, 4)"
+    expected: 7.5479816952
+  test_own_irr_row_1:
+    value: null
+    formula: "=INDEX(d.irr, 1)"
+    expected: 0.0889633947
+  test_two_arguments_stay_in_the_row_1:
+    value: null
+    formula: "=INDEX(d.per_row, 1)"
+    expected: 2
+  test_two_arguments_stay_in_the_row_4:
+    value: null
+    formula: "=INDEX(d.per_row, 4)"
+    expected: 8
+  test_and_of_an_expression_row_1:
+    value: null
+    formula: "=INDEX(d.above_one, 1)"
+    expected: 0
+  test_and_of_an_expression_row_2:
+    value: null
+    formula: "=INDEX(d.above_one, 2)"
+    expected: 1
+  test_and_of_a_bare_name_row_1:
+    value: null
+    formula: "=INDEX(d.all_flags, 1)"
+    expected: 0
+  test_another_tables_npv:
+    value: null
+    formula: "=SUM(s.npv)"
+    expected: 7.5479816952
+  test_another_tables_product:
+    value: null
+    formula: "=SUM(s.product)"
+    expected: 24
+  test_another_tables_counta:
+    value: null
+    formula: "=SUM(s.counta)"
+    expected: 4
+  test_another_tables_large:
+    value: null
+    formula: "=SUM(s.large)"
+    expected: 3
+  test_another_tables_rank:
+    value: null
+    formula: "=SUM(s.rank)"
+    expected: 2
+  test_another_tables_irr:
+    value: null
+    formula: "=SUM(s.irr)"
+    expected: 0.0889633947
+  test_another_tables_mirr:
+    value: null
+    formula: "=SUM(s.mirr)"
+    expected: 0.0922317711

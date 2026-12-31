@@ -31,7 +31,7 @@ export function scalarCards(list, idp = "in-") {
   for (const s of list.filter((x) => x.formula == null && x.date)) {
     // A date: typed as 2026-10-31, with no slider (ADR-060)
     const id = idp + s.path.replace(/[^A-Za-z0-9_-]/g, "_");
-    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${s.path.startsWith("@") ? "" : ` data-scalar="${esc(s.path)}"`}>
+    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}" data-scalar="${esc(s.path)}">
       <div class="inp-head"><label class="inp-name" for="${id}">${esc(leaf(s.path))}</label><span class="inp-hint" data-hint></span>
       <input class="field" id="${id}" data-input="${esc(s.path)}" data-date="1" inputmode="numeric" autocomplete="off" placeholder="yyyy-mm-dd" value="${esc(s.value ?? "")}"></div>
       <div class="slide-row">${deleteButton(s.path, true)}</div>
@@ -41,7 +41,7 @@ export function scalarCards(list, idp = "in-") {
   for (const s of list.filter((x) => x.formula == null && !x.date)) {
     const r = sliderRange(s.value, leaf(s.path), s.unit);
     const id = idp + s.path.replace(/[^A-Za-z0-9_-]/g, "_");
-    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${s.path.startsWith("@") ? "" : ` data-scalar="${esc(s.path)}"`}>
+    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}" data-scalar="${esc(s.path)}">
       <div class="inp-head"><label class="inp-name" for="${id}">${esc(leaf(s.path))}${unitOf(s)}</label><span class="inp-hint" data-hint></span>
       <input class="field" id="${id}" data-input="${esc(s.path)}" inputmode="decimal" autocomplete="off" value="${s.value ?? ""}"></div>
       <div class="slide-row"><input type="range" data-range="${esc(s.path)}" min="${r.min}" max="${r.max}" step="${r.step}" value="${s.value ?? r.min}" aria-label="${esc(leaf(s.path))}">${deleteButton(s.path, true)}</div>
@@ -52,9 +52,8 @@ export function scalarCards(list, idp = "in-") {
   for (const s of list.filter((x) => x.formula != null)) {
     const d = distributionOf(s.formula);
     if (d) { cards.set(s, distCard(s, d, distributionsOf(functionList), { name: leaf(s.path), unit: unitOf(s), deleteButton: deleteButton(s.path, true), editButton: editButton(s.path), idp: idp.replace(/^in-/, "dp-") })); continue; }
-    const calculated = !s.path.startsWith("@");
-    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}"${calculated ? ` data-scalar="${esc(s.path)}"` : ""}><div class="res-top"><div class="res-name">${esc(leaf(s.path))}${unitOf(s)}</div>${deleteButton(s.path, true)}</div>
-      <div class="res-val" data-val>${calculated ? "" : '<span class="note">used by the model</span>'}</div>
+    cards.set(s, `<div class="row" data-card="${esc(s.path)}" data-path="${esc(s.path)}" data-scalar="${esc(s.path)}"><div class="res-top"><div class="res-name">${esc(leaf(s.path))}${unitOf(s)}</div>${deleteButton(s.path, true)}</div>
+      <div class="res-val" data-val></div>
       <div class="expect note" data-expect hidden></div>
       <div class="formula-row" data-fslot="${esc(s.path)}"><div class="formula">${esc(s.formula)}</div>${editButton(s.path)}</div></div>`);
   }

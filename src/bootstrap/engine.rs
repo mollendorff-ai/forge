@@ -249,7 +249,7 @@ impl BootstrapEngine {
                 let mut sorted = sample.to_vec();
                 sorted.sort_by(f64::total_cmp);
                 // Interpolated, as PERCENTILE() and forge simulate read one
-                percentile_sorted(&sorted, self.config.percentile_value)
+                percentile_sorted(&sorted, self.config.percentile_value.unwrap_or_default())
             },
             BootstrapStatistic::Min => sample.iter().copied().fold(f64::INFINITY, f64::min),
             BootstrapStatistic::Max => sample.iter().copied().fold(f64::NEG_INFINITY, f64::max),

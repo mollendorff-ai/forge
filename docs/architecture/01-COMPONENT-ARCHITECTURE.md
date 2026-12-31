@@ -228,11 +228,11 @@ Every top-level module of `src/lib.rs`, with what it owns, where to start readin
 | `writer` | Writing results into the model file, editing its text in place and checking nothing else changed | `src/writer/mod.rs` (`write_calculated_results`) | ADR-051 |
 | `edit` | Changing a model's text on request (set an input's value or a formula, add or delete an element, rename a name and every name that reads it, make an input uncertain or certain again) through yaml-edit's lossless tree, kept only if the model reads back valid with that change and nothing else; shared by `forge edit`, `forge_edit` and forge-wasm's `edit` | `src/edit/mod.rs` (`edit_files`) | ADR-075 |
 | `error` | `ForgeError` and `ForgeResult`, used everywhere | `src/error.rs` | |
-| `monte_carlo` | Distributions, sampling (Monte Carlo, Latin hypercube), correlation, statistics, drivers, the simulation's workbook, a decision's best choice and the value of information (`monte_carlo/decision.rs`) | `src/monte_carlo/engine.rs` | ADR-016, ADR-017, ADR-076, ADR-083 |
+| `monte_carlo` | Distributions, sampling (Monte Carlo, Latin hypercube), correlation, statistics, drivers, the simulation's workbook, a decision's best choice and the value of information (`monte_carlo/decision.rs`) | `src/monte_carlo/engine.rs` | ADR-016, ADR-097, ADR-076, ADR-083 |
 | `scenarios` | Probability-weighted scenarios and their expected values | `src/scenarios/engine.rs` | ADR-018, ADR-067, ADR-074 |
 | `tornado` | One input at a time between its low and high value | `src/tornado/engine.rs` | ADR-021 |
 | `decision_trees` | Backward induction over decision and chance nodes | `src/decision_trees/engine.rs` | ADR-019 |
-| `real_options` | Black-Scholes and binomial valuation of defer, expand, contract, abandon (switch and compound refused) | `src/real_options/engine.rs` | ADR-020 |
+| `real_options` | Black-Scholes and binomial valuation of defer, expand, contract, abandon; a compound option on the tree and by Geske's formula, a switch on Rubinstein's two-value tree and by Margrabe's formula | `src/real_options/engine.rs`, `compound.rs`, `switch.rs` | ADR-020, ADR-096 |
 | `bootstrap` | Resampling, percentile, basic and BCa intervals | `src/bootstrap/engine.rs` | ADR-022 |
 | `bayesian` | Networks of discrete nodes, inference with evidence; a probability may be a formula over the model's scalars, and named queries give posteriors as scalars (`written.rs`) | `src/bayesian/engine.rs` | ADR-023, ADR-074 |
 | `games` | Games read from `games:`, dominance, pure and mixed equilibria, the count form, dynamics, tournaments | `src/games/model.rs` | ADR-068, ADR-073 |

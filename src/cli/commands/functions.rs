@@ -139,10 +139,11 @@ pub fn functions(c: &mut Console<'_>, json_output: bool) -> ForgeResult<()> {
     outln!(
         c,
         "{}",
-        "In a table column, an aggregate's range is the whole column and its criterion the\n\
-         row's value: quarters.revenue: \"=SUMIFS(months.revenue, months.quarter, quarter)\".\n\
-         SUM, MAX and the like read the whole column with one argument and work row by row\n\
-         with several (=MAX(0, ebit))."
+        "In a table column, an argument Excel reads as a range is the whole column and a\n\
+         criterion the row's value: quarters.revenue: \"=SUMIFS(months.revenue, months.quarter, quarter)\",\n\
+         rank: \"=RANK(n, n)\", pv: \"=NPV(rate, flows)\", top: \"=LARGE(n, 1)\".\n\
+         SUM, MAX, PRODUCT, COUNTA, AND and the like read the whole column with one argument\n\
+         and work row by row with several (=MAX(0, ebit), =PRODUCT(price, units))."
             .bright_black()
     );
     outln!(c);

@@ -15,6 +15,8 @@
 #   tomorrow       46054       46082       46358       46082
 #   later_of       46174       46174       46357       46174
 #   or_default     2000-01-01  2026-02-28  2026-12-01  2026-02-28
+#   rank           4           2           1           2     (RANK(d, d), the
+#                  whole column of day numbers, descending, ties sharing a rank)
 #   before         2026-01-01  2026-01-31  2026-02-28  2026-12-01
 #   plan.month     2026-11-01  2026-12-01  2027-01-01  2027-02-01
 #   to_year_end    330         300         30          300   (DAYS360, US method)
@@ -50,6 +52,7 @@ due:
   to_year_end: "=DAYS360(d, DATE(2026, 12, 31))"
   later_of: "=MAX(d, DATE(2026, 6, 1))"
   or_default: "=IF(amount > 15, d, \"2000-01-01\")"
+  rank: "=RANK(d, d)"
   before: "=PREV(d, \"2026-01-01\")"
   shown: "=TEXT(d, \"mmm d, yyyy\")"
   is_text: "=IF(ISTEXT(d), 1, 0)"
@@ -93,6 +96,14 @@ assumptions:
     value: null
     formula: '=MEDIAN(due.d)'
     expected: 46081
+  test_rank_of_a_date_in_its_column_first:
+    value: null
+    formula: '=INDEX(due.rank, 1)'
+    expected: 4
+  test_rank_of_a_date_in_its_column_tied:
+    value: null
+    formula: '=INDEX(due.rank, 4)'
+    expected: 2
   test_second_largest_date:
     value: null
     formula: '=LARGE(due.d, 2)'

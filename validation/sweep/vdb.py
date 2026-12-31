@@ -1,5 +1,5 @@
 import sys, itertools; sys.path.insert(0, ".")
-from harness import report
+from harness import finish, report
 cases = []
 def add(p, f): cases.append((f"{p}{len(cases)}", f))
 for (c, s, l), st, ln, fac, ns in itertools.product([(100,10,3),(2400,300,10),(10000,1000,5),(50000,5000,8),(900,100,4)],
@@ -8,3 +8,4 @@ for (c, s, l), st, ln, fac, ns in itertools.product([(100,10,3),(2400,300,10),(1
         add("vdb", f"=VDB({c},{s},{l},{st},{st+ln},{fac},{ns})")
 print(len(cases))
 report("vdb", cases, "work")
+finish()

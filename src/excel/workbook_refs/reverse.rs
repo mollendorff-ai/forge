@@ -472,7 +472,7 @@ impl ReverseRefs {
                     out.push_str(&self.reference_name(
                         (current, sheet),
                         (target.as_deref(), first, last.as_ref()),
-                        (listed, &calls),
+                        (listed, bare_argument(&tokens, i), &calls),
                         (row, above),
                     )?);
                 },
@@ -521,7 +521,7 @@ impl ReverseRefs {
         current: &SheetKind,
         kind: &SheetKind,
         is_range: bool,
-        calls: &[Call],
+        (calls, bare): (&[Call], bool),
     ) -> Result<(), String> {
         if !matches!(current, SheetKind::Table { .. }) || !matches!(kind, SheetKind::Table { .. }) {
             return Ok(());
@@ -532,11 +532,7 @@ impl ReverseRefs {
         {
             return Ok(());
         }
-        let whole = calls.iter().any(|(name, arg, count)| {
-            name.as_deref().is_some_and(|n| {
-                crate::core::array_calculator::whole_column::is_whole_column(n, *count, *arg)
-            })
-        });
+        let whole = super::WorkbookRefs::in_whole_column_call(calls, bare);
         if is_range && !whole {
             return Err(
                 "a range where Forge reads the row's value (a row formula reads a \
@@ -590,7 +586,7 @@ impl ReverseRefs {
         &self,
         (current, sheet): (&SheetKind, &str),
         (target, first, last): (Option<&str>, &Cell, Option<&Cell>),
-        (listed, calls): (bool, &[Call]),
+        (listed, bare, calls): (bool, bool, &[Call]),
         (row, above): (u32, bool),
     ) -> Result<String, String> {
         let target_name = target.unwrap_or(sheet);
@@ -606,7 +602,7 @@ impl ReverseRefs {
             },
             _ => Self::name_for(current, kind, first, last, (row, above))?,
         };
-        Self::check_whole_column(current, kind, last.is_some(), calls)?;
+        Self::check_whole_column(current, kind, last.is_some(), (calls, bare))?;
         Ok(name)
     }
 
@@ -780,16 +776,21 @@ const LISTED: [&str; 7] = ["SUM", "PRODUCT", "AVERAGE", "MIN", "MAX", "COUNT", "
 /// [`LISTED`] aggregates: right after its `(` or a comma, and before its `)`
 /// or a comma.
 fn listed_argument(tokens: &[XlToken], i: usize, calls: &[Call]) -> bool {
-    let after = i
-        .checked_sub(1)
-        .and_then(|p| tokens.get(p))
-        .is_some_and(|t| matches!(t, XlToken::Open | XlToken::Comma));
-    let before = matches!(tokens.get(i + 1), Some(XlToken::Close | XlToken::Comma));
     let aggregate = calls
         .last()
         .and_then(|(name, _, _)| name.as_deref())
         .is_some_and(|name| LISTED.contains(&name));
-    after && before && aggregate
+    bare_argument(tokens, i) && aggregate
+}
+
+/// Whether the reference at `i` is the whole of an argument: right after a
+/// `(` or a comma, and before a `)` or a comma.
+fn bare_argument(tokens: &[XlToken], i: usize) -> bool {
+    let after = i
+        .checked_sub(1)
+        .and_then(|p| tokens.get(p))
+        .is_some_and(|t| matches!(t, XlToken::Open | XlToken::Comma));
+    after && matches!(tokens.get(i + 1), Some(XlToken::Close | XlToken::Comma))
 }
 
 /// The number of arguments of the Excel call whose `(` is at `open`; `None`
@@ -904,6 +905,34 @@ mod tests {
                 xl.formula
             );
         }
+    }
+
+    /// F-ROW-FORMULA-RANGE-ARGUMENTS and the maintainer's ruling of
+    /// 2026-12-17: in AND, OR, XOR and CONCAT a bare name is the column and
+    /// goes out and back as its range; an expression is the row's cell
+    #[test]
+    fn a_logical_of_a_bare_name_is_the_column_and_of_an_expression_the_row() {
+        let refs = layout();
+        let back = reverse(&refs);
+        for (f, excel) in [
+            ("=AND(rev)", "=AND($B$2:$B$4)"),
+            ("=OR(q.x)", "=OR('q'!$A$2:$A$4)"),
+            ("=AND(rev > 1)", "=AND(B2 > 1)"),
+            ("=CONCAT(rev & \"!\")", "=CONCAT(B2 & \"!\")"),
+            ("=AND(IF(rev, TRUE, FALSE))", "=AND(IF(B2, TRUE, FALSE))"),
+            ("=NPV(0.1, rev)", "=NPV(0.1, $B$2:$B$4)"),
+        ] {
+            let xl = refs
+                .to_excel(f, Context::Row { table: "p", row: 2 })
+                .unwrap();
+            assert_eq!(xl.formula, excel, "{f}");
+            assert_eq!(back.to_forge(&xl.formula, "p", 2).unwrap(), f, "{excel}");
+        }
+        // A range in an expression of AND is no Forge name
+        assert!(back
+            .to_forge("=AND($B$2:$B$4 > 1)", "p", 2)
+            .unwrap_err()
+            .contains("a range where Forge reads the row's value"));
     }
 
     #[test]

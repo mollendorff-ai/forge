@@ -82,7 +82,7 @@ The evaluator walks the tree with an `EvalContext` (`evaluator/mod.rs`) that hol
 | `scenarios` | Each scenario's overrides, for `SCENARIO()` |
 | `column_numbers`, `formula_table`, `formula_column` | Each table's column numbers as the export lays them out, and the formula's own table and column: what `COLUMN` answers |
 
-A value is `evaluator::Value`: `Number`, `Text`, `Boolean`, `Array` (a shared vector), `Lambda` or `Null`.
+A value is `evaluator::Value`: `Number`, `Text`, `Boolean`, `Array` (a `Grid`: its items row by row and its number of columns, ADR-064's addendum), `Error`, `Lambda` or `Null`. `Error` is an error held in one item of an array, as Excel holds it (`SQRT({4;-1})` is `{2;#NUM!}`): only an item holds one, never a cell, a scalar or a column. The functions that work item by item and the operators keep it in its item, the IS functions, `IFERROR`, `IFNA`, `COUNT`, `COUNTA`, `IF` and `INDEX` read it there, and `evaluate` turns an array that holds one into the formula's error, naming the item, for every other reader (`evaluator/error_item.rs`, ADR-093).
 
 ```mermaid
 flowchart TB

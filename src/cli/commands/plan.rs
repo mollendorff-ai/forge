@@ -33,7 +33,14 @@ pub fn calculate_plan_core(file: &Path, scenario: Option<&str>) -> ForgeResult<C
         apply_scenario(&mut model, scenario_name)?;
     }
     let at_plan = set_at_plan(&mut model)?;
-    calculated(file, model, (true, Backup::Kept), scenario, read, at_plan)
+    calculated(
+        file,
+        model,
+        (true, Backup::Kept),
+        scenario,
+        (read, at_plan),
+        &super::only::Only(&[]),
+    )
 }
 
 /// Each uncertain input of `model` and of its included files
@@ -444,7 +451,7 @@ scenarios:
     fn the_command_prints_the_plan_and_writes_nothing() {
         let (_dir, file) = written(UNCERTAIN_MODEL);
         let (result, captured) =
-            capture(|c| super::super::calculate(c, &file, false, false, None, true));
+            capture(|c| super::super::calculate(c, &file, false, false, None, true, &[]));
         result.unwrap();
         let out = &captured.out;
         assert!(out.contains("AT PLAN"), "{out}");
@@ -456,7 +463,7 @@ scenarios:
             "_forge_version: \"5.1.0\"\ninputs:\n  a: 2\nout:\n  b:\n    formula: \"=inputs.a * 3\"\n",
         );
         let (result, captured) =
-            capture(|c| super::super::calculate(c, &certain, true, false, None, true));
+            capture(|c| super::super::calculate(c, &certain, true, false, None, true, &[]));
         result.unwrap();
         let out = &captured.out;
         assert!(out.contains("No input is uncertain"), "{out}");
@@ -465,7 +472,8 @@ scenarios:
         let (_bad_dir, bad) = written(
             "_forge_version: \"5.1.0\"\ninputs:\n  price:\n    formula: \"=MC.Normal(1)\"\n",
         );
-        let (result, _) = capture(|c| super::super::calculate(c, &bad, false, false, None, true));
+        let (result, _) =
+            capture(|c| super::super::calculate(c, &bad, false, false, None, true, &[]));
         assert!(result.unwrap_err().to_string().contains("inputs.price"));
     }
 
@@ -737,7 +745,7 @@ scenarios:
         let missing = Path::new("no-such-folder/m.yaml");
         let core = calculate_plan_core(missing, None).unwrap_err().to_string();
         let (result, _) =
-            capture(|c| super::super::calculate(c, missing, false, false, None, true));
+            capture(|c| super::super::calculate(c, missing, false, false, None, true, &[]));
         assert_eq!(result.unwrap_err().to_string(), core);
     }
 

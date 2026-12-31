@@ -201,7 +201,7 @@ EXAMPLE:
 
     #[command(
         long_about = "Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0
-with empty cells, 5.4.0 with dates or formats).
+with empty cells, 5.4.0 with dates or formats, 5.7.0 with a column of more than one kind).
 
 Reads the layout forge export writes, and plain workbooks too:
   A sheet whose header is Name, Value -> a scalar group (Scalars -> ungrouped)
@@ -650,7 +650,8 @@ EXAMPLES:
         long_about = "Value managerial flexibility using real options analysis.
 
 Real options quantify the value of flexibility to defer, expand, contract,
-or abandon projects. Uses Black-Scholes or Binomial Tree pricing.
+abandon, switch or invest in stages. Uses Black-Scholes or Binomial Tree
+pricing.
 
 OPTION TYPES, and the inputs each needs:
   defer    - Wait before investing (value of learning): exercise_cost, the
@@ -661,22 +662,33 @@ OPTION TYPES, and the inputs each needs:
   contract - Scale down if weak: exercise_cost, what contracting saves, and
              contraction_factor, the share kept, 0 to 1 (0.5 when left out)
   abandon  - Exit and recover salvage value: salvage_value
+  switch   - Run the project in another mode (ADR-096): switch_to, the other
+             mode (its current_value, volatility, correlation with the
+             underlying, and dividend_yield, 0 when left out); exercise_cost,
+             the cost to switch; and switch_back_cost, the cost to switch
+             back (without it the switch is once and for all). Its value is
+             held on top of the project, as an expand's is
+  compound - Invest in stages, a pilot before the plant (ADR-096): stages,
+             two or more {cost, at}, each stage's cost and the latest year it
+             can start, rising to at most time_horizon; the last one buys
+             the project. Its value is the project's, as a defer's is
 
 An input an option needs that is left out, an amount or a wait below 0, a
 factor outside its bounds and two options of one name are refused, naming
-the option and the field.
+the option and the field; so is an input a switch or a compound does not
+read.
 
 METHODS:
   binomial (the default) - an American option on a Cox-Ross-Rubinstein tree
              of binomial_steps steps (100 when left out), centred on the
              forward where that tree's probability would leave 0 to 1
-  black_scholes - the European option, by Merton's formula
+             (a compound's stages start any time up to their dates; a switch
+             is valued on a tree of the two modes, of at most 1,000 steps)
+  black_scholes - the European option, by Merton's formula (a compound of
+             two stages by Geske's; a switch made once, for nothing, at
+             time_horizon by Margrabe's)
   monte_carlo - not a simulation yet: the binomial tree with 200 steps;
              monte_carlo_iterations is refused, as it changes nothing
-
-switch and compound are refused: they need inputs a real option does not
-take yet (what is switched to; each stage's cost and date). Write such a
-choice as a decision tree.
 
 YAML CONFIGURATION:
   real_options:
@@ -695,6 +707,9 @@ YAML CONFIGURATION:
       - type: abandon
         name: \"Sell assets\"
         salvage_value: 3000000
+      - type: compound
+        name: \"Pilot, then the plant\"
+        stages: [{cost: 2000000, at: 1}, {cost: 8000000, at: 3}]
 
 OUTPUT:
   - Value of each option
@@ -707,7 +722,7 @@ EXAMPLES:
   forge real-options model.yaml --option \"Sell assets\"  # Value one option, by its name
   forge real-options model.yaml --compare-npv   # Compare with traditional NPV"
     )]
-    /// Value real options (defer/expand/abandon)
+    /// Value real options (defer/expand/contract/abandon/switch/compound)
     RealOptions(RealOptionsArgs),
 
     #[command(long_about = "Generate tornado diagram for sensitivity analysis.
@@ -759,7 +774,9 @@ YAML CONFIGURATION:
     seed: 12345
     data: [0.05, -0.02, 0.08, 0.03, -0.05, 0.12]
     statistic: mean  # or median, std, var, min, max, percentile
-    # percentile_value: 90  # with statistic: percentile, interpolated as PERCENTILE()
+    # percentile_value: 90  # 0 to 100 (0 is the minimum, 100 the maximum),
+    #                       # interpolated as PERCENTILE(); needed with
+    #                       # statistic: percentile, refused with another
     method: bca      # the interval: percentile (default), basic or bca
 
 OUTPUT:
@@ -1083,6 +1100,30 @@ mod tests {
             out.push(word);
         }
         out
+    }
+
+    /// `forge import --help` names each format the import writes, 5.7.0 (a
+    /// column of more than one kind, ADR-095) included.
+    #[test]
+    fn import_help_names_every_format_it_writes() {
+        let cli = Cli::command();
+        let import = cli
+            .find_subcommand("import")
+            .expect("forge has an import command");
+        let help = import
+            .get_long_about()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let first = help
+            .split("\n\n")
+            .next()
+            .unwrap_or_default()
+            .replace('\n', " ");
+        assert_eq!(
+            first,
+            "Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0 \
+with empty cells, 5.4.0 with dates or formats, 5.7.0 with a column of more than one kind)."
+        );
     }
 
     /// Every `forge ...` example in a command's help parses as written.

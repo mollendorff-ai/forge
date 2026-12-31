@@ -296,6 +296,8 @@ def main():
     print(f"== mixedcol: {len(CASES)} cases; {agree} agree with Excel's figure on every side judged; "
           f"{held} held; {refused} refused as a model ({', '.join(sorted(set(REFUSED_AS_A_MODEL.values())))}); "
           f"{new} Forge differences held by no item")
+    return new
 
 if __name__ == "__main__":
-    main()
+    # --fail: exit 1 when a difference of Forge's is held by no item
+    sys.exit(1 if main() and "--fail" in sys.argv[1:] else 0)

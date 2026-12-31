@@ -90,6 +90,19 @@ pub struct InputValue {
     pub groups: usize,
 }
 
+impl InputValue {
+    /// The most the input may be worth when the runs cannot tell its value
+    /// from 0 (F-VALUE-OF-INFORMATION-UNSURE-ZERO, ADR-083's addendum of
+    /// 2026-12-17): its estimate, or 0 below 0, plus three standard errors.
+    /// `None` when the value is reported, and when no draw gains anything
+    /// over another (a standard error of 0), where 0 is the value exactly
+    #[must_use]
+    pub fn under(&self) -> Option<f64> {
+        (self.value == 0.0 && self.standard_error > 0.0)
+            .then(|| STANDARD_ERRORS.mul_add(self.standard_error, self.estimate.max(0.0)))
+    }
+}
+
 /// A decision made on a simulation's draws
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DecisionFigures {
@@ -109,7 +122,8 @@ pub struct DecisionFigures {
     pub evpi_standard_error: f64,
     /// The number of draws
     pub runs: usize,
-    /// Each uncertain input's value, largest first (by name between equals)
+    /// Each uncertain input's value, largest first; among those reported as
+    /// 0, the largest [`InputValue::under`] first; by name between equals
     pub inputs: Vec<InputValue>,
     /// The uncertain inputs worth 0 without an estimate: the objective reads
     /// none of them, and no correlation joins one to an input it reads
@@ -150,6 +164,7 @@ impl DecisionFigures {
                 "values": self.inputs.iter().map(|i| json!({
                     "input": i.input,
                     "value": i.value,
+                    "under": i.under(),
                     "estimate": i.estimate,
                     "standard_error": i.standard_error,
                     "grouped_by": if i.by_value { "value" } else { "rank" },
@@ -383,9 +398,16 @@ pub fn decide(
         .iter()
         .map(|(name, draws)| value_of(name, draws, count, &better, best))
         .collect();
+    // The values reported, largest first; then those the runs cannot tell
+    // from 0, by the most each may be worth; then those worth 0
     values.sort_by(|a, b| {
         b.value
             .total_cmp(&a.value)
+            .then_with(|| {
+                b.under()
+                    .unwrap_or(0.0)
+                    .total_cmp(&a.under().unwrap_or(0.0))
+            })
             .then_with(|| a.input.cmp(&b.input))
     });
     Ok(DecisionFigures {
@@ -603,20 +625,45 @@ mod tests {
         (options(&[("open", &open), ("closed", &closed)]), w, q)
     }
 
+    /// One option best in every draw: knowing any input changes nothing, so
+    /// each is worth 0 exactly, with no bound, and equals go by name
+    #[test]
+    fn inputs_worth_0_exactly_are_in_name_order() {
+        let list = options(&[("a", &[2.0, 3.0, 2.0, 3.0]), ("b", &[1.0, 1.0, 1.0, 1.0])]);
+        let d = decide(
+            "x",
+            false,
+            &list,
+            &[("v", &[1.0, 2.0, 3.0, 4.0]), ("u", &[4.0, 3.0, 2.0, 1.0])],
+        )
+        .unwrap();
+        let names: Vec<(&str, Option<f64>)> = d
+            .inputs
+            .iter()
+            .map(|i| (i.input.as_str(), i.under()))
+            .collect();
+        assert_eq!(names, [("u", None), ("v", None)]);
+    }
+
     /// The weather takes two values, so its draws are grouped by value: in a
     /// bad summer both halves choose closed, which gains 3,000 on open, and
     /// in a good one open, which gains nothing. Its estimate is EVPI's
     /// 1,500, but four draws are too few to report it: three standard
     /// errors are 2,598. The cost takes four values, a group of one draw
-    /// each, which keeps the best choice: 0 exactly.
+    /// each, which keeps the best choice: 0 exactly. Both are reported as
+    /// 0, but the runs cannot tell the weather from 0: it may be worth up to
+    /// 1,500 + 2,598.08 = 4,098.08, by hand, and comes first
+    /// (F-VALUE-OF-INFORMATION-UNSURE-ZERO)
     #[test]
     fn the_stall_s_weather_and_cost_by_hand() {
         let (list, w, q) = the_stall();
         let d = decide("season.profit", false, &list, &[("w", &w), ("q", &q)]).unwrap();
         assert_eq!(d.inputs.len(), 2, "{d:?}");
-        let (first, second) = (&d.inputs[0], &d.inputs[1]);
-        // Equal values of 0, so in name order
-        assert_eq!((first.input.as_str(), second.input.as_str()), ("q", "w"));
+        let (second, first) = (&d.inputs[0], &d.inputs[1]);
+        assert_eq!((second.input.as_str(), first.input.as_str()), ("w", "q"));
+        let under = second.under().unwrap();
+        assert!((under - 4_098.076_211_353_316).abs() < 1e-6, "{under}");
+        assert_eq!(first.under(), None);
         assert!(close(second.estimate, 1_500.0), "{second:?}");
         assert!(close(second.standard_error, 3_000_000_f64.sqrt() / 2.0));
         assert_eq!(second.value.to_bits(), 0.0_f64.to_bits());
