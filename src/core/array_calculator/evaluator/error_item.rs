@@ -736,11 +736,11 @@ mod tests {
     }
 
     /// What a code review found of a refusal that lost its mark, and of an
-    /// error that was given one. Excel answers each of the first list: 1, 8,
-    /// 7 and 1 for a value looked up in a cell that holds it (`LibreOffice`
-    /// 26.2), 22 for the row 2 and 20, 2,000,000 values, TRUE for OFFSET's
-    /// reference and 45293 for the date typed into the list, or takes no such
-    /// formula; the last list is text in an array of one, #VALUE!
+    /// error that was given one. Excel may answer each of the first list:
+    /// 2,000,000 values, TRUE for OFFSET's reference, 45293 for the date typed
+    /// into the list, or takes no such formula (a number worked out as a
+    /// lookup's range is Err:504 in `LibreOffice` 26.2); the last list is text
+    /// in an array of one, #VALUE!
     #[test]
     fn a_refusal_keeps_its_mark_and_an_error_gets_none() {
         let ctx = h::table(&[
@@ -753,7 +753,7 @@ mod tests {
             "XLOOKUP(7, 7 + 0, 8)",
             "XLOOKUP(7, {7,8}, 8)",
             "VLOOKUP(7, 7 + 0, 1, FALSE)",
-            "SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.a * 10)))",
+            "SUM(XLOOKUP({1;2}, t.a, CHOOSE({1,2}, t.a, t.a * 10)))",
             "SUM(SEQUENCE(2000, 1000))",
             "SUM(\"1/2/2024\")",
             "MAX(\"1/2/2024\", 1)",
@@ -771,6 +771,10 @@ mod tests {
                 assert!(got.as_ref().is_err_and(|e| e.refused), "{formula}: {got:?}");
             }
         }
+        // One value looked up in the same table is the row 2 and 20
+        // (`LibreOffice` 26.2), refused until E-LOOKUP-IN-A-SINGLE-VALUE
+        let row = "IFERROR(SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.a * 10))), -999)";
+        h::is_exactly_in(row, &ctx, 22.0);
         let got = h::eval("COUNT(\"1/2/2024\")", &ctx);
         assert!(got.as_ref().is_err_and(|e| e.refused), "{got:?}");
         for argument in [

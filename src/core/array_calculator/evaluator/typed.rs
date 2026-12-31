@@ -155,8 +155,8 @@ impl EvalContext {
 /// Whether `arg` is typed into the list rather than a reference to cells.
 ///
 /// A name (a scalar, a column) is a reference, and so is what `INDEX`,
-/// `OFFSET`, `INDIRECT` and `XLOOKUP` give, or one row of a column
-/// (`t.a[2]`). A name that `LET` or `LAMBDA` bound is what it was bound to:
+/// `OFFSET` and `INDIRECT` give, or one row of a column (`t.a[2]`).
+/// `XLOOKUP` gives one too, unless it gave its `if_not_found`. A name that `LET` or `LAMBDA` bound is what it was bound to:
 /// typed for `LET(x, TRUE, ...)`, a reference for `LET(x, flag, ...)`
 /// (roadmap E-LET-NAME-TYPED). `IF`, `IFS`, `CHOOSE`, `SWITCH` and `LET`
 /// give one of their arguments, as Excel hands on a reference: typed when
@@ -331,7 +331,15 @@ fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, evaluated: bool) -> b
         Expr::Reference(Reference::Scalar(name)) => typed_name(name),
         Expr::Reference(_) | Expr::ArrayIndex { .. } | Expr::Range { .. } => false,
         Expr::FunctionCall { name, args } => match name.to_uppercase().as_str() {
-            "INDEX" | "OFFSET" | "INDIRECT" | "XLOOKUP" => false,
+            "INDEX" | "OFFSET" | "INDIRECT" => false,
+            // A cell of its return array, or the fallback, typed as it is
+            "XLOOKUP" => {
+                evaluated
+                    && given_by(args) == Some(3)
+                    && args
+                        .get(3)
+                        .is_some_and(|arg| typed_in(arg, typed_name, true))
+            },
             "IF" | "CHOOSE" | "IFS" | "SWITCH" => {
                 let name = name.to_uppercase();
                 let may_give = results(&name, args);

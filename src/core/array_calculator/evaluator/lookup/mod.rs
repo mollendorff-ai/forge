@@ -9,7 +9,21 @@ mod offset;
 mod reference;
 mod xlookup;
 
-use super::{EvalContext, EvalError, Expr, Value};
+use super::typed::is_typed;
+use super::{evaluate, EvalContext, EvalError, Expr, Grid, Value};
+
+/// The range a lookup searches or returns from: an array, or one cell, which
+/// is a range of one. A single value that is no cell (`MATCH(7, 7, 0)`) is
+/// refused, as `LibreOffice` refuses it (E-LOOKUP-IN-A-SINGLE-VALUE). An IF or
+/// a CHOOSE is read by the argument it just gave, so a volatile condition is
+/// drawn once.
+fn range_of(arg: &Expr, ctx: &EvalContext, refusal: &str) -> Result<Grid, EvalError> {
+    match evaluate(arg, ctx)? {
+        Value::Array(range) => Ok(range),
+        cell if !is_typed(arg, ctx) => Ok(cell.into_grid()),
+        _ => Err(EvalError::refusal(refusal)),
+    }
+}
 
 /// Try to evaluate a lookup function. Returns None if function not recognized.
 pub fn try_evaluate(

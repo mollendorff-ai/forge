@@ -3,10 +3,11 @@
 //! Functions
 
 use super::match_fn::{approximate_match, each_value, exact_match, not_one_line, xmatch_index};
+use super::range_of;
 use crate::core::array_calculator::evaluator::each_item::{at, past};
 use crate::core::array_calculator::evaluator::typed::{forget_given, record_given, record_items};
 use crate::core::array_calculator::evaluator::{
-    evaluate, number_or, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, number_or, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
 };
 use num_traits::ToPrimitive;
 use std::cell::{OnceCell, RefCell};
@@ -18,8 +19,8 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 
     let lookup_val = evaluate(&args[0], ctx)?;
 
-    let lookup_arr = evaluate(&args[1], ctx)?;
-    let return_arr = evaluate(&args[2], ctx)?;
+    let lookup_values = range_of(&args[1], ctx, "XLOOKUP lookup_array must be an array")?;
+    let return_values = range_of(&args[2], ctx, "XLOOKUP return_array must be an array")?;
 
     let match_mode = if args.len() > 4 {
         number_or(&args[4], ctx, 0.0)?
@@ -32,14 +33,6 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         1.0
     };
 
-    let Value::Array(lookup_values) = lookup_arr else {
-        return Err(EvalError::refusal("XLOOKUP lookup_array must be an array"));
-    };
-
-    let Value::Array(return_values) = return_arr else {
-        return Err(EvalError::refusal("XLOOKUP return_array must be an array"));
-    };
-
     if lookup_values.is_table() {
         return Err(EvalError::new(format!(
             "#VALUE!: XLOOKUP: {}",
@@ -47,35 +40,27 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         )));
     }
 
-    // Across a row it returns a column of the return array and down a column
-    // a row, so a row and a column do not pair up, as in Excel and LibreOffice
-    let (lookup_row, return_row) = (
-        lookup_values.rows() == 1 && lookup_values.len() > 1,
-        return_values.rows() == 1 && return_values.len() > 1,
-    );
-    let (lookup_column, return_column) = (
-        lookup_values.columns() == 1 && lookup_values.len() > 1,
-        return_values.columns() == 1 && return_values.len() > 1,
-    );
-    // Excel gives a row or a column of a table of several, and Forge one value
-    if return_values.is_table() {
-        return Err(EvalError::refusal(format!(
-            "XLOOKUP: return_array: {}",
-            not_one_line(&return_values)
-        )));
-    }
-    if (lookup_row && return_column) || (lookup_column && return_row) {
-        return Err(EvalError::new(
-            "#VALUE!: XLOOKUP: a row and a column do not pair up, return_array must be laid out as lookup_array",
-        ));
-    }
-
-    if lookup_values.len() != return_values.len() {
+    // Across a row it returns a column of the return array, and down a column
+    // a row, one cell being one row (`LibreOffice` 26.2): a row and a column
+    // do not pair up, as in Excel
+    let across = lookup_values.rows() == 1 && lookup_values.len() > 1;
+    let paired = if across {
+        return_values.columns()
+    } else {
+        return_values.rows()
+    };
+    if lookup_values.len() != paired {
         return Err(EvalError::new(format!(
-            "#VALUE!: XLOOKUP: lookup_array ({}) and return_array ({}) must have same length",
+            "#VALUE!: XLOOKUP: lookup_array ({}) and return_array ({paired}) must have same length, counted in {}",
             lookup_values.len(),
-            return_values.len()
+            if across { "columns" } else { "rows" },
         )));
+    }
+    let several_given = matches!(&lookup_val, Value::Array(values) if values.len() > 1);
+    if several_given && return_values.len() > paired {
+        return Err(EvalError::refusal(
+            "XLOOKUP: a return_array of several rows and columns is read for one value at a time",
+        ));
     }
 
     // The fallback is read once, and only when a value is not found: an
@@ -96,7 +81,7 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
             Err(_) => args.len(),
         });
         if let Some(i) = found? {
-            return Ok(return_values.get(i).cloned().unwrap_or(Value::Null));
+            return Ok(line(&return_values, i, across));
         }
         let Some(if_not_found) = args.get(3) else {
             return Err(EvalError::new("#N/A: XLOOKUP: no match found"));
@@ -130,6 +115,28 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         },
     }
     result
+}
+
+/// Column `i` of `table` when `across`, else row `i`: its one value when it
+/// has one
+fn line(table: &Grid, i: usize, across: bool) -> Value {
+    let columns = table.columns();
+    let (start, step, length) = if across {
+        (i, columns, table.rows())
+    } else {
+        (i * columns, 1, columns)
+    };
+    let items: Vec<Value> = table
+        .iter()
+        .skip(start)
+        .step_by(step)
+        .take(length)
+        .cloned()
+        .collect();
+    match items.as_slice() {
+        [one] => one.clone(),
+        _ => Value::Array(Grid::new(items, if across { 1 } else { columns })),
+    }
 }
 
 /// Evaluate VLOOKUP function
@@ -180,7 +187,11 @@ fn first_line_lookup(
     require_args_range(o.function, args, 3, 4)?;
 
     let lookup_val = evaluate(&args[0], ctx)?;
-    let table_array = evaluate(&args[1], ctx)?;
+    let lookup_arr = range_of(
+        &args[1],
+        ctx,
+        &format!("{}: table_array must be an array", o.function),
+    )?;
     let index = evaluate(&args[2], ctx)?
         .number_for(format_args!(
             "#VALUE!: {}: {} must be a number",
@@ -191,13 +202,6 @@ fn first_line_lookup(
         evaluate(&args[3], ctx)?.argument_flag()?
     } else {
         true
-    };
-
-    let Value::Array(lookup_arr) = table_array else {
-        return Err(EvalError::refusal(format!(
-            "{}: table_array must be an array",
-            o.function
-        )));
     };
 
     if index.is_nan() || index < 1.0 {
@@ -1048,7 +1052,9 @@ mod tests {
         let ctx = EvalContext::new();
         let length = "must have same length";
         h::fails_in("XLOOKUP(1,{1},{5;6})", &ctx, length);
-        h::fails_in("XLOOKUP(1,{1},{5,6})", &ctx, length);
+        // One item is one row, and gives the row of several (`LibreOffice`
+        // 26.2 of a cell and two: their sum)
+        h::is_exactly("SUM(XLOOKUP(1,{1},{5,6}))", 11.0);
         h::fails_in("XLOOKUP(1,{1;2},{5})", &ctx, length);
         h::fails_in("XLOOKUP(1,{1,2},{5})", &ctx, length);
         h::fails_in("XLOOKUP(1,{1;2;3},{5;6})", &ctx, length);
@@ -1144,6 +1150,319 @@ mod tests {
             ("XMATCH(3,SEQUENCE(4,1))", 3.0),
         ] {
             crate::core::array_calculator::evaluator::tests::is_exactly(formula, expected);
+        }
+    }
+
+    mod one_cell_and_tables {
+        //! A lookup's range of one cell, and `XLOOKUP` over a table of several
+        //! columns (E-LOOKUP-IN-A-SINGLE-VALUE), each figure from
+        //! `LibreOffice` 26.2 unless a derivation is given.
+
+        use crate::core::array_calculator::evaluator::{tests as h, EvalContext, Value};
+
+        fn ctx() -> EvalContext {
+            let numbers = |n: [f64; 3]| n.map(Value::Number).to_vec();
+            let mut ctx = h::table(&[
+                ("a", numbers([1.0, 2.0, 3.0])),
+                ("b", numbers([10.0, 20.0, 30.0])),
+                ("c", numbers([100.0, 200.0, 300.0])),
+            ]);
+            ctx.scalars.insert("s.y".to_string(), Value::Number(7.0));
+            ctx.scalars.insert("s.z".to_string(), Value::Number(8.0));
+            ctx
+        }
+
+        #[test]
+        fn a_cell_is_a_range_of_one() {
+            for (formula, expected) in [
+                ("MATCH(7, s.y, 0)", 1.0),
+                ("XMATCH(7, s.y)", 1.0),
+                ("VLOOKUP(7, s.y, 1, FALSE)", 7.0),
+                ("HLOOKUP(7, s.y, 1, FALSE)", 7.0),
+                ("XLOOKUP(7, s.y, s.z)", 8.0),
+                // A cell INDEX gives is a reference too
+                ("MATCH(20, INDEX(t.b, 2), 0)", 1.0),
+            ] {
+                h::is_exactly_in(formula, &ctx(), expected);
+            }
+        }
+
+        /// A typed or worked-out number is no range: `LibreOffice` refuses
+        /// each of these (Err:504)
+        #[test]
+        fn a_number_that_is_no_cell_is_refused() {
+            for (formula, why) in [
+                ("MATCH(7, 7, 0)", "MATCH requires an array"),
+                ("MATCH(7, s.y + 0, 0)", "MATCH requires an array"),
+                ("XMATCH(7, 7)", "XMATCH requires an array"),
+                ("VLOOKUP(7, 7, 1, FALSE)", "table_array must be an array"),
+                ("HLOOKUP(7, 7, 1, FALSE)", "table_array must be an array"),
+                ("XLOOKUP(7, 7, s.z)", "lookup_array must be an array"),
+                ("XLOOKUP(7, s.y, 8)", "return_array must be an array"),
+            ] {
+                let err = h::eval(formula, &ctx()).unwrap_err();
+                assert!(err.message.contains(why), "{formula}: {}", err.message);
+                assert!(err.refused, "{formula}");
+            }
+        }
+
+        #[test]
+        fn xlookup_gives_the_row_or_the_column_of_a_table() {
+            let table = "CHOOSE({1,2}, t.b, t.c)";
+            let across = "CHOOSE({1;2}, {10,20,30}, {100,200,300})";
+            for (formula, expected) in [
+                (
+                    "SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.b)))".to_string(),
+                    22.0,
+                ),
+                (format!("SUM(XLOOKUP(2, t.a, {table}))"), 220.0),
+                (format!("ROWS(XLOOKUP(2, t.a, {table}))"), 1.0),
+                (format!("COLUMNS(XLOOKUP(2, t.a, {table}))"), 2.0),
+                (format!("SUM(XLOOKUP(9, t.a, {table}, s.z))"), 8.0),
+                // Across, the column under 3: 30 + 300
+                (format!("SUM(XLOOKUP(3, {{1,2,3}}, {across}))"), 330.0),
+                (format!("ROWS(XLOOKUP(3, {{1,2,3}}, {across}))"), 2.0),
+                // One cell is one row, and gives the row beside it
+                ("SUM(XLOOKUP(7, s.y, {10,100}))".to_string(), 110.0),
+            ] {
+                h::is_exactly_in(&formula, &ctx(), expected);
+            }
+        }
+
+        #[test]
+        fn a_table_that_does_not_pair_up_is_no_answer() {
+            let table = "CHOOSE({1,2}, t.b, t.c)";
+            let across = "CHOOSE({1;2}, {10,20,30}, {100,200,300})";
+            for formula in [
+                format!("SUM(XLOOKUP(2, t.a, {across}))"),
+                format!("SUM(XLOOKUP(2, {{1,2,3}}, {table}))"),
+                format!("SUM(XLOOKUP(7, s.y, {table}))"),
+                "SUM(XLOOKUP(7, s.y, t.b))".to_string(),
+                "XLOOKUP(2, t.a, s.z)".to_string(),
+            ] {
+                let err = h::eval(&formula, &ctx()).unwrap_err();
+                assert!(
+                    err.message.contains("#VALUE!"),
+                    "{formula}: {}",
+                    err.message
+                );
+            }
+            // Several values looked up in a table of several columns: not
+            // worked, and said so
+            let several = format!("SUM(XLOOKUP({{1;3}}, t.a, {table}))");
+            let err = h::eval(&several, &ctx()).unwrap_err();
+            assert!(err.refused && err.message.contains("one value at a time"));
+        }
+
+        /// The `if_not_found` XLOOKUP gives is the value typed there, not a
+        /// cell (`LibreOffice` 26.2: Err:504 for the MATCH, and the figures)
+        #[test]
+        fn a_fallback_given_is_as_it_was_typed() {
+            let refused = h::eval("MATCH(7, XLOOKUP(99, t.a, t.b, 7), 0)", &ctx());
+            assert!(refused.unwrap_err().refused);
+            for (formula, expected) in [
+                ("MATCH(7, XLOOKUP(99, t.a, t.b, s.y), 0)", 1.0),
+                ("MATCH(20, XLOOKUP(2, t.a, t.b, 7), 0)", 1.0),
+                ("SUM(XLOOKUP(99, t.a, t.b, TRUE))", 1.0),
+                ("IF(ISREF(XLOOKUP(99, t.a, t.b, 7)), 1, 0)", 0.0),
+                ("IF(ISREF(XLOOKUP(1, t.a, t.b, 7)), 1, 0)", 1.0),
+            ] {
+                h::is_exactly_in(formula, &ctx(), expected);
+            }
+        }
+
+        /// A condition is drawn once: the cell gives 1 and the typed 8 is
+        /// refused, where a second draw could take the 8 for a cell (#N/A)
+        #[test]
+        fn a_volatile_choice_of_the_range_is_drawn_once() {
+            let mut found = 0;
+            for _ in 0..200 {
+                match h::eval("MATCH(7, IF(RAND() > 0.5, s.y, 8), 0)", &ctx()) {
+                    Ok(place) => {
+                        assert_eq!(place, Value::Number(1.0));
+                        found += 1;
+                    },
+                    Err(e) => assert!(e.refused, "{}", e.message),
+                }
+            }
+            assert!(found > 0 && found < 200, "{found}");
+        }
+
+        /// What a blind case gives
+        enum Gives {
+            Number(f64),
+            Text(&'static str),
+            Error(&'static str),
+        }
+        use Gives::{Error, Number, Text};
+
+        /// The blind cases of ADR-090, as a fresh agent wrote them from the
+        /// item and Excel's pages, each run in `LibreOffice` 26.2.7 (or, for
+        /// #REF!, #VALUE! and "7", from Excel's pages and Gnumeric 1.12.56,
+        /// where `LibreOffice` has other codes). Four of them wrote a table laid
+        /// across as TRANSPOSE, which Forge does not have: it is the same table,
+        /// as `CHOOSE({1;2}, ...)` of rows. An `if_not_found` they left empty is
+        /// written `NA()`, what it stands for: Forge takes no empty argument yet.
+        fn blind(cases: &[(&str, Gives)]) {
+            let mut ctx = ctx();
+            for (name, value) in [("s.w", Value::Text("pear".into())), ("s.e", Value::Null)] {
+                ctx.scalars.insert(name.to_string(), value);
+            }
+            let names = ["apple", "pear", "fig"].map(|n| Value::Text(n.into()));
+            ctx.tables
+                .get_mut("t")
+                .unwrap()
+                .insert("n".to_string(), names.to_vec().into());
+            for (formula, gives) in cases {
+                match gives {
+                    Number(expected) => h::is_exactly_in(formula, &ctx, *expected),
+                    Text(expected) => assert_eq!(
+                        h::eval(formula, &ctx).unwrap(),
+                        Value::Text(expected.to_string()),
+                        "{formula}"
+                    ),
+                    Error(code) => {
+                        let err = h::eval(formula, &ctx).unwrap_err();
+                        assert!(err.message.contains(code), "{formula}: {}", err.message);
+                    },
+                }
+            }
+        }
+
+        #[test]
+        fn blind_cases_of_a_search_in_one_cell() {
+            blind(&[
+                ("MATCH(7, s.y, 0)", Number(1.0)),
+                ("MATCH(8, s.y, 0)", Error("#N/A")),
+                ("MATCH(8, s.y, 1)", Number(1.0)),
+                ("MATCH(6, s.y, 1)", Error("#N/A")),
+                ("MATCH(6, s.y, -1)", Number(1.0)),
+                ("MATCH(8, s.y, -1)", Error("#N/A")),
+                ("MATCH(\"PEAR\", s.w, 0)", Number(1.0)),
+                ("MATCH(\"p?a*\", s.w, 0)", Number(1.0)),
+                ("MATCH(0, s.e, 0)", Error("#N/A")),
+                ("MATCH(\"7\", s.y, 0)", Error("#N/A")),
+                ("XMATCH(7, s.y)", Number(1.0)),
+                ("XMATCH(8, s.y)", Error("#N/A")),
+                ("XMATCH(8, s.y, -1)", Number(1.0)),
+                ("XMATCH(6, s.y, -1)", Error("#N/A")),
+                ("XMATCH(6, s.y, 1)", Number(1.0)),
+                ("XMATCH(8, s.y, 1)", Error("#N/A")),
+                ("XMATCH(\"p*\", s.w, 2)", Number(1.0)),
+                ("XMATCH(\"p*\", s.w, 0)", Error("#N/A")),
+                ("XMATCH(7, s.y, 0, -1)", Number(1.0)),
+                ("XMATCH(7, s.y, 0, 2)", Number(1.0)),
+                ("XMATCH(7, s.e)", Error("#N/A")),
+                ("VLOOKUP(7, s.y, 1, FALSE)", Number(7.0)),
+                ("VLOOKUP(7, s.y, 2, FALSE)", Error("#REF!")),
+                ("VLOOKUP(8, s.y, 1, FALSE)", Error("#N/A")),
+                ("VLOOKUP(8, s.y, 1, TRUE)", Number(7.0)),
+                ("VLOOKUP(6, s.y, 1, TRUE)", Error("#N/A")),
+                ("VLOOKUP(7, s.y, 0, FALSE)", Error("#VALUE!")),
+                ("VLOOKUP(\"Pear\", s.w, 1, FALSE)", Text("pear")),
+                ("HLOOKUP(7, s.y, 1, FALSE)", Number(7.0)),
+                ("HLOOKUP(7, s.y, 2, FALSE)", Error("#REF!")),
+                ("HLOOKUP(9, s.y, 1)", Number(7.0)),
+            ]);
+        }
+
+        #[test]
+        fn blind_cases_of_xlookup_in_one_cell() {
+            blind(&[
+                ("XLOOKUP(7, s.y, s.z)", Number(8.0)),
+                ("XLOOKUP(9, s.y, s.z)", Error("#N/A")),
+                ("XLOOKUP(9, s.y, s.z, \"none\")", Text("none")),
+                ("XLOOKUP(8, s.y, s.z, NA(), -1)", Number(8.0)),
+                ("XLOOKUP(6, s.y, s.z, NA(), 1)", Number(8.0)),
+                ("XLOOKUP(\"P?AR\", s.w, s.z, NA(), 2)", Number(8.0)),
+                ("XLOOKUP(7, s.e, s.z)", Error("#N/A")),
+                ("XLOOKUP(7, s.y, t.a)", Error("#VALUE!")),
+                ("XLOOKUP(2, t.a, s.z)", Error("#VALUE!")),
+                (
+                    "SUM(XLOOKUP(7, s.y, CHOOSE({1,2}, s.z, s.y)))",
+                    Number(15.0),
+                ),
+                (
+                    "SUM(XLOOKUP(7, s.y, CHOOSE({1,2}, s.z, s.y), \"none\"))",
+                    Number(15.0),
+                ),
+                (
+                    "SUM(XLOOKUP(7, s.y, CHOOSE({1;2}, s.z, s.y)))",
+                    Error("#VALUE!"),
+                ),
+                // An empty cell returned reads as 0 (`LibreOffice`)
+                ("XLOOKUP(7, s.y, s.e) + 0", Number(0.0)),
+            ]);
+        }
+
+        #[test]
+        fn blind_cases_of_a_table_returned() {
+            blind(&[
+                (
+                    "SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.b, t.c)))",
+                    Number(220.0),
+                ),
+                (
+                    "SUM(XLOOKUP(1, t.a, CHOOSE({1,2}, t.b, t.c)))",
+                    Number(110.0),
+                ),
+                (
+                    "SUM(XLOOKUP(3, t.a, CHOOSE({1,2}, t.b, t.c)))",
+                    Number(330.0),
+                ),
+                (
+                    "INDEX(XLOOKUP(2, t.a, CHOOSE({1,2}, t.b, t.c)), 2)",
+                    Number(200.0),
+                ),
+                (
+                    "COUNT(XLOOKUP(2, t.a, CHOOSE({1,2,3}, t.a, t.b, t.c)))",
+                    Number(3.0),
+                ),
+                (
+                    "TEXTJOIN(\"|\", TRUE, XLOOKUP(\"FIG\", t.n, CHOOSE({1,2}, t.n, t.b)))",
+                    Text("fig|30"),
+                ),
+                (
+                    "XLOOKUP(9, t.a, CHOOSE({1,2}, t.b, t.c), \"none\")",
+                    Text("none"),
+                ),
+                (
+                    "SUM(XLOOKUP(9, t.a, CHOOSE({1,2}, t.b, t.c)))",
+                    Error("#N/A"),
+                ),
+                (
+                    "SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.b, t.c), \"none\"))",
+                    Number(220.0),
+                ),
+                (
+                    "SUM(XLOOKUP(2.5, t.a, CHOOSE({1,2}, t.b, t.c), NA(), -1))",
+                    Number(220.0),
+                ),
+                (
+                    "SUM(XLOOKUP(2.5, t.a, CHOOSE({1,2}, t.b, t.c), NA(), 1))",
+                    Number(330.0),
+                ),
+                (
+                    "SUM(XLOOKUP(\"*\", t.n, CHOOSE({1,2}, t.b, t.c), NA(), 2, -1))",
+                    Number(330.0),
+                ),
+                (
+                    "SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.b, t.c), NA(), 0, 2))",
+                    Number(220.0),
+                ),
+                (
+                    "SUM(XLOOKUP(2, {1,2,3}, CHOOSE({1;2}, {10,20,30}, {100,200,300})))",
+                    Number(220.0),
+                ),
+                (
+                    "INDEX(XLOOKUP(3, {1,2,3}, CHOOSE({1;2}, {10,20,30}, {100,200,300})), 2)",
+                    Number(300.0),
+                ),
+                (
+                    "SUM(XLOOKUP(2, t.a, CHOOSE({1;2}, {10,20,30}, {100,200,300})))",
+                    Error("#VALUE!"),
+                ),
+            ]);
         }
     }
 }
