@@ -34,7 +34,7 @@ Each is a figure Forge gives where Excel, LibreOffice and Gnumeric agree on anot
 | Risk | Effect | Owner | Last read |
 | --- | --- | --- | --- |
 | A failed cell has no value, so `IFERROR` and `ISERROR` in another cell cannot catch it | A ratio in one cell and its guard in another leave the model with no answer, where the workbook `forge export` writes calculates | features, F-ERROR-VALUES-ACROSS-CELLS | 2026-12-26 |
-| A `FILTER` that matches nothing is an empty list, and `FILTER`'s `if_empty` and `SORT`'s order are refused | `SUM` and `ROWS` of it are 0 where Excel gives `#CALC!` | engine, E-EXCEL-ERRORS-FILTER-SORT-TYPES; features, F-FILTER-SORT-UNIQUE-ARGUMENTS | 2026-12-26 |
+| A `FILTER` that matches nothing is an empty list | `SUM` and `ROWS` of it are 0 where Excel gives `#CALC!` | engine, E-EXCEL-ERRORS-FILTER-SORT-TYPES | 2026-12-26 |
 | Twenty-five Excel functions are unknown to Forge, among them `AVERAGEA`, `RANK.AVG`, `LOOKUP`, `SUMSQ` and `CEILING.MATH` | A model cannot use one, and a workbook that does is not imported with that formula | features, F-MORE-EXCEL-FUNCTIONS | 2026-12-26 |
 
 ## Checks that rest on review
