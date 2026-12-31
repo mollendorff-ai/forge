@@ -40,7 +40,38 @@ pub(super) fn of_one_value(name: &str) -> bool {
             | "ISNUMBER" | "ISTEXT" | "ISNONTEXT" | "ISLOGICAL" | "ISBLANK" | "N"
             // What reads an error as an answer, item by item (ADR-093)
             | "ISERROR" | "ISERR" | "ISNA" | "IFERROR" | "IFNA"
+            // Dates and times (dates/, E-DATES-AND-PAYMENTS-OF-AN-ARRAY)
+            | "YEAR" | "MONTH" | "DAY" | "HOUR" | "MINUTE" | "SECOND" | "WEEKDAY"
+            | "DATE" | "TIME" | "DAYS" | "DAYS360" | "DATEDIF"
+            // Loans and depreciation (financial.rs, schedule.rs), and normals
+            | "PMT" | "PV" | "FV" | "NPER" | "RATE" | "IPMT" | "PPMT" | "SLN" | "SYD"
+            | "DB" | "DDB" | "RRI"
+            | "NORM.DIST" | "NORM.INV" | "NORM.S.DIST" | "NORM.S.INV"
+            | "NOT"
     )
+}
+
+/// Whether argument `position` of `name` (upper case) is one value, so that
+/// an array there gives an answer for each of its items: every argument of a
+/// function of one value ([`of_one_value`]), and those beside the range
+/// another reads whole, a criterion, a place or the value looked up
+/// (E-COUNTIF-CRITERIA-ARRAY, E-K-AND-INDEX-OF-SEVERAL).
+fn is_one_value(name: &str, position: usize) -> bool {
+    match name {
+        "COUNTIF" | "SUMIF" | "AVERAGEIF" | "LARGE" | "SMALL" | "PERCENTILE" | "PERCENTILE.INC"
+        | "PERCENTILE.EXC" | "QUARTILE" | "QUARTILE.INC" | "QUARTILE.EXC" => position == 1,
+        "COUNTIFS" => !position.is_multiple_of(2),
+        "SUMIFS" | "AVERAGEIFS" | "MAXIFS" | "MINIFS" => position > 0 && position.is_multiple_of(2),
+        "RANK" | "RANK.EQ" | "VLOOKUP" | "HLOOKUP" => position != 1,
+        _ => of_one_value(name),
+    }
+}
+
+/// Whether `name` (upper case) works each item of an array given where it
+/// takes one value ([`is_one_value`], which no function has at neither of
+/// its first two positions nor its third)
+pub(super) fn works_each_item(name: &str) -> bool {
+    (0..3).any(|position| is_one_value(name, position))
 }
 
 /// Whether `name` (upper case) reads an error as an answer: an IS function,
@@ -92,8 +123,8 @@ pub(super) fn past(name: &str, row: usize, column: usize) -> EvalError {
     ))
 }
 
-/// Call `name`, a function of one value ([`of_one_value`]), by `call`: on
-/// its arguments' values, or on each item when one of them is an array of
+/// Call `name`, a function that takes one value somewhere
+/// ([`works_each_item`]), by `call`: on its arguments' values, or on each item when one of them is an array of
 /// more than one item. Arrays pair up by row and column, as the operators
 /// pair them: an array of one row or one column is repeated along the
 /// other's (`MOD({7;8;9}, {2,3})` is three rows of two), and past an array's
@@ -102,6 +133,7 @@ pub(super) fn past(name: &str, row: usize, column: usize) -> EvalError {
 /// one is #CALC! there), and a single value is given to every call. An
 /// argument in error is given as it is, to each call, so the function
 /// reports it as it did. An item whose result is an error keeps it (ADR-093).
+/// A range read whole beside the one value is given whole to every call.
 pub(super) fn each_item(
     name: &str,
     args: &[Expr],
@@ -111,8 +143,10 @@ pub(super) fn each_item(
     let none = || EvalError::new(format!("#CALC!: {name} is given an array of no items"));
     let values: Vec<Result<Value, EvalError>> = args
         .iter()
-        .map(|arg| {
+        .enumerate()
+        .map(|(position, arg)| {
             holding(arg, ctx).and_then(|value| match value {
+                value if !is_one_value(name, position) => Ok(value),
                 // An array of one item is that item: LEN({"hello"}) is 5
                 Value::Array(items) if items.len() == 1 => one(items[0].clone()),
                 Value::Array(items) if items.is_empty() && reads_errors(name) => Err(none()),
@@ -127,7 +161,12 @@ pub(super) fn each_item(
             return Err(e.clone());
         }
     }
-    let grids: Vec<&Grid> = values.iter().filter_map(grid).collect();
+    let grids: Vec<&Grid> = values
+        .iter()
+        .enumerate()
+        .filter(|(position, _)| is_one_value(name, *position))
+        .filter_map(|(_, value)| grid(value))
+        .collect();
     if grids.is_empty() {
         return with_given(args, values, ctx, &call);
     }
@@ -145,12 +184,15 @@ pub(super) fn each_item(
             ctx.item.set(Some((row, column)));
             // An item in error is given as its error, and a result in
             // error is kept in its item
-            let item = values.iter().map(|value| match value {
-                Ok(Value::Array(grid)) => at(grid, row, column)
-                    .cloned()
-                    .map_or_else(|| Err(past(name, row, column)), one),
-                other => other.clone(),
-            });
+            let item = values
+                .iter()
+                .enumerate()
+                .map(|(position, value)| match value {
+                    Ok(Value::Array(grid)) if is_one_value(name, position) => at(grid, row, column)
+                        .cloned()
+                        .map_or_else(|| Err(past(name, row, column)), one),
+                    other => other.clone(),
+                });
             let result = with_given(args, item.collect(), ctx, &call);
             if matches!(name, "IFERROR" | "IFNA") {
                 given.push(super::typed::given_by(args).unwrap_or(args.len()));
@@ -689,5 +731,129 @@ mod tests {
                 ]
             );
         }
+    }
+
+    /// Three rows: k 1, 1, 2; n 3, 1, 2; v 10, 20, 30; d 2024-01-15,
+    /// 2023-02-01 and 2024-03-01; r 10%, 20%, 0
+    fn rows() -> EvalContext {
+        h::table(&[
+            ("k", h::numbers(&[1.0, 1.0, 2.0])),
+            ("n", h::numbers(&[3.0, 1.0, 2.0])),
+            ("v", h::numbers(&[10.0, 20.0, 30.0])),
+            ("d", h::texts(&["2024-01-15", "2023-02-01", "2024-03-01"])),
+            ("r", h::numbers(&[0.1, 0.2, 0.0])),
+        ])
+    }
+
+    /// A list of criteria gives an answer for each, as Excel's COUNTIF page
+    /// sums them (E-COUNTIF-CRITERIA-ARRAY): it was one criterion no value
+    /// meets, 0. By hand, each criterion alone and then the sum
+    #[test]
+    fn each_of_several_criteria_is_met_on_its_own() {
+        for (formula, expected) in [
+            // one 1 and one 2
+            ("SUM(COUNTIF(t.n, {1,2}))", 2.0),
+            ("SUM(COUNTIF(t.n, {\">1\";\"<3\"}))", 4.0),
+            ("SUM(COUNTIF(t.n, t.n))", 3.0),
+            // how many different values, the usual formula: 1/2 + 1/2 + 1
+            ("SUMPRODUCT(1/COUNTIF(t.k, t.k))", 2.0),
+            ("COUNTIF(t.n, {2})", 1.0),
+            // rows 2 and 3: 20 + 30
+            ("SUM(SUMIF(t.n, {1,2}, t.v))", 50.0),
+            ("SUM(SUMIF(t.n, {1,2}))", 3.0),
+            // k 1: 10 and 20, mean 15; k 2: 30
+            ("SUM(AVERAGEIF(t.k, {1,2}, t.v))", 45.0),
+            // k 1 and v over 10: 20; k 2: 30
+            ("SUM(SUMIFS(t.v, t.k, {1,2}, t.v, \">10\"))", 50.0),
+            ("SUM(COUNTIFS(t.k, {1,2}, t.v, \">10\"))", 2.0),
+            // both lists pair up: k 1 and n 3, k 2 and n 2
+            ("SUM(COUNTIFS(t.k, {1,2}, t.n, {3,2}))", 2.0),
+            // and a row against a column is every pair: (1,3) (1,1) (2,3) (2,1)
+            ("SUM(COUNTIFS(t.k, {1,2}, t.n, {3;1}))", 2.0),
+            ("SUM(AVERAGEIFS(t.v, t.k, {1,2}))", 45.0),
+            ("SUM(MAXIFS(t.v, t.k, {1,2}))", 50.0),
+            ("SUM(MINIFS(t.v, t.k, {1,2}))", 40.0),
+        ] {
+            h::is_exactly_in(formula, &rows(), expected);
+        }
+        // the error of a criterion no row meets is its item's: 15 + 0
+        h::is_exactly_in("SUM(IFERROR(AVERAGEIF(t.k, {1,9}, t.v), 0))", &rows(), 15.0);
+        // in a row formula the range is whole and the criteria are the list
+        h::is_exactly_in("SUM(COUNTIF(t.n, {1,2}))", &rows().with_row(0, 3), 2.0);
+        h::is_exactly_in("COUNTIF(t.n, t.n)", &rows().with_row(0, 3), 1.0);
+    }
+
+    /// The one value beside a range (E-K-AND-INDEX-OF-SEVERAL): each of
+    /// several is an answer, where the list was refused. By hand, and
+    /// `LibreOffice` 24.2 gives LARGE's and VLOOKUP's
+    #[test]
+    fn each_of_several_places_beside_a_range() {
+        for (formula, expected) in [
+            // the two largest of 10, 20, 30, and the two smallest
+            ("SUM(LARGE(t.v, {1,2}))", 50.0),
+            ("SUM(SMALL(t.v, {1;2}))", 30.0),
+            ("SUM(IFERROR(LARGE(t.v, {1,9}), 5))", 35.0),
+            ("SUM(PERCENTILE(t.v, {0,0.5,1}))", 60.0),
+            ("SUM(PERCENTILE.EXC(t.v, {0.25,0.5}))", 30.0),
+            ("SUM(QUARTILE(t.v, {0,1}))", 25.0),
+            ("SUM(QUARTILE.EXC(t.v, {1,2}))", 30.0),
+            // 10 is third of the three and 30 first
+            ("SUM(RANK({10,30}, t.v))", 4.0),
+            ("SUM(RANK.EQ(t.v, t.v))", 6.0),
+            // the value found and the one beside it: 2 + 30
+            (
+                "SUM(VLOOKUP(2, CHOOSE({1,2}, {1;2}, {10;30}), {1,2}, FALSE))",
+                32.0,
+            ),
+            (
+                "SUM(HLOOKUP(2, CHOOSE({1;2}, {1,2}, {10,30}), {1,2}, FALSE))",
+                32.0,
+            ),
+        ] {
+            h::is_exactly_in(formula, &rows(), expected);
+        }
+    }
+
+    /// A date function, a payment and NOT of a whole column, each row's
+    /// answer (E-DATES-AND-PAYMENTS-OF-AN-ARRAY): Excel's own way to add up a
+    /// year, SUMPRODUCT((YEAR(dates)=2024)*amounts), was refused. By hand
+    #[test]
+    fn dates_and_payments_of_a_whole_column() {
+        for (formula, expected) in [
+            // 10 and 30 are 2024's, 10 alone January's
+            ("SUMPRODUCT((YEAR(t.d)=2024)*t.v)", 40.0),
+            ("SUMPRODUCT((MONTH(t.d)=1)*t.v)", 10.0),
+            ("SUM(DAY(t.d))", 17.0),
+            // Monday 2, Wednesday 4, Friday 6
+            ("SUM(WEEKDAY(t.d))", 12.0),
+            // 2024-01-01 is day 45292 and 2025-01-01 day 45658
+            ("SUM(DATE({2024,2025}, 1, 1) * 1)", 90950.0),
+            // to 2024-03-01: 46 days, 394 days (2024 has a February 29) and 0
+            ("SUM(DAYS(DATE(2024,3,1), t.d))", 440.0),
+            ("SUM(DATEDIF(t.d, DATE(2024,3,1), \"m\"))", 14.0),
+            ("SUM(HOUR({0.25,0.5}))", 18.0),
+            ("SUM(MINUTE({0.25,0.5}))", 0.0),
+            ("SUM(SECOND({0.25,0.5}))", 0.0),
+            ("SUM(TIME({6,12}, 0, 0))", 0.75),
+            ("SUM(DAYS360(DATE(2024,{1,2},1), DATE(2024,3,1)))", 90.0),
+            // a loan of 100 over one period: 110, 120 and 100
+            ("SUM(PMT(t.r, 1, -100))", 330.0),
+            ("SUM(FV(t.r, 1, 0, -100))", 330.0),
+            ("SUM(PV(0, 1, -t.v))", 60.0),
+            ("SUM(NPER(0, -t.v, 60))", 11.0),
+            ("SUM(SLN(t.v, 0, 10))", 6.0),
+            // the first period's interest, 10 and 20 of 100, and its principal
+            ("SUM(IPMT({0.1,0.2}, 1, 1, -100))", 30.0),
+            ("SUM(PPMT({0.1,0.2}, 1, 1, -100))", 200.0),
+            ("SUM(NOT({0,1}) * 1)", 1.0),
+        ] {
+            let got = h::number_in(formula, &rows());
+            assert!((got - expected).abs() < 1e-9, "{formula}: {got}");
+        }
+        // half of a normal lies under its mean, whatever its deviation
+        h::is_exactly("SUM(NORM.S.DIST({0,0}, TRUE))", 1.0);
+        h::is_exactly("SUM(NORM.DIST(5, {5;5;5}, 2, TRUE))", 1.5);
+        h::is_exactly("SUM(NORM.INV(0.5, {1,2}, 3))", 3.0);
+        h::is_exactly("SUM(NORM.S.INV({0.5,0.5}))", 0.0);
     }
 }

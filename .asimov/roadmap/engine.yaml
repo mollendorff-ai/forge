@@ -587,11 +587,12 @@ backlog:
     acceptance: "Tests written first and seen to fail, with the figures above; rc53.py's five cases held here agree"
     model: "Opus 5.5, medium: one coercion under many call sites"
   - id: E-K-AND-INDEX-OF-SEVERAL
-    title: "SUM(LARGE(r, {1,2})) and VLOOKUP(x, table, {2,3}, FALSE) are refused, and Excel answers each"
+    title: "INDEX, NPV's rate and the functions left take a list where they take one value"
     kind: "A refusal of a valid input"
-    why: "Found 2026-12-31 beside E-LOOKUP-OF-SEVERAL-VALUES. An argument that is one value (LARGE's and SMALL's k, PERCENTILE's and QUARTILE's k, the lookups' index, INDEX's row and column, the arguments of YEAR, DATE, EDATE, PMT and NORM.S.DIST) given an array is refused (LARGE: k must be a number; Expected a single value, got an array of 2; YEAR({1,400}): Expected date string or serial number), so IFERROR answers its fallback for all of it. Excel works each item: SUM(LARGE({1,2,3}, {1,2})) is 5 and SUM(VLOOKUP(2, {1,10;2,20}, {1,2}, FALSE)) 22, as LibreOffice 24.2 gives. SUM(LARGE(range, {1,2,3})), the sum of the three largest, is common in real workbooks"
-    how: "each_item.rs works a function whose arguments are all one value; one with a range argument beside them (LARGE, the lookups) needs the positions that are one value named, the range given to each call"
-    acceptance: "Tests written first and seen to fail: SUM(LARGE({1,2,3}, {1,2})) 5, SUM(SMALL({1,2,3}, {1,2})) 3, the VLOOKUP above 22 with its table by CHOOSE, SUM(YEAR({1,400})) 3801 (days 1 and 400 are in 1900 and 1901)"
+    why: "Found 2026-12-31 beside E-LOOKUP-OF-SEVERAL-VALUES. SUM(INDEX({1,2,3}, 1, {1,2})) is refused (Expected a single value, got an array of 2) where Excel gives 3, and so are NPV's rate, IRR's guess, MATCH's match_type, CUMIPMT, CUMPRINC, VDB and the bond functions. Of the same kind, with a question first: EDATE, EOMONTH, WEEKNUM, ISOWEEKNUM, YEARFRAC, ISEVEN, ISODD, EFFECT and NOMINAL, which LibreOffice works item by item over a range and Excel, from memory of its Analysis ToolPak functions and not checked, refuses with #VALUE! for a range while it takes an array (EDATE(+A1:A3, 1)): try =SUM(ISEVEN(A1:A3)*1) in the maintainer's Excel, for the exported workbook must give what Forge gives"
+    how: "each_item.rs's is_one_value names the positions; INDEX is read by OFFSET and ISFORMULA too, so its list is for its value alone"
+    acceptance: "Tests written first and seen to fail, each figure checked in LibreOffice: the INDEX above 3, SUM(NPV({0.1,0.2}, 110, 0)) 100 + 91.67 by hand, and the ones Excel takes"
+    progress: "2026-12-31: LARGE, SMALL, PERCENTILE, QUARTILE, RANK, and VLOOKUP's and HLOOKUP's index answer for each (each_of_several_places_beside_a_range, seen to fail)"
     model: "Opus 5.6, medium: the list of functions and positions is the work"
   - id: E-TYPED-TEXT-ITEMS-THROUGH-INDEX
     title: "N reads date text by its item when INDEX or SORT hands it on from an array IF worked"
@@ -667,12 +668,6 @@ backlog:
     how: "Bring both spellings to one name before asking which columns are read only in an earlier row (names_by_row); the same for any other place that compares names as they are written"
     acceptance: "Tests written first and seen to fail, by hand as above: the first model gives sales 11, 24, 40, 60 and stock 22, 37, 56, 80, the second stock 11, 2, -8, -9, whichever way each name is written; a real cycle (stock reading m.sales in the same row, and sales reading stock) is still refused; validation/sweep/periods.py passes with its HELD entry removed"
     model: "Opus 5.5, medium: the order in which a schedule is calculated"
-  - id: E-COUNTIF-CRITERIA-ARRAY
-    title: "COUNTIF and SUMIF given an array of criteria answer 0"
-    why: "Found 2026-12-31 by the review of c31eb16 (a fresh agent). A wrong answer given in silence. t: {n: [3, 1, 2]}: =SUM(COUNTIF(t.n, {1,2})) is 0 in Forge, and 2 in LibreOffice 24.2 from Forge's own export (one 1 and one 2, by hand); =SUM(SUMIF(t.n, {1,2}, t.n)) is 0 where 1 + 2 is 3, and =SUM(COUNTIF(t.n, t.n)) 0 where each item is met once, 3. The same in a row formula and in a scalar. Excel gives an array of one answer per criterion (its COUNTIF page's SUM(COUNTIF(...)) of several criteria)"
-    how: "The criteria argument of COUNTIF, COUNTIFS, SUMIF, SUMIFS, AVERAGEIF, AVERAGEIFS, MINIFS and MAXIFS given an array of more than one item: the function worked once per item, an array of its shape, as each_item.rs does for a function of one value"
-    acceptance: "Each case of the why, written first and seen to fail, in a row formula and in a scalar, and an end-to-end case that LibreOffice or Gnumeric agrees with"
-    model: "Opus 5.6, medium: every criteria function, and the export's side"
   - id: E-IFS-FIRST-CONDITION-OF-ONE-VALUE
     title: "IFS refuses a whole column whose first condition is a function of one value"
     why: "Found 2026-12-31. A refusal of an input that is valid. t: {n: [3, 1, 2]}: =SUM(IFS(t.n > 9, 1, ISEVEN(t.n), 5, TRUE, 1)) is 7, and with the same condition first, =SUM(IFS(ISEVEN(t.n), 5, TRUE, 1)), Forge says 'ISEVEN requires a number', where LibreOffice 24.2 gives 7 from the export (1 + 1 + 5 by hand). IF and SWITCH to be checked the same way"
@@ -680,6 +675,18 @@ backlog:
     acceptance: "The case of the why, in a scalar and in a row formula, written first and seen to fail, and the same for IF, SWITCH and CHOOSE"
     model: "Sonnet 5.5, medium: one more place for a rule that exists"
 done:
+  - id: E-COUNTIF-CRITERIA-ARRAY
+    title: "COUNTIF and SUMIF given an array of criteria answer 0"
+    why: "Found 2026-12-31 by the review of c31eb16 (a fresh agent). A wrong answer given in silence. t: {n: [3, 1, 2]}: =SUM(COUNTIF(t.n, {1,2})) is 0 in Forge, and 2 in LibreOffice 24.2 from Forge's own export (one 1 and one 2, by hand); =SUM(SUMIF(t.n, {1,2}, t.n)) is 0 where 1 + 2 is 3, and =SUM(COUNTIF(t.n, t.n)) 0 where each item is met once, 3. The same in a row formula and in a scalar. Excel gives an array of one answer per criterion (its COUNTIF page's SUM(COUNTIF(...)) of several criteria)"
+    how: "The criteria argument of COUNTIF, COUNTIFS, SUMIF, SUMIFS, AVERAGEIF, AVERAGEIFS, MINIFS and MAXIFS given an array of more than one item: the function worked once per item, an array of its shape, as each_item.rs does for a function of one value"
+    acceptance: "Each case of the why, written first and seen to fail, in a row formula and in a scalar, and an end-to-end case that LibreOffice or Gnumeric agrees with"
+    model: "Opus 5.6, medium: every criteria function, and the export's side"
+    built: "2026-12-31: each_item.rs works each item wherever a function takes one value beside the range it reads whole (is_one_value): the criteria of the eight functions, and more (E-K-AND-INDEX-OF-SEVERAL, E-DATES-AND-PAYMENTS-OF-AN-ARRAY). Test, seen to fail with 0: each_of_several_criteria_is_met_on_its_own, 15 figures by hand that LibreOffice 24.2 gives too, in a scalar and in a row formula; edge_each_item.yaml end to end"
+  - id: E-DATES-AND-PAYMENTS-OF-AN-ARRAY
+    title: "SUMPRODUCT((YEAR(dates)=2024)*amounts) adds up a year, and was refused"
+    kind: "A refusal of a valid input"
+    why: "Found 2026-12-31 while building E-COUNTIF-CRITERIA-ARRAY. YEAR, MONTH, DAY, WEEKDAY, DATE and the other date functions, PMT and its family, the depreciation and normal functions and NOT take one value each, and refused a column or a list (Expected date string or serial number; Expected a single value, got an array of 3), so IFERROR gave its fallback for all of it"
+    built: "2026-12-31: they are in each_item.rs's of_one_value. Test, seen to fail: dates_and_payments_of_a_whole_column, 24 figures by hand that LibreOffice 24.2 gives too; edge_each_item.yaml. A formula with an array constant is exported as an array formula (an_array_constant_is_written_in_an_array_formula): DAYS360 of DATE(2024, {1,2}, 1) read the first alone in LibreOffice. Four older tests held the refusal as right and hold the answer now"
   - id: E-ERROR-IN-AN-ARGUMENT
     title: "COUNT(NA(), 1) is 1 and XLOOKUP(1, {1,2}, {5,6}, NA()) is 5: an error in an argument is not always the answer"
     kind: "A refusal of a valid input"

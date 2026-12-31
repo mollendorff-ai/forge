@@ -328,36 +328,32 @@ mod tests {
         );
     }
 
-    /// What cannot be worked row by row stays an error: SUM of two
-    /// arguments is one figure outside a table and a row's sum in one,
-    /// columns of two lengths have no row in common, a name that names
+    /// What cannot be worked row by row stays an error: SORT's index is one
+    /// value, columns of two lengths have no row in common, a name that names
     /// nothing has none, and an array at one row does not fit in an item
     #[test]
     fn an_argument_with_no_rows_of_its_own_stays_an_error() {
-        // One that reads the column whole has the rows of the others: a loan
-        // of 2 over 9 periods at 1% and at 2%, by the annuity formula
-        let payments = -2.0 * (0.01 / (1.0 - 1.01_f64.powi(-9)) + 0.02 / (1.0 - 1.02_f64.powi(-9)));
+        // One that reads the column whole, or gives a column of its own, has
+        // the rows of the others: loans over 9 periods at 1% and at 2%, by the
+        // annuity formula, of 2 each and then of 0.01 and 0.02
+        let payment = |rate: f64, loan: f64| -rate * loan / (1.0 - (1.0 + rate).powi(-9));
         let rates = h::table(&[("r", h::numbers(&[0.01, 0.02]))]);
-        let got = h::number_in(
-            "SUM(CHOOSE({1,2}, PMT(t.r, 9, COUNTUNIQUE(t.r)), 0))",
-            &rates,
-        );
-        assert!((got - payments).abs() < 1e-12, "{got}");
+        for (loan, expected) in [
+            ("COUNTUNIQUE(t.r)", payment(0.01, 2.0) + payment(0.02, 2.0)),
+            ("SORT(t.r)", payment(0.01, 0.01) + payment(0.02, 0.02)),
+        ] {
+            let formula = format!("SUM(CHOOSE({{1,2}}, PMT(t.r, 9, {loan}), 0))");
+            let got = h::number_in(&formula, &rates);
+            assert!((got - expected).abs() < 1e-12, "{formula}: {got}");
+        }
         let mut ctx = h::table(&[
             ("r", h::numbers(&[0.01, 0.02])),
             ("long", h::numbers(&[1.0, 2.0, 3.0])),
         ]);
         ctx.scalars.insert("n".to_string(), Value::Number(10.0));
         for (formula, error) in [
-            (
-                "SUM(CHOOSE({1,2}, SUM(t.r, PMT(t.r, n, 1)), 0))",
-                "single value",
-            ),
-            (
-                "SUM(CHOOSE({1,2}, PMT(t.r, 9, SORT(t.r)), 0))",
-                "single value",
-            ),
-            ("SUM(CHOOSE({1,2}, PMT(t.r, t.long, 1), 0))", "single value"),
+            ("SUM(CHOOSE({1,2}, SORT(t.r, t.r), 0))", "single value"),
+            ("SUM(CHOOSE({1,2}, PMT(t.r, t.long, 1), 0))", "#N/A: PMT"),
             ("SUM(CHOOSE({1,2}, nope, 0))", "Unknown variable: nope"),
             (
                 "SUM(CHOOSE(t.long * 0 + 1, SEQUENCE(t.long)))",

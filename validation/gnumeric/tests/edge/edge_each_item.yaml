@@ -1,0 +1,75 @@
+# A function given a list where it takes one value answers for each item
+# (E-COUNTIF-CRITERIA-ARRAY, E-K-AND-INDEX-OF-SEVERAL,
+# E-DATES-AND-PAYMENTS-OF-AN-ARRAY). Every figure is by hand, and the same as
+# LibreOffice 24.2 gives for the formula typed into it.
+
+_forge_version: "5.4.0"
+
+t:
+  k: [1, 1, 2]
+  n: [3, 1, 2]
+  v: [10, 20, 30]
+  d: [2024-01-15, 2023-02-01, 2024-03-01]
+  r: [0.1, 0.2, 0]
+
+assumptions:
+  test_criteria_counted:
+    # one 1 and one 2
+    value: 2
+    formula: '=SUM(COUNTIF(t.n, {1,2}))'
+    expected: 2
+  test_criteria_summed:
+    # rows 2 and 3: 20 + 30
+    value: 50
+    formula: '=SUM(SUMIF(t.n, {1,2}, t.v))'
+    expected: 50
+  test_criteria_of_two_columns:
+    # k 1 and v 20, k 2 and v 30
+    value: 2
+    formula: '=SUM(COUNTIFS(t.k, {1,2}, t.v, ">10"))'
+    expected: 2
+  test_different_values:
+    # 1/2 + 1/2 + 1
+    value: 2
+    formula: '=SUMPRODUCT(1/COUNTIF(t.k, t.k))'
+    expected: 2
+  test_two_largest:
+    # 30 + 20
+    value: 50
+    formula: '=SUM(LARGE(t.v, {1,2}))'
+    expected: 50
+  test_three_percentiles:
+    # 10 + 20 + 30
+    value: 60
+    formula: '=SUM(PERCENTILE(t.v, {0,0.5,1}))'
+    expected: 60
+  test_a_year_of_amounts:
+    # 2024's rows, 10 and 30
+    value: 40
+    formula: '=SUMPRODUCT((YEAR(t.d)=2024)*t.v)'
+    expected: 40
+  test_weekdays:
+    # Monday 2, Wednesday 4, Friday 6
+    value: 12
+    formula: '=SUM(WEEKDAY(t.d))'
+    expected: 12
+  test_two_dates_of_a_list:
+    # days 45292 and 45658
+    value: 90950
+    formula: '=SUM(DATE({2024,2025}, 1, 1) * 1)'
+    expected: 90950
+  test_days_of_dates_of_a_list:
+    # 60 and 30; written as a plain formula it was 60 in LibreOffice
+    value: 90
+    formula: '=SUM(DAYS360(DATE(2024, {1,2}, 1), DATE(2024, 3, 1)))'
+    expected: 90
+  test_payments:
+    # a loan of 100 over one period at 10%, 20% and 0%
+    value: 330
+    formula: '=SUM(PMT(t.r, 1, -100))'
+    expected: 330
+  test_half_normals:
+    # half of it lies under its mean
+    value: 1
+    formula: '=SUM(NORM.S.DIST({0,0}, TRUE))'
+    expected: 1

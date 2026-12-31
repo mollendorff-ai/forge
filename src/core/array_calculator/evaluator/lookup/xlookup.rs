@@ -6,9 +6,8 @@ use super::match_fn::{approximate_match, each_value, exact_match, not_one_line, 
 use crate::core::array_calculator::evaluator::each_item::{at, past};
 use crate::core::array_calculator::evaluator::typed::{forget_given, record_given};
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, number_or, require_args_range, EvalContext, EvalError, Expr, Value,
 };
-use crate::core::array_calculator::evaluator::{evaluate_without_row, number_or};
 use num_traits::ToPrimitive;
 use std::cell::{OnceCell, RefCell};
 
@@ -166,7 +165,7 @@ fn first_line_lookup(
     require_args_range(o.function, args, 3, 4)?;
 
     let lookup_val = evaluate(&args[0], ctx)?;
-    let table_array = evaluate_without_row(&args[1], ctx)?;
+    let table_array = evaluate(&args[1], ctx)?;
     let index = evaluate(&args[2], ctx)?
         .as_cell_number()
         .ok_or_else(|| {
@@ -230,22 +229,21 @@ fn first_line_lookup(
         .take(length)
         .cloned()
         .collect();
-    each_value(&lookup_val, |value, _| {
-        let found = if range_lookup {
-            approximate_match(value, &first, false)
-        } else {
-            first.iter().position(|v| exact_match(value, v, true))
-        };
-        found.map_or_else(
-            || {
-                Err(EvalError::new(format!(
-                    "#N/A: {}: value not found",
-                    o.function
-                )))
-            },
-            |i| Ok(lookup_arr[i * along + line * across].clone()),
-        )
-    })
+    let idx = if range_lookup {
+        approximate_match(&lookup_val, &first, false)
+    } else {
+        first.iter().position(|v| exact_match(&lookup_val, v, true))
+    };
+
+    idx.map_or_else(
+        || {
+            Err(EvalError::new(format!(
+                "#N/A: {}: value not found",
+                o.function
+            )))
+        },
+        |i| Ok(lookup_arr[i * along + line * across].clone()),
+    )
 }
 
 #[cfg(test)]
@@ -820,20 +818,17 @@ mod tests {
             }
         }
 
-        /// A column given for the index has no single value
+        /// A column given for the index gives an answer for each
+        /// (E-K-AND-INDEX-OF-SEVERAL): the table of one column has the first,
+        /// and the others are past it, each its item's error
         #[test]
-        fn a_column_for_the_index_fails() {
+        fn a_column_for_the_index_is_each_index() {
             let ctx = h::table(&[("v", h::numbers(&[1.0, 2.0, 3.0]))]);
-            h::fails_in(
-                "VLOOKUP(2, t.v, t.v, FALSE)",
-                &ctx,
-                "col_index must be a number",
-            );
-            h::fails_in(
-                "HLOOKUP(2, t.v, t.v, FALSE)",
-                &ctx,
-                "row_index must be a number",
-            );
+            for name in ["VLOOKUP", "HLOOKUP"] {
+                let each = format!("{name}(2, t.v, t.v, FALSE)");
+                h::fails_in(&each, &ctx, "#REF!");
+                h::is_exactly_in(&format!("SUM(IFERROR({each}, 5))"), &ctx, 12.0);
+            }
         }
 
         /// A single number is no table to search

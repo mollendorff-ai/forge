@@ -820,23 +820,24 @@ mod tests {
         assert!(eval("RATE(10, 100, 1000)", &ctx).is_err());
     }
 
+    /// A column of types or of guesses gives a rate for each
+    /// (E-DATES-AND-PAYMENTS-OF-AN-ARRAY): the two rates of the test above,
+    /// and one rate twice, whatever the guess
     #[test]
-    fn test_rate_rejects_column_for_type_and_guess() {
-        let mut ctx = EvalContext::new();
-        let mut table = HashMap::new();
-        table.insert(
-            "c".to_string(),
-            vec![Value::Number(0.0), Value::Number(1.0)],
-        );
-        ctx.tables.insert(
-            "t".to_string(),
-            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
-        );
-        for formula in [
-            "RATE(48, -200, 8000, 0, t.c)",
-            "RATE(48, -200, 8000, 0, 0, t.c)",
+    fn test_rate_of_a_column_of_types_or_guesses() {
+        let ctx = EvalContext::new();
+        for (formula, expected) in [
+            (
+                "SUM(RATE(48, -200, 8000, 0, {0,1}))",
+                0.007_701_472_488_23 + 0.008_052_981_923_906,
+            ),
+            (
+                "SUM(RATE(48, -200, 8000, 0, 0, {0.01,0.02}))",
+                2.0 * 0.007_701_472_488_23,
+            ),
         ] {
-            assert!(eval(formula, &ctx).is_err(), "{formula}");
+            let sum = eval_number(formula, &ctx);
+            assert!((sum - expected).abs() < 1e-9, "{formula}: {sum}");
         }
     }
 

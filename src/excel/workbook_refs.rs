@@ -91,7 +91,9 @@ pub enum Context<'a> {
 pub struct Translated {
     /// Formula text, starting with `=`
     pub formula: String,
-    /// Whether it uses a multi-cell range (write it as a dynamic array formula)
+    /// Whether it uses a multi-cell range or an array constant (write it as a
+    /// dynamic array formula: in a plain one, a function of one value given
+    /// `{1,2}` inside another may read its first item alone)
     pub has_range: bool,
     /// Whether its result is a date: a day number in the workbook, to be
     /// shown as a date (ADR-054)
@@ -608,7 +610,7 @@ impl WorkbookRefs {
         let is_date = dated.as_ref().is_some_and(|d| d.is_date);
         let tokens = dated.map_or(tokens, |d| d.tokens);
 
-        let mut has_range = false;
+        let mut has_range = tokens.contains(&Token::OpenBrace);
         // A LET or LAMBDA name never takes the name of a value of the model
         // that the formula reads: `forge import` would read that value back
         // as the local name.
@@ -1072,6 +1074,14 @@ mod tests {
             row("=IF(revenue > 0, \"up\", FALSE)").unwrap(),
             "=IF(A3 > 0, \"up\", FALSE)"
         );
+    }
+
+    /// `LibreOffice` 24.2 reads the first item alone when the formula is a
+    /// plain one: 60 for 60 + 30 (`edge_each_item.yaml`)
+    #[test]
+    fn an_array_constant_is_written_in_an_array_formula() {
+        let t = scalar("=SUM(DAYS360(DATE(2024, {1,2}, 1), 45352))", None).unwrap();
+        assert!(t.has_range, "{}", t.formula);
     }
 
     #[test]

@@ -546,7 +546,7 @@ fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Val
     let upper_name = name.to_uppercase();
     // What this function reads, it reads as its kind of reader (ADR-093)
     let before = ctx.reader.replace(error_item::reader(&upper_name));
-    let result = if each_item::of_one_value(&upper_name) {
+    let result = if each_item::works_each_item(&upper_name) {
         each_item::each_item(&upper_name, args, ctx, || {
             dispatch(name, &upper_name, args, ctx)
         })
@@ -1139,8 +1139,8 @@ mod tests {
     #[test]
     fn test_array_in_scalar_argument_is_error() {
         let ctx = array_ctx();
-        // ROUND and TEXT, functions of one value, take each item (each_item.rs)
-        let err = eval("PMT(p.a, 10, 1000)", &ctx).unwrap_err();
+        // PMT and TEXT, functions of one value, take each item (each_item.rs)
+        let err = eval("SORT(p.a, p.b)", &ctx).unwrap_err();
         assert!(err.message.contains("single value"), "{}", err.message);
     }
 
