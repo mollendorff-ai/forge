@@ -384,6 +384,26 @@ mod tests {
             );
         }
 
+        /// 30 * 3 - 10 * 3 = 60 by hand: the included costs read the rate too
+        #[tokio::test]
+        async fn calculate_under_a_scenario_of_a_file_two_files_read() {
+            let (_base, root, _secret) = folders();
+            for (name, text) in [
+                ("rates.yaml", "_forge_version: \"5.1.0\"\nfx: {usd: 2}\n"),
+                ("costs.yaml", "_forge_version: \"5.1.0\"\n_includes:\n  - {file: rates.yaml, as: rates}\ncost: {flour: {formula: \"=10 * @rates.fx.usd\"}}\n"),
+                ("s.yaml", "_forge_version: \"5.1.0\"\n_includes:\n  - {file: rates.yaml, as: rates}\n  - {file: costs.yaml, as: costs}\nr: {profit: {formula: \"=30 * @rates.fx.usd - @costs.cost.flour\"}}\nscenarios:\n  dear: {\"@rates.fx.usd\": 3}\n"),
+            ] {
+                fs::write(root.join(name), text).unwrap();
+            }
+            let out = post(
+                &root,
+                "/api/v1/calculate",
+                serde_json::json!({"file_path": "s.yaml", "scenario": "dear"}),
+            )
+            .await;
+            assert_eq!(out["data"]["result"]["scalars"]["r.profit"], 60.0, "{out}");
+        }
+
         #[test]
         fn a_root_that_is_not_a_folder_stops_the_server_from_starting() {
             let (_base, root, _secret) = folders();

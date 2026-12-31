@@ -109,6 +109,22 @@ pub(super) fn none_after_9999(
     Ok(date)
 }
 
+/// The day `value` gives, as a number where it is written as one: an empty
+/// cell is 0, as Excel reads it, `"45306"` its number, and an array of one
+/// item that item. A date written as a date stays as it is, and so does what
+/// gives no day, for [`parse_date_value`] to refuse.
+pub fn day_value(value: &super::Value) -> super::Value {
+    use super::Value;
+    match value {
+        Value::Null => Value::Number(0.0),
+        Value::Array(items) if items.len() == 1 => day_value(&items[0]),
+        Value::Text(s) if iso_date(s).is_none() => {
+            read_number(s).map_or_else(|| value.clone(), Value::Number)
+        },
+        _ => value.clone(),
+    }
+}
+
 /// Parse a Value into a `NaiveDate` (supports YYYY-MM-DD strings and Excel serial numbers)
 pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::EvalError> {
     use super::{EvalError, Value};

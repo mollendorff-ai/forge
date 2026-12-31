@@ -5,7 +5,7 @@ use chrono::{Days, Months, NaiveDate};
 use num_traits::ToPrimitive;
 
 use super::{
-    evaluate, parse_date_value, require_args, Datelike, EvalContext, EvalError, Expr, Value,
+    date_of, day_value, evaluate, require_args, Datelike, EvalContext, EvalError, Expr, Value,
 };
 
 /// Try to evaluate a date arithmetic function.
@@ -124,9 +124,8 @@ const LAST_SERIAL: i64 = 2_958_465;
 /// serial 0 is 1900-01-00 and 60 the 29 February 1900 that never was. An
 /// empty cell is its 0 (ADR-059)
 fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
-    match value {
-        Value::Null => Ok((1900, 1, 0)),
-        Value::Number(n) if (0.0..61.0).contains(n) => {
+    match day_value(value) {
+        Value::Number(n) if (0.0..61.0).contains(&n) => {
             // Cut to whole days, as Excel cuts a serial
             let whole = n.to_u32().unwrap_or_default();
             Ok(match whole {
@@ -140,7 +139,7 @@ fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
             })
         },
         other => {
-            let date = parse_date_value(other)?;
+            let date = date_of(&other)?;
             Ok((date.year(), date.month(), date.day()))
         },
     }
@@ -152,7 +151,7 @@ fn eval_edate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
     let start_date = evaluate(&args[0], ctx)?;
     let months = evaluate(&args[1], ctx)?.number_for("EDATE requires months as number")?;
 
-    let date = parse_date_value(&start_date)?;
+    let date = date_of(&start_date)?;
 
     // Whole months, as Excel cuts them
     let result = months
@@ -171,7 +170,12 @@ fn eval_eomonth(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
     let start_date = evaluate(&args[0], ctx)?;
     let months = evaluate(&args[1], ctx)?.number_for("EOMONTH requires months as number")?;
 
-    let date = parse_date_value(&start_date)?;
+    // Day 0 is 1900-01-00, a day of January to YEAR and MONTH, and 1899-12-31
+    // in the calendar: its month is that of day 1
+    let date = match day_value(&start_date) {
+        Value::Number(n) if (0.0..1.0).contains(&n) => date_of(&Value::Number(1.0)),
+        date => date_of(&date),
+    }?;
 
     // The first of the month after, less a day
     let last_day = months
@@ -207,8 +211,8 @@ fn eval_days(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
     let end = evaluate(&args[0], ctx)?;
     let start = evaluate(&args[1], ctx)?;
 
-    let end_date = parse_date_value(&end)?;
-    let start_date = parse_date_value(&start)?;
+    let end_date = date_of(&end)?;
+    let start_date = date_of(&start)?;
 
     Ok(Value::Number(precision::whole(
         (end_date - start_date).num_days(),
@@ -665,5 +669,77 @@ mod tests {
         h::fails_with("EDATE(DATE(1900, 8, 27), -8)", "before 1900-01-00");
         h::fails_with("EDATE(DATE(1900, 3, 31), -7.5)", "#NUM!");
         h::fails_with("EOMONTH(DATE(1900, 3, 1), -4)", "before 1900-01-00");
+    }
+
+    /// Day 0 is 1900-01-00, a day of January (YEAR(0) is 1900 and MONTH(0) 1
+    /// in Excel and here), so its month ends on day 31, and the next month on
+    /// 31 + 28 = 59 (roadmap E-MONTH-END-OF-DAY-ZERO). They were 0 and 31.
+    #[test]
+    fn the_month_of_day_0_is_january_1900() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        h::is_exactly("EOMONTH(0, 0)", 31.0);
+        h::is_exactly("EOMONTH(0.7, 0)", 31.0);
+        h::is_exactly("EOMONTH(0, 1)", 59.0);
+        h::is_exactly("EOMONTH(0, -1)", 0.0);
+        h::is_exactly("EOMONTH(1, 0)", 31.0);
+        // The same day as text or alone in an array, to YEAR and MONTH too
+        for day_0 in ["0", "\"0\"", "{0}", "{\"0\"}"] {
+            h::is_exactly(&format!("EOMONTH({day_0}, 0)"), 31.0);
+            h::is_exactly(&format!("YEAR({day_0})"), 1900.0);
+            h::is_exactly(&format!("MONTH({day_0})"), 1.0);
+            h::is_exactly(&format!("DAY({day_0})"), 0.0);
+        }
+        // 31 December 1899 written as a date is a day of its December, whose
+        // end is itself, the day before 1 January 1900 (day 1): 0
+        h::is_exactly("EOMONTH(\"1899-12-31\", 0)", 0.0);
+        h::is_exactly("EOMONTH(\"1899-12-30\", 0)", 0.0);
+        h::is_exactly("MONTH(\"1899-12-31\")", 12.0);
+        // Several days are not their first
+        h::fails_with("EOMONTH({45306, 45361}, 0)", "Expected date string");
+        h::fails_with("EDATE({0, 1}, 1)", "Expected date string");
+        h::fails_with("EOMONTH(\"soon\", 0)", "soon");
+        h::fails_with("YEAR(\"soon\")", "soon");
+    }
+
+    /// An empty cell is day 0 to every date function, as Excel reads it as 0.
+    /// By hand, day 0 being Sunday 1899-12-31 in the calendar (ADR-054): a
+    /// month on is 1900-01-31, day 31; Sunday is weekday 1, in the 53rd week
+    /// from Sunday 1 January 1899 and in ISO week 52 (its Thursday is 28
+    /// December); 1901-01-30 is 365 + 30 = 395 days on, 12 whole months, 390
+    /// days of 30-day months and 390/360 years. Gnumeric 1.12 gives 45379,
+    /// 390, 390/360, 31 and 1 for DAYS, DAYS360, YEARFRAC, EDATE and WEEKDAY.
+    #[test]
+    fn an_empty_cell_is_day_0_to_each_date_function() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[("e", vec![Value::Null, Value::Number(1.0)])]);
+        for (formula, expected) in [
+            ("EOMONTH(INDEX(t.e, 1), 0)", 31.0),
+            ("EOMONTH(INDEX(t.e, 1), 1)", 59.0),
+            ("EDATE(INDEX(t.e, 1), 1)", 31.0),
+            ("WEEKDAY(INDEX(t.e, 1))", 1.0),
+            ("WEEKNUM(INDEX(t.e, 1))", 53.0),
+            ("ISOWEEKNUM(INDEX(t.e, 1))", 52.0),
+            ("DAYS(DATE(2024, 3, 29), INDEX(t.e, 1))", 45_379.0),
+            ("DAYS(INDEX(t.e, 1), DATE(2024, 3, 29))", -45_379.0),
+            ("DAYS360(INDEX(t.e, 1), DATE(1901, 1, 30))", 390.0),
+            ("DAYS360(DATE(1901, 1, 30), INDEX(t.e, 1))", -390.0),
+            ("YEARFRAC(INDEX(t.e, 1), DATE(1901, 1, 30))", 390.0 / 360.0),
+            ("YEARFRAC(DATE(1901, 1, 30), INDEX(t.e, 1))", 390.0 / 360.0),
+            ("DATEDIF(INDEX(t.e, 1), DATE(1901, 1, 30), \"D\")", 395.0),
+            ("DATEDIF(INDEX(t.e, 1), DATE(1901, 1, 30), \"M\")", 12.0),
+            ("DATEDIF(INDEX(t.e, 1), INDEX(t.e, 1), \"D\")", 0.0),
+            // Alone in an array, as FILTER gives one row of a column
+            ("EOMONTH(FILTER(t.e, t.e = 0), 0)", 31.0),
+            ("EDATE(FILTER(t.e, t.e = 0), 1)", 31.0),
+            ("WEEKNUM(FILTER(t.e, t.e = 0))", 53.0),
+            ("ISOWEEKNUM(FILTER(t.e, t.e = 0))", 52.0),
+            (
+                "YEARFRAC(FILTER(t.e, t.e = 0), DATE(1901, 1, 30))",
+                390.0 / 360.0,
+            ),
+            ("WORKDAY(FILTER(t.e, t.e = 0), 10) * 1", 12.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, expected);
+        }
     }
 }

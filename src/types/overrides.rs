@@ -35,6 +35,81 @@ fn chains_to(
 }
 
 impl ParsedModel {
+    /// `set` the input `name`, and the same input at each other include that
+    /// reaches its file: a file several includes reach is read at each, and
+    /// is one file, so a value set in it holds wherever it is read (roadmap
+    /// E-SCENARIO-MISSES-A-SHARED-INCLUDE).
+    pub(super) fn set_at_each_copy(
+        &mut self,
+        name: &str,
+        set: impl Fn(&mut Self, &str) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let (chain, inner) = include_chain(name);
+        let mut places = vec![name.to_string()];
+        if let Some(file) = self.included(&chain) {
+            let mut chains = self.include_chains(&file.resolved_path);
+            chains.retain(|other| *other != chain);
+            places.extend(chains.iter().map(|c| format!("@{}.{inner}", c.join(".@"))));
+        }
+        places.iter().try_for_each(|place| set(self, place))
+    }
+
+    /// An error if two names of `values` are one input (`x` and `s.x`, or a
+    /// file's input through two includes) given two values: neither is the
+    /// one meant. A name that is no scalar's is left to be refused as it is
+    /// set.
+    pub(super) fn refuse_two_values<'a>(
+        &self,
+        values: impl IntoIterator<Item = (&'a str, f64, bool)>,
+    ) -> Result<(), String> {
+        let mut given = std::collections::HashMap::new();
+        for (name, value, is_date) in values {
+            let (chain, inner) = include_chain(name);
+            let included = self.included(&chain);
+            let model = included.map_or(self, |r| &r.model);
+            let Ok(full) = model.resolve_scalar_name(inner) else {
+                continue;
+            };
+            let input = (included.map(|r| &r.resolved_path), full);
+            let (first, before) = *given.entry(input).or_insert((name, value));
+            if before.partial_cmp(&value) != Some(std::cmp::Ordering::Equal) {
+                let shown = |value: f64| {
+                    if is_date {
+                        crate::core::array_calculator::evaluator::serial_date_text(value)
+                    } else {
+                        value.to_string()
+                    }
+                };
+                let (before, value) = (shown(before), shown(value));
+                return Err(format!(
+                    "'{first}' and '{name}' are one input, given two values, {before} and \
+                     {value}: keep one of them. A file included under several names is one file \
+                     (two regions with values of their own are two files)"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Set a scenario's values: each an input's name, its value, and whether
+    /// that value is a date's day number.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a name matches no scalar or several, names an
+    /// include the model does not have, is a date given a number or the
+    /// reverse, or if two names of one input are given two values.
+    pub fn set_scenario_values(&mut self, values: &[(&str, f64, bool)]) -> Result<(), String> {
+        self.refuse_two_values(values.iter().copied())?;
+        values.iter().try_for_each(|(name, value, is_date)| {
+            if *is_date {
+                self.override_date(name, *value)
+            } else {
+                self.override_scalar(name, Some(*value), None)
+            }
+        })
+    }
+
     /// An override of `@namespace.name`, made in the included file the
     /// namespace names; `None` when `name` is not an include's.
     pub(super) fn override_in_include(
@@ -79,7 +154,7 @@ impl ParsedModel {
     ///
     /// `name` is a full dotted path, a bare name that ends exactly one grouped
     /// scalar, or `@namespace.name` for a scalar of an included file (which is
-    /// then calculated with the new value).
+    /// then calculated with the new value, wherever the model reads it).
     ///
     /// # Errors
     ///
@@ -89,10 +164,22 @@ impl ParsedModel {
         &mut self,
         name: &str,
         value: Option<f64>,
-        formula: Option<String>,
+        formula: Option<&str>,
+    ) -> Result<(), String> {
+        self.set_at_each_copy(name, |model, copy| {
+            model.override_scalar_here(copy, value, formula)
+        })
+    }
+
+    /// [`Self::override_scalar`] at the place `name` names alone.
+    fn override_scalar_here(
+        &mut self,
+        name: &str,
+        value: Option<f64>,
+        formula: Option<&str>,
     ) -> Result<(), String> {
         if let Some(done) = self.override_in_include(name, |model, inner| {
-            model.override_scalar(inner, value, formula.clone())
+            model.override_scalar_here(inner, value, formula)
         }) {
             return done;
         }
@@ -104,7 +191,7 @@ impl ParsedModel {
             ));
         }
         scalar.value = value;
-        scalar.formula = formula;
+        scalar.formula = formula.map(str::to_string);
         // A number given in place of a formula is a number; a formula is
         // calculated again, and its kind with it
         scalar.kind = super::ScalarKind::Number;
@@ -126,23 +213,8 @@ impl ParsedModel {
     /// A file that two includes reach is read at both, and its input is one
     /// input: setting it at one sets it at the other, so that a simulation
     /// draws it once (roadmap F-UNCERTAIN-NESTED-AND-WRAPPED).
-    ///
-    /// # Panics
-    ///
-    /// Never: a copy of the same file has the same input.
     pub fn set_input(&mut self, name: &str, value: f64) -> Result<(), String> {
-        self.set_input_here(name, value)?;
-        let (chain, inner) = include_chain(name);
-        if let Some(file) = self.included(&chain).map(|r| r.resolved_path.clone()) {
-            for other in self.include_chains(&file) {
-                if other != chain {
-                    let copy = format!("@{}.{inner}", other.join(".@"));
-                    self.set_input_here(&copy, value)
-                        .expect("a copy of the same file has the same input");
-                }
-            }
-        }
-        Ok(())
+        self.set_at_each_copy(name, |model, copy| model.set_input_here(copy, value))
     }
 
     /// The file included by the aliases of `chain`, from this model; `None`
@@ -168,7 +240,7 @@ impl ParsedModel {
     /// [`Self::set_input`] at the place `name` names alone.
     fn set_input_here(&mut self, name: &str, value: f64) -> Result<(), String> {
         let Some((table, column, row)) = parse_row_input_name(name) else {
-            return self.override_scalar(name, Some(value), None);
+            return self.override_scalar_here(name, Some(value), None);
         };
         if let Some(rest) = table.strip_prefix('@') {
             let (namespace, table) = rest.split_once('.').unwrap_or((rest, ""));
@@ -215,8 +287,13 @@ impl ParsedModel {
     /// Returns an error if the name matches no scalar, or a scalar that is not
     /// a date.
     pub fn override_date(&mut self, name: &str, serial: f64) -> Result<(), String> {
+        self.set_at_each_copy(name, |model, copy| model.override_date_here(copy, serial))
+    }
+
+    /// [`Self::override_date`] at the place `name` names alone.
+    fn override_date_here(&mut self, name: &str, serial: f64) -> Result<(), String> {
         if let Some(done) =
-            self.override_in_include(name, |model, inner| model.override_date(inner, serial))
+            self.override_in_include(name, |model, inner| model.override_date_here(inner, serial))
         {
             return done;
         }
@@ -475,6 +552,247 @@ mod tests {
             assert!(model
                 .refuse_date_input("@other.a.closing", "tornado")
                 .is_ok());
+        }
+    }
+
+    mod shared_file {
+        //! A file two includes reach is one file: a scenario, a date and a
+        //! decision's option set its input wherever it is read (roadmap
+        //! E-SCENARIO-MISSES-A-SHARED-INCLUDE). The figures are by hand.
+
+        use crate::cli::commands::{calculate_core, compare_core, scenarios_core, validate_core};
+        use crate::cli::{simulate_core, SimulateOptions};
+        use std::path::{Path, PathBuf};
+
+        const V: &str = "_forge_version: \"5.7.0\"\n";
+        const COSTS: &str = "_includes:\n  - {file: rates.yaml, as: rates}\n\
+                             cost: {flour: {formula: \"=10 * @rates.fx.usd\"}}\n";
+        const BOTH: &str = "_includes:\n  - {file: rates.yaml, as: rates}\n  \
+                            - {file: costs.yaml, as: costs}\n";
+        /// 30 * usd - 10 * usd: 40 at 2, 60 at 3
+        const PROFIT: &str = "r:\n  price: {formula: \"=30 * @rates.fx.usd\"}\n  \
+                              profit: {formula: \"=price - @costs.cost.flour\"}\n";
+
+        /// `rates.yaml` with this rate, `costs.yaml` that reads it, and the
+        /// model that reads both
+        fn write(dir: &Path, rate: &str, model: &str) -> PathBuf {
+            let path = dir.join("m.yaml");
+            for (file, text) in [
+                (dir.join("rates.yaml"), format!("fx: {{usd: {rate}}}\n")),
+                (dir.join("costs.yaml"), COSTS.to_string()),
+                (path.clone(), format!("{BOTH}{model}")),
+            ] {
+                std::fs::write(file, format!("{V}{text}")).unwrap();
+            }
+            path
+        }
+
+        fn is(got: f64, by_hand: f64) {
+            assert!((got - by_hand).abs() < 1e-9, "{got}, by hand {by_hand}");
+        }
+
+        #[test]
+        fn a_scenario_sets_a_shared_files_input_for_each_file_that_reads_it() {
+            let dir = tempfile::tempdir().unwrap();
+            let scenario = "scenarios:\n  dear:\n    probability: 1\n    \
+                            scalars: {\"@rates.fx.usd\": 3}\n    expect: {r.profit: 60}\n";
+            let path = write(dir.path(), "2", &format!("{PROFIT}{scenario}"));
+            let plain = calculate_core(&path, true, None).unwrap();
+            is(plain.scalars["r.profit"].unwrap(), 40.0);
+            let dear = calculate_core(&path, true, Some("dear")).unwrap();
+            is(dear.scalars["r.profit"].unwrap(), 60.0);
+            is(dear.scalars["@costs.cost.flour"].unwrap(), 30.0);
+            let weighed = scenarios_core(&path, None, false).unwrap();
+            is(weighed.scenarios[0].scalars["r.profit"], 60.0);
+            let compared = compare_core(&path, &["dear".to_string()], false).unwrap();
+            assert!(serde_json::to_string(&compared).unwrap().contains("60.0"));
+            let checked = validate_core(&path).unwrap();
+            assert_eq!(checked.expectations_checked, 1);
+            assert!(
+                checked.expectations_met,
+                "{:?}",
+                checked.expectation_differences
+            );
+        }
+
+        /// Named through the file that reads it, the input is the same one
+        #[test]
+        fn a_shared_input_is_one_input_by_whichever_include_names_it() {
+            let dir = tempfile::tempdir().unwrap();
+            let scenario = "scenarios:\n  dear: {\"@costs.@rates.usd\": 3}\n";
+            let path = write(dir.path(), "2", &format!("{PROFIT}{scenario}"));
+            let dear = calculate_core(&path, true, Some("dear")).unwrap();
+            is(dear.scalars["r.profit"].unwrap(), 60.0);
+        }
+
+        /// One file under two names in one model is one file as well, as it
+        /// is to a tornado and a simulation: 30 * 3 - 10 * 3 = 60 with the
+        /// rate named by either
+        #[test]
+        fn a_file_included_twice_by_one_model_is_one_file() {
+            for name in ["a", "b"] {
+                let dir = tempfile::tempdir().unwrap();
+                let path = write(dir.path(), "2", "");
+                let model = format!(
+                    "_includes:\n  - {{file: rates.yaml, as: a}}\n  \
+                     - {{file: rates.yaml, as: b}}\n\
+                     r: {{profit: {{formula: \"=30 * @a.fx.usd - 10 * @b.fx.usd\"}}}}\n\
+                     scenarios:\n  dear: {{\"@{name}.fx.usd\": 3}}\n"
+                );
+                std::fs::write(&path, format!("{V}{model}")).unwrap();
+                let dear = calculate_core(&path, true, Some("dear")).unwrap();
+                is(dear.scalars["r.profit"].unwrap(), 60.0);
+            }
+        }
+
+        /// The model reads the rate and, through mid.yaml alone, the costs
+        /// that read it too: 30 * 3 - 10 * 3 = 60
+        #[test]
+        fn a_shared_file_reached_through_a_third_is_changed_too() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = write(dir.path(), "2", "");
+            let mid = "_includes:\n  - {file: costs.yaml, as: costs}\n\
+                       m: {flour: {formula: \"=@costs.cost.flour\"}}\n";
+            std::fs::write(dir.path().join("mid.yaml"), format!("{V}{mid}")).unwrap();
+            let model = "_includes:\n  - {file: mid.yaml, as: mid}\n  \
+                         - {file: rates.yaml, as: rates}\n\
+                         r: {profit: {formula: \"=30 * @rates.fx.usd - @mid.m.flour\"}}\n\
+                         scenarios:\n  dear: {\"@rates.fx.usd\": 3}\n";
+            std::fs::write(&path, format!("{V}{model}")).unwrap();
+            let dear = calculate_core(&path, true, Some("dear")).unwrap();
+            is(dear.scalars["r.profit"].unwrap(), 60.0);
+        }
+
+        /// The day after the shared date, less the date: 1 whatever the date
+        #[test]
+        fn a_shared_date_is_set_in_each_file_that_reads_it() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = "r: {gap: {formula: \"=@costs.next.day - @rates.fx.usd\"}}\n\
+                         scenarios:\n  late:\n    probability: 1\n    \
+                         scalars: {\"@rates.fx.usd\": 2024-06-30}\n";
+            let path = write(dir.path(), "2024-01-01", model);
+            let costs = COSTS.replace(
+                "cost: {flour: {formula: \"=10 * @rates.fx.usd\"}}",
+                "next: {day: {formula: \"=@rates.fx.usd + 1\"}}",
+            );
+            std::fs::write(dir.path().join("costs.yaml"), format!("{V}{costs}")).unwrap();
+            let late = calculate_core(&path, true, Some("late")).unwrap();
+            is(late.scalars["r.gap"].unwrap(), 1.0);
+            let weighed = scenarios_core(&path, None, false).unwrap();
+            is(weighed.scenarios[0].scalars["r.gap"], 1.0);
+        }
+
+        /// A date is no value for a rate, whichever command applies it
+        #[test]
+        fn a_date_given_to_a_shared_number_is_refused() {
+            let dir = tempfile::tempdir().unwrap();
+            let scenario = "scenarios:\n  late:\n    probability: 1\n    \
+                            scalars: {\"@rates.fx.usd\": 2024-06-30}\n";
+            let path = write(dir.path(), "2", &format!("{PROFIT}{scenario}"));
+            for err in [
+                calculate_core(&path, true, Some("late")).unwrap_err(),
+                scenarios_core(&path, None, false).unwrap_err(),
+            ] {
+                let err = err.to_string();
+                assert!(err.contains("'fx.usd' is not a date input"), "{err}");
+            }
+        }
+
+        /// units * (30 * usd - 4 * 10 * usd) + 13, units 1 on average:
+        /// 13 - 20 = -7 at 2, 13 - 30 = -17 at 3
+        #[test]
+        fn a_decisions_option_sets_a_shared_files_input_for_each_file() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = "d:\n  units: {formula: \"=MC.Uniform(0.9, 1.1)\"}\n  profit: \
+                         {formula: \"=units * (30 * @rates.fx.usd - 4 * @costs.cost.flour) + 13\"}\n\
+                         monte_carlo:\n  iterations: 1000\n  seed: 7\n  \
+                         sampling: latin_hypercube\n  outputs:\n    - variable: d.profit\n\
+                         decision:\n  maximize: d.profit\n  options:\n    now: {}\n    \
+                         dear: {scalars: {\"@rates.fx.usd\": 3}}\n";
+            let path = write(dir.path(), "2", model);
+            let options = SimulateOptions {
+                decision: true,
+                ..SimulateOptions::default()
+            };
+            let decided = simulate_core(&path, options).unwrap().decision.unwrap();
+            assert_eq!(decided.best, "now");
+            assert!((decided.options[0].mean + 7.0).abs() < 0.01);
+            assert!((decided.options[1].mean + 17.0).abs() < 0.01);
+        }
+
+        #[test]
+        fn a_scenario_fixes_a_shared_uncertain_input_in_every_draw() {
+            let dir = tempfile::tempdir().unwrap();
+            let model = format!(
+                "{PROFIT}scenarios:\n  dear: {{\"@rates.fx.usd\": 3}}\nmonte_carlo:\n  \
+                 iterations: 100\n  seed: 1\n  outputs:\n    - variable: r.profit\n"
+            );
+            let path = write(dir.path(), "{formula: \"=MC.Uniform(1, 5)\"}", &model);
+            let options = SimulateOptions {
+                scenario: Some("dear"),
+                ..SimulateOptions::default()
+            };
+            let result = simulate_core(&path, options).unwrap();
+            let draws = &result.outputs["r.profit"].samples;
+            assert_eq!(draws.len(), 100);
+            for draw in draws {
+                is(*draw, 60.0);
+            }
+        }
+
+        /// Two names of one input: one value is no conflict, two are refused,
+        /// since neither is the one meant
+        #[test]
+        fn one_input_given_two_values_is_refused_by_both_its_names() {
+            let dir = tempfile::tempdir().unwrap();
+            let with = |a: &str, b: &str, second: u8| {
+                let model = format!(
+                    "{PROFIT}scenarios:\n  dear:\n    probability: 1\n    \
+                     scalars: {{{a}: 3, {b}: {second}}}\n\
+                     s: {{x: 1}}\nmonte_carlo:\n  iterations: 100\n  outputs:\n    \
+                     - variable: r.profit\ndecision:\n  maximize: r.profit\n  options:\n    \
+                     now: {{}}\n    dear: {{scalars: {{{a}: 3, {b}: {second}}}}}\n"
+                );
+                write(dir.path(), "2", &model)
+            };
+            // 0 and -0 are one number, and a date is named as a date
+            let zeros = format!("{PROFIT}s: {{x: 1}}\nscenarios:\n  z: {{x: 0.0, s.x: -0.0}}\n");
+            let path = write(dir.path(), "2", &zeros);
+            assert!(calculate_core(&path, true, Some("z")).is_ok());
+            let days = format!(
+                "{PROFIT}s: {{d: 2024-01-01}}\nscenarios:\n  late:\n    scalars: \
+                 {{d: 2024-06-30, s.d: 2024-07-01}}\n"
+            );
+            let path = write(dir.path(), "2", &days);
+            let err = calculate_core(&path, true, Some("late")).unwrap_err();
+            let err = err.to_string();
+            assert!(err.contains("2024-06-30 and 2024-07-01"), "{err}");
+            let (near, far) = ("\"@rates.fx.usd\"", "\"@costs.@rates.fx.usd\"");
+            let decide = SimulateOptions {
+                decision: true,
+                ..SimulateOptions::default()
+            };
+            let path = with(near, far, 3);
+            let same = calculate_core(&path, true, Some("dear")).unwrap();
+            is(same.scalars["r.profit"].unwrap(), 60.0);
+            let decided = simulate_core(&path, decide).unwrap().decision.unwrap();
+            is(decided.options[1].mean, 60.0);
+            for (a, b) in [(near, far), ("s.x", "x")] {
+                let path = with(a, b, 4);
+                let (a, b) = (a.trim_matches('"'), b.trim_matches('"'));
+                for err in [
+                    calculate_core(&path, true, Some("dear")).unwrap_err(),
+                    scenarios_core(&path, None, false).unwrap_err(),
+                    simulate_core(&path, decide).unwrap_err(),
+                ] {
+                    let err = err.to_string();
+                    assert!(err.contains("are one input, given two values"), "{err}");
+                    assert!(err.contains(&format!("'{a}'")), "{err}");
+                    assert!(err.contains(&format!("'{b}'")), "{err}");
+                    assert!(err.contains('3') && err.contains('4'), "{err}");
+                    assert!(err.contains("dear"), "{err}");
+                }
+            }
         }
     }
 }

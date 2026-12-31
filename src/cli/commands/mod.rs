@@ -669,22 +669,18 @@ pub fn apply_scenario(
         ))
     })?;
 
-    // Clone the overrides to avoid borrow checker issues
-    let overrides = scenario.overrides.clone();
-
-    // Apply overrides to scalars (resolving grouped names like "rate" → "assumptions.rate",
-    // and `@namespace.name` to a scalar of an included file)
-    let dates = scenario.dates.clone();
-    for (var_name, override_value) in &overrides {
-        if dates.contains(var_name) {
-            model.override_date(var_name, *override_value)
-        } else {
-            model.override_scalar(var_name, Some(*override_value), None)
-        }
-        .map_err(|e| ForgeError::Validation(format!("Scenario '{scenario_name}': {e}")))?;
-    }
-
-    Ok(())
+    // In the order of their names, so that what is refused first is the same
+    // on each run
+    let scenario = scenario.clone();
+    let mut values: Vec<(&str, f64, bool)> = scenario
+        .overrides
+        .iter()
+        .map(|(name, value)| (name.as_str(), *value, scenario.dates.contains(name)))
+        .collect();
+    values.sort_unstable_by_key(|(name, ..)| *name);
+    model
+        .set_scenario_values(&values)
+        .map_err(|e| ForgeError::Validation(format!("Scenario '{scenario_name}': {e}")))
 }
 
 /// A model whose input is an `MC.*` distribution, with weighted scenarios

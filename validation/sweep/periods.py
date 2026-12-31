@@ -27,7 +27,6 @@ import webs  # noqa: E402
 
 MODELS = 2000
 BOOKS = 200
-HELD = 'E-PREV-COLUMN-BY-BOTH-ITS-NAMES'
 
 
 def starts(first, count, unit):
@@ -129,12 +128,6 @@ def calculated(path, scalars, columns, dates):
     return bad if days in (None, [str(d) for d in dates]) else bad + [f'dates {days}, not {[str(d) for d in dates]}']
 
 
-def held(text, bad):
-    """A formula that reads a column of its table as s.x and as x in PREV is calculated before that column."""
-    both = any(re.search(rf'PREV\({c} ', f) for f in re.findall(r'"=(.*)"', text) for c in re.findall(r's\.(f\d)', f))
-    return both and all('is known only up to the row being calculated' in b or 'use a failed formula' in b for b in bad)
-
-
 def one(job):
     seed, folder = job
     text, *right = schedule(seed)
@@ -172,21 +165,19 @@ def recalculated(seed, folder):
 
 
 if __name__ == '__main__':
-    new = known = 0
+    new = 0
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(4) as ex:
         for seed, text, bad in ex.map(one, [(s, folder) for s in range(MODELS)]):
-            if bad and held(text, bad):
-                known += 1
-            elif bad:
+            if bad:
                 new += 1
                 print(f'NEW schedule {seed}: {bad[:2]}\n{text}')
-        print(f'{MODELS} schedules calculated, {known} held ({HELD}), {new} new')
+        print(f'{MODELS} schedules calculated, {new} new')
         if '--books' in sys.argv:
             wrong = dict(ex.map(book, [(s, folder) for s in range(BOOKS)]))
             list(ex.map(webs.recalculate, [(first, folder) for first in range(0, BOOKS, 100)]))
             for seed in range(BOOKS):
                 bad = wrong[seed] + recalculated(seed, folder)
-                if bad and not held(schedule(seed)[0], wrong[seed] or ['']):
+                if bad:
                     new += 1
                     print(f'NEW book {seed}: {bad[:2]}')
             print(f'{BOOKS} workbooks recalculated by LibreOffice and imported back, {new} new')

@@ -382,6 +382,28 @@ mod tests {
         assert!(parsed.get("table_count").is_some());
     }
 
+    /// 30 * 3 - 10 * 3 = 60 by hand: the included costs read the rate too
+    #[test]
+    fn calculate_under_a_scenario_of_a_file_two_files_read() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, text) in [
+                ("rates.yaml", "_forge_version: \"5.1.0\"\nfx: {usd: 2}\n"),
+                ("costs.yaml", "_forge_version: \"5.1.0\"\n_includes:\n  - {file: rates.yaml, as: rates}\ncost: {flour: {formula: \"=10 * @rates.fx.usd\"}}\n"),
+                ("s.yaml", "_forge_version: \"5.1.0\"\n_includes:\n  - {file: rates.yaml, as: rates}\n  - {file: costs.yaml, as: costs}\nr: {profit: {formula: \"=30 * @rates.fx.usd - @costs.cost.flour\"}}\nscenarios:\n  dear: {\"@rates.fx.usd\": 3}\n"),
+        ] {
+            std::fs::write(dir.path().join(name), text).unwrap();
+        }
+        let path = dir.path().join("s.yaml");
+        let text = ForgeMcpServer::new()
+            .call(
+                "forge_calculate",
+                serde_json::json!({"file_path": path, "scenario": "dear"}),
+            )
+            .unwrap();
+        let answer: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(answer["scalars"]["r.profit"], 60.0, "{text}");
+    }
+
     #[test]
     fn validate_returns_each_expectation_that_differs() {
         // The same report as the command (ADR-074), as data, not a tool error
