@@ -35,7 +35,7 @@ const base = remote ? where.replace(/\/$/, "") : `http://127.0.0.1:${server.addr
 const browser = await chromium.launch();
 const failures = [];
 const fail = (m) => failures.push(m);
-let added = 0, deleted = 0, refused = 0;
+let added = 0, deleted = 0, refused = 0, undone = 0;
 
 const settled = (page) => page.waitForFunction(() => document.body.dataset.state !== "loading", null, { timeout: 120000 });
 async function filesOf(page, set) {
@@ -168,6 +168,33 @@ const want = gone.join("\n");
 if (msg) fail(`year.first_year_return was not deleted: ${msg}`);
 else if ((await filesOf(page, bagel))["bagel.yaml"] !== want) fail("deleting year.first_year_return changed more than its lines");
 else deleted++;
+// A delete is undone: the bar names it, Undo gives back the file byte for byte
+// and the card, and a later change takes the offer away, so an undo never
+// throws away what was done after the delete
+{
+  const bar = () => page.evaluate(() => { const u = document.querySelector("#undo"); return u && !u.hidden ? u.textContent : null; });
+  const said = await bar();
+  if (!said || !said.startsWith("Deleted year.first_year_return.")) fail(`after a delete the undo bar says ${said}`);
+  else {
+    await page.click("#undo [data-undo]");
+    await page.waitForFunction(() => document.querySelector('[data-card="year.first_year_return"]') && document.body.dataset.state !== "loading", null, { timeout: 120000 });
+    if ((await filesOf(page, bagel))["bagel.yaml"] !== original) fail("Undo did not give back the file byte for byte");
+    else undone++;
+    if ((await bar()) !== null) fail("the undo bar is still there after Undo");
+    await del(page, "year.first_year_return");
+    await page.locator('[data-input="assumptions.price_per_dozen"]').fill("20");
+    await page.waitForFunction(() => document.querySelector("#undo").hidden, null, { timeout: 5000 })
+      .catch(() => fail("the undo bar is still offered after a later change"));
+    await settled(page);
+  }
+  // Dismissed, the bar goes and the delete stays
+  await add(page, "year", "formula", "s9_dismiss", "=1 + 1");
+  await del(page, "year.s9_dismiss");
+  const deletedFiles = JSON.stringify(await filesOf(page, bagel));
+  await page.click("#undo [data-undoclose]");
+  if ((await bar()) !== null) fail("the dismissed undo bar is still there");
+  else if (JSON.stringify(await filesOf(page, bagel)) !== deletedFiles) fail("dismissing the undo bar changed the files");
+}
 // A name as a person writes it: the page shows the name Forge will take, and
 // adds that, the new lines only; a name that would start with a digit is
 // stopped before Forge is asked
@@ -204,4 +231,4 @@ if (failures.length) {
   console.error(`${failures.length} problems:\n` + failures.join("\n"));
   process.exit(1);
 }
-console.log(`Elements: ${added} added and ${deleted} deleted on the cards of ${sets.length} example sets, each the new lines only and back to the file byte for byte; ${refused} refusals leave the file as it was; ${named} names written as a person writes them are added as the names Forge takes.`);
+console.log(`Elements: ${added} added and ${deleted} deleted on the cards of ${sets.length} example sets, each the new lines only and back to the file byte for byte; ${refused} refusals leave the file as it was; ${named} names written as a person writes them are added as the names Forge takes; ${undone} delete is undone.`);

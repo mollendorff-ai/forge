@@ -162,9 +162,34 @@ export function askDelete(button) {
   button.insertAdjacentHTML("afterend", `<span class="del-ask">Delete ${esc(leaf(path))}? <button type="button" class="edit-btn warn" data-delyes="${esc(path)}">Delete</button><button type="button" class="edit-btn" data-delno>Keep</button></span>`);
 }
 export async function deleteElement(path) {
+  const before = { ...S.files };
   const why = await editModel([{ op: "delete", path }]);
   if (why) {
     page.openSheet("Not deleted", refusalHtml(why, path, isCard));
     page.redraw();
+    return;
   }
+  S.undo = { path, before, after: JSON.stringify(S.files) };
+  showUndo();
+}
+// The last delete can be undone while the files are as it left them: any later
+// change takes the offer away, so an undo never throws one away
+export function showUndo() {
+  if (S.undo && JSON.stringify(S.files) !== S.undo.after) S.undo = null;
+  const bar = $("#undo"), text = S.undo ? `Deleted ${S.undo.path}.` : "";
+  bar.hidden = !S.undo;
+  if (bar.dataset.text === text) return; // left as it is: a tap on Undo is not lost
+  bar.dataset.text = text;
+  bar.innerHTML = S.undo ? `<span>${esc(text)}</span><button type="button" class="btn" data-undo>Undo</button><button type="button" class="undo-close" data-undoclose aria-label="Dismiss">✕</button>` : "";
+}
+export function dismissUndo() { S.undo = null; showUndo(); }
+export async function undoDelete() {
+  showUndo();
+  if (!S.undo) return;
+  S.files = S.undo.before;
+  S.undo = null;
+  showUndo();
+  for (const file of Object.keys(S.files)) page.refreshEditor(file);
+  page.save();
+  await page.load();
 }
