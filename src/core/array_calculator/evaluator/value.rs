@@ -90,6 +90,12 @@ impl Grid {
         self.items.len() / self.columns
     }
 
+    /// Whether it has several rows and several columns
+    #[must_use]
+    pub fn is_table(&self) -> bool {
+        self.columns > 1 && self.items.len() > self.columns
+    }
+
     /// The items, shared
     #[must_use]
     pub const fn items(&self) -> &std::sync::Arc<Vec<Value>> {

@@ -85,13 +85,13 @@ fn switch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     let no_match = || EvalError::new("#N/A: SWITCH: no match found");
     let expression = holding(&args[0], ctx)?;
     let mut by_item = is_by_item(&expression);
-    let mut known = vec![(0, Ok(expression.clone()))];
+    let mut known = vec![(0, expression.clone())];
     if !by_item {
         let expression = met(expression, AGGREGATE)?;
         for at in matches.clone() {
             let value = holding(&args[at], ctx)?;
             by_item = is_by_item(&value);
-            known.push((at, Ok(value.clone())));
+            known.push((at, value.clone()));
             if by_item {
                 break;
             }
@@ -102,10 +102,10 @@ fn switch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         }
     }
     if by_item {
-        return Ok(each_choice("SWITCH", args, known, ctx, |item| {
-            let expression = item(0)?;
+        return Ok(each_choice("SWITCH", args, known, ctx, |items| {
+            let expression = items.at(0)?;
             for at in matches.clone() {
-                if values_equal(&expression, &item(at)?) {
+                if values_equal(expression, items.at(at)?) {
                     return Ok(at + 1);
                 }
             }
@@ -1072,6 +1072,10 @@ mod edge_case_tests {
     fn names_errors_and_no_match() {
         use crate::core::array_calculator::evaluator::tests::fails_with;
         fails_with("LAMBDA(1, 2)", "LAMBDA parameter 1 must be an identifier");
+        fails_with(
+            "LAMBDA(1, 2)(3)",
+            "LAMBDA parameter 1 must be an identifier",
+        );
         fails_with("LET(1, 2, 3)", "LET variable name must be an identifier");
         for formula in [
             "LET(x, nope, x)",

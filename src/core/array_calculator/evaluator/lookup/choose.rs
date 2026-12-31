@@ -15,9 +15,9 @@ pub fn eval_choose(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
     require_args_range("CHOOSE", args, 2, 255)?;
     let index = holding(&args[0], ctx)?;
     if is_by_item(&index) {
-        let known = vec![(0, Ok(index))];
-        return Ok(each_choice("CHOOSE", args, known, ctx, |item| {
-            chosen(&item(0)?, args.len())
+        let known = vec![(0, index)];
+        return Ok(each_choice("CHOOSE", args, known, ctx, |items| {
+            chosen(items.at(0)?, args.len())
         }));
     }
     let at = chosen(&met(index, AGGREGATE)?, args.len())?;

@@ -11,34 +11,109 @@
 //! stays in the item (ADR-093), and an error in a result no item is given is
 //! no error: `SUM(IF(a > 0, 10 / a, 0))` with a = 0, 1, 2 is 15.
 
-use super::each_item::paired;
+use super::each_item::past;
 use super::error_item::{holding, kept, one};
-use super::{typed, EvalContext, EvalError, Expr, Grid, Value};
+use super::typed::{self, Texts};
+use super::{evaluate_reference, info, EvalContext, EvalError, Expr, Grid, Value};
+use crate::core::array_calculator::whole_column::references_by_row;
 
 /// What an argument gave, a value or an error
 type Given = Result<Value, EvalError>;
 
+/// An argument's items as they pair up with the other arguments': how far
+/// apart two are from one row to the next and from one column to the next,
+/// 0 where its one row, column or value is repeated
+enum Paired<'v> {
+    Items {
+        items: &'v [Value],
+        rows: usize,
+        columns: usize,
+        step: (usize, usize),
+    },
+    Error(&'v EvalError),
+}
+
+impl<'v> Paired<'v> {
+    fn new(value: &'v Given) -> Self {
+        match value {
+            Ok(Value::Array(grid)) => {
+                let (rows, columns) = (grid.rows(), grid.columns());
+                Self::Items {
+                    items: grid.items(),
+                    rows,
+                    columns,
+                    step: (
+                        if rows == 1 { 0 } else { columns },
+                        usize::from(columns != 1),
+                    ),
+                }
+            },
+            Ok(one) => Self::Items {
+                items: std::slice::from_ref(one),
+                rows: 1,
+                columns: 1,
+                step: (0, 0),
+            },
+            Err(e) => Self::Error(e),
+        }
+    }
+}
+
+/// The items of a call's arguments at one place of the arrays paired up
+pub(super) struct Items<'v> {
+    name: &'v str,
+    arguments: &'v [Paired<'v>],
+    place: (usize, usize),
+}
+
+impl<'v> Items<'v> {
+    /// The item of the argument at `at`, its error the error
+    pub(super) fn at(&self, at: usize) -> Result<&'v Value, EvalError> {
+        let (row, column) = self.place;
+        match &self.arguments[at] {
+            Paired::Items {
+                items,
+                rows,
+                columns,
+                step,
+            } => {
+                if (step.0 > 0 && row >= *rows) || (step.1 > 0 && column >= *columns) {
+                    return Err(past(self.name, row, column));
+                }
+                match &items[row * step.0 + column * step.1] {
+                    Value::Error(e) => Err(e.clone()),
+                    value => Ok(value),
+                }
+            },
+            Paired::Error(e) => Err((*e).clone()),
+        }
+    }
+}
+
 /// The array of what the call `name(args)` gives item by item. `known` holds
 /// the arguments already evaluated, by their place; the others are evaluated
-/// here, once each. `pick` says which argument an item is given, reading any
-/// argument's item by its place; one past the arguments is `IF` with no
-/// else, an item left empty, which aggregates skip.
+/// here, once each. `pick` says which argument an item is given, from the
+/// arguments' items there; one past the arguments is `IF` with no else, an
+/// item left empty, which aggregates skip.
 pub(super) fn each_choice(
     name: &str,
     args: &[Expr],
-    known: Vec<(usize, Given)>,
+    known: Vec<(usize, Value)>,
     ctx: &EvalContext,
-    pick: impl Fn(&dyn Fn(usize) -> Given) -> Result<usize, EvalError>,
+    pick: impl Fn(&Items) -> Result<usize, EvalError>,
 ) -> Value {
     typed::forget_given(args);
-    let mut values: Vec<Option<Given>> = vec![None; args.len()];
+    let mut values: Vec<Option<Value>> = vec![None; args.len()];
     for (at, value) in known {
         values[at] = Some(value);
     }
     let values: Vec<Given> = values
         .into_iter()
         .zip(args)
-        .map(|(value, arg)| value.unwrap_or_else(|| holding(arg, ctx)))
+        .map(|(value, arg)| {
+            typed::forget_call(arg);
+            value.map_or_else(|| whole_or_by_row(arg, ctx), Ok)
+        })
         .collect();
     let grids = || {
         values.iter().filter_map(|value| match value {
@@ -48,31 +123,25 @@ pub(super) fn each_choice(
     };
     let rows = grids().map(Grid::rows).max().unwrap_or(1);
     let columns = grids().map(Grid::columns).max().unwrap_or(1);
-    let mut by_row = None;
+    let arguments: Vec<Paired> = values.iter().map(Paired::new).collect();
     // The argument each item is given, so that N reads the item by it
     let mut given = Vec::with_capacity(rows * columns);
     let items = (0..rows * columns)
         .map(|i| {
-            let place = (i / columns, i % columns);
-            let picked = pick(&|at| item(name, &values[at], place));
+            let items = Items {
+                name,
+                arguments: &arguments,
+                place: (i / columns, i % columns),
+            };
+            let picked = pick(&items);
             // One whose choice is in error is given none
             given.push(*picked.as_ref().unwrap_or(&args.len()));
             kept(picked.and_then(|at| {
-                let Some(arg) = args.get(at) else {
-                    return Ok(Value::Null);
-                };
-                if values[at].is_ok() || ctx.row().is_some() {
-                    return item(name, &values[at], place);
-                }
-                // In error as a whole: read again at this item's row alone
-                let (row, of) = if rows == 1 {
-                    (place.1, columns)
+                if at < args.len() {
+                    items.at(at).cloned()
                 } else {
-                    (place.0, rows)
-                };
-                let row_ctx = by_row.get_or_insert_with(|| at_a_row(ctx, of));
-                row_ctx.current_row = Some(row);
-                item(name, &holding(arg, row_ctx), place)
+                    Ok(Value::Null)
+                }
             }))
         })
         .collect::<Vec<_>>();
@@ -80,21 +149,61 @@ pub(super) fn each_choice(
     Value::Array(Grid::new(items, columns))
 }
 
-/// The item of `value` at `place`: of an array, the one paired there
-fn item(name: &str, value: &Given, (row, column): (usize, usize)) -> Given {
-    match value {
-        Ok(Value::Array(grid)) => paired(name, grid, row, column).and_then(one),
-        other => other.clone(),
+/// What `arg` gives; when that is an error as a whole, because a function of
+/// one value refuses a column (`PMT(t.rate, 10, 1000)`), the column of what
+/// it gives at each row, which is what Excel makes of it. A row formula is
+/// at one row already, so its error stays
+fn whole_or_by_row(arg: &Expr, ctx: &EvalContext) -> Given {
+    let whole = holding(arg, ctx);
+    if whole.is_ok() || ctx.row().is_some() {
+        return whole;
     }
+    rows_read(arg, ctx).map_or(whole, |rows| Ok(by_row(arg, rows, ctx)))
 }
 
-/// `ctx` made ready to read one of `rows` rows at a time
-fn at_a_row(ctx: &EvalContext, rows: usize) -> EvalContext {
+/// How many rows the columns `arg` reads row by row have: `None` when it
+/// reads none so, or columns of two lengths
+fn rows_read(arg: &Expr, ctx: &EvalContext) -> Option<usize> {
+    let mut lengths = references_by_row(arg)?.into_iter().filter_map(|reference| {
+        match evaluate_reference(reference, ctx) {
+            Ok(Value::Array(grid)) => Some(grid.len()),
+            _ => None,
+        }
+    });
+    let rows = lengths.next()?;
+    lengths.all(|length| length == rows).then_some(rows)
+}
+
+/// The column of what `arg` gives at each of `rows` rows, an error in its
+/// item, and which of it is text, for N to read it by
+fn by_row(arg: &Expr, rows: usize, ctx: &EvalContext) -> Value {
     let mut row_ctx = ctx.clone();
     row_ctx.row_count = Some(rows);
     row_ctx.hidden_row.set(0);
     row_ctx.whole_args.borrow_mut().clear();
-    row_ctx
+    row_ctx.item.set(None);
+    let mut texts = Vec::with_capacity(rows);
+    let items = (0..rows)
+        .map(|row| {
+            row_ctx.current_row = Some(row);
+            let item = holding(arg, &row_ctx).and_then(one_item);
+            texts.push(info::typed_text(arg, &row_ctx));
+            kept(item)
+        })
+        .collect::<Vec<_>>();
+    typed::record_call(arg, Texts::new(1, texts));
+    Value::Array(items.into())
+}
+
+/// `value` as one item: an array of one is it, and one of more does not fit
+fn one_item(value: Value) -> Given {
+    match value {
+        Value::Array(grid) if grid.len() == 1 => one(grid[0].clone()),
+        Value::Array(_) => Err(EvalError::new(
+            "#VALUE!: an array at one row of a column does not fit in its item",
+        )),
+        value => Ok(value),
+    }
 }
 
 /// Whether `value` is an array to choose by item: one of a single item is
@@ -105,7 +214,7 @@ pub(super) fn is_by_item(value: &Value) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::core::array_calculator::evaluator::tests as h;
+    use crate::core::array_calculator::evaluator::{tests as h, Value};
 
     /// The three sums the audit lane reported (E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY),
     /// 5 + 6 by hand and `LibreOffice` 26.2 as an array formula, and whole
@@ -137,19 +246,108 @@ mod tests {
         h::is_exactly("ROWS(IF({TRUE,FALSE}, 1, {10;11}))", 2.0);
     }
 
-    /// A result in error as a whole is read again at each item's row, of the
-    /// row or the column chosen by: ISEVEN of a whole column is refused, and
-    /// of 1, 2, 4 is FALSE, TRUE, TRUE, so two of the three are 1 and
-    /// `{TRUE,TRUE,FALSE}` keeps the first two, one of them 1
+    /// An argument that a function of one value refuses as a whole column is
+    /// the column it gives row by row: ISEVEN of 1, 2, 4 is FALSE, TRUE,
+    /// TRUE, two of the three. A row pairs with that column as a grid:
+    /// `{TRUE,TRUE,FALSE}` gives it twice and 0 once, 4 by hand. So are a
+    /// condition of IFS and a value SWITCH matches read: 3 + 2 + 2 and
+    /// 5 + 3 + 3 (`LibreOffice` 24.2 gives each as an array formula)
     #[test]
-    fn a_result_in_error_is_read_again_at_each_row() {
+    fn an_argument_refused_as_a_whole_is_its_column_row_by_row() {
         let ctx = h::table(&[("a", h::numbers(&[1.0, 2.0, 4.0]))]);
+        h::is_exactly_in("SUM(IFS(t.a > 9, 1, ISEVEN(t.a), 2, TRUE, 3))", &ctx, 7.0);
+        h::is_exactly_in(
+            "SUM(SWITCH(t.a > 0, FALSE, 1, ISODD(t.a), 5, 3))",
+            &ctx,
+            11.0,
+        );
         h::is_exactly_in("SUMPRODUCT(--CHOOSE(t.a * 0 + 1, ISEVEN(t.a)))", &ctx, 2.0);
         h::is_exactly_in(
             "SUMPRODUCT(--IFS({TRUE,TRUE,FALSE}, ISEVEN(t.a), TRUE, 0))",
             &ctx,
-            1.0,
+            4.0,
         );
+    }
+
+    /// PMT of rates 1% and 2% over 10 periods for 1,000 is -105.582077 and
+    /// -111.326528 (the annuity formula, worked in Python): a row of two
+    /// choices pairs with that column as a grid, so its first choice is
+    /// their sum. Found by a code review: Forge gave the first rate's alone.
+    /// The date text of the second row is text to N, and the first row's
+    /// date is not (45292, 2024-01-01's day number by hand)
+    #[test]
+    fn a_column_worked_row_by_row_pairs_as_a_column() {
+        let ctx = h::table(&[("r", h::numbers(&[0.01, 0.02]))]);
+        let both = -216.908_604_416_488;
+        for formula in [
+            "SUM(CHOOSE({1,2}, PMT(t.r, 10, 1000), 0))",
+            "SUM(IF({TRUE,FALSE}, PMT(t.r, 10, 1000), 0))",
+        ] {
+            let sum = h::number_in(formula, &ctx);
+            assert!(h::near(sum, both), "{formula}: {sum}");
+        }
+        h::is_exactly_in(
+            "SUM(N(IF(t.r > 0, IF(PMT(t.r, 10, 1000) < -111, \"2024-01-15\", DATE(2024,1,1)))))",
+            &ctx,
+            45292.0,
+        );
+    }
+
+    /// What cannot be worked row by row stays an error: SUM of two
+    /// arguments is one figure outside a table and a row's sum in one,
+    /// columns of two lengths have no row in common, a name that names
+    /// nothing has none, and an array at one row does not fit in an item
+    #[test]
+    fn an_argument_with_no_rows_of_its_own_stays_an_error() {
+        let mut ctx = h::table(&[
+            ("r", h::numbers(&[0.01, 0.02])),
+            ("long", h::numbers(&[1.0, 2.0, 3.0])),
+        ]);
+        ctx.scalars.insert("n".to_string(), Value::Number(10.0));
+        for (formula, error) in [
+            (
+                "SUM(CHOOSE({1,2}, SUM(t.r, PMT(t.r, n, 1)), 0))",
+                "single value",
+            ),
+            ("SUM(CHOOSE({1,2}, PMT(t.r, t.long, 1), 0))", "single value"),
+            ("SUM(CHOOSE({1,2}, nope, 0))", "Unknown variable: nope"),
+            (
+                "SUM(CHOOSE(t.long * 0 + 1, SEQUENCE(t.long)))",
+                "#VALUE!: an array at one row of a column does not fit in its item",
+            ),
+        ] {
+            h::fails_in(formula, &ctx, error);
+        }
+    }
+
+    /// An error in what is chosen by is the error, of the whole call or of
+    /// the item that reads it: 1/0 is #DIV/0! (Excel's error values), so of
+    /// two items one is 5 and the other the 7 of IFERROR
+    #[test]
+    fn an_error_in_what_is_chosen_by() {
+        for formula in [
+            "CHOOSE(1/0, 5)",
+            "CHOOSE(1/{0}, 5)",
+            "IFS(1/0, 5)",
+            "IFS(1/{0}, 5)",
+            "SWITCH(1/0, 1, 5)",
+            "SWITCH(1/{0}, 1, 5)",
+            "SWITCH(1, 1/0, 5)",
+            "SWITCH(1, 1/{0}, 5)",
+            "SUM(SWITCH({1,2}, 1/0, 5))",
+        ] {
+            h::fails_with(formula, "Division by zero");
+        }
+        for formula in [
+            "SUM(IFERROR(CHOOSE(1/{1,0}, 5), 7))",
+            "SUM(IFERROR(IFS(1/{1,0}, 5), 7))",
+            // text that is no logical value is #VALUE!
+            "SUM(IFERROR(IFS({\"TRUE\",\"x\"}, 5), 7))",
+            "SUM(IFERROR(SWITCH(1/{1,0}, 1, 5), 7))",
+            "SUM(IFERROR(SWITCH(1, 1/{1,0}, 5), 7))",
+        ] {
+            h::is_exactly(formula, 12.0);
+        }
     }
 
     /// Blind cases (ADR-090): written by a fresh agent on Sonnet from the

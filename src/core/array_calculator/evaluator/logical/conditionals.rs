@@ -46,9 +46,9 @@ pub fn eval_if(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
     if is_by_item(&condition) {
         // With no else an item that is FALSE is left empty, which aggregates
         // skip: AVERAGE(IF(a > 1, a)) averages only the matching values
-        let known = vec![(0, Ok(condition))];
-        return Ok(each_choice(name, args, known, ctx, |item| {
-            Ok(if self::condition(name, &item(0)?)? {
+        let known = vec![(0, condition)];
+        return Ok(each_choice(name, args, known, ctx, |items| {
+            Ok(if self::condition(name, items.at(0)?)? {
                 1
             } else {
                 2
@@ -119,10 +119,10 @@ pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
         let condition = holding(&pair[0], ctx)?;
         if is_by_item(&condition) {
             // The conditions before this one are FALSE for every item
-            let known = vec![(at, Ok(condition))];
-            return Ok(each_choice("IFS", args, known, ctx, |item| {
+            let known = vec![(at, condition)];
+            return Ok(each_choice("IFS", args, known, ctx, |items| {
                 for at in (at..args.len()).step_by(2) {
-                    if self::condition("IFS", &item(at)?)? {
+                    if self::condition("IFS", items.at(at)?)? {
                         return Ok(at + 1);
                     }
                 }
@@ -408,6 +408,7 @@ mod tests {
     fn an_elements_error_stays_in_its_item() {
         use crate::core::array_calculator::evaluator::tests as h;
         h::is_exactly("SUMPRODUCT(--ISERROR(IF(1 / {1;0} > 0, 1, 2)))", 1.0);
+        h::is_exactly("SUMPRODUCT(--ISERROR(NOT(1 / {1;0})))", 1.0);
         h::fails_with("IF(1 / {0}, 1, 2)", "Division by zero");
         h::fails_with("NOT(1 / {0})", "Division by zero");
         let ctx = h::table(&[

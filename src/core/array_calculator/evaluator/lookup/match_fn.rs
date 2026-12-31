@@ -1,7 +1,7 @@
 //! MATCH and XMATCH function implementations
 
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args_range, values_equal, EvalContext, EvalError, Expr, Value,
+    evaluate, require_args_range, values_equal, EvalContext, EvalError, Expr, Grid, Value,
 };
 use crate::core::array_calculator::evaluator::{excel_date_serial, number_or, wildcard};
 use crate::core::precision;
@@ -32,6 +32,12 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
     let Value::Array(arr) = lookup_array else {
         return Err(EvalError::new("MATCH requires an array"));
     };
+    if arr.is_table() {
+        return Err(EvalError::new(format!(
+            "#N/A: MATCH: {}",
+            not_one_line(&arr)
+        )));
+    }
 
     let find = |lookup_value: &Value| {
         let found = if match_type == 0.0 {
@@ -59,6 +65,15 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
         .shaped_like(values)),
         one => find(one),
     }
+}
+
+/// Why a lookup does not read `table`: Excel looks in one row or one column
+pub(super) fn not_one_line(table: &Grid) -> String {
+    format!(
+        "lookup_array must be one row or one column, and has {} rows and {} columns",
+        table.rows(),
+        table.columns()
+    )
 }
 
 /// MATCH with match type 1 (`descending` false: the last value at most the
@@ -165,6 +180,12 @@ pub fn eval_xmatch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
     let Value::Array(arr) = evaluate(&args[1], ctx)? else {
         return Err(EvalError::new("XMATCH requires an array"));
     };
+    if arr.is_table() {
+        return Err(EvalError::new(format!(
+            "#VALUE!: XMATCH: {}",
+            not_one_line(&arr)
+        )));
+    }
     let match_mode = if args.len() > 2 {
         number_or(&args[2], ctx, 0.0)?
     } else {

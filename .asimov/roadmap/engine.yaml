@@ -579,13 +579,6 @@ backlog:
     how: "Correct the sentence; check each item's acceptance and move it to done"
     acceptance: "VALIDATION.md agrees with forge real-options, and each item is done or says what is left"
     model: "Sonnet 5.5, low: a sentence and three checks"
-  - id: E-SIMULATE-ABOUT-DROPS-ZEROS
-    title: "High priority: forge simulate prints a value of 730 as 'about 73', and 700 as 'about 7'"
-    kind: "A wrong answer given in silence"
-    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). In a decision's report (ADR-083) every figure from 100 to 999 that rounds to a multiple of 10 loses its zeros: 100 prints as 'about 1', 150 as 15, 200 as 2, 730 as 73, 990 as 99. examples/questions/food_truck_decision.yaml -n 500 --seed 3 prints 'Knowing every uncertain input before choosing (EVPI) is worth about 73; a study that costs more is not worth buying', where its own draws (--draws, summed in Python: the mean of the larger of the two profits less the larger mean) and its JSON give 729.97, and one input alone is printed as worth 659. The figure tells a reader what to pay for a study, and it is 10 or 100 times too small. It is the EVPI, each input's value, the 'under' bound and the best option's lead. New in rc.52 (rc.51 prints 730), and on main at f97b7389. The JSON, the MCP tool, REST and Studio (toLocaleString) are right. The cause: about() in src/cli/commands/simulate/decision_print.rs writes a figure from 100 to 999 with no decimals ('730') and then trims its trailing zeros. Its test has no figure between 100 and 999 (1500.4, 2956.38, 51.234, 0.30631)"
-    how: "Trim zeros only after a decimal point. A fix for a wrong answer: a release at once (docs/SESSIONS.md)"
-    acceptance: "Tests written first and seen to fail: about(100.0) 'about 100', about(150.0) 150, about(729.97) 730, about(700.0) 700, about(-990.0) -990, by hand; and a model known by hand end to end, going earns 2v or -2.002v at even odds against 0 for stopping, so its EVPI is v: 730 prints 'about 730'. validation/sweep/rc53.py's twelve values of information agree, and its rule for this item goes"
-    model: "Sonnet 5.5, low: one line, with its tests"
   - id: E-EXPORT-ROW-FORMULA-OVER-A-RANGE
     title: "High priority: forge export writes a table's =SUM(n * 2) so that Excel gives each row's own figure"
     kind: "A wrong answer given in silence"
@@ -640,7 +633,7 @@ backlog:
     title: "N reads date text by its item when INDEX or SORT hands it on from an array IF worked"
     kind: "A wrong answer given in silence"
     why: "Found 2026-12-31 beside E-TYPED-TEXT-ITEMS-THROUGH-A-NAME: N(INDEX(IF({TRUE,FALSE}, \"2024-01-15\", DATE(2024,1,1)), 1)) is 45306, where Excel gives 0 (the first item is the text; Excel's INDEX, IF and N pages), as N(INDEX({\"2024-01-15\",45292}, 1)) already is; and SUM(N(SORT(IF({TRUE;FALSE}, \"2024-01-15\", DATE(2024,1,1))))) is 90598 for 45292 (the text sorts last and is 0). text_in (info/text.rs) reads the array those functions take as a whole"
-    how: "Record which item INDEX gave, and the order SORT, FILTER, UNIQUE, TAKE and DROP gave, or carry each item's text with the array"
+    how: "Record which item INDEX or XLOOKUP gave (LET(x, IF({1,0}, \"2024-01-15\", DATE(2024,1,1)), N(XLOOKUP(1, {1,2}, x))) is 45306 for 0 too), and the order SORT, FILTER, UNIQUE, TAKE and DROP gave, or carry each item's text with the array"
     acceptance: "Tests written first and seen to fail: the two cases above"
     model: "Opus 5.6, medium: each function that moves items"
   - id: E-LET-AND-LAMBDA-TYPED-UNEVALUATED
@@ -651,6 +644,14 @@ backlog:
     acceptance: "Tests written first and seen to fail: the two cases above 1 (Excel's SUM, LET, LAMBDA and IF pages), and with IF(FALSE, ...) 0 where s.flag is TRUE (a reference's logical is left out)"
     model: "Sonnet 5.5, medium: the same reading as two finished items"
 done:
+  - id: E-SIMULATE-ABOUT-DROPS-ZEROS
+    title: "High priority: forge simulate prints a value of 730 as 'about 73', and 700 as 'about 7'"
+    kind: "A wrong answer given in silence"
+    why: "Found 2026-12-30 by the audit lane (AU-SINCE-LAST-RELEASE, validation/sweep/rc53.py on the released 10.0.0-rc.53). In a decision's report (ADR-083) every figure from 100 to 999 that rounds to a multiple of 10 loses its zeros: 100 prints as 'about 1', 150 as 15, 200 as 2, 730 as 73, 990 as 99. examples/questions/food_truck_decision.yaml -n 500 --seed 3 prints 'Knowing every uncertain input before choosing (EVPI) is worth about 73; a study that costs more is not worth buying', where its own draws (--draws, summed in Python: the mean of the larger of the two profits less the larger mean) and its JSON give 729.97, and one input alone is printed as worth 659. The figure tells a reader what to pay for a study, and it is 10 or 100 times too small. It is the EVPI, each input's value, the 'under' bound and the best option's lead. New in rc.52 (rc.51 prints 730), and on main at f97b7389. The JSON, the MCP tool, REST and Studio (toLocaleString) are right. The cause: about() in src/cli/commands/simulate/decision_print.rs writes a figure from 100 to 999 with no decimals ('730') and then trims its trailing zeros. Its test has no figure between 100 and 999 (1500.4, 2956.38, 51.234, 0.30631)"
+    how: "Trim zeros only after a decimal point. A fix for a wrong answer: a release at once (docs/SESSIONS.md)"
+    acceptance: "Tests written first and seen to fail: about(100.0) 'about 100', about(150.0) 150, about(729.97) 730, about(700.0) 700, about(-990.0) -990, by hand; and a model known by hand end to end, going earns 2v or -2.002v at even odds against 0 for stopping, so its EVPI is v: 730 prints 'about 730'. validation/sweep/rc53.py's twelve values of information agree, and its rule for this item goes"
+    model: "Sonnet 5.5, low: one line, with its tests"
+    built: "2026-12-31, branch claude/affectionate-darwin-ul517d (PR 963): zeros are trimmed only after a decimal point. Tests: a_whole_number_keeps_its_zeros, and an_evpi_of_730_is_printed_as_730, a decision whose lead and EVPI are 730 by hand; both seen to fail with 73"
   - id: E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY
     title: "CHOOSE, SWITCH and IFS work item by item over an array, as IF does"
     kind: "A refusal of a valid input"
@@ -658,7 +659,7 @@ done:
     how: "Pair the index, the expression or the conditions with the results item by item, as IF does, and add the three to ADR-094. A CHOOSE of two whole columns ({1,2} over columns) makes a table of two columns, which Forge does not have (ADR-064): refused, saying so"
     acceptance: "Tests written first and seen to fail: the three sums 11; CHOOSE({1,2}, r.a, r.b) refused with a message that names the two-dimensional result"
     model: "Sonnet 5.5, medium: IF's pairing reused"
-    built: "2026-12-31, branch claude/affectionate-darwin-ul517d (PR 963). IF, CHOOSE, IFS and SWITCH choose for each item in one file (evaluator/each_choice.rs), their arrays paired by row and column as each_item.rs pairs them. Two things differ from this item as filed. CHOOSE({1,2}, r.a, r.b) is answered, a table of two columns, not refused: a value has rows and columns since ADR-064's addendum. And IF paired a row with a column by length: SUM(IF({TRUE,FALSE}, 1, {10;11})) was 12 in silence for Excel's 23 (1, 10 / 1, 11), found by the blind cases of E-TYPED-TEXT-ITEMS-THROUGH-A-NAME. Tests: choose_ifs_and_switch_work_item_by_item, if_pairs_a_row_with_a_column, both seen to fail; 45 blind cases by a fresh agent on Sonnet (28 failed before), 42 of them given by LibreOffice 24.2 too; four LibreOffice cases in functions_of_an_array.yaml"
+    built: "2026-12-31, branch claude/affectionate-darwin-ul517d (PR 963). IF, CHOOSE, IFS and SWITCH choose for each item in one file (evaluator/each_choice.rs), their arrays paired by row and column as each_item.rs pairs them. Two things differ from this item as filed. CHOOSE({1,2}, r.a, r.b) is answered, a table of two columns, not refused: a value has rows and columns since ADR-064's addendum. And IF paired a row with a column by length: SUM(IF({TRUE,FALSE}, 1, {10;11})) was 12 in silence for Excel's 23 (1, 10 / 1, 11), found by the blind cases of E-TYPED-TEXT-ITEMS-THROUGH-A-NAME. Tests: choose_ifs_and_switch_work_item_by_item, if_pairs_a_row_with_a_column, both seen to fail; 45 blind cases by a fresh agent on Sonnet (28 failed before), 42 of them given by LibreOffice 24.2 too; four LibreOffice cases in functions_of_an_array.yaml. A code review then found, and this fixes, an argument refused as a whole column (PMT(t.r, 10, 1000)) paired by its diagonal, and VLOOKUP, HLOOKUP, MATCH, XMATCH and XLOOKUP reading CHOOSE({1,2}, a, b) as one list (tests a_column_worked_row_by_row_pairs_as_a_column, a_table_of_two_columns_is_looked_up_as_a_table)"
   - id: E-TYPED-TEXT-ITEMS-THROUGH-A-NAME
     title: "N reads date text item by item through a LET name too"
     kind: "A wrong answer given in silence"

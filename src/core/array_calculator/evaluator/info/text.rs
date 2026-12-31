@@ -56,8 +56,12 @@ pub(in crate::core::array_calculator::evaluator) fn typed_texts(
     match value {
         Value::Array(grid) if typed::worked_by_item() => {
             let columns = grid.columns();
-            let text = |at| text_at(arg, ctx, Some((at / columns, at % columns)));
-            Texts::new(columns, (0..grid.len()).map(text).collect())
+            // Only a text item's answer is ever read
+            let text = |(at, item): (usize, &Value)| {
+                !matches!(item, Value::Text(_))
+                    || text_at(arg, ctx, Some((at / columns, at % columns)))
+            };
+            Texts::new(columns, grid.iter().enumerate().map(text).collect())
         },
         _ => Texts::whole(text_at(arg, ctx, None)),
     }
@@ -112,9 +116,11 @@ fn text_in(arg: &Expr, text_name: TextName, evaluated: bool, item: Option<Item>)
                 "IF" | "CHOOSE" | "IFS" | "SWITCH" | "IFERROR" | "IFNA" => {
                     let by_item = item.filter(|_| evaluated);
                     if let Some(given) = by_item.and_then(|item| typed::item_given(args, item)) {
-                        return args
-                            .get(given)
-                            .is_some_and(|arg| text_in(arg, text_name, true, item));
+                        // A column worked row by row recorded each row's
+                        return args.get(given).is_some_and(|arg| {
+                            typed::call_gave_text(arg, item)
+                                .unwrap_or_else(|| text_in(arg, text_name, true, item))
+                        });
                     }
                     typed::results(&name, args)
                         .iter()
@@ -403,7 +409,7 @@ mod tests {
         assert_eq!(texts("{\"a\";\"b\"}"), Texts::whole(true));
         assert_eq!(texts("SEQUENCE(3)"), Texts::whole(false));
         assert_eq!(
-            texts("IF({TRUE,FALSE,TRUE}, \"a\", 1)"),
+            texts("IF({TRUE,FALSE,TRUE}, \"a\", DATE(2024,1,1))"),
             Texts::new(3, vec![true, false, true])
         );
     }
