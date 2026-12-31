@@ -100,7 +100,7 @@ mod tests {
 
     /// What `scripts/metrics.py` prints for a repository.
     fn report_of(dir: &Path) -> String {
-        let out = Command::new("python3")
+        let out = crate::outside_this_repository(&mut Command::new("python3"))
             .arg("-I")
             .arg(root().join("scripts/metrics.py"))
             .arg(dir)
