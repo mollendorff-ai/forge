@@ -201,7 +201,7 @@ EXAMPLE:
 
     #[command(
         long_about = "Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0
-with empty cells, 5.4.0 with dates or formats).
+with empty cells, 5.4.0 with dates or formats, 5.7.0 with a column of more than one kind).
 
 Reads the layout forge export writes, and plain workbooks too:
   A sheet whose header is Name, Value -> a scalar group (Scalars -> ungrouped)
@@ -1100,6 +1100,30 @@ mod tests {
             out.push(word);
         }
         out
+    }
+
+    /// `forge import --help` names each format the import writes, 5.7.0 (a
+    /// column of more than one kind, ADR-095) included.
+    #[test]
+    fn import_help_names_every_format_it_writes() {
+        let cli = Cli::command();
+        let import = cli
+            .find_subcommand("import")
+            .expect("forge has an import command");
+        let help = import
+            .get_long_about()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let first = help
+            .split("\n\n")
+            .next()
+            .unwrap_or_default()
+            .replace('\n', " ");
+        assert_eq!(
+            first,
+            "Import an Excel .xlsx workbook as a Forge model (format 5.1.0, or 5.3.0 \
+with empty cells, 5.4.0 with dates or formats, 5.7.0 with a column of more than one kind)."
+        );
     }
 
     /// Every `forge ...` example in a command's help parses as written.
