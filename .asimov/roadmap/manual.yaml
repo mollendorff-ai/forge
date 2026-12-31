@@ -139,6 +139,13 @@ backlog:
     how: "A sentence in the guide; make the pictures again with studio/screenshots.mjs if they differ"
     acceptance: "The guide names Undo; the guide's pictures are the page's"
     model: "Haiku 5.5, low: a sentence and a script"
+  - id: M-ONE-FILE-UNDER-TWO-NAMES
+    title: "docs/FEATURES.md does not say that a file included under two names is one file"
+    kind: "A message"
+    why: "Filed 2026-12-31 by the engine lane (E-SCENARIO-MISSES-A-SHARED-INCLUDE). A value set on an included file, by a scenario, a decision's option, a tornado, a sensitivity or a draw, holds wherever that file is read, by its path: a file that the model and another include both read, and a file included twice, as north and as south. A person who includes one region.yaml twice to give each region its own price finds both changed, and a scenario that gives them two prices is refused"
+    how: "One bullet in Values from Other Files (_includes): one file is one set of values under every name; two regions with values of their own are two files"
+    acceptance: "The section says so; markdownlint passes"
+    model: "Sonnet 5.5, low: one bullet"
 
 done:
   - id: M-IMPORT-HELP-FORMAT-5-7-0

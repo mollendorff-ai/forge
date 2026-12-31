@@ -31,11 +31,13 @@ use crate::error::{ForgeError, ForgeResult};
 use crate::types::{Column, ColumnValue};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-/// The names a formula reads in its own row, and the names it reads only in
-/// an earlier row (inside the first argument of `PREV`).
-fn names_by_row(ast: &Expr) -> (HashSet<String>, HashSet<String>) {
+/// The names a formula of `table` reads in its own row, and the names it
+/// reads only in an earlier row (inside the first argument of `PREV`). A
+/// column of `table` is given by its short name, however it is written.
+fn names_by_row(ast: &Expr, table: &str) -> (HashSet<String>, HashSet<String>) {
     fn walk(
         expr: &Expr,
+        own: &str,
         (lagged, hidden): (bool, &mut Vec<String>),
         same: &mut HashSet<String>,
         earlier: &mut HashSet<String>,
@@ -48,6 +50,11 @@ fn names_by_row(ast: &Expr) -> (HashSet<String>, HashSet<String>) {
                     Reference::Scalar(name) => name.clone(),
                     Reference::TableColumn { table, column } => format!("{table}.{column}"),
                 };
+                // `sales` and `m.sales` are one column in a formula of `m`
+                let name = match name.split_once('.') {
+                    Some((table, column)) if table == own => column.to_string(),
+                    _ => name,
+                };
                 if lagged {
                     earlier.insert(name);
                 } else {
@@ -59,40 +66,52 @@ fn names_by_row(ast: &Expr) -> (HashSet<String>, HashSet<String>) {
                     for (arg, bound) in read {
                         let depth = hidden.len();
                         hidden.extend(bound.into_iter().map(str::to_string));
-                        walk(arg, (lagged, hidden), same, earlier);
+                        walk(arg, own, (lagged, hidden), same, earlier);
                         hidden.truncate(depth);
                     }
                     return;
                 }
                 let is_prev = name.eq_ignore_ascii_case("PREV");
                 for (i, arg) in args.iter().enumerate() {
-                    walk(arg, (lagged || (is_prev && i == 0), hidden), same, earlier);
+                    walk(
+                        arg,
+                        own,
+                        (lagged || (is_prev && i == 0), hidden),
+                        same,
+                        earlier,
+                    );
                 }
             },
             Expr::CallResult { callable, args } => {
-                walk(callable, (lagged, hidden), same, earlier);
+                walk(callable, own, (lagged, hidden), same, earlier);
                 for arg in args {
-                    walk(arg, (lagged, hidden), same, earlier);
+                    walk(arg, own, (lagged, hidden), same, earlier);
                 }
             },
             Expr::ArrayIndex { array, index } => {
-                walk(array, (lagged, hidden), same, earlier);
-                walk(index, (lagged, hidden), same, earlier);
+                walk(array, own, (lagged, hidden), same, earlier);
+                walk(index, own, (lagged, hidden), same, earlier);
             },
             Expr::BinaryOp { left, right, .. } => {
-                walk(left, (lagged, hidden), same, earlier);
-                walk(right, (lagged, hidden), same, earlier);
+                walk(left, own, (lagged, hidden), same, earlier);
+                walk(right, own, (lagged, hidden), same, earlier);
             },
             Expr::Range { start, end } => {
-                walk(start, (lagged, hidden), same, earlier);
-                walk(end, (lagged, hidden), same, earlier);
+                walk(start, own, (lagged, hidden), same, earlier);
+                walk(end, own, (lagged, hidden), same, earlier);
             },
-            Expr::UnaryOp { operand, .. } => walk(operand, (lagged, hidden), same, earlier),
+            Expr::UnaryOp { operand, .. } => walk(operand, own, (lagged, hidden), same, earlier),
             Expr::Number(_) | Expr::Text(_) | Expr::Boolean(_) | Expr::Array { .. } => {},
         }
     }
     let (mut same, mut earlier) = (HashSet::new(), HashSet::new());
-    walk(ast, (false, &mut Vec::new()), &mut same, &mut earlier);
+    walk(
+        ast,
+        table,
+        (false, &mut Vec::new()),
+        &mut same,
+        &mut earlier,
+    );
     earlier.retain(|name| !same.contains(name));
     (same, earlier)
 }
@@ -219,18 +238,13 @@ impl ArrayCalculator {
             // A formula that does not parse fails when it is calculated
             return Vec::new();
         };
-        let (_, earlier) = names_by_row(&ast);
+        let (_, earlier) = names_by_row(&ast, table);
         let mut cells: Vec<Cell> = earlier
             .iter()
-            .filter_map(|name| {
-                let bare = name
-                    .strip_prefix(table)
-                    .and_then(|rest| rest.strip_prefix('.'))
-                    .unwrap_or(name);
-                own.row_formulas.contains_key(bare).then(|| Cell::Column {
-                    table: table.to_string(),
-                    column: bare.to_string(),
-                })
+            .filter(|name| own.row_formulas.contains_key(*name))
+            .map(|name| Cell::Column {
+                table: table.to_string(),
+                column: name.clone(),
             })
             .collect();
         cells.sort();
@@ -684,6 +698,51 @@ mod tests {
         assert!(err.contains("t.a row 2:"), "{err}");
     }
 
+    /// `stock` reads the `sales` of its own row and, through `PREV`, of the
+    /// row above, each written `sales` or `t.sales`: one column by either name
+    /// (roadmap E-PREV-COLUMN-BY-BOTH-ITS-NAMES). By hand, `sales` being the
+    /// `stock` of the row above (10 at first) plus n: 11, 22; 24, 37; 40, 56;
+    /// 60, 80. With `stock` the rise in sales: 11, 11; 13, 2; 5, -8; -4, -9.
+    #[test]
+    fn a_column_read_by_both_its_names_is_one_column() {
+        let near_far = [
+            ("sales", "sales"),
+            ("t.sales", "t.sales"),
+            ("t.sales", "sales"),
+            ("sales", "t.sales"),
+        ];
+        for (near, far) in near_far {
+            for (stock, sales_by_hand, stock_by_hand) in [
+                (
+                    format!("={near} * 2 - PREV({far}, 0)"),
+                    [11.0, 24.0, 40.0, 60.0],
+                    [22.0, 37.0, 56.0, 80.0],
+                ),
+                (
+                    format!("=IFERROR({near}, 0) - PREV({far}, 0)"),
+                    [11.0, 13.0, 5.0, -4.0],
+                    [11.0, 2.0, -8.0, -9.0],
+                ),
+            ] {
+                let m = calculate(model(
+                    &[("n", vec![1.0, 2.0, 3.0, 4.0])],
+                    &[("sales", "=PREV(stock, 10) + n"), ("stock", &stock)],
+                ))
+                .unwrap_or_else(|e| panic!("{stock}: {e}"));
+                assert_eq!(numbers(&m, "sales"), sales_by_hand, "{stock}");
+                assert_eq!(numbers(&m, "stock"), stock_by_hand, "{stock}");
+            }
+            // Read in the same row both ways round, it is a cycle still
+            let stock = format!("={near} - PREV({far}, 0)");
+            let err = calculate(model(
+                &[("n", vec![1.0, 2.0])],
+                &[("sales", "=stock + n"), ("stock", &stock)],
+            ))
+            .unwrap_err();
+            assert!(err.contains("Circular"), "{stock}: {err}");
+        }
+    }
+
     mod error_paths {
         //! What a group of columns that read each other through `PREV` says when
         //! one of them fails, and how its rows are kept.
@@ -773,7 +832,7 @@ mod tests {
         fn a_formula_names_the_columns_it_reads_in_its_row_and_in_an_earlier_one() {
             let names = |formula: &str| {
                 let ast = parser::parse(tokenizer::tokenize(formula).unwrap()).unwrap();
-                let (same, earlier) = names_by_row(&ast);
+                let (same, earlier) = names_by_row(&ast, "t");
                 let sorted = |names: std::collections::HashSet<String>| {
                     let mut names: Vec<String> = names.into_iter().collect();
                     names.sort();
@@ -793,6 +852,14 @@ mod tests {
                 )
             );
             assert_eq!(names("{1, 2}[1]"), (vec![], vec![]));
+            // A column of the table is one name, and one of another table keeps its own
+            assert_eq!(
+                names("t.y + PREV(y, 0) + PREV(t.z, 0) + PREV(u.y, 0)"),
+                (
+                    vec!["y".to_string()],
+                    vec!["u.y".to_string(), "z".to_string()]
+                )
+            );
             // A name that LET binds is no column of the row: y is read only
             // through PREV
             assert_eq!(

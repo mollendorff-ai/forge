@@ -39,13 +39,18 @@ impl ParsedModel {
     /// include the model does not have, or names a scalar that is uncertain,
     /// calculated or a date.
     pub fn set_choice(&mut self, name: &str, value: f64) -> Result<(), String> {
+        self.set_at_each_copy(name, |model, copy| model.set_choice_here(copy, value))
+    }
+
+    /// [`Self::set_choice`] at the place `name` names alone.
+    fn set_choice_here(&mut self, name: &str, value: f64) -> Result<(), String> {
         // The words of a scenario's override, without the scenario
         let unscenario = |e: String| {
             e.replacen("Ambiguous scenario override", "Ambiguous name", 1)
                 .replacen("Scenario override ", "", 1)
         };
         if let Some(done) =
-            self.override_in_include(name, |model, inner| model.set_choice(inner, value))
+            self.override_in_include(name, |model, inner| model.set_choice_here(inner, value))
         {
             return done.map_err(unscenario);
         }
@@ -76,7 +81,8 @@ impl ParsedModel {
     ///
     /// Returns an error if the model has no decision or no option of that
     /// name, or an input the option sets cannot be set (see
-    /// [`Self::set_choice`]), naming the option.
+    /// [`Self::set_choice`]) or is given two values under two names, naming
+    /// the option.
     pub fn with_option(&self, name: &str) -> Result<Self, String> {
         let option = self
             .decision
@@ -84,11 +90,14 @@ impl ParsedModel {
             .and_then(|d| d.options.get(name))
             .ok_or_else(|| format!("The decision has no option '{name}'"))?;
         let mut chosen = self.clone();
-        for (input, value) in &option.scalars {
-            chosen
-                .set_choice(input, *value)
-                .map_err(|e| format!("Option '{name}' of the decision: {e}"))?;
-        }
+        self.refuse_two_values(option.scalars.iter().map(|(n, v)| (n.as_str(), *v, false)))
+            .and_then(|()| {
+                option
+                    .scalars
+                    .iter()
+                    .try_for_each(|(input, value)| chosen.set_choice(input, *value))
+            })
+            .map_err(|e| format!("Option '{name}' of the decision: {e}"))?;
         Ok(chosen)
     }
 }

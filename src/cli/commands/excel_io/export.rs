@@ -35,7 +35,7 @@ fn load_for_export(input: &Path) -> ForgeResult<(crate::types::ParsedModel, Opti
     let mut at_plan = model.clone();
     for (name, value, formula) in &plan {
         if crate::types::parse_row_input_name(name).is_none() {
-            let _ = model.override_scalar(name, Some(*value), formula.clone());
+            let _ = model.override_scalar(name, Some(*value), formula.as_deref());
         }
         let _ = at_plan.set_input(name, *value);
     }
@@ -43,7 +43,7 @@ fn load_for_export(input: &Path) -> ForgeResult<(crate::types::ParsedModel, Opti
         match crate::core::ArrayCalculator::new(at_plan).calculate_all() {
             Ok(mut calculated) => {
                 for (name, value, formula) in &plan {
-                    let _ = calculated.override_scalar(name, Some(*value), formula.clone());
+                    let _ = calculated.override_scalar(name, Some(*value), formula.as_deref());
                 }
                 // An uncertain column keeps its formula beside its plan values,
                 // so the workbook writes the values with the formula in a note,

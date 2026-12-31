@@ -150,22 +150,21 @@ impl ScenarioEngine {
         scenario: &ScenarioDefinition,
     ) -> Result<ParsedModel, String> {
         let mut model = self.base_model.clone();
-
-        // Apply scenario overrides (resolving grouped names like "rate" → "assumptions.rate",
-        // and `@namespace.name` to a scalar of an included file)
-        for (var_name, override_val) in &scenario.scalars {
-            let applied = match override_val {
-                ScalarOverride::Value(v) => model.override_scalar(var_name, Some(*v), None),
-                ScalarOverride::Date(text) => match crate::parser::scalar_date(text, var_name) {
-                    Ok(Some(serial)) => model.override_date(var_name, serial),
-                    Ok(None) => Err(format!(
-                        "'{var_name}': \"{text}\" is not a number or a date"
-                    )),
+        let refused = |e: String| format!("Scenario '{name}': {e}");
+        let values = scenario
+            .scalars
+            .iter()
+            .map(|(input, given)| match given {
+                ScalarOverride::Value(v) => Ok((input.as_str(), *v, false)),
+                ScalarOverride::Date(text) => match crate::parser::scalar_date(text, input) {
+                    Ok(Some(serial)) => Ok((input.as_str(), serial, true)),
+                    Ok(None) => Err(format!("'{input}': \"{text}\" is not a number or a date")),
                     Err(e) => Err(e.to_string()),
                 },
-            };
-            applied.map_err(|e| format!("Scenario '{name}': {e}"))?;
-        }
+            })
+            .collect::<Result<Vec<_>, String>>()
+            .map_err(refused)?;
+        model.set_scenario_values(&values).map_err(refused)?;
         Ok(model)
     }
 

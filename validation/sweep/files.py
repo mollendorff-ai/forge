@@ -21,7 +21,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 FORGE = os.environ.get('FORGE', 'forge')
 MODELS = 1000
-HELD = 'E-SCENARIO-MISSES-A-SHARED-INCLUDE'
 
 
 def draw(seed):
@@ -63,18 +62,7 @@ def draw(seed):
         return env
 
     changed = r.choice([(i, v) for i in [0] + includes[0] for v in ('v0', 'v1')])
-    reads = {j: sum(j in includes[i] for i in range(count) if i in reached(includes)) for j in range(count)}
-    return texts, values, changed, reads[changed[0]] > 1
-
-
-def reached(includes):
-    seen, todo = {0}, [0]
-    while todo:
-        for j in includes[todo.pop()]:
-            if j not in seen:
-                seen.add(j)
-                todo.append(j)
-    return seen
+    return texts, values, changed
 
 
 def forge(folder, *args):
@@ -95,7 +83,7 @@ def differs(out, right):
 
 
 def one(seed):
-    texts, values, changed, shared = draw(seed)
+    texts, values, changed = draw(seed)
     name = f's.{changed[1]}' if changed[0] == 0 else f'@f{changed[0]}.s.{changed[1]}'
     out = max(n for i, n in values() if i == 0 and n.startswith('w'))
     texts[0] += (f'scenarios:\n  new: {{probability: 1.0, scalars: {{"{name}": 3}}}}\n'
@@ -122,23 +110,20 @@ def one(seed):
             found['sensitivity'] = f'{rows}, not {want} {said[-200:]}'
         said = forge(d, 'edit', 'model.yaml', '--set', f'{name}=3')
         found['edit'] = said if said.startswith('FAILED') else differs(forge(d, 'calculate', 'model.yaml', '--dry-run'), at[3])
-    return seed, shared, name, found, texts
+    return seed, name, found, texts
 
 
 if __name__ == '__main__':
     count, new = Counter(), 0
     with ThreadPoolExecutor(4) as ex:
-        for seed, shared, name, found, texts in ex.map(one, range(MODELS)):
+        for seed, name, found, texts in ex.map(one, range(MODELS)):
             for route, wrong in found.items():
                 count['checks'] += 1
                 if not wrong:
-                    continue
-                if route == 'scenario' and shared:
-                    count['held'] += 1
                     continue
                 new += 1
                 print(f'NEW model {seed}, {route} of {name}: {wrong}')
                 if new < 3:
                     print('\n'.join(f'# f{i}\n{t}' for i, t in sorted(texts.items())))
-    print(f'{MODELS} models, {count["checks"]} checks, {count["held"]} held ({HELD}), {new} new')
+    print(f'{MODELS} models, {count["checks"]} checks, {new} new')
     sys.exit(1 if new and '--fail' in sys.argv else 0)
