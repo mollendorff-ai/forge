@@ -1,6 +1,6 @@
 //! Function definitions - THE SINGLE SOURCE OF TRUTH
 //!
-//! This file and `definitions/analysis.rs` hold all 207 function
+//! This file and `definitions/analysis.rs` hold all 209 function
 //! definitions, split by category to keep each file under 1500 lines.
 
 mod analysis;

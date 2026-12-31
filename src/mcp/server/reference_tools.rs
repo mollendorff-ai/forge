@@ -28,7 +28,7 @@ impl ForgeMcpServer {
 
     #[tool(
         name = "forge_functions",
-        description = "List the 207 Excel-compatible functions, by category, with syntax."
+        description = "List the 209 Excel-compatible functions, by category, with syntax."
     )]
     pub(super) fn functions(Parameters(_req): Parameters<FunctionsRequest>) -> String {
         to_json(&functions_core())
