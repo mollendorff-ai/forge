@@ -225,6 +225,54 @@ for (const [typed, name] of [["Current salary", "current_salary"], ["Coût unita
 }
 await page.close();
 
+// The offer is made against the files the delete left, not those the page holds
+// once Forge has finished reading them: another model opened meanwhile is not
+// offered the undo, which would write the old model's files over it. The
+// reading is held in the worker's first `model` call after the delete.
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on("pageerror", (e) => fail(`bagel: ${e.message}`));
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message) {
+      if (window.holdModel && message.tool === "model") {
+        window.holdModel = false;
+        window.release = () => post.call(this, message);
+        return;
+      }
+      post.call(this, message);
+    };
+  });
+  await page.goto(`${base}/?example=bagel`);
+  await settled(page);
+  await page.evaluate(() => { window.holdModel = true; });
+  await page.click('[data-del="year.first_year_return"]');
+  await page.click('[data-delyes="year.first_year_return"]');
+  await page.waitForFunction(() => window.release, null, { timeout: 120000 });
+  await page.click('.tab[data-tab="files"]');
+  await page.click('[data-set="mortgage"]');
+  await page.waitForFunction(() => document.body.dataset.state === "ready", null, { timeout: 120000 });
+  await page.evaluate(() => window.release());
+  await page.waitForTimeout(1000);
+  if (await page.isVisible("#undo")) fail("another model is offered the undo of the bagel's delete");
+  await page.close();
+}
+// Text typed in the editor and not yet applied takes the offer away too: Undo
+// would write the files over it
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on("pageerror", (e) => fail(`bagel: ${e.message}`));
+  await page.goto(`${base}/?example=bagel`);
+  await settled(page);
+  await del(page, "year.first_year_return");
+  if (!(await page.isVisible("#undo"))) fail("no undo is offered after the delete");
+  await page.click('.tab[data-tab="yaml"]');
+  await page.locator("#yaml-editor").press("End");
+  await page.locator("#yaml-editor").pressSequentially("# mine");
+  if (await page.isVisible("#undo")) fail("the undo is still offered over text not yet applied");
+  await page.close();
+}
+
 await browser.close();
 if (!remote) server.close();
 if (failures.length) {

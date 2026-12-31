@@ -60,8 +60,9 @@ export const writeFormula = (path, formula) => editModel([{ op: "set_formula", p
 
 // A change Forge writes itself (ADR-075): `edit` answers the new text of each
 // file it changed, kept only when Forge reads the model back as asked;
-// otherwise why not, and the files are as they were
-export async function editModel(changes) {
+// otherwise why not, and the files are as they were. `applied` is called once
+// the files hold the change, before Forge reads them again
+export async function editModel(changes, applied) {
   let answer;
   try {
     answer = await call("edit", { files: S.files, main: S.main, changes });
@@ -71,6 +72,7 @@ export async function editModel(changes) {
   S.files = { ...S.files, ...answer.files };
   for (const file of Object.keys(answer.files)) page.refreshEditor(file);
   page.save();
+  applied?.();
   await page.load();
   return null;
 }
@@ -163,14 +165,14 @@ export function askDelete(button) {
 }
 export async function deleteElement(path) {
   const before = { ...S.files };
-  const why = await editModel([{ op: "delete", path }]);
+  const why = await editModel([{ op: "delete", path }], () => {
+    S.undo = { path, before, after: JSON.stringify(S.files) };
+    showUndo();
+  });
   if (why) {
     page.openSheet("Not deleted", refusalHtml(why, path, isCard));
     page.redraw();
-    return;
   }
-  S.undo = { path, before, after: JSON.stringify(S.files) };
-  showUndo();
 }
 // The last delete can be undone while the files are as it left them: any later
 // change takes the offer away, so an undo never throws one away

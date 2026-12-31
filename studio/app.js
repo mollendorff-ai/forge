@@ -607,7 +607,9 @@ vy.addEventListener("input", (e) => {
   if (e.target.id !== "yaml-editor") return;
   paintYaml();
   showKeySuggestions(e.target);
-  if (!yamlDirty() || !S.wide) return;
+  const dirty = yamlDirty();
+  if (dirty) dismissUndo(); // an undo would write the files over the typed text
+  if (!dirty || !S.wide) return;
   clearTimeout(editing);
   editing = setTimeout(applyEditor, 450);
 });
