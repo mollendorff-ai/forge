@@ -31,7 +31,7 @@ pub fn eval_match(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
     };
 
     let Value::Array(arr) = lookup_array else {
-        return Err(EvalError::new("MATCH requires an array"));
+        return Err(EvalError::refusal("MATCH requires an array"));
     };
     if arr.is_table() {
         return Err(EvalError::new(format!(
@@ -187,7 +187,7 @@ pub fn eval_xmatch(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
 
     let lookup_value = evaluate(&args[0], ctx)?;
     let Value::Array(arr) = evaluate(&args[1], ctx)? else {
-        return Err(EvalError::new("XMATCH requires an array"));
+        return Err(EvalError::refusal("XMATCH requires an array"));
     };
     if arr.is_table() {
         return Err(EvalError::new(format!(

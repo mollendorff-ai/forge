@@ -33,11 +33,11 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
     };
 
     let Value::Array(lookup_values) = lookup_arr else {
-        return Err(EvalError::new("XLOOKUP lookup_array must be an array"));
+        return Err(EvalError::refusal("XLOOKUP lookup_array must be an array"));
     };
 
     let Value::Array(return_values) = return_arr else {
-        return Err(EvalError::new("XLOOKUP return_array must be an array"));
+        return Err(EvalError::refusal("XLOOKUP return_array must be an array"));
     };
 
     if lookup_values.is_table() {
@@ -57,7 +57,14 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         lookup_values.columns() == 1 && lookup_values.len() > 1,
         return_values.columns() == 1 && return_values.len() > 1,
     );
-    if return_values.is_table() || (lookup_row && return_column) || (lookup_column && return_row) {
+    // Excel gives a row or a column of a table of several, and Forge one value
+    if return_values.is_table() {
+        return Err(EvalError::refusal(format!(
+            "XLOOKUP: return_array: {}",
+            not_one_line(&return_values)
+        )));
+    }
+    if (lookup_row && return_column) || (lookup_column && return_row) {
         return Err(EvalError::new(
             "#VALUE!: XLOOKUP: a row and a column do not pair up, return_array must be laid out as lookup_array",
         ));
@@ -187,7 +194,7 @@ fn first_line_lookup(
     };
 
     let Value::Array(lookup_arr) = table_array else {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "{}: table_array must be an array",
             o.function
         )));

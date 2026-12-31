@@ -1,6 +1,7 @@
 //! Convert functions: TEXT, VALUE
 
 use super::super::{evaluate, require_args, EvalContext, EvalError, Expr, Value};
+use super::possible_date::may_be_a_date;
 
 /// TEXT(value, format) - a value written with an Excel format code
 /// (`number_format` says which codes are read).
@@ -44,39 +45,7 @@ pub fn eval_value(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 /// a refusal of Forge's own where Excel may read a date or a time in it, in
 /// one of the ways Forge does not (`1/15/2024`, `15 Jan 2024`, `1:00PM`)
 pub fn no_number(text: &str, message: String) -> EvalError {
-    const MONTHS: [&str; 12] = [
-        "january",
-        "february",
-        "march",
-        "april",
-        "may",
-        "june",
-        "july",
-        "august",
-        "september",
-        "october",
-        "november",
-        "december",
-    ];
-    let text = text.trim().to_lowercase();
-    // A time is in it, or it is a date alone: parts that are each a day, a
-    // month or a year, two or three of them
-    let has_digit = text.contains(|c: char| c.is_ascii_digit());
-    let time = has_digit && text.contains(':');
-    let part = |part: &str| {
-        let month = part.len() >= 3 && MONTHS.iter().any(|m| *m == part || m[..3] == *part);
-        month
-            || part
-                .parse::<u16>()
-                .is_ok_and(|n| (1..=31).contains(&n) || (1900..=9999).contains(&n))
-    };
-    let parts: Vec<&str> = text
-        .split(['/', '-', ' ', ','])
-        .filter(|part| !part.is_empty())
-        .collect();
-    let written = text.contains(['/', '-']) || text.contains(|c: char| c.is_ascii_alphabetic());
-    let date = has_digit && written && matches!(parts.len(), 2 | 3) && parts.into_iter().all(part);
-    if time || date {
+    if may_be_a_date(text) {
         EvalError::refusal(message)
     } else {
         EvalError::new(message)
@@ -94,6 +63,13 @@ pub fn read_number(text: &str) -> Option<f64> {
     }
     if let Some(read) = read_time(t).or_else(|| read_fraction(t)) {
         return Some(read);
+    }
+    // A date and the time of that day (`2024-01-15 10:30`)
+    if let Some((day, time)) = t.split_once(' ') {
+        if let Some(day) = super::super::date_serial(day) {
+            let time = read_time(time.trim_start()).filter(|time| *time < 1.0)?;
+            return Some(day + time);
+        }
     }
     let (negative, t) = t
         .strip_prefix('(')

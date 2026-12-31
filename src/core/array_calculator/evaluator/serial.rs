@@ -1,5 +1,6 @@
 //! Excel's day numbers for dates written `YYYY-MM-DD` (ADR-054, ADR-060).
 
+use super::text::convert::{no_number, read_number};
 use crate::core::precision;
 use num_traits::ToPrimitive;
 
@@ -9,8 +10,16 @@ use num_traits::ToPrimitive;
 /// 1900-03-01 on, and a day less before, as Excel's day 1 is 1900-01-01.
 #[must_use]
 pub fn date_serial(text: &str) -> Option<f64> {
-    let date = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok()?;
-    Some(precision::whole(excel_serial(date)))
+    iso_date(text).map(|date| precision::whole(excel_serial(date)))
+}
+
+/// The date written `YYYY-MM-DD` in `text`, its year in four digits or more:
+/// `10-11-12` is no day of the year 10
+fn iso_date(text: &str) -> Option<chrono::NaiveDate> {
+    let year = text.split('-').next()?;
+    (year.len() >= 4 && year.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").ok())
+        .flatten()
 }
 
 /// The day number of a date Excel holds, written `YYYY-MM-DD`.
@@ -100,32 +109,16 @@ pub(super) fn none_after_9999(
     Ok(date)
 }
 
-/// The error of a text that is no date in Forge: Excel's `#VALUE!` when it
-/// has no digit (`"abc"`) or is written as `YYYY-MM-DD` with no such day
-/// (`"2024-13-45"`), else a refusal, as Excel reads dates written in ways
-/// Forge does not (`"1/15/2024"`)
-pub(super) fn no_date(text: &str, message: String) -> super::EvalError {
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
-    let parts: Vec<&str> = text.split('-').collect();
-    let iso = parts.len() == 3 && parts[0].len() == 4 && parts.iter().all(|part| digits(part));
-    if iso || !text.bytes().any(|b| b.is_ascii_digit()) {
-        super::EvalError::new(message)
-    } else {
-        super::EvalError::refusal(message)
-    }
-}
-
 /// Parse a Value into a `NaiveDate` (supports YYYY-MM-DD strings and Excel serial numbers)
 pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::EvalError> {
     use super::{EvalError, Value};
-    use chrono::NaiveDate;
 
     match val {
-        Value::Text(s) => {
-            // Try YYYY-MM-DD format
-            NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                .map_err(|_| no_date(s, format!("Invalid date format: '{s}'")))
-                .and_then(none_after_9999)
+        // A date written YYYY-MM-DD, or the serial or the time VALUE reads
+        Value::Text(s) => match (iso_date(s), read_number(s)) {
+            (Some(date), _) => none_after_9999(date),
+            (None, Some(serial)) => parse_date_value(&Value::Number(serial)),
+            (None, None) => Err(no_number(s, format!("Invalid date format: '{s}'"))),
         },
         Value::Number(n) => {
             // Excel's serial, its fraction cut: the day DATE gives it (day 1
@@ -142,6 +135,7 @@ pub fn parse_date_value(val: &super::Value) -> Result<chrono::NaiveDate, super::
             })?;
             none_after_9999(date)
         },
+        Value::Array(items) if items.len() == 1 => parse_date_value(&items[0]),
         _ => Err(EvalError::refusal("Expected date string or serial number")),
     }
 }

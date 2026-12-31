@@ -653,7 +653,7 @@ mod tests {
             ("SUM(INDEX(d.n, {1,2}))", "single value"),
             ("SUM(NPV({0.1,0.2}, 110))", "NPV rate"),
             ("YEAR(\"1/15/2024\")", "Invalid date format"),
-            ("HOUR(\"3PM 5:00\")", "Could not parse time"),
+            ("HOUR(\"1:00PM\")", "Could not parse time"),
             ("LEFT()", "requires 1-2 arguments"),
             ("IF(1, 2, 3, 4)", "requires 2-3 arguments"),
             ("NOSUCH(1)", "Unknown function: NOSUCH"),
@@ -707,7 +707,6 @@ mod tests {
             ("NPV({0.1,0.2}, 100)", "NPV rate"),
             ("XLOOKUP({1,2}, d.n, d.t, 0, {0,1})", "single value"),
             ("YEAR(\"1/15/2024\")", "Invalid date format"),
-            ("EDATE(\"45306\", 1)", "Invalid date format"),
             ("LEFT()", "requires 1-2 arguments"),
             ("nope", "Unknown variable: nope"),
             ("COUNTIF(d.nope, {1,2})", "Unknown column: d.nope"),
@@ -734,6 +733,61 @@ mod tests {
             h::is_exactly_in(&format!("COUNT(1, {argument})"), &ctx, 1.0);
             h::is_exactly_in(&format!("COUNTA(1, {argument})"), &ctx, 2.0);
         }
+    }
+
+    /// What a code review found of a refusal that lost its mark, and of an
+    /// error that was given one. Excel answers each of the first list: 1, 8,
+    /// 7 and 1 for a value looked up in a cell that holds it (`LibreOffice`
+    /// 26.2), 22 for the row 2 and 20, 2,000,000 values, TRUE for OFFSET's
+    /// reference and 45293 for the date typed into the list, or takes no such
+    /// formula; the last list is text in an array of one, #VALUE!
+    #[test]
+    fn a_refusal_keeps_its_mark_and_an_error_gets_none() {
+        let ctx = h::table(&[
+            ("a", h::numbers(&[1.0, 2.0, 3.0])),
+            ("n", h::texts(&["x", "y", "z"])),
+        ]);
+        for argument in [
+            "MATCH(7, 7 + 0, 0)",
+            "XMATCH(7, 7 + 0)",
+            "XLOOKUP(7, 7 + 0, 8)",
+            "XLOOKUP(7, {7,8}, 8)",
+            "VLOOKUP(7, 7 + 0, 1, FALSE)",
+            "SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.a * 10)))",
+            "SUM(SEQUENCE(2000, 1000))",
+            "SUM(\"1/2/2024\")",
+            "MAX(\"1/2/2024\", 1)",
+            "MODE(\"1/2/2024\", 1, 1)",
+            "NPV(0.1, \"1/2/2024\")",
+            "NORM.DIST(1, 0, 1, \"1/2/2024\")",
+            "SCENARIO(\"typo\", \"y\")",
+            "SUMPRODUCT()",
+            "ISREF(OFFSET(t.a, 0, 0, 2, 2))",
+            "ISREF(LEFT())",
+        ] {
+            for formula in ["IFERROR(_, -999)", "COUNT(1, _)", "ISERROR(_)"] {
+                let formula = formula.replace('_', argument);
+                let got = h::eval(&formula, &ctx);
+                assert!(got.as_ref().is_err_and(|e| e.refused), "{formula}: {got:?}");
+            }
+        }
+        let got = h::eval("COUNT(\"1/2/2024\")", &ctx);
+        assert!(got.as_ref().is_err_and(|e| e.refused), "{got:?}");
+        for argument in [
+            "ISEVEN(FILTER(t.n, t.a = 1))",
+            "EFFECT(FILTER(t.n, t.a = 1), 4)",
+            "EDATE(FILTER(t.n, t.a = 1), 1)",
+            "SUM(\"abc\")",
+            "NORM.DIST(1, 0, 1, \"abc\")",
+            // more rows, or columns, than a sheet has
+            "SUM(SEQUENCE(1048577))",
+            "SUM(SEQUENCE(100, 16385))",
+            "SUM(SEQUENCE(-1))",
+        ] {
+            h::is_exactly_in(&format!("IFERROR({argument}, -999)"), &ctx, -999.0);
+        }
+        h::is_exactly_in("COUNT(\"abc\", 1)", &ctx, 1.0);
+        h::is_exactly_in("SUM(SEQUENCE(1, 16384) * 0 + 1)", &ctx, 16_384.0);
     }
 
     /// The blind agent's table

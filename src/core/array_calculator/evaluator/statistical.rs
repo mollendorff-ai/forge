@@ -106,12 +106,8 @@ fn mode_values(args: &[Expr], ctx: &EvalContext) -> Result<Vec<f64>, EvalError> 
             },
             Value::Number(n) => values.push(*n),
             Value::Text(text) if date_serial(text).is_some() => values.extend(date_serial(text)),
-            Value::Text(text) if typed::is_typed(arg, ctx) => {
-                values.push(typed::typed_number(&value).ok_or_else(|| {
-                    EvalError::new(format!(
-                        "#VALUE!: \"{text}\" typed into the list is not a number"
-                    ))
-                })?);
+            Value::Text(_) if typed::is_typed(arg, ctx) => {
+                values.push(typed::listed_number(&value)?);
             },
             _ => {},
         }

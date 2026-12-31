@@ -128,16 +128,20 @@ assumptions:
     value: null
     formula: "=IF(HLOOKUP(\"b\", {\"a\",\"c\"}, 1) = \"a\", 1, 0)"
     expected: 1
+  # Each value looked up on its own, 1 + 3 (E-LOOKUP-OF-SEVERAL-VALUES). Over
+  # a table of two columns or rows made by CHOOSE, forge export writes the
+  # value, so those are held in the engine's own tests (xlookup.rs,
+  # each_item.rs) with LibreOffice's figure.
   test_vlookup_of_two_values:
-    # each value looked up on its own: 10 + 30 (E-LOOKUP-OF-SEVERAL-VALUES)
-    value: 40
-    formula: "=SUMPRODUCT(VLOOKUP({1,3}, CHOOSE({1,2}, {1;2;3}, {10;20;30}), 2, FALSE))"
-    expected: 40
+    value: 4
+    formula: "=SUMPRODUCT(VLOOKUP({1,3}, {1;2;3}, 1, FALSE))"
+    expected: 4
+    libreoffice: "Gnumeric 1.12 looks up the first of the values only (1), typed into it too, unless entered as an array formula"
   test_hlookup_of_two_values:
-    # the same across: 10 + 30
-    value: 40
-    formula: "=SUMPRODUCT(HLOOKUP({1,3}, CHOOSE({1;2}, {1,2,3}, {10,20,30}), 2, FALSE))"
-    expected: 40
+    value: 4
+    formula: "=SUMPRODUCT(HLOOKUP({1,3}, {1,2,3}, 1, FALSE))"
+    expected: 4
+    libreoffice: "Gnumeric 1.12 looks up the first of the values only (1), typed into it too, unless entered as an array formula"
   test_count_of_an_error:
     # an error is no number (Excel's COUNT page, E-ERROR-IN-AN-ARGUMENT)
     value: 1

@@ -773,12 +773,7 @@ fn collect(
                     // Text typed into the list is its number, SUM(1, "5"),
                     // and #VALUE! when it is none (the SUM, AVERAGE, MAX,
                     // MIN, PRODUCT, MEDIAN and STDEV pages): SUM("a", 1)
-                    let n = typed::typed_number(&val).ok_or_else(|| {
-                        EvalError::new(format!(
-                            "#VALUE!: \"{text}\" typed into the list is not a number"
-                        ))
-                    })?;
-                    values.push(n);
+                    values.push(typed::listed_number(&val)?);
                     plain = true;
                 }
             },

@@ -19,6 +19,27 @@ backlog:
     how: "EOMONTH reads date_parts, not parse_date_value; then the empty cell, with ADR-054's difference for the weekdays"
     acceptance: "Tests written first and seen to fail: 31 and 59, and an empty cell as 0 in each"
     model: "Opus 5.6, medium: a few functions, with an ADR to read first"
+  - id: E-EXPORT-LOOKUP-OVER-A-CHOOSE-TABLE
+    title: "forge export writes VLOOKUP and HLOOKUP over a table made by CHOOSE as a value"
+    kind: "Not a wrong answer: a formula written as its value, with the reason printed"
+    why: "Found 2026-12-31 by CI's Gnumeric job on #973. VLOOKUP(x, CHOOSE({1,2}, t.key, t.value), 2, FALSE), a common Excel idiom, is calculated by Forge since CHOOSE makes a table of two columns, and one_line_lookup (src/excel/workbook_refs.rs) still says every table is one line, so the workbook holds a figure that no longer follows its inputs. LibreOffice 26.2 gives 40 for SUMPRODUCT(VLOOKUP({1,3}, CHOOSE({1,2}, {1;2;3}, {10;20;30}), 2, FALSE)) typed into it, as Forge does, and 40 for the HLOOKUP of the same; Gnumeric 1.12 gives #REF!."
+    how: "Accept as a table a CHOOSE whose first argument is an array constant across for VLOOKUP and down for HLOOKUP, and whose choices are columns or constants of one length"
+    acceptance: "Both formulas exported and recalculated by LibreOffice, 40 each, and the idiom in a row formula; a table that is neither still written as a value"
+    model: "Sonnet 5.5, medium: one check in the export, with its cases"
+  - id: E-LOOKUP-IN-A-SINGLE-VALUE
+    title: "MATCH, XMATCH, XLOOKUP, VLOOKUP and HLOOKUP take a single cell as the range, and XLOOKUP returns several columns"
+    kind: "A refusal of an input that is valid"
+    why: "Found 2026-12-31 by a code review of #973. For a scalar y of 7, MATCH(7, y, 0) is refused (requires an array); LibreOffice 26.2 gives 1, XMATCH(7, y) 1, VLOOKUP(7, y, 1, FALSE) 7 and XLOOKUP(7, y, z) z's 8. SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.b))) with a 1, 2, 3 and b 10, 20, 30 is refused; LibreOffice gives 22. IFERROR and COUNT answered for each in silence until #973."
+    how: "A single value is a grid of one (into_grid, as SUMPRODUCT does); whether Excel takes a typed number there (MATCH(7, 7, 0)) is to be asked first. XLOOKUP gives the row or the column of the table it finds"
+    acceptance: "The five figures, tests written first and seen to fail, and blind cases"
+    model: "Opus 5.6, medium: shapes in and out of the lookups"
+  - id: E-ERRORS-MADE-OR-MARKED-ELSEWHERE
+    title: "Other places where an error is not Excel's: ISNA of quoted text, the DAYS360 method, IRR and LARGE of an error, IF over a growing SEQUENCE"
+    kind: "Wrong answers given in silence (the first two), and refusals"
+    why: "Found 2026-12-31 by the same review. ISNA(VALUE(\"#N/A\")) is TRUE and IFNA(VALUE(\"#N/A\"), -999) is -999, as is_na_error (evaluator/values.rs) searches the message, which quotes the text; VALUE of a text is #VALUE!, so FALSE and the error (LibreOffice 26.2 gives an error for the VALUE). DAYS360's method given a date text (datedif.rs) is an error IFERROR answers for where the first argument is refused. Suspected, not confirmed: IFERROR(LARGE(1/{1,0}, 1), -999) is refused, and SMALL, IRR, CORREL, MODE, CONCAT and TEXTJOIN the same, where LibreOffice gives #DIV/0!; IFERROR(SUM(IF(t.a>0, SEQUENCE(t.a), 0)), -999) is -999 (each_choice.rs, an array that does not fit in its item), IFERROR(ROW(y), ...) of a scalar and INDIRECT of an A1 reference take the fallback, and WEEKDAY(60) and EDATE(60, 1), a difference ADR-054 writes down, are hidden by IFERROR."
+    how: "Give EvalError its Excel code as a field, set where it is raised, so ISNA reads the code and not the words; then each of the rest"
+    acceptance: "A test for each, its figure from LibreOffice or Excel's page"
+    model: "Opus 5.6, medium: one field through the evaluator"
   - id: E-EXCEL-ASKS-LISTS-PAIRED
     title: "Two questions for the maintainer's Excel: XLOOKUP's list of fallbacks, and OFFSET by ROW() in an array formula"
     kind: "A question"

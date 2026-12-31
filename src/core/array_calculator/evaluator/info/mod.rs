@@ -111,8 +111,10 @@ pub fn try_evaluate(
             require_args(name, args, 1)?;
             // A name, a cell of a column or INDEX, OFFSET and INDIRECT's
             // result is a reference in Excel; a value that is typed or worked
-            // out is not. An IS function never fails: a name that names
-            // nothing (#NAME?) is FALSE
+            // out is not. What Forge does not work is refused, as it may be one
+            if let Some(refusal) = evaluate(&args[0], ctx).err().filter(|e| e.refused) {
+                return Err(refusal);
+            }
             Value::Boolean(
                 chosen(&args[0], ctx, Choice::Read)
                     .is_some_and(|arg| evaluate(arg, ctx).is_ok() && !is_typed(arg, ctx)),

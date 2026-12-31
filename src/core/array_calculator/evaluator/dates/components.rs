@@ -2,10 +2,9 @@
 
 use super::{
     evaluate, parse_date_value, require_args, require_args_range, Datelike, EvalContext, EvalError,
-    Expr, Timelike, Value,
+    Expr, Value,
 };
 use crate::core::array_calculator::evaluator::number_or;
-use crate::core::array_calculator::evaluator::serial::no_date;
 use num_traits::ToPrimitive;
 
 /// The week of the year, counted from January 1
@@ -91,71 +90,16 @@ pub fn try_evaluate(
             Value::Number(f64::from(date.iso_week().week()))
         },
 
-        "HOUR" => {
+        "HOUR" | "MINUTE" | "SECOND" => {
             require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?;
-            // Parse time from various formats
-            let time_str = val.as_text();
-            if let Some(time_part) = time_str.split(' ').nth(1) {
-                // DateTime format "YYYY-MM-DD HH:MM:SS"
-                if let Ok(parsed) = chrono::NaiveTime::parse_from_str(time_part, "%H:%M:%S") {
-                    return Ok(Some(Value::Number(f64::from(parsed.hour()))));
-                }
-            }
-            // Try as time only "HH:MM:SS"
-            if let Ok(parsed) = chrono::NaiveTime::parse_from_str(&time_str, "%H:%M:%S") {
-                return Ok(Some(Value::Number(f64::from(parsed.hour()))));
-            }
-            // Try as fraction of day (Excel serial time)
-            if let Some(n) = val.as_cell_number() {
-                let total_seconds = seconds_of_day("HOUR", n)?;
-                return Ok(Some(Value::Number(f64::from(total_seconds / 3600))));
-            }
-            return Err(no_date(&time_str, "HOUR: Could not parse time".to_string()));
-        },
-
-        "MINUTE" => {
-            require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?;
-            let time_str = val.as_text();
-            if let Some(time_part) = time_str.split(' ').nth(1) {
-                if let Ok(parsed) = chrono::NaiveTime::parse_from_str(time_part, "%H:%M:%S") {
-                    return Ok(Some(Value::Number(f64::from(parsed.minute()))));
-                }
-            }
-            if let Ok(parsed) = chrono::NaiveTime::parse_from_str(&time_str, "%H:%M:%S") {
-                return Ok(Some(Value::Number(f64::from(parsed.minute()))));
-            }
-            if let Some(n) = val.as_cell_number() {
-                let total_seconds = seconds_of_day("MINUTE", n)?;
-                return Ok(Some(Value::Number(f64::from((total_seconds / 60) % 60))));
-            }
-            return Err(no_date(
-                &time_str,
-                "MINUTE: Could not parse time".to_string(),
-            ));
-        },
-
-        "SECOND" => {
-            require_args(name, args, 1)?;
-            let val = evaluate(&args[0], ctx)?;
-            let time_str = val.as_text();
-            if let Some(time_part) = time_str.split(' ').nth(1) {
-                if let Ok(parsed) = chrono::NaiveTime::parse_from_str(time_part, "%H:%M:%S") {
-                    return Ok(Some(Value::Number(f64::from(parsed.second()))));
-                }
-            }
-            if let Ok(parsed) = chrono::NaiveTime::parse_from_str(&time_str, "%H:%M:%S") {
-                return Ok(Some(Value::Number(f64::from(parsed.second()))));
-            }
-            if let Some(n) = val.as_cell_number() {
-                let total_seconds = seconds_of_day("SECOND", n)?;
-                return Ok(Some(Value::Number(f64::from(total_seconds % 60))));
-            }
-            return Err(no_date(
-                &time_str,
-                "SECOND: Could not parse time".to_string(),
-            ));
+            let time =
+                evaluate(&args[0], ctx)?.number_for(format!("{name}: Could not parse time"))?;
+            let seconds = seconds_of_day(name, time)?;
+            Value::Number(f64::from(match name {
+                "HOUR" => seconds / 3600,
+                "MINUTE" => (seconds / 60) % 60,
+                _ => seconds % 60,
+            }))
         },
 
         _ => return Ok(None),

@@ -152,12 +152,12 @@ fn eval_scenario(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
         if let Some(&value) = scenario.get(&var_name) {
             Value::Number(value)
         } else {
-            return Err(EvalError::new(format!(
+            return Err(EvalError::refusal(format!(
                 "Variable '{var_name}' not found in scenario '{scenario_name}'"
             )));
         }
     } else {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "Scenario '{scenario_name}' not found"
         )));
     })

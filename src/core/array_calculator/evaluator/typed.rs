@@ -6,7 +6,8 @@
 //! array are logical values and text left out (Excel's documentation of
 //! `SUM`, `COUNT` and `STDEV`; roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS).
 
-use super::{EvalContext, Expr, Reference, Value};
+use super::text::convert::no_number;
+use super::{EvalContext, EvalError, Expr, Reference, Value};
 
 /// What a name that `LET` or `LAMBDA` bound is to ISFORMULA.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -410,6 +411,33 @@ pub fn typed_number(value: &Value) -> Option<f64> {
         Value::Boolean(b) => Some(f64::from(u8::from(*b))),
         Value::Text(text) => super::text::convert::read_number(text),
         _ => None,
+    }
+}
+
+/// [`typed_number`] of a value typed into a list of numbers (SUM, AVERAGE,
+/// COUNT, MODE)
+///
+/// # Errors
+///
+/// Excel's `#VALUE!` for text that is no number, and a refusal for one Excel
+/// may read a date in.
+pub fn listed_number(value: &Value) -> Result<f64, EvalError> {
+    typed_number(value).ok_or_else(|| {
+        let text = value.as_text();
+        let message = format!("#VALUE!: \"{text}\" typed into the list is not a number");
+        no_number(&text, message)
+    })
+}
+
+/// [`listed_number`] where text that is no number is left out (COUNT, NPV)
+///
+/// # Errors
+///
+/// The refusal of a text Excel may read a date in.
+pub fn listed_number_if_any(value: &Value) -> Result<Option<f64>, EvalError> {
+    match listed_number(value) {
+        Err(e) if e.refused => Err(e),
+        read => Ok(read.ok()),
     }
 }
 

@@ -307,7 +307,7 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
             // dropping one moves every later flow a period earlier
             // (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
             other if super::typed::is_typed(arg, ctx) => {
-                if let Some(n) = super::typed::typed_number(&other) {
+                if let Some(n) = super::typed::listed_number_if_any(&other)? {
                     npv += n / (1.0 + rate).powi(period);
                     period += 1;
                 }

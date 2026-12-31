@@ -158,7 +158,7 @@ impl Place {
             if ctx.growing_table.as_deref() == Some(table.as_str())
                 && rows.is_some_and(|rows| self.row + self.height > known && known < rows)
             {
-                return Err(EvalError::new("OFFSET: row out of bounds"));
+                return Err(EvalError::refusal("OFFSET: row out of bounds"));
             }
         }
         // The column itself, shared, not copied (T1-COLUMN-COPIES)

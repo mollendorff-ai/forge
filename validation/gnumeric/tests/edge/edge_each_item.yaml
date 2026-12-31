@@ -28,6 +28,7 @@ assumptions:
     value: 2
     formula: '=SUM(COUNTIFS(t.k, {1,2}, t.v, ">10"))'
     expected: 2
+    libreoffice: "Gnumeric 1.12 counts for one of the list's two criteria only (1), typed into it too"
   test_different_values:
     # 1/2 + 1/2 + 1
     value: 2
@@ -73,3 +74,4 @@ assumptions:
     value: 1
     formula: '=SUM(NORM.S.DIST({0,0}, TRUE))'
     expected: 1
+    libreoffice: "Gnumeric 1.12 cannot read NORM.S.DIST"

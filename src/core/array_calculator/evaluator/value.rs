@@ -278,7 +278,7 @@ impl Value {
         self.as_cell_number().ok_or_else(|| {
             let message = message.to_string();
             match self {
-                Self::Array(_) => EvalError::refusal(message),
+                Self::Array(items) if items.len() != 1 => EvalError::refusal(message),
                 other => super::text::convert::no_number(&other.as_text(), message),
             }
         })
