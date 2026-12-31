@@ -62,7 +62,6 @@ fn pays(table: &Table, rest: &[usize], player: usize, strategy: usize) -> f64 {
 /// run.
 #[must_use]
 pub fn iterated_dominance(table: &Table) -> Vec<Removed> {
-    let tie = table.tie();
     let mut alive: Vec<Vec<bool>> = table
         .strategies
         .iter()
@@ -71,6 +70,7 @@ pub fn iterated_dominance(table: &Table) -> Vec<Removed> {
     let mut removed = Vec::new();
     'search: loop {
         for player in 0..table.players.len() {
+            let tie = table.tie(player);
             let rest = others(&alive, player);
             let live: Vec<usize> = (0..alive[player].len())
                 .filter(|&s| alive[player][s])
@@ -101,7 +101,6 @@ pub fn iterated_dominance(table: &Table) -> Vec<Removed> {
 /// own: never paying more, and paying less against something.
 #[must_use]
 pub fn weakly_dominated(table: &Table) -> Vec<WeaklyDominated> {
-    let tie = table.tie();
     let alive: Vec<Vec<bool>> = table
         .strategies
         .iter()
@@ -109,6 +108,7 @@ pub fn weakly_dominated(table: &Table) -> Vec<WeaklyDominated> {
         .collect();
     let mut found = Vec::new();
     for player in 0..table.players.len() {
+        let tie = table.tie(player);
         let rest = others(&alive, player);
         let count = table.strategies[player].len();
         for strategy in 0..count {
@@ -137,12 +137,12 @@ pub fn weakly_dominated(table: &Table) -> Vec<WeaklyDominated> {
 /// order. Complete for any number of players.
 #[must_use]
 pub fn pure_equilibria(table: &Table) -> Vec<Vec<usize>> {
-    let tie = table.tie();
+    let ties: Vec<f64> = (0..table.players.len()).map(|p| table.tie(p)).collect();
     table
         .profiles()
         .into_iter()
         .filter(|profile| {
-            (0..table.players.len()).all(|player| {
+            ties.iter().enumerate().all(|(player, tie)| {
                 let here = table.payoff(profile, player);
                 (0..table.strategies[player].len())
                     .all(|other| pays(table, profile, player, other) <= here + tie)

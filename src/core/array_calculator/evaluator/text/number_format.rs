@@ -57,7 +57,7 @@ const fn fixed_text(piece: &Piece) -> &str {
 }
 
 fn unsupported(format: &str, why: &str) -> EvalError {
-    EvalError::new(format!(
+    EvalError::refusal(format!(
         "TEXT: the format \"{format}\" is not one Forge reads ({why})"
     ))
 }

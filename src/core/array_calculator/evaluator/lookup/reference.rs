@@ -38,7 +38,7 @@ pub fn indirect(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError>
     // A formula column or scalar the context does not hold yet is
     // calculated after this formula
     if ctx.formula_names.contains(ref_str.as_str()) {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "INDIRECT: {ref_str} is a formula not calculated before this formula: Forge \
              orders formulas by the names they read, and a text built here is not one. Name \
              it in the formula too, such as + 0 * COUNT({ref_str})"
@@ -54,12 +54,8 @@ pub fn indirect(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError>
 /// Returns a cell reference as a text string
 pub fn eval_address(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("ADDRESS", args, 2, 5)?;
-    let row_num = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("ADDRESS: row must be a number"))?;
-    let col_num = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("ADDRESS: column must be a number"))?;
+    let row_num = evaluate(&args[0], ctx)?.number_for("ADDRESS: row must be a number")?;
+    let col_num = evaluate(&args[1], ctx)?.number_for("ADDRESS: column must be a number")?;
     let abs_num = if args.len() > 2 {
         number_or(&args[2], ctx, 1.0)?
     } else {
@@ -138,9 +134,7 @@ pub fn eval_address(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 pub fn eval_row(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("ROW", args, 0, 1)?;
     let Some(reference) = args.first() else {
-        return Ok(Value::Number(
-            ctx.row().map_or(1.0, |row| precision::count(row + 1)),
-        ));
+        return Ok(Value::Number(precision::count(ctx.row_number())));
     };
     if is_place_call(reference) {
         let Referred::Place(place) = refer(reference, ctx)? else {
@@ -1081,6 +1075,45 @@ mod tests {
         ctx.scalars.insert("x".into(), Value::Number(3.0));
         h::is_exactly_in("COLUMNS(x)", &ctx, 1.0);
         assert_eq!(h::text("ADDRESS(2, 3, 3)"), "$C2");
+    }
+
+    /// `ROW()` is the row the formula is in, also inside an argument read as
+    /// a whole column, where it was 1 in every row. By hand, for 3, 1, 2 and
+    /// in the third row: 6 x 3, a running total of all three, the last one
+    /// alone, and the 1 of each row before the third; `LibreOffice` 24.2
+    /// gives 18, 6, 2 and 6 from Forge's export
+    #[test]
+    fn row_is_the_formulas_row_inside_a_whole_column() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[
+            ("n", h::numbers(&[3.0, 1.0, 2.0])),
+            ("k", h::numbers(&[1.0, 2.0, 3.0])),
+        ]);
+        for (formula, by_row) in [
+            ("SUM(t.n * ROW())", [6.0, 12.0, 18.0]),
+            ("SUMPRODUCT(t.n * ROW())", [6.0, 12.0, 18.0]),
+            ("SUM(IF(t.k <= ROW(), t.n, 0))", [3.0, 4.0, 6.0]),
+            ("SUM(IF(ROW() > 1, t.n, 0))", [0.0, 6.0, 6.0]),
+            ("SUM(OFFSET(t.n, 0, 0, ROW()))", [3.0, 4.0, 6.0]),
+            ("SUM(OFFSET(t.n, ROW() - 1, 0, 1, 1))", [3.0, 1.0, 2.0]),
+            // ISEVEN is worked at each item, whose row is not the formula's:
+            // 2 and 0 are even and 1 is not, so twice the row, and 1
+            (
+                "SUM(IFS(t.n > 9, 0, ISEVEN(t.n - 1), ROW(), TRUE, 1))",
+                [3.0, 5.0, 7.0],
+            ),
+        ] {
+            for (row, expected) in by_row.into_iter().enumerate() {
+                h::is_exactly_in(formula, &ctx.clone().with_row(row, 3), expected);
+            }
+        }
+        // Outside a table there is no row but the first
+        h::is_exactly_in("SUM(t.n * ROW())", &ctx, 6.0);
+        h::is_exactly_in(
+            "SUM(IFS(t.n > 9, 0, ISEVEN(t.n - 1), ROW(), TRUE, 1))",
+            &ctx,
+            3.0,
+        );
     }
 
     /// ROW counts a table's rows from 1, as `ROW()` does: the row a column is

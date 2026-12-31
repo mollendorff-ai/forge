@@ -2,7 +2,7 @@
 //! array, a lambda or an empty cell, and how each reads as a number or a
 //! text where a formula needs one.
 
-use super::{date_serial, number_text};
+use super::{date_serial, number_text, EvalError};
 use crate::core::array_calculator::parser::Expr;
 
 /// Value type that can be returned from evaluation
@@ -172,6 +172,27 @@ impl PartialEq for Value {
     }
 }
 
+/// The number `text` writes: a number to 15 digits, as Excel reads text, or
+/// a date (YYYY-MM-DD) as its day number, with spaces around it, which are not
+/// part of it (E-PADDED-NUMERIC-TEXT)
+fn number_or_day(text: &str) -> Option<f64> {
+    let text = text.trim_matches(' ');
+    crate::core::precision::read_typed(text)
+        .ok()
+        .or_else(|| date_serial(text))
+}
+
+/// The number `text` is where one is taken, as VALUE reads it (`"50%"`,
+/// `"$5"`, `"1,000"`), with spaces around it but no other whitespace: a tab
+/// or a no-break space is no number
+fn read_text(text: &str) -> Option<f64> {
+    number_or_day(text).or_else(|| {
+        (!text.chars().any(|c| c.is_whitespace() && c != ' '))
+            .then(|| super::text::convert::read_number(text.trim_matches(' ')))
+            .flatten()
+    })
+}
+
 impl Value {
     /// An array in the rows and columns of `like`, where it has as many
     /// items: what a function gives item by item keeps the shape of the
@@ -219,16 +240,7 @@ impl Value {
     pub fn as_number(&self) -> Option<f64> {
         match self {
             Self::Number(n) => Some(*n),
-            Self::Text(s) => {
-                // Spaces around it are not part of it (E-PADDED-NUMERIC-TEXT)
-                let s = s.trim_matches(' ');
-                // First a number, to 15 digits as Excel reads text
-                if let Ok(n) = crate::core::precision::read_typed(s) {
-                    return Some(n);
-                }
-                // Then a date (YYYY-MM-DD), as its day number
-                date_serial(s)
-            },
+            Self::Text(text) => number_or_day(text),
             Self::Boolean(b) => Some(if *b { 1.0 } else { 0.0 }),
             // A one-element array is its element. A longer array has no single
             // numeric value; callers must aggregate it or report an error.
@@ -241,14 +253,35 @@ impl Value {
     }
 
     /// A value used as one number, where an empty cell is 0, as in Excel
-    /// (`=A3 + 1`, `ROUND(A3, 0)`, ADR-059). Elements of a range keep
+    /// (`=A3 + 1`, `ROUND(A3, 0)`, ADR-059), and text is the number VALUE
+    /// reads in it (`"50%"`, `"$5"`, E-NUMBER-TEXT-IN-ARGUMENTS). Elements of a range keep
     /// [`Value::as_number`], which skips an empty cell, as aggregates must.
     #[must_use]
     pub fn as_cell_number(&self) -> Option<f64> {
         match self {
             Self::Null => Some(0.0),
+            Self::Text(text) => read_text(text),
+            Self::Array(items) if items.len() == 1 => items[0].as_cell_number(),
             other => other.as_number(),
         }
+    }
+
+    /// [`Value::as_cell_number`], or an error that says `message`: Excel's
+    /// #VALUE! for text that is no number, and a refusal of Forge's own for
+    /// one Excel may read a date in, and for an array of several, which Excel
+    /// works item by item.
+    ///
+    /// # Errors
+    ///
+    /// When the value is no number.
+    pub fn number_for(&self, message: impl std::fmt::Display) -> Result<f64, EvalError> {
+        self.as_cell_number().ok_or_else(|| {
+            let message = message.to_string();
+            match self {
+                Self::Array(items) if items.len() != 1 => EvalError::refusal(message),
+                other => super::text::convert::no_number(&other.as_text(), message),
+            }
+        })
     }
 
     /// A value given where a function takes one number or a flag: a number,
@@ -267,19 +300,10 @@ impl Value {
             // its item
             Self::Error(error) => Err(error.clone()),
             Self::Array(items) if items.len() == 1 => items[0].argument_number(),
-            // Spaces around the number, but no other whitespace (a tab or a
-            // no-break space is no number)
-            Self::Text(text) => self
-                .as_number()
-                .or_else(|| {
-                    (!text.chars().any(|c| c.is_whitespace() && c != ' '))
-                        .then(|| super::text::convert::read_number(text.trim_matches(' ')))
-                        .flatten()
-                })
-                .map(Some)
-                .ok_or_else(|| {
-                    super::EvalError::new(format!("#VALUE!: \"{text}\" is not a number"))
-                }),
+            Self::Text(text) => read_text(text).map(Some).ok_or_else(|| {
+                let message = format!("#VALUE!: \"{text}\" is not a number");
+                super::text::convert::no_number(text, message)
+            }),
             other => Ok(other.as_number()),
         }
     }
@@ -680,6 +704,21 @@ mod tests {
         assert_eq!(Value::Text("50%".to_string()).as_number(), None);
     }
 
+    /// An array of one is its item, read as the item alone is: "50%" is a
+    /// half, an empty cell 0 and "x" #VALUE!, as in Excel `="50%"*1`, `=A3+1`
+    /// of an empty A3 and `="x"*1` are
+    #[test]
+    fn an_array_of_one_is_read_as_its_item() {
+        let one = |item: Value| Value::Array(vec![item].into());
+        let text = |text: &str| Value::Text(text.to_string());
+        for (item, number) in [(text("50%"), 0.5), (Value::Null, 0.0)] {
+            assert_eq!(one(item.clone()).as_cell_number(), Some(number));
+            assert_eq!(one(item).argument_number(), Ok(Some(number)));
+        }
+        assert_eq!(one(text("x")).as_cell_number(), None);
+        assert!(one(text("x")).argument_number().is_err());
+    }
+
     /// Only an array of one item is read as its item: an empty array and an
     /// array of two have no one number, so they are no value (`None`), as
     /// the doc of `argument_number` says; a mutant that read the first item
@@ -696,6 +735,62 @@ mod tests {
             array(vec![Value::Number(7.0)]).argument_number(),
             Ok(Some(7.0))
         );
+    }
+
+    /// Text that VALUE reads is that number wherever one is taken, as
+    /// `"50%" + 1` was already (E-NUMBER-TEXT-IN-ARGUMENTS): most functions,
+    /// the minus and the percent sign refused it. Each figure is what
+    /// `LibreOffice` 26.2 and Gnumeric 1.12 give (the audit's rc53.py), or by
+    /// hand with the number in the text's place
+    #[test]
+    fn text_as_value_reads_it_is_a_number_in_every_argument() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, expected) in [
+            ("-\"50%\"", -0.5),
+            ("\"50%\"%", 0.005),
+            ("ABS(\"-50%\")", 0.5),
+            ("ROUND(\"50%\", 1)", 0.5),
+            ("ROUND(\"1,000.4\", 0)", 1000.0),
+            ("ROUNDUP(\"1,000.4\", 0)", 1001.0),
+            ("TRUNC(\"$16.5\")", 16.0),
+            ("INT(\"$16.5\")", 16.0),
+            ("SQRT(\"$16\")", 4.0),
+            ("POWER(\"50%\", 2)", 0.25),
+            ("MOD(\"1,003\", 10)", 3.0),
+            ("SIGN(\"-$5\")", -1.0),
+            ("CEILING(\"$16.5\", 1)", 17.0),
+            ("EXP(\"0%\")", 1.0),
+            ("SIN(\"0%\")", 0.0),
+            ("LEN(LEFT(\"apple\", \"200%\"))", 2.0),
+            ("CHOOSE(\"200%\", 5, 6)", 6.0),
+            ("DATE(\"2,024\", 1, 1) * 1", 45292.0),
+            ("TIME(\"600%\", 0, 0)", 0.25),
+            ("EDATE(45306, \"100%\") * 1", 45337.0),
+            ("LARGE({5,6,7}, \"200%\")", 6.0),
+            ("PERCENTILE({5,6,7}, \"50%\")", 6.0),
+            ("NPV(\"10%\", 110)", 100.0),
+            ("SLN(\"$1,000\", 0, 5)", 200.0),
+            ("NORM.S.INV(\"50%\")", 0.0),
+            ("FORECAST(\"300%\", {1,2}, {1,2})", 3.0),
+            ("SUM(SEQUENCE(\"300%\"))", 6.0),
+            ("ISEVEN(\"200%\") * 1", 1.0),
+            ("NORM.DIST(0, 0, 1, \"TRUE\")", 0.5),
+            ("NORM.S.DIST(0, \"true\")", 0.5),
+        ] {
+            let got = h::number(formula);
+            assert!((got - expected).abs() < 1e-12, "{formula}: {got}");
+        }
+        assert!((h::number("EFFECT(\"12%\", 12)") - 0.126_825_03).abs() < 5e-9);
+        // What VALUE does not read is refused as it was
+        for formula in [
+            "-\"abc\"",
+            "ABS(\"5 %x\")",
+            "ROUND(\"\", 0)",
+            "ABS(\"\t5\")",
+        ] {
+            h::fails(formula);
+        }
+        h::fails_with("NORM.S.DIST(0, \"yes\")", "needs TRUE or FALSE");
     }
 
     /// E-TEXT-ARGUMENT-READ-AS-ZERO: text that is no number, where a number

@@ -20,6 +20,7 @@ pub(crate) use criterion::Criterion;
 mod normal;
 pub(crate) use normal::standard_cdf;
 mod range;
+mod recursion;
 mod regression;
 mod schedule;
 mod scope;
@@ -78,6 +79,9 @@ pub struct EvalContext {
     pub scenarios: HashMap<String, HashMap<String, f64>>,
     /// Current row index for row-wise evaluation (None for scalar mode)
     pub current_row: Option<usize>,
+    /// What `ROW()` is while `current_row` is that of an item of a column
+    /// (`each_choice.rs`), and not the formula's
+    pub formula_row: Option<usize>,
     /// Number of rows in current table context
     pub row_count: Option<usize>,
     /// Rows back from `current_row` that references are read at: set by
@@ -99,6 +103,8 @@ pub struct EvalContext {
     /// The row and column of the item being worked of an array a function of
     /// one value is given (`each_item.rs`)
     pub item: std::cell::Cell<Option<(usize, usize)>>,
+    /// The `LAMBDA` calls this one is inside of, itself included (`recursion.rs`)
+    pub calls: recursion::Calls,
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
@@ -130,6 +136,7 @@ impl EvalContext {
             tables: NameMap::default(),
             scenarios: HashMap::new(),
             current_row: None,
+            formula_row: None,
             row_count: None,
             lag: std::cell::Cell::new(0),
             growing_table: None,
@@ -138,6 +145,7 @@ impl EvalContext {
             given: std::cell::RefCell::new(Vec::new()),
             holding: std::cell::Cell::new(false),
             item: std::cell::Cell::new(None),
+            calls: recursion::Calls::default(),
             reader: std::cell::Cell::new(error_item::NO_READER),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
@@ -166,6 +174,16 @@ impl EvalContext {
             .map(|row| row.saturating_sub(self.lag.get()))
     }
 
+    /// The number of the row the formula is in, from 1, also inside an
+    /// argument read as a whole column; 1 outside a row formula
+    #[must_use]
+    pub fn row_number(&self) -> usize {
+        self.formula_row.unwrap_or_else(|| {
+            self.current_row
+                .map_or(1, |row| row.saturating_sub(self.lag.get()) + 1)
+        })
+    }
+
     /// Get a table column
     #[must_use]
     pub fn get_column(&self, table: &str, column: &str) -> Option<&std::sync::Arc<Vec<Value>>> {
@@ -191,12 +209,26 @@ impl Default for EvalContext {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvalError {
     pub message: String,
+    /// The refusal is Forge's own: Excel may answer, or takes no such
+    /// formula. What reads an error as an answer (IFERROR, IFNA, the IS
+    /// functions, TYPE, COUNT) refuses it too, and does not answer for it.
+    pub refused: bool,
 }
 
 impl EvalError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
+            refused: false,
+        }
+    }
+
+    /// What Forge does not work, where Excel may answer or has no error of
+    /// its own ([`Self::refused`])
+    pub fn refusal(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            refused: true,
         }
     }
 }
@@ -347,7 +379,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
                     .and_then(|at| arr.get(at))
                     .cloned()
                     .ok_or_else(|| EvalError::new(format!("Array index {idx} out of bounds"))),
-                _ => Err(EvalError::new("Cannot index non-array value")),
+                _ => Err(EvalError::refusal("Cannot index non-array value")),
             }
         },
 
@@ -358,7 +390,7 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
         Expr::CallResult { callable, args } => {
             let (body, new_ctx) = advanced::called(callable, args, ctx)?;
             // Its result is handed on, its items' errors kept (ADR-093)
-            let given = error_item::holding(&body, &new_ctx)?;
+            let given = recursion::call(&new_ctx.calls, || error_item::holding(&body, &new_ctx))?;
             // Which of it is text, for N to read it by, told while the body
             // and its names are there
             typed::record_call(callable, info::typed_texts(&body, &given, &new_ctx));
@@ -502,7 +534,7 @@ fn evaluate_reference(reference: &Reference, ctx: &EvalContext) -> Result<Value,
                 if let Some(expected_count) = ctx.row_count {
                     let growing = ctx.growing_table.as_deref() == Some(table.as_str());
                     if col.len() != expected_count && !growing {
-                        return Err(EvalError::new(format!(
+                        return Err(EvalError::refusal(format!(
                             "Row count mismatch: {table}.{column} has {} rows but expected \
                              {expected_count}. A row formula reads the same row of another \
                              table; to read the whole column, give it to an aggregate as its \
@@ -528,7 +560,7 @@ fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Val
     let upper_name = name.to_uppercase();
     // What this function reads, it reads as its kind of reader (ADR-093)
     let before = ctx.reader.replace(error_item::reader(&upper_name));
-    let result = if each_item::of_one_value(&upper_name) {
+    let result = if each_item::works_each_item(&upper_name) {
         each_item::each_item(&upper_name, args, ctx, || {
             dispatch(name, &upper_name, args, ctx)
         })
@@ -605,7 +637,7 @@ fn dispatch(
         }
     }
 
-    Err(EvalError::new(format!("Unknown function: {name}")))
+    Err(EvalError::refusal(format!("Unknown function: {name}")))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -617,7 +649,7 @@ pub(crate) fn require_args(func: &str, args: &[Expr], count: usize) -> Result<()
     if args.len() == count {
         Ok(())
     } else {
-        Err(EvalError::new(format!(
+        Err(EvalError::refusal(format!(
             "{} requires {} argument(s), got {}",
             func,
             count,
@@ -634,7 +666,7 @@ pub(crate) fn require_args_range(
     max: usize,
 ) -> Result<(), EvalError> {
     if args.len() < min || args.len() > max {
-        Err(EvalError::new(format!(
+        Err(EvalError::refusal(format!(
             "{} requires {}-{} arguments, got {}",
             func,
             min,
@@ -654,17 +686,15 @@ pub(crate) fn require_args_range(
 /// than one value, which would otherwise be replaced by `default` unnoticed.
 pub(crate) fn number_or(arg: &Expr, ctx: &EvalContext, default: f64) -> Result<f64, EvalError> {
     let value = evaluate(arg, ctx)?;
-    if let Value::Array(items) = &value {
-        if items.len() != 1 {
-            return Err(EvalError::new(format!(
-                "Expected a single value, got an array of {}",
-                items.len()
-            )));
-        }
+    match &value {
+        Value::Array(items) if items.len() != 1 => Err(EvalError::refusal(format!(
+            "Expected a single value, got an array of {}",
+            items.len()
+        ))),
+        // An empty cell is 0 (ADR-059), and text that is no number #VALUE!
+        // (E-TEXT-ARGUMENT-READ-AS-ZERO)
+        one => Ok(one.argument_number()?.unwrap_or(default)),
     }
-    // An empty cell is 0 (ADR-059), and text that is no number #VALUE!
-    // (E-TEXT-ARGUMENT-READ-AS-ZERO)
-    Ok(value.argument_number()?.unwrap_or(default))
 }
 
 /// Collect all numeric values from arguments (handles arrays)
@@ -743,12 +773,7 @@ fn collect(
                     // Text typed into the list is its number, SUM(1, "5"),
                     // and #VALUE! when it is none (the SUM, AVERAGE, MAX,
                     // MIN, PRODUCT, MEDIAN and STDEV pages): SUM("a", 1)
-                    let n = typed::typed_number(&val).ok_or_else(|| {
-                        EvalError::new(format!(
-                            "#VALUE!: \"{text}\" typed into the list is not a number"
-                        ))
-                    })?;
-                    values.push(n);
+                    values.push(typed::listed_number(&val)?);
                     plain = true;
                 }
             },
@@ -1121,8 +1146,8 @@ mod tests {
     #[test]
     fn test_array_in_scalar_argument_is_error() {
         let ctx = array_ctx();
-        // ROUND and TEXT, functions of one value, take each item (each_item.rs)
-        let err = eval("PMT(p.a, 10, 1000)", &ctx).unwrap_err();
+        // PMT and TEXT, functions of one value, take each item (each_item.rs)
+        let err = eval("SORT(p.a, p.b)", &ctx).unwrap_err();
         assert!(err.message.contains("single value"), "{}", err.message);
     }
 

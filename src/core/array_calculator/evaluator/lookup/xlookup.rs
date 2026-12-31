@@ -2,13 +2,14 @@
 //!
 //! Functions
 
-use super::match_fn::{approximate_match, exact_match, not_one_line, xmatch_index};
-use crate::core::array_calculator::evaluator::typed::record_given;
+use super::match_fn::{approximate_match, each_value, exact_match, not_one_line, xmatch_index};
+use crate::core::array_calculator::evaluator::each_item::{at, past};
+use crate::core::array_calculator::evaluator::typed::{forget_given, record_given, record_items};
 use crate::core::array_calculator::evaluator::{
-    evaluate, require_args_range, EvalContext, EvalError, Expr, Value,
+    evaluate, number_or, require_args_range, EvalContext, EvalError, Expr, Value,
 };
-use crate::core::array_calculator::evaluator::{evaluate_without_row, number_or};
 use num_traits::ToPrimitive;
+use std::cell::{OnceCell, RefCell};
 
 /// Evaluate XLOOKUP function
 /// `XLOOKUP(lookup_value`, `lookup_array`, `return_array`, [`if_not_found`], [`match_mode`], [`search_mode`])
@@ -20,11 +21,6 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
     let lookup_arr = evaluate(&args[1], ctx)?;
     let return_arr = evaluate(&args[2], ctx)?;
 
-    let if_not_found = if args.len() > 3 {
-        Some(evaluate(&args[3], ctx)?)
-    } else {
-        None
-    };
     let match_mode = if args.len() > 4 {
         number_or(&args[4], ctx, 0.0)?
     } else {
@@ -37,11 +33,11 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
     };
 
     let Value::Array(lookup_values) = lookup_arr else {
-        return Err(EvalError::new("XLOOKUP lookup_array must be an array"));
+        return Err(EvalError::refusal("XLOOKUP lookup_array must be an array"));
     };
 
     let Value::Array(return_values) = return_arr else {
-        return Err(EvalError::new("XLOOKUP return_array must be an array"));
+        return Err(EvalError::refusal("XLOOKUP return_array must be an array"));
     };
 
     if lookup_values.is_table() {
@@ -61,7 +57,14 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         lookup_values.columns() == 1 && lookup_values.len() > 1,
         return_values.columns() == 1 && return_values.len() > 1,
     );
-    if return_values.is_table() || (lookup_row && return_column) || (lookup_column && return_row) {
+    // Excel gives a row or a column of a table of several, and Forge one value
+    if return_values.is_table() {
+        return Err(EvalError::refusal(format!(
+            "XLOOKUP: return_array: {}",
+            not_one_line(&return_values)
+        )));
+    }
+    if (lookup_row && return_column) || (lookup_column && return_row) {
         return Err(EvalError::new(
             "#VALUE!: XLOOKUP: a row and a column do not pair up, return_array must be laid out as lookup_array",
         ));
@@ -75,20 +78,58 @@ pub fn eval_xlookup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
         )));
     }
 
-    let idx = xmatch_index(
-        "XLOOKUP",
-        &lookup_val,
-        &lookup_values,
-        match_mode,
-        search_mode,
-    )?;
-    // The argument given, for N to read it by: the return array or the fallback
-    let given = if idx.is_some() { 2 } else { 3 };
-    record_given(args, Some(given));
-    idx.map_or_else(
-        || if_not_found.map_or_else(|| Err(EvalError::new("#N/A: XLOOKUP: no match found")), Ok),
-        |i| Ok(return_values.get(i).cloned().unwrap_or(Value::Null)),
-    )
+    // The fallback is read once, and only when a value is not found: an
+    // error in it is no answer to a match (E-ERROR-IN-AN-ARGUMENT)
+    let fallback = OnceCell::new();
+    // The argument each value gave, for N to read it by: the return array or
+    // the fallback
+    let given = RefCell::new(Vec::new());
+    let several = match &lookup_val {
+        Value::Array(values) if values.len() > 1 => Some(values.columns()),
+        _ => None,
+    };
+    let result = each_value(&lookup_val, |value, place| {
+        let found = xmatch_index("XLOOKUP", value, &lookup_values, match_mode, search_mode);
+        given.borrow_mut().push(match &found {
+            Ok(Some(_)) => 2,
+            Ok(None) => 3,
+            Err(_) => args.len(),
+        });
+        if let Some(i) = found? {
+            return Ok(return_values.get(i).cloned().unwrap_or(Value::Null));
+        }
+        let Some(if_not_found) = args.get(3) else {
+            return Err(EvalError::new("#N/A: XLOOKUP: no match found"));
+        };
+        match (
+            fallback
+                .get_or_init(|| evaluate(if_not_found, ctx))
+                .clone()?,
+            several,
+        ) {
+            // A list of fallbacks pairs up with the values, as an argument
+            // of one value does
+            (Value::Array(items), Some(columns)) => {
+                let (row, column) = (place / columns, place % columns);
+                at(&items, row, column)
+                    .cloned()
+                    .ok_or_else(|| past("XLOOKUP", row, column))
+            },
+            (whole, _) => Ok(whole),
+        }
+    });
+    let given = given.into_inner();
+    match given.split_first() {
+        Some((first, others)) if others.iter().all(|other| other == first) => {
+            record_given(args, Some(*first));
+        },
+        // some gave the one and some the other, each item its own
+        _ => {
+            forget_given(args);
+            record_items(args, several.unwrap_or(1), given);
+        },
+    }
+    result
 }
 
 /// Evaluate VLOOKUP function
@@ -139,15 +180,12 @@ fn first_line_lookup(
     require_args_range(o.function, args, 3, 4)?;
 
     let lookup_val = evaluate(&args[0], ctx)?;
-    let table_array = evaluate_without_row(&args[1], ctx)?;
+    let table_array = evaluate(&args[1], ctx)?;
     let index = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| {
-            EvalError::new(format!(
-                "#VALUE!: {}: {} must be a number",
-                o.function, o.index
-            ))
-        })?
+        .number_for(format_args!(
+            "#VALUE!: {}: {} must be a number",
+            o.function, o.index
+        ))?
         .trunc();
     let range_lookup = if args.len() > 3 {
         evaluate(&args[3], ctx)?.argument_flag()?
@@ -156,7 +194,7 @@ fn first_line_lookup(
     };
 
     let Value::Array(lookup_arr) = table_array else {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "{}: table_array must be an array",
             o.function
         )));
@@ -293,6 +331,102 @@ mod tests {
         assert_eq!(texts[0], "Widget B");
         assert_eq!(texts[1], "Widget C");
         assert_eq!(texts[2], "Widget A");
+    }
+
+    /// Several values are each looked up on their own, as MATCH's are
+    /// (E-LOOKUP-OF-SEVERAL-VALUES): SUM(XLOOKUP({1,2}, {1,2}, {5,6}, 7)) was
+    /// 7, the fallback, as if one value no item equals were looked up, where
+    /// it is 5 + 6. By hand, each value alone and then the sum; `LibreOffice`
+    /// 24.2 gives VLOOKUP's and HLOOKUP's
+    /// Each item is read by the argument it was given: of 1 (found: the date
+    /// 2024-01-15, day 45306) and 9 (the fallback, text), N gives 45306 + 0,
+    /// one is text and one a number (Excel's N, ISTEXT and XLOOKUP pages). An
+    /// item in error was given neither: found, #N/A
+    #[test]
+    fn each_item_is_read_by_what_it_was_given() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let ctx = h::table(&[
+            ("k", h::numbers(&[1.0, 2.0])),
+            ("d", h::texts(&["2024-01-15", "2024-02-01"])),
+        ]);
+        let lookup = "XLOOKUP({1,9}, t.k, t.d, \"2024-01-15\")";
+        for (formula, expected) in [
+            (format!("SUM(N({lookup}))"), 45306.0),
+            (format!("SUM(ISTEXT({lookup}) * 1)"), 1.0),
+            (format!("SUM(ISNUMBER({lookup}) * 1)"), 1.0),
+            (
+                "SUM(ISNUMBER(XLOOKUP({1,9}, t.k, t.d)) * 1)".to_string(),
+                1.0,
+            ),
+        ] {
+            h::is_exactly_in(&formula, &ctx, expected);
+        }
+    }
+
+    #[test]
+    fn several_values_are_each_looked_up() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, expected) in [
+            ("SUM(XLOOKUP({1,2}, {1,2}, {5,6}, 7))", 11.0),
+            ("SUM(XLOOKUP({1,9}, {1,2}, {5,6}, 7))", 12.0),
+            ("SUM(XLOOKUP({8,9}, {1,2}, {5,6}, 7))", 14.0),
+            ("SUM(IFERROR(XLOOKUP({1,9}, {1,2}, {5,6}), 8))", 13.0),
+            ("ROWS(XLOOKUP({1;2;1}, {1,2}, {5,6}))", 3.0),
+            // a list of fallbacks pairs up with the values: 5 + 8
+            ("SUM(XLOOKUP({1,9}, {1,2}, {5,6}, {7,8}))", 13.0),
+            ("SUM(XLOOKUP({1;2} + {0,7}, {1,2}, {5,6}, {7;30}))", 48.0),
+            // and one past its columns is #N/A
+            ("SUM(IFERROR(XLOOKUP({7,8,9}, {1}, {5}, {1,2}), 40))", 43.0),
+            ("SUM(XMATCH({2,1,2}, {1,2}))", 5.0),
+            ("SUM(IFERROR(XMATCH({2,9}, {1,2}), 40))", 42.0),
+            (
+                "SUM(VLOOKUP({1,3}, CHOOSE({1,2}, {1;2;3}, {10;20;30}), 2, FALSE))",
+                40.0,
+            ),
+            (
+                "SUM(IFERROR(VLOOKUP({1,9}, CHOOSE({1,2}, {1;2}, {10;20}), 2, FALSE), 3))",
+                13.0,
+            ),
+            (
+                "SUM(HLOOKUP({1;3}, CHOOSE({1;2}, {1,2,3}, {10,20,30}), 2, FALSE))",
+                40.0,
+            ),
+            // the text of each is text to N: 0, and 0
+            (
+                "SUM(N(XLOOKUP({1,9}, {1}, {\"2024-01-15\"}, \"2024-01-16\")))",
+                0.0,
+            ),
+            // both found: the numbers of the return array, whatever the fallback
+            ("SUM(N(XLOOKUP({1,2}, {1,2}, {5,6}, \"a\")))", 11.0),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+        h::fails_with(
+            "SUM(XLOOKUP({1,9}, {1,2}, {5,6}))",
+            "#N/A: XLOOKUP: no match found (item 2 of 2)",
+        );
+    }
+
+    /// The fallback is read only when nothing is found, so an error there is
+    /// no answer to a match (E-ERROR-IN-AN-ARGUMENT): Excel's XLOOKUP page,
+    /// "Where a valid match is not found, return the [`if_not_found`] text you
+    /// supply", and `LibreOffice` 26.2 gives 5. It failed the formula
+    #[test]
+    fn the_fallback_is_read_only_when_nothing_is_found() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        for (formula, expected) in [
+            ("XLOOKUP(1, {1,2}, {5,6}, NA())", 5.0),
+            ("XLOOKUP(2, {1,2}, {5,6}, 1/0)", 6.0),
+            ("XLOOKUP(9, {1,2}, {5,6}, 7)", 7.0),
+            ("IFERROR(XLOOKUP(9, {1,2}, {5,6}, 1/0), 8)", 8.0),
+            // item by item: 5 is found, and 9 is the fallback's error, 8
+            ("SUM(IFERROR(XLOOKUP({1,9}, {1,2}, {5,6}, NA()), 8))", 13.0),
+        ] {
+            h::is_exactly(formula, expected);
+        }
+        h::fails_with("XLOOKUP(9, {1,2}, {5,6}, NA())", "#N/A: NA()");
+        h::fails_with("XLOOKUP(9, {1,2}, {5,6}, 1/0)", "Division by zero");
+        h::fails_with("XLOOKUP(1, {1,2}, {5,6}, NA(), 1/0)", "Division by zero");
     }
 
     #[test]
@@ -721,20 +855,17 @@ mod tests {
             }
         }
 
-        /// A column given for the index has no single value
+        /// A column given for the index gives an answer for each
+        /// (E-K-AND-INDEX-OF-SEVERAL): the table of one column has the first,
+        /// and the others are past it, each its item's error
         #[test]
-        fn a_column_for_the_index_fails() {
+        fn a_column_for_the_index_is_each_index() {
             let ctx = h::table(&[("v", h::numbers(&[1.0, 2.0, 3.0]))]);
-            h::fails_in(
-                "VLOOKUP(2, t.v, t.v, FALSE)",
-                &ctx,
-                "col_index must be a number",
-            );
-            h::fails_in(
-                "HLOOKUP(2, t.v, t.v, FALSE)",
-                &ctx,
-                "row_index must be a number",
-            );
+            for name in ["VLOOKUP", "HLOOKUP"] {
+                let each = format!("{name}(2, t.v, t.v, FALSE)");
+                h::fails_in(&each, &ctx, "#REF!");
+                h::is_exactly_in(&format!("SUM(IFERROR({each}, 5))"), &ctx, 12.0);
+            }
         }
 
         /// A single number is no table to search
@@ -822,15 +953,13 @@ mod tests {
         use crate::core::array_calculator::evaluator::tests::{each_argument, fails_with};
         each_argument(
             "XLOOKUP",
-            &[
-                ("2", None),
-                ("{1, 2, 3}", None),
-                ("{10, 20, 30}", None),
-                ("0", None),
-                ("0", None),
-                ("1", None),
-            ],
+            &[("2", None), ("{1, 2, 3}", None), ("{10, 20, 30}", None)],
         );
+        // the fallback is read, and checked, when nothing is found
+        let nothing = "XLOOKUP(9, {1, 2, 3}, {10, 20, 30}";
+        fails_with(&format!("{nothing}, nope)"), "Unknown variable: nope");
+        fails_with(&format!("{nothing}, 0, nope)"), "Unknown variable: nope");
+        fails_with(&format!("{nothing}, 0, 0, nope)"), "Unknown variable: nope");
         for name in ["VLOOKUP", "HLOOKUP"] {
             let index = if name == "VLOOKUP" {
                 "col_index"

@@ -179,6 +179,7 @@ fn rows_read(arg: &Expr, ctx: &EvalContext) -> Option<usize> {
 /// item, and which of it is text, for N to read it by
 fn by_row(arg: &Expr, rows: usize, ctx: &EvalContext) -> Value {
     let mut row_ctx = ctx.clone();
+    row_ctx.formula_row = Some(ctx.row_number());
     row_ctx.row_count = Some(rows);
     row_ctx.hidden_row.set(0);
     row_ctx.whole_args.borrow_mut().clear();
@@ -309,6 +310,10 @@ mod tests {
         let sum = h::number_in("SUM(CHOOSE(t.one, PMT(t.r, t.n, 1000)))", &ctx);
         assert!(h::near(sum, -342.549_598_749_642_4), "{sum}");
         h::is_exactly_in("SUM(CHOOSE(t.one, SEQUENCE(t.one)))", &ctx, 2.0);
+        // read together at each row: SEQUENCE(1, 1) is 1, twice
+        h::is_exactly_in("SUM(CHOOSE(t.one, SEQUENCE(t.one, t.one)))", &ctx, 2.0);
+        // an array of one value is that value: 1 + 2 + 3
+        h::is_exactly("SUM(SEQUENCE({3}))", 6.0);
         h::is_exactly_in("SUM(IF({TRUE,TRUE}, t.a + {0,1}, 0))", &ctx, 8.0);
         h::is_exactly("SWITCH(5, 1, 2, 5)", 5.0);
     }
@@ -327,27 +332,32 @@ mod tests {
         );
     }
 
-    /// What cannot be worked row by row stays an error: SUM of two
-    /// arguments is one figure outside a table and a row's sum in one,
-    /// columns of two lengths have no row in common, a name that names
+    /// What cannot be worked row by row stays an error: SORT's index is one
+    /// value, columns of two lengths have no row in common, a name that names
     /// nothing has none, and an array at one row does not fit in an item
     #[test]
     fn an_argument_with_no_rows_of_its_own_stays_an_error() {
+        // One that reads the column whole, or gives a column of its own, has
+        // the rows of the others: loans over 9 periods at 1% and at 2%, by the
+        // annuity formula, of 2 each and then of 0.01 and 0.02
+        let payment = |rate: f64, loan: f64| -rate * loan / (1.0 - (1.0 + rate).powi(-9));
+        let rates = h::table(&[("r", h::numbers(&[0.01, 0.02]))]);
+        for (loan, expected) in [
+            ("COUNTUNIQUE(t.r)", payment(0.01, 2.0) + payment(0.02, 2.0)),
+            ("SORT(t.r)", payment(0.01, 0.01) + payment(0.02, 0.02)),
+        ] {
+            let formula = format!("SUM(CHOOSE({{1,2}}, PMT(t.r, 9, {loan}), 0))");
+            let got = h::number_in(&formula, &rates);
+            assert!((got - expected).abs() < 1e-12, "{formula}: {got}");
+        }
         let mut ctx = h::table(&[
             ("r", h::numbers(&[0.01, 0.02])),
             ("long", h::numbers(&[1.0, 2.0, 3.0])),
         ]);
         ctx.scalars.insert("n".to_string(), Value::Number(10.0));
         for (formula, error) in [
-            (
-                "SUM(CHOOSE({1,2}, SUM(t.r, PMT(t.r, n, 1)), 0))",
-                "single value",
-            ),
-            (
-                "SUM(CHOOSE({1,2}, PMT(t.r, 9, COUNTUNIQUE(t.r)), 0))",
-                "single value",
-            ),
-            ("SUM(CHOOSE({1,2}, PMT(t.r, t.long, 1), 0))", "single value"),
+            ("SUM(CHOOSE({1,2}, SORT(t.r, t.r), 0))", "single value"),
+            ("SUM(CHOOSE({1,2}, PMT(t.r, t.long, 1), 0))", "#N/A: PMT"),
             ("SUM(CHOOSE({1,2}, nope, 0))", "Unknown variable: nope"),
             (
                 "SUM(CHOOSE(t.long * 0 + 1, SEQUENCE(t.long)))",

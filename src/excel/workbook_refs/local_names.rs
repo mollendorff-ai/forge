@@ -302,8 +302,8 @@ impl WorkbookRefs {
         Ok((LetForm { pairs, calculation }, end + 1))
     }
 
-    /// `COUNTUNIQUE(column)` in a scalar. A row formula is a plain formula in
-    /// each cell, where Excel's TRANSPOSE and UNIQUE need an array formula.
+    /// `COUNTUNIQUE(column)`, the whole column in a row formula too, which
+    /// is written as an array formula, as Excel's UNIQUE needs.
     fn count_unique(
         &self,
         tokens: &[Token],
@@ -312,11 +312,10 @@ impl WorkbookRefs {
         has_range: &mut bool,
         locals: &Locals,
     ) -> Result<(String, usize), String> {
-        if matches!(ctx, Context::Row { .. }) {
-            return Err("COUNTUNIQUE in a row formula has no Excel form Forge writes".into());
-        }
-        let close = matching_paren(tokens, at + 1).ok_or("COUNTUNIQUE: missing )")?;
-        let column = match &tokens[at + 2..close] {
+        // The name, the parenthesis after it, and what follows
+        let call = &tokens[at..];
+        let close = matching_paren(call, 1).ok_or("COUNTUNIQUE: missing )")?;
+        let column = match &call[2..close] {
             [Token::Identifier(name)] if locals.get(name).is_none() => name,
             _ => {
                 return Err(
@@ -324,7 +323,7 @@ impl WorkbookRefs {
                 )
             },
         };
-        self.column_key(column)
+        self.column_key(column, ctx)
             .filter(|key| self.text_columns.contains_key(key))
             .ok_or_else(|| format!("COUNTUNIQUE: '{column}' is not a column of numbers or text"))?;
         let mut range = false;
@@ -336,17 +335,22 @@ impl WorkbookRefs {
         *has_range = true;
         // Text is compared without regard to case, as Forge does
         // (E-UNIQUE-TEXT-CASE)
-        Ok((format!("ROWS(UNIQUE({r}))"), close + 1))
+        Ok((format!("ROWS(UNIQUE({r}))"), at + close + 1))
     }
 
-    /// The `text_columns` key of a column reference in a scalar formula,
-    /// resolved as `reference` resolves it.
-    fn column_key(&self, word: &str) -> Option<String> {
+    /// The `text_columns` key of a column reference, resolved as `reference`
+    /// resolves it: a column of the row formula's own table first.
+    fn column_key(&self, word: &str, ctx: Context<'_>) -> Option<String> {
         let has = |table: &str, column: &str| {
             self.columns
                 .get(table)
                 .is_some_and(|c| c.contains_key(column))
         };
+        if let Context::Row { table, .. } = ctx {
+            if has(table, word) {
+                return Some(format!("{table}.{word}"));
+            }
+        }
         let (table, column) = word.rsplit_once('.')?;
         if word.starts_with('@') || !table.contains('.') {
             return has(table, column).then(|| word.to_string());
@@ -551,8 +555,15 @@ mod tests {
         assert!(scalar("=COUNTUNIQUE(t.n * 2)")
             .unwrap_err()
             .contains("one column"));
-        let row = refs().to_excel("=COUNTUNIQUE(name)", Context::Row { table: "t", row: 2 });
-        assert!(row.unwrap_err().contains("row formula"));
+        // In a row formula too, the column of its own table or named in full
+        for column in ["name", "t.name"] {
+            let formula = format!("=1 / COUNTUNIQUE({column})");
+            let row = refs().to_excel(&formula, Context::Row { table: "t", row: 2 });
+            assert_eq!(
+                row.map(|t| (t.formula, t.has_range)),
+                Ok(("=1 / ROWS(UNIQUE($A$2:$A$4))".to_string(), true))
+            );
+        }
     }
 
     #[test]

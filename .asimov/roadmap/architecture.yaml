@@ -28,7 +28,23 @@ backlog:
     how: "A dated addendum: the four functions, the file, and that every result is evaluated once, one in error as a whole read again at each row that is given it"
     acceptance: "ADR-094 names the four and the file; architecture_docs.rs passes"
     model: "Sonnet 5.5, low: a short addendum"
-
+  - id: A-PAGE-05-ROW-FORMULA-OVER-A-RANGE
+    title: "Page 05 says that a table's formula over a range is an array formula of its cell too"
+    why: "Filed 2026-12-31 by the engine lane (E-EXPORT-ROW-FORMULA-OVER-A-RANGE). The table of what the export writes gives an array formula only for a group's =SUM(months.revenue); a row formula that reads a whole column (=SUM(n * 2)) is now one of its cell as well, as a plain formula is read at the row's cell by a spreadsheet"
+    how: "One row in docs/architecture/05-EXCEL-INTEGRATION.md's table, naming write_formula_cell (src/excel/exporter/cells.rs)"
+    acceptance: "The page names both; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: one row"
+  - id: A-LAMBDA-RECURSION-LIMIT
+    title: "Pages 12 and 13 name the limit on a LAMBDA that calls itself"
+    why: "Filed 2026-12-31 by the engine lane (E-LAMBDA-RECURSION-ABORTS). A LAMBDA may be 512 calls inside one another, and past that it is #NUM! (MAX_CALLS in src/core/array_calculator/evaluator/recursion.rs); a call has the stack its body needs, grown by the stacker crate, and a browser's module, whose stack cannot grow, refuses sooner (some 150 calls of a short body). Page 12's row on a formula nested deep enough to overflow the stack and page 13's table of limits do not have it"
+    how: "One row in docs/architecture/12-SECURITY.md and one in 13-LIMITS.md; the new dependency where the pages list those of the engine"
+    acceptance: "Both pages name MAX_CALLS and its file; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: two rows"
+  - id: A-ADR-058-FIVE-MORE-WHOLE-COLUMNS
+    title: "ADR-058's table names COUNTUNIQUE, VARP, STDEVP and the holidays of NETWORKDAYS and WORKDAY"
+    why: "Filed 2026-12-31 by the engine lane (E-COUNTUNIQUE-IN-A-ROW-FORMULA). In a row formula each read the row's one value; they now read the whole column, by ADR-058's own rule (an argument that Excel reads as a range): COUNTUNIQUE of one argument as COUNTA, VARP and STDEVP in every argument as VAR.P and STDEV.P, and the third argument of NETWORKDAYS and WORKDAY. src/core/array_calculator/whole_column.rs, TABLE"
+    how: "The five in the ADR's table, with a line of addendum dated 2026-12-31 that names a_row_formula_counts_the_column_and_its_holidays"
+    model: "Sonnet 5.5, low: a table's rows"
 done:
   - id: AR-VOI-UNDER-RISK
     title: "16-RISKS.md and 09-ANALYSIS-ENGINES.md follow ADR-083's addendum of 2026-12-17"

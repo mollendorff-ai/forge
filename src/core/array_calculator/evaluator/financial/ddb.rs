@@ -8,18 +8,10 @@ use crate::core::array_calculator::evaluator::{
 /// Evaluate `DDB`.
 pub(super) fn eval_ddb(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 4, 5)?;
-    let cost = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires cost"))?;
-    let salvage = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires salvage"))?;
-    let life = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires life"))?;
-    let mut period = evaluate(&args[3], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DDB requires period"))?;
+    let cost = evaluate(&args[0], ctx)?.number_for("DDB requires cost")?;
+    let salvage = evaluate(&args[1], ctx)?.number_for("DDB requires salvage")?;
+    let life = evaluate(&args[2], ctx)?.number_for("DDB requires life")?;
+    let mut period = evaluate(&args[3], ctx)?.number_for("DDB requires period")?;
     let factor = if args.len() > 4 {
         number_or(&args[4], ctx, 2.0)?
     } else {

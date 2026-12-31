@@ -282,9 +282,7 @@ fn eval_pv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalEr
 /// Evaluate `NPV`.
 fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 255)?;
-    let rate = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("NPV rate must be a number"))?;
+    let rate = evaluate(&args[0], ctx)?.number_for("NPV rate must be a number")?;
 
     let mut npv = 0.0;
     let mut period = 1;
@@ -309,7 +307,7 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
             // dropping one moves every later flow a period earlier
             // (roadmap E-TYPED-LOGICAL-AND-TEXT-ARGS)
             other if super::typed::is_typed(arg, ctx) => {
-                if let Some(n) = super::typed::typed_number(&other) {
+                if let Some(n) = super::typed::listed_number_if_any(&other)? {
                     npv += n / (1.0 + rate).powi(period);
                     period += 1;
                 }
@@ -325,17 +323,15 @@ fn eval_npv(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
 fn eval_irr(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     // IRR(values, [guess]). Older models pass the flows as separate
     // arguments, so a second argument is a guess only when the first
-    // is an array of several values.
+    // is an array, of one value too.
     let first = match args.first() {
         Some(arg) => evaluate(arg, ctx)?,
         None => return Err(EvalError::new("IRR requires cash flows")),
     };
     // The flows are read from the first argument as it is, not evaluated again
     let (values, guess) = match (&first, args) {
-        (Value::Array(flows), [_, guess]) if flows.len() > 1 => {
-            let guess = evaluate(guess, ctx)?
-                .as_cell_number()
-                .ok_or_else(|| EvalError::new("IRR guess must be a number"))?;
+        (Value::Array(flows), [_, guess]) => {
+            let guess = evaluate(guess, ctx)?.number_for("IRR guess must be a number")?;
             (
                 flows
                     .iter()
@@ -364,15 +360,9 @@ fn eval_irr(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 /// Evaluate `NPER`.
 fn eval_nper(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 3, 5)?;
-    let rate = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("NPER requires rate"))?;
-    let pmt = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("NPER requires payment"))?;
-    let pv = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("NPER requires present value"))?;
+    let rate = evaluate(&args[0], ctx)?.number_for("NPER requires rate")?;
+    let pmt = evaluate(&args[1], ctx)?.number_for("NPER requires payment")?;
+    let pv = evaluate(&args[2], ctx)?.number_for("NPER requires present value")?;
     let fv = optional_number(args, 3, ctx, 0.0)?;
     let due = payment_timing(args, 4, ctx)?;
 
@@ -396,15 +386,9 @@ fn eval_nper(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
 /// Evaluate `RATE`.
 fn eval_rate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 3, 6)?;
-    let nper = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("RATE requires nper"))?;
-    let pmt = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("RATE requires payment"))?;
-    let pv = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("RATE requires present value"))?;
+    let nper = evaluate(&args[0], ctx)?.number_for("RATE requires nper")?;
+    let pmt = evaluate(&args[1], ctx)?.number_for("RATE requires payment")?;
+    let pv = evaluate(&args[2], ctx)?.number_for("RATE requires present value")?;
     let fv = if args.len() > 3 {
         number_or(&args[3], ctx, 0.0)?
     } else {
@@ -435,15 +419,9 @@ fn eval_rate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
 /// Evaluate `SLN`.
 fn eval_sln(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 3)?;
-    let cost = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("SLN requires cost"))?;
-    let salvage = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("SLN requires salvage"))?;
-    let life = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("SLN requires life"))?;
+    let cost = evaluate(&args[0], ctx)?.number_for("SLN requires cost")?;
+    let salvage = evaluate(&args[1], ctx)?.number_for("SLN requires salvage")?;
+    let life = evaluate(&args[2], ctx)?.number_for("SLN requires life")?;
 
     if life == 0.0 {
         return Err(EvalError::new("SLN: life cannot be zero"));
@@ -454,18 +432,10 @@ fn eval_sln(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
 /// Evaluate `DB`.
 fn eval_db(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 4, 5)?;
-    let cost = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DB requires cost"))?;
-    let salvage = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DB requires salvage"))?;
-    let life = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DB requires life"))?;
-    let period = evaluate(&args[3], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DB requires period"))?;
+    let cost = evaluate(&args[0], ctx)?.number_for("DB requires cost")?;
+    let salvage = evaluate(&args[1], ctx)?.number_for("DB requires salvage")?;
+    let life = evaluate(&args[2], ctx)?.number_for("DB requires life")?;
+    let period = evaluate(&args[3], ctx)?.number_for("DB requires period")?;
     // Excel drops a fraction of a month: DB(10000, 1000, 5, 1, 6.5) is
     // 1845, the value for 6 (checked in Excel, 2026-11-14)
     let month = if args.len() > 4 {
@@ -523,12 +493,8 @@ fn eval_db(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalEr
 fn eval_mirr(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 3)?;
     let values = collect_numeric_values(&args[..1], ctx)?;
-    let finance_rate = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("MIRR requires finance rate"))?;
-    let reinvest_rate = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("MIRR requires reinvest rate"))?;
+    let finance_rate = evaluate(&args[1], ctx)?.number_for("MIRR requires finance rate")?;
+    let reinvest_rate = evaluate(&args[2], ctx)?.number_for("MIRR requires reinvest rate")?;
 
     if values.is_empty() {
         return Err(EvalError::new("MIRR requires cash flows"));
@@ -564,18 +530,10 @@ fn eval_ppmt(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
     // Principal payment for a given period
     // PPMT(rate, per, nper, pv, [fv], [type])
     require_args_range(name, args, 4, 6)?;
-    let rate = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("PPMT requires rate"))?;
-    let per = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("PPMT requires period"))?;
-    let nper = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("PPMT requires nper"))?;
-    let pv = evaluate(&args[3], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("PPMT requires present value"))?;
+    let rate = evaluate(&args[0], ctx)?.number_for("PPMT requires rate")?;
+    let per = evaluate(&args[1], ctx)?.number_for("PPMT requires period")?;
+    let nper = evaluate(&args[2], ctx)?.number_for("PPMT requires nper")?;
+    let pv = evaluate(&args[3], ctx)?.number_for("PPMT requires present value")?;
     let fv = optional_number(args, 4, ctx, 0.0)?;
     let due = payment_timing(args, 5, ctx)?;
     // Excel: a period outside 1 to nper is #NUM!, whatever the rate
@@ -595,18 +553,10 @@ fn eval_ipmt(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eval
     // Interest payment for a given period
     // IPMT(rate, per, nper, pv, [fv], [type])
     require_args_range(name, args, 4, 6)?;
-    let rate = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("IPMT requires rate"))?;
-    let per = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("IPMT requires period"))?;
-    let nper = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("IPMT requires nper"))?;
-    let pv = evaluate(&args[3], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("IPMT requires present value"))?;
+    let rate = evaluate(&args[0], ctx)?.number_for("IPMT requires rate")?;
+    let per = evaluate(&args[1], ctx)?.number_for("IPMT requires period")?;
+    let nper = evaluate(&args[2], ctx)?.number_for("IPMT requires nper")?;
+    let pv = evaluate(&args[3], ctx)?.number_for("IPMT requires present value")?;
     let fv = optional_number(args, 4, ctx, 0.0)?;
     let due = payment_timing(args, 5, ctx)?;
     // Excel: a period outside 1 to nper is #NUM!, whatever the rate
@@ -623,12 +573,8 @@ fn eval_effect(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Ev
     // Effective annual interest rate
     // EFFECT(nominal_rate, npery)
     require_args(name, args, 2)?;
-    let nominal_rate = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("EFFECT requires nominal rate"))?;
-    let npery = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("EFFECT requires periods per year"))?;
+    let nominal_rate = evaluate(&args[0], ctx)?.number_for("EFFECT requires nominal rate")?;
+    let npery = evaluate(&args[1], ctx)?.number_for("EFFECT requires periods per year")?;
     // Excel truncates the periods per year to a whole number
     let npery = npery.trunc();
 
@@ -648,12 +594,8 @@ fn eval_nominal(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
     // Nominal annual interest rate
     // NOMINAL(effect_rate, npery)
     require_args(name, args, 2)?;
-    let effect_rate = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("NOMINAL requires effective rate"))?;
-    let npery = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("NOMINAL requires periods per year"))?;
+    let effect_rate = evaluate(&args[0], ctx)?.number_for("NOMINAL requires effective rate")?;
+    let npery = evaluate(&args[1], ctx)?.number_for("NOMINAL requires periods per year")?;
     // Excel truncates the periods per year to a whole number
     let npery = npery.trunc();
 
@@ -820,23 +762,24 @@ mod tests {
         assert!(eval("RATE(10, 100, 1000)", &ctx).is_err());
     }
 
+    /// A column of types or of guesses gives a rate for each
+    /// (E-DATES-AND-PAYMENTS-OF-AN-ARRAY): the two rates of the test above,
+    /// and one rate twice, whatever the guess
     #[test]
-    fn test_rate_rejects_column_for_type_and_guess() {
-        let mut ctx = EvalContext::new();
-        let mut table = HashMap::new();
-        table.insert(
-            "c".to_string(),
-            vec![Value::Number(0.0), Value::Number(1.0)],
-        );
-        ctx.tables.insert(
-            "t".to_string(),
-            table.into_iter().map(|(k, v)| (k, v.into())).collect(),
-        );
-        for formula in [
-            "RATE(48, -200, 8000, 0, t.c)",
-            "RATE(48, -200, 8000, 0, 0, t.c)",
+    fn test_rate_of_a_column_of_types_or_guesses() {
+        let ctx = EvalContext::new();
+        for (formula, expected) in [
+            (
+                "SUM(RATE(48, -200, 8000, 0, {0,1}))",
+                0.007_701_472_488_23 + 0.008_052_981_923_906,
+            ),
+            (
+                "SUM(RATE(48, -200, 8000, 0, 0, {0.01,0.02}))",
+                2.0 * 0.007_701_472_488_23,
+            ),
         ] {
-            assert!(eval(formula, &ctx).is_err(), "{formula}");
+            let sum = eval_number(formula, &ctx);
+            assert!((sum - expected).abs() < 1e-9, "{formula}: {sum}");
         }
     }
 
@@ -1279,6 +1222,21 @@ mod tests {
     fn npv_leaves_out_text() {
         use super::super::tests::{near, number};
         assert!(near(number("NPV(0.1, 110, \"x\")"), 100.0));
+    }
+
+    /// A column of one flow and a guess: IRR needs a flow out and one in, so
+    /// it is #NUM!, as `LibreOffice` 26.2 and Gnumeric 1.12 give. The guess
+    /// was read as a second flow, and the rate -0.999
+    #[test]
+    fn a_guess_after_a_column_of_one_flow_is_no_flow() {
+        use super::super::tests as h;
+        let ctx = h::table(&[("v", h::numbers(&[-100.0]))]);
+        for formula in ["IRR(t.v, 0.1)", "IRR({-100}, 0.1)"] {
+            h::fails_in(formula, &ctx, "#NUM!");
+        }
+        // flows given one by one, as older models give them: 110/100 - 1
+        let irr = h::number("IRR(-100, 110)");
+        assert!((irr - 0.1).abs() < 1e-9, "{irr}");
     }
 
     /// Cash flows with no number in them, a period outside the loan and

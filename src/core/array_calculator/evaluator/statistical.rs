@@ -106,12 +106,8 @@ fn mode_values(args: &[Expr], ctx: &EvalContext) -> Result<Vec<f64>, EvalError> 
             },
             Value::Number(n) => values.push(*n),
             Value::Text(text) if date_serial(text).is_some() => values.extend(date_serial(text)),
-            Value::Text(text) if typed::is_typed(arg, ctx) => {
-                values.push(typed::typed_number(&value).ok_or_else(|| {
-                    EvalError::new(format!(
-                        "#VALUE!: \"{text}\" typed into the list is not a number"
-                    ))
-                })?);
+            Value::Text(_) if typed::is_typed(arg, ctx) => {
+                values.push(typed::listed_number(&value)?);
             },
             _ => {},
         }
@@ -144,9 +140,7 @@ fn eval_percentile_etc(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<V
     if values.is_empty() {
         return Err(EvalError::new("PERCENTILE of empty set"));
     }
-    let k = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("PERCENTILE k must be a number"))?;
+    let k = evaluate(&args[1], ctx)?.number_for("PERCENTILE k must be a number")?;
     if !(0.0..=1.0).contains(&k) {
         return Err(EvalError::new("PERCENTILE k must be between 0 and 1"));
     }
@@ -162,8 +156,7 @@ fn eval_quartile_etc(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Val
         return Err(EvalError::new("QUARTILE of empty set"));
     }
     let quart = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("QUARTILE quart must be a number"))?
+        .number_for("QUARTILE quart must be a number")?
         .trunc();
     if !(0.0..=4.0).contains(&quart) {
         return Err(EvalError::new("QUARTILE quart must be 0, 1, 2, 3, or 4"));
@@ -185,8 +178,7 @@ fn eval_percentile_exc_etc(
         return Err(EvalError::new(format!("{name} of empty set")));
     }
     let arg = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new(format!("{name}: the second argument must be a number")))?;
+        .number_for(format_args!("{name}: the second argument must be a number"))?;
     // A quartile is the percentile of a quarter, three and no more
     let k = if name == "QUARTILE.EXC" {
         let quart = arg.trunc();
@@ -273,9 +265,7 @@ fn eval_large(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
     // Excel rounds a fractional k up for LARGE (LARGE(x, 1.5) is the
     // second largest; checked in Excel, 2026-11-14) and down for
     // SMALL: LARGE(k) is SMALL(n + 1 - k) with the index cut
-    let k = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("LARGE: k must be a number"))?;
+    let k = evaluate(&args[1], ctx)?.number_for("LARGE: k must be a number")?;
     let Some(k) = rank_in(k.ceil(), values.len()) else {
         return Err(EvalError::new(format!(
             "LARGE: k={k} out of range (1..{})",
@@ -294,9 +284,7 @@ fn eval_small(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
     if values.is_empty() {
         return Err(EvalError::new("SMALL: array is empty"));
     }
-    let k = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("SMALL: k must be a number"))?;
+    let k = evaluate(&args[1], ctx)?.number_for("SMALL: k must be a number")?;
     let Some(k) = rank_in(k.trunc(), values.len()) else {
         return Err(EvalError::new(format!(
             "SMALL: k={k} out of range (1..{})",
@@ -311,9 +299,7 @@ fn eval_small(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
 /// Evaluate `RANK` and `RANK.EQ`.
 fn eval_rank_etc(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range(name, args, 2, 3)?;
-    let number = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("RANK: number must be a number"))?;
+    let number = evaluate(&args[0], ctx)?.number_for("RANK: number must be a number")?;
     let values = collect_numeric_values(&args[1..2], ctx)?;
     if values.is_empty() {
         return Err(EvalError::new("RANK: array is empty"));

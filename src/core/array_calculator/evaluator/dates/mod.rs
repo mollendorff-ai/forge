@@ -12,7 +12,6 @@ use super::{evaluate, parse_date_value, require_args, EvalContext, EvalError, Ex
 use chrono::Datelike;
 
 use super::require_args_range;
-use chrono::Timelike;
 
 /// Try to evaluate a date function. Returns None if function not recognized.
 pub fn try_evaluate(

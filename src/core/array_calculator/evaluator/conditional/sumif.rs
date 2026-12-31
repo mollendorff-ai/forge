@@ -39,7 +39,7 @@ pub fn eval_sumif(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 /// Evaluate SUMIFS function
 pub fn eval_sumifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if args.len() < 3 || args.len().is_multiple_of(2) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "SUMIFS requires sum_range, criteria_range1, criteria1, ...",
         ));
     }

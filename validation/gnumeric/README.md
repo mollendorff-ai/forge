@@ -11,9 +11,9 @@ All validation comes from trusted third-party sources.
 
 ### Test Coverage
 
-- **2,630 formula tests** across 87 YAML files (`VALIDATION.md` has the latest run)
+- **2,665 formula tests** across 88 YAML files (`VALIDATION.md` has the latest run)
 - **38 function test files** covering math, text, date, financial, lookup, aggregation, statistical, trigonometric, logical, and information functions
-- **38 edge case test files** (3 of them in `edge/includes`) covering boundary conditions, type coercion, error propagation, and numeric precision
+- **39 edge case test files** (3 of them in `edge/includes`) covering boundary conditions, type coercion, error propagation, and numeric precision
 
 ## Requirements
 
@@ -28,7 +28,7 @@ All validation comes from trusted third-party sources.
   apt install gnumeric
   ```
 
-- **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 231 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
+- **LibreOffice 24.8 or later**: `soffice` in PATH (or named with `--soffice`), for the 240 cases Gnumeric 1.12 cannot judge (each has a `libreoffice:` key saying why: no `LET`, `UNIQUE` or `XLOOKUP`, `DATEDIF` read from an xlsx file gives #VALUE!, and a few results where Gnumeric differs from Excel). Without it those cases fail and say so.
 
   ```bash
   # macOS
@@ -91,7 +91,7 @@ src/
 
 tests/
 ├── functions/   # 49 YAML files: Excel function tests
-└── edge/        # 38 YAML files: edge cases, 2 in edge/includes
+└── edge/        # 39 YAML files: edge cases, 2 in edge/includes
 ```
 
 ### Its own tests

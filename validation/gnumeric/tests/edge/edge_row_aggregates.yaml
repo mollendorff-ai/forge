@@ -28,6 +28,38 @@ months:
   clipped: "=MAX(25, revenue)"
   weighted: "=SUMPRODUCT(revenue, q)"
 
+# A range worked on item by item inside the function that reads it
+# (E-EXPORT-ROW-FORMULA-OVER-A-RANGE): n = 3, 1, 2, so 2n sums to 12, its
+# product is 48, its mean 4 and deviations 2, -2, 0 (STDEV 2); above 1 are 3
+# and 2; the longest text has 4 letters. As a plain formula a spreadsheet
+# reads the row's cell: 6, 2 and 4.
+worked:
+  n: [3, 1, 2]
+  t: ["a", "bbbb", "cc"]
+  twice: "=SUM(n * 2)"
+  above_one: "=SUM(IF(n > 1, n, 0))"
+  longest: "=MAX(LEN(t))"
+  share: "=n / SUM(n * 1)"
+  product: "=PRODUCT(n * 2)"
+  largest: "=LARGE(n * 2, 1)"
+  spread: "=STDEV(n * 2)"
+  other: "=SUM(months.revenue * months.q)"
+
+# E-COUNTUNIQUE-IN-A-ROW-FORMULA: these read the row's one value. By hand:
+#   1, 1, 2 holds 2 values, mean 4/3, variance 2/9; from Monday 15 January 2024
+#   to Friday 19 the holidays 16, 17 and 18 leave 2 workdays, and the workday
+#   after Monday is that Friday, day 45310
+counted:
+  k: [1, 1, 2]
+  start: [2024-01-15, 2024-01-15, 2024-01-15]
+  end: [2024-01-19, 2024-01-19, 2024-01-19]
+  off: [2024-01-16, 2024-01-17, 2024-01-18]
+  distinct: "=COUNTUNIQUE(k)"
+  varp: "=VARP(k)"
+  stdevp: "=STDEVP(k)"
+  workdays: "=NETWORKDAYS(start, end, off)"
+  next: "=WORKDAY(start, 1, off) - DATE(2024, 1, 1)"
+
 quarters:
   quarter: [1, 2, 3]
   p: [0.25, 0.5, 0.75]
@@ -263,3 +295,64 @@ assumptions:
     value: null
     formula: "=INDEX(months.weighted, 5)"
     expected: 320
+  test_worked_twice_row_1:
+    value: null
+    formula: "=INDEX(worked.twice, 1)"
+    expected: 12
+  test_worked_twice_row_2:
+    value: null
+    formula: "=INDEX(worked.twice, 2)"
+    expected: 12
+  test_worked_above_one_row_2:
+    value: null
+    formula: "=INDEX(worked.above_one, 2)"
+    expected: 5
+  test_worked_longest_row_1:
+    value: null
+    formula: "=INDEX(worked.longest, 1)"
+    expected: 4
+  test_worked_share_row_1:
+    value: null
+    formula: "=INDEX(worked.share, 1)"
+    expected: 0.5
+  test_worked_share_row_3:
+    value: null
+    formula: "=INDEX(worked.share, 3)"
+    expected: 0.3333333333333333  # 2 / 6
+  test_worked_product_row_3:
+    value: null
+    formula: "=INDEX(worked.product, 3)"
+    expected: 48
+  test_worked_largest_row_2:
+    value: null
+    formula: "=INDEX(worked.largest, 2)"
+    expected: 6
+  test_worked_spread_row_1:
+    value: null
+    formula: "=INDEX(worked.spread, 1)"
+    expected: 2
+  test_worked_other_row_2:
+    value: null
+    formula: "=INDEX(worked.other, 2)"
+    expected: 320
+  test_counted_distinct_row_1:
+    value: null
+    formula: "=INDEX(counted.distinct, 1)"
+    expected: 2
+    libreoffice: "Gnumeric 1.12 has no UNIQUE"
+  test_counted_varp_row_1:
+    value: null
+    formula: "=INDEX(counted.varp, 1)"
+    expected: 0.2222222222222222  # 2 / 9
+  test_counted_stdevp_row_3:
+    value: null
+    formula: "=INDEX(counted.stdevp, 3)"
+    expected: 0.4714045207910317  # the square root of 2 / 9
+  test_counted_workdays_row_1:
+    value: null
+    formula: "=INDEX(counted.workdays, 1)"
+    expected: 2
+  test_counted_next_row_2:
+    value: null
+    formula: "=INDEX(counted.next, 2)"
+    expected: 18  # January 19 less January 1

@@ -145,23 +145,11 @@ fn finite(result: f64) -> Result<Value, EvalError> {
     }
 }
 
-/// An operand of arithmetic as a number: text as VALUE reads it, as Excel's
-/// operators do (`"50%"`, `"$5"`, `"1,000"`; blind case B23 of
-/// E-RANGE-NUMERIC-TEXT), with spaces around it but no other whitespace (a
-/// tab or a no-break space is no number).
-fn operand(value: &Value) -> Option<f64> {
-    match value {
-        Value::Text(text) => value
-            .as_number()
-            .or_else(|| super::text::convert::read_number(text.trim_matches(' '))),
-        other => other.as_number(),
-    }
-}
-
-/// Both operands as numbers, or an error naming the side that is not one.
+/// Both operands as numbers, text as VALUE reads it (`"50%"`; blind case B23
+/// of E-RANGE-NUMERIC-TEXT), or an error naming the side that is not one.
 fn numbers(left: &Value, right: &Value) -> Result<(f64, f64), EvalError> {
-    let l = operand(left).ok_or_else(|| EvalError::new("Left operand must be a number"))?;
-    let r = operand(right).ok_or_else(|| EvalError::new("Right operand must be a number"))?;
+    let l = left.number_for("Left operand must be a number")?;
+    let r = right.number_for("Right operand must be a number")?;
     Ok((l, r))
 }
 
@@ -207,12 +195,8 @@ fn evaluate_scalar_binary_op(op: &str, left: &Value, right: &Value) -> Result<Va
         // `+` adds, as in Excel: a date is its day number and "5" is 5.
         // Text that is neither is #VALUE!; `&` joins text (ADR-054).
         "+" => {
-            let (Some(l), Some(r)) = (operand(left), operand(right)) else {
-                return Err(EvalError::new(
-                    "#VALUE!: + adds numbers; use & or CONCAT to join text",
-                ));
-            };
-            finite(l + r)
+            let joins = "#VALUE!: + adds numbers; use & or CONCAT to join text";
+            finite(left.number_for(joins)? + right.number_for(joins)?)
         },
         "-" => {
             let (l, r) = numbers(left, right)?;
@@ -375,20 +359,16 @@ pub(super) fn evaluate_unary_op(op: &str, operand: &Value) -> Result<Value, Eval
         return Ok(Value::Array(Grid::new(items, grid.columns())));
     }
     match op {
-        // -(an empty cell) is 0 (ADR-059), and so is its percent
-        "-" | "%" if matches!(operand, Value::Null) => Ok(Value::Number(0.0)),
+        // -(an empty cell) is 0 (ADR-059), and so is its percent; text is
+        // read as VALUE reads it (E-NUMBER-TEXT-IN-ARGUMENTS)
         "-" => {
-            let n = operand
-                .as_number()
-                .ok_or_else(|| EvalError::new("Operand must be a number"))?;
+            let n = operand.number_for("Operand must be a number")?;
             // 0 - n, so that -(0) is 0 and not -0, as Excel shows it
             Ok(Value::Number(0.0 - n))
         },
         // Excel's `x%`, a hundredth of x
         "%" => {
-            let n = operand
-                .as_number()
-                .ok_or_else(|| EvalError::new("Operand of % must be a number"))?;
+            let n = operand.number_for("Operand of % must be a number")?;
             Ok(Value::Number(n / 100.0))
         },
         _ => Err(EvalError::new(format!("Unknown unary operator: {op}"))),

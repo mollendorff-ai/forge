@@ -38,7 +38,7 @@ pub fn eval_rept(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 /// delimiter between the pieces; a column or range gives all its values
 pub fn eval_textjoin(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if args.len() < 3 {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "TEXTJOIN requires at least 3 arguments, got {}",
             args.len()
         )));

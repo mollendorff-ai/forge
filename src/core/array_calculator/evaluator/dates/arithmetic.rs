@@ -52,15 +52,9 @@ fn eval_day(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalE
 /// Evaluate `DATE`.
 fn eval_date(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 3)?;
-    let year = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DATE: year must be a number"))?;
-    let month = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DATE: month must be a number"))?;
-    let day = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("DATE: day must be a number"))?;
+    let year = evaluate(&args[0], ctx)?.number_for("DATE: year must be a number")?;
+    let month = evaluate(&args[1], ctx)?.number_for("DATE: month must be a number")?;
+    let day = evaluate(&args[2], ctx)?.number_for("DATE: day must be a number")?;
 
     // Excel cuts each to a whole number. A year from 0 to 1899 is that
     // many years after 1900 (DATE(99, 1, 1) is 1999-01-01); below 0 or
@@ -127,9 +121,11 @@ const LAST_SERIAL: i64 = 2_958_465;
 
 /// The year, month and day of a date or of Excel's serial, as Excel's YEAR,
 /// MONTH and DAY give them: a serial below 61 is in Excel's 1900, whose
-/// serial 0 is 1900-01-00 and 60 the 29 February 1900 that never was
+/// serial 0 is 1900-01-00 and 60 the 29 February 1900 that never was. An
+/// empty cell is its 0 (ADR-059)
 fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
     match value {
+        Value::Null => Ok((1900, 1, 0)),
         Value::Number(n) if (0.0..61.0).contains(n) => {
             // Cut to whole days, as Excel cuts a serial
             let whole = n.to_u32().unwrap_or_default();
@@ -145,7 +141,6 @@ fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
         },
         other => {
             let date = parse_date_value(other)?;
-            past_the_last(date)?;
             Ok((date.year(), date.month(), date.day()))
         },
     }
@@ -155,9 +150,7 @@ fn date_parts(value: &Value) -> Result<(i32, u32, u32), EvalError> {
 fn eval_edate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
     let start_date = evaluate(&args[0], ctx)?;
-    let months = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("EDATE requires months as number"))?;
+    let months = evaluate(&args[1], ctx)?.number_for("EDATE requires months as number")?;
 
     let date = parse_date_value(&start_date)?;
 
@@ -176,30 +169,21 @@ fn eval_edate(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, Eva
 fn eval_eomonth(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
     let start_date = evaluate(&args[0], ctx)?;
-    let months = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("EOMONTH requires months as number"))?;
+    let months = evaluate(&args[1], ctx)?.number_for("EOMONTH requires months as number")?;
 
     let date = parse_date_value(&start_date)?;
 
-    let adjusted = months
+    // The first of the month after, less a day
+    let last_day = months
         .to_i64()
         .and_then(|months| add_months(date, months))
+        .and_then(|day| add_months(day - Days::new(u64::from(day.day0())), 1))
+        .and_then(|first| first.pred_opt())
         .ok_or_else(|| {
             EvalError::new(format!(
                 "#NUM!: EOMONTH: {months} months is past every date"
             ))
         })?;
-
-    // Get last day of that month
-    let year = adjusted.year();
-    let month = adjusted.month();
-    let last_day = if month == 12 {
-        NaiveDate::from_ymd_opt(year + 1, 1, 1).and_then(|d| d.pred_opt())
-    } else {
-        NaiveDate::from_ymd_opt(year, month + 1, 1).and_then(|d| d.pred_opt())
-    }
-    .ok_or_else(|| EvalError::new("EOMONTH: Invalid date result"))?;
 
     from_day_0(name, last_day)
 }
@@ -213,19 +197,8 @@ fn from_day_0(name: &str, date: NaiveDate) -> Result<Value, EvalError> {
             "#NUM!: {name} gives {date}, before 1900-01-00, Excel's day 0"
         )));
     }
-    past_the_last(date)?;
-    Ok(crate::core::array_calculator::evaluator::date_result(date))
-}
-
-/// `#NUM!` for a date after 9999-12-31, the last date Excel holds (Excel's
-/// DATE page): `YEAR(2958466)` and `EDATE(2958465, 1)`
-fn past_the_last(date: NaiveDate) -> Result<(), EvalError> {
-    if date > NaiveDate::from_ymd_opt(9999, 12, 31).unwrap() {
-        return Err(EvalError::new(format!(
-            "#NUM!: {date} is after 9999-12-31, the last date Excel holds"
-        )));
-    }
-    Ok(())
+    super::super::serial::none_after_9999(date)
+        .map(crate::core::array_calculator::evaluator::date_result)
 }
 
 /// Evaluate `DAYS`.
@@ -564,16 +537,17 @@ mod tests {
     #[test]
     fn past_the_last_date() {
         use crate::core::array_calculator::evaluator::tests::fails_with;
-        use chrono::NaiveDate;
+        use chrono::{Datelike, NaiveDate};
         fails_with(
             "DATE(9999, 13, 1)",
             "#NUM!: DATE gives +10000-01-01, after 9999-12-31, the last date Excel holds",
         );
-        let base = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
-        let last = (NaiveDate::MAX - base).num_days();
+        // To the last month the calendar of the library holds, which has no
+        // month after it
+        let months = (NaiveDate::MAX.year() - 9999) * 12;
         fails_with(
-            &format!("EOMONTH({last}, 0)"),
-            "EOMONTH: Invalid date result",
+            &format!("EOMONTH(2958465, {months})"),
+            &format!("#NUM!: EOMONTH: {months} months is past every date"),
         );
     }
 

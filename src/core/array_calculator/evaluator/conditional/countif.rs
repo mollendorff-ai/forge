@@ -24,7 +24,7 @@ pub fn eval_countif(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 /// Evaluate COUNTIFS function
 pub fn eval_countifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if args.len() < 2 || !args.len().is_multiple_of(2) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "COUNTIFS requires criteria_range1, criteria1, ...",
         ));
     }

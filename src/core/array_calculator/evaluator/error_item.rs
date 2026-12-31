@@ -33,6 +33,31 @@ pub(super) fn holding(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError
     evaluate(expr, ctx).and_then(one)
 }
 
+/// An argument of COUNT and COUNTA: one that is an error is a value among
+/// the others, as an item in error is (E-ERROR-IN-AN-ARGUMENT), when the
+/// error is one Excel gives. Any other is refused still, of an item too: a
+/// name that names nothing, a misspelling, and an error [`unread`].
+pub(super) fn counted(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
+    let uncounted = |e: &EvalError| unread(e) || e.message.starts_with("Unknown ");
+    let value = holding(expr, ctx).or_else(|e| {
+        if uncounted(&e) {
+            Err(e)
+        } else {
+            Ok(Value::Error(e))
+        }
+    })?;
+    if let Value::Array(items) = &value {
+        let refused = items.iter().find_map(|item| match item {
+            Value::Error(e) if uncounted(e) => Some(e.clone()),
+            _ => None,
+        });
+        if let Some(e) = refused {
+            return Err(e);
+        }
+    }
+    Ok(value)
+}
+
 /// What reads the value `evaluate` gives: no function (a cell's formula)
 pub(super) const NO_READER: u8 = 0;
 /// An aggregate, or IF's and NOT's condition: in Excel its answer is the
@@ -74,10 +99,11 @@ pub(super) fn reader(name: &str) -> u8 {
 /// reader may answer in Excel, so the error is not read as an answer
 const UNREAD: &str = "met inside a function that does not hand an item's error on yet, so it is not read as an answer";
 
-/// Whether `e` is an item's error met by a reader that may answer in Excel
-/// ([`reader`]): what reads an error as an answer refuses it
-pub(super) fn unread(e: &EvalError) -> bool {
-    e.message.contains(UNREAD)
+/// Whether what reads an error as an answer refuses `e`: a refusal of
+/// Forge's own ([`EvalError::refused`]), an item's error met by a reader that
+/// may answer in Excel ([`reader`]) among them
+pub(super) const fn unread(e: &EvalError) -> bool {
+    e.refused
 }
 
 /// `value`, unless it holds an error: an item's error is the formula's,
@@ -90,17 +116,15 @@ pub(super) fn met(value: Value, reader: u8) -> Result<Value, EvalError> {
             .enumerate()
             .find(|(_, item)| matches!(item, Value::Error(_)))
         {
-            let unread = if reader == OTHER && !unread(e) {
+            let said = if reader == OTHER && !unread(e) {
                 format!("; {UNREAD}")
             } else {
                 String::new()
             };
-            return Err(EvalError::new(format!(
-                "{} (item {} of {}{unread})",
-                e.message,
-                at + 1,
-                grid.len()
-            )));
+            return Err(EvalError {
+                message: format!("{} (item {} of {}{said})", e.message, at + 1, grid.len()),
+                refused: reader == OTHER || unread(e),
+            });
         }
     }
     one(value)
@@ -144,7 +168,7 @@ mod tests {
         let again = Value::Array(vec![Value::Error(unread_error.clone())].into());
         assert_eq!(
             met(again, reader("SORT")),
-            Err(EvalError::new(format!(
+            Err(EvalError::refusal(format!(
                 "{} (item 1 of 1)",
                 unread_error.message
             )))
@@ -616,6 +640,188 @@ mod tests {
             })
             .collect();
         assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    /// IFERROR, IFNA, the IS functions and TYPE do not answer for what only
+    /// Forge refuses: Excel gives 4 for the sum (3 + 1, INDEX of a list),
+    /// 200 for NPV's (110/1.1 + 120/1.2), 2024 for the year and takes no
+    /// `LEFT()`; each was the fallback, or an error, in silence
+    #[test]
+    fn a_refusal_of_forges_own_is_no_error_to_answer_for() {
+        let ctx = blind();
+        for (argument, message) in [
+            ("SUM(INDEX(d.n, {1,2}))", "single value"),
+            ("SUM(NPV({0.1,0.2}, 110))", "NPV rate"),
+            ("YEAR(\"1/15/2024\")", "Invalid date format"),
+            ("HOUR(\"1:00PM\")", "Could not parse time"),
+            ("LEFT()", "requires 1-2 arguments"),
+            ("IF(1, 2, 3, 4)", "requires 2-3 arguments"),
+            ("NOSUCH(1)", "Unknown function: NOSUCH"),
+            (
+                "ACCRINT(\"1/15/2024\", 1, 2, 0.1, 1, 2)",
+                "Invalid date format",
+            ),
+            ("TEXT(1, \"[h]:mm\")", "is not one Forge reads"),
+        ] {
+            for formula in [
+                format!("IFERROR({argument}, 0)"),
+                format!("IFNA({argument}, 0)"),
+                format!("ISERROR({argument})"),
+                format!("ISNUMBER({argument})"),
+                format!("TYPE({argument})"),
+                format!("SUM(IFERROR(IF({{TRUE,FALSE}}, {argument}, 1), 0))"),
+            ] {
+                h::fails_in(&formula, &ctx, message);
+            }
+        }
+        // a fallback not taken is not read
+        h::is_exactly_in("IFERROR(5, SUM(INDEX(d.n, {1,2})))", &ctx, 5.0);
+        // Excel's own error is answered for, its message with a code or not:
+        // each is #VALUE!, #DIV/0!, #NUM! or #N/A there, by its page
+        for argument in [
+            "YEAR(\"abc\")",
+            "YEAR(\"2024-13-45\")",
+            "HOUR(\"noon\")",
+            "NPV(\"a\", 110)",
+            "SQRT(\"a\")",
+            "1/0",
+            "LN(0)",
+            "LARGE(d.n, 99)",
+            "MATCH(99, d.n, 0)",
+            "CHOOSE(9, 1, 2)",
+        ] {
+            h::is_exactly_in(&format!("IFERROR({argument}, 7)"), &ctx, 7.0);
+        }
+    }
+
+    /// COUNT and COUNTA count an error of Excel's own, and refuse what only
+    /// Forge refuses: Excel counts 2 in the first four (`LibreOffice` 24.2)
+    /// and 1 in the two dates, takes no `LEFT()` for a formula, and a name
+    /// that names nothing is a misspelling. They counted 0 (found by a code
+    /// review)
+    #[test]
+    fn a_refusal_of_forges_own_is_not_counted() {
+        let ctx = blind();
+        for (argument, message) in [
+            ("INDEX(d.n, {1,2})", "single value"),
+            ("NPV({0.1,0.2}, 100)", "NPV rate"),
+            ("XLOOKUP({1,2}, d.n, d.t, 0, {0,1})", "single value"),
+            ("YEAR(\"1/15/2024\")", "Invalid date format"),
+            ("LEFT()", "requires 1-2 arguments"),
+            ("nope", "Unknown variable: nope"),
+            ("COUNTIF(d.nope, {1,2})", "Unknown column: d.nope"),
+        ] {
+            for count in ["COUNT", "COUNTA"] {
+                h::fails_in(&format!("{count}(1, {argument})"), &ctx, message);
+            }
+        }
+        // each of these is an error in Excel, by its page: #DIV/0!, #NUM! or
+        // #N/A, which COUNT skips and COUNTA counts
+        for argument in [
+            "1/0",
+            "MOD(1, 0)",
+            "SQRT(-1)",
+            "LN(0)",
+            "ACOS(2)",
+            "LARGE(d.n, 99)",
+            "AVERAGEIF(d.n, 99)",
+            "AVERAGE({\"a\"})",
+            "STDEV({1})",
+            "CORREL({1,1}, {1,2})",
+            "MATCH(99, d.n, 0)",
+        ] {
+            h::is_exactly_in(&format!("COUNT(1, {argument})"), &ctx, 1.0);
+            h::is_exactly_in(&format!("COUNTA(1, {argument})"), &ctx, 2.0);
+        }
+    }
+
+    /// What a code review found of a refusal that lost its mark, and of an
+    /// error that was given one. Excel answers each of the first list: 1, 8,
+    /// 7 and 1 for a value looked up in a cell that holds it (`LibreOffice`
+    /// 26.2), 22 for the row 2 and 20, 2,000,000 values, TRUE for OFFSET's
+    /// reference and 45293 for the date typed into the list, or takes no such
+    /// formula; the last list is text in an array of one, #VALUE!
+    #[test]
+    fn a_refusal_keeps_its_mark_and_an_error_gets_none() {
+        let ctx = h::table(&[
+            ("a", h::numbers(&[1.0, 2.0, 3.0])),
+            ("n", h::texts(&["x", "y", "z"])),
+        ]);
+        for argument in [
+            "MATCH(7, 7 + 0, 0)",
+            "XMATCH(7, 7 + 0)",
+            "XLOOKUP(7, 7 + 0, 8)",
+            "XLOOKUP(7, {7,8}, 8)",
+            "VLOOKUP(7, 7 + 0, 1, FALSE)",
+            "SUM(XLOOKUP(2, t.a, CHOOSE({1,2}, t.a, t.a * 10)))",
+            "SUM(SEQUENCE(2000, 1000))",
+            "SUM(\"1/2/2024\")",
+            "MAX(\"1/2/2024\", 1)",
+            "MODE(\"1/2/2024\", 1, 1)",
+            "NPV(0.1, \"1/2/2024\")",
+            "NORM.DIST(1, 0, 1, \"1/2/2024\")",
+            "SCENARIO(\"typo\", \"y\")",
+            "SUMPRODUCT()",
+            "ISREF(OFFSET(t.a, 0, 0, 2, 2))",
+            "ISREF(LEFT())",
+        ] {
+            for formula in ["IFERROR(_, -999)", "COUNT(1, _)", "ISERROR(_)"] {
+                let formula = formula.replace('_', argument);
+                let got = h::eval(&formula, &ctx);
+                assert!(got.as_ref().is_err_and(|e| e.refused), "{formula}: {got:?}");
+            }
+        }
+        let got = h::eval("COUNT(\"1/2/2024\")", &ctx);
+        assert!(got.as_ref().is_err_and(|e| e.refused), "{got:?}");
+        for argument in [
+            "ISEVEN(FILTER(t.n, t.a = 1))",
+            "EFFECT(FILTER(t.n, t.a = 1), 4)",
+            "EDATE(FILTER(t.n, t.a = 1), 1)",
+            "SUM(\"abc\")",
+            "NORM.DIST(1, 0, 1, \"abc\")",
+            // more rows, or columns, than a sheet has
+            "SUM(SEQUENCE(1048577))",
+            "SUM(SEQUENCE(100, 16385))",
+            "SUM(SEQUENCE(-1))",
+        ] {
+            h::is_exactly_in(&format!("IFERROR({argument}, -999)"), &ctx, -999.0);
+        }
+        h::is_exactly_in("COUNT(\"abc\", 1)", &ctx, 1.0);
+        h::is_exactly_in("SUM(SEQUENCE(1, 16384) * 0 + 1)", &ctx, 16_384.0);
+    }
+
+    /// What mutants of the code showed no test held. An array of one is its
+    /// item where one value is taken, and a list of fallbacks is given whole
+    /// to one value not found (`LibreOffice` 26.2: 6, 11 and 11). A date in a
+    /// cell counts as the number it is; SUMPRODUCT takes 255 arrays (its
+    /// page), and LET pairs and a calculation (its page)
+    #[test]
+    fn one_value_and_the_number_of_arguments() {
+        let ctx = h::table(&[
+            ("a", h::numbers(&[1.0, 2.0])),
+            ("d", h::texts(&["2024-01-15", "2024-02-01"])),
+        ]);
+        let ones = |count: usize| format!("SUMPRODUCT({})", vec!["1"; count].join(","));
+        for (formula, expected) in [
+            ("SUM(SEQUENCE(1, {3}))", 6.0),
+            ("SUM(XLOOKUP({9}, {1;2}, {10;20}, {5,6}))", 11.0),
+            ("SUM(XLOOKUP(9, {1;2}, {10;20}, {5,6}))", 11.0),
+            ("COUNT(INDEX(t.d, 1), 1)", 2.0),
+            (ones(255).as_str(), 1.0),
+        ] {
+            h::is_exactly_in(formula, &ctx, expected);
+        }
+        for (formula, message) in [
+            (ones(256).as_str(), "SUMPRODUCT takes 1 to 255 arrays"),
+            ("LET(5)", "LET requires pairs of name/value"),
+            ("LET(x, 1, y, 2)", "LET requires pairs of name/value"),
+            ("SUM(SEQUENCE(1, {3,4}))", "single value"),
+        ] {
+            h::fails_in(formula, &ctx, message);
+        }
+        let days = Value::Array(vec![Value::Number(1.0), Value::Number(2.0)].into());
+        let got = super::super::serial::parse_date_value(&days);
+        assert!(got.as_ref().is_err_and(|e| e.refused), "{got:?}");
     }
 
     /// The blind agent's table

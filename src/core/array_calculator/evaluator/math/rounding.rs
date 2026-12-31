@@ -60,9 +60,7 @@ fn decimals_arg(args: &[Expr], ctx: &EvalContext) -> Result<f64, EvalError> {
 
 pub fn eval_round(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("ROUND", args, 1, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("ROUND requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("ROUND requires a number")?;
     Ok(Value::Number(round_with(
         val,
         decimals_arg(args, ctx)?,
@@ -72,9 +70,7 @@ pub fn eval_round(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
 pub fn eval_roundup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("ROUNDUP", args, 1, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("ROUNDUP requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("ROUNDUP requires a number")?;
     Ok(Value::Number(round_with(
         val,
         decimals_arg(args, ctx)?,
@@ -84,9 +80,7 @@ pub fn eval_roundup(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 
 pub fn eval_rounddown(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("ROUNDDOWN", args, 1, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("ROUNDDOWN requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("ROUNDDOWN requires a number")?;
     Ok(Value::Number(round_with(
         val,
         decimals_arg(args, ctx)?,
@@ -96,9 +90,7 @@ pub fn eval_rounddown(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalErr
 
 pub fn eval_floor(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("FLOOR", args, 1, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("FLOOR requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("FLOOR requires a number")?;
     let sig = if args.len() > 1 {
         number_or(&args[1], ctx, 1.0)?
     } else {
@@ -120,9 +112,7 @@ pub fn eval_floor(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> 
 
 pub fn eval_ceiling(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("CEILING", args, 1, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("CEILING requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("CEILING requires a number")?;
     let sig = if args.len() > 1 {
         number_or(&args[1], ctx, 1.0)?
     } else {
@@ -142,12 +132,8 @@ pub fn eval_ceiling(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 /// MROUND(number, multiple): the nearest multiple, a half going away from 0
 pub fn eval_mround(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("MROUND", args, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("MROUND requires a number"))?;
-    let multiple = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("MROUND requires a multiple"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("MROUND requires a number")?;
+    let multiple = evaluate(&args[1], ctx)?.number_for("MROUND requires a multiple")?;
     if multiple == 0.0 {
         return Ok(Value::Number(0.0));
     }
@@ -163,17 +149,13 @@ pub fn eval_mround(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
 
 pub fn eval_int(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args("INT", args, 1)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("INT requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("INT requires a number")?;
     Ok(Value::Number(val.floor()))
 }
 
 pub fn eval_trunc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args_range("TRUNC", args, 1, 2)?;
-    let val = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("TRUNC requires a number"))?;
+    let val = evaluate(&args[0], ctx)?.number_for("TRUNC requires a number")?;
     Ok(Value::Number(round_with(
         val,
         decimals_arg(args, ctx)?,

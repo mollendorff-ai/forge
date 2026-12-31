@@ -73,6 +73,28 @@ pub fn try_evaluate(
 mod tests {
     use crate::core::array_calculator::evaluator::tests as h;
 
+    /// Excel takes no `*IFS` formula without a range and its criterion, nor
+    /// with a range that has none ("You've entered too few arguments"): the
+    /// range alone is no answer over every row
+    #[test]
+    fn an_ifs_function_needs_each_range_with_its_criterion() {
+        let t = h::table(&[
+            ("k", h::numbers(&[1.0, 2.0])),
+            ("v", h::numbers(&[5.0, 6.0])),
+        ]);
+        for name in ["SUMIFS", "AVERAGEIFS", "MAXIFS", "MINIFS"] {
+            for args in ["", "t.v", "t.v, t.k", "t.v, t.k, 1, t.k"] {
+                h::fails_in(&format!("{name}({args})"), &t, &format!("{name} requires"));
+            }
+            // one row of the two is 1, whose value is 5
+            h::is_exactly_in(&format!("{name}(t.v, t.k, 1)"), &t, 5.0);
+        }
+        for args in ["", "t.k", "t.k, 1, t.k"] {
+            h::fails_in(&format!("COUNTIFS({args})"), &t, "COUNTIFS requires");
+        }
+        h::is_exactly_in("COUNTIFS(t.k, 1)", &t, 1.0);
+    }
+
     /// Every range of a `*IFS` function has the size of the first: Excel's
     /// help asks for the same size and shape, `LibreOffice`'s
     /// `IterateParametersIfs` gives Err:502 and Gnumeric's

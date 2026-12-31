@@ -27,7 +27,7 @@ pub fn try_evaluate(
         "LET" => {
             // LET(name1, value1, [name2, value2, ...], calculation)
             if args.len() < 3 || args.len().is_multiple_of(2) {
-                return Err(EvalError::new(
+                return Err(EvalError::refusal(
                     "LET requires pairs of name/value plus a calculation",
                 ));
             }
@@ -41,7 +41,11 @@ pub fn try_evaluate(
 
                 let name = match name_expr {
                     Expr::Reference(Reference::Scalar(n)) => n.clone(),
-                    _ => return Err(EvalError::new("LET variable name must be an identifier")),
+                    _ => {
+                        return Err(EvalError::refusal(
+                            "LET variable name must be an identifier",
+                        ))
+                    },
                 };
 
                 // An error is what the name holds, met by what reads it; an
@@ -68,7 +72,7 @@ pub fn try_evaluate(
         "SWITCH" => {
             // An expression, then a value and its result, as in Excel
             if args.len() < 3 {
-                return Err(EvalError::new("SWITCH requires at least 3 arguments"));
+                return Err(EvalError::refusal("SWITCH requires at least 3 arguments"));
             }
             switch(args, ctx)?
         },
@@ -131,14 +135,14 @@ fn matched_and_default(
 /// ([`super::typed::record_given`]).
 pub(super) fn lambda(args: &[Expr]) -> Result<(Vec<String>, Box<Expr>), EvalError> {
     let Some((body, names)) = args.split_last() else {
-        return Err(EvalError::new("LAMBDA requires at least a body"));
+        return Err(EvalError::refusal("LAMBDA requires at least a body"));
     };
     let params = names
         .iter()
         .zip(1..)
         .map(|(param, at)| match param {
             Expr::Reference(Reference::Scalar(name)) => Ok(name.clone()),
-            _ => Err(EvalError::new(format!(
+            _ => Err(EvalError::refusal(format!(
                 "LAMBDA parameter {at} must be an identifier"
             ))),
         })
@@ -153,13 +157,13 @@ pub(super) fn lambda(args: &[Expr]) -> Result<(Vec<String>, Box<Expr>), EvalErro
 /// the row of the formula.
 fn prev(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     if !(2..=3).contains(&args.len()) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "PREV takes a value, what to use in the first row, and optionally how many rows back: \
              PREV(balance, 0)",
         ));
     }
     let Some(row) = ctx.row() else {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "PREV reads the row above, so it works only in a table's row formula",
         ));
     };
@@ -172,7 +176,7 @@ fn prev(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
             .filter(|back| (1..=1_000_000_000).contains(back)),
     };
     let Some(back) = back else {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "PREV: the number of rows back must be a whole number, 1 or more",
         ));
     };
@@ -202,16 +206,17 @@ pub(super) fn called(
         names,
     } = evaluate(callable, ctx)?
     else {
-        return Err(EvalError::new("Cannot call non-lambda value"));
+        return Err(EvalError::refusal("Cannot call non-lambda value"));
     };
     let mut new_ctx = Box::new(ctx.with_names(&names));
     if args.len() != params.len() {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "Lambda expects {} arguments, got {}",
             params.len(),
             args.len()
         )));
     }
+    new_ctx.calls.enter();
     for (param, arg) in params.iter().zip(args) {
         // An error is what the parameter holds, met by what reads it, as a
         // LET name does (ADR-093)

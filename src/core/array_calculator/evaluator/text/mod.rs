@@ -7,6 +7,7 @@ mod concat;
 pub mod convert;
 mod length;
 pub mod number_format;
+pub mod possible_date;
 mod replace;
 mod search;
 

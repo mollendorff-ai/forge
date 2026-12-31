@@ -66,6 +66,8 @@ const TABLE: &[(&[&str], Whole)] = &[
             // F-ROW-FORMULA-RANGE-ARGUMENTS (ADR-058's addendum of 2026-12-17)
             "COUNTA",
             "PRODUCT",
+            // E-COUNTUNIQUE-IN-A-ROW-FORMULA
+            "COUNTUNIQUE",
         ],
         Whole::Alone(0),
     ),
@@ -88,6 +90,8 @@ const TABLE: &[(&[&str], Whole)] = &[
     ),
     (&["COUNTIFS"], Whole::Ranges),
     (&["COUNTBLANK"], Whole::At(&[0])),
+    // start, then the end or the days, then the holidays
+    (&["NETWORKDAYS", "WORKDAY"], Whole::At(&[2])),
     (
         &[
             "SUMPRODUCT",
@@ -97,6 +101,8 @@ const TABLE: &[(&[&str], Whole)] = &[
             "STDEV",
             "STDEV.S",
             "STDEV.P",
+            "VARP",
+            "STDEVP",
         ],
         Whole::Every,
     ),
@@ -173,22 +179,8 @@ pub fn has_whole_column(function: &str, arg_count: usize) -> bool {
 ///
 /// A row formula gives them its row's value and a formula of no row the
 /// whole column, so worked row by row they would answer something else.
-const OF_AN_ARRAY: [&str; 15] = [
-    "COLUMN",
-    "COLUMNS",
-    "COUNTUNIQUE",
-    "FILTER",
-    "INDIRECT",
-    "ISREF",
-    "NETWORKDAYS",
-    "OFFSET",
-    "ROW",
-    "SORT",
-    "STDEVP",
-    "TYPE",
-    "UNIQUE",
-    "VARP",
-    "WORKDAY",
+const OF_AN_ARRAY: [&str; 10] = [
+    "COLUMN", "COLUMNS", "FILTER", "INDIRECT", "ISREF", "OFFSET", "ROW", "SORT", "TYPE", "UNIQUE",
 ];
 
 /// How a row formula reads a name where it stands
@@ -269,7 +261,7 @@ pub fn whole_column_names(ast: &Expr) -> HashSet<String> {
 /// The references `ast` reads at a row when it is worked row by row.
 ///
 /// `None` when that would change what it means: an aggregate of several arguments
-/// (`SUM(a, b)`), or `COUNTUNIQUE(a)`, reads whole columns outside a table,
+/// (`SUM(a, b)`), or `SORT(a)`, reads whole columns outside a table,
 /// and a row's values in one.
 #[must_use]
 pub fn references_by_row(ast: &Expr) -> Option<Vec<&Reference>> {
@@ -329,7 +321,7 @@ mod tests {
             "NPV(r, a, b)",
             "AND(a > 1)",
             "ISEVEN(OR(a, b))",
-            "PMT(r, 10, COUNTUNIQUE(a))",
+            "PMT(r, 10, SORT(a))",
         ] {
             assert_eq!(by_row(aggregate), None, "{aggregate}");
         }
@@ -355,6 +347,7 @@ mod tests {
             COUNTBLANK 0 0 0 0 0 0 0\n\
             COUNTIF 0 0 02 02 02 02 02\n\
             COUNTIFS 0 0 02 02 024 024 0246\n\
+            COUNTUNIQUE 0 - - - - - -\n\
             COVARIANCE.P 0 01 01 01 01 01 01\n\
             COVARIANCE.S 0 01 01 01 01 01 01\n\
             FORECAST - 1 12 12 12 12 12\n\
@@ -374,6 +367,7 @@ mod tests {
             MIRR 0 0 0 0 0 0 0\n\
             MODE 0 - - - - - -\n\
             MODE.SNGL 0 - - - - - -\n\
+            NETWORKDAYS - - 2 2 2 2 2\n\
             NPV - 1 - - - - -\n\
             OR 0 - - - - - -\n\
             PERCENTILE 0 0 0 0 0 0 0\n\
@@ -392,6 +386,7 @@ mod tests {
             STDEV 0 01 012 0123 01234 012345 0123456\n\
             STDEV.P 0 01 012 0123 01234 012345 0123456\n\
             STDEV.S 0 01 012 0123 01234 012345 0123456\n\
+            STDEVP 0 01 012 0123 01234 012345 0123456\n\
             SUM 0 - - - - - -\n\
             SUMIF 0 0 02 02 02 02 02\n\
             SUMIFS 0 01 01 013 013 0135 0135\n\
@@ -400,7 +395,9 @@ mod tests {
             VAR 0 01 012 0123 01234 012345 0123456\n\
             VAR.P 0 01 012 0123 01234 012345 0123456\n\
             VAR.S 0 01 012 0123 01234 012345 0123456\n\
+            VARP 0 01 012 0123 01234 012345 0123456\n\
             VLOOKUP - 1 1 1 1 1 1\n\
+            WORKDAY - - 2 2 2 2 2\n\
             XIRR 0 01 01 01 01 01 01\n\
             XLOOKUP - 1 12 12 12 12 12\n\
             XMATCH - 1 1 1 1 1 1\n\
@@ -447,7 +444,7 @@ mod tests {
                 "{name}"
             );
         }
-        assert_eq!(names.len(), 63);
+        assert_eq!(names.len(), 68);
     }
 
     #[test]

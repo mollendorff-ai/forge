@@ -111,6 +111,35 @@ pub struct Names {
     typed: super::typed::TypedNames,
 }
 
+thread_local! {
+    /// The names whose turn to be let go is to come, while some are.
+    static LET_GO: std::cell::RefCell<Option<Vec<NameMap<Value>>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+impl Drop for Names {
+    /// One of the names may be a `LAMBDA` that holds names of its own, and so
+    /// on for thousands: each waits its turn here, as letting one go inside
+    /// the other runs out of stack.
+    fn drop(&mut self) {
+        let mut next = Some(std::mem::take(&mut self.scalars));
+        let first = LET_GO.with_borrow_mut(|waiting| {
+            let first = waiting.is_none();
+            waiting
+                .get_or_insert_default()
+                .extend(next.take_if(|_| !first));
+            first
+        });
+        while let Some(names) = next {
+            drop(names);
+            next = LET_GO.with_borrow_mut(|waiting| waiting.as_mut().and_then(Vec::pop));
+        }
+        if first {
+            LET_GO.set(None);
+        }
+    }
+}
+
 impl EvalContext {
     /// The names read here, kept.
     pub(super) fn names_here(&self) -> Names {
@@ -130,6 +159,7 @@ impl EvalContext {
             tables: self.tables.clone(),
             scenarios: self.scenarios.clone(),
             current_row: self.current_row,
+            formula_row: self.formula_row,
             row_count: self.row_count,
             lag: self.lag.clone(),
             growing_table: self.growing_table.clone(),
@@ -138,6 +168,7 @@ impl EvalContext {
             given: self.given.clone(),
             holding: self.holding.clone(),
             item: self.item.clone(),
+            calls: self.calls.clone(),
             reader: self.reader.clone(),
             aliases: self.aliases.clone(),
             column_numbers: self.column_numbers.clone(),

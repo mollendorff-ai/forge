@@ -16,11 +16,11 @@ forge real-options examples/bagel/wait_option.yaml
       Wait up to a year (Defer)
          Adds over the traditional NPV: $4,604.68
          Project value with this option: $64,604.68
-         Rule of thumb: exercise when value > $198,000
+         Rule of thumb: exercise when value > $198,000.00
       Sell the oven and fit-out if it fails (Abandon)
          Adds over the traditional NPV: $279.72
          Project value with this option: $60,279.72
-         Rule of thumb: exercise when value < $110,000
+         Rule of thumb: exercise when value < $110,000.00
 
    Project value with the best option (Wait up to a year): $64,604.68
    Option values overlap, so they are compared, not added.

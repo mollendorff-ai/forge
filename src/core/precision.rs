@@ -194,42 +194,66 @@ pub fn read_typed(text: &str) -> Result<f64, std::num::ParseFloatError> {
     digits.parse()
 }
 
-/// An amount of money as the commands print it: `$61,500.00`.
+/// A number as a report shows it in a table or in Markdown.
 ///
-/// A loss is `-$117,000.00`. Two decimals, thousands separators, the sign in
-/// front of the `$`, and the digits a spreadsheet shows (15 significant,
-/// half away from zero).
+/// Two decimals and thousands separators (`1,450.00`). A number under 1 keeps
+/// four significant digits, at most six decimals, so that a rate of 0.0479 is
+/// not shown as 0.05.
+///
+/// The digits are those a spreadsheet shows: the number to 15 significant
+/// digits, then rounded half away from zero, so 2.675 is `2.68` although the
+/// nearest double is a little under it.
 #[must_use]
-pub fn money(amount: f64) -> String {
-    money_with(amount, 2)
-}
-
-/// [`money`] in whole dollars, for a rule of thumb or a sentence:
-/// `$198,000`.
-#[must_use]
-pub fn money_whole(amount: f64) -> String {
-    money_with(amount, 0)
-}
-
-fn money_with(amount: f64, decimals: usize) -> String {
-    if !amount.is_finite() {
-        return format!("${amount}");
+pub fn display_number(x: f64) -> String {
+    if !x.is_finite() {
+        return x.to_string();
     }
-    let (whole, fraction) = rounded_digits(amount.abs(), decimals);
-    let mut grouped = String::with_capacity(whole.len() + whole.len() / 3);
+    let magnitude = x.abs();
+    let decimals = if magnitude == 0.0 || magnitude >= 1.0 {
+        2
+    } else if magnitude >= 0.1 {
+        4
+    } else if magnitude >= 0.01 {
+        5
+    } else {
+        6
+    };
+    let (whole, mut fraction) = rounded_digits(magnitude, decimals);
+    while fraction.len() > 2 && fraction.ends_with('0') {
+        fraction.pop();
+    }
+    let is_zero = whole == "0" && fraction.bytes().all(|b| b == b'0');
+    let sign = if x.is_sign_negative() && !is_zero {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}{}.{fraction}", with_thousands(&whole))
+}
+
+/// `whole`'s digits with a `,` between thousands.
+#[must_use]
+pub fn with_thousands(whole: &str) -> String {
+    let mut out = String::with_capacity(whole.len() + whole.len() / 3);
     for (i, c) in whole.chars().enumerate() {
         if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            grouped.push(',');
+            out.push(',');
         }
-        grouped.push(c);
+        out.push(c);
     }
-    let zero = whole == "0" && fraction.bytes().all(|b| b == b'0');
-    let sign = if amount < 0.0 && !zero { "-" } else { "" };
-    if decimals == 0 {
-        format!("{sign}${grouped}")
-    } else {
-        format!("{sign}${grouped}.{fraction}")
-    }
+    out
+}
+
+/// An amount of money as the commands print it: `$61,500.00`.
+///
+/// A loss is `-$117,000.00`: [`display_number`] with the sign in front of the
+/// `$`, so a price of 0.000694 is not `$0.00`.
+#[must_use]
+pub fn money(amount: f64) -> String {
+    let shown = display_number(amount);
+    shown
+        .strip_prefix('-')
+        .map_or_else(|| format!("${shown}"), |size| format!("-${size}"))
 }
 
 /// A value serialized with every `f64` in it, at any depth, rounded to 15
@@ -712,6 +736,38 @@ mod tests {
     }
 
     #[test]
+    fn numbers_have_two_decimals_and_thousands_separators() {
+        assert_eq!(display_number(1450.0), "1,450.00");
+        assert_eq!(display_number(1_234_567.891), "1,234,567.89");
+        assert_eq!(display_number(-1234.5), "-1,234.50");
+        assert_eq!(display_number(999.995), "1,000.00");
+        assert_eq!(display_number(100.0), "100.00");
+        assert_eq!(display_number(0.0), "0.00");
+        assert_eq!(display_number(-0.0), "0.00");
+        assert_eq!(display_number(-0.000_000_1), "0.00");
+    }
+
+    #[test]
+    fn numbers_under_one_keep_four_significant_digits() {
+        assert_eq!(display_number(0.0479), "0.0479");
+        assert_eq!(display_number(0.5), "0.50");
+        assert_eq!(display_number(0.25), "0.25");
+        assert_eq!(display_number(0.123_456), "0.1235");
+        assert_eq!(display_number(-0.0479), "-0.0479");
+        assert_eq!(display_number(0.99996), "1.00");
+        assert_eq!(display_number(0.000_123_4), "0.000123");
+    }
+
+    #[test]
+    fn rounding_is_half_away_from_zero_on_the_shown_digits() {
+        // The nearest doubles to these are a little under the tie.
+        assert_eq!(display_number(2.675), "2.68");
+        assert_eq!(display_number(1.005), "1.01");
+        assert_eq!(display_number(-2.675), "-2.68");
+        assert_eq!(display_number(1_234.565), "1,234.57");
+    }
+
+    #[test]
     fn money_has_separators_two_decimals_and_the_sign_first() {
         assert_eq!(money(61_500.0), "$61,500.00");
         assert_eq!(money(-117_000.0), "-$117,000.00");
@@ -719,13 +775,13 @@ mod tests {
         assert_eq!(money(279.719_999_999_999_9), "$279.72");
         assert_eq!(money(0.5), "$0.50");
         assert_eq!(money(0.0), "$0.00");
-        assert_eq!(money(-0.001), "$0.00");
+        assert_eq!(money(-0.000_000_4), "$0.00");
+        // Under 1, four significant digits (docs/REPORT.md)
+        assert_eq!(money(0.000_694), "$0.000694");
+        assert_eq!(money(-0.001), "-$0.001");
+        assert_eq!(money(0.123_456), "$0.1235");
         assert_eq!(money(1_234_567.891), "$1,234,567.89");
         assert_eq!(money(f64::INFINITY), "$inf");
-        assert_eq!(money_whole(198_000.0), "$198,000");
-        assert_eq!(money_whole(64_604.68), "$64,605");
-        assert_eq!(money_whole(-4_604.68), "-$4,605");
-        assert_eq!(money_whole(999.5), "$1,000");
     }
 
     #[test]

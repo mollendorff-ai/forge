@@ -106,6 +106,10 @@ fn text_in(arg: &Expr, text_name: TextName, evaluated: bool, item: Option<Item>)
                 "VLOOKUP" | "HLOOKUP" => text(args.get(1)),
                 // an item of the return array, or if_not_found
                 "XLOOKUP" => {
+                    let by_item = item.filter(|_| evaluated);
+                    if let Some(given) = by_item.and_then(|item| typed::item_given(args, item)) {
+                        return text(args.get(given));
+                    }
                     typed::results(&name, args)
                         .iter()
                         .all(|arg| text_in(arg, text_name, false, None))

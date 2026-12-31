@@ -100,7 +100,7 @@ impl Place {
 
     /// The refusal of a block wider than one column
     fn too_wide(&self) -> EvalError {
-        EvalError::new(format!(
+        EvalError::refusal(format!(
             "The block is {} rows by {} columns, and Forge has no two-dimensional values \
                  (ADR-064): read it a column at a time, each with a width of 1, such as \
                  SUM(OFFSET(ref, rows, cols, height, 1)) + SUM(OFFSET(ref, rows, cols + 1, \
@@ -129,13 +129,13 @@ impl Place {
                     let own = ctx.formula_table.as_deref() == Some(table.as_str())
                         && ctx.formula_column == ctx.number_of(table, &name);
                     if own {
-                        return Err(EvalError::new(format!(
+                        return Err(EvalError::refusal(format!(
                             "OFFSET reaches {table}.{name}, the column of this formula \
                              itself: a circular reference"
                         )));
                     }
                     let values = ctx.get_column(table, &name).ok_or_else(|| {
-                        EvalError::new(format!(
+                        EvalError::refusal(format!(
                             "OFFSET reaches {table}.{name}, which is not calculated before this \
                              formula: Forge orders formulas by the names they read, and \
                              OFFSET's reach is not one. Name {table}.{name} in the formula, \
@@ -158,7 +158,7 @@ impl Place {
             if ctx.growing_table.as_deref() == Some(table.as_str())
                 && rows.is_some_and(|rows| self.row + self.height > known && known < rows)
             {
-                return Err(EvalError::new("OFFSET: row out of bounds"));
+                return Err(EvalError::refusal("OFFSET: row out of bounds"));
             }
         }
         // The column itself, shared, not copied (T1-COLUMN-COPIES)
@@ -321,8 +321,7 @@ fn indexed(expr: &Expr, args: &[Expr], ctx: &EvalContext) -> Result<Referred, Ev
 /// A whole number OFFSET is given, cut as Excel cuts it
 fn whole(arg: &Expr, ctx: &EvalContext, name: &str) -> Result<f64, EvalError> {
     Ok(evaluate(arg, ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new(format!("OFFSET: {name} must be a number")))?
+        .number_for(format_args!("OFFSET: {name} must be a number"))?
         .trunc())
 }
 
@@ -404,7 +403,7 @@ fn moved(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError> {
                 || (base.width > 1 && width != base.width)
                 || row < 0
             {
-                return Err(EvalError::new(
+                return Err(EvalError::refusal(
                     "OFFSET moves out of a list whose neighbours Forge does not know: only a \
                      column of a table of the model has cells beside and above it",
                 ));
@@ -441,7 +440,7 @@ fn one_value(args: &[Expr], ctx: &EvalContext, value: Value) -> Result<Referred,
     let height = size(args.get(3), ctx, "height", 1)?;
     let width = size(args.get(4), ctx, "width", 1)?;
     if rows != 0.0 || cols != 0.0 || height.abs() != 1 || width.abs() != 1 {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "OFFSET cannot offset a scalar: Forge does not know the cells around one value",
         ));
     }

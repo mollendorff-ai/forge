@@ -130,6 +130,40 @@ mod tests {
         is_exactly("COUNTUNIQUE({TRUE;1;\"TRUE\"})", 3.0);
     }
 
+    /// COUNTUNIQUE, VARP, STDEVP and the holidays of NETWORKDAYS and WORKDAY
+    /// read the column, as COUNTA, VAR.P and Excel's pages of both do, and
+    /// read the row's one value: 1, 0, 0, 4 workdays of 5 and the next day
+    /// but one. By hand: 1, 1, 2 holds 2 values, whose variance is 2/9 (mean
+    /// 4/3); a, b, b holds 2; of Monday 15 to Friday 19 January 2024 the
+    /// three holidays between leave 2, and the workday after Monday is Friday
+    #[test]
+    fn a_row_formula_counts_the_column_and_its_holidays() {
+        use crate::core::array_calculator::evaluator::tests as h;
+        let day = |text: &'static str| vec![text; 3];
+        let ctx = h::table(&[
+            ("k", h::numbers(&[1.0, 1.0, 2.0])),
+            ("t", h::texts(&["a", "b", "b"])),
+            ("from", h::texts(&day("2024-01-15"))),
+            ("to", h::texts(&day("2024-01-19"))),
+            ("off", h::texts(&["2024-01-16", "2024-01-17", "2024-01-18"])),
+        ]);
+        for row in 0..3 {
+            let ctx = ctx.clone().with_row(row, 3);
+            for (formula, expected) in [
+                ("COUNTUNIQUE(t.k)", 2.0),
+                ("COUNTUNIQUE(t.t)", 2.0),
+                ("1 / COUNTUNIQUE(t.k)", 0.5),
+                ("VARP(t.k)", 2.0 / 9.0),
+                ("STDEVP(t.k)", (2.0_f64 / 9.0).sqrt()),
+                ("NETWORKDAYS(t.from, t.to, t.off)", 2.0),
+                ("WORKDAY(t.from, 1, t.off) - t.to", 0.0),
+            ] {
+                let got = h::number_in(formula, &ctx);
+                assert!((got - expected).abs() < 1e-12, "{formula}: {got}");
+            }
+        }
+    }
+
     // Blind cases of a fresh agent (ADR-090) for COUNTUNIQUE, as it wrote
     // them: figures are Excel's ROWS(UNIQUE(x)) by its documentation, or by hand.
     #[test]

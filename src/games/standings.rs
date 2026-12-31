@@ -65,7 +65,7 @@ pub fn standings(tournament: &Tournament, round: &Table, worked: &Worked) -> Tou
         [round.payoff(&[0, 0], 0), round.payoff(&[0, 1], 0)],
         [round.payoff(&[1, 0], 0), round.payoff(&[1, 1], 0)],
     ];
-    let tie = round.tie();
+    let tie = round.tie(0);
     let n = worked.machines.len();
     let mut payoff = vec![vec![0.0; n]; n];
     let mut cooperation = vec![vec![0.0; n]; n];

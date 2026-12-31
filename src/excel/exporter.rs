@@ -316,23 +316,14 @@ impl ExcelExporter {
                             text_results,
                         ),
                     );
-                    let format = formats.get(col_name.as_str());
-                    match (format, translated.is_date) {
-                        (Some(format), _) => worksheet.write_formula_with_format(
-                            excel_row - 1,
-                            col,
-                            excel_formula,
-                            format,
-                        ),
-                        (None, true) => worksheet.write_formula_with_format(
-                            excel_row - 1,
-                            col,
-                            excel_formula,
-                            &Self::date_format(),
-                        ),
-                        (None, false) => worksheet.write_formula(excel_row - 1, col, excel_formula),
-                    }
-                    .expect(limits::CHECKED);
+                    let date = translated.is_date.then(Self::date_format);
+                    Self::write_formula_cell(
+                        worksheet,
+                        (excel_row - 1, col),
+                        excel_formula,
+                        &translated,
+                        formats.get(col_name.as_str()).or(date.as_ref()),
+                    );
                 } else if let Some(column) = table.columns.get(col_name) {
                     // Data value, or the calculated value of an untranslatable formula
                     Self::write_cell_value(

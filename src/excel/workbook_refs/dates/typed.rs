@@ -337,6 +337,39 @@ mod tests {
         );
     }
 
+    /// A date a `LET` names and its calculation chooses is the day number to
+    /// N and TYPE, 45306 and 1 in Excel (its N, TYPE and DATE pages); each
+    /// was written as the date's text, 0 and 2 (E-EXPORT-DATE-THROUGH-A-CHOICE)
+    #[test]
+    fn a_date_named_then_chosen_is_a_number_to_n() {
+        for (calculation, written) in [
+            ("IF(v > 0, x, 0)", "IF(B2 > 0, _xlpm.x_, 0)"),
+            ("IFERROR(x, 0)", "IFERROR(_xlpm.x_, 0)"),
+            ("CHOOSE(v, 0, x)", "CHOOSE(B2, 0, _xlpm.x_)"),
+            ("SWITCH(v, 1, x, 0)", "SWITCH(B2, 1, _xlpm.x_, 0)"),
+            // the export writes a LET inside a LET as one
+            (
+                "LET(y, x, IF(v > 0, y, 0))",
+                "_xlpm.y, _xlpm.x_, IF(B2 > 0, _xlpm.y, 0)",
+            ),
+        ] {
+            for (value, cell) in [("DATE(2024, 1, 15)", "DATE(2024, 1, 15)"), ("d", "A2")] {
+                for reader in ["N", "TYPE"] {
+                    assert_eq!(
+                        export(&format!("={reader}(LET(x, {value}, {calculation}))")),
+                        Ok(format!("={reader}(LET(_xlpm.x_, {cell}, {written}))")),
+                        "{calculation}"
+                    );
+                }
+            }
+        }
+        // A name bound again hides the date: the text of the column
+        assert_eq!(
+            export("=N(LET(x, d, x, name, IF(v > 0, x, \"a\")))").as_deref(),
+            Ok("=N(LET(_xlpm.x_, A2, _xlpm.x_2, C2, IF(B2 > 0, _xlpm.x_2, \"a\")))")
+        );
+    }
+
     /// Forge reads date text in an array constant as the date it is
     /// (ADR-060), and Excel as text, so outside N and the IS functions such
     /// an array is still refused, read as text or not: Forge gives the

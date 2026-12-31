@@ -11,9 +11,10 @@ use crate::core::precision::same;
 
 /// The argument at `index` as a number
 fn number(name: &str, args: &[Expr], index: usize, ctx: &EvalContext) -> Result<f64, EvalError> {
-    evaluate(&args[index], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new(format!("{name} needs a number as argument {}", index + 1)))
+    evaluate(&args[index], ctx)?.number_for(format_args!(
+        "{name} needs a number as argument {}",
+        index + 1
+    ))
 }
 
 /// `#NUM!`, Excel's error for an argument outside what a function accepts

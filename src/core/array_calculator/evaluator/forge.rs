@@ -25,15 +25,10 @@ pub fn try_evaluate(
 /// Evaluate `BREAKEVEN_UNITS`.
 fn eval_breakeven_units(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 3)?;
-    let fixed_costs = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("BREAKEVEN_UNITS requires numbers"))?;
-    let price_per_unit = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("BREAKEVEN_UNITS requires numbers"))?;
-    let variable_cost_per_unit = evaluate(&args[2], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("BREAKEVEN_UNITS requires numbers"))?;
+    let fixed_costs = evaluate(&args[0], ctx)?.number_for("BREAKEVEN_UNITS requires numbers")?;
+    let price_per_unit = evaluate(&args[1], ctx)?.number_for("BREAKEVEN_UNITS requires numbers")?;
+    let variable_cost_per_unit =
+        evaluate(&args[2], ctx)?.number_for("BREAKEVEN_UNITS requires numbers")?;
 
     let contribution_margin = price_per_unit - variable_cost_per_unit;
     if contribution_margin <= 0.0 {
@@ -51,12 +46,9 @@ fn eval_breakeven_revenue(
     ctx: &EvalContext,
 ) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
-    let fixed_costs = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("BREAKEVEN_REVENUE requires numbers"))?;
-    let contribution_margin_ratio = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("BREAKEVEN_REVENUE requires numbers"))?;
+    let fixed_costs = evaluate(&args[0], ctx)?.number_for("BREAKEVEN_REVENUE requires numbers")?;
+    let contribution_margin_ratio =
+        evaluate(&args[1], ctx)?.number_for("BREAKEVEN_REVENUE requires numbers")?;
 
     if contribution_margin_ratio <= 0.0 || contribution_margin_ratio > 1.0 {
         return Err(EvalError::new(
@@ -69,24 +61,16 @@ fn eval_breakeven_revenue(
 /// Evaluate `VARIANCE`.
 fn eval_variance(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
-    let actual = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("VARIANCE requires numbers"))?;
-    let budget = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("VARIANCE requires numbers"))?;
+    let actual = evaluate(&args[0], ctx)?.number_for("VARIANCE requires numbers")?;
+    let budget = evaluate(&args[1], ctx)?.number_for("VARIANCE requires numbers")?;
     Ok(Value::Number(actual - budget))
 }
 
 /// Evaluate `VARIANCE_PCT`.
 fn eval_variance_pct(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     require_args(name, args, 2)?;
-    let actual = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("VARIANCE_PCT requires numbers"))?;
-    let budget = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("VARIANCE_PCT requires numbers"))?;
+    let actual = evaluate(&args[0], ctx)?.number_for("VARIANCE_PCT requires numbers")?;
+    let budget = evaluate(&args[1], ctx)?.number_for("VARIANCE_PCT requires numbers")?;
     if budget == 0.0 {
         return Err(EvalError::new("VARIANCE_PCT: budget cannot be zero"));
     }
@@ -102,12 +86,8 @@ fn eval_variance_status(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<
     // "cost" = cost type, "revenue" = the default, written out; any case
     // Returns: 1 = favorable, -1 = unfavorable, 0 = on budget (within threshold)
     require_args_range(name, args, 2, 3)?;
-    let actual = evaluate(&args[0], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("VARIANCE_STATUS requires numbers"))?;
-    let budget = evaluate(&args[1], ctx)?
-        .as_cell_number()
-        .ok_or_else(|| EvalError::new("VARIANCE_STATUS requires numbers"))?;
+    let actual = evaluate(&args[0], ctx)?.number_for("VARIANCE_STATUS requires numbers")?;
+    let budget = evaluate(&args[1], ctx)?.number_for("VARIANCE_STATUS requires numbers")?;
 
     let (threshold, is_cost) = match args.get(2) {
         None => (0.01, false),
@@ -172,12 +152,12 @@ fn eval_scenario(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, 
         if let Some(&value) = scenario.get(&var_name) {
             Value::Number(value)
         } else {
-            return Err(EvalError::new(format!(
+            return Err(EvalError::refusal(format!(
                 "Variable '{var_name}' not found in scenario '{scenario_name}'"
             )));
         }
     } else {
-        return Err(EvalError::new(format!(
+        return Err(EvalError::refusal(format!(
             "Scenario '{scenario_name}' not found"
         )));
     })

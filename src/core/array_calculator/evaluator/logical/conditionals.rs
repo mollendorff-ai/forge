@@ -111,7 +111,7 @@ pub fn eval_ifs(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     // IFS(condition1, value1, condition2, value2, ...)
     // Returns the value corresponding to the first TRUE condition
     if args.is_empty() || !args.len().is_multiple_of(2) {
-        return Err(EvalError::new(
+        return Err(EvalError::refusal(
             "IFS requires an even number of arguments (condition, value pairs)",
         ));
     }
@@ -342,6 +342,15 @@ mod tests {
             eval("AVERAGE(IF(p.a > 1, p.b))", &ctx).unwrap(),
             Value::Number(25.0)
         );
+    }
+
+    /// A condition in error is that error, never TRUE or FALSE
+    #[test]
+    fn an_error_is_no_condition() {
+        use crate::core::array_calculator::evaluator::EvalError;
+        let error = Value::Error(EvalError::new("Division by zero"));
+        let refused = super::condition("IF", &error).unwrap_err();
+        assert_eq!(refused.message, "Division by zero");
     }
 
     /// A condition of one value is that value; with no else, false is FALSE
