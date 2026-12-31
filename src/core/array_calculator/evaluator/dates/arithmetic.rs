@@ -694,6 +694,9 @@ mod tests {
         h::is_exactly("EOMONTH(\"1899-12-31\", 0)", 0.0);
         h::is_exactly("EOMONTH(\"1899-12-30\", 0)", 0.0);
         h::is_exactly("MONTH(\"1899-12-31\")", 12.0);
+        // Several days are not their first
+        h::fails_with("EOMONTH({45306, 45361}, 0)", "Expected date string");
+        h::fails_with("EDATE({0, 1}, 1)", "Expected date string");
         h::fails_with("EOMONTH(\"soon\", 0)", "soon");
         h::fails_with("YEAR(\"soon\")", "soon");
     }
