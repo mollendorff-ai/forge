@@ -113,6 +113,12 @@ backlog:
     acceptance: "A release's homebrew job waits through the queue's run and its Install check runs"
     model: "Sonnet 5.5, medium: one loop of a workflow, proved by a release"
     progress: "2026-12-27: the wait asks GraphQL for isInMergeQueue (validation/repo/src/gh_fields.rs runs its script). Open until a release's Install check has run: move to done then"
+  - id: R-CODEQL-RED-IN-THE-QUEUE
+    title: "CodeQL's run in the merge queue fails when the pull request merges before it ends"
+    why: "Found 2026-12-31 by the audit lane, reading main's runs. The merge_group run of CodeQL on 136f279e (#968) is red: CodeQL (rust), step Analyze, ref 'refs/heads/gh-readonly-queue/main/pr-968-...' not found in this repository, at the upload of its results. The analysis itself had finished with 0 files in error; the queue had merged and deleted its branch first, since only CI passed is required. The push run on the same commit is green. A red run that means nothing teaches a session to pass over red runs, and docs/SESSIONS.md asks each to read them"
+    how: "On merge_group, analyze without uploading (upload: never on github/codeql-action/analyze), since the push run on main uploads the same commit's results; or end the run green when the branch is gone"
+    acceptance: "A merge_group run of CodeQL that outlives its branch ends green, a finding in the analysis still shows on the pull request and on main, and docs/SESSIONS-CI.md or the workflow says why the queue's run uploads nothing"
+    model: "Sonnet 5.5, low: one setting of a workflow"
 
 done:
   - id: R-SESSIONS-MUTANTS-LONG-RUNS
