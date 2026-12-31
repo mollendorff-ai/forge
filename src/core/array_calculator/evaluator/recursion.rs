@@ -66,9 +66,13 @@ pub(super) fn call(
     }
     // A module in a browser has one stack of 1 MiB, which cannot grow. It
     // lies at the start of the module's memory and grows down to address 0,
-    // so the address of a local is what is left of it.
+    // so the address of a local is what is left of it. It has a name: a
+    // literal's own address (`&0_u8`) is in the module's constants, which
+    // the stack never nears.
     #[cfg(target_family = "wasm")]
-    let left = std::ptr::from_ref(std::hint::black_box(&0_u8)) as usize;
+    let here = 0_u8;
+    #[cfg(target_family = "wasm")]
+    let left = std::ptr::from_ref(std::hint::black_box(&here)) as usize;
     // Elsewhere it grows
     #[cfg(not(target_family = "wasm"))]
     let left = usize::MAX;
