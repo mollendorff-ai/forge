@@ -1062,7 +1062,7 @@ How the project value is worked out:
 - The options overlap (you cannot both wait and expand a factory you have built), so Forge compares them and reports the best one. It never adds them up.
 - Without `traditional_npv` in `real_options`, Forge still values every option but leaves the decision open.
 
-The "exercise when" lines are rules of thumb, not the optimal exercise boundary from the tree. An abandon's is the salvage value itself: an option to sell is exercised only below what the sale brings.
+The "exercise when" lines are rules of thumb, not the optimal exercise boundary from the tree. An abandon's is the salvage value itself: an option to sell is exercised only below what the sale brings. An expand's is where the added share of the project is worth its cost, cost / (factor - 1), and a contract's where the share given up is worth what it saves, savings / (1 - factor).
 
 ---
 

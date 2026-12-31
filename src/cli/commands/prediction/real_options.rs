@@ -235,9 +235,9 @@ mod tests {
                 "Adds over the traditional NPV: $4,604.68",
                 "Project value with this option: $64,604.68",
                 "Underlying value: $240,000.00",
-                "exercise when value > $198,000",
-                "project value $64,605.",
-                "worth $4,605 more than deciding now",
+                "exercise when value > $198,000.00",
+                "project value $64,604.68.",
+                "worth $4,604.68 more than deciding now",
             ] {
                 assert!(text.contains(expected), "{expected}\n{text}");
             }
@@ -483,7 +483,7 @@ mod tests {
             assert!(text.contains("Pilot (Compound)"), "{text}");
             assert!(text.contains("$2,654,565.61"), "{text}");
             assert!(
-                text.contains("value > $10,000,000 (the stages' costs)"),
+                text.contains("value > $10,000,000.00 (the stages' costs)"),
                 "{text}"
             );
             let (_dir, path) = file_of("binomial");

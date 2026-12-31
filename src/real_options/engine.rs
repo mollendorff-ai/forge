@@ -6,7 +6,7 @@ use super::binomial::BinomialTree;
 use super::black_scholes::BlackScholes;
 use super::config::{OptionDefinition, OptionType, RealOptionsConfig, ValuationMethod};
 use super::{compound, switch};
-use crate::core::precision::money_whole;
+use crate::core::precision::money;
 use serde::{Deserialize, Serialize};
 
 /// Result for a single option
@@ -205,7 +205,7 @@ impl RealOptionsEngine {
             ValuationMethod::MonteCarlo => self.value_with_binomial(option, 200),
         };
 
-        let trigger = self.determine_trigger(option);
+        let trigger = Self::determine_trigger(option);
         // A defer and a compound buy the project; the others are held on it
         let buys_the_project =
             matches!(option.option_type, OptionType::Defer | OptionType::Compound);
@@ -329,32 +329,40 @@ impl RealOptionsEngine {
     }
 
     /// Determine optimal trigger condition
-    fn determine_trigger(&self, option: &OptionDefinition) -> String {
-        let u = &self.config.underlying;
-
+    fn determine_trigger(option: &OptionDefinition) -> String {
         match option.option_type {
             OptionType::Defer => {
                 let trigger_value = option.cost() * 1.1; // 10% above exercise cost
-                format!("value > {}", money_whole(trigger_value))
+                format!("value > {}", money(trigger_value))
             },
             OptionType::Expand => {
-                let trigger_value = option.cost() * 2.0; // Good ROI on expansion
-                format!("value > {}", money_whole(trigger_value))
+                // It adds (factor - 1) of the value, for the cost
+                let added = option.expansion() - 1.0;
+                if added > 0.0 {
+                    format!("value > {}", money(option.cost() / added))
+                } else {
+                    "no value is high enough: an expansion_factor of 1 adds nothing".to_string()
+                }
             },
             // An American put is exercised only below its strike (Hull,
             // ch. 13): never abandon a project worth more than its salvage
-            OptionType::Abandon => format!("value < {}", money_whole(option.salvage())),
+            OptionType::Abandon => format!("value < {}", money(option.salvage())),
             OptionType::Contract => {
-                let trigger_value = u.current_value * option.contraction();
-                format!("value < {}", money_whole(trigger_value))
+                // It gives up (1 - factor) of the value, for what it saves
+                let given_up = 1.0 - option.contraction();
+                if given_up > 0.0 {
+                    format!("value < {}", money(option.cost() / given_up))
+                } else {
+                    format!("value > {}", money(0.0))
+                }
             },
             // Each stage when the project is worth more than the costs left
             OptionType::Compound => {
                 let costs: f64 = option.stage_list().iter().map(|s| s.cost).sum();
-                format!("value > {} (the stages' costs)", money_whole(costs))
+                format!("value > {} (the stages' costs)", money(costs))
             },
             OptionType::Switch => {
-                format!("switch_to value > value + {}", money_whole(option.cost()))
+                format!("switch_to value > value + {}", money(option.cost()))
             },
         }
     }
@@ -370,14 +378,14 @@ impl RealOptionsEngine {
         if let Some((name, value)) = best {
             parts.push(format!(
                 "Best option: {name}, project value {}",
-                money_whole(*value)
+                money(*value)
             ));
             if let Some(npv) = self.traditional_npv {
                 if npv < 0.0 && *value > 0.0 {
                     parts.push(format!(
                         "Traditional NPV is negative ({}), but with {name} the project is worth {}",
-                        money_whole(npv),
-                        money_whole(*value)
+                        money(npv),
+                        money(*value)
                     ));
                 }
                 let what = match options.get(name).map(|o| o.option_type) {
@@ -389,7 +397,7 @@ impl RealOptionsEngine {
                     let premium = value - npv.max(0.0);
                     parts.push(format!(
                         "{what} is worth {} more than deciding now",
-                        money_whole(premium)
+                        money(premium)
                     ));
                 }
             }
@@ -663,12 +671,12 @@ mod engine_tests {
         assert_eq!(switch.value_added, Some(switch.value));
         assert_eq!(staged.project_value, Some(staged.value));
         assert_eq!(staged.value_added, Some(staged.value - 1e6));
-        assert_eq!(switch.optimal_trigger, "switch_to value > value + $0");
+        assert_eq!(switch.optimal_trigger, "switch_to value > value + $0.00");
         assert_eq!(result.best_option.as_deref(), Some("pilot"));
         assert!(
             result
                 .recommendation
-                .contains("Investing in stages is worth $1,654,566 more than deciding now"),
+                .contains("Investing in stages is worth $1,654,565.61 more than deciding now"),
             "{}",
             result.recommendation
         );
@@ -905,25 +913,67 @@ mod engine_tests {
                 .map(|r| r.options[name].optimal_trigger.clone())
                 .unwrap_or_default()
         };
-        assert_eq!(trigger("Wait 2 years"), "value > $8,800,000");
-        assert_eq!(trigger("Build Phase 2"), "value > $8,000,000");
-        assert_eq!(trigger("Sell assets"), "value < $3,000,000");
+        assert_eq!(trigger("Wait 2 years"), "value > $8,800,000.00");
+        assert_eq!(trigger("Build Phase 2"), "value > $8,000,000.00");
+        assert_eq!(trigger("Sell assets"), "value < $3,000,000.00");
     }
 
-    /// A contract option is taken when the project falls below what it is
-    /// worth once contracted: 0.6 x 10,000,000 = 6,000,000 by hand
+    /// A contract keeps a share c and saves K, so it pays only where the
+    /// (1 - c) of the value it gives up is less than K, and an expand by f
+    /// for K only where (f - 1) of the value is more. By hand, the reported
+    /// project worth 100: an expand by 1.1 for 20 pays above 20 / 0.1 = 200,
+    /// a contract to 0.5 that saves 10 below 10 / 0.5 = 20, an abandon below
+    /// its salvage. The rules were 2 x 20 = 40 and 0.5 x 100 = 50, each at a
+    /// loss, and the last, in whole dollars, $0
     #[test]
-    fn a_contract_is_taken_below_the_contracted_value() {
-        let config = create_test_config().with_option(OptionDefinition::contract(
-            "Scale back",
-            0.6,
-            1_000_000.0,
-        ));
-        let result = RealOptionsEngine::new(config).map(|e| e.analyze());
-        assert_eq!(
-            result.map(|r| r.options["Scale back"].optimal_trigger.clone()),
-            Ok("value < $6,000,000".to_string())
-        );
+    fn an_expand_and_a_contract_are_taken_where_they_pay() {
+        let expand = |factor, cost| OptionDefinition::expand("o", factor, cost);
+        let contract = |factor, saved| OptionDefinition::contract("o", factor, saved);
+        for (option, rule) in [
+            (expand(1.1, 20.0), "value > $200.00"),
+            (expand(2.0, 5_000_000.0), "value > $5,000,000.00"),
+            (
+                expand(1.0, 20.0),
+                "no value is high enough: an expansion_factor of 1 adds nothing",
+            ),
+            (contract(0.5, 10.0), "value < $20.00"),
+            (contract(0.0, 0.41), "value < $0.41"),
+            // It gives nothing up and saves 10 at every value
+            (contract(1.0, 10.0), "value > $0.00"),
+            (OptionDefinition::abandon("o", 0.41), "value < $0.41"),
+        ] {
+            let config = create_test_config().with_option(option);
+            let result = RealOptionsEngine::new(config).map(|e| e.analyze());
+            assert_eq!(
+                result.map(|r| r.options["o"].optimal_trigger.clone()),
+                Ok(rule.to_string())
+            );
+        }
+    }
+
+    /// At the rule's own value exercising neither gains nor loses, and it
+    /// gains on the side the rule names and loses on the other
+    #[test]
+    fn at_the_rules_value_exercising_gains_nothing() {
+        let rule = |option: OptionDefinition| -> f64 {
+            let config = create_test_config().with_option(option);
+            let result = RealOptionsEngine::new(config).map(|e| e.analyze());
+            let rule = result.map(|r| r.options["o"].optimal_trigger.clone());
+            let amount = rule.unwrap_or_default().split_off("value > $".len());
+            amount.replace(',', "").parse().unwrap_or(f64::NAN)
+        };
+        for (factor, cost) in [(1.1, 20.0), (1.5, 3.0), (4.0, 900.0)] {
+            let at = rule(OptionDefinition::expand("o", factor, cost));
+            let gain = |value: f64| (factor - 1.0_f64).mul_add(value, -cost);
+            assert!(gain(at).abs() < 1e-9, "{at}");
+            assert!(gain(at * 1.01) > 0.0 && gain(at * 0.99) < 0.0);
+        }
+        for (factor, saved) in [(0.5, 10.0), (0.0, 7.0), (0.9, 300.0)] {
+            let at = rule(OptionDefinition::contract("o", factor, saved));
+            let gain = |value: f64| (1.0 - factor).mul_add(-value, saved);
+            assert!(gain(at).abs() < 1e-9, "{at}");
+            assert!(gain(at * 1.01) < 0.0 && gain(at * 0.99) > 0.0);
+        }
     }
 
     mod blind_cases {

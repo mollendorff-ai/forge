@@ -536,6 +536,25 @@ decision_tree:
             assert!(!text.contains("$-"), "{text}");
         }
 
+        /// Prices per kilowatt-hour: 0.000831 for a cost of 0.000137 is
+        /// 0.000694 by hand, against 0.000021 for staying. Both, and the
+        /// tree's value, read `$0.00`
+        #[test]
+        fn two_choices_under_a_cent_do_not_read_the_same() {
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join("tree.yaml");
+            std::fs::write(
+                &file,
+                "_forge_version: \"5.1.0\"\ndecision_tree:\n  name: t\n  root:\n    type: decision\n    name: r\n    branches:\n      go: {cost: 0.000137, next: c}\n      stay: {value: 0.000021}\n  nodes:\n    c:\n      type: chance\n      branches:\n        good: {probability: 0.5, value: 0.000831}\n        same: {probability: 0.5, value: 0.000831}\n",
+            )
+            .unwrap();
+            let text = forge(&["decision-tree", file.to_str().unwrap()]).printed();
+            for expected in ["Expected Value: $0.000694", "$0.000021"] {
+                assert!(text.contains(expected), "{expected}\n{text}");
+            }
+            assert!(!text.contains("$0.00\n"), "{text}");
+        }
+
         #[test]
         fn the_json_of_an_analysis_keeps_the_numbers_not_the_display() {
             let dir = tempfile::tempdir().unwrap();
