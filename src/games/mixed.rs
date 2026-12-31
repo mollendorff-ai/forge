@@ -628,6 +628,62 @@ mod tests {
         );
     }
 
+    /// A strategy outside a mix that pays as much as the mix, give or take
+    /// the tie, is named; one that pays more than that refuses the mix. By
+    /// hand, for each player: two strategies mixed evenly pay 1/2, and the
+    /// tie is 1/4, so a third that always pays 3/4 or 1/4 is still a tie
+    #[test]
+    fn a_third_strategy_ties_up_to_the_tie_and_no_further() {
+        let mixed = [vec![1.0, 0.0], vec![0.0, 1.0]];
+        let even = vec![0.5, 0.5];
+        let even_of_three = vec![0.5, 0.5, 0.0];
+        for (pays, listed, ties) in [
+            (1.0, false, 0),
+            (0.75, true, 1),
+            (0.5, true, 1),
+            (0.25, true, 1),
+            (0.0, true, 0),
+        ] {
+            // The row player has the third strategy
+            let mut first = mixed.to_vec();
+            first.push(vec![pays; 2]);
+            let second = [vec![0.0, 1.0], vec![1.0, 0.0], vec![0.0, 0.0]];
+            let table = two(
+                ["row", "column"],
+                &["a", "b", "c"],
+                &["x", "y"],
+                &[[0.0, 0.0]; 6],
+            );
+            let mix = Candidate {
+                x: even_of_three.clone(),
+                y: even.clone(),
+            };
+            let mut named = Vec::new();
+            let found = mix.check(&table, (&first, &second), 2, [0.25; 2], &mut named);
+            assert_eq!((found.is_some(), named.len()), (listed, ties), "row {pays}");
+            // The column player has it
+            let first = [vec![0.0, 1.0, 0.0], vec![1.0, 0.0, 0.0]];
+            let second = [vec![1.0, 0.0, pays], vec![0.0, 1.0, pays]];
+            let table = two(
+                ["row", "column"],
+                &["a", "b"],
+                &["x", "y", "z"],
+                &[[0.0, 0.0]; 6],
+            );
+            let mix = Candidate {
+                x: even.clone(),
+                y: even_of_three.clone(),
+            };
+            let mut named = Vec::new();
+            let found = mix.check(&table, (&first, &second), 2, [0.25; 2], &mut named);
+            assert_eq!(
+                (found.is_some(), named.len()),
+                (listed, ties),
+                "column {pays}"
+            );
+        }
+    }
+
     #[test]
     fn three_players_get_their_pure_equilibria_only() {
         // Each of three gets 1 when all choose the same: by hand, (x, x, x)

@@ -223,7 +223,11 @@ pub fn display_number(x: f64) -> String {
         fraction.pop();
     }
     let is_zero = whole == "0" && fraction.bytes().all(|b| b == b'0');
-    let sign = if x < 0.0 && !is_zero { "-" } else { "" };
+    let sign = if x.is_sign_negative() && !is_zero {
+        "-"
+    } else {
+        ""
+    };
     format!("{sign}{}.{fraction}", with_thousands(&whole))
 }
 
@@ -739,6 +743,8 @@ mod tests {
         assert_eq!(display_number(999.995), "1,000.00");
         assert_eq!(display_number(100.0), "100.00");
         assert_eq!(display_number(0.0), "0.00");
+        assert_eq!(display_number(-0.0), "0.00");
+        assert_eq!(display_number(-0.000_000_1), "0.00");
     }
 
     #[test]
