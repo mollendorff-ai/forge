@@ -1,6 +1,6 @@
 //! Function definitions - THE SINGLE SOURCE OF TRUTH
 //!
-//! This file and `definitions/analysis.rs` hold all 207 function
+//! This file and `definitions/analysis.rs` hold all 208 function
 //! definitions, split by category to keep each file under 1500 lines.
 
 mod analysis;
@@ -170,7 +170,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         scalar: true,
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // AGGREGATION (13 total)
+    // AGGREGATION (17 total)
     // ══════════════════════════════════════════════════════════════════════════
     FunctionDef {
         name: "SUM",
@@ -232,7 +232,7 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         name: "COUNTUNIQUE",
         category: Category::Aggregation,
         description: "Count unique values",
-        syntax: "=COUNTUNIQUE(value1, value2, ...)",
+        syntax: "=COUNTUNIQUE(array)",
         scalar: true,
     },
     FunctionDef {
@@ -282,6 +282,13 @@ pub static FUNCTIONS: &[FunctionDef] = &[
         category: Category::Aggregation,
         description: "Rank of value",
         syntax: "=RANK.EQ(value, array, order)",
+        scalar: false,
+    },
+    FunctionDef {
+        name: "RANK",
+        category: Category::Aggregation,
+        description: "Rank of value (as RANK.EQ)",
+        syntax: "=RANK(value, array, order)",
         scalar: false,
     },
     // ══════════════════════════════════════════════════════════════════════════

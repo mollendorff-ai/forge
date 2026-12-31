@@ -286,6 +286,7 @@ mod tests {
             QUARTILE 0 0 0 0 0 0 0\n\
             QUARTILE.EXC 0 0 0 0 0 0 0\n\
             QUARTILE.INC 0 0 0 0 0 0 0\n\
+            RANK - 1 1 1 1 1 1\n\
             RANK.EQ - 1 1 1 1 1 1\n\
             ROWS 0 0 0 0 0 0 0\n\
             RSQ 0 01 01 01 01 01 01\n\
@@ -342,12 +343,7 @@ mod tests {
             .flat_map(|(names, _)| names.iter().copied())
             .collect();
         for name in &names {
-            // RANK is RANK.EQ's older name, which the evaluator takes and the
-            // registry does not list
-            assert!(
-                *name == "RANK" || crate::functions::find_function(name).is_some(),
-                "{name}"
-            );
+            assert!(crate::functions::find_function(name).is_some(), "{name}");
             assert_eq!(
                 names.iter().filter(|other| *other == name).count(),
                 1,
