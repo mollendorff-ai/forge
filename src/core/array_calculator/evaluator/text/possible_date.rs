@@ -110,11 +110,15 @@ fn is_date(words: &[&str]) -> bool {
             .and_then(|at| u32::try_from(at + 1).ok())
             .or_else(|| number(word).filter(|n| (1..=12).contains(n)))
     };
-    // Two digits are a year from 1930 to 2029
-    let year = |word: &str| match word.parse::<i32>().ok()? {
-        year @ 0..=29 => Some(2000 + year),
-        year @ 30..=99 => Some(1900 + year),
-        year => Some(year).filter(|year| (1900..=9999).contains(year)),
+    // Two digits are a year from 1930 to 2029; read as one from 2000 to 2099,
+    // it has the same days
+    let year = |word: &str| {
+        let year = if word.len() <= 2 {
+            format!("20{word:0>2}").parse::<i32>()
+        } else {
+            word.parse()
+        };
+        year.ok().filter(|year| (1900..=9999).contains(year))
     };
     let calendar_has = |y: &str, m: &str, d: &str| {
         year(y)
@@ -162,6 +166,9 @@ mod tests {
             "2024-02-30",
             "2023-02-29",
             "2/30/2024",
+            "2/29/23",
+            "2/29/99",
+            "10:20:x",
             "2024-15-01",
             "12-34-56",
             "45-67",
@@ -216,6 +223,9 @@ mod tests {
             "0:75",
             "1/15/2024 10:30",
             "2/29/00",
+            "2/29/96",
+            "1/15/2024 3 PM",
+            "2024-01-15 24:00",
         ]
         .into_iter()
         .chain([
@@ -226,6 +236,7 @@ mod tests {
             "10:00:30.5 PM Jan 5",
             "2024 Dec",
             "13/1",
+            "1 / 15 / 2024",
         ]) {
             for formula in [
                 "VALUE(\"_\")",
