@@ -147,7 +147,7 @@ mod tests {
                 let array_only = count_array_only();
                 assert_eq!(
                     scalar + array_only,
-                    207,
+                    209,
                     "Scalar + array-only should equal total"
                 );
                 // 24 array-only functions:

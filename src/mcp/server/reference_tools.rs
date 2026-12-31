@@ -152,7 +152,7 @@ mod tests {
             parsed.get("edition").is_none(),
             "there is no enterprise edition"
         );
-        assert_eq!(parsed["total"].as_u64().unwrap(), 207);
+        assert_eq!(parsed["total"].as_u64().unwrap(), 209);
     }
 
     #[test]
@@ -278,7 +278,7 @@ mod tests {
             .flat_map(|c| c["functions"].as_array().unwrap())
             .map(|f| f["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names.len(), 207);
+        assert_eq!(names.len(), 209);
         let plan = example("bagel", "bagel.yaml");
         for function in ["SUM", "MIN", "NPV"] {
             assert!(names.contains(&function), "{function}");
