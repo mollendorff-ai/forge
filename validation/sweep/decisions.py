@@ -6,8 +6,8 @@ of the seven distributions, in any of the files, and a decision of up to three
 options. forge simulate --draws writes each draw's inputs and what each option
 gives; Python works each option out from the same inputs, then the options'
 means, the best choice, the value of perfect information and the output's
-mean. No option sets a value of a file that two files read: that is
-E-SCENARIO-MISSES-A-SHARED-INCLUDE, held by files.py.
+mean. An option may set a value of a file that two files read, which 10.0.0-rc.53
+changed for one of them alone (E-SCENARIO-MISSES-A-SHARED-INCLUDE).
 
     FORGE=../../target/release/forge python3 decisions.py --fail
 """
@@ -19,7 +19,6 @@ import random
 import re
 import sys
 import tempfile
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,13 +36,12 @@ def name(k):
 def decision(seed):
     """The files, the right values, the uncertain inputs, the options and the aim, or None."""
     r = random.Random(f'decision {seed}')
-    texts, values, _, _ = files.draw(seed)
-    read = Counter(int(j) for t in texts.values() for j in re.findall(r'file: f(\d)', t))
+    texts, values, _ = files.draw(seed)
     own = [int(j) for j in re.findall(r'file: f(\d)', texts[0])]
     inputs = [(i, v) for i in [0] + own for v in ('v0', 'v1')]
     r.shuffle(inputs)
     unsure = inputs[:r.randint(1, 3)]
-    settable = [k for k in inputs if k not in unsure and read[k[0]] <= 1]
+    settable = [k for k in inputs if k not in unsure]
     if not settable:
         return None
     for i, v in unsure:

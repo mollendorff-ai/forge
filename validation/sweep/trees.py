@@ -26,8 +26,6 @@ import yaml
 
 # What a difference is held by, until its item is done (each filed 2026-12-07)
 HELD = {
-    "tree refuses negative_probability": "E-DECISION-TREE-INPUT-CHECKS",
-    "tree refuses value_and_next": "E-DECISION-TREE-INPUT-CHECKS",
     "net sprinkler: evidence of probability 0 refused": "E-BAYESIAN-IMPOSSIBLE-EVIDENCE",
     "net sprinkler: evidence of probability 0 refused, all nodes known": "E-BAYESIAN-IMPOSSIBLE-EVIDENCE",
     "net sprinkler: -o read by a YAML 1.1 reader keeps yes and no": "E-YAML-OUTPUT-OLD-BOOLEANS",

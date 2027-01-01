@@ -300,7 +300,7 @@ CASES = [
     ("unique_rows_col", "=ROWS(UNIQUE(t.t))", 3),
     ("unique_first_spelling", b('EXACT(INDEX(UNIQUE(t.t), 2), "A")'), 1),  # b, A, c: A met before a
     ("unique_first_upper", b('EXACT(INDEX(UNIQUE({"B";"b";"a"}), 1), "B")'), 1),
-    # EXACT is unknown to Forge (exact_col): FIND tells the case too
+    # FIND tells the case too
     ("unique_first_spelling_find", b('ISNUMBER(FIND("A", INDEX(UNIQUE(t.t), 2)))'), 1),
     ("unique_first_upper_find", b('ISNUMBER(FIND("B", INDEX(UNIQUE({"B";"b";"a"}), 1)))'), 1),
     ("unique_accents", '=ROWS(UNIQUE({"é";"É"}))', 1),
@@ -469,10 +469,6 @@ HELD = {
     "countunique_args": "E-COUNTUNIQUE-ARGUMENTS",
     "unique_row_by_col": "F-UNIQUE-SORT-BY-COLUMN",
     "sort_row_by_col": "F-UNIQUE-SORT-BY-COLUMN",
-    "sort_desc_types": "F-FILTER-SORT-UNIQUE-ARGUMENTS",
-    "exact_col": "F-EXACT-AND-DATEVALUE", "unique_first_spelling": "F-EXACT-AND-DATEVALUE",
-    "unique_first_upper": "F-EXACT-AND-DATEVALUE", "datevalue_feb29": "F-EXACT-AND-DATEVALUE",
-    "datevalue_jan1": "F-EXACT-AND-DATEVALUE",
 }
 
 # A difference from Excel's figure that a done item decided on purpose: not held,
