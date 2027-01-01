@@ -190,18 +190,15 @@ fn decimals(statistic: f64, std_error: f64) -> usize {
 /// it needs not to read 0. `x` is not nothing beside the statistic: that is
 /// the noise of a sum, and 0 (`-0.0000` never is printed).
 fn figure(x: f64, decimals: usize, statistic: f64) -> String {
-    let size = if x.abs() <= statistic.abs() * 1e-12 {
+    let x = if x.abs() <= statistic.abs() * 1e-12 {
         0.0
     } else {
-        x.abs()
+        x
     };
-    let needed = if size > 0.0 {
-        (-size.log10().floor()).to_usize().unwrap_or(0)
-    } else {
-        0
-    };
-    let (whole, fraction) = rounded_digits(size, decimals.max(needed));
-    let sign = if x < 0.0 && size > 0.0 { "-" } else { "" };
+    // None for 0, whose logarithm is not finite
+    let needed = (-x.abs().log10().floor()).to_usize().unwrap_or(0);
+    let (whole, fraction) = rounded_digits(x.abs(), decimals.max(needed));
+    let sign = if x < 0.0 { "-" } else { "" };
     format!("{sign}{}.{fraction}", with_thousands(&whole))
 }
 
@@ -591,6 +588,7 @@ bootstrap:
             (1.0325, 0.000_369_3, 7),
             (0.000_025, 0.000_013_6, 8),
             (61_500.0, 100.0, 2),
+            (1.0, 0.001, 4),
             (0.0005, 0.0, 7),
             (0.0, 0.0, 4),
         ] {
@@ -601,6 +599,7 @@ bootstrap:
             (-0.000_04, 4, 1.0, "-0.00004"),
             (0.000_017_9, 4, 0.03, "0.00002"),
             (-1e-18, 4, 1.0, "0.0000"),
+            (1e-12, 4, 1.0, "0.0000"),
             (0.0, 4, 0.0, "0.0000"),
             (-1_234_567.125, 2, 5.0, "-1,234,567.13"),
             (2_458_333_333_333.333_5, 2, 5.0, "2,458,333,333,333.33"),
