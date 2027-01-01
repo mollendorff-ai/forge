@@ -8,8 +8,12 @@ The model says this twice. The scalar groups use closed forms (`PMT`, `NPER`). T
 
 `src/cli/commands/examples/mod.rs` (its `demo_examples` tests) checks these numbers against a month-by-month amortisation loop written in Python, and the schedule's balances against the loop's in months 1, 12, 60, 120, 246 and 247. The exported workbook, recalculated by Gnumeric and by LibreOffice, gives the same values; in it each opening balance reads the cell of the closing balance above. To save 80,000 of interest, the goal seek says to pay 397.04 more a month; the same loop, solved with SciPy, says 397.044208.
 
+`forge calculate` prints every scalar and all 300 rows of the schedule. `--only` prints just what you ask for: `--only terms.payment` is the payment, 2563.68762956532, and `--only saved` is the group of what the extra payments save (`saved.interest` 64596.88, `saved.months` 53 and `saved.years` 4.42). Give it again, or separate names with commas, for more. A name can be a scalar, a group, a table (`schedule`) or one of its columns (`schedule.payment`). What is written to the file is the same as without it, and a name that is no result is refused with the groups and tables there are.
+
 ```bash
 forge calculate examples/mortgage/mortgage.yaml --dry-run
+forge calculate examples/mortgage/mortgage.yaml --dry-run --only terms.payment
+forge calculate examples/mortgage/mortgage.yaml --dry-run --only saved
 forge goal-seek examples/mortgage/mortgage.yaml --target saved.interest --value 80000 --vary loan.extra_per_month
 forge export examples/mortgage/mortgage.yaml mortgage.xlsx
 ```

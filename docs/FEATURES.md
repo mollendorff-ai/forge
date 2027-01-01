@@ -730,6 +730,9 @@ forge scenarios revenue_model.yaml --scenario bull_case
 # Calculate the whole model under one scenario (nothing is written)
 forge calculate revenue_model.yaml --scenario bull_case
 
+# Print only some results (a scalar, a group, a table or one of its columns); `forge scenarios` takes it too
+forge calculate examples/mortgage/mortgage.yaml --dry-run --only terms.payment
+
 # Check what the file and each scenario state they should give (expect:)
 forge validate revenue_model.yaml
 ```

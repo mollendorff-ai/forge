@@ -111,11 +111,6 @@ backlog:
     acceptance: "The post builds with the site (validation/repo/src/posts_site.rs); its figures are the ADRs'"
     model: "Sonnet 5.5, medium: writing from two ADRs"
 
-  - id: M-CALCULATE-QUIET-SUMMARY-PAGES
-    title: "--help and the guide say how to print only the results asked for, once forge calculate and forge scenarios can"
-    why: "Filed 2026-12-18 by the features lane (F-CALCULATE-QUIET-SUMMARY), from Remy's notes on rc.51: both commands print every column and scalar"
-    how: "Once the features item has merged: the guide's page on calculate and on scenarios shows the flag on examples/mortgage; --help's long text names it"
-    model: "Sonnet 5.5, low: pages from the flag"
   - id: M-EXAMPLES-ONE-FORGE-VERSION
     title: "The examples are written in the current model format"
     why: "Reported 2026-12-18 from Remy's notes on rc.51: the examples' _forge_version ranges from 5.1.0 to 5.7.0 (on main 3e27fbd5: 38 files at 5.1.0, 4 at 5.2.0, 15 at 5.4.0, 4 at 5.5.0, 11 at 5.6.0, 2 at 5.7.0), so a reader cannot tell which is current. Older versions still load"
@@ -154,6 +149,12 @@ backlog:
     acceptance: "The line says it"
     model: "Sonnet 5.5, low: one line"
 done:
+  - id: M-CALCULATE-QUIET-SUMMARY-PAGES
+    title: "--help and the guide say how to print only the results asked for, once forge calculate and forge scenarios can"
+    why: "Filed 2026-12-18 by the features lane (F-CALCULATE-QUIET-SUMMARY), from Remy's notes on rc.51: both commands print every column and scalar"
+    how: "Once the features item has merged: the guide's page on calculate and on scenarios shows the flag on examples/mortgage; --help's long text names it"
+    model: "Sonnet 5.5, low: pages from the flag"
+    built: "2027-01-01. --only (rc.53) is named in the guide's lesson 3 (after what calculate writes), in docs/FEATURES.md's CLI usage for scenarios and calculate, and in examples/mortgage/README.md with the payment and the saved group, run on the built binary. --help already named it"
   - id: M-IMPORT-HELP-FORMAT-5-7-0
     title: "forge import --help names the formats it writes up to 5.4.0; it writes 5.7.0 too"
     kind: "A message"
