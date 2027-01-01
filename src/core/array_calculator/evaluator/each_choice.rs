@@ -201,7 +201,7 @@ fn by_row(arg: &Expr, rows: usize, ctx: &EvalContext) -> Value {
 fn one_item(value: Value) -> Given {
     match value {
         Value::Array(grid) if grid.len() == 1 => one(grid[0].clone()),
-        Value::Array(_) => Err(EvalError::new(
+        Value::Array(_) => Err(EvalError::refusal(
             "#VALUE!: an array at one row of a column does not fit in its item",
         )),
         value => Ok(value),

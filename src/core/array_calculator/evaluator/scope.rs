@@ -170,6 +170,7 @@ impl EvalContext {
             item: self.item.clone(),
             calls: self.calls.clone(),
             reader: self.reader.clone(),
+            beside: self.beside.clone(),
             aliases: self.aliases.clone(),
             column_numbers: self.column_numbers.clone(),
             formula_table: self.formula_table.clone(),

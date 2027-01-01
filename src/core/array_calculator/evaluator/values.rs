@@ -88,7 +88,7 @@ pub fn number_text(n: f64) -> String {
 /// XMATCH, XLOOKUP, VLOOKUP, HLOOKUP, RANK.EQ, IFS and SWITCH with no match).
 /// IFNA and ISNA catch these and no other.
 pub fn is_na_error(error: &EvalError) -> bool {
-    error.to_string().contains("#N/A")
+    error.message.starts_with("#N/A")
 }
 
 /// The numbers of two ranges taken in pairs, as SLOPE, CORREL and the like

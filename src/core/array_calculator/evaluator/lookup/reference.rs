@@ -2,6 +2,7 @@
 //!
 //! Functions
 
+use super::super::typed::is_typed;
 use super::offset::{is_place_call, place_of_column, refer, Referred};
 use crate::core::array_calculator::evaluator::{
     evaluate, require_args, require_args_range, EvalContext, EvalError, Expr, Grid, Value,
@@ -44,9 +45,48 @@ pub fn indirect(args: &[Expr], ctx: &EvalContext) -> Result<Referred, EvalError>
              it in the formula too, such as + 0 * COUNT({ref_str})"
         )));
     }
-    Err(EvalError::new(format!(
-        "INDIRECT: cannot resolve '{ref_str}'"
-    )))
+    let message = format!("INDIRECT: cannot resolve '{ref_str}'");
+    Err(if names_a_cell(&ref_str) {
+        EvalError::refusal(message)
+    } else {
+        EvalError::new(message)
+    })
+}
+
+/// Whether `text` is a cell or a range of a sheet (`C1`, `Sheet1!$A$1:$B$2`,
+/// `A:A`, `1:1`), which Excel reads and Forge has none of
+fn names_a_cell(text: &str) -> bool {
+    let place = text.rsplit_once('!').map_or(text, |(_, place)| place);
+    match place.split_once(':') {
+        Some((from, to)) => {
+            let from = cell_parts(from);
+            from != (false, false) && from == cell_parts(to)
+        },
+        None => cell_parts(place) == (true, true),
+    }
+}
+
+/// Whether `cell` has a column, A to XFD, and a row, 1 to 1,048,576, each
+/// after a `$` or none: neither when it is no such text
+fn cell_parts(cell: &str) -> (bool, bool) {
+    let cell = cell.strip_prefix('$').unwrap_or(cell);
+    let after = cell.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+    let column = cell[..cell.len() - after.len()].to_ascii_uppercase();
+    // `$1` is a row, whose `$` is gone already
+    let row = after
+        .strip_prefix('$')
+        .filter(|_| !column.is_empty())
+        .unwrap_or(after);
+    let a_column = (1..=3).contains(&column.len()) && (column.len() < 3 || *column <= *"XFD");
+    let a_row = row.bytes().all(|b| b.is_ascii_digit())
+        && row
+            .parse::<u32>()
+            .is_ok_and(|row| (1..=1_048_576).contains(&row));
+    if (a_column || column.is_empty()) && (a_row || after.is_empty()) {
+        (a_column, a_row)
+    } else {
+        (false, false)
+    }
 }
 
 /// Evaluate ADDRESS function
@@ -125,7 +165,8 @@ pub fn eval_address(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError
 /// row formula, and every row's number, 1 to the column's length, where the
 /// column is read whole (a scalar formula, or inside `SUM`), as Excel's
 /// `ROW(A2:A4)` is `{2; 3; 4}`. Anything but a table column has no row:
-/// `#VALUE!`, as Excel's ROW refuses what is not a reference.
+/// `#VALUE!` for a value, as in Excel, and a refusal for a scalar, whose cell
+/// has a row there.
 ///
 /// # Errors
 ///
@@ -138,15 +179,15 @@ pub fn eval_row(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     };
     if is_place_call(reference) {
         let Referred::Place(place) = refer(reference, ctx)? else {
-            return Err(not_a_column("ROW"));
+            return Err(not_a_column("ROW", reference, ctx));
         };
         return Ok(numbers(place.rows(), true));
     }
     if !matches!(reference, Expr::Reference(_)) {
-        return Err(not_a_column("ROW"));
+        return Err(not_a_column("ROW", reference, ctx));
     }
     let Value::Array(column) = evaluate_without_row(reference, ctx)? else {
-        return Err(not_a_column("ROW"));
+        return Err(not_a_column("ROW", reference, ctx));
     };
     if let Some(row) = ctx.row() {
         // Read as the row formula reads it, so a shorter table is refused
@@ -168,7 +209,7 @@ pub fn eval_row(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
 /// columns in model order, the first being 1 (column A). `COLUMN()` is the
 /// row formula's own column; `COLUMN(column)` that column's, `t.b` or a bare
 /// name of the formula's table. A scalar has no column, as `ROW` of one has
-/// no row: `#VALUE!`.
+/// no row: refused.
 ///
 /// # Errors
 ///
@@ -186,11 +227,13 @@ pub fn eval_column(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError>
         // is not one, a name LET binds among them, has no column
         Some(reference) => {
             let Referred::Place(place) = refer(reference, ctx)? else {
-                return Err(not_a_column("COLUMN"));
+                return Err(not_a_column("COLUMN", reference, ctx));
             };
             // The columns across, a row (Excel's COLUMN page)
             return Ok(numbers(
-                place.columns().ok_or_else(|| not_a_column("COLUMN"))?,
+                place
+                    .columns()
+                    .ok_or_else(|| not_a_column("COLUMN", reference, ctx))?,
                 false,
             ));
         },
@@ -213,11 +256,17 @@ fn numbers(numbers: Vec<usize>, column: bool) -> Value {
     }
 }
 
-/// The error of ROW or COLUMN given what is not a table column.
-fn not_a_column(function: &str) -> EvalError {
-    EvalError::new(format!(
-        "#VALUE!: {function} needs a table column: only a column has rows and a number"
-    ))
+/// The error of ROW or COLUMN given `reference`, which is not a table column:
+/// a refusal for a cell, which has a row and a column in Excel, and #VALUE!
+/// for a value, which is no reference
+fn not_a_column(function: &str, reference: &Expr, ctx: &EvalContext) -> EvalError {
+    let message =
+        format!("#VALUE!: {function} needs a table column: only a column has rows and a number");
+    if is_typed(reference, ctx) {
+        EvalError::new(message)
+    } else {
+        EvalError::refusal(message)
+    }
 }
 
 /// Evaluate ROWS function

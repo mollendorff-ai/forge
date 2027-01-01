@@ -147,6 +147,12 @@ backlog:
     acceptance: "The section says so; markdownlint passes"
     model: "Sonnet 5.5, low: one bullet"
 
+  - id: M-DAY-60-IS-REFUSED
+    title: "docs/FEATURES.md says WEEKDAY(60) and EDATE(60, 0) are #NUM!; IFERROR now refuses them too"
+    why: "Found 2027-01-01 by a code review of E-ERRORS-MADE-OR-MARKED-ELSEWHERE. The message still says #NUM!, and IFERROR no longer gives its fallback for it, since Excel answers 4 and 60"
+    how: "Say in the line on dates before 1900-03-01 that the two are refused, inside IFERROR too"
+    acceptance: "The line says it"
+    model: "Sonnet 5.5, low: one line"
 done:
   - id: M-IMPORT-HELP-FORMAT-5-7-0
     title: "forge import --help names the formats it writes up to 5.4.0; it writes 5.7.0 too"

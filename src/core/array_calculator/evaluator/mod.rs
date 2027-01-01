@@ -108,6 +108,9 @@ pub struct EvalContext {
     pub calls: recursion::Calls,
     /// What kind of function reads what `evaluate` gives (`error_item::reader`)
     pub reader: std::cell::Cell<u8>,
+    /// The addresses of the arguments beside an aggregate's range, from the
+    /// first to past the last (`error_item::beside_the_range`)
+    pub beside: std::cell::Cell<(usize, usize)>,
     /// Short names (`price` for `summary.price`) the formula being evaluated
     /// may use, with the full name each stands for. A laid column and a name
     /// in `scalars` come first, so a column or a LAMBDA parameter hides a
@@ -148,6 +151,7 @@ impl EvalContext {
             item: std::cell::Cell::new(None),
             calls: recursion::Calls::default(),
             reader: std::cell::Cell::new(error_item::NO_READER),
+            beside: std::cell::Cell::new((0, 0)),
             aliases: None,
             column_numbers: std::rc::Rc::default(),
             formula_table: None,
@@ -306,7 +310,7 @@ pub fn evaluate(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
     if ctx.holding.replace(false) {
         return evaluated(expr, ctx);
     }
-    evaluated(expr, ctx).and_then(|value| error_item::met(value, ctx.reader.get()))
+    evaluated(expr, ctx).and_then(|value| error_item::met(value, error_item::reader_of(expr, ctx)))
 }
 
 fn evaluated(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
@@ -561,6 +565,9 @@ fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Val
     let upper_name = name.to_uppercase();
     // What this function reads, it reads as its kind of reader (ADR-093)
     let before = ctx.reader.replace(error_item::reader(&upper_name));
+    let beside = ctx
+        .beside
+        .replace(error_item::beside_the_range(&upper_name, args));
     let result = if each_item::works_each_item(&upper_name) {
         each_item::each_item(&upper_name, args, ctx, || {
             dispatch(name, &upper_name, args, ctx)
@@ -569,6 +576,7 @@ fn evaluate_function(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Val
         dispatch(name, &upper_name, args, ctx)
     };
     ctx.reader.set(before);
+    ctx.beside.set(beside);
     result
 }
 

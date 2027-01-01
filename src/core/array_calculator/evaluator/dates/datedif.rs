@@ -154,8 +154,10 @@ fn eval_days360(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<Value, E
         .transpose()?
     {
         None | Some(Value::Null) => false,
-        Some(method) => method.as_bool().ok_or_else(|| {
-            EvalError::new("#VALUE!: DAYS360's method must be TRUE (European) or FALSE (US)")
+        // A date is its day number, which is TRUE
+        Some(method) => method.argument_flag().map_err(|e| EvalError {
+            message: "#VALUE!: DAYS360's method must be TRUE (European) or FALSE (US)".to_string(),
+            ..e
         })?,
     };
     Ok(Value::Number(day_count::days360(start, end, european)))
@@ -197,6 +199,20 @@ mod tests {
     use super::super::{EvalContext, Value};
     use crate::core::array_calculator::ArrayCalculator;
     use crate::types::{ParsedModel, Variable};
+
+    /// A date as DAYS360's method is its day number, which is not 0, so TRUE:
+    /// the European 75 days, not the 76 of FALSE (`LibreOffice` 26.2)
+    #[test]
+    fn a_date_as_the_method_is_true() {
+        for (method, days) in [
+            ("\"2024-01-15\"", 75.0),
+            ("DATE(2024,1,15)", 75.0),
+            ("FALSE", 76.0),
+        ] {
+            let formula = format!("DAYS360(DATE(2024,1,15), DATE(2024,3,31), {method})");
+            crate::core::array_calculator::evaluator::tests::is_exactly(&formula, days);
+        }
+    }
 
     #[test]
     fn test_datedif() {

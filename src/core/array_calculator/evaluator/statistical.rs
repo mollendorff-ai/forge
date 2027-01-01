@@ -129,7 +129,7 @@ fn eval_mode_etc(args: &[Expr], ctx: &EvalContext) -> Result<Value, EvalError> {
     }
     Ok(match best {
         Some((v, _)) => Value::Number(v),
-        None => return Err(EvalError::new("MODE: no value occurs twice (#N/A)")),
+        None => return Err(EvalError::new("#N/A: MODE: no value occurs twice")),
     })
 }
 
