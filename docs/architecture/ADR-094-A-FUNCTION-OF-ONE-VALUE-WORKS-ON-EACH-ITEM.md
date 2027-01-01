@@ -45,3 +45,14 @@ ADR-093 removes the limit of decision 5. An item of an array holds its error (`V
 
 Decisions 2 and 6 change with it: arrays given to a function of one value pair up by row and column, as the operators pair them, an array of one row or column is repeated along the other's, and past an array's rows or columns an item is `#N/A`, as in Excel. Two lengths are no longer refused, and a row and a column make a table (ADR-064's addendum). Decisions 1, 3 and 4 hold.
 
+## Addendum (2026-12-31): IF, CHOOSE, IFS and SWITCH choose for each item
+
+**Status:** Accepted with the engine lane's E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY (#963); written for roadmap A-ADR-094-CHOICES by Claude Opus 5.6.
+
+The four functions that choose are not in `of_one_value`: they read their arguments otherwise, and have a file of their own, `src/core/array_calculator/evaluator/each_choice.rs`. The rule is the same. Given an array to choose by, each item is given a result of its own: `SUM(CHOOSE({1,2}, 5, 6))` is 11.
+
+1. **The arrays pair up by row and column**, as the addendum above says. `IF` paired a row with a column by their length, so `SUM(IF({TRUE,FALSE}, 1, {10;11}))` was 12 in silence; it is 23, Excel's. `CHOOSE({1,2}, t.a, t.b)` is a table of two columns.
+2. **Every argument is evaluated once**, whichever items choose it. An error in a result that no item is given is no error, and one in a result that is given stays in its item (ADR-093): `SUM(IF(a > 0, 10 / a, 0))` over 0, 1 and 2 is 15.
+3. **A result in error as a whole is read again at each row.** A function that refuses a column (`PMT(t.rate, 10, 1000)`) fails as one value, where Excel makes a column of it. Outside a row formula such a result is worked at each row of the columns it reads, and each item is given its own row's.
+
+Held by `choose_ifs_and_switch_work_item_by_item`, `if_pairs_a_row_with_a_column` and `a_column_worked_row_by_row_pairs_as_a_column`.

@@ -119,3 +119,17 @@ Decision 7 kept every function outside the table reading the row's value, and le
 5. **`CONCATENATE` stays outside the table.** Excel's `CONCATENATE` does not join a range: given one, it spills one result per cell. `CONCAT` and `TEXTJOIN` join it.
 
 Tests: `src/core/array_calculator/whole_column.rs`, the `range_arguments` tests, hold each case of the finding, with the figures worked from each function's page (NPV and IRR in Python). `validation/gnumeric/tests/edge/edge_row_range_arguments.yaml` holds an own-table `PRODUCT` share and `RANK`, and `NPV`, `IRR` and `MIRR` over another table's column, recalculated by Gnumeric.
+
+## Addendum (2026-12-31): the rest of the table in the code
+
+For roadmap A-ADR-058-FIVE-MORE-WHOLE-COLUMNS. In a row formula `COUNTUNIQUE`, `VARP`, `STDEVP` and the holidays of `NETWORKDAYS` and `WORKDAY` read the row's one value, in silence; they now read the whole column, by decision 1's own rule (the engine's E-COUNTUNIQUE-IN-A-ROW-FORMULA). `COUNTBLANK`, `VLOOKUP` and `HLOOKUP` already did and were in neither table of this ADR. With these the ADR names every function of `TABLE` in `src/core/array_calculator/whole_column.rs`:
+
+| Functions | Whole column | Row's value |
+| --- | --- | --- |
+| `COUNTUNIQUE` with one argument, as `COUNTA` | the argument | |
+| `VARP`, `STDEVP`, as `VAR.P` and `STDEV.P` | every argument | |
+| `NETWORKDAYS`, `WORKDAY` | 3rd (the holidays) | 1st (start), 2nd (the end, or the days) |
+| `COUNTBLANK` | 1st (the range) | |
+| `VLOOKUP`, `HLOOKUP` | 2nd (the table) | the others |
+
+Held by `a_row_formula_counts_the_column_and_its_holidays` (`src/core/array_calculator/evaluator/array/unique.rs`) for the first five.
