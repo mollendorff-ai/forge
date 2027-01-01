@@ -55,7 +55,7 @@ pub fn chance(p: f64, decimals: usize) -> String {
         .map(places)
         .find(|text| !reads_certain(text))
         .unwrap_or_else(|| {
-            if percent < 50.0 {
+            if places(8).starts_with('0') {
                 "<0.00000001%".to_string()
             } else {
                 ">99.99999999%".to_string()
