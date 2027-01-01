@@ -121,6 +121,12 @@ backlog:
     acceptance: "A pages-only pull request through the queue leaves no failed check on main's commit"
     model: "Sonnet 5.5, low: one trigger and the test that holds it"
 
+  - id: R-MUTANTS-RUN-LOCALLY
+    title: "docs/SESSIONS-CI.md says what makes a local run of Mutants on the diff wrong, and what a survivor that changes nothing asks for"
+    why: "Filed 2027-01-01 by the engine lane (#976, #977). With CARGO_TARGET_DIR set, the two mutants cargo-mutants tries at once build into one folder, and each can test the other's program: a caught mutant was listed as missed, so a missed one can be listed as caught. And three survivors of #977 were comparisons whose change alters no answer (size > 0 before a logarithm that 0 has not, percent < 50 where no 50 comes): no test can catch them, and the fix is to write the code without the comparison"
+    how: "Two sentences in the Mutants on the diff entry; or scripts/mutants_on_diff.sh unsets CARGO_TARGET_DIR, or gives each job its own"
+    acceptance: "The page says it, or the script cannot be run that way"
+    model: "Sonnet 5.5, low: two sentences or one line"
 done:
   - id: R-SESSIONS-MUTANTS-LONG-RUNS
     title: "docs/SESSIONS.md says what a change that takes hours of mutants merges by, and caps a loop without an operator"
