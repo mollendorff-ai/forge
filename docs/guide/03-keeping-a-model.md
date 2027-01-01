@@ -117,6 +117,8 @@ year   386,827.45  22,247.06  0.05751    -6,402.79
 
 `bagel.yaml.bak` is the file as it was before. Each time Forge writes a file, it keeps the one before as `.bak`, so one step back is always there.
 
+A model with a table prints all of it. To see one result, ask for it: `forge calculate bagel.yaml --dry-run --only year.profit` prints that scalar alone, and `--only year` the four of the group (a table, or one of its columns, works the same; `forge scenarios` takes `--only` too). What is written to the file is the same with or without it.
+
 ## Change it with forge edit
 
 The shop raises its price to 17. Change it in your editor, or let `forge edit` change it:
