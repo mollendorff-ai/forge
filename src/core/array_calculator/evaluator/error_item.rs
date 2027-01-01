@@ -876,6 +876,8 @@ mod tests {
             "ROW(s.y)",
             "INDIRECT(\"C1\")",
             "INDIRECT(\"xfd$1\")",
+            // two letters are before XFD, whatever they are
+            "INDIRECT(\"ZZ1\")",
             "SUM(INDIRECT(\"A:A\"))",
             "SUM(INDIRECT(\"$1:1\"))",
             "ROW(IF(TRUE, s.y))",
@@ -911,6 +913,9 @@ mod tests {
             "INDIRECT(\"$:$\")",
             "INDIRECT(\"A:1\")",
             "INDIRECT(\"A1:B2:C3\")",
+            // no row 0, and no column of four letters
+            "INDIRECT(\"C0:D0\")",
+            "INDIRECT(\"ABCD1:ABCD2\")",
             // a value is no reference
             "LET(x, 5, ROW(x))",
             "ROW(IF(TRUE, 5, 6))",
