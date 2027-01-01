@@ -32,6 +32,7 @@ None of the stages has a limit on time. A model with no limit broken can still t
 | YAML aliases expand to at most 100 times the document's events; a merge key is refused (ADR-071) | yaml_serde's repetition limit | `repetition limit exceeded` |
 | At most 1,000 included files read, counting a file each time an include reaches it; a file on its own chain of includes is a cycle | `MAX_INCLUDE_READS` in `src/parser/includes.rs` | the model is refused, naming the limit |
 | A formula nested at most 128 levels: parentheses, function arguments and chained operators each count one | `MAX_DEPTH` in `src/core/array_calculator/parser.rs` | `The formula is nested more than 128 levels deep (...). Split it into several named ...`; a sum of 200 inputs is written in parts |
+| A `LAMBDA` at most 512 calls inside one another; Excel's limit is 1,024 divided by its parameters and one, so never more. Fewer in a browser, whose module has one stack of 1 MiB that cannot grow: 150 calls of a short body answer, 200 are refused (measured in Node, 2026-12-31) | `MAX_CALLS` in `src/core/array_calculator/evaluator/recursion.rs`; elsewhere the `stacker` crate grows the stack so that each call has 4 MiB before it | `#NUM!: a LAMBDA calls itself too many times: Forge holds 512 calls inside one another, fewer in a browser` |
 | A period column of 1 to 1,048,575 rows, a sheet's rows under its header | `MAX_PERIODS` in `src/parser/periods.rs` | `count must be a whole number from 1 to 1048575` |
 | `SEQUENCE` and `RANDARRAY` give at most 1,048,576 values | `MOST_VALUES` in `src/core/array_calculator/evaluator/array/generators.rs` | `#VALUE!: SEQUENCE: 1048577 rows by 1 columns must be from 1 to 1,048,576 values` |
 | `REPT` gives at most 32,767 characters, Excel's limit for a cell | `src/core/array_calculator/evaluator/text/concat.rs` | an error naming the limit |
@@ -66,7 +67,7 @@ The calculation order is found with stacks of its own, not recursion (`src/core/
 
 A bug that panics ends the one request that met it, and the server goes on: `forge serve` answers `500`, `forge mcp` a JSON-RPC `internal_error` (ADR-089, `panic = "unwind"` in the release profile of `Cargo.toml`). A command exits. In the browser the module is built with `panic = "abort"`, so a panic stops the call and the worker answers `Forge stopped:` with its message (`studio/worker.js`).
 
-Two failures are not panics and end the whole process, whichever way in: running out of memory, and a stack that overflows. No input is known to reach the second: a formula is refused past 128 levels, YAML past its recursion limit, and a decision tree's and a Bayesian network's walks keep a stack of their own, so a chain of 100,000 nodes is walked on a thread of 2 MiB (a test each).
+Two failures are not panics and end the whole process, whichever way in: running out of memory, and a stack that overflows. No input is known to reach the second: a formula is refused past 128 levels, a `LAMBDA` past 512 calls of itself (until 2026-12-31 some 400 overflowed it in a debug build), YAML past its recursion limit, and a decision tree's and a Bayesian network's walks keep a stack of their own, so a chain of 100,000 nodes is walked on a thread of 2 MiB (a test each).
 
 ## Limits on what Forge ships
 

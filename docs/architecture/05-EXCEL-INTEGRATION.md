@@ -51,6 +51,7 @@ flowchart LR
 | `=dozens * assumptions.price_per_dozen` in `months` | `=C2 * 'assumptions'!$B$2` |
 | `=dozens * 12 / assumptions.bagels_per_kg_flour * @costs.ingredients.flour_per_kg` | `=C2 * 12 / 'assumptions'!$B$6 * 'costs.Scalars'!$B$2` |
 | `=SUM(months.revenue)` in the `year` group | `=SUM('months'!$D$2:$D$13)`, an array formula over the column |
+| `=SUM(n * 2)`, a table's row formula that reads a whole column | `=SUM($A$2:$A$4 * 2)`, an array formula of its one cell (`write_formula_cell` in `src/excel/exporter/cells.rs`): in a plain formula a spreadsheet reads the range as the row's cell |
 | `=PREV(closing, loan.principal)` | the first value in the first row, the cell above in the others (`excel/previous_rows.rs` reads it back as `PREV`) |
 | A date | a date serial with a date format (`workbook_refs/dates/`, ADR-054) |
 
