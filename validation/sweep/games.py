@@ -26,7 +26,6 @@ FORGE = os.environ.get('FORGE', 'forge')
 SIZES = [100, 10**4, 10**6 - 1, 10**7, 10**9, 10**12]
 SHAPES = [(2, 2), (2, 4), (3, 3), (4, 4)]
 GAMES = 12
-HELD = 'E-GAMES-OVER-A-MILLION-HAVE-NO-EQUILIBRIUM'
 
 
 def solve(rows, right):
@@ -132,10 +131,8 @@ if __name__ == '__main__':
             for kind, largest, why, text in results:
                 if not why:
                     count['agree'] += 1
-                elif largest >= 10**6 and why.startswith('0 equilibria'):
-                    count['held'] += 1
                 else:
                     new += 1
                     print(f'NEW {label}, {kind}: {why}\n{text}')
-    print(f'{sum(count[k] for k in ("agree", "held")) + new} games: {count["agree"]} agree, {count["held"]} held ({HELD}), {new} new')
+    print(f'{count["agree"] + new} games: {count["agree"]} agree, {new} new')
     sys.exit(1 if new and '--fail' in sys.argv else 0)

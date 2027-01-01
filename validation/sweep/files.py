@@ -103,7 +103,7 @@ def one(seed):
         same = len(got) == 2 and all(close(a, b) for a, b in zip(got, want))
         found['tornado'] = None if same or close(*want) and 'no effect' in said else f'{got}, not {want} {said[-300:]}'
         said = forge(d, 'sensitivity', 'model.yaml', '--vary', name, '--range', '3,7,2', '--output-var', f's.{out}')
-        rows = re.findall(r'^\s*(\d\.\d+)\s+(-?[\d,.]+)$', said, re.M)
+        rows = re.findall(r'^\s*(\d(?:\.\d+)?)\s+(-?[\d,.]+)$', said, re.M)
         want = [at[x][0, out] for x in (3, 5, 7)]
         found['sensitivity'] = None
         if len(rows) != 3 or any(abs(float(v.replace(',', '')) - w) > .0051 for (_, v), w in zip(rows, want)):

@@ -296,21 +296,10 @@ ROW_CASES = [
 ]
 
 # A difference from Excel's figure that an item already holds
-HELD = {
-    "let_lambda_arg": "F-LET-LAMBDA-CALLED-BY-NAME", "let_lambda_called": "F-LET-LAMBDA-CALLED-BY-NAME",
-    "n_lambda_iferror": "E-LAMBDA-BODY-READ-UNEVALUATED", "item_let": "E-TYPED-TEXT-ITEMS-THROUGH-A-NAME",
-    "item_choose": "E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY", "item_switch": "E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY",
-    "item_ifs": "E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY", "countunique": "E-COUNTUNIQUE-IN-A-ROW-FORMULA",
-}
-HELD |= {cid: "E-NUMBER-TEXT-IN-ARGUMENTS" for cid in ("op_negate", "op_percent_sign", "fn_round", "fn_abs", "arg_norm_flag_true")}
-HELD |= {cid: "E-ERROR-IN-AN-ARGUMENT" for cid in (
-    "let_count", "let_counta", "let_xlookup_else", "count_error", "counta_error", "xlookup_na_else", "lambda_unread", "lambda_iferror")}
-HELD |= {cid: "E-DATES-PAST-9999-ELSEWHERE" for cid in ("weekday_past", "weeknum_past", "isoweeknum_past", "days_past")}
+HELD = {cid: "F-LET-LAMBDA-CALLED-BY-NAME" for cid in ("let_lambda", "let_lambda_arg", "let_lambda_called")}
 
 # The workbook's figure is off Excel's, and an item holds it
-HELD_IN_WORKBOOK = {cid: "E-EXPORT-ROW-FORMULA-OVER-A-RANGE" for cid in (
-    "sum_expression", "large_expression", "product_expression", "npv_expression", "max_expression", "textjoin_expression")}
-HELD_IN_WORKBOOK["n_let_date"] = "E-EXPORT-DATE-THROUGH-A-CHOICE"
+HELD_IN_WORKBOOK = {}
 
 # A difference from Excel's figure that a done item or an ADR decided on purpose
 DATE_TEXT = "ADR-054 (decided): text written as a date compares as the date, and a date is its YYYY-MM-DD as text"
@@ -436,7 +425,7 @@ def about(workdir):
     """What forge simulate prints a value of information as. Going earns 2v or
     -2.002v at even odds against 0 for stopping, so knowing x first is worth v
     (half of 2v), and the hypercube draws each half exactly."""
-    new = held = 0
+    new = 0
     values = (5, 20, 99.6, 100, 150, 200, 500, 730, 990, 1000, 1200, 250000)
     path = os.path.join(workdir, "rc53_about.yaml")
     for v in values:
@@ -446,10 +435,9 @@ def about(workdir):
         m = re.search(r"EVPI\) is worth about ([\d,.]+);", out)
         got = float(m.group(1).replace(",", "")) if m else None
         if got != v:
-            known = 100 <= v < 1000 and v % 10 == 0
-            held, new = held + known, new + (not known)
-            print(f"EVPI {v}: printed about {got}" + ("  held: E-SIMULATE-ABOUT-DROPS-ZEROS" if known else "  <- NEW"))
-    print(f"== rc53 about: {len(values)} values of information, {held} held by an item, {new} new")
+            new += 1
+            print(f"EVPI {v}: printed about {got}  <- NEW")
+    print(f"== rc53 about: {len(values)} values of information, {new} new")
     return new
 
 

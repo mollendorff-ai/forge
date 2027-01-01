@@ -104,10 +104,10 @@ CASES = [
     ("st_cost_on", "=VARIANCE_STATUS(100, 100, \"cost\")", 0, "on budget"),
     ("st_cost_upper", "=VARIANCE_STATUS(80, 100, \"COST\")", 1, "Excel compares text without case"),
     ("st_neg_budget", "=VARIANCE_STATUS(-80, -100)", 1, "-80 is over a budget of -100"),
-    ("st_half_pct_over", "=VARIANCE_STATUS(100.5, 100)", 1, "100.5 is over 100: no document gives a band"),
-    ("st_one_pct_over", "=VARIANCE_STATUS(101, 100)", 1, "101 is over 100"),
-    ("st_half_pct_under", "=VARIANCE_STATUS(99.5, 100)", -1, "99.5 is under 100"),
-    ("st_cost_half_pct_over", "=VARIANCE_STATUS(100.5, 100, \"cost\")", -1, "a cost of 100.5 is over 100"),
+    ("st_half_pct_over", "=VARIANCE_STATUS(100.5, 100)", 0, "half a percent over, within the 1% that docs/FEATURES.md gives when no threshold is written"),
+    ("st_one_pct_over", "=VARIANCE_STATUS(101, 100)", 0, "1% over, within 1%: docs/FEATURES.md"),
+    ("st_half_pct_under", "=VARIANCE_STATUS(99.5, 100)", 0, "half a percent under, within 1%"),
+    ("st_cost_half_pct_over", "=VARIANCE_STATUS(100.5, 100, \"cost\")", 0, "a cost half a percent over, within 1%"),
     ("st_two_pct_over", "=VARIANCE_STATUS(102, 100)", 1, "102 is over 100"),
     ("st_budget_zero", "=VARIANCE_STATUS(5, 0)", 1, "5 is over 0"),
     ("st_budget_zero_under", "=VARIANCE_STATUS(-5, 0)", -1, "-5 is under 0"),
@@ -253,16 +253,9 @@ PREV_EXPECTED = {
 
 # A difference already filed, by its roadmap item (lane: id)
 HELD = {
-    **{c: "manual: M-FORGE-OWN-FUNCTIONS-DEFINED (a 1% band no page gives)" for c in
-       ("st_half_pct_over", "st_one_pct_over", "st_half_pct_under", "st_cost_half_pct_over")},
-    **{c: "engine: E-VARIANCE-STATUS-TYPE-WORD" for c in
-       ("st_type_costs", "st_type_expense", "st_type_empty", "st_type_numtext", "st_type_true")},
     "lam_in_let": "features: F-LET-LAMBDA-CALLED-BY-NAME",
     "sc_not_set": "features: F-SCENARIO-OF-ANY-SCALAR",
     "sc_formula": "features: F-SCENARIO-OF-ANY-SCALAR",
-    "let_own_name": "engine: E-LET-NAME-TAKEN-FOR-A-SCALAR",
-    "lam_own_name": "engine: E-LET-NAME-TAKEN-FOR-A-SCALAR",
-    "lam_own_name_column": "engine: E-LET-NAME-TAKEN-FOR-A-SCALAR",
 }
 # Differences judged and not filed, with the reason
 JUDGED = {
@@ -293,7 +286,8 @@ def same_any(got, want):
 
 
 def scalars(t):
-    res = run("native", [(c[0], c[1]) for c in CASES], "work", EXTRA)
+    refused = {}
+    res = run("native", [(c[0], c[1]) for c in CASES], "work", EXTRA, refused)
     want = {c[0]: c for c in CASES}
     for n, f, lo, gn in res:
         _, formula, w, why = want[n]
@@ -301,16 +295,21 @@ def scalars(t):
         if n not in NO_LIBREOFFICE: sides.append(("LibreOffice", lo))
         if n not in NO_GNUMERIC: sides.append(("Gnumeric", gn))
         t.case(n, sides, w, f"{formula} ({why})")
-    return len(res)
+    for n, message in refused.items():  # IFERROR does not answer for a refusal
+        t.case(n, [("Forge", E)], want[n][2], f"{want[n][1]} ({want[n][3]}): {message}")
+    return len(res) + len(refused)
 
 
 def scenarios(t):
-    res = run("native_sc", [(c[0], c[1]) for c in SC_CASES], "work", SC_EXTRA)
+    refused = {}
+    res = run("native_sc", [(c[0], c[1]) for c in SC_CASES], "work", SC_EXTRA, refused)
     want = {c[0]: c for c in SC_CASES}
     for n, f, _lo, _gn in res:
         _, formula, w, why = want[n]
         t.case(n, [("Forge", f)], w, f"{formula} ({why})")
-    return len(res)
+    for n, message in refused.items():
+        t.case(n, [("Forge", E)], want[n][2], f"{want[n][1]} ({want[n][3]}): {message}")
+    return len(res) + len(refused)
 
 
 def calculate(path):

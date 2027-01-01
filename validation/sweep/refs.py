@@ -32,6 +32,7 @@ Prints each case where Forge, LibreOffice and Excel's figure do not all agree.
 """
 import csv, json, os, re, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness
 from harness import ERR, FORGE, same, to_num
 import openpyxl
 from openpyxl.worksheet.formula import ArrayFormula
@@ -159,32 +160,33 @@ HELD = {}
 for item, ids in {
     "ADR-064: a block wider than one column is refused, Forge has no two-dimensional values (E-OFFSET-ONE-VALUE)":
         "o_two_wide o_width_negative",
-    "E-ROW-AND-COLUMN-SHAPE": "n_rows_horizontal n_columns_horizontal",
 }.items():
     for cid in ids.split():
         HELD[cid] = item
 
 
 def forge(name, cases, workdir):
-    """Forge's value of each case, an error as ERR."""
+    """Forge's value of each case, an error as ERR, and so a formula that makes
+    Forge refuse the model (IFERROR does not answer for a refusal)."""
     os.makedirs(workdir, exist_ok=True)
     y = os.path.join(workdir, f"{name}.yaml")
-    with open(y, "w") as f:
-        f.write('_forge_version: "5.4.0"\nt:\n')
-        for case in cases:
-            body = json.dumps("=IFERROR(" + case[1].lstrip("=") + ", -999999)")
-            f.write(f"  {case[0]}: {{formula: {body}}}\n")
-        f.write(EXTRA)
-    out = subprocess.run([FORGE, "calculate", y, "--dry-run"], capture_output=True, text=True)
-    got = {}
-    for line in out.stdout.splitlines():
-        m = re.match(r"\s+t\.(\w+) = (.*)$", line)
-        if m:
-            got[m.group(1)] = to_num(m.group(2))
+    def write(cases):
+        with open(y, "w") as f:
+            f.write('_forge_version: "5.4.0"\nt:\n')
+            for case in cases:
+                body = json.dumps("=IFERROR(" + case[1].lstrip("=") + ", -999999)")
+                f.write(f"  {case[0]}: {{formula: {body}}}\n")
+            f.write(EXTRA)
+
+    def parse(stdout):
+        return {m[1]: to_num(m[2]) for m in re.finditer(r"^\s+t\.(\w+) = (.*)$", stdout, re.M)}
+
+    refused = {}
+    _, got, out = harness.calculate(y, cases, write, "t", parse, refused)
     if not got:
         print((out.stdout + out.stderr)[-4000:])
         raise SystemExit("forge failed")
-    return got
+    return got | dict.fromkeys(refused, ERR)
 
 
 def excel_formula(case):

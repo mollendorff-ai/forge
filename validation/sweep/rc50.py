@@ -304,15 +304,9 @@ CASES = [
 # A difference from Excel's figure that an item already holds
 HELD = {
     "isformula_number": "E-ISREF-ISFORMULA-ALWAYS-FALSE decided FALSE (its built: line)",
-    "columns_row": "E-ROW-AND-COLUMN-SHAPE",
     "columns_unique_by_col": "F-UNIQUE-SORT-BY-COLUMN",
-    "unique_case": "E-UNIQUE-SORT-TEXT",
-    "filter_none_if_empty": "F-FILTER-SORT-UNIQUE-ARGUMENTS",
     "filter_none": "E-EXCEL-ERRORS-FILTER-SORT-TYPES",
     "sort_index_past": "E-EXCEL-ERRORS-FILTER-SORT-TYPES",
-    "sort_desc": "F-FILTER-SORT-UNIQUE-ARGUMENTS",
-    "sort_order_0": "F-FILTER-SORT-UNIQUE-ARGUMENTS",
-    "sort_order_2": "F-FILTER-SORT-UNIQUE-ARGUMENTS",
 }
 
 # LibreOffice is no judge of these: why (and of any typed text in an

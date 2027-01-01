@@ -48,7 +48,7 @@ it runs on any release (on rc.45 and rc.46 it finds the wrong answers of
 E-TYPED-LOGICAL-AND-TEXT-ARGS, E-RANGE-BOOLEANS-AND-TEXT and
 E-INDEX-COLUMN-ARGUMENT, fixed since; on rc.50, E-ROW-AND-COLUMN-SHAPE's).
 """
-import argparse, json, os, subprocess, sys, tempfile
+import argparse, datetime, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import ERR, FORGE, run, run_text, same
@@ -372,9 +372,10 @@ def engines_only(name, part, work, kind):
     ws = wb.active
     ws.title = "e"
     # table e as forge export lays it out: a header row, then the rows
+    days = [datetime.date.fromisoformat(x) for x in "2024-01-15 2024-03-15 2024-06-30 2024-09-01 2025-01-15".split()]
     cols = {"k": [1, 2, 3, 4, 5], "v": [4, 1, 9, 2, 7], "ve": [4, None, 9, 2, 7], "vb": [4, True, 9, 2, 7],
             "vt": [4, "5", 9, 2, 7], "vx": [4, "x", 9, 2, 7], "vs": [4, "", 9, 2, 7], "s": [1, 2, 4, 7, 9],
-            "sb": [1, True, 4, 7, 9], "w": [3, 5, 2, 8, 6], "cf": [-100, 30, 40, 50, 20]}
+            "sb": [1, True, 4, 7, 9], "w": [3, 5, 2, 8, 6], "cf": [-100, 30, 40, 50, 20], "d": days}
     letters = {}
     for j, (cname, vals) in enumerate(cols.items()):
         col = openpyxl.utils.get_column_letter(j + 1)

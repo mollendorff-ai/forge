@@ -28,7 +28,6 @@ from harness import FORGE
 # What a difference is held by, until its item is done
 HELD = {
     "E-ANALYSIS-MESSAGES-NAME-THE-PLACE": "a --vary or a tornado input that names a formula replaces it in silence",
-    "E-SENSITIVITY-INPUT-TWICE": "an input named twice, and --vary2 without --range2, answered in silence",
 }
 
 MODEL = """_forge_version: "5.1.0"

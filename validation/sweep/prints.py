@@ -272,14 +272,6 @@ SPAN = ['--vary', 'i.rate', '--range', '0.04125,0.045,0.00125', '--output-var', 
 FORMATS = {'one way': SPAN, 'elasticity': ['--output-var', 'r.s'], 'compare': ['--scenarios', 'x,y'], 'report': []}
 # Numbers that are no figure of the results: how the run was made, and advice
 NOT_FIGURES = re.compile(r'Execution time|Iterations:|Nodes:|File:|fewer than 5,000 runs|Checked \d+ inputs|min=\S+ max=\S+|Mean of the worst \S+%|1% more of an input|^\s+Vary2?: ')
-# (model, kind) -> the item that holds it
-HELD = {
-    'E-SIMULATE-ABOUT-DROPS-ZEROS': r'about \d',
-    'E-BOOTSTRAP-CONFIDENCE-LABEL': r'% CI: |Original statistic|Bootstrap mean|Bootstrap std error|Bias: ',
-    'E-RARE-CHANCES-PRINTED-AS-NEVER': r'with probability|P\(|Most likely|best in \S+% of runs|^bayesian .*\|',
-    'E-AMOUNTS-UNDER-A-CENT': r'^(decision-tree|real-options) .*\$0\.00',
-    'E-GAMES-OVER-A-MILLION-HAVE-NO-EQUILIBRIUM': r'^game 0 equilibria',
-}
 # docs/REPORT.md: closer to zero than this prints 0.00
 TINY = Decimal('0.0000005')
 NUMBER = re.compile(r'(?<![\w.])([-−+]?)\$?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(e[-+]?\d+)?(%?)(?![\w])', re.I)
@@ -435,9 +427,8 @@ def main():
     for kind, inputs, said, right, ok in rules():
         count['numbers'] += 1
         if not ok:
-            count['E-REAL-OPTIONS-EXPAND-AND-CONTRACT-RULES'] += 1
-            if '--show' in sys.argv:
-                print(f'held: {kind} {inputs}: {said}, {right:,.2f} is right')
+            new += 1
+            print(f'NEW {kind} {inputs}: {said}, {right:,.2f} is right')
     with ThreadPoolExecutor(4) as ex:
         results = list(ex.map(run, list(jobs())))
     at_reference = {r[1]: r[5].split('\n') for r in results if r[2] == REFERENCE}
@@ -451,7 +442,8 @@ def main():
             for want in ('0.04125', '0.0425', '0.04375', '0.045'):
                 count['numbers'] += 1
                 if not any(re.fullmatch(want + '0*', x) for x in first):
-                    count['E-SENSITIVITY-VARIED-INPUT-DIGITS'] += 1
+                    new += 1
+                    print(f'NEW sensitivity {scale}: the input {want} is not printed as written: {first}')
         src = derived(command, data)
         figures(data, src)
         if name not in ('bayes',):
@@ -467,17 +459,10 @@ def main():
                 k = Decimal(scale) / Decimal(REFERENCE)
                 found += [x for x in moves(line, other, k) if x[1] not in [y[1] for y in found]]
             for kind, tok in found:
-                where = f'{command} {line.strip()} @{tok}'
-                item = next((i for i, rule in HELD.items() if re.search(rule, where)), None)
-                if item:
-                    count[item] += 1
-                else:
-                    new += 1
-                    print(f'NEW {kind} {name} {scale}: {tok!r} in: {line.strip()[:170]}')
+                new += 1
+                print(f'NEW {kind} {name} {scale}: {tok!r} in: {line.strip()[:170]}')
             count['numbers'] += len(NUMBER.findall(seen))
-    print(f'{count.pop("numbers")} printed numbers, {new} new; held:')
-    for item, k in count.most_common():
-        print(f'  {k:4} {item}')
+    print(f'{count.pop("numbers")} printed numbers, {new} new')
     sys.exit(1 if new and '--fail' in sys.argv else 0)
 
 

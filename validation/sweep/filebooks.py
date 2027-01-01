@@ -37,7 +37,6 @@ from files import close, draw, forge
 FORGE = os.environ.get('FORGE', 'forge')
 MODELS = 600
 BOOKS = 200
-HELD = {'scenario': 'E-SCENARIO-MISSES-A-SHARED-INCLUDE'}
 
 
 def write(folder, texts):
@@ -87,7 +86,7 @@ def included(values, texts):
 def book(job):
     """Export a model; its workbook with no cached figure, as written and with one input changed."""
     seed, folder = job
-    texts, _, changed, _ = draw(seed)
+    texts, _, changed = draw(seed)
     d = f'{folder}/b{seed}'
     write(d, texts)
     said = forge(d, 'export', 'model.yaml', 'm.xlsx')
@@ -124,7 +123,7 @@ def recalculate(job):
 
 def variance(job):
     seed, folder = job
-    texts, values, changed, _ = draw(seed)
+    texts, values, changed = draw(seed)
     d = f'{folder}/v{seed}'
     write(f'{d}/budget', texts)
     actual = dict(texts)
@@ -159,7 +158,7 @@ def served(folder, seeds):
     """The changed input as a scenario, by the command line, forge mcp and forge serve."""
     calls, found = [], []
     for seed in seeds:
-        texts, _, changed, _ = draw(seed)
+        texts, _, changed = draw(seed)
         name = f's.{changed[1]}' if changed[0] == 0 else f'@f{changed[0]}.s.{changed[1]}'
         texts[0] += f'scenarios:\n  new: {{probability: 1.0, scalars: {{"{name}": 7}}}}\n'
         write(f'{folder}/s{seed}', texts)
@@ -184,7 +183,7 @@ def served(folder, seeds):
             except OSError:
                 time.sleep(.05)
         for n, (seed, call) in enumerate(zip(seeds, calls)):
-            _, values, changed, shared = draw(seed)
+            _, values, changed = draw(seed)
             right = {f's.{k[1]}': v for k, v in values({changed: 7}).items() if k[0] == 0 and k[1] != 'col'}
             out = forge(f'{folder}/s{seed}', 'calculate', 'model.yaml', '--dry-run', '--scenario', 'new')
             line = {f's.{k}': float(v) for k, v in re.findall(r'^\s+s\.(\w+) = (\S+)$', out, re.M)}
@@ -194,7 +193,7 @@ def served(folder, seeds):
             with opener.open(request) as reply:
                 rest = json.load(reply)['data']['result']['scalars']
             same = all(close(tool[k], line[k]) and close(rest[k], line[k]) for k in right)
-            found.append((seed, shared, same, all(close(line[k], v) for k, v in right.items())))
+            found.append((seed, same, all(close(line[k], v) for k, v in right.items())))
     finally:
         server.terminate()
         server.wait()
@@ -219,7 +218,7 @@ if __name__ == '__main__':
         names = [f'{folder}/{n}{s}.xlsx' for s in range(BOOKS) for n in ('as', 'to') if os.path.exists(f'{folder}/{n}{s}.xlsx')]
         list(ex.map(recalculate, [(n, names[n:n + 100], folder) for n in range(0, len(names), 100)]))
         for seed in range(BOOKS):
-            texts, values, changed, _ = draw(seed)
+            texts, values, changed = draw(seed)
             for name, right in (('as', values()), ('to', values({changed: 7}))):
                 if name == 'to' and not live[seed]:
                     continue
@@ -229,10 +228,9 @@ if __name__ == '__main__':
         for seed, bad in ex.map(variance, [(s, folder) for s in range(MODELS)]):
             count['variances'] += 1
             report('variance', seed, bad)
-        for seed, shared, same, right in served(folder, range(BOOKS)):
+        for seed, same, right in served(folder, range(BOOKS)):
             count['scenarios served'] += 1
             report('mcp or rest is not the command line', seed, not same)
-            count['scenario held'] += not right and shared
-            report('scenario', seed, not right and not shared)
-    print(f'{dict(count)}; held: {HELD["scenario"]}; {new} new')
+            report('scenario', seed, not right)
+    print(f'{dict(count)}; {new} new')
     sys.exit(1 if new and '--fail' in sys.argv else 0)

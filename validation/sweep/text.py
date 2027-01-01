@@ -55,6 +55,11 @@ HELD = [
          "TEXT whose third section is the unquoted word zero: Forge refuses it; LibreOffice and Gnumeric each read "
          "some of its letters as codes (z6605660o, z1899ro); Excel not asked",
          "AU-SWEEPS-FAIL-ON-NEW (judged, 2026-12-17)"),
+    Held("value-of-a-time-past-59-minutes",
+         lambda c: c["fn"] == "VALUE" and c["args"][0] == '"1:60"',
+         "VALUE of 1:60: both engines give an error, and LibreOffice's TIMEVALUE 2:00; Forge refuses it, since Excel "
+         "may read a time in it, and IFERROR does not answer for a refusal; Excel not asked",
+         "E-IFERROR-ANSWERS-FOR-FORGES-REFUSAL (engine, built)"),
 ]
 report_text("text", cases, "work", "d:\n  s: [\"a\", \"\", \"b\", \"c\"]\n", HELD)
 finish()
