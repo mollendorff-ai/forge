@@ -146,7 +146,7 @@ pub fn bootstrap(
         outln!(
             c,
             "      {}% CI: [{}, {}]",
-            to_15_digits(ci.level * 100.0),
+            percent(ci.level),
             figure(ci.lower),
             figure(ci.upper)
         );
@@ -160,6 +160,11 @@ pub fn bootstrap(
 
     outln!(c, "{}", "✅ Bootstrap analysis complete".bold().green());
     Ok(())
+}
+
+/// A confidence level in percent, with the digits it has: `97.5`
+fn percent(level: f64) -> String {
+    to_15_digits(level * 100.0).to_string()
 }
 
 /// The decimals of a bootstrap's figures, all alike so that the bounds can be
@@ -601,6 +606,26 @@ bootstrap:
             (2_458_333_333_333.333_5, 2, 5.0, "2,458,333,333,333.33"),
         ] {
             assert_eq!(figure(x, places, statistic), shown, "{x}");
+        }
+    }
+
+    /// Blind cases (ADR-090) of a fresh agent on another model, as it wrote
+    /// them: its figures are from Python's decimal module
+    #[test]
+    fn blind_cases_of_a_level() {
+        for (level, shown) in [
+            ("0.975", "97.5"),
+            ("0.95", "95"),
+            ("0.999", "99.9"),
+            ("0.9999", "99.99"),
+            ("0.005", "0.5"),
+            ("0.29", "29"),
+            ("0.58", "58"),
+            ("0.5", "50"),
+            ("0.9", "90"),
+            ("0.001", "0.1"),
+        ] {
+            assert_eq!(percent(level.parse().unwrap()), shown);
         }
     }
 }

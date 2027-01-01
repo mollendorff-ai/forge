@@ -1311,4 +1311,37 @@ out:
         assert!(!two.contains("400000.0"), "{two}");
         assert_eq!(first(&two), ["0.04125", "0.0425"]);
     }
+
+    /// Blind cases (ADR-090) of a fresh agent on another model, as it wrote
+    /// them: its figures are from Python's decimal module
+    #[test]
+    fn blind_cases_of_a_range() {
+        for (range, shown) in [
+            ("-0.3,0.3,0.1", "-0.3 -0.2 -0.1 0 0.1 0.2 0.3"),
+            ("0,1,0.1", "0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1"),
+            ("-5,-1,1", "-5 -4 -3 -2 -1"),
+            ("-1,-0.7,0.1", "-1 -0.9 -0.8 -0.7"),
+            ("1000000,3000000,1000000", "1,000,000 2,000,000 3,000,000"),
+            (
+                "0,0.000000003,0.000000001",
+                "0 0.000000001 0.000000002 0.000000003",
+            ),
+            ("5,5,1", "5"),
+            ("2,3,10", "2"),
+            ("0,1,0.3", "0 0.3 0.6 0.9"),
+            ("-10,10,7", "-10 -3 4"),
+            (
+                "999999999999998,1000000000000000,1",
+                "999,999,999,999,998 999,999,999,999,999 1,000,000,000,000,000",
+            ),
+            ("0.7,1,0.1", "0.7 0.8 0.9 1"),
+        ] {
+            let values = parse_range(range).unwrap();
+            let values: Vec<String> = values.into_iter().map(super::written_input).collect();
+            assert_eq!(values.join(" "), shown, "{range}");
+        }
+        for range in ["0,1,0", "0,1,-0.1", "2,1,0.5"] {
+            assert!(parse_range(range).is_err(), "{range}");
+        }
+    }
 }
