@@ -12,6 +12,7 @@ use num_traits::ToPrimitive;
 use std::path::Path;
 
 use crate::cli::commands::display_number;
+use crate::cli::commands::report::written_input;
 use crate::cli::commands::results::SensitivityData;
 
 /// Parse a range string "start,end,step" into a vector of values
@@ -59,9 +60,19 @@ pub fn parse_range(range: &str) -> ForgeResult<Vec<f64>> {
         })?;
     let values: Vec<f64> = (0..num_steps)
         .map(|i| step.mul_add(precision::count(i), start))
+        .map(|value| without_residue(value, start.abs().max(end.abs())))
         .collect();
 
     Ok(values)
+}
+
+/// `value` of a range whose largest number is `largest`, to the last decimal
+/// that one keeps at 15 digits: the steps from -0.3 by 0.1 come to 0, not to
+/// 0.0000000000000000278
+fn without_residue(value: f64, largest: f64) -> f64 {
+    let decimals = (14.0 - largest.log10().floor()).to_usize().unwrap_or(0);
+    // Adding 0 takes the sign off a -0
+    format!("{value:.decimals$}").parse().unwrap_or(value) + 0.0
 }
 
 /// Calculate model with a specific variable override and return the output value
@@ -307,7 +318,7 @@ fn print_one_var_sensitivity(
             let result = entry
                 .output
                 .ok_or_else(|| entry.error.clone().unwrap_or_default());
-            (format!("{:.4}", entry.input), result)
+            (written_input(entry.input), result)
         })
         .collect();
     let shown = |result: &Result<f64, String>| {
@@ -428,10 +439,10 @@ fn print_two_var_sensitivity(
                 .iter()
                 .map(|cell| cell.map_or_else(|| "ERR".to_string(), display_number))
                 .collect();
-            (format!("{val1:.4}"), cells)
+            (written_input(*val1), cells)
         })
         .collect();
-    let heads: Vec<String> = values2.iter().map(|val2| format!("{val2:.4}")).collect();
+    let heads: Vec<String> = values2.iter().map(|val2| written_input(*val2)).collect();
     let first_width = rows
         .iter()
         .map(|(input, _)| input.len())
@@ -499,6 +510,24 @@ mod tests {
     fn two_var_matrix(data: SensitivityData) -> Vec<Vec<Option<f64>>> {
         let json = serde_json::to_value(data).unwrap();
         serde_json::from_value(json["TwoVar"]["matrix"].clone()).unwrap_or_default()
+    }
+
+    /// The steps of a range are its decimals, by hand, below zero and past it
+    #[test]
+    fn a_range_across_zero_has_no_residue() {
+        assert_eq!(
+            parse_range("-0.3,0.3,0.1").unwrap(),
+            [-0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3]
+        );
+        let tenths = parse_range("-10,10,0.1").unwrap();
+        for (value, shown) in [(91, "-0.9"), (94, "-0.6"), (100, "0"), (101, "0.1")] {
+            assert_eq!(tenths[value].to_string(), shown);
+        }
+        // -0.05 + 5 * 0.01 is a hair under 0, which is no -0
+        assert_eq!(parse_range("-0.05,0.05,0.01").unwrap()[5].to_string(), "0");
+        assert_eq!(parse_range("0,0,1").unwrap(), [0.0]);
+        assert_eq!(parse_range("1e-12,2e-12,1e-12").unwrap(), [1e-12, 2e-12]);
+        assert_eq!(parse_range("1e20,1e20,1").unwrap(), [1e20]);
     }
 
     #[test]
@@ -869,8 +898,8 @@ out:
             assert_eq!(
                 rows[1..3],
                 [
-                    "       0.2000        92.86       516.27",
-                    "       0.4000      -151.94       271.47"
+                    "          0.2        92.86       516.27",
+                    "          0.4      -151.94       271.47"
                 ]
             );
             for (premium, cash, shown) in [(0.2, 50.0, "92.86"), (0.4, 70.0, "271.47")] {
@@ -1195,8 +1224,8 @@ out:
                 format!(
                     "🔥 Forge - Sensitivity Analysis\n   File: {p}\n   Vary: s.x (1,2,1)\n   \
                      Output: b.out\n\n   Range 1: 2 values from 1 to 2\n\n📊 Sensitivity \
-                     Table: s.x → b.out\n────────────\n   s.x b.out\n────────────\n1.0000   \
-                     ERR\n2.0000  1.00\n────────────\nERR s.x = 1.0000: Formula evaluation \
+                     Table: s.x → b.out\n─────────\ns.x b.out\n─────────\n  1   \
+                     ERR\n  2  1.00\n─────────\nERR s.x = 1: Formula evaluation \
                      error: 1 formula failed:\n  - s.per_point: Division by zero (formula: =1 \
                      / (s.x - 1))\n  Not calculated, because they use a failed formula:\n  - \
                      b.out (uses s.per_point)\n\n✅ Sensitivity analysis complete\n"
@@ -1230,11 +1259,89 @@ out:
                     "🔥 Forge - Sensitivity Analysis\n   File: {p}\n   Vary: s.x (1,2,1)\n   \
                      Vary2: s.y (0,1,1)\n   Output: b.out\n\n   Range 1: 2 values from 1 to \
                      2\n   Range 2: 2 values from 0 to 1\n\n📊 Sensitivity Matrix: (s.x, s.y) \
-                     → b.out\n   s.x       0.0000       1.0000\n────────────────────────────────\n\
-                     1.0000          ERR          ERR\n2.0000         1.00         2.00\n\n✅ \
+                     → b.out\ns.x            0            1\n─────────────────────────────\n\
+                     \x20 1          ERR          ERR\n  2         1.00         2.00\n\n✅ \
                      Sensitivity analysis complete\n"
                 )
             );
+        }
+    }
+
+    /// The value varied is printed as it was written: 0.04125 is not 0.0413,
+    /// which gives another payment, and a loan has its thousands separated
+    #[test]
+    fn a_varied_input_is_printed_with_all_its_digits() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        std::fs::write(
+            &path,
+            "_forge_version: \"5.1.0\"\ni:\n  rate: 0.045\n  loan: 400000\nr:\n  payment: \
+             {formula: \"=-PMT(i.rate / 12, 300, i.loan)\"}\n",
+        )
+        .unwrap();
+        let table = |more: &[&str]| {
+            let mut args = vec!["sensitivity", path.to_str().unwrap(), "--vary", "i.rate"];
+            args.extend(["--output-var", "r.payment", "--range"]);
+            args.extend(more);
+            let ran = crate::cli::forge(&args);
+            assert!(ran.success(), "{}", ran.both());
+            ran.printed()
+        };
+        let first = |text: &str| {
+            let starts = |line: &&str| line.trim_start().starts_with("0.0");
+            text.lines()
+                .filter(starts)
+                .map(|line| line.split_whitespace().next().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        let rates = table(&["0.04125,0.045,0.00125"]);
+        assert_eq!(first(&rates), ["0.04125", "0.0425", "0.04375", "0.045"]);
+        // 400000 r / (1 - (1 + r)^-300) with r = 0.04125 / 12, in Python
+        assert!(rates.contains("2,139.05"), "{rates}");
+        let small = table(&["0.00001,0.00004,0.00001"]);
+        assert_eq!(first(&small), ["0.00001", "0.00002", "0.00003", "0.00004"]);
+        let two = table(&[
+            "0.04125,0.0425,0.00125",
+            "--vary2",
+            "i.loan",
+            "--range2",
+            "400000,500000,100000",
+        ]);
+        assert!(two.contains(" 400,000 "), "{two}");
+        assert!(!two.contains("400000.0"), "{two}");
+        assert_eq!(first(&two), ["0.04125", "0.0425"]);
+    }
+
+    /// Blind cases (ADR-090) of a fresh agent on another model, as it wrote
+    /// them: its figures are from Python's decimal module
+    #[test]
+    fn blind_cases_of_a_range() {
+        for (range, shown) in [
+            ("-0.3,0.3,0.1", "-0.3 -0.2 -0.1 0 0.1 0.2 0.3"),
+            ("0,1,0.1", "0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1"),
+            ("-5,-1,1", "-5 -4 -3 -2 -1"),
+            ("-1,-0.7,0.1", "-1 -0.9 -0.8 -0.7"),
+            ("1000000,3000000,1000000", "1,000,000 2,000,000 3,000,000"),
+            (
+                "0,0.000000003,0.000000001",
+                "0 0.000000001 0.000000002 0.000000003",
+            ),
+            ("5,5,1", "5"),
+            ("2,3,10", "2"),
+            ("0,1,0.3", "0 0.3 0.6 0.9"),
+            ("-10,10,7", "-10 -3 4"),
+            (
+                "999999999999998,1000000000000000,1",
+                "999,999,999,999,998 999,999,999,999,999 1,000,000,000,000,000",
+            ),
+            ("0.7,1,0.1", "0.7 0.8 0.9 1"),
+        ] {
+            let values = parse_range(range).unwrap();
+            let values: Vec<String> = values.into_iter().map(super::written_input).collect();
+            assert_eq!(values.join(" "), shown, "{range}");
+        }
+        for range in ["0,1,0", "0,1,-0.1", "2,1,0.5"] {
+            assert!(parse_range(range).is_err(), "{range}");
         }
     }
 }

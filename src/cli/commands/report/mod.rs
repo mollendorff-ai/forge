@@ -13,7 +13,9 @@ use crate::parser;
 use crate::types::ParsedModel;
 mod numbers;
 
-pub use numbers::{display_number, display_whole, shown_input, with_thousands};
+pub use numbers::{
+    chance, display_number, display_whole, shown_input, with_thousands, written_input,
+};
 
 use std::fmt::Write as _;
 use std::path::Path;

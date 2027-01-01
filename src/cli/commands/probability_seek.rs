@@ -7,6 +7,7 @@
 //! is a step function of the input. Bisection finds the step where it first
 //! reaches the target.
 
+use super::report::chance;
 use super::simulate::{prepare, run_model, SimulateOptions};
 use crate::cli::console::outln;
 use crate::cli::Console;
@@ -167,11 +168,11 @@ pub fn probability_seek_core(
         (true, false) => (min, max, false),
         _ => {
             return Err(ForgeError::Validation(format!(
-                "{} is {:.2}% at {min} and {:.2}% at {max}: the goal {:.2}% is not crossed in that range",
+                "{} is {} at {min} and {} at {max}: the goal {} is not crossed in that range",
                 format_args!("P({} {})", goal.output, goal.threshold),
-                at_min * 100.0,
-                at_max * 100.0,
-                goal.probability * 100.0
+                chance(at_min, 2),
+                chance(at_max, 2),
+                chance(goal.probability, 2)
             )))
         },
     };
@@ -234,10 +235,10 @@ pub fn probability_seek(
     outln!(c, "   File: {}", file.display());
     outln!(
         c,
-        "   Goal: P({} {}) = {:.2}%",
+        "   Goal: P({} {}) = {}",
         goal.output,
         goal.threshold,
-        goal.probability * 100.0
+        chance(goal.probability, 2)
     );
     outln!(c, "   Vary: {vary} from {min} to {max}");
     outln!(c);
@@ -250,12 +251,12 @@ pub fn probability_seek(
     );
     outln!(
         c,
-        "   P({} {}) there: {:.2}%  ({:.2}% at {min}, {:.2}% at {max})",
+        "   P({} {}) there: {}  ({} at {min}, {} at {max})",
         goal.output,
         goal.threshold,
-        result.probability * 100.0,
-        result.probability_at_min * 100.0,
-        result.probability_at_max * 100.0
+        chance(result.probability, 2),
+        chance(result.probability_at_min, 2),
+        chance(result.probability_at_max, 2)
     );
     outln!(
         c,

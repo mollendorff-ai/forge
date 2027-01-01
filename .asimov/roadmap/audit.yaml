@@ -90,6 +90,12 @@ backlog:
     acceptance: "rc51.py agrees on the five cases"
     model: "Haiku 5.5, low: five lines of a script"
 
+  - id: AU-PRINTS-HELD-FOR-NOTHING
+    title: "Remove the HELD entries of the two printing items from validation/sweep/prints.py, and count a sensitivity input cut short as new"
+    why: "Filed 2027-01-01 by the engine lane: E-BOOTSTRAP-CONFIDENCE-LABEL, E-RARE-CHANCES-PRINTED-AS-NEVER and E-SENSITIVITY-VARIED-INPUT-DIGITS are done. A copy without the first two entries gives 2,441 printed numbers, 0 new, and nothing held"
+    how: "Delete the two lines of HELD, and at line 454 add to new instead of the count"
+    acceptance: "prints.py --fail passes on the released binary with them gone"
+    model: "Sonnet 5.5, low: three lines"
 done:
   - id: AU-ROADMAP-DONE-LOG-MOVE
     title: "High priority: this lane's done: list moves to .asimov/done/audit.yaml (ADR-098), once the mechanism is built"

@@ -90,11 +90,11 @@ From 32 hours a day to 24.27: a quarter fewer, which says more about the plan's 
 
 ```text
 $ forge sensitivity examples/bagel/bagel.yaml --vary assumptions.price_per_dozen --range 15,18,1 --vary2 assumptions.opening_dozens_per_day --range2 45,65,10 --output-var year.profit
-assumptions.price_per_dozen      45.0000      55.0000      65.0000
-                    15.0000   -75,730.20   -22,761.80    30,206.60
-                    16.0000   -56,463.56       786.32    58,036.20
-                    17.0000   -37,196.91    24,334.44    85,865.79
-                    18.0000   -17,930.27    47,882.56   113,695.39
+assumptions.price_per_dozen           45           55           65
+                         15   -75,730.20   -22,761.80    30,206.60
+                         16   -56,463.56       786.32    58,036.20
+                         17   -37,196.91    24,334.44    85,865.79
+                         18   -17,930.27    47,882.56   113,695.39
 ```
 
 The plan is in the middle, 786.32. At 45 dozen a day not even 18 a dozen saves the year; at 65, 15 a dozen still makes 30,206.60.
