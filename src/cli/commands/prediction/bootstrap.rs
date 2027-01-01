@@ -2,11 +2,15 @@
 
 use super::write_result;
 use crate::bootstrap::{BootstrapConfig, BootstrapEngine};
+use crate::cli::commands::report::with_thousands;
 use crate::cli::console::outln;
 use crate::cli::Console;
+use crate::core::array_calculator::evaluator::text::number_format::rounded_digits;
+use crate::core::precision::to_15_digits;
 use crate::error::{ForgeError, ForgeResult};
 use crate::parser;
 use colored::Colorize;
+use num_traits::ToPrimitive;
 use std::path::{Path, PathBuf};
 
 /// The `bootstrap:` section of a model, with the overrides of the command
@@ -115,6 +119,9 @@ pub fn bootstrap(
         outln!(c, "{}", "🔄 Resampling...".cyan());
     }
 
+    let statistic = result.original_estimate;
+    let places = decimals(statistic, result.bootstrap_std_error);
+    let figure = |x: f64| figure(x, places, statistic);
     // Display results
     outln!(c, "{}", "📊 Bootstrap Results:".bold().green());
     outln!(c);
@@ -122,15 +129,15 @@ pub fn bootstrap(
     outln!(
         c,
         "   Original statistic: {}",
-        format!("{:.4}", result.original_estimate).bold()
+        figure(result.original_estimate).bold()
     );
-    outln!(c, "   Bootstrap mean: {:.4}", result.bootstrap_mean);
+    outln!(c, "   Bootstrap mean: {}", figure(result.bootstrap_mean));
     outln!(
         c,
-        "   Bootstrap std error: {:.4}",
-        result.bootstrap_std_error
+        "   Bootstrap std error: {}",
+        figure(result.bootstrap_std_error)
     );
-    outln!(c, "   Bias: {:.4}", result.bias);
+    outln!(c, "   Bias: {}", figure(result.bias));
     outln!(c);
 
     // Confidence intervals
@@ -138,10 +145,10 @@ pub fn bootstrap(
     for ci in &result.confidence_intervals {
         outln!(
             c,
-            "      {:.0}% CI: [{:.4}, {:.4}]",
-            ci.level * 100.0,
-            ci.lower,
-            ci.upper
+            "      {}% CI: [{}, {}]",
+            to_15_digits(ci.level * 100.0),
+            figure(ci.lower),
+            figure(ci.upper)
         );
     }
     outln!(c);
@@ -153,6 +160,44 @@ pub fn bootstrap(
 
     outln!(c, "{}", "✅ Bootstrap analysis complete".bold().green());
     Ok(())
+}
+
+/// The decimals of a bootstrap's figures, all alike so that the bounds can be
+/// told apart: four, two for amounts whose error is 100 or more, and four
+/// significant digits of an error under 0.001 (returns by the day). The
+/// statistic stands for an error of 0.
+fn decimals(statistic: f64, std_error: f64) -> usize {
+    let spread = if std_error > 0.0 {
+        std_error
+    } else {
+        statistic.abs()
+    };
+    if spread >= 100.0 {
+        2
+    } else if spread >= 0.001 || spread == 0.0 {
+        4
+    } else {
+        (3.0 - spread.log10().floor()).to_usize().unwrap_or(4)
+    }
+}
+
+/// `x` to `decimals` places with thousands separators, and to as many more as
+/// it needs not to read 0. `x` is not nothing beside the statistic: that is
+/// the noise of a sum, and 0 (`-0.0000` never is printed).
+fn figure(x: f64, decimals: usize, statistic: f64) -> String {
+    let size = if x.abs() <= statistic.abs() * 1e-12 {
+        0.0
+    } else {
+        x.abs()
+    };
+    let needed = if size > 0.0 {
+        (-size.log10().floor()).to_usize().unwrap_or(0)
+    } else {
+        0
+    };
+    let (whole, fraction) = rounded_digits(size, decimals.max(needed));
+    let sign = if x < 0.0 && size > 0.0 { "-" } else { "" };
+    format!("{sign}{}.{fraction}", with_thousands(&whole))
 }
 
 #[cfg(test)]
@@ -497,5 +542,65 @@ bootstrap:
         )
         .unwrap();
         assert_eq!(unseeded.confidence_levels, [0.5]);
+    }
+
+    /// A level is printed as the percentage it is, so no two read alike and
+    /// none reads 100%; a figure keeps four digits when it is small, and a
+    /// zero has no sign (by hand: the twelve returns' mean, 0.0246.. / 1000)
+    #[test]
+    fn a_level_and_a_small_figure_are_printed_as_they_are() {
+        let dir = tempfile::tempdir().unwrap();
+        let ok = model(dir.path(), "ok.yaml", SMALL);
+        let levels = Some(vec![0.5, 0.975, 0.995, 0.999]);
+        let (done, printed) = capture(|c| bootstrap(c, &ok, None, None, levels, None, false));
+        done.unwrap();
+        for level in ["50%", "97.5%", "99.5%", "99.9%"] {
+            let line = format!("      {level} CI: [");
+            assert!(printed.out.contains(&line), "{line}\n{printed:?}");
+        }
+        let small = model(
+            dir.path(),
+            "small.yaml",
+            "_forge_version: \"5.0.0\"\nbootstrap:\n  iterations: 200\n  statistic: mean\n  \
+             seed: 42\n  confidence_levels: [0.95]\n  data: [0.000052, -0.000018, 0.000031, \
+             0.000045, -0.000027, 0.000068]\n",
+        );
+        let (done, printed) = capture(|c| bootstrap(c, &small, None, None, None, None, false));
+        done.unwrap();
+        // (52 - 18 + 31 + 45 - 27 + 68) / 6 = 151 / 6 = 25.17 millionths
+        assert!(
+            printed.out.contains("Original statistic: 0.00002517"),
+            "{printed:?}"
+        );
+        assert!(!printed.out.contains("0.0000\n"), "{printed:?}");
+        assert!(!printed.out.contains("[0.0000, "), "{printed:?}");
+    }
+
+    /// By hand: the bounds of a growth factor near 1 stay apart, an amount has
+    /// its thousands separated, and only noise and 0 read 0
+    #[test]
+    fn a_figure_keeps_its_digits_and_a_zero_no_sign() {
+        for (statistic, error, places) in [
+            (50.7, 2.0163, 4),
+            (0.0292, 0.0068, 4),
+            (1.0325, 0.000_369_3, 7),
+            (0.000_025, 0.000_013_6, 8),
+            (61_500.0, 100.0, 2),
+            (0.0005, 0.0, 7),
+            (0.0, 0.0, 4),
+        ] {
+            assert_eq!(decimals(statistic, error), places, "{statistic}");
+        }
+        for (x, places, statistic, shown) in [
+            (1.031_875, 7, 1.0325, "1.0318750"),
+            (-0.000_04, 4, 1.0, "-0.00004"),
+            (0.000_017_9, 4, 0.03, "0.00002"),
+            (-1e-18, 4, 1.0, "0.0000"),
+            (0.0, 4, 0.0, "0.0000"),
+            (-1_234_567.125, 2, 5.0, "-1,234,567.13"),
+            (2_458_333_333_333.333_5, 2, 5.0, "2,458,333,333,333.33"),
+        ] {
+            assert_eq!(figure(x, places, statistic), shown, "{x}");
+        }
     }
 }

@@ -2,7 +2,7 @@
 //! decision 6): the options, the best, what knowing every input first is
 //! worth, and each input's value, largest first.
 
-use crate::cli::commands::report::{display_number, display_whole};
+use crate::cli::commands::report::{chance, display_number, display_whole};
 use crate::monte_carlo::decision::{DecisionFigures, InputValue};
 
 /// Fewer runs than this lean the values low (ADR-083, decision 7)
@@ -75,10 +75,10 @@ pub(super) fn decision_lines(figures: &DecisionFigures) -> Vec<String> {
     let mut lines = vec!["Options (mean, and the share of runs it is best in):".to_string()];
     for option in &figures.options {
         lines.push(format!(
-            "   {:<width$}  {}  best in {:.1}% of runs",
+            "   {:<width$}  {}  best in {} of runs",
             option.name,
             display_number(option.mean),
-            option.best_share * 100.0,
+            chance(option.best_share, 1),
         ));
     }
     let runner_up = &figures.runner_up;

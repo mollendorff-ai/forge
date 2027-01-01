@@ -1116,7 +1116,7 @@ forge bootstrap returns_bootstrap.yaml --output bootstrap_results.yaml
    Original statistic: 0.0292
    Bootstrap mean: 0.0292
    Bootstrap std error: 0.0068
-   Bias: 0.0000
+   Bias: 0.00002
 
    Confidence Intervals:
       90% CI: [0.0181, 0.0403]

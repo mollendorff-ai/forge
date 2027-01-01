@@ -176,9 +176,9 @@ pub fn scenarios(
     for result in &results.scenarios {
         outln!(
             c,
-            "   {} (p={}%): {}",
+            "   {} (p={}): {}",
             result.name.bright_blue().bold(),
-            crate::cli::commands::format_number(result.probability * 100.0),
+            whole_percent(result.probability),
             result.description
         );
         for (var, value) in result.outputs.iter().filter(|(var, _)| only.shows(var)) {
@@ -216,12 +216,12 @@ pub fn scenarios(
             .unwrap_or(0.0);
         outln!(
             c,
-            "      {}: {}   (range {} to {}, P(>0) = {}%)",
+            "      {}: {}   (range {} to {}, P(>0) = {})",
             var.bright_blue(),
             shown(var, *ev),
             shown(var, low),
             shown(var, high),
-            crate::cli::commands::format_number(positive * 100.0)
+            whole_percent(positive)
         );
     }
     if scenario_filter.is_some() {
@@ -236,6 +236,13 @@ pub fn scenarios(
 
     outln!(c, "{}", "✅ Scenario analysis complete".bold().green());
     Ok(())
+}
+
+/// A chance to six decimals at most, without the zeros that say nothing: `70%`
+fn whole_percent(p: f64) -> String {
+    let shown = crate::cli::commands::report::chance(p, 6);
+    let digits = shown.trim_end_matches('%').trim_end_matches('0');
+    format!("{}%", digits.trim_end_matches('.'))
 }
 
 #[cfg(test)]
@@ -1012,5 +1019,20 @@ scalars:
         assert!(plain.formats.is_empty());
         let json = serde_json::to_value(&plain).unwrap();
         assert!(json.get("formats").is_none(), "{json}");
+    }
+
+    /// A chance keeps the digits that say it is not 0 or 1 (by hand)
+    #[test]
+    fn a_scenarios_chance_is_not_printed_as_never() {
+        for (p, shown) in [
+            (0.7, "70%"),
+            (0.125, "12.5%"),
+            (1.0, "100%"),
+            (0.0, "0%"),
+            (1e-9, "0.0000001%"),
+            (1.0 - 1e-9, "99.9999999%"),
+        ] {
+            assert_eq!(super::whole_percent(p), shown);
+        }
     }
 }

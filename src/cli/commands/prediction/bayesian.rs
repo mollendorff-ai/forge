@@ -2,6 +2,7 @@
 
 use super::write_result;
 use crate::bayesian::{BayesianConfig, BayesianEngine};
+use crate::cli::commands::report::chance;
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::core::ArrayCalculator;
@@ -211,18 +212,18 @@ fn print_bayesian_var_result(
         let bar = "█".repeat(bar_width.max(1));
         outln!(
             c,
-            "      {:15} |{}| {:.2}%",
+            "      {:15} |{}| {}",
             state,
             bar.cyan(),
-            prob * 100.0
+            chance(*prob, 2)
         );
     }
     outln!(c);
     outln!(
         c,
-        "   Most likely: {} ({:.1}%)",
+        "   Most likely: {} ({})",
         var_result.most_likely.bold().green(),
-        var_result.max_probability * 100.0
+        chance(var_result.max_probability, 1)
     );
     outln!(c);
 }
@@ -588,5 +589,13 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A half goes away from zero, as in a spreadsheet: 0.9025 is 90.3%, and
+    /// not 90.2% (the network's `any_year` is 39/400, so no is 361/400)
+    #[test]
+    fn a_likeliest_state_is_rounded_as_a_spreadsheet_rounds() {
+        let text = crate::cli::forge(&["bayesian", "examples/expected_loss.yaml"]).printed();
+        assert!(text.contains("(90.3%)"), "{text}");
     }
 }

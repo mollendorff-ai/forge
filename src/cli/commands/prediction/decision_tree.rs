@@ -2,6 +2,7 @@
 //! induction.
 
 use super::write_result;
+use crate::cli::commands::report::chance;
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::core::precision::money;
@@ -184,16 +185,16 @@ fn print_decision_tree_result(c: &mut Console<'_>, result: &crate::decision_tree
     );
     outln!(
         c,
-        "      P(value > 0): {:.1}%",
-        result.risk_profile.probability_positive * 100.0
+        "      P(value > 0): {}",
+        chance(result.risk_profile.probability_positive, 1)
     );
     outln!(c, "      Outcomes under the optimal policy:");
     for outcome in &result.risk_profile.outcomes {
         outln!(
             c,
-            "         {} with probability {:.1}%: {}",
+            "         {} with probability {}: {}",
             money(outcome.value),
-            outcome.probability * 100.0,
+            chance(outcome.probability, 1),
             outcome.path.join(" → ")
         );
     }
@@ -223,7 +224,7 @@ fn past_the_switch(s: &crate::decision_trees::Switch) -> String {
     let tied = format!("{} or \"{last}\" (worth the same)", quoted.join(", "));
     s.tied_to.map_or_else(
         || format!("{tied} above"),
-        |to| format!("{tied} up to {:.2}%, {above}", to * 100.0),
+        |to| format!("{tied} up to {}, {above}", chance(to, 2)),
     )
 }
 
@@ -233,9 +234,9 @@ fn print_vary(c: &mut Console<'_>, vary: &crate::decision_trees::Vary) {
         c,
         "   {}",
         format!(
-            "Varying {} (now {:.1}%; {}):",
+            "Varying {} (now {}; {}):",
             vary.varied,
-            vary.probability * 100.0,
+            chance(vary.probability, 1),
             the_rest(vary)
         )
         .bold()
@@ -243,19 +244,19 @@ fn print_vary(c: &mut Console<'_>, vary: &crate::decision_trees::Vary) {
     for s in &vary.switches {
         outln!(
             c,
-            "      At \"{}\": choose \"{}\" up to {:.2}%, {}; worth {} at {:.2}%",
+            "      At \"{}\": choose \"{}\" up to {}, {}; worth {} at {}",
             s.decision.bright_blue(),
             s.below,
-            s.at * 100.0,
+            chance(s.at, 2),
             past_the_switch(s),
             money(s.value),
-            s.at * 100.0
+            chance(s.at, 2)
         );
         for side in [&s.before, &s.after] {
             outln!(
                 c,
-                "         at {:.2}%: \"{}\" {}, \"{}\" {}",
-                side.probability * 100.0,
+                "         at {}: \"{}\" {}, \"{}\" {}",
+                chance(side.probability, 2),
                 s.below,
                 money(side.below),
                 s.above,
@@ -1012,5 +1013,33 @@ decision_tree:
             let worst = above.risk_profile.worst_case;
             assert!((worst + 45_000.0).abs() <= 1e-6, "{worst}");
         }
+    }
+
+    /// A loss of 1 in 2,500 is why the tree is drawn: it is not printed as
+    /// never, nor its other branch as certain, and no zero has a sign
+    #[test]
+    fn a_rare_outcome_is_not_printed_as_never() {
+        let tree = |no_fire: &str| {
+            let (_dir, path) = model(&format!(
+                "decision_tree:\n  name: House\n  root:\n    type: decision\n    name: Insure\n    \
+                 branches:\n      insure: {{value: -900}}\n      go_bare: {{next: fire}}\n  \
+                 nodes:\n    fire:\n      type: chance\n      name: Fire\n      branches:\n        \
+                 yes: {{probability: 0.0004, value: -500000}}\n        no: {{probability: 0.9996, \
+                 value: {no_fire}}}\n"
+            ));
+            let (done, printed) = capture(|c| decision_tree(c, &path, false, None, false, None));
+            done.unwrap();
+            printed.out
+        };
+        let bare = tree("0");
+        for line in [
+            "-$500,000.00 with probability 0.04%",
+            "$0.00 with probability 99.96%",
+            "P(value > 0): 0.0%",
+        ] {
+            assert!(bare.contains(line), "{line}\n{bare}");
+        }
+        let paid = tree("100");
+        assert!(paid.contains("P(value > 0): 99.96%"), "{paid}");
     }
 }

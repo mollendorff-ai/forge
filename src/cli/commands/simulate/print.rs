@@ -1,6 +1,7 @@
 //! How `forge simulate` prints its results, and writes them to a file.
 
 use super::decision_print::{decision_heading, decision_lines};
+use crate::cli::commands::report::chance;
 use crate::cli::console::outln;
 use crate::cli::Console;
 use crate::error::{ForgeError, ForgeResult};
@@ -146,10 +147,10 @@ fn print_output(c: &mut Console<'_>, var_name: &str, output: &crate::monte_carlo
     for (threshold, prob) in &output.threshold_probabilities {
         outln!(
             c,
-            "         P({} {}) = {:.2}%",
+            "         P({} {}) = {}",
             var_name,
             threshold,
-            prob * 100.0
+            chance(*prob, 2)
         );
     }
 
@@ -250,7 +251,7 @@ fn print_column_rows(
             super::super::display_number(p(90))
         );
         for prob in output.threshold_probabilities.values() {
-            let _ = write!(line, " {:>9.2}%", prob * 100.0);
+            let _ = write!(line, " {:>10}", chance(*prob, 2));
         }
         outln!(c, "{line}");
     }

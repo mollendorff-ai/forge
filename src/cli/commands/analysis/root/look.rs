@@ -464,7 +464,7 @@ mod tests {
                 "r.profit",
             ]);
             assert!(
-                sensitivity.success() && sensitivity.both().contains("-1000.0000 5,000.00"),
+                sensitivity.success() && sensitivity.both().contains("-1,000 5,000.00"),
                 "{}",
                 sensitivity.both()
             );
