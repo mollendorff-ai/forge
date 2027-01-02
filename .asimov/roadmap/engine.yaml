@@ -706,6 +706,20 @@ backlog:
     how: "Where the calculated column holds a day before 1900-03-01, write the values with the warning, as a column of early and later results already is; or name the limit in the ADR for EDATE and EOMONTH"
     acceptance: "Written first and seen to fail: the column above gives the same text in the workbook as in Forge, or its values with the warning"
     model: "Sonnet 5.5, medium: one decision in the export"
+  - id: E-BAYESIAN-EVIDENCE-LEFT-OUT
+    title: "High priority: forge bayesian leaves out evidence it cannot read, and answers as if none was given"
+    kind: "A wrong answer given in silence"
+    why: "Found 2027-01-02 by the audit lane (validation/sweep/webtrees.py) on the released 10.0.0-rc.53, and the same on main at 232025de. parse_evidence (src/cli/commands/prediction/bayesian.rs) keeps only an entry with exactly one = and drops any other without a word. In examples/bayesian.yaml, default_probability given economic_conditions=bad is 26.50%, 32.70%, 40.80% (the file's own comment, and the joint distribution summed by hand). -q default_probability with -e 'economic_conditions: bad', -e economic_conditions:bad, -e economic_conditions or -e economic_conditions==bad gives 48.25%, 29.70%, 22.05%, most likely low, exit 0: the chances with nothing known, where the most likely is high. forge_bayesian does the same with evidence: ['economic_conditions: bad'], a form an agent is likely to write, and with two entries of which one is not read it answers for the other alone. A state whose name holds an = (a node v with the states '=up' and 'down', -e v=\"=up\") cannot be given at all: 31 cases of the sweep"
+    how: "Split an entry at its first =, so a state may hold one; refuse an entry with no =, naming it and the form name=state, in the command, the MCP tool, the REST route and Studio, which share the function"
+    acceptance: "Tests written first and seen to fail: each of the four forms above is refused by name with exit 1 (economic_conditions==bad as a state '=bad' the node does not have), and by forge_bayesian; evidence of a state named '=up' gives the posterior worked by hand; validation/sweep/webtrees.py passes with its HELD entry for this item removed"
+    model: "Sonnet 5.5, low: one function, with its tests"
+  - id: E-TREE-VARY-SWITCH-AT-THE-END
+    title: "decision-tree --vary reports a change of choice where two choices only meet at a chance of 0 or 1"
+    kind: "A message"
+    why: "Found 2027-01-02 by the audit lane (validation/sweep/webtrees.py) on the released 10.0.0-rc.53, and the same on main at 232025de. Root decision with go -> n and stay worth 3; n a chance node, hit 3 at 0.3 and miss 2 at 0.7. go is worth 2 + p, so stay is best at every chance below 1 and go only equals it at p = 1: the choice never changes. forge decision-tree t.yaml --vary n.hit prints 'choose stay up to 100.00%, go or stay (worth the same) above; worth $3.00 at 100.00%', with 'at 99.90%: stay $3.00, stay $3.00' and the same at 100.00%, and its -o has a switch at 0.999999997 whose below and above are both stay. With hit 2 and miss 3, go 3 - p, it prints 'choose go up to 0.00%, stay above', and the switch is at 3e-9. 54 of 1,500 random trees have one; every other switch agrees with the exact lines, and two choices that only meet inside the range are rightly no switch"
+    how: "Look for a change between the choices best just inside 0 and just inside 1; a choice equalled only at an end is no switch"
+    acceptance: "Tests written first and seen to fail: the two trees above have no switch and print that no choice changes; a tree whose choice does change at 0.001 and one at 0.999 keep theirs; validation/sweep/webtrees.py passes with its HELD entry for this item removed"
+    model: "Sonnet 5.5, medium: the ends of a search that is right elsewhere"
 done:
   - id: E-BOOTSTRAP-CONFIDENCE-LABEL
     title: "forge bootstrap labels a 97.5% interval 98% and a 99.5% or 99.9% interval 100%"
