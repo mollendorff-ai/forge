@@ -630,4 +630,28 @@ mod tests {
             h::is_exactly(formula, *expected);
         }
     }
+
+    /// A part of a formula worked row by row, then as a whole, is read as it
+    /// was the last time, as a LAMBDA's body called twice may be: SEQUENCE(1)
+    /// at each of two rows is 1 + 1, and a date's text typed in the formula
+    /// is 0 to N (Excel's SEQUENCE and N pages), not its day number, 45306
+    #[test]
+    fn what_a_row_gave_before_is_forgotten() {
+        use crate::core::array_calculator::{parser::Parser, tokenizer::Tokenizer};
+        let formula = "SUM(N(IF(t.c, CHOOSE(k, SEQUENCE(t.one), \"2024-01-15\"), 0)))";
+        let tokens = Tokenizer::new(formula).tokenize().unwrap();
+        let expr = Parser::new(tokens).parse().unwrap();
+        let mut ctx = h::table(&[
+            ("c", vec![Value::Boolean(true); 2]),
+            ("one", h::numbers(&[1.0, 1.0])),
+        ]);
+        for (k, want) in [(1.0, 2.0), (2.0, 0.0), (1.0, 2.0)] {
+            ctx.scalars.insert("k".to_string(), Value::Number(k));
+            let got = super::super::evaluate(&expr, &ctx);
+            assert!(
+                matches!(got, Ok(Value::Number(n)) if (n - want).abs() < 1e-9),
+                "{k}: {got:?}"
+            );
+        }
+    }
 }
