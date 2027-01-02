@@ -52,7 +52,7 @@ pub fn try_evaluate(
                 // array keeps the errors of its items (ADR-093)
                 let value =
                     super::error_item::kept(super::error_item::holding(value_expr, &new_ctx));
-                let typed = super::typed::is_typed(value_expr, &new_ctx);
+                let typed = super::typed::gave_typed(value_expr, &value, &new_ctx);
                 // A name bound to a reference names what that does, for
                 // ISFORMULA, read before the name is bound
                 let holds =

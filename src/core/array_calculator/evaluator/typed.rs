@@ -141,7 +141,7 @@ impl EvalContext {
     /// does, and a parameter bound to a reference is what that names to
     /// ISFORMULA.
     pub(super) fn bind_arg(&mut self, name: &str, value: Value, arg: &Expr, outer: &Self) {
-        let typed = is_typed(arg, outer);
+        let typed = gave_typed(arg, &value, outer);
         let holds = !typed && super::info::holds_formula(arg, outer) == Some(true);
         let texts = super::info::typed_texts(arg, &value, outer);
         self.bind(name.to_string(), value, typed);
@@ -164,6 +164,20 @@ impl EvalContext {
 /// literal, an operation) is typed.
 pub fn is_typed(arg: &Expr, ctx: &EvalContext) -> bool {
     typed_in(arg, &|name| ctx.typed_names.contains(name), true)
+}
+
+/// Whether `value`, that `arg` just evaluated in `ctx` gave (the body of a
+/// `LAMBDA`, or what a name is bound to), is typed rather than a reference. A name bound to an array typed in
+/// the formula is no typed value, as its items are not counted
+/// ([`EvalContext::bind`]), and no reference either: where the value is an
+/// array, such a name hands on what was typed.
+pub(super) fn gave_typed(arg: &Expr, value: &Value, ctx: &EvalContext) -> bool {
+    if matches!(value, Value::Array(_)) {
+        let no_reference = |name: &str| ctx.typed_names.formula_of(name) == Some(Binding::Value);
+        typed_in(arg, &no_reference, true)
+    } else {
+        is_typed(arg, ctx)
+    }
 }
 
 thread_local! {
@@ -189,8 +203,9 @@ thread_local! {
 thread_local! {
     /// For each call of a `LAMBDA` evaluated on this thread (by the address
     /// of what it calls), which items of what it gave the last time are text
-    /// that is text, a date's shape or not (`info::typed_texts`)
-    static GAVE_TEXT: std::cell::RefCell<std::collections::HashMap<usize, Texts, foldhash::fast::FixedState>> =
+    /// that is text, a date's shape or not (`info::typed_texts`), and whether
+    /// it is typed ([`gave_typed`])
+    static GAVE: std::cell::RefCell<std::collections::HashMap<usize, (Texts, bool), foldhash::fast::FixedState>> =
         std::cell::RefCell::default();
 }
 
@@ -206,26 +221,33 @@ pub(super) fn worked_by_item() -> bool {
     BY_ITEM.get()
 }
 
-/// Record which items of what the call of `callable` gave are text. The body
-/// evaluated is a copy, gone once the call is, so what its calls chose is
-/// read while it is there.
-pub(super) fn record_call(callable: &Expr, texts: Texts) {
+/// Record which items of what the call of `callable` gave are text, and
+/// whether it is typed. The body evaluated is a copy, gone once the call is,
+/// so what its calls chose is read while it is there.
+pub(super) fn record_call(callable: &Expr, texts: Texts, typed: bool) {
     let address = std::ptr::from_ref(callable) as usize;
-    GAVE_TEXT.with(|map| map.borrow_mut().insert(address, texts));
+    GAVE.with(|map| map.borrow_mut().insert(address, (texts, typed)));
 }
 
 /// Forget what `callable` gave: a node of a `LAMBDA`'s body may be where one
 /// of its last call was.
 pub(super) fn forget_call(callable: &Expr) {
     let address = std::ptr::from_ref(callable) as usize;
-    GAVE_TEXT.with(|map| map.borrow_mut().remove(&address));
+    GAVE.with(|map| map.borrow_mut().remove(&address));
 }
 
 /// Whether the call of `callable` gave text at `item` ([`Texts::at`]) when it
 /// was last evaluated: `None` when it was not, or ended in an error.
 pub(super) fn call_gave_text(callable: &Expr, item: Option<Item>) -> Option<bool> {
     let address = std::ptr::from_ref(callable) as usize;
-    GAVE_TEXT.with(|map| map.borrow().get(&address).map(|texts| texts.at(item)))
+    GAVE.with(|map| map.borrow().get(&address).map(|(texts, _)| texts.at(item)))
+}
+
+/// Whether the call of `callable` gave a typed value when it was last
+/// evaluated: `None` when it was not, or ended in an error.
+fn call_gave_typed(callable: &Expr) -> Option<bool> {
+    let address = std::ptr::from_ref(callable) as usize;
+    GAVE.with(|map| map.borrow().get(&address).map(|(_, typed)| *typed))
 }
 
 /// Record that the call with arguments `args` gave an array of `columns`
@@ -283,7 +305,7 @@ pub(super) fn given_by(args: &[Expr]) -> Option<usize> {
 pub fn forget_every_choice() {
     GIVEN_ITEMS.with(|map| map.borrow_mut().clear());
     GIVEN.with(|map| map.borrow_mut().clear());
-    GAVE_TEXT.with(|map| map.borrow_mut().clear());
+    GAVE.with(|map| map.borrow_mut().clear());
     BY_ITEM.set(false);
 }
 
@@ -322,10 +344,10 @@ pub(super) fn results<'a>(name: &str, args: &'a [Expr]) -> Vec<&'a Expr> {
 /// [`is_typed`], with `typed_name` saying which names are bound to a typed
 /// value.
 ///
-/// `evaluated` is true when `arg` was just evaluated, so each call in it
-/// recorded the argument it gave, and false where a name may be bound by a
-/// `LET` or a `LAMBDA` that was not: the result a call gives is then not
-/// told, and it is typed only when every result it may give is.
+/// `evaluated` is true when `arg` was just evaluated, so each choice in it
+/// recorded the argument it gave, and each call of a `LAMBDA` whether it gave
+/// a typed value; false where it was not: the result a choice gives is then
+/// not told, and it is typed only when every result it may give is.
 fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, evaluated: bool) -> bool {
     match arg {
         Expr::Reference(Reference::Scalar(name)) => typed_name(name),
@@ -350,17 +372,20 @@ fn typed_in(arg: &Expr, typed_name: &dyn Fn(&str) -> bool, evaluated: bool) -> b
                             given.iter().all(|arg| typed_in(arg, typed_name, true))
                         })
             },
-            "LET" => let_typed(args, typed_name),
+            "LET" => let_typed(args, typed_name, evaluated),
             _ => true,
         },
-        Expr::CallResult { callable, args } => called_typed(callable, args, typed_name),
+        Expr::CallResult { callable, args } => evaluated
+            .then(|| call_gave_typed(callable))
+            .flatten()
+            .unwrap_or_else(|| called_typed(callable, args, typed_name)),
         _ => true,
     }
 }
 
-/// Whether calling `callable` with `args` gives a typed value: a `LAMBDA`
-/// written in place gives its body, each parameter typed when its argument
-/// is, so `LAMBDA(y, y)(flag)` hands on the reference as `IF` does.
+/// Whether calling `callable` with `args` gives a typed value, read without
+/// evaluating the call: a `LAMBDA` written in place gives its body, each
+/// parameter typed when its argument is, so `LAMBDA(y, y)(flag)` hands on the reference as `IF` does.
 fn called_typed(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
     match callable {
         Expr::FunctionCall { name, args: lambda } if name.eq_ignore_ascii_case("LAMBDA") => {
@@ -385,20 +410,26 @@ fn called_typed(callable: &Expr, args: &[Expr], outer: &dyn Fn(&str) -> bool) ->
 
 /// Whether `LET(name1, value1, ..., calculation)` gives a typed value: its
 /// calculation is, with each name typed when its value was, each value read
-/// with the names bound before it.
-fn let_typed(args: &[Expr], outer: &dyn Fn(&str) -> bool) -> bool {
+/// with the names bound before it. A `LET` that was evaluated (`evaluated`)
+/// evaluated each value and its calculation, so the choices their calls
+/// recorded are read.
+fn let_typed(args: &[Expr], outer: &dyn Fn(&str) -> bool, evaluated: bool) -> bool {
     let Some((calculation, pairs)) = args.split_last() else {
         return true;
     };
     let mut bound: Vec<(&str, bool)> = Vec::new();
     for [bound_name, value] in pairs.as_chunks::<2>().0 {
-        let typed = typed_in(value, &|name| bound_typed(&bound, outer, name), false);
+        let typed = typed_in(value, &|name| bound_typed(&bound, outer, name), evaluated);
         // A name that is no identifier is refused when LET is evaluated
         if let Expr::Reference(Reference::Scalar(name)) = bound_name {
             bound.push((name, typed));
         }
     }
-    typed_in(calculation, &|name| bound_typed(&bound, outer, name), false)
+    typed_in(
+        calculation,
+        &|name| bound_typed(&bound, outer, name),
+        evaluated,
+    )
 }
 
 /// Whether `name` is typed: as the last of `bound` that binds it, or as
@@ -752,6 +783,181 @@ mod tests {
         }
     }
 
+    /// What a LET or a LAMBDA gives is what its calculation handed on: the
+    /// TRUE typed, or the reference to a cell that holds TRUE, which SUM and
+    /// COUNT leave out (Excel's pages of SUM, COUNT, IF, LET and LAMBDA; by
+    /// hand: a typed TRUE is 1, a referenced one 0)
+    #[test]
+    fn a_let_or_a_lambda_hands_on_what_its_choice_gave() {
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
+        for (formula, want) in [
+            // The item's own cases
+            ("SUM(LET(x, TRUE, IF(TRUE, x, flag)))", 1.0),
+            ("SUM(LAMBDA(x, IF(TRUE, x, flag))(TRUE))", 1.0),
+            ("SUM(LET(x, TRUE, IF(FALSE, x, flag)))", 0.0),
+            ("SUM(LAMBDA(x, IF(FALSE, x, flag))(TRUE))", 0.0),
+            ("SUM(LAMBDA(x, LAMBDA(y, x))(flag)(1), 1)", 1.0),
+            ("SUM(LAMBDA(x, LAMBDA(y, x))(TRUE)(1), 1)", 2.0),
+            // A LAMBDA's argument chosen, and a LAMBDA in a LAMBDA
+            (
+                "SUM(LAMBDA(x, LAMBDA(y, IF(y, x, flag))(TRUE))(TRUE), 1)",
+                2.0,
+            ),
+            (
+                "SUM(LAMBDA(x, LAMBDA(y, IF(y, x, flag))(FALSE))(TRUE), 1)",
+                1.0,
+            ),
+            ("SUM(LAMBDA(x, x)(IF(TRUE, TRUE, flag)), 1)", 2.0),
+            ("SUM(LAMBDA(x, x)(IF(FALSE, TRUE, flag)), 1)", 1.0),
+            // The choice made where the name is bound, and a LET in a LET
+            ("SUM(LET(x, IF(TRUE, TRUE, flag), x))", 1.0),
+            ("SUM(LET(x, IF(FALSE, TRUE, flag), x))", 0.0),
+            ("SUM(LET(x, TRUE, LET(y, flag, CHOOSE(1, x, y))))", 1.0),
+            ("SUM(LET(x, TRUE, LET(y, flag, CHOOSE(2, x, y))))", 0.0),
+            ("SUM(IF(TRUE, LET(x, TRUE, IF(TRUE, x, flag)), 5))", 1.0),
+            ("SUM(IF(TRUE, LAMBDA(x, IF(FALSE, x, flag))(TRUE), 5))", 0.0),
+            ("COUNT(LET(x, TRUE, IF(TRUE, x, flag)), 9)", 2.0),
+            ("COUNT(LET(x, TRUE, IF(FALSE, x, flag)), 9)", 1.0),
+            // Two calls in one list, each its own answer
+            (
+                "SUM(LAMBDA(x, IF(x, x, flag))(TRUE), LAMBDA(x, IF(x, 5, flag))(FALSE))",
+                1.0,
+            ),
+            (
+                "SUM(LAMBDA(x, IF(x, 5, flag))(FALSE), LAMBDA(x, IF(x, x, flag))(TRUE))",
+                1.0,
+            ),
+            // A call in the branch not taken, and one in a row of calls
+            (
+                "SUM(LET(x, TRUE, IF(FALSE, LAMBDA(y, flag)(1), x)), 1)",
+                2.0,
+            ),
+            ("SUM(LET(x, LAMBDA(y, y)(flag), IF(TRUE, x, TRUE)), 1)", 1.0),
+        ] {
+            let got = eval(formula, &ctx);
+            assert!(
+                matches!(got, Ok(Value::Number(n)) if (n - want).abs() < 1e-9),
+                "{formula}: {got:?}, expected {want}"
+            );
+        }
+    }
+
+    /// An array typed in the formula is no reference where a LAMBDA hands it
+    /// on: MODE leaves its text out, so 3 comes twice and the date is none
+    /// (Excel's MODE page), XNPV refuses its TRUE as typed (the maintainer's
+    /// Excel, E-XNPV-LOGICAL-IS-NUM-ERROR), and ISREF is FALSE (its page)
+    #[test]
+    fn an_array_a_lambda_hands_on_is_no_reference() {
+        let day = "\"2024-01-15\"";
+        let days = format!("{{{day},{day},{day},3,3}}");
+        let mut ctx = EvalContext::new();
+        ctx.scalars.insert("flag".to_string(), Value::Boolean(true));
+        for call in [
+            "LAMBDA(x, x)(_)",
+            "LAMBDA(x, LET(y, x, y))(_)",
+            "LET(a, _, LAMBDA(x, x)(a))",
+            "LAMBDA(x, LAMBDA(k, x))(_)(1)",
+            "LET(a, _, LAMBDA(x, a)(1))",
+            "LAMBDA(x, IF(TRUE, x, flag))(_)",
+        ] {
+            let mode = format!("MODE({})", call.replace('_', &days));
+            let got = eval(&mode, &ctx);
+            assert!(
+                matches!(got, Ok(Value::Number(n)) if (n - 3.0).abs() < 1e-9),
+                "{mode}: {got:?}"
+            );
+            let values = call.replace('_', "{1,TRUE}");
+            let got = eval(&format!("XNPV(0.1, {values}, {{45000,45001}})"), &ctx);
+            assert!(
+                got.as_ref().is_err_and(|e| e.message.contains("#NUM!")),
+                "{values}: {got:?}"
+            );
+            let got = eval(&format!("ISREF({values})"), &ctx);
+            assert!(
+                matches!(got, Ok(Value::Boolean(false))),
+                "{values}: {got:?}"
+            );
+        }
+    }
+
+    /// Blind cases (ADR-090) of a fresh agent on another model, as it wrote
+    /// them: derived by hand from the rule of Excel's pages of SUM, COUNT,
+    /// AVERAGE, MAX, MIN, AND and OR, TRUE written as 1
+    #[test]
+    fn blind_cases_of_what_a_let_or_a_lambda_hands_on() {
+        let mut ctx = EvalContext::new();
+        for (name, value) in [
+            ("flag", Value::Boolean(true)),
+            ("off", Value::Boolean(false)),
+            ("five", Value::Text("5".to_string())),
+            ("ten", Value::Number(10.0)),
+        ] {
+            ctx.scalars.insert(name.to_string(), value);
+        }
+        for (formula, want) in [
+            ("SUM(IF(flag,flag,TRUE))", 0.0),
+            ("SUM(IF(off,flag,TRUE))", 1.0),
+            ("SUM(IF(off,\"5\",five))", 0.0),
+            ("SUM(IF(flag,\"5\",five))", 5.0),
+            ("COUNT(IF(off,ten))", 1.0),
+            ("SUM(IF(off,ten),2)", 2.0),
+            ("AVERAGE(IF(off,ten),ten)", 5.0),
+            ("MIN(IF(off,ten),ten)", 0.0),
+            ("SUM(IF(TRUE,IF(flag,five)),IF(TRUE,IF(flag,\"5\")))", 5.0),
+            ("SUM(CHOOSE(IF(flag,2,1),TRUE,off),TRUE)", 1.0),
+            ("COUNT(CHOOSE(1,five,\"5\"),CHOOSE(2,five,\"5\"))", 1.0),
+            ("MAX(CHOOSE(2,\"5\",five),1)", 1.0),
+            ("MAX(CHOOSE(1,\"5\",five),1)", 5.0),
+            ("AVERAGE(IFS(off,TRUE,flag,five),ten)", 10.0),
+            ("AVERAGE(IFS(off,five,flag,TRUE),ten)", 5.5),
+            ("SUM(SWITCH(five,\"5\",flag,TRUE))", 0.0),
+            ("SUM(SWITCH(ten,1,flag,\"5\"))", 5.0),
+            ("COUNT(SWITCH(ten,10,off,TRUE),SWITCH(ten,1,off,TRUE))", 1.0),
+            ("SUM(IF(flag,{TRUE,TRUE}),1)", 1.0),
+            ("COUNT(CHOOSE(1,{TRUE,TRUE},TRUE))", 0.0),
+            ("COUNT(LET(x,{TRUE,TRUE},x),TRUE)", 1.0),
+            ("SUM(LAMBDA(x,x)({TRUE,TRUE}),ten)", 10.0),
+            ("SUM(LET(x,flag,x))", 0.0),
+            ("SUM(LET(x,TRUE,x))", 1.0),
+            ("SUM(LET(x,flag,x+0))", 1.0),
+            ("COUNT(LET(x,five,x),LET(x,five,x+0))", 1.0),
+            ("SUM(LAMBDA(x,x)(five),LAMBDA(x,x)(\"5\"))", 5.0),
+            ("COUNT(LAMBDA(x,x)(flag))", 0.0),
+            ("AVERAGE(LET(x,flag,x),ten)", 10.0),
+            ("AVERAGE(LAMBDA(x,x)(TRUE),ten)", 5.5),
+            ("MIN(LET(x,off,x),ten)", 10.0),
+            ("MIN(LET(x,FALSE,x),ten)", 0.0),
+            ("SUM(LET(x,flag,LAMBDA(x,x)(TRUE)))", 1.0),
+            ("SUM(LET(x,TRUE,LAMBDA(x,x)(flag)))", 0.0),
+            (
+                "SUM(LET(x,five,LET(x,\"5\",x)),LET(x,\"5\",LET(x,five,x)))",
+                5.0,
+            ),
+            ("LET(x,TRUE,y,LAMBDA(x,x)(flag),SUM(x,y))", 1.0),
+            ("SUM(LET(x,flag,LAMBDA(y,LET(z,y,z))(x)))", 0.0),
+            ("SUM(LET(x,five,LAMBDA(y,LET(z,y+0,z))(x)))", 5.0),
+            ("SUM(LAMBDA(x,LAMBDA(y,x))(flag)(TRUE))", 0.0),
+            ("SUM(LAMBDA(x,LAMBDA(y,y))(flag)(TRUE))", 1.0),
+            ("SUM(LAMBDA(x,LAMBDA(x,x))(TRUE)(five))", 0.0),
+            ("SUM(LAMBDA(x,LAMBDA(x,x))(five)(\"5\"))", 5.0),
+            (
+                "COUNT(LET(x,flag,LAMBDA(y,x)(TRUE)),LET(x,TRUE,LAMBDA(y,x)(flag)))",
+                1.0,
+            ),
+            ("LET(y,IF(flag,off),COUNT(y,1))", 1.0),
+            ("LET(y,IF(off,flag),COUNT(y,1))", 2.0),
+            ("AND(IF(flag,off),TRUE)", 0.0),
+            ("OR(LET(x,flag,x),FALSE)", 1.0),
+            ("AND(LAMBDA(x,x)(five),TRUE)", 1.0),
+            ("SUM(AND(LET(x,flag,x)),OR(LET(x,off,x)))", 1.0),
+        ] {
+            let got = eval(formula, &ctx);
+            let number = got.as_ref().ok().and_then(Value::as_number);
+            assert_eq!(number, Some(want), "{formula}: {got:?}");
+        }
+    }
+
     // Excel's IF, CHOOSE, IFS and SWITCH pages: each gives the value it chose,
     // and the SUM page counts a logical value typed into the list: the TRUE
     // chosen beside a reference is 1, so the sums are 2, by hand. A reference
@@ -782,9 +988,9 @@ mod tests {
             ("SUM(IFS(FALSE, TRUE, TRUE, flag), 1)", 1.0),
             ("SUM(SWITCH(2, 1, TRUE, 2, flag), 1)", 1.0),
             ("SUM(SWITCH(3, 1, TRUE, flag), 1)", 1.0),
-            // as a LET's value the call is not read again: every result it may give
+            // as a LET's calculation, the result given is told too
             ("SUM(LET(x, 1, IFS(TRUE, TRUE, flag, TRUE)), 1)", 2.0),
-            ("SUM(LET(x, 1, IFS(TRUE, TRUE, TRUE, flag)), 1)", 1.0),
+            ("SUM(LET(x, 1, IFS(TRUE, TRUE, TRUE, flag)), 1)", 2.0),
             (
                 "SUM(LET(x, 1, SWITCH(1, flag, TRUE, 1, TRUE, TRUE)), 1)",
                 2.0,
@@ -798,9 +1004,9 @@ mod tests {
             ("SUM(SWITCH(1, {1}, flag, TRUE), 1)", 1.0),
             // no else: the FALSE it gives is typed in, 0: (0 + 3) / 2
             ("AVERAGE(IF(FALSE, flag), 3)", 1.5),
-            // inside a LET the call is not read again: typed only when
-            // every result it may give is
-            ("SUM(LET(c, TRUE, IF(c, TRUE, flag)), 1)", 1.0),
+            // (1 until 2027-01-02, as the row of IFS in a LET above: Forge's
+            // own figure, where the same IF and IFS without a LET give 2)
+            ("SUM(LET(c, TRUE, IF(c, TRUE, flag)), 1)", 2.0),
         ] {
             let got = eval(formula, &ctx);
             assert!(
