@@ -120,17 +120,25 @@ fn together(
 }
 
 /// The message of a run that `failed` draws of `n` stop. Where some draws
-/// have an answer, it says how to count the others; where none has, the model
-/// is at fault, and `IFERROR` would hide it.
+/// have an answer and it is a formula that fails, it says how to count the
+/// others; where none has, the model is at fault, and `IFERROR` would hide it.
 fn stops(NoAnswer { count, first }: &NoAnswer, n: usize) -> String {
     if *count == n {
-        return format!("All {n} draws have no answer, so the run stops. The first is {first}");
+        return format!(
+            "Every draw ({n} of {n}) has no answer, so the run stops. The first is {first}"
+        );
     }
     let have = if *count == 1 { "has" } else { "have" };
+    let message =
+        format!("{count} of {n} draws {have} no answer, so the run stops. The first is {first}");
+    // A formula that gives text at a draw does not fail: IFERROR would give
+    // the same text
+    if first.contains("result is not a number") {
+        return message;
+    }
     format!(
-        "{count} of {n} draws {have} no answer, so the run stops. The first is {first}. To count such \
-         draws, wrap the formula that fails in IFERROR with the value they stand for: \
-         =IFERROR(IRR(...), -1) counts a rate that does not exist as a total loss"
+        "{message}. To count such draws, wrap the formula that fails in IFERROR with the value \
+         they stand for: =IFERROR(IRR(...), -1) counts a rate that does not exist as a total loss"
     )
 }
 

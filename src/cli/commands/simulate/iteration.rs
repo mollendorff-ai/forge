@@ -430,9 +430,26 @@ mod tests {
         assert!(one.ends_with(advice), "{one}");
         // Every draw: the model is at fault, and IFERROR would hide it
         let all = stops("0", 1);
-        assert!(all.contains("All 100 draws have no answer"), "{all}");
+        assert!(
+            all.contains("Every draw (100 of 100) has no answer"),
+            "{all}"
+        );
         assert!(all.contains("The first is Iteration 1: "), "{all}");
         assert!(all.contains("s.out: SQRT of negative number"), "{all}");
         assert!(!all.contains("IFERROR"), "{all}");
+        // An output that is text at some draws: no formula fails, and
+        // IFERROR would change nothing
+        std::fs::write(
+            &path,
+            "_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 100\n  sampling: latin_hypercube\n  seed: 3\n  outputs:\n    - variable: s.out\ns:\n  x: {formula: \"=MC.Uniform(0, 1)\"}\n  out: {formula: '=IF(x > 0.75, \"none\", x)'}\n",
+        )
+        .unwrap();
+        let (config, model) = prepare(&path, SimulateOptions::default()).expect("prepares");
+        let text = run_model(&config, &model, &CalcPlan::new(), (false, 1))
+            .unwrap_err()
+            .to_string();
+        assert!(text.contains("25 of 100 draws have no answer"), "{text}");
+        assert!(text.contains("s.out: result is not a number"), "{text}");
+        assert!(!text.contains("IFERROR"), "{text}");
     }
 }
