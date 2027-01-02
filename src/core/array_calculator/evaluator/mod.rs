@@ -396,9 +396,10 @@ fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<Value, EvalError> {
             let (body, new_ctx) = advanced::called(callable, args, ctx)?;
             // Its result is handed on, its items' errors kept (ADR-093)
             let given = recursion::call(&new_ctx.calls, || error_item::holding(&body, &new_ctx))?;
-            // Which of it is text, for N to read it by, told while the body
-            // and its names are there
-            typed::record_call(callable, info::typed_texts(&body, &given, &new_ctx));
+            // Which of it is text, for N to read it by, and whether it is
+            // typed, for SUM, told while the body and its names are there
+            let texts = info::typed_texts(&body, &given, &new_ctx);
+            typed::record_call(callable, texts, typed::gave_typed(&body, &given, &new_ctx));
             Ok(given)
         },
 

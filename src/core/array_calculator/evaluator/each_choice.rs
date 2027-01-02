@@ -193,7 +193,8 @@ fn by_row(arg: &Expr, rows: usize, ctx: &EvalContext) -> Value {
             kept(item)
         })
         .collect::<Vec<_>>();
-    typed::record_call(arg, Texts::new(1, texts));
+    // A column is an array, whose items are not typed into a list
+    typed::record_call(arg, Texts::new(1, texts), false);
     Value::Array(items.into())
 }
 
