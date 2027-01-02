@@ -28,23 +28,29 @@ pub fn threads() -> usize {
     std::thread::available_parallelism().map_or(1, NonZero::get)
 }
 
-/// The outputs of the draws in `draws`, each output's in the order of the
-/// draws, with `evaluator`.
-///
-/// # Errors
-///
-/// The first failing draw's error, or that a draw gave no value for an
-/// output, the draw counted from 1.
-pub(super) fn evaluate_run(
+/// The draws that have no answer: how many, and what the first of them says.
+struct NoAnswer {
+    count: usize,
+    first: String,
+}
+
+/// What a run of draws gave: its outputs, and its draws with no answer. An
+/// error is a draw that gave no value for an output, which ends the run.
+type Run = Result<(HashMap<String, Vec<f64>>, Option<NoAnswer>), String>;
+
+/// The draws in `draws`, calculated with `evaluator`: a draw that fails is
+/// counted and the next one calculated.
+fn calculate_run(
     input_samples: &HashMap<String, Vec<f64>>,
     outputs: &[String],
     draws: Range<usize>,
     evaluator: &mut Evaluator<'_>,
-) -> Result<HashMap<String, Vec<f64>>, String> {
+) -> Run {
     let mut samples: HashMap<String, Vec<f64>> = outputs
         .iter()
         .map(|v| (v.clone(), Vec::with_capacity(draws.len())))
         .collect();
+    let mut no_answer: Option<NoAnswer> = None;
     // One map of the inputs for every draw, its values set in place: no new
     // names and no new map in each draw
     let mut inputs: HashMap<String, f64> =
@@ -56,7 +62,18 @@ pub(super) fn evaluate_run(
                 .copied()
                 .expect("each input has a sample for each iteration");
         }
-        let calculated = evaluator(&inputs).map_err(|e| format!("Iteration {}: {e}", i + 1))?;
+        let calculated = match evaluator(&inputs) {
+            Ok(calculated) => calculated,
+            Err(e) => {
+                no_answer
+                    .get_or_insert_with(|| NoAnswer {
+                        count: 0,
+                        first: format!("Iteration {}: {e}", i + 1),
+                    })
+                    .count += 1;
+                continue;
+            },
+        };
         for var in outputs {
             let value = calculated
                 .get(var)
@@ -68,7 +85,79 @@ pub(super) fn evaluate_run(
                 .push(value);
         }
     }
-    Ok(samples)
+    Ok((samples, no_answer))
+}
+
+/// The runs of `n` draws put together, in the order of the draws.
+fn together(
+    outputs: &[String],
+    n: usize,
+    runs: Vec<Run>,
+) -> Result<HashMap<String, Vec<f64>>, String> {
+    let mut samples: HashMap<String, Vec<f64>> = outputs
+        .iter()
+        .map(|v| (v.clone(), Vec::with_capacity(n)))
+        .collect();
+    let mut no_answer: Option<NoAnswer> = None;
+    // Each run in the order of the draws, so the first error is the first
+    // failing draw's
+    for run in runs {
+        let (run_samples, failed) = run?;
+        for (var, values) in run_samples {
+            samples
+                .get_mut(&var)
+                .expect("each output has its samples")
+                .extend(values);
+        }
+        if let Some(failed) = failed {
+            match &mut no_answer {
+                Some(earlier) => earlier.count += failed.count,
+                None => no_answer = Some(failed),
+            }
+        }
+    }
+    no_answer.map_or(Ok(samples), |failed| Err(stops(&failed, n)))
+}
+
+/// The message of a run that `failed` draws of `n` stop. Where some draws
+/// have an answer and it is a formula that fails, it says how to count the
+/// others; where none has, the model is at fault, and `IFERROR` would hide it.
+fn stops(NoAnswer { count, first }: &NoAnswer, n: usize) -> String {
+    if *count == n {
+        return format!(
+            "Every draw ({n} of {n}) has no answer, so the run stops. The first is {first}"
+        );
+    }
+    let have = if *count == 1 { "has" } else { "have" };
+    let message =
+        format!("{count} of {n} draws {have} no answer, so the run stops. The first is {first}");
+    // A formula that gives text at a draw does not fail: IFERROR would give
+    // the same text
+    if first.contains("result is not a number") {
+        return message;
+    }
+    format!(
+        "{message}. To count such draws, wrap the formula that fails in IFERROR with the value \
+         they stand for: =IFERROR(IRR(...), -1) counts a rate that does not exist as a total loss"
+    )
+}
+
+/// The outputs of the draws in `draws`, each output's in the order of the
+/// draws, with `evaluator`.
+///
+/// # Errors
+///
+/// How many draws fail and the first one's error, or that a draw gave no
+/// value for an output, the draw counted from 1.
+pub(super) fn evaluate_run(
+    input_samples: &HashMap<String, Vec<f64>>,
+    outputs: &[String],
+    draws: Range<usize>,
+    evaluator: &mut Evaluator<'_>,
+) -> Result<HashMap<String, Vec<f64>>, String> {
+    let n = draws.len();
+    let run = calculate_run(input_samples, outputs, draws, evaluator);
+    together(outputs, n, vec![run])
 }
 
 /// The outputs of the first `n` draws, shared among at most `threads`
@@ -77,8 +166,8 @@ pub(super) fn evaluate_run(
 ///
 /// # Errors
 ///
-/// As [`evaluate_run`]: the error of the first failing draw in the order of
-/// the draws, as one thread would have met it.
+/// As [`evaluate_run`]: the count over every thread's draws, and the first
+/// failing draw in the order of the draws, as one thread would have met it.
 ///
 /// # Panics
 ///
@@ -100,10 +189,10 @@ pub(super) fn evaluate_shared(
         let mut others = Vec::with_capacity(threads - 1);
         for t in 1..threads {
             others.push(
-                scope.spawn(move || evaluate_run(input_samples, outputs, run(t), &mut *make())),
+                scope.spawn(move || calculate_run(input_samples, outputs, run(t), &mut *make())),
             );
         }
-        let mut runs = vec![evaluate_run(input_samples, outputs, run(0), evaluator)];
+        let mut runs = vec![calculate_run(input_samples, outputs, run(0), evaluator)];
         runs.extend(
             others
                 .into_iter()
@@ -111,21 +200,7 @@ pub(super) fn evaluate_shared(
         );
         runs
     });
-    // Each run in the order of the draws, so the first error is the first
-    // failing draw's
-    let mut samples: HashMap<String, Vec<f64>> = outputs
-        .iter()
-        .map(|v| (v.clone(), Vec::with_capacity(n)))
-        .collect();
-    for run in runs {
-        for (var, values) in run? {
-            samples
-                .get_mut(&var)
-                .expect("each output has its samples")
-                .extend(values);
-        }
-    }
-    Ok(samples)
+    together(outputs, n, runs)
 }
 
 #[cfg(test)]
@@ -212,21 +287,34 @@ mod tests {
     }
 
     #[test]
-    fn the_error_is_the_first_failing_draws_as_one_thread_meets_it() {
+    fn the_error_counts_the_failing_draws_and_names_the_first() {
         // 400 draws on 4 threads: runs of 100, draws 150 and 350 fail in the
         // second and the fourth, 30 in the first
+        let error = |threads, failing: &[f64]| shared(400, threads, failing).0.unwrap_err();
         for threads in [1, 4] {
-            assert_eq!(
-                shared(400, threads, &[350.0, 150.0]).0,
-                Err("Iteration 151: x is 150".to_string())
+            let two = error(threads, &[350.0, 150.0]);
+            assert!(
+                two.starts_with(
+                    "2 of 400 draws have no answer, so the run stops. The first is Iteration \
+                     151: x is 150. To count"
+                ),
+                "{two}"
             );
-            assert_eq!(
-                shared(400, threads, &[350.0, 150.0, 30.0]).0,
-                Err("Iteration 31: x is 30".to_string())
+            let three = error(threads, &[350.0, 150.0, 30.0]);
+            assert!(
+                three.starts_with(
+                    "3 of 400 draws have no answer, so the run stops. The first is Iteration \
+                     31: x is 30. To count"
+                ),
+                "{three}"
             );
-            assert_eq!(
-                shared(400, threads, &[399.0]).0,
-                Err("Iteration 400: x is 399".to_string())
+            let last = error(threads, &[399.0]);
+            assert!(
+                last.starts_with(
+                    "1 of 400 draws has no answer, so the run stops. The first is Iteration \
+                     400: x is 399. To count"
+                ),
+                "{last}"
             );
         }
     }

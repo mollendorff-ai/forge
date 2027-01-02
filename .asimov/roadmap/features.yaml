@@ -147,6 +147,15 @@ backlog:
     model: "Opus 5.5, high: a figure Studio shows wrong, through the core's answer"
     built_so_far: "2026-12-18. (3) fixed: the calculator gives back each included file's model calculated (src/core/array_calculator/includes.rs), and calculate's answer lists its scalars after the model's own as @namespace.path, in the order of _includes (src/cli/commands/included.rs), so the CLI, forge_calculate, REST and Studio answer @costs.labour.loaded_wage 21.275; a scenario's included input is the scenario's (flour_shock's 1.70). Studio's included cards carry data-scalar, so tests/screen.mjs checks them against forge calculate (bagel: 26 scalars on screen, 19 before). Held by an_included_files_results_are_in_the_answer and the twelve blind cases beside it (ADR-090); cases 7 and 8 rewritten where format 5.7.0 refuses their inputs and case 9 holds grand as a column, agreed by the maintainer the same day; the messages filed as E-SCALAR-SHAPE-MESSAGES (engine). Left: (2), not reproduced; Remy's steps asked of the forge channel. The item moves to done once (2) is reproduced and fixed, or closed with what his steps showed"
 
+  - id: F-DECISION-DRAWS-WITH-NO-ANSWER
+    title: "A decision's option that fails at some draws says how many"
+    kind: "A message"
+    why: "Found 2027-01-02 by the features lane (F-SIMULATE-A-DRAW-WITH-NO-ANSWER). forge simulate's own draws are now counted when one stops the run, but a decision's options are calculated on the same draws by a loop of their own (src/cli/commands/simulate/decision.rs), which stops at the first: \"Option 'x' of the decision, at draw i\", with no count and nothing about IFERROR. A formula may fail under one option and not under the model as written"
+    how: "Count the option's failing draws as monte_carlo/parallel.rs does, with the same words"
+    acceptance: "A decision whose option fails at draws known by hand gives the option, the count and what to write"
+    model: "Sonnet 5.5, medium"
+
+done:
   - id: F-SIMULATE-A-DRAW-WITH-NO-ANSWER
     title: "forge simulate says how many draws have no answer, and what to write, when one stops the run"
     kind: "A message"
@@ -154,8 +163,8 @@ backlog:
     how: "The maintainer or an ADR decides: the message counts the draws that have no answer and names IFERROR; or the run goes on, the report saying how many draws an output had no answer in and that its figures leave them out (never in silence). The first is the smaller, and right on the safe side"
     acceptance: "The case above gives a message with the number of draws, the output and what to write; a test holds it on a model whose failing draws are known by hand"
     model: "Sonnet 5.5, medium: a count over the draws and a message"
+    built: "2027-01-02. The smaller option, chosen by the maintainer the same day (the handoff he allowed): the run still stops, and the message counts the draws that have no answer, names the first with its formula, and says how IFERROR counts them (src/monte_carlo/parallel.rs: a failing draw is counted and the next calculated; an output a draw gives no value for still ends the run at once). Where every draw fails it says so and gives no IFERROR advice, which would hide a fault of the model. The item's case now says 1 of 3000 draws has no answer. Held by a_run_that_stops_says_how_many_draws_have_no_answer (Latin hypercube: 25 of 100 draws above 0.75, one above 0.99, by hand). Filed: F-DECISION-DRAWS-WITH-NO-ANSWER"
 
-done:
   - id: F-FILTER-SORT-UNIQUE-ARGUMENTS
     title: "FILTER takes if_empty and SORT takes its order, as forge functions says they do"
     why: "Found 2026-12-07 by an investigator session (v10.0.0-rc.43, main 25f191e): forge functions lists =FILTER(array, include, if_empty) and =SORT(array, sort_index, order), but SUM(FILTER(d.a, d.a > 9, 0)) gives 'FILTER requires 2 argument(s), got 3' and INDEX(SORT(d.a, 1, -1), 1) 'SORT requires 1-2 arguments, got 3' (Excel 0 and 4), so a descending sort cannot be written. UNIQUE takes one argument (no by_col or exactly_once), which its listing says. RANK works but forge functions lists only RANK.EQ. Measured 2026-12-09 in the maintainer's Excel (iOS): SORT({\"b\";2;TRUE;1;\"a\";FALSE}, 1, -1) is TRUE, FALSE, b, a, 2, 1, and FILTER({3;1;2;3;4;-1;2;0.5}, {3;1;2;3;4;-1;2;0.5} > 100, \"none\") is the one text none (ROWS 1); Forge rc.46 refuses both (validation/sweep/excel_asked.py, rows 13 to 18, 22 and 23)"

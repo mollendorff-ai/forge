@@ -387,4 +387,69 @@ mod tests {
             assert_eq!(written(&path, threads).unwrap_err().to_string(), error);
         }
     }
+
+    /// F-SIMULATE-A-DRAW-WITH-NO-ANSWER: the message counts the draws that
+    /// have no answer. By hand: Latin hypercube sampling puts one of 100
+    /// draws of Uniform(0, 1) in each hundredth, so 25 are above 0.75, one
+    /// above 0.99, and all 100 above 0
+    #[test]
+    fn a_run_that_stops_says_how_many_draws_have_no_answer() {
+        use super::run_model;
+        use crate::cli::commands::simulate::{prepare, SimulateOptions};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.yaml");
+        let stops = |above: &str, threads: usize| {
+            std::fs::write(
+                &path,
+                format!(
+                    "_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 100\n  sampling: latin_hypercube\n  seed: 3\n  outputs:\n    - variable: s.out\ns:\n  x: {{formula: \"=MC.Uniform(0, 1)\"}}\n  out: {{formula: \"=IF(x > {above}, SQRT(-1), x)\"}}\n"
+                ),
+            )
+            .unwrap();
+            let (config, model) = prepare(&path, SimulateOptions::default()).expect("prepares");
+            run_model(&config, &model, &CalcPlan::new(), (false, threads))
+                .map(|_| ())
+                .unwrap_err()
+                .to_string()
+        };
+        let advice = "To count such draws, wrap the formula that fails in IFERROR with the value \
+                      they stand for: =IFERROR(IRR(...), -1) counts a rate that does not exist as \
+                      a total loss";
+        let some = stops("0.75", 1);
+        assert!(
+            some.contains("25 of 100 draws have no answer, so the run stops"),
+            "{some}"
+        );
+        assert!(some.contains("The first is Iteration "), "{some}");
+        assert!(some.contains("s.out: SQRT of negative number"), "{some}");
+        assert!(some.ends_with(advice), "{some}");
+        // A thread is given 64 draws at least: 100 are one thread's
+        assert_eq!(stops("0.75", 4), some);
+        let one = stops("0.99", 1);
+        assert!(one.contains("1 of 100 draws has no answer"), "{one}");
+        assert!(one.ends_with(advice), "{one}");
+        // Every draw: the model is at fault, and IFERROR would hide it
+        let all = stops("0", 1);
+        assert!(
+            all.contains("Every draw (100 of 100) has no answer"),
+            "{all}"
+        );
+        assert!(all.contains("The first is Iteration 1: "), "{all}");
+        assert!(all.contains("s.out: SQRT of negative number"), "{all}");
+        assert!(!all.contains("IFERROR"), "{all}");
+        // An output that is text at some draws: no formula fails, and
+        // IFERROR would change nothing
+        std::fs::write(
+            &path,
+            "_forge_version: \"5.1.0\"\nmonte_carlo:\n  iterations: 100\n  sampling: latin_hypercube\n  seed: 3\n  outputs:\n    - variable: s.out\ns:\n  x: {formula: \"=MC.Uniform(0, 1)\"}\n  out: {formula: '=IF(x > 0.75, \"none\", x)'}\n",
+        )
+        .unwrap();
+        let (config, model) = prepare(&path, SimulateOptions::default()).expect("prepares");
+        let text = run_model(&config, &model, &CalcPlan::new(), (false, 1))
+            .unwrap_err()
+            .to_string();
+        assert!(text.contains("25 of 100 draws have no answer"), "{text}");
+        assert!(text.contains("s.out: result is not a number"), "{text}");
+        assert!(!text.contains("IFERROR"), "{text}");
+    }
 }

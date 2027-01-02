@@ -16,6 +16,12 @@ backlog:
     how: "Read docs/architecture/research/2026-12-18-simulation-speed.md first (the research of 2026-12-18: little gain from Sobol or antithetics on percentiles, the columnar step and the precision printed per figure ranked first). After E-MC-VARIANCE-MEASURE reports: an ADR that decides which of antithetic, scrambled Sobol and neither become values of sampling:, with the evidence (error against draws on models with a closed-form answer, for the mean and for a percentile and a probability), how each composes with correlation (Cholesky, correlation.rs) and with the drivers' ranks, what the output says about its error (the scrambles), the library, and what stays rejected. It loosens no rule: a figure of the new samplings comes from outside Forge (a closed form, scipy.stats.qmc or R's randtoolbox and qrng), as ADR-090 asks. If the measure shows no gain worth the code, the ADR says so and closes the proposal"
     acceptance: "The index names the decision; page 09's sampling account and the guide's sampling page (the manual lane's) are filed if a value is added; architecture_docs.rs passes"
     model: "Opus 5.5, high: a statistical design choice that changes what a user is told about accuracy"
+  - id: A-PAGE-09-DRAWS-WITH-NO-ANSWER
+    title: "09-ANALYSIS-ENGINES.md says a run with a failing draw stops at it; it now counts them all"
+    why: "Filed 2027-01-02 by the features lane (F-SIMULATE-A-DRAW-WITH-NO-ANSWER). The page's diagram still ends a failing evaluation with 'Iteration n: what failed'. A failing draw is now counted and the next calculated, and the run stops after the last with the count out of all draws and the first failure (src/monte_carlo/parallel.rs)"
+    how: "Redraw that branch"
+    acceptance: "The page says the draws are counted; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low"
 
 done:
   - id: AR-VOI-UNDER-RISK
