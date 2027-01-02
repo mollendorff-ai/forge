@@ -42,9 +42,7 @@ from harness import FORGE
 
 # What a difference is held by, until its item is done
 HELD = {
-    "E-REAL-OPTIONS-TREE-PROBABILITY": "the tree's probability leaves [0, 1] at a low volatility or few steps",
     "E-REAL-OPTIONS-VALID-INPUTS-REFUSED": "a negative rate, zero volatility, expiry and a volatility over 200% refused",
-    "E-REAL-OPTIONS-NONSENSE-VALUED": "NaN, inputs no option has, and missing inputs valued in silence",
     "E-REAL-OPTIONS-ABANDON-TRIGGER": "the abandon rule of thumb abandons above the salvage",
 }
 

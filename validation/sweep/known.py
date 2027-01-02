@@ -61,6 +61,11 @@ class Rule:
         return ("*" in self.functions or case["fn"] in self.functions) and bool(self.test(case))
 
 
+def is_a_root(rate, flows):
+    """Whether the rate makes the net present value of the flows nothing beside their size."""
+    return rate > -1 and abs(sum(f / (1 + rate) ** i for i, f in enumerate(flows))) <= 1e-6 * sum(map(abs, flows))
+
+
 RULES = [
     Rule("date-year-below-1900", ["DATE"],
          lambda c: num(c["args"][0]) is not None and 0 <= num(c["args"][0]) < 1900,
@@ -127,6 +132,10 @@ RULES = [
              or (num(c["args"][0]) is not None and (num(c["args"][0]) >= 0.5 or num(c["args"][0]) < 1e-6)),
          "CUMIPMT and CUMPRINC with a fractional number of periods, start or end: Excel cuts them, as Forge does (CUMIPMT(0.01,10.5,1000,1,5,0) is -40.3457, checked in Excel 2026-11-14), LibreOffice does not. A rate of 50% or more or below 1E-6: the engines lose digits there, and Forge's CUMPRINC, a closed form, is the exact one (checked with fractions, 2026-11-14)",
          "Excel, 2026-11-14 (validation/gnumeric/tests/edge/edge_excel_checks.yaml); the engines"),
+    Rule("irr-root-the-engines-miss", ["IRR"],
+         lambda c: c["lo"] == c["gn"] == ERR and isinstance(c["forge"], float) and c["forge"] != ERR and is_a_root(c["forge"], c["flows"]),
+         "IRR of flows that lose money: Forge's figure is a root, its net present value worked out here from the flows (-46.2% for -752.53, -310.62, 311.79, -911.54, 537.46, -13.94), and both engines stop at an error before they find it",
+         "the definition of IRR"),
     Rule("weeknum-year-end-types-11-17", ["WEEKNUM"],
          lambda c: len(c["args"]) > 1 and c["args"][1] in [str(t) for t in range(11, 18)]
              and (d := ymd(c["args"][0])) is not None and d[1] == 12 and d[2] >= 25,

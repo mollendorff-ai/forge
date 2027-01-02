@@ -138,7 +138,6 @@ PRINTED = [
 
 # What the unit still changes, and the item that holds it
 HELD = [
-    ('E-GAMES-OVER-A-MILLION-HAVE-NO-EQUILIBRIUM', r'^games?3? x 1e\+(06|09|12): .*equilibri'),
     ('E-BREAK-EVEN-TOLERANCE', r'^(insights|even_\w+|goal_price) x '),
 ]
 

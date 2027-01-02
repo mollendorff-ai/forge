@@ -8,7 +8,7 @@ with both spreadsheet engines. A confirmed case goes into
 
 `generate.py` draws each function's arguments from a seed, weighted toward the
 edges (month ends, Feb 29, zero, halves, 1E±12, multi-byte text, wildcards,
-columns with empty cells), over a catalogue of 177 entries (169 functions,
+columns with empty cells), over a catalogue of 178 entries (170 functions,
 some called two ways, as AND of values and of a column), and judges each case
 against both engines (LibreOffice alone where `JUDGES` says why). Forge
 alone against the judges, or all three different, fails unless a rule in
@@ -99,7 +99,7 @@ script run alone with `--fail`.
 | `documents.py` | 600 models, about 8,500 checks | PyYAML | 25 s |
 | `filebooks.py` | 200 workbooks, 600 variances, 200 scenarios served | LibreOffice, openpyxl, PyYAML | 30 s |
 | `renames.py` | about 7,000 renames | none | 25 s |
-| `decisions.py` | about 179,000 figures | none | 8 s |
+| `decisions.py` | about 184,000 figures | none | 8 s |
 | `writeups.py` | 2,000 write-ups | none | 22 s |
 | `periods.py` | 2,000 schedules; 200 workbooks | LibreOffice, with `--books` | 5 s; 14 s |
 | `oneway.py` | 2,204 | PyYAML | 1 s |

@@ -22,6 +22,7 @@ Prints each case where Forge, LibreOffice and Excel's figure do not all agree.
 """
 import csv, json, os, re, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness
 from harness import ERR, FORGE, same, to_num
 import openpyxl
 from openpyxl.worksheet.formula import ArrayFormula
@@ -231,28 +232,30 @@ class Refused(Exception):
 
 def forge(name, cases, workdir):
     """Forge's value of each case, an error as ERR; a syntax error raises
-    Refused, any other failure stops the script."""
+    Refused, and a formula that makes Forge refuse the model is an ERR too
+    (IFERROR does not answer for a refusal)."""
     os.makedirs(workdir, exist_ok=True)
     y = os.path.join(workdir, f"{name}.yaml")
-    with open(y, "w") as f:
-        f.write('_forge_version: "5.4.0"\nt:\n')
-        for cid, formula, _ in cases:
-            body = json.dumps("=IFERROR(" + formula.lstrip("=") + ", -999999)")
-            f.write(f"  {cid}: {{formula: {body}}}\n")
-        f.write(EXTRA)
-    out = subprocess.run([FORGE, "calculate", y, "--dry-run"], capture_output=True, text=True)
-    got = {}
-    for line in out.stdout.splitlines():
-        m = re.match(r"\s+t\.(\w+) = (.*)$", line)
-        if m:
-            got[m.group(1)] = to_num(m.group(2))
+    def write(cases):
+        with open(y, "w") as f:
+            f.write('_forge_version: "5.4.0"\nt:\n')
+            for cid, formula, _ in cases:
+                body = json.dumps("=IFERROR(" + formula.lstrip("=") + ", -999999)")
+                f.write(f"  {cid}: {{formula: {body}}}\n")
+            f.write(EXTRA)
+
+    def parse(stdout):
+        return {m[1]: to_num(m[2]) for m in re.finditer(r"^\s+t\.(\w+) = (.*)$", stdout, re.M)}
+
+    refused = {}
+    _, got, out = harness.calculate(y, cases, write, "t", parse, refused)
+    text = out.stdout + out.stderr
+    if "syntax error" in text or any("syntax error" in why for why in refused.values()):
+        raise Refused(text)
     if not got:
-        text = out.stdout + out.stderr
-        if "syntax error" in text:
-            raise Refused(text)
         print(text[-4000:])
         raise SystemExit("forge failed")
-    return got
+    return got | dict.fromkeys(refused, ERR)
 
 
 def excel_formula(formula):
@@ -348,9 +351,6 @@ for item, ids in {
     # include of the wrong size and SORT's sort_index past the array are
     # #VALUE! since the arrays keep their shape.
     "E-EXCEL-ERRORS-FILTER-SORT-TYPES": "f_empty",
-    "F-FILTER-SORT-UNIQUE-ARGUMENTS": "f_empty_if_empty f_empty_if_empty_text f_empty_if_empty_value "
-                                      "f_not_empty_ignores_if_empty s_desc_first s_of_filter q_sort_of s_mixed_desc_1 "
-                                      "s_mixed_desc_3 s_mixed_desc_6 s_text_desc_first",
     "F-UNIQUE-SORT-BY-COLUMN": "u_once_rows u_once_sum u_explicit_defaults u_bycol_on_column u_bycol_on_column_sum "
                                "u_row_bycol u_row_bycol_sum u_row_bycol_once s_row_bycol s_row_bycol_desc s_column_bycol",
     # E-ERROR-IN-AN-ITEM is done (2026-12-15): FIND of a text not found is an

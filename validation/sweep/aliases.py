@@ -86,8 +86,8 @@ def constants_and_clock(work):
 
 
 def countunique(work):
-    """Lists of numbers: COUNTUNIQUE is the size of the set, given the list as an array and as the
-    arguments its syntax names (=COUNTUNIQUE(value1, value2, ...))."""
+    """Lists of numbers: COUNTUNIQUE is the size of the set, given the list as an array, as
+    forge functions lists it (=COUNTUNIQUE(array)), and as several arguments."""
     n = bad = 0
     for items in ([1, 1, 2], [3], [1, 2, 3, 4, 4, 4], [0, 0, 0.0], [-1, 1, -1, 1, 0], [1e12, 1e12, 1e12 + 1]):
         want = len({float(x) for x in items})
@@ -106,7 +106,9 @@ def countunique(work):
 # Functions of the seven families that generate.py's catalogue does not hold, each with the check that does
 ELSEWHERE = {"AVG": "aliases.py (is AVERAGE)", "POW": "aliases.py (is POWER)", "PI": "aliases.py (Python's math.pi)",
              "E": "aliases.py (Python's math.e)", "TODAY": "aliases.py (NOW, DATE and Python's clock)",
-             "NOW": "aliases.py (TODAY, DATE and Python's clock)", "COUNTUNIQUE": "aliases.py (a set in Python)"}
+             "NOW": "aliases.py (TODAY, DATE and Python's clock)", "COUNTUNIQUE": "aliases.py (a set in Python)",
+             "EXACT": "rc51.py and validation/gnumeric/tests/functions/exact_datevalue.yaml",
+             "DATEVALUE": "rc51.py and validation/gnumeric/tests/functions/exact_datevalue.yaml"}
 FAMILIES = {"Math", "Trigonometric", "Text", "Date", "Statistical", "Aggregation", "Conditional"}
 
 

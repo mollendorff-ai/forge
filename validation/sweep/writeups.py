@@ -38,7 +38,7 @@ def written(value, decimals, commas, percent):
 
 def one(seed):
     r = random.Random(f'page {seed}')
-    texts, values, _, _ = files.draw(seed)
+    texts, values, _ = files.draw(seed)
     scale = r.choice([1, 1000, 0.001, 123456.789])
     texts[0] += f'big:\n  z: {{formula: "=s.w0 * {scale} - s.w1"}}\nscenarios:\n  new: {{probability: 1.0, scalars: {{"s.v0": 3}}}}\n'
     runs = {}

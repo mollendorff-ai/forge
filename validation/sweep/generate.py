@@ -139,7 +139,7 @@ CATALOGUE = {
     "MAX": (NUM, "col"), "COUNT": (NUM, "col"), "COUNTA": (NUM, "col"), "PRODUCT": (NUM, "col"), "COUNTBLANK": (NUM, "col"),
     "PERCENTILE.INC": (NUM, "col c:0|0.1|0.25|0.5|0.75|0.9|1|-0.1|1.1"), "PERCENTILE.EXC": (NUM, "col c:0|0.1|0.25|0.5|0.75|0.9|1"),
     "QUARTILE.INC": (NUM, "col i:0:4"), "QUARTILE.EXC": (NUM, "col i:0:4"), "LARGE": (NUM, "col i:0:7"), "SMALL": (NUM, "col i:0:7"),
-    "RANK.EQ": (NUM, "n col ?c:0|1"), "SLOPE": (NUM, "col col2"), "INTERCEPT": (NUM, "col col2"), "RSQ": (NUM, "col col2"),
+    "RANK.EQ": (NUM, "n col ?c:0|1"), "RANK": (NUM, "n col ?c:0|1"), "SLOPE": (NUM, "col col2"), "INTERCEPT": (NUM, "col col2"), "RSQ": (NUM, "col col2"),
     "CORREL": (NUM, "col col2"), "COVARIANCE.P": (NUM, "col col2"), "COVARIANCE.S": (NUM, "col col2"),
     "FORECAST": (NUM, "n col col2"), "FORECAST.LINEAR": (NUM, "n col col2"), "SUMPRODUCT": (NUM, "col col2"),
     # Excel's older names, which a model may still use: each is read on its own
@@ -313,6 +313,8 @@ def main():
             values[n] = (f, lo, gn)
         for c in part:
             c["forge"], c["lo"], c["gn"] = values[c["id"]]
+            if c["fn"] == "IRR":  # for known.py, which checks the root itself
+                c["flows"] = cols[c["args"][0].split(".")[0]]["cf"]
     counts = {"agreed": 0, "forge-alone": 0, "judges-split": 0, "all-different": 0}
     failures, explained = [], {r.id: 0 for r in known.RULES}
     for c in cases:

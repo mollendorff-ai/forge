@@ -63,14 +63,6 @@ backlog:
     model: "Sonnet 5.5, medium: a release job and a token, shown on a real release"
 
 
-  - id: R-VALIDATION-IN-CI-PASSED
-    title: "validation.yml is called by ci.yml, so Gnumeric, R and the games gate main through CI passed"
-    kind: "A gap in a decision"
-    why: "Filed 2026-12-13 by the architecture lane (ADR-092's addendum of that date). CI passed needs only ci.yml's jobs, so a failing validation.yml case does not stop a queue entry. The ADR chose a reusable workflow over requiring each job by name (pending forever when skipped) and over moving the jobs into ci.yml (one file over 1,500 lines)"
-    how: "validation.yml: add workflow_call, drop its pull_request, push and merge_group triggers and its path filters, its changes job reads the diff for every event, drop its concurrency group (the caller's applies); keep schedule and workflow_dispatch. ci.yml: a job validation: uses ./.github/workflows/validation.yml, listed in ci-passed's needs and wanted success. Before that, git grep the old check names (badges, docs/SESSIONS.md, ADR-057): they become Validation / <job>"
-    acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
-    model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
-    progress: "2026-12-31: merged as #965. On its head 59e22d6e a wrong Gnumeric figure failed Validation / Formulas vs Gnumeric and CI passed, and its queue run passed with the suites. Open until a pages-only pull request has passed with them skipped, and A-ADR-092-VALIDATION-BUILT has the pages"
   - id: "R-SWEEPS-IN-VALIDATION"
     title: "validation.yml runs the standing sweeps of validation/sweep, the quick ones on every pull request and the rest on Mondays"
     why: "Found 2026-12-15 by the audit lane, asked by the maintainer whether Forge has enough cases against its outside oracles (AU-ORACLE-COVERAGE, main at 196b6fe2). About 23,400 cases judged from outside Forge (the financial, date, statistical, text and operator grids, and the exact checks of simulate, the analyses, trees, real options, bootstrap, tornado and sensitivity against R, QuantLib and hand derivations) run only by hand at each release's audit, on the released binary, so a regression passes CI and ships. validation.yml runs generate.py and excelin.py only"
@@ -120,6 +112,13 @@ backlog:
     how: "Weigh: codeql.yml without merge_group (it runs on the pull request and again on main, and CI passed does not need it; workflows_doc.rs every_workflow_that_runs_on_a_pull_request_runs_in_the_merge_queue would name the exception), or the analysis in the queue without its upload"
     acceptance: "A pages-only pull request through the queue leaves no failed check on main's commit"
     model: "Sonnet 5.5, low: one trigger and the test that holds it"
+  - id: R-CODEQL-QUEUE-UPLOAD
+    title: "CodeQL on a merge queue entry fails when the entry has merged before it uploads, leaving a red check on main's commit"
+    kind: "A message"
+    why: "Found 2026-12-31 by the release lane (#968's queue run, codeql.yml run 52887605018): CI passed in six minutes, the queue merged the entry and deleted gh-readonly-queue/main/pr-968-..., and CodeQL (rust) then failed at its upload with \"ref ... not found in this repository\". 13 of the last 100 merge_group runs of codeql.yml had failed (since 2026-12-15, read 2027-01-01; only #968's log was read). CodeQL is not required, so nothing is blocked, but main's commit shows a failed check"
+    how: "Read the other 12 logs for the same message first. Then, on merge_group only, have github/codeql-action/analyze keep its result instead of uploading it (its upload input), which main's own push run and the pull request's run already do for the same code; hold it in validation/repo/src/workflows_doc.rs"
+    acceptance: "A queue entry that merges before CodeQL ends shows no failed check"
+    model: "Sonnet 5.6, low: one input of a workflow, with a test"
 
   - id: R-MUTANTS-RUN-LOCALLY
     title: "docs/SESSIONS-CI.md says what makes a local run of Mutants on the diff wrong, and what a survivor that changes nothing asks for"
@@ -128,6 +127,14 @@ backlog:
     acceptance: "The page says it, or the script cannot be run that way"
     model: "Sonnet 5.5, low: two sentences or one line"
 done:
+  - id: R-VALIDATION-IN-CI-PASSED
+    title: "validation.yml is called by ci.yml, so Gnumeric, R and the games gate main through CI passed"
+    kind: "A gap in a decision"
+    why: "Filed 2026-12-13 by the architecture lane (ADR-092's addendum of that date). CI passed needs only ci.yml's jobs, so a failing validation.yml case does not stop a queue entry. The ADR chose a reusable workflow over requiring each job by name (pending forever when skipped) and over moving the jobs into ci.yml (one file over 1,500 lines)"
+    how: "validation.yml: add workflow_call, drop its pull_request, push and merge_group triggers and its path filters, its changes job reads the diff for every event, drop its concurrency group (the caller's applies); keep schedule and workflow_dispatch. ci.yml: a job validation: uses ./.github/workflows/validation.yml, listed in ci-passed's needs and wanted success. Before that, git grep the old check names (badges, docs/SESSIONS.md, ADR-057): they become Validation / <job>"
+    acceptance: "On the queue's run, a pull request with a wrong Gnumeric expected value is ejected, and a pages-only pull request passes with the suites skipped; ADR-092's status line is as built"
+    model: "Sonnet 5.5, medium: two workflows and a proof on real pull requests"
+    built: "2026-12-31: #965. On its head 59e22d6e a wrong Gnumeric figure failed Validation / Formulas vs Gnumeric and CI passed; #968, pages only, passed with the three suites skipped. ADR-092's status line and the pages are A-ADR-092-VALIDATION-BUILT (architecture)"
   - id: R-SESSIONS-MUTANTS-LONG-RUNS
     title: "docs/SESSIONS.md says what a change that takes hours of mutants merges by, and caps a loop without an operator"
     why: "Found 2026-12-09 by the features lane (F-TREE-VARY-VALUES, #722). The mutants job runs each mutant against every test of the folders a change touches: about 790 tests for decision_trees plus cli::commands::prediction, about 2.5 minutes a mutant, so #722's 78 mutants needed 3 hours or more. A push cancels the running job and main moves every few minutes, so a long run plus 'nothing new on main' (the merge rule in SESSIONS.md) never lines up: #722's job never finished on any head and the maintainer merged before it ended. Second lesson: a mutant that makes a loop stop progressing runs to the 516 s test timeout. Cap such a loop with no operator in the cap: an arithmetic cap like 2 * n gives an equivalent mutant such as 2 + n; vary.rs's step loop iterates (0..n).flat_map(|_| [(); 2])"

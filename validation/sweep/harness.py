@@ -61,7 +61,7 @@ def calculate(y, cases, write, table, parse, refused):
         forge = parse(out.stdout)
         if forge or refused is None:
             return cases, forge, out
-        got = refusals(out.stdout + out.stderr, table, {cid for cid, _ in cases})
+        got = refusals(out.stdout + out.stderr, table, {c[0] for c in cases})
         if not got:
             return cases, forge, out
         refused.update(got)

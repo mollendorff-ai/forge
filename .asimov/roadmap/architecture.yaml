@@ -16,41 +16,7 @@ backlog:
     how: "Read docs/architecture/research/2026-12-18-simulation-speed.md first (the research of 2026-12-18: little gain from Sobol or antithetics on percentiles, the columnar step and the precision printed per figure ranked first). After E-MC-VARIANCE-MEASURE reports: an ADR that decides which of antithetic, scrambled Sobol and neither become values of sampling:, with the evidence (error against draws on models with a closed-form answer, for the mean and for a percentile and a probability), how each composes with correlation (Cholesky, correlation.rs) and with the drivers' ranks, what the output says about its error (the scrambles), the library, and what stays rejected. It loosens no rule: a figure of the new samplings comes from outside Forge (a closed form, scipy.stats.qmc or R's randtoolbox and qrng), as ADR-090 asks. If the measure shows no gain worth the code, the ADR says so and closes the proposal"
     acceptance: "The index names the decision; page 09's sampling account and the guide's sampling page (the manual lane's) are filed if a value is added; architecture_docs.rs passes"
     model: "Opus 5.5, high: a statistical design choice that changes what a user is told about accuracy"
-  - id: A-ADR-054-DATE-TEXT-LOOKED-UP
-    title: "ADR-054 says that date text looked up finds its day number"
-    why: "Filed 2026-12-31 by the engine lane (E-LAMBDA-BODY-READ-UNEVALUATED). A blind case expected Excel's answer for XLOOKUP(\"2024-01-15\", {45306}, {\"hit\"}, DATE(2024,1,15)): the text finds no number, so the fallback. The maintainer ruled on 2026-12-31 to keep Forge's rule: date text typed as a lookup value finds its day number, as = compares a date (decision 1). The addendum of 2026-12-13, which has typed text stay text to N and the IS functions, says nothing of lookups"
-    how: "One dated line in ADR-054's addendum, naming the test date_text_looked_up_finds_its_day_number (src/core/array_calculator/evaluator/info/text.rs)"
-    acceptance: "ADR-054 names the ruling and its date; architecture_docs.rs passes"
-    model: "Sonnet 5.5, low: one line"
-  - id: A-ADR-094-CHOICES
-    title: "ADR-094 names IF, CHOOSE, IFS and SWITCH"
-    why: "Filed 2026-12-31 by the engine lane (E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY). The four now choose for each item of an array, in src/core/array_calculator/evaluator/each_choice.rs, their arrays paired by row and column as decision 2's addendum says; the ADR's list leaves them out"
-    how: "A dated addendum: the four functions, the file, and that every result is evaluated once, one in error as a whole read again at each row that is given it"
-    acceptance: "ADR-094 names the four and the file; architecture_docs.rs passes"
-    model: "Sonnet 5.5, low: a short addendum"
-  - id: A-PAGE-05-ROW-FORMULA-OVER-A-RANGE
-    title: "Page 05 says that a table's formula over a range is an array formula of its cell too"
-    why: "Filed 2026-12-31 by the engine lane (E-EXPORT-ROW-FORMULA-OVER-A-RANGE). The table of what the export writes gives an array formula only for a group's =SUM(months.revenue); a row formula that reads a whole column (=SUM(n * 2)) is now one of its cell as well, as a plain formula is read at the row's cell by a spreadsheet"
-    how: "One row in docs/architecture/05-EXCEL-INTEGRATION.md's table, naming write_formula_cell (src/excel/exporter/cells.rs)"
-    acceptance: "The page names both; architecture_docs.rs passes"
-    model: "Sonnet 5.5, low: one row"
-  - id: A-LAMBDA-RECURSION-LIMIT
-    title: "Pages 12 and 13 name the limit on a LAMBDA that calls itself"
-    why: "Filed 2026-12-31 by the engine lane (E-LAMBDA-RECURSION-ABORTS). A LAMBDA may be 512 calls inside one another, and past that it is #NUM! (MAX_CALLS in src/core/array_calculator/evaluator/recursion.rs); a call has the stack its body needs, grown by the stacker crate, and a browser's module, whose stack cannot grow, refuses sooner (some 150 calls of a short body). Page 12's row on a formula nested deep enough to overflow the stack and page 13's table of limits do not have it"
-    how: "One row in docs/architecture/12-SECURITY.md and one in 13-LIMITS.md; the new dependency where the pages list those of the engine"
-    acceptance: "Both pages name MAX_CALLS and its file; architecture_docs.rs passes"
-    model: "Sonnet 5.5, low: two rows"
-  - id: A-ADR-058-FIVE-MORE-WHOLE-COLUMNS
-    title: "ADR-058's table names COUNTUNIQUE, VARP, STDEVP and the holidays of NETWORKDAYS and WORKDAY"
-    why: "Filed 2026-12-31 by the engine lane (E-COUNTUNIQUE-IN-A-ROW-FORMULA). In a row formula each read the row's one value; they now read the whole column, by ADR-058's own rule (an argument that Excel reads as a range): COUNTUNIQUE of one argument as COUNTA, VARP and STDEVP in every argument as VAR.P and STDEV.P, and the third argument of NETWORKDAYS and WORKDAY. src/core/array_calculator/whole_column.rs, TABLE"
-    how: "The five in the ADR's table, with a line of addendum dated 2026-12-31 that names a_row_formula_counts_the_column_and_its_holidays"
-    model: "Sonnet 5.5, low: a table's rows"
-  - id: A-ADR-093-ITS-AGGREGATES
-    title: "ADR-093's decision 5 lists the aggregates without the 27 added on 2027-01-01"
-    why: "Found 2027-01-01 by a code review of E-ERRORS-MADE-OR-MARKED-ELSEWHERE. LARGE, SMALL, the percentiles, CORREL, IRR, CONCAT and others give an item's error as their own, and an argument beside the range (FORECAST's x, a rate, a guess) does not (error_item.rs, reader and beside_the_range)"
-    how: "A dated line in the decision, naming the function that holds the list"
-    acceptance: "The page says what reader and beside_the_range do"
-    model: "Sonnet 5.5, low: one line"
+
 done:
   - id: AR-VOI-UNDER-RISK
     title: "16-RISKS.md and 09-ANALYSIS-ENGINES.md follow ADR-083's addendum of 2026-12-17"
@@ -99,3 +65,44 @@ done:
     acceptance: "ADR-092's status line is as built; architecture_docs.rs passes"
     model: "Sonnet 5.5, low: a few sentences"
     built: "2026-12-31: with A-QUEUE-PAGES: ADR-092's status, page 07, MAINTAINING.md's step 5 and CONTRIBUTING.md's Green CI say ci.yml calls validation.yml, which runs by itself on Mondays and on demand"
+  - id: A-ADR-054-DATE-TEXT-LOOKED-UP
+    title: "ADR-054 says that date text looked up finds its day number"
+    why: "Filed 2026-12-31 by the engine lane (E-LAMBDA-BODY-READ-UNEVALUATED). A blind case expected Excel's answer for XLOOKUP(\"2024-01-15\", {45306}, {\"hit\"}, DATE(2024,1,15)): the text finds no number, so the fallback. The maintainer ruled on 2026-12-31 to keep Forge's rule: date text typed as a lookup value finds its day number, as = compares a date (decision 1). The addendum of 2026-12-13, which has typed text stay text to N and the IS functions, says nothing of lookups"
+    how: "One dated line in ADR-054's addendum, naming the test date_text_looked_up_finds_its_day_number (src/core/array_calculator/evaluator/info/text.rs)"
+    acceptance: "ADR-054 names the ruling and its date; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: one line"
+    built: "2027-01-01: decision 2 of ADR-054's addendum of 2026-12-13 on N and the IS functions ends with the ruling of 2026-12-31, its case and date_text_looked_up_finds_its_day_number"
+  - id: A-ADR-094-CHOICES
+    title: "ADR-094 names IF, CHOOSE, IFS and SWITCH"
+    why: "Filed 2026-12-31 by the engine lane (E-CHOOSE-SWITCH-IFS-OF-AN-ARRAY). The four now choose for each item of an array, in src/core/array_calculator/evaluator/each_choice.rs, their arrays paired by row and column as decision 2's addendum says; the ADR's list leaves them out"
+    how: "A dated addendum: the four functions, the file, and that every result is evaluated once, one in error as a whole read again at each row that is given it"
+    acceptance: "ADR-094 names the four and the file; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: a short addendum"
+    built: "2027-01-01: ADR-094's addendum of 2026-12-31 names IF, CHOOSE, IFS, SWITCH and each_choice.rs, the pairing, each argument evaluated once, and a result in error as a whole read again at each row"
+  - id: A-PAGE-05-ROW-FORMULA-OVER-A-RANGE
+    title: "Page 05 says that a table's formula over a range is an array formula of its cell too"
+    why: "Filed 2026-12-31 by the engine lane (E-EXPORT-ROW-FORMULA-OVER-A-RANGE). The table of what the export writes gives an array formula only for a group's =SUM(months.revenue); a row formula that reads a whole column (=SUM(n * 2)) is now one of its cell as well, as a plain formula is read at the row's cell by a spreadsheet"
+    how: "One row in docs/architecture/05-EXCEL-INTEGRATION.md's table, naming write_formula_cell (src/excel/exporter/cells.rs)"
+    acceptance: "The page names both; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: one row"
+    built: "2027-01-01: page 05's table has =SUM(n * 2) as an array formula of its one cell, naming write_formula_cell; seen in an exported workbook"
+  - id: A-LAMBDA-RECURSION-LIMIT
+    title: "Pages 12 and 13 name the limit on a LAMBDA that calls itself"
+    why: "Filed 2026-12-31 by the engine lane (E-LAMBDA-RECURSION-ABORTS). A LAMBDA may be 512 calls inside one another, and past that it is #NUM! (MAX_CALLS in src/core/array_calculator/evaluator/recursion.rs); a call has the stack its body needs, grown by the stacker crate, and a browser's module, whose stack cannot grow, refuses sooner (some 150 calls of a short body). Page 12's row on a formula nested deep enough to overflow the stack and page 13's table of limits do not have it"
+    how: "One row in docs/architecture/12-SECURITY.md and one in 13-LIMITS.md; the new dependency where the pages list those of the engine"
+    acceptance: "Both pages name MAX_CALLS and its file; architecture_docs.rs passes"
+    model: "Sonnet 5.5, low: two rows"
+    built: "2027-01-01: page 12 has a row and its code table an entry, page 13 a row and the line on what overflows a stack, each naming MAX_CALLS and recursion.rs; stacker is named in both rows, as no page lists the engine's dependencies. The stack a call has is 4 MiB, as the code says (the engine item's built line says 2)"
+  - id: A-ADR-058-FIVE-MORE-WHOLE-COLUMNS
+    title: "ADR-058's table names COUNTUNIQUE, VARP, STDEVP and the holidays of NETWORKDAYS and WORKDAY"
+    why: "Filed 2026-12-31 by the engine lane (E-COUNTUNIQUE-IN-A-ROW-FORMULA). In a row formula each read the row's one value; they now read the whole column, by ADR-058's own rule (an argument that Excel reads as a range): COUNTUNIQUE of one argument as COUNTA, VARP and STDEVP in every argument as VAR.P and STDEV.P, and the third argument of NETWORKDAYS and WORKDAY. src/core/array_calculator/whole_column.rs, TABLE"
+    how: "The five in the ADR's table, with a line of addendum dated 2026-12-31 that names a_row_formula_counts_the_column_and_its_holidays"
+    model: "Sonnet 5.5, low: a table's rows"
+    built: "2027-01-01: ADR-058's addendum of 2026-12-31 has the five, and COUNTBLANK, VLOOKUP and HLOOKUP, which the code's TABLE held and the ADR did not"
+  - id: A-ADR-093-ITS-AGGREGATES
+    title: "ADR-093's decision 5 lists the aggregates without the 27 added on 2027-01-01"
+    why: "Found 2027-01-01 by a code review of E-ERRORS-MADE-OR-MARKED-ELSEWHERE. LARGE, SMALL, the percentiles, CORREL, IRR, CONCAT and others give an item's error as their own, and an argument beside the range (FORECAST's x, a rate, a guess) does not (error_item.rs, reader and beside_the_range)"
+    how: "A dated line in the decision, naming the function that holds the list"
+    acceptance: "The page says what reader and beside_the_range do"
+    model: "Sonnet 5.5, low: one line"
+    built: "2027-01-01: ADR-093's decision 5 names the 27 added on 2027-01-01, reader and beside_the_range, with a case of each"

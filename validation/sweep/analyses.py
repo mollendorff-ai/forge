@@ -98,9 +98,8 @@ FILES = {
     "s_value_wins.yaml": MODEL.format(scenarios="  only: {probability: 1}\n",
                                       units='{value: 1200, formula: "=MC.Triangular(500, 1000, 2500)"}',
                                       price=10, unit_cost=6),
-    # Each distribution's likeliest value, read through a formula that copies it.
-    # Lognormal(mean 100, sd 50): s2 = ln(1 + 0.25), mu = ln(100) - s2 / 2, mode exp(mu - s2)
-    # = 71.5541752799933 (R). Discrete({0, 0.3}, {0.9, 0.1}): 0, nine times in ten.
+    # Each distribution's plan figure as scenarios --help gives it, read through a formula
+    # that copies it. Lognormal(mean 100, sd 50): its mean. Discrete({0, 0.3}, {0.9, 0.1}): 0, nine times in ten.
     # Uniform(2, 4): 3, the midpoint (MCP.md's make_certain).
     "s_modes.yaml": V + """d:
   ln: {formula: "=MC.Lognormal(100, 50)"}
@@ -170,7 +169,7 @@ SCENARIOS = [
     ("s_plan_margin", "s_plan.yaml", None, True, (EV, "result.margin"), 0.0918181818181818),
     ("s_all_set_e", "s_all_set.yaml", None, False, (EV, "result.profit"), 1650),
     ("s_value_wins", "s_value_wins.yaml", None, True, (EV, "result.profit"), 1800),
-    ("s_mode_lognormal", "s_modes.yaml", None, True, (EV, "out.ln_plan"), 71.5541752799933),
+    ("s_mode_lognormal", "s_modes.yaml", None, True, (EV, "out.ln_plan"), 100),
     ("s_mode_discrete", "s_modes.yaml", None, True, (EV, "out.di_plan"), 0),
     ("s_mode_uniform", "s_modes.yaml", None, True, (EV, "out.un_plan"), 3),
     ("s_table_e", "s_table.yaml", None, False, (EV, "result.total"), 105),
@@ -1100,13 +1099,8 @@ HELD = {
     # E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE: the YAML report rounds variance_pct to 2 places.
     "v10_revenue.services_variance_pct": "E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE (CLI: 10.00)",
     "v10_revenue.licences_variance_pct": "E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE (CLI: 10.00)",
-    # Found by this file (2026-12-08):
-    "s_mode_lognormal": "M-PLAN-FIGURE-WORDS: Lognormal's plan is its mean, --help says likeliest",
-    "be_step_jump_only": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI)",
-    "be_if_jump": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI)",
     # Found by this file (2026-12-09):
     "cmp_dear_included_row": "E-INCLUDED-INPUTS-IN-VARIANCE-AND-COMPARE",
-    "gs_tolerance_default": "E-BREAK-EVEN-UNCONVERGED-SAYS-FOUND (CLI; goal-seek shares the root finder)",
 }
 
 
@@ -1128,7 +1122,7 @@ def judge(name, rows, check=None):
         print(f"{cid:44} want {str(want):22} CLI {str(got_cli):22} MCP {str(got_mcp):22} "
               f"{held or 'NEW'} {note[:160]}")
     print(f"== {name}: {len(rows)} cases, {bad} differ, {new} held by no item")
-    return bad
+    return new
 
 
 def main():
@@ -1138,14 +1132,16 @@ def main():
             with open(os.path.join(d, f), "w") as h:
                 h.write(text)
         mcp = Mcp(d)
-        judge("scenarios", run_scenarios(d, mcp))
-        judge("variance", run_variance(d, mcp))
-        judge("break-even", run_break_even(d, mcp), check=True)
-        judge("goal-seek", run_goal_seek(d, mcp))
-        judge("simulate --seek", run_seek(d, mcp))
-        judge("compare", run_compare(d, mcp))
-        judge("insights", run_insights(d, mcp))
-        judge("audit", run_audit(d, mcp))
+        new = 0
+        new += judge("scenarios", run_scenarios(d, mcp))
+        new += judge("variance", run_variance(d, mcp))
+        new += judge("break-even", run_break_even(d, mcp), check=True)
+        new += judge("goal-seek", run_goal_seek(d, mcp))
+        new += judge("simulate --seek", run_seek(d, mcp))
+        new += judge("compare", run_compare(d, mcp))
+        new += judge("insights", run_insights(d, mcp))
+        new += judge("audit", run_audit(d, mcp))
+    sys.exit(1 if new and "--fail" in sys.argv else 0)
 
 
 if __name__ == "__main__":
