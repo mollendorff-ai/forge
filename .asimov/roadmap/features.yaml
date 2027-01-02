@@ -138,13 +138,6 @@ backlog:
     how: "Give serve_until a listener already bound, or have it report the address it bound: the tests bind 127.0.0.1:0 themselves and hand the listener over (a serve_on(listener, config, shutdown) under serve_until, which binds config's address and calls it), so no port is let go between choosing it and serving on it. And logged fails with serve_until's own error when the server ends early, rather than at stop.send. The tests then hold their figures as they are; run the module's tests in a loop (for i in $(seq 50); do cargo test -q --lib api::server; done) to see no failure"
     model: "Sonnet 5.5, medium: a contained change to the server's start and its tests"
 
-  - id: F-ROADMAP-DONE-LOG-MOVE
-    title: "High priority: this lane's done: list moves to .asimov/done/features.yaml (ADR-098), once the mechanism is built"
-    why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits: features.yaml is 212 KB, 180 KB of it done:. Held until R-ROADMAP-DONE-LOG (release) builds the log file, the script and the checks that read it"
-    how: "Run the release lane's archive script on features.yaml, keep done: for the items finished since the last release, check cargo test -p mollendorff-forge-repo -- lanes risks passes, and that git grep -n 'id: <ID>' .asimov finds a moved item"
-    acceptance: "features.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
-    model: "Sonnet 5.5, low: a script and a check"
-
   - id: F-STUDIO-INCLUDED-RESULTS
     title: "Studio shows the results of an included file, and the year's figures it shows are forge calculate's"
     kind: "A wrong answer given in silence"
@@ -202,3 +195,11 @@ done:
     acceptance: "Unit tests of the figures above, SUMPRODUCT(--EXACT(t.t, \"b\")) 2 over b, A, a, B, c, b, C, a (LibreOffice 26.2 gives 2), and Gnumeric specs; rc51.py's exact_col, unique_first_spelling, unique_first_upper, datevalue_jan1 and datevalue_feb29 leave its HELD"
     model: "Sonnet 5.5, medium: two functions and their specs"
     built: "2026-12-31. Both added, EXACT item by item over arrays; DATEVALUE reads date text written YYYY-MM-DD, a time after it ignored, 1900-02-29 as 60; a number is #VALUE!. 18 blind cases from a fresh agent on Haiku 5.5, all passing; validation/gnumeric/tests/functions/exact_datevalue.yaml (LibreOffice judges the SUMPRODUCT case, where Gnumeric 1.12 reads only the first item)"
+
+  - id: F-ROADMAP-DONE-LOG-MOVE
+    title: "High priority: this lane's done: list moves to .asimov/done/features.yaml (ADR-098), once the mechanism is built"
+    why: "Filed 2026-12-18 by the architecture lane, on the maintainer's call that reading roadmaps costs his limits: features.yaml is 212 KB, 180 KB of it done:. Held until R-ROADMAP-DONE-LOG (release) builds the log file, the script and the checks that read it"
+    how: "Run the release lane's archive script on features.yaml, keep done: for the items finished since the last release, check cargo test -p mollendorff-forge-repo -- lanes risks passes, and that git grep -n 'id: <ID>' .asimov finds a moved item"
+    acceptance: "features.yaml is the backlog and the items since the last release; nothing is lost (the ids before and after are the same set); the lanes and risks checks pass"
+    model: "Sonnet 5.5, low: a script and a check"
+    built: "2027-01-02. The release lane's script moved the list with rc.53 (f509542): the roadmap and the log together held the same 109 ids before and after, none twice; done: keeps the items since that release; the lanes and risks checks pass and git grep -n 'id: <ID>' .asimov finds a moved item"
