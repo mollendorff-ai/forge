@@ -727,6 +727,14 @@ backlog:
     how: "With E-BREAK-EVEN-TOLERANCE, one stopping rule: when the two sides of the last bracket are neighbouring floats, or as close as floats of the input allow, and their outputs differ by no more than rounding at the output's size (a relative 1e-12, say), the nearer one is the answer. A true jump (ROUND, IF) is larger than that and stays a refusal"
     acceptance: "Tests written first and seen to fail: the growth above is 0.0717734625 to 1e-9 for a market of 1 trillion to 2 trillion, and 0.1161231740 (3 ^ (1/10) - 1) for 100 billion to 300 billion; =ROUND(i.x, 0) to 7.5 is still refused; validation/sweep/seeks.py passes with its HELD entry removed"
     model: "Sonnet 5.5, medium: the root finder's stopping rule, done with E-BREAK-EVEN-TOLERANCE"
+  - id: E-REPO-ROLE-TESTS-SHARE-A-PORT
+    title: "validation/repo's roles.rs picks a free port, lets it go and binds it later"
+    kind: "A test that fails by chance"
+    why: "Filed 2027-01-02 by the features lane, from the review of F-SERVER-TESTS-SHARE-A-PORT, which ended the same race in src/api/server.rs. validation/repo/src/roles.rs does it twice: Server::start hands the port to forge serve, and a_post_gives_the_body_of_the_answer_and_waiting_ends_when_a_server_listens binds it again 250 ms later with unwrap(). A test running beside either can take the port in between"
+    how: "In the test, keep the listener and answer on it late; for forge serve, ask it for port 0 and read the port it says it took, if it can say it, or start again on another port when it ends at once"
+    acceptance: "Neither place lets go of a port it will use, or a lost port is retried"
+    model: "Sonnet 5.5, low"
+
 done:
   - id: E-LET-AND-LAMBDA-TYPED-UNEVALUATED
     title: "SUM counts a TRUE that a LET or a LAMBDA hands on through IF, as it counts the one IF hands on"

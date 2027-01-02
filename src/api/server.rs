@@ -331,10 +331,20 @@ pub async fn run_api_server(config: ApiConfig) -> anyhow::Result<()> {
 /// target is `mollendorff_forge`, not the binary's name) and each request
 const DEFAULT_LOG_FILTER: &str = "mollendorff_forge=info,tower_http=info";
 
-/// Serve until `shutdown` is ready
-async fn serve_until(
+/// What ends the serving
+type Shutdown = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>;
+
+/// Serve on the configured address until `shutdown` is ready
+async fn serve_until(config: ApiConfig, shutdown: Shutdown) -> anyhow::Result<()> {
+    serve_on(None, config, shutdown).await
+}
+
+/// [`serve_until`], on the listener already bound when one is given: a test
+/// binds a free port and serves on it without letting it go in between
+async fn serve_on(
+    bound: Option<tokio::net::TcpListener>,
     config: ApiConfig,
-    shutdown: std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>,
+    shutdown: Shutdown,
 ) -> anyhow::Result<()> {
     let app = build_router(&config)
         .map_err(anyhow::Error::msg)?
@@ -372,7 +382,10 @@ async fn serve_until(
     };
     info!("   Token: {token}. Browser origins allowed: {origins}");
 
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let listener = match bound {
+        Some(listener) => listener,
+        None => tokio::net::TcpListener::bind(addr).await?,
+    };
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown)
         .await
@@ -903,20 +916,19 @@ mod tests {
 
     // ==================== Serving and stopping ====================
 
-    /// A port nothing listens on now
-    fn free_port() -> u16 {
-        std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port()
+    /// A listener on a free port, and the port: held from the moment it is
+    /// chosen, so no test running beside this one can take it
+    async fn listening() -> (tokio::net::TcpListener, u16) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        (listener, port)
     }
 
     #[tokio::test]
     async fn the_server_answers_until_told_to_stop() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-        let port = free_port();
+        let (listener, port) = listening().await;
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let dir = tempfile::tempdir().unwrap();
         let config = ApiConfig {
@@ -926,7 +938,8 @@ mod tests {
             root: Some(dir.path().to_path_buf()),
             ..ApiConfig::default()
         };
-        let server = tokio::spawn(serve_until(
+        let server = tokio::spawn(serve_on(
+            Some(listener),
             config,
             Box::pin(async {
                 let _ = stopped.await;
@@ -934,22 +947,20 @@ mod tests {
         ));
 
         let mut reply = String::new();
-        for _ in 0..100 {
-            if let Ok(mut stream) = tokio::net::TcpStream::connect(("127.0.0.1", port)).await {
-                stream
-                    .write_all(
-                        format!(
-                            "GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
-                        )
-                        .as_bytes(),
-                    )
-                    .await
-                    .unwrap();
-                stream.read_to_string(&mut reply).await.unwrap();
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        }
+        // The listener is bound: the request waits for the server to accept it
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        stream
+            .write_all(
+                format!(
+                    "GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+        stream.read_to_string(&mut reply).await.unwrap();
         assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
 
         stop.send(()).unwrap();
@@ -961,8 +972,9 @@ mod tests {
         // With its log off: each line of it is then not written, whatever the
         // other tests have set up for the process
         let _off = tracing::subscriber::set_default(tracing::subscriber::NoSubscriber::default());
+        // Port 0 is any free one, chosen as it is bound
         let config = ApiConfig {
-            port: free_port(),
+            port: 0,
             ..ApiConfig::default()
         };
         serve_until(config, Box::pin(std::future::ready(())))
@@ -1042,9 +1054,9 @@ mod tests {
         }
     }
 
-    /// What `serve_until` logs for `config` under the log the server starts
-    /// with when `RUST_LOG` says nothing
-    async fn logged(config: ApiConfig) -> String {
+    /// What the server logs for `config` on `listener`, from its start to
+    /// its stop, under the log it starts with when `RUST_LOG` says nothing
+    async fn logged(listener: tokio::net::TcpListener, config: ApiConfig) -> String {
         let log = Log::default();
         let writer = log.clone();
         let subscriber = tracing_subscriber::fmt()
@@ -1053,25 +1065,9 @@ mod tests {
             .with_writer(move || writer.clone())
             .finish();
         let _installed = tracing::subscriber::set_default(subscriber);
-        let port = config.port;
-        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-        let server = tokio::spawn(serve_until(
-            config,
-            Box::pin(async {
-                let _ = stopped.await;
-            }),
-        ));
-        for _ in 0..200 {
-            if tokio::net::TcpStream::connect(("127.0.0.1", port))
-                .await
-                .is_ok()
-            {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-        }
-        stop.send(()).unwrap();
-        server.await.unwrap().unwrap();
+        serve_on(Some(listener), config, Box::pin(std::future::ready(())))
+            .await
+            .unwrap();
         // The log is flushed to what the test reads
         std::io::Write::flush(&mut log.clone()).unwrap();
         let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
@@ -1080,11 +1076,14 @@ mod tests {
 
     #[tokio::test]
     async fn the_default_log_says_where_the_server_is_and_that_it_has_no_token() {
-        let port = free_port();
-        let text = logged(ApiConfig {
-            port,
-            ..ApiConfig::default()
-        })
+        let (listener, port) = listening().await;
+        let text = logged(
+            listener,
+            ApiConfig {
+                port,
+                ..ApiConfig::default()
+            },
+        )
         .await;
         assert!(
             text.contains(&format!(
@@ -1105,8 +1104,9 @@ mod tests {
     #[tokio::test]
     async fn the_log_names_the_root_the_token_and_the_origins() {
         let root = tempfile::tempdir().unwrap();
-        let text = logged(ApiConfig {
-            port: free_port(),
+        let (listener, port) = listening().await;
+        let config = ApiConfig {
+            port,
             token: Some("s3cret".to_string()),
             cors_origins: vec![
                 "http://localhost:3000".to_string(),
@@ -1114,8 +1114,8 @@ mod tests {
             ],
             root: Some(root.path().to_path_buf()),
             ..ApiConfig::default()
-        })
-        .await;
+        };
+        let text = logged(listener, config).await;
         assert!(
             text.contains(&format!("Files: only inside {}", root.path().display())),
             "{text}"
