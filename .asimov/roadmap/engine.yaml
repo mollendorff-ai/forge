@@ -720,6 +720,13 @@ backlog:
     how: "Look for a change between the choices best just inside 0 and just inside 1; a choice equalled only at an end is no switch"
     acceptance: "Tests written first and seen to fail: the two trees above have no switch and print that no choice changes; a tree whose choice does change at 0.001 and one at 0.999 keep theirs; validation/sweep/webtrees.py passes with its HELD entry for this item removed"
     model: "Sonnet 5.5, medium: the ends of a search that is right elsewhere"
+  - id: E-SEEK-REFUSES-A-LARGE-AMOUNT
+    title: "goal-seek refuses a target of hundreds of billions, saying the output jumps from it to itself without reaching it"
+    kind: "A refusal of a valid input"
+    why: "Found 2027-01-02 by the audit lane (validation/sweep/seeks.py) on the released 10.0.0-rc.53, and the same on main at 232025de. i: growth 0.05, market 1000000000000; o.size =i.market * (1 + i.growth) ^ 10: the yearly growth that doubles the market in ten years, 2 ^ (1/10) - 1 = 7.177% by hand. forge goal-seek m.yaml --target o.size --value 2000000000000 --vary i.growth exits 1 with 'No solution found: o.size jumps from 2,000,000,000,000.00 to 2,000,000,000,000.00 at i.growth 0.07177 without reaching 2,000,000,000,000.00'. The same with a market of 100 billion to 250 or 300 billion, amounts any model in yen, won or rupiah holds; 10 billion is answered. The tolerance is 0.0001 whatever the output's size, and here 1 + growth in two neighbouring floats moves the output by 0.004, so no float is within 0.0001 and the search takes the smooth curve for a step. --tolerance 1 answers it; break-even has no --tolerance. About 1 in 250 of the sweep's searches"
+    how: "With E-BREAK-EVEN-TOLERANCE, one stopping rule: when the two sides of the last bracket are neighbouring floats, or as close as floats of the input allow, and their outputs differ by no more than rounding at the output's size (a relative 1e-12, say), the nearer one is the answer. A true jump (ROUND, IF) is larger than that and stays a refusal"
+    acceptance: "Tests written first and seen to fail: the growth above is 0.0717734625 to 1e-9 for a market of 1 trillion to 2 trillion, and 0.1161231740 (3 ^ (1/10) - 1) for 100 billion to 300 billion; =ROUND(i.x, 0) to 7.5 is still refused; validation/sweep/seeks.py passes with its HELD entry removed"
+    model: "Sonnet 5.5, medium: the root finder's stopping rule, done with E-BREAK-EVEN-TOLERANCE"
 done:
   - id: E-BOOTSTRAP-CONFIDENCE-LABEL
     title: "forge bootstrap labels a 97.5% interval 98% and a 99.5% or 99.9% interval 100%"
