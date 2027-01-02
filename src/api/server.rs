@@ -972,12 +972,12 @@ mod tests {
         // With its log off: each line of it is then not written, whatever the
         // other tests have set up for the process
         let _off = tracing::subscriber::set_default(tracing::subscriber::NoSubscriber::default());
-        let (listener, port) = listening().await;
+        // Port 0 is any free one, chosen as it is bound
         let config = ApiConfig {
-            port,
+            port: 0,
             ..ApiConfig::default()
         };
-        serve_on(Some(listener), config, Box::pin(std::future::ready(())))
+        serve_until(config, Box::pin(std::future::ready(())))
             .await
             .unwrap();
     }
